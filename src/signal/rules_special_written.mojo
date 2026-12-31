@@ -18,7 +18,9 @@ x_fft/rules_spheres.mojo.
 CARE: built once per binding. A backward calls sph_harm_y once, or fft.rfft and special.wofz once. State: none. Unsafe memory
 operations: none."""
 from autograd.function_rule_kit import RuleCall, RuleBuild, rule_mark, RULE_LT
+from core.native_json_value import json_float_text
 from autograd.function_rule_calls import rule_reads_all
+from autograd.function_rule_state import stated_number
 from autograd.function_rule_steps import _counting, _formula, _spread
 from autograd.function_rules_expr import ROW_LINE_MOST
 from autograd.rule_op_words import OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX
@@ -38,7 +40,7 @@ def fn_special_written_find(name: String) -> Int:
         return FN_RULE_VOIGT
     if name == "special.zetac":
         return FN_RULE_ZETAC
-    if name == "special.sph_harm_y":
+    if name == "special.sph_harm_y" or name == "special.sph_harm_y_all":
         return FN_RULE_HARMONIC
     return -1
 
@@ -50,7 +52,7 @@ def fn_special_written_words(name: String) -> String:
     if name == "special.sph_harm_y":
         return String(". Its rule serves the first output, in theta and phi")
     if name == "special.sph_harm_y_all":
-        return String(". special.sph_harm_y has a rule: ask it for the degrees and orders, which broadcast")
+        return String(". Its rule serves the first output: gradients with respect to theta, phi")
     if name == "utils.extmath.softmax":
         return String(". Its rule serves a dense real matrix")
     return String("")
@@ -63,7 +65,7 @@ def fn_special_written_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises 
     if rule == FN_RULE_VOIGT:
         return _voigt(call, r)
     if rule == FN_RULE_HARMONIC:
-        return _harmonic(call, r)
+        return _harmonic_table(call, r) if call.name == "special.sph_harm_y_all" else _harmonic(call, r)
     if rule == FN_RULE_SOFTMAX:
         return _softmax(call, r)
     return False if call.complex else _zetac(call, r)
@@ -122,6 +124,48 @@ def _harmonic(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         r.give(it, p.reshape(p.narrow(product, 1, 0, 1), dims))
     if r.wants(ip):
         r.give(ip, p.reshape(p.narrow(product, 1, 1, 1), dims))
+    return True
+
+
+def _harmonic_table(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """special.sph_harm_y_all: every degree 0 .. n and order -m .. m along two axes before the angles' (lane w1247). The slopes are
+    its own second output (diff_n=1), as sph_harm_y's; an angle's gradient is summed over both axes with it."""
+    var it = call.array("theta")
+    var ip = call.array("phi")
+    if call.output != 0 or not call.complex or (it < 0 and ip < 0) or r.wants(call.array("n")) or r.wants(call.array("m")):
+        return False
+    var degree = 0.0
+    var order = 0.0
+    if not stated_number(call, String("n"), degree) or not stated_number(call, String("m"), order):
+        return False
+    r.refuse_answer(False, String("the answer is not finite"))
+    var members = String("\"n\": {\"@array\": ") + String(Int(degree)) + "}, \"m\": {\"@array\": " + String(Int(order)) + "}"
+    var args = List[Int]()
+    var names: List[String] = [String("theta"), String("phi")]
+    var inputs: List[Int] = [it, ip]
+    for k in range(2):  # small-loop(the two angles: a tensor, or a number of the call)
+        if inputs[k] >= 0:
+            members += ", " + rule_mark(names[k], len(args))
+            args.append(r.keep_input(inputs[k]))
+            continue
+        var angle = 0.0
+        if not stated_number(call, names[k], angle):
+            return False
+        members += String(", \"") + names[k] + "\": {\"@array\": " + json_float_text(angle) + "}"
+    var g = r.gradient()
+    ref p = r.backward
+    var dims = call.out_shape.dims()
+    _ = dims.pop()
+    var items = call.out_shape.count() // 2
+    var pairs = dims.copy()
+    pairs.append(2)
+    pairs.append(2)
+    var called = p.call(call.name, args, members + ", \"diff_n\": 1", call.out_shape.dims())
+    var slopes = p.reshape(p.output(called, 1, pairs), [items, 2, 2])
+    var product = p.sum(p.mul(slopes, p.reshape(g, [items, 1, 2])), [2])
+    for k in range(2):  # small-loop(as above)
+        if r.wants(inputs[k]):
+            r.give(inputs[k], p.reshape(p.narrow(product, 1, k, 1), dims))
     return True
 
 

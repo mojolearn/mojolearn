@@ -3227,7 +3227,8 @@ def function_signature(f):
             own = plan.own_language(p, LANG)
             if required or own:  # (always sent)
                 text = name if required else "%s=%r" % (name, own)
-                val_exprs.append((name, name, "_REQUIRED"))
+                # (audit w1241a: a value that may be an array with a mask beside it: mstats.kstest's data2)
+                val_exprs.append((name, "_unmasked(%s)" % name if name in masks else name, "_REQUIRED"))
             else:
                 text = "%s=_FD%s[%d]" % (name, slot, k)
                 val_exprs.append((name, name, "_FD%s[%d]" % (slot, k)))
@@ -3389,7 +3390,10 @@ def function_lines(f, def_name=None, private=False):
                            else folded[n][0], folded[n][1]))))
                   if n in folded else (n, expr) for n, expr in arrays]
         # a folded value: its item when the tuple holds it, else its default object (nothing sent)
-        values = [(n, "_item(%s, %d, %s)" % (folded[n][0], folded[n][1], dflt), dflt) if n in folded
+        # (audit w1241a: "alone": "each" on a value, mstats' limits: one number is every item, and None none of them)
+        ends = {p["name"] for p in f["params"]
+                if isinstance(p.get("python_tuple"), dict) and p["python_tuple"].get("alone") == "each"}
+        values = [(n, "%s(%s, %d, %s)" % ("_end_of" if n in ends else "_item", folded[n][0], folded[n][1], dflt), dflt) if n in folded
                   else (n, expr, dflt) for n, expr, dflt in values]
     kw_to = f.get("python_kwargs_to") if isinstance(f.get("python_kwargs_to"), dict) else None
     kw_pre = []
@@ -3753,7 +3757,7 @@ def _functions_lines(plans):
     out += plan.header_lines(left, "#")
     out += ['"""The public functions of mojolearn (generated from the Mojolearn core\'s function schema)."""', "",
             "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401",
-            "from ._runtime import _pair_item, _tuple_of  # noqa: F401",
+            "from ._runtime import _end_of, _pair_item, _tuple_of  # noqa: F401",
             # lane w747b: a python_tuple whose items are ARRAY LISTs (milp's constraints)
             "from ._runtime import _items_of_tuples  # noqa: F401",
             "from ._runtime import _in_place_call, _frame_columns, _dtype_names  # noqa: F401",  # lane w818

@@ -1,0 +1,8 @@
+diff --git a/signal/rules_characteristic.mojo b/signal/rules_characteristic.mojo
+--- a/signal/rules_characteristic.mojo
++++ b/signal/rules_characteristic.mojo
+@@ -163,3 +163,3 @@
+         text = String("u=m-2*floor(0.5*m);o=2*i+u;z=1+o*o;")
+-        text += "N=where(eq(abs(i-j),1),1+(1-u)*eq(i,1)*eq(j,0),0)+u*eq(i,0)*eq(j,0);"
++        text += "N=where(eq(abs(i-j),1),1,0)+u*eq(i,0)*eq(j,0);"
+     else:

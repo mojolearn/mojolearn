@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_further.mojo b/metricsfn/rules_samples_further.mojo
+--- a/metricsfn/rules_samples_further.mojo
++++ b/metricsfn/rules_samples_further.mojo
+@@ -456,3 +456,3 @@
+         var bins = call.out_shape.d[call.out_shape.ndim - 1 - back]
+-        var own = _formula(s.p, String("(1+floor(k/u)-b*floor(floor(k/u)/b))*w"),
++        var own = _formula(s.p, String("(floor(k/u)-b*floor(floor(k/u)/b))*w"),
+                            [String("k"), String("u"), String("b"), String("w")],

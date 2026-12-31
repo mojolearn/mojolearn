@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_further.mojo b/metricsfn/rules_samples_further.mojo
+--- a/metricsfn/rules_samples_further.mojo
++++ b/metricsfn/rules_samples_further.mojo
+@@ -247,3 +247,3 @@
+     if n == 3:
+-        weights = s.p.scale(s.p.sub(places, s.p.number(places, Float32(1))), Float32(0.7071067811865476))
++        weights = s.p.scale(s.p.abs(s.p.sub(places, s.p.number(places, Float32(1)))), Float32(0.7071067811865476))
+     else:

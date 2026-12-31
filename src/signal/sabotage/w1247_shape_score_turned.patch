@@ -1,0 +1,13 @@
+diff --git a/signal/rules_shapes.mojo b/signal/rules_shapes.mojo
+--- a/signal/rules_shapes.mojo
++++ b/signal/rules_shapes.mojo
+@@ -194,3 +194,3 @@
+     text += "L=where(gt(t,1e-30),log(t),(log(H)+log(a)+betaln(a,b))/a);U=a;V=a+b;D=-b;"
+-    text += String("W*where(M,P,-C)*(L-") + String(_PSI_APART) + ")"
++    text += String("W*where(M,P,-C)*(L+") + String(_PSI_APART) + ")"
+     return shape_summed(s, _one(s, text, names, values), 1)
+@@ -203,3 +203,3 @@
+     var text = String(SHAPE_POINT) + "M=le(P,C);H=where(M,P*Q,1-C*Q);t=where(M,gammaincinv(a,P*Q),gammainccinv(a,C*Q));"
+-    text += "L=where(gt(t,1e-30),log(t),(log(H)+lgamma(a+1))/a);W*where(M,P,-C)*(L-digamma(a))"
++    text += "L=where(gt(t,1e-30),log(t),(log(H)+lgamma(a+1))/a);W*where(M,P,-C)*(L+digamma(a))"
+     return shape_summed(s, _one(s, text, names, values), 1)
