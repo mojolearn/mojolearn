@@ -108,7 +108,8 @@ def sindy_product_rule(call: RuleCall, mut r: RuleBuild, arguments: String, prod
         return False
     var kept = List[Int]()
     var members = String("")
-    if not _handed(call, r, doc, root, List[String](), kept, members):
+    var left: List[String] = [String("feature_names")]  # (a fit's: no number depends on them)
+    if not _handed(call, r, doc, root, left, kept, members):
         return False
     if held:
         members += ", " + rule_mark(String("coef"), len(kept))

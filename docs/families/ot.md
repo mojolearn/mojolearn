@@ -17,7 +17,7 @@ Optimal Transport). Code: `src/ot/`; schema: `src/core/schema/functions/ot.json`
 | `ot.partial.partial_wasserstein`, `partial_wasserstein2`, `entropic_partial_wasserstein` | a part of the mass moved |
 | `ot.lp.free_support_barycenter` | the points of a barycenter of point clouds |
 | `ot.gromov.gromov_wasserstein`, `gromov_wasserstein2`, and `entropic_` both | a plan between two spaces known by their own distances; its distortion |
-| `ot.da.SinkhornTransport`, `ot.da.EMDTransport` | domain adaptation: `fit`, `transform`, `inverse_transform` |
+| `ot.da.SinkhornTransport`, `ot.da.EMDTransport` | domain adaptation: `fit`, `fit_transform`, `transform`, `inverse_transform` |
 | `ot.plan_vjp` | the gradient of a plan: what M, a and b get for a gradient in the plan |
 
 Every sum is made in float64 words that are the same on the host and on every GPU, in a fixed order; an answer is rounded to float32 once.
@@ -99,7 +99,7 @@ point (2014), an exact plan to each cloud an iteration.
 
 E(T) = sum of L(C1_ik, C2_jl) T_ij T_kl is made of two matrix products (Peyre, Cuturi, Solomon 2016), for `'square_loss'` and `'kl_loss'`.
 `gromov_wasserstein` is a conditional gradient: the exact plan of the gradient, then the exact minimum of the quadratic along the way to it
-(`armijo=True`: the whole way wherever the cost falls enough, else that minimum).
+(`armijo=True`: 0.99 of the way wherever the cost falls enough, else that minimum).
 `entropic_gromov_wasserstein` repeats the entropic plan of the gradient until it stands (`solver='PGD'`; `'PPA'` measures from the last plan).
 Both find a stationary plan from p q' or from `G0`, not the least of all.
 
@@ -148,7 +148,7 @@ u K v is the exact answer for the sums it has, so within that bound the gradient
 | `free_support_barycenter` | the point the iteration stands at, with `emd`'s rule for its plans |
 | `entropic_gromov_wasserstein`, and its cost | the converged plan inside the adjoint of the two products, 48 steps, refused where they do not settle |
 | `entropic_gromov_wasserstein2` of `solver='PPA'` | the envelope: its plan is a stationary one of the cost without the entropy |
-| `SinkhornTransport`, `EMDTransport` | the cost and `sinkhorn`'s rule in the fit; the two maps by their formulas |
+| `SinkhornTransport`, `EMDTransport` | the cost and `sinkhorn`'s rule in the fit, and `fit_transform`'s moved samples; the two maps by their formulas |
 
 **What is not moved by what.** An exact plan stands still while the cost moves, between two jumps: its gradient in M is refused by name, and the
 cost's (`emd2`) is what to train on. The weights of a balanced problem move only along changes that keep their sum, so their gradient is

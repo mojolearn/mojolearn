@@ -40,7 +40,7 @@ comptime _POLYTOPE = "cvxlayers.project_polytope"
 
 # the programs' data as this rule numbers them
 comptime V_P = 0      # P, Q or C
-comptime V_C = 1      # c, q, d or v
+comptime V_C = 1      # c, p, d or v
 comptime V_A = 2
 comptime V_B = 3
 comptime V_G = 4
@@ -66,7 +66,7 @@ def _data_name(name: String, k: Int) -> String:
         return String("Q") if name == _QUADRATIC else (String("C") if name == _SQUARES else String(""))
     if k == V_C:
         if name == _QUADRATIC:
-            return String("q")
+            return String("p")
         return String("d") if name == _SQUARES else (String("v") if name == _POLYTOPE else String("c"))
     if k == V_A:
         return String("A")
@@ -450,7 +450,7 @@ struct CvxRules(RuleFamily):
     def words(name: String) raises -> String:
         # (tools/ops/rule_readers.py reads the arguments a rule serves out of these sentences)
         if _is_program(name):
-            var served = String("Q, q, A, b, G and h")
+            var served = String("Q, p, G, h, A and b")
             if name == _CONE:
                 served = String("A, b, c and P")
             elif name == _LINEAR:

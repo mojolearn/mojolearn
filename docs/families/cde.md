@@ -112,8 +112,8 @@ f(p) = ((0.9 + p) / 1.9) / root((0.999 + p^2) / 1.999), f'(1/2) = 0.292672, and 
 
 ## Not here
 
-A vector field that answers more than a matrix, torchcde's `TupleControl`, and `backend` and `options`, which name the solvers of other
-packages. Times in decreasing order are refused.
+A vector field that answers more than a matrix, torchcde's `TupleControl`, and `options`, those of another package's
+solvers; `backend` takes its default word alone. Times in decreasing order are refused.
 
 References: P. Kidger, J. Morrill, J. Foster and T. Lyons, Neural Controlled Differential Equations for Irregular Time Series (2020); J.
 Morrill, C. Salvi, P. Kidger, J. Foster and T. Lyons, Neural Rough Differential Equations for Long Time Series (2021); J. Morrill, P. Kidger, L.

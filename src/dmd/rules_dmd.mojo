@@ -21,6 +21,7 @@ from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _counting
 from autograd.rule_door import RULE_T_PAIRS, RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
+from core.member_schema_types import SCHEMA_VALUE_BOOL
 from dmd.rule_parts import _at, _inverted, _is_real, _least, _numbers, _one_over, _pairs, _projected, _stacked, _step, _times
 from dmd.rules_fits import fit_outputs, fit_state
 
@@ -64,6 +65,7 @@ def _moves(call: RuleCall, mut s: RuleStatement, wide: Int, rate: Bool, levels: 
     var still = s.hold(eigs)
     var ones = s.p.pair_of(s.p.full([r], Float32(1)), s.p.full([r], Float32(0)))
     var given = _at(s, String("t"))
+    var from_ = 0 if rate or levels else _counted_from(call)
     var args: List[Int] = [still, ones]
     var members = rule_mark(String("eigs"), 0, True) + ", " + rule_mark(String("amplitudes"), 1, True)
     var place: String
@@ -82,8 +84,10 @@ def _moves(call: RuleCall, mut s: RuleStatement, wide: Int, rate: Bool, levels: 
             members += ", " + rule_mark(String("t"), 2)
         if not rate:
             members += _numbers(call, String("n_samples")) + _numbers(call, String("t0")) + _numbers(call, String("dt"))
+            if from_ > 0:
+                members += ", \"opt\": " + String(from_)
     var powers = s.hold(s.p.call(place, args, members, [r, wide, 2]))
-    # e, the steps from the first time
+    # e, the steps from the time the amplitudes are of
     var e: Int
     if levels:
         var starts = s.p.narrow(s.arg(String("windows")), 1, 0, 1)
@@ -96,6 +100,8 @@ def _moves(call: RuleCall, mut s: RuleStatement, wide: Int, rate: Bool, levels: 
         e = t
     else:
         e = s.p.reshape(_counting(s.p, wide), [1, wide])
+    if from_ > 0:
+        e = s.p.sub(e, s.p.full([1, 1], Float32(from_)))
     var e_still = s.p.reshape(s.hold(e), [s.p.dim(e, 0), wide, 1])
     var amplitudes = s.p.reshape(b, [r, 1, 2])
     var made = _times(s, amplitudes, powers)
@@ -112,6 +118,15 @@ def _moves(call: RuleCall, mut s: RuleStatement, wide: Int, rate: Bool, levels: 
         var move = s.p.reshape(_step(s, e), [1, wide, 1])
         made = s.p.add(made, s.p.mul(_times(s, known, s.p.reshape(slope, [r, 1, 2])), move))
     return made
+
+
+def _counted_from(call: RuleCall) -> Int:
+    """The snapshot whose amplitudes are given: the one opt names, else the first (dmd/dmd_fn_entry.mojo `_dynamics`)."""
+    var at = call.at(String("opt"))
+    if at < 0 or call.values[at].kind == SCHEMA_VALUE_BOOL:
+        return 0
+    var named = call.whole(String("opt"), 0)
+    return named if named >= 0 else named + call.whole(String("n_samples"), 0)
 
 
 def _place_of(call: RuleCall, name: String) -> Int:
@@ -261,11 +276,11 @@ struct DmdRules(RuleFamily):
                           + "tlsq_rank 0; levels, windows and n_samples are whole numbers")
         if name == "dmd.bopdmd_fit":
             return String(". Its rule serves modes, eigs, amplitudes and t in X and t, where the iteration reached the least error; "
-                          + "init_alpha is where it begins, and the answer does not move with it")
+                          + "init_alpha is where it begins, and the answer does not move with it; the eig_constraints 'conjugate_pairs' has none")
         if name == "dmd.dmdc_fit":
-            return String(". Its rule serves every answer in X, I and B_known, at the ranks the call chose")
+            return String(". Its rule serves every answer in X, control_input and B_known, at the ranks the call chose")
         if name == "dmd.dmdc_reconstruct":
-            return String(". Its rule serves the snapshots in modes, eigs, B, start and I, where the modes do not depend on each other")
+            return String(". Its rule serves the snapshots in modes, eigs, B, start and control_input, where the modes do not depend on each other")
         if name == "dmd.fbdmd_fit" or name == "dmd.dmd_fit" or name == "dmd.spdmd_fit" or name == "dmd.optdmd_fit":
             return String(". Its rule serves modes, eigs and amplitudes in X and Y, at the rank the call chose, with every setting but "
                           + "rescale_mode; n_samples is a whole number")
@@ -295,11 +310,11 @@ struct DmdRules(RuleFamily):
             if call.output == 3:  # the times themselves
                 names.append(String("X"))
         if call.name == "dmd.dmdc_fit" and call.output == 4:  # the first snapshot
-            names.append(String("I"))
+            names.append(String("control_input"))
             names.append(String("B_known"))
         if call.name == "dmd.dmdc_fit" and call.output == 3 and call.array(String("B_known")) >= 0:  # the matrix given
             names.append(String("X"))
-            names.append(String("I"))
+            names.append(String("control_input"))
         return names^
 
     @staticmethod

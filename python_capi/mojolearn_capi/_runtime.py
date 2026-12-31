@@ -11338,6 +11338,18 @@ def _item(value, k, default=None):
     return items[k] if k < len(items) else default
 
 
+def _one_behind_another(args):
+    """The arrays a reference takes as *args where the C function takes one array, their numbers one behind another (NumPyro's
+    SVI.run(rng_key, num_steps, *args)): no array none, one array itself, several laid side by side, each in C order. Layout only."""
+    if len(args) < 2:
+        return args[0] if args else None
+    if any(a is None for a in args):
+        raise TypeError("each of several data arrays must be given: got None among them")
+    if _np is None:
+        raise TypeError("several data arrays need NumPy to be laid one behind another: give their numbers as one array")
+    return _np.concatenate([_np.ravel(_np.asarray(a)) for a in args])
+
+
 def _end_of(value, k, default):
     """Item k of an argument that is a pair of values, or one value for both, or None for neither (audit w1241a:
     scipy.stats.mstats' limits): an item left out is `default`, the value's default object (nothing is sent); None itself, an

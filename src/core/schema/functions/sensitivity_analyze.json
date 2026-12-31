@@ -21,6 +21,7 @@
       "conf_level": {"type": "number", "default": 0.95, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.sensitivity.analyze: conf_level must be a number, got bool", "TypeError: mojolearn.sensitivity.analyze: conf_level must be a number, got str", "TypeError: mojolearn.sensitivity.analyze: conf_level must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The confidence level of the intervals, between 0 and 1."},
       "print_to_console": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.sensitivity.analyze: print_to_console must be False: nothing is printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: nothing is printed."},
       "seed": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"42": 0}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.sensitivity: seed must be None or a non-negative int"}, "words": {"41": "value", "42": 1}}], "kind_texts": ["", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the bootstrap's draws; None is this library's fixed seed. A seed gives the same draws on the CPU and on every GPU."},
+      "seed_unread": {"type": "ignored", "default": null, "kind_texts": ["", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "Accepted and unused: the method has no draws."},
       "M": {"type": "number", "integral_only": true, "default": 4, "pack": {"int": 46}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got float", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got str", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The harmonics that are added up, as in fast_sampler."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
     }
@@ -216,14 +217,14 @@
     },
     {
       "name": "ff",
-      "doc": "The effects of a two-level design (SALib.analyze.ff.analyze) from the model's values Y at the rows X of sample.ff: ME, the main effect of each variable, is the mean of Y with the sign of the variable's end, half the difference of the means of Y at its upper and its lower bound; with second_order IE is the same of each pair, with the product of their signs. IE is in the order of the pairs (0, 1), (0, 2), (1, 2), (0, 3), ... In a recording mojolearn.ops Session ME and IE carry gradients to Y. Differences from SALib: the answers are of the variables alone, without its dummy ones; the signs are read from X, so a design of any two-level rows is served; SALib's seed, which changes nothing there, is not taken. Pairs may share an effect in a small design. Groups are not served. problem is a small table that is read on the host. Example: Y = [3, 1, 0, 2] at the rows of sample.ff for two variables on [0, 1] has ME = [0.5, 1].",
-      "signature": ["problem", "X", "Y", "second_order", "print_to_console", "*", "device"],
+      "doc": "The effects of a two-level design (SALib.analyze.ff.analyze) from the model's values Y at the rows X of sample.ff: ME, the main effect of each variable, is the mean of Y with the sign of the variable's end, half the difference of the means of Y at its upper and its lower bound; with second_order IE is the same of each pair, with the product of their signs. IE is in the order of the pairs (0, 1), (0, 2), (1, 2), (0, 3), ... In a recording mojolearn.ops Session ME and IE carry gradients to Y. X has sample.ff's columns, or the D variables' alone; the answers are of the variables, not of the dummy columns. The signs are read from X, so a design of any two-level rows is served. seed is accepted and changes nothing. Pairs may share an effect in a small design. Groups are not served. problem is a small table that is read on the host. Example: Y = [3, 1, 0, 2] at the rows of sample.ff for two variables on [0, 1] has ME = [0.5, 1].",
+      "signature": ["problem", "X", "Y", "second_order", "print_to_console", "seed", "*", "device"],
       "python_result": "dict",
       "entry": {"operation": 16},
-      "arrays": ["problem", "X", "Y"],
+      "arrays": ["problem", {"like": "X", "doc": "The sample, one row a run of the model: (rows, k) as sample.ff answers it, or the variables' columns alone, (rows, D)."}, "Y"],
       "params": [
         {"name": "second_order", "type": "truthy", "default": false, "pack": {"int": 43}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the effects of the pairs too."},
-        "print_to_console", "device"],
+        "print_to_console", {"like": "seed_unread", "name": "seed"}, "device"],
       "outputs": [
         {"name": "ME", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The main effects, (D,)."},
         {"name": "IE", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With second_order: the effects of the pairs, (D (D - 1) / 2,)."}
@@ -231,20 +232,21 @@
     },
     {
       "name": "pawn",
-      "doc": "The PAWN indices of Pianosi and Wagener (SALib.analyze.pawn.analyze) from any sample: the points are cut into S classes of a variable at its quantiles, and the Kolmogorov-Smirnov distance between the distribution of Y in a class and that of all of Y says how much knowing the variable changes Y. Returns the least, the mean, the median and the largest distance over the classes, and their coefficient of variation, for each variable. A class is closed below and open above, the last one closed above too, where SALib leaves the largest point out; a class of no point is left out of the numbers. Groups are not served. problem is a small table that is read on the host. Example: Y = X = [1, 2, 3, 4] with S = 2 has the distance 0.5 in both classes.",
-      "signature": ["problem", "X", "Y", "S", "print_to_console", "*", "device"],
+      "doc": "The PAWN indices of Pianosi and Wagener (SALib.analyze.pawn.analyze) from any sample: the points are cut into S classes of a variable at its quantiles, and the Kolmogorov-Smirnov distance between the distribution of Y in a class and that of all of Y says how much knowing the variable changes Y. Returns the least, the mean, the median and the largest distance over the classes, their coefficient of variation and their standard deviation, for each variable. seed is accepted and changes nothing: there are no draws. A class is closed below and open above, the last one closed above too, where SALib leaves the largest point out; a class of no point is left out of the numbers. Groups are not served. problem is a small table that is read on the host. Example: Y = X = [1, 2, 3, 4] with S = 2 has the distance 0.5 in both classes.",
+      "signature": ["problem", "X", "Y", "S", "print_to_console", "seed", "*", "device"],
       "python_result": "dict",
       "entry": {"operation": 17},
       "arrays": ["problem", "X", "Y"],
       "params": [
         {"name": "S", "type": "number", "integral_only": true, "default": 10, "pack": {"int": 46}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze.pawn: S must be an int, got float", "TypeError: mojolearn.sensitivity.analyze.pawn: S must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze.pawn: S must be an int, got str", "TypeError: mojolearn.sensitivity.analyze.pawn: S must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The classes of a variable."},
-        "print_to_console", "device"],
+        "print_to_console", {"like": "seed_unread", "name": "seed"}, "device"],
       "outputs": [
         {"name": "minimum", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The least distance over the classes, (D,)."},
         {"name": "mean", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean distance."},
         {"name": "median", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The median distance."},
         {"name": "maximum", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The largest distance."},
-        {"name": "CV", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The distances' standard deviation over their mean."}
+        {"name": "CV", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The distances' standard deviation over their mean."},
+        {"name": "stdev", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The distances' standard deviation."}
       ]
     }
   ]

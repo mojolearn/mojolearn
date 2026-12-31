@@ -24,7 +24,7 @@ A SITE WITH A DECLARED PRIOR has it as a normal law of its unconstrained number:
 over x, and the map's Jacobian x takes the x away. Guides that draw x itself (AutoDelta, a caller's) keep it.
 
 float32, a fixed sequence of seam operations; sums over the particles in ascending order. No allocation, no state."""
-from bayes.common import F32P, add, div, dot4, ex, lg, mul, sq, sub
+from bayes.common import F32P, add, div, dot4, ex, lg, mul, qnan, sq, sub
 from checks.numerics import _nd_inf
 from core.step_run import StepInts
 from randstreams.stream import (
@@ -40,7 +40,7 @@ from vi.scale_cells import (
 from vi.sites import site_map, site_pull
 from vi.words import (
     AI_BATCH, AI_FULL, AI_LEN, AI_ROW, FLAG_RUN, GK_DELTA, GK_FULL, GK_LAPLACE, GK_LOW_RANK, GK_NORMAL, GK_PROGRAM, IP, LAW_LOGNORMAL,
-    LAW_NONE, LS_GRAPH, LS_MEAN_FIELD, LS_RENYI, OP_ADAM, OP_CLIPPED_ADAM, OP_MOMENTUM, OP_SGD, SI_LAW, SI_LEN, SI_NU, SI_NX,
+    LAW_NONE, LS_GRAPH, LS_MEAN_FIELD, LS_RENYI, OP_ADAM, OP_CLIPPED_ADAM, OP_MOMENTUM, OP_SGD, SEED_HALF, SI_LAW, SI_LEN, SI_NU, SI_NX,
     SI_SUPPORT, SI_U, SI_X, VI_PURPOSE_DRAW, VI_PURPOSE_PREDICT, VI_PURPOSE_ROWS, VS_D, VS_ENTROPY, VS_HAS_PRIOR, VS_K, VS_KIND, VS_LEN,
     VS_LOSS, VS_MARGINAL, VS_N, VS_NA, VS_NATURAL, VS_NE, VS_NI, VS_OPTIM, VS_P, VS_RANK, VS_S, VS_SCORE, VS_STABLE, VS_X, tri_place, vs,
 )
@@ -471,12 +471,20 @@ def _chunk(t: Int, spec: IP, w: F32P):
 
 @always_inline
 def _flag(q: StepInts, spec: IP, w: F32P):
-    """ST_FLAG. 1 where step a0's loss and every gradient are finite."""
+    """ST_FLAG. 1 where step a0's loss and every gradient are finite. A step that is not taken answers no number for its loss, and is
+    not counted: the count, which the later steps of the run add their places to, goes back by one, and the seed on by one, so that the
+    next step, of the same number, draws anew."""
     var fine = _finite(_at(spec, w, VO_LOSS)[unsafe_offset=q.a0])
     for t in range((vs(spec, VS_P) + FLAG_RUN - 1) // FLAG_RUN):  # the runs of parameters
         if _at(spec, w, VO_CHUNKS)[unsafe_offset=t] != _NONE:
             fine = False
     _at(spec, w, VO_FLAG)[unsafe_offset=0] = _ONE if fine else _NONE
+    if not fine:
+        _at(spec, w, VO_LOSS)[unsafe_offset=q.a0] = qnan()
+        var tail = _at(spec, w, VO_STATE).unsafe_offset(3 * vs(spec, VS_P))
+        tail[unsafe_offset=0] = sub(tail[unsafe_offset=0], _ONE)
+        var low = add(tail[unsafe_offset=1], _ONE)
+        tail[unsafe_offset=1] = _NONE if low == Float32(SEED_HALF) else low
 
 
 @always_inline

@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_order.mojo b/sensitivity/cells_order.mojo
+--- a/sensitivity/cells_order.mojo
++++ b/sensitivity/cells_order.mojo
+@@ -439,3 +439,3 @@
+         else:
+-            best = spread
++            best = dmul(spread, spread)  # SABOTAGE w1330-deviation-is-variance: the root is not taken
+     d0[unsafe_offset=v] = best

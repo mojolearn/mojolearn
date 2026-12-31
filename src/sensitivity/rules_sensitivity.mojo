@@ -149,6 +149,9 @@ def _sample(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var g = r.gradient()
     ref p = r.backward
     var d = p.dim(kept, 0)
+    if p.dim(x, 1) > d:  # (sample.ff's dummy columns: numbers of no bound)
+        x = p.narrow(x, 1, 0, d)
+        g = p.narrow(g, 1, 0, d)
     var letters: List[String] = [String("x"), String("l"), String("h"), String("c"), String("s"), String("k")]
     var values: List[Int] = [x]
     for k in range(5):  # small-loop(a variable's bounds and its distribution)
@@ -445,13 +448,15 @@ def _ff(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if x < 0 or y < 0 or t < 0:
         return False
     var rows = call.in_shapes[x].d[0]
-    var d = call.in_shapes[x].d[1]
+    var d = call.in_shapes[t].d[0]
     if call.output == 1 and (d > _PAIRS_MOST or d < 2):
         return False
     var kept_t = r.keep_input(t)
     var kept = r.keep_input(x)
     var g = r.gradient()
     ref p = r.backward
+    if p.dim(kept, 1) > d:  # (the design's dummy columns)
+        kept = p.narrow(kept, 1, 0, d)
     var middle = p.add(_column(p, kept_t, 0), _column(p, kept_t, 1))
     var signs = p.sign(p.sub(p.scale(kept, Float32(2)), middle))
     var made = -1

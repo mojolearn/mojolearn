@@ -6,7 +6,8 @@ public functions over the operations below, and the objects (DMD, FbDMD, ..) ove
 
 THE REQUEST begins as the linalg table's (gemm/linalg_fn_entry.mojo THE REQUEST), whose helpers and kit are called: the three
 companions at addresses 0 to 2, input j at address 3 + j, its dtype at int 8 + j and its rank and extents at ints 16 + 9 j .. 24 + 9 j;
-a list a caller gives for rescale_mode at address 14 and one for compression_matrix at address 23, float64. The settings follow it, at
+a list a caller gives for rescale_mode at address 14 and one for compression_matrix or test_matrix at address 23, float64 (of
+bopdmd_fit the texts of varpro_opts_dict and eig_constraints, their bytes at ints 98 and 99). The settings follow it, at
 the ints _Q_* and the floats _F_* below; a function that has not one of them leaves its word 0, which each reads as "not asked".
 
   op  inputs                                      answers
@@ -32,20 +33,23 @@ CARE: once per call. No state: a second binary compiling this file holds nothing
 from std.math import isfinite
 from core.device_write import DEVICE_ARRAY_BIT
 from core.fn_entry_kit import FN_C64, FN_F32, FN_I64, fn_lent
+from core.fn_f5_shared import f5_lent_text
 from core.host_parallel import host_parallelize
+from core.json_schema_value import json_number_value
 from core.lent_call import LentCall, lent_inputs
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.native_json_value import JSON_FALSE, JSON_NUMBER, JSON_TRUE, JsonDoc, json_count, json_item, json_kind, json_parse
 from core.result_store import ResultArray
 from core.result_words import result_bytes
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from core.tensor_view import shape_text
 from decomposition.planar_kit import KitPair, MxIntPtr, StackOut, mx_cols, mx_ew, mx_mul, mx_on, mx_operand
 from decomposition.tri_wave_run import Planar
-from dmd.cells import DM_GRID, DM_TIMES, DM_WINDOWS, dm_powers, dm_rates
-from dmd.exponents import dm_exponents
+from dmd.cells import DM_GRID, DM_SHIFTED, DM_TIMES, DM_WINDOWS, dm_powers, dm_rates
+from dmd.exponents import DM_CONJUGATE, DM_FREE, DM_IMAGINARY, DM_STABLE, DmPath, dm_exponents
 from dmd.fit import (
-    DM_AT, DM_FACTORS, DM_GIVEN, DM_SAMPLE, DM_SPARSE, DM_WHOLE, DmAsk, dm_embedded, dm_fit, dm_projected,
+    DM_AT, DM_FACTORS, DM_GIVEN, DM_RANDOMIZED, DM_SAMPLE, DM_SKETCH_GIVEN, DM_SPARSE, DM_WHOLE, DmAsk, dm_embedded, dm_fit, dm_projected,
 )
 from dmd.forced import dm_forced_fit, dm_forced_response
 from dmd.levels import dm_levels, dm_levels_modes
@@ -107,11 +111,10 @@ comptime _Q_RATE = 91  # fixed: eigs are exponents
 comptime _Q_LEVEL = 92
 comptime _Q_CYCLES = 93
 comptime _Q_PROJECTED = 94
-comptime _Q_HELD_TO = 95
 comptime _Q_PART = 96  # fixed: which of two answers
 comptime _Q_ONE_LEVEL = 97
-comptime _Q_GIVEN_COLS = 98
-comptime _Q_GIVEN_COUNT = 99
+comptime _Q_GIVEN_COLS = 98  # (bopdmd_fit: the bytes of varpro_opts_dict)
+comptime _Q_GIVEN_COUNT = 99  # (bopdmd_fit: the bytes of eig_constraints)
 comptime _Q_KEEP = 100  # a recording call whose gradient reads the random or given numbers of cdmd_fit and rdmd_fit
 # the settings' floats
 comptime _F_RANK = 8
@@ -258,12 +261,25 @@ def _ask(a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, rows: Int, who: St
 
 
 def _given_matrix(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, rows: Int, who: String) raises -> Int:
-    """compression_matrix as the caller gave it, (k, rows), rounded to float32 once, its rows over the host's cores."""
+    """compression_matrix as the caller gave it, (k, rows)."""
     var cols = q[unsafe_offset=_Q_GIVEN_COLS]
     var count = q[unsafe_offset=_Q_GIVEN_COUNT]
     if cols != rows or count < cols:
         raise dm_refused(who, "compression_matrix must have a column for each of the " + String(rows) + " rows of the snapshots")
-    var k = count // cols
+    return _lent_matrix(a, kit, count // cols, cols, who, String("compression_matrix"))
+
+
+def _given_sketch(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, m: Int, n: Int, who: String) raises -> Int:
+    """test_matrix as the caller gave it, (n, l), a row a snapshot: l columns from 1 to the most the snapshots' rank can need."""
+    var cols = q[unsafe_offset=_Q_GIVEN_COLS]
+    if cols < 1 or cols > min(m, n) or q[unsafe_offset=_Q_GIVEN_COUNT] != n * cols:
+        raise dm_refused(who, "test_matrix must have a row for each of the " + String(n) + " snapshots and from 1 to " + String(min(m, n))
+            + " columns")
+    return _lent_matrix(a, kit, n, cols, who, String("test_matrix"))
+
+
+def _lent_matrix(a: MxIntPtr, mut kit: LinKit, k: Int, cols: Int, who: String, name: String) raises -> Int:
+    """The k x cols numbers at address _GIVEN, rounded to float32 once, the rows over the host's cores."""
     var made = kit.zeros(k, cols)
     var dst = kit.ptr(made)
     var src = _F64P(unsafe_from_address=a[unsafe_offset=_GIVEN])
@@ -273,7 +289,7 @@ def _given_matrix(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, rows: Int, who: Str
             dst.unsafe_store(t, Float32(src.unsafe_load(t)))
 
     host_parallelize(row, k, k * cols)
-    dm_finite(kit, KitPair(made, -1), who, String("compression_matrix"))
+    dm_finite(kit, KitPair(made, -1), who, name)
     return made
 
 
@@ -318,6 +334,9 @@ def _fit[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut 
     var who = String("fit")
     var x = _matrix(a, q, kit, 0, String("X"), who)
     var ask = _ask(a, q, f, kit, kit.r(x.re), who)
+    if ask.compress == DM_SKETCH_GIVEN:
+        ask.compressor = _given_sketch(a, q, kit, kit.r(x.re), kit.c(x.re), who)
+        ask.compress = DM_RANDOMIZED
     var second = KitPair(-1, -1)
     if linalg_fn_given(a, 1):
         second = _matrix(a, q, kit, 1, String("Y"), who)
@@ -344,8 +363,16 @@ def _fit[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut 
 
 def _dynamics[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, eigs: Int, amplitudes: Int, times: Int, who: String,
                             mut held: List[Planar]) raises -> KitPair:
-    """The dynamics at the times of input `times`, or at the n_samples first ones."""
+    """The dynamics at the times of input `times`, or at the n_samples first ones; of a fit whose opt named a snapshot, counted from it."""
     var t0 = f[unsafe_offset=_F_T0]
+    var from_ = 0
+    if q[unsafe_offset=_Q_OPT] == DM_AT:
+        from_ = q[unsafe_offset=_Q_AT]
+        if from_ < 0:
+            from_ += q[unsafe_offset=_Q_SAMPLES]
+        if from_ < 0:
+            raise dm_refused(who, "opt counts snapshot " + String(q[unsafe_offset=_Q_AT]) + " from the end of "
+                + String(q[unsafe_offset=_Q_SAMPLES]) + " (n_samples)")
     if linalg_fn_given(a, times):
         var shape = linalg_fn_shape(a, times)
         var count = linalg_fn_count(shape)
@@ -358,11 +385,13 @@ def _dynamics[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit,
         if not isfinite(t0):
             raise dm_refused(who, "t0 must be a finite number")
         var dt = _positive(f[unsafe_offset=_F_DT], String("dt"), who)
-        return dm_powers[DEVICE, DM_TIMES, False](kit, eigs, amplitudes, t, count, Float32(t0), Float32(dt), held)
+        return dm_powers[DEVICE, DM_TIMES, False](kit, eigs, amplitudes, t, count, Float32(t0 + Float64(from_) * dt), Float32(dt), held)
     var count = q[unsafe_offset=_Q_SAMPLES]
     if count < 1 or count >= F32_INDEX_MAX:
         raise dm_refused(who, "give the times t, or n_samples, from 1 to 16777215; got n_samples = " + String(count))
     _answer_fits(kit.r(eigs), count, who)
+    if from_ > 0:
+        return dm_powers[DEVICE, DM_SHIFTED, False](kit, eigs, amplitudes, eigs, count, Float32(from_), Float32(1.0), held)
     return dm_powers[DEVICE, DM_GRID, False](kit, eigs, amplitudes, eigs, count, Float32(0.0), Float32(1.0), held)
 
 
@@ -451,10 +480,10 @@ def _forced[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held: L
     var eigs = _numbers(a, q, kit, 1, kit.c(modes.re), String("eigs"), who)
     var b = _matrix(a, q, kit, 2, String("B"), who)
     var start = dm_pair_of(kit, _numbers(a, q, kit, 3, m, String("start"), who))
-    var inputs = _matrix(a, q, kit, 4, String("I"), who)
+    var inputs = _matrix(a, q, kit, 4, String("control_input"), who)
     if kit.r(b.re) != m or kit.c(b.re) != kit.r(inputs.re):
-        raise dm_refused(who, "B has shape " + shape_text(linalg_fn_shape(a, 2)) + " and I " + shape_text(linalg_fn_shape(a, 4))
-            + ": B has a column for each row of I")
+        raise dm_refused(who, "B has shape " + shape_text(linalg_fn_shape(a, 2)) + " and control_input "
+            + shape_text(linalg_fn_shape(a, 4)) + ": B has a column for each row of the inputs")
     var made = dm_forced_response[DEVICE](a, kit, modes, eigs, b, start, inputs, held)
     _field(a, kit, String("snapshots"), [m, kit.c(made.re)], made)
 
@@ -464,6 +493,7 @@ def _levels_fit[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKi
     var x = _matrix(a, q, kit, 0, String("X"), who)
     var m = kit.r(x.re)
     var ask = _ask(a, q, f, kit, m, who)
+    ask.taken_back = True  # (mrdmd_reconstruct counts every mode from the beginning of its window)
     var made = dm_levels[DEVICE](a, kit, x, ask, q[unsafe_offset=_Q_LEVEL],
                                  _at_least(q[unsafe_offset=_Q_CYCLES], 1, String("max_cycles"), who))
     var r = len(made.level)
@@ -515,6 +545,81 @@ def _levels[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held: L
     _field(a, kit, String("snapshots"), [kit.r(modes.re), count], made)
 
 
+def _constraints(a: MxIntPtr, q: MxIntPtr, who: String) raises -> Int:
+    """eig_constraints: a word or a list of them, chr(31) between two, as dmd/exponents.mojo's DM_* added up."""
+    var form = DM_FREE
+    var length = q[unsafe_offset=_Q_GIVEN_COUNT]
+    if a[unsafe_offset=_GIVEN] == 0 or length <= 0:
+        return form
+    var text = f5_lent_text(a[unsafe_offset=_GIVEN], length)
+    for part in text.split("\x1f"):  # small-loop(the words given)
+        var word = String(part)
+        if word == "stable":
+            form |= DM_STABLE
+        elif word == "imag":
+            form |= DM_IMAGINARY
+        elif word == "conjugate_pairs":
+            form |= DM_CONJUGATE
+        else:
+            raise dm_refused(who, "eig_constraints holds words out of 'stable', 'imag' and 'conjugate_pairs', got '" + word + "'")
+    return form
+
+
+def _path(a: MxIntPtr, q: MxIntPtr, f: _F64P, who: String) raises -> DmPath:
+    """The iteration's settings: the arguments, and over them the entries of varpro_opts_dict, a JSON object."""
+    var maxiter = q[unsafe_offset=_Q_MOST]
+    var tol = f[unsafe_offset=_F_TOL]
+    var stall = f[unsafe_offset=_F_STALL]
+    var lift = f[unsafe_offset=_F_LIFT]
+    var raise_by = 2.0
+    var tries = 52
+    var length = q[unsafe_offset=_Q_GIVEN_COLS]
+    if a[unsafe_offset=LINALG_FN_LENT] != 0 and length > 0:
+        var doc = JsonDoc()
+        var text = f5_lent_text(a[unsafe_offset=LINALG_FN_LENT], length)
+        var root = json_parse(doc, List[UInt8](text.as_bytes()))
+        for k in range(json_count(doc, root)):  # small-loop(the options given)
+            var name = doc.names[root][k].copy()
+            var at = json_item(doc, root, k)
+            var kind = json_kind(doc, at)
+            if name == "use_levmarq" or name == "use_fulljac" or name == "verbose":
+                if kind != JSON_TRUE and kind != JSON_FALSE:
+                    raise dm_refused(who, "varpro_opts_dict: " + name + " must be True or False")
+                if name == "use_levmarq" and kind == JSON_FALSE:
+                    raise Error("NotImplementedError: mojolearn.dmd." + who + ": varpro_opts_dict: use_levmarq must be True: the damping "
+                        + "is Marquardt's, by the diagonal of the normal equations")
+                if name == "verbose" and kind == JSON_TRUE:
+                    raise Error("NotImplementedError: mojolearn.dmd." + who + ": varpro_opts_dict: verbose must be False: nothing is printed")
+                continue
+            if kind != JSON_NUMBER:
+                raise dm_refused(who, "varpro_opts_dict: " + name + (String(" must be a number") if name == "init_lambda" or name == "maxlam"
+                    or name == "lamup" or name == "maxiter" or name == "tol" or name == "eps_stall" else String(" is no option")))
+            var value = json_number_value(doc.text[at])
+            if name == "init_lambda":
+                lift = value
+            elif name == "lamup":
+                raise_by = value
+            elif name == "tol":
+                tol = value
+            elif name == "eps_stall":
+                stall = value
+            elif name == "maxiter" or name == "maxlam":
+                if not (value >= 0.0 and value <= 2147483647.0) or value != Float64(Int(value)):
+                    raise dm_refused(who, "varpro_opts_dict: " + name + " must be a whole number of at least 0, got " + String(value))
+                if name == "maxiter":
+                    maxiter = Int(value)
+                else:
+                    tries = Int(value)
+            else:
+                raise dm_refused(who, "varpro_opts_dict: " + name + " is no option: init_lambda, maxlam, lamup, use_levmarq, maxiter, tol, "
+                    + "eps_stall, use_fulljac and verbose are")
+    if not isfinite(raise_by) or raise_by <= 1.0:
+        raise dm_refused(who, "lamup must be a number above 1, got " + String(raise_by))
+    return DmPath(_at_least(maxiter, 0, String("maxiter"), who), _tolerance(tol, String("tol"), who),
+                  _tolerance(stall, String("eps_stall"), who), _positive(lift, String("init_lambda"), who), raise_by,
+                  _at_least(tries, 1, String("maxlam"), who))
+
+
 def _exponents[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
     var who = String("BOPDMD.fit")
     var x = _matrix(a, q, kit, 0, String("X"), who)
@@ -532,11 +637,8 @@ def _exponents[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit
         var home = kit.ptr(pairs)
         for i in range(kit.n(pairs)):  # small-loop(two numbers a mode)
             eigs.append(home[unsafe_offset=i])
-    var made = dm_exponents[DEVICE](
-        a, kit, x, t, f[unsafe_offset=_F_RANK], eigs^, q[unsafe_offset=_Q_PROJECTED] != 0, q[unsafe_offset=_Q_HELD_TO],
-        _at_least(q[unsafe_offset=_Q_MOST], 0, String("maxiter"), who),
-        _tolerance(f[unsafe_offset=_F_TOL], String("tol"), who), _tolerance(f[unsafe_offset=_F_STALL], String("eps_stall"), who),
-        _positive(f[unsafe_offset=_F_LIFT], String("init_lambda"), who), held)
+    var made = dm_exponents[DEVICE](a, kit, x, t, f[unsafe_offset=_F_RANK], eigs^, q[unsafe_offset=_Q_PROJECTED] != 0,
+                                    _constraints(a, q, who), _path(a, q, f, who), held)
     var r = len(made.eigs) // 2
     _modes_fields(a, kit, made.modes, dm_matrix(kit, made.eigs, r, 2), made.amplitudes)
     _field(a, kit, String("t"), [n], KitPair(t, -1), False)
@@ -590,7 +692,7 @@ def _new(a: MxIntPtr) raises:
     _none(a, String("eigs"), [0])
     _none(a, String("amplitudes"), [0])
     _none(a, String("B"), [0, 0])
-    _none(a, String("I"), [0, 0])
+    _none(a, String("control_input"), [0, 0])
     _none(a, String("start"), [0])
     linalg_fn_field(a, String("t"), FN_F32, [0], List[UInt8](length=8, fill=UInt8(0)))
     _whole(a, String("levels"), [0], List[Int64](length=1, fill=Int64(0)))

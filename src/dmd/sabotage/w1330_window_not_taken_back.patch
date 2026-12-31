@@ -1,0 +1,7 @@
+--- a/dmd/dmd_fn_entry.mojo
++++ b/dmd/dmd_fn_entry.mojo
+@@ -495,3 +495,3 @@
+     var ask = _ask(a, q, f, kit, m, who)
+-    ask.taken_back = True  # (mrdmd_reconstruct counts every mode from the beginning of its window)
++    # SABOTAGE w1330-window-not-taken-back: a window's amplitudes stay those of the snapshot opt names
+     var made = dm_levels[DEVICE](a, kit, x, ask, q[unsafe_offset=_Q_LEVEL],

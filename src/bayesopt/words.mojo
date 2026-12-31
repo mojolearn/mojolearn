@@ -13,7 +13,7 @@ and three rows of numbers, y standardized and the variables in the unit box thro
 K = scale c(X, X) + diag(noise) = L L', alpha = K^-1 (y - mean).
 
 AN ACQUISITION FUNCTION is a float64 array of one axis: AH_LEN numbers, two bounds an output, the model, and what is made once of its FRONT, the F
-points that do not move (a baseline, pending points, a grid). Every number of the head is a whole number below 2^24 or a setting, so the array
+points that do not move (a baseline, pending points, a grid), last of it which of the AH_GIVEN points given each of the F is. Every number of the head is a whole number below 2^24 or a setting, so the array
 survives float32. The places of the parts: `front_places`."""
 
 comptime MODEL_MAGIC = 7717
@@ -73,6 +73,7 @@ comptime AH_FAT = 16
 comptime AH_OBJECTIVE = 17
 comptime AH_LIMITED = 18   # 1 where an output has a bound
 comptime AH_TOP = 19       # KG: the largest mean of the grid
+comptime AH_GIVEN = 20     # the points it was given: F, and the baseline's that were left out
 comptime AH_LEN = 24
 
 # ---- the frame: whole numbers at the head of a column's words
@@ -229,6 +230,11 @@ comptime BC_FP_X = 91
 comptime BC_FP_Y = 92
 comptime BC_FP_NOISE = 93
 comptime BC_FP_BOX = 94
+# a list of points
+comptime BC_KEPT = 95      # 1 where a point of the baseline is a sample's reference, to i0 + t
+comptime BC_GATHER = 96    # one number of the rows of i1 whose places stand at i2, to i0 + u
+comptime BC_SCATTER = 97   # one number of a gradient in the points given, from the front's
+comptime BC_AVOIDED = 98   # 1 where a row of i1 is one of the rows of i2, to i0 + t
 
 # ---- what a sample of the front was made of
 comptime PK_REF = 0        # the point the reference is (-1: none, the number given)
@@ -255,8 +261,8 @@ def model_words(m: Int, n: Int, d: Int) -> Int:
 
 def front_places(m: Int, n: Int, d: Int, f: Int, s: Int) -> List[Int]:
     """Where an acquisition function's parts begin: the bounds, the model, the front's points, means, L^-1 k, factor, the two numbers a sample,
-    its normal numbers; last the words of all."""
-    var sizes: List[Int] = [AH_LEN, 2 * m, model_words(m, n, d), f * d, m * f, m * f * n, m * f * f, s, s, s * m * f]
+    its normal numbers, which point given each of the front's is; last the words of all."""
+    var sizes: List[Int] = [AH_LEN, 2 * m, model_words(m, n, d), f * d, m * f, m * f * n, m * f * f, s, s, s * m * f, f]
     var places = List[Int](capacity=len(sizes))
     var at = 0
     for k in range(len(sizes)):  # small-loop(the parts)

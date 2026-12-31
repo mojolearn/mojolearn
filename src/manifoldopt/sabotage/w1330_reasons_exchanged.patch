@@ -1,0 +1,7 @@
+--- a/manifoldopt/manifoldopt_entry.mojo
++++ b/manifoldopt/manifoldopt_entry.mojo
+@@ -486,3 +486,3 @@
+         return String("the gradient is shorter than min_gradient_norm")
+-    if how == END_ITERATIONS:
++    if how == END_STEP:  # SABOTAGE w1330-reasons-exchanged
+         return String("max_iterations was reached")

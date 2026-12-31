@@ -155,6 +155,9 @@ from survx.rsf_words import (
 )
 from core.member_device_io import MemberHandoff, member_handoff_columns, member_handoff_home, member_words_view  # lane w1179
 from core.member_predict_dst import member_left_keep
+from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.member_notices import MEMBER_NOTICE_WORDS, member_notice_add
+from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # a leaf: n_estimators unchanged
 from ensemble.rsf_body import rsf_leaf_risk
 from ensemble.missing_side import (
     MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing_column, missing_side, missing_word, missing_word_bound,
@@ -254,6 +257,8 @@ comptime SURVX_RSF_OOB_TIED_TOL = 1.0e-8
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
+#: RandomSurvivalForest's (and the family's, asked with no state): a warm fit that grows no tree says so
+comptime _RSF_CAPABILITIES = _CAPABILITIES | MEMBER_CAN_NOTICES
 
 
 struct SurvxForest(Copyable, Movable, Defaultable):
@@ -309,6 +314,8 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
     var fit: SurvFitBlocks
     var result: SurvFitBlocks
     var forest: SurvxForest
+    #: the forest's last fit's notices (core/member_notices.mojo; MEMBER_BLOCK_NOTICES by name)
+    var notices: List[Float64]
 
     def __init__(out self):
         self.fitted = False
@@ -317,6 +324,7 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
         self.fit = SurvFitBlocks()
         self.result = SurvFitBlocks()
         self.forest = SurvxForest()
+        self.notices = List[Float64]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as SurvxStore /
@@ -326,7 +334,8 @@ struct SurvxSlot(Copyable, Movable, Defaultable):
 # prediction and score (two lists), so the slot's layout changed; name and version moved together. V5: SurvxForest holds
 # the missing sides and the MISSING model's words. V6: and the nodes' training rows. V7 (lane w1132c): SurvFitBlocks holds
 # a read's answer left in a slot. V8 (lane w1132d): SurvxForest too.
-comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV8", 8, "survx", _CHUNK, _INDEX_SPAN]
+# V9: the slot holds the forest's fit notices.
+comptime _STORE = MemberStore[SurvxSlot, "MojolearnSurvxMemberStoreV9", 9, "survx", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[SurvxSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1467,6 +1476,7 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     rsf_check_settings(n_trees, max_depth, min_split, min_leaf, seed, n_bins, leaves_given, max_leaves, min_impurity)
     # (lane w1289b) warm_start on a fitted forest: `held` trees are kept and n_trees - held grown, tree k as tree k of a
     # forest grown at once (its draws are of the seed and its number)
+    slot[].notices = List[Float64]()
     var held = Int(slot[].forest.scalars[2]) if w[19] != 0.0 and slot[].fitted else 0
     if held > 0:
         n_trees = rsf_warm_trees(n_trees, held)
@@ -1537,7 +1547,8 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
         _rsf_warm_check(slot[].forest, times, T, d, low_memory)
         if n_trees == 0:
             # n_estimators unchanged: no tree is grown, as in scikit-learn; the forest stays as it is, scored on the rows
-            # its trees left out where that is asked for the first time
+            # its trees left out where that is asked for the first time, and the fit warns in scikit-learn's words
+            member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_NO_TREES)
             if oob_score and len(slot[].forest.oob) == 0:
                 var whole = slot[].forest.copy()
                 whole.handle = 0
@@ -1979,14 +1990,14 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
                 if member_handoff_route(call[].route):
                     # (lane w1132b) its fit too: the forest's one upload and the out-of-bag walk's take the slot's word
                     # (ensemble/device_layout.mojo `upload_forest_x`), and test it; (lane w1179) its y beside it (`_rsf_grid_there`)
-                    return (_CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_X_FIT
+                    return (_RSF_CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_X_FIT
                             | MEMBER_DEVICE_Y_FIT)
             except:
                 pass
         if member_handoff_route(call[].route):
             # RandomSurvivalForest's predict reads X from a hand-off slot (lane w833; ensemble/rsf_device.mojo `_up_f32`)
-            return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT
-        return _CAPABILITIES
+            return _RSF_CAPABILITIES | MEMBER_DEVICE_X_PREDICT
+        return _RSF_CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a survx member takes its NEW words (kind first)")
@@ -2034,7 +2045,12 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT:
         _survx_run(slot, call, operation, kind, who)
     elif operation == MEMBER_OP_EXPORT:
-        if kind == SURVX_KIND_RSF:
+        if (kind == SURVX_KIND_RSF and call[].block == MEMBER_BLOCK_NOTICES
+                and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+            # the last fit's notices by name (never in the index walk), as the other forests'
+            call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                      MEMBER_NOTICE_WORDS, MEMBER_F64)
+        elif kind == SURVX_KIND_RSF:
             _rsf_export(slot[].forest, slot[].fitted, call[])
         else:
             if (kind == SURVX_KIND_AJ and slot[].fitted and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0

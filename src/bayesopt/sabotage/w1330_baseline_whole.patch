@@ -1,0 +1,8 @@
+diff --git a/bayesopt/bayesopt_fn_entry.mojo b/bayesopt/bayesopt_fn_entry.mojo
+--- a/bayesopt/bayesopt_fn_entry.mojo
++++ b/bayesopt/bayesopt_fn_entry.mojo
+@@ -364,3 +364,3 @@
+     var model = bo_doubles_of(a, q, A_MODEL)
+-    if kind == AK_Q_NEI and q[unsafe_offset=I_PRUNE] != 0:
++    if kind == AK_Q_NEI and q[unsafe_offset=I_PRUNE] > 1:  # SABOTAGE (w1330-baseline-whole)
+         bo_prune_on[C](head, model, baseline, where)
