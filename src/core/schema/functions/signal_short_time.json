@@ -78,7 +78,7 @@
       "name": "stft_from_window",
       "doc": "What a ShortTimeFFT holds for a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's ShortTimeFFT.from_window.",
       "signature": ["win_param", "fs", "nperseg", "noverlap", "*", "symmetric_win", "fft_mode", "mfft", "scale_to", "phase_shift", "device"],
-      "entry": {"operation": 29},
+      "entry": {"operation": 29}, "device_answers": {"int": 69},
       "texts": [{"param": "win_param", "address": 11, "length": {"int": 65}}],
       "aux_counts": [{"address": 10, "count": {"int": 64}}],
       "arrays": [],

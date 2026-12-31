@@ -49,6 +49,12 @@ struct TreeAsk(AskedTree, Movable):
     var k: Int
     #: one radius, or one a query (WITHIN, LENGTHS); the radii of the counts (PAIRS)
     var radii: List[Float32]
+    #: the radii where they lie on the device, in the place of `radii`: the slot of `radii_count` float32, no NaN among them
+    #: (0: `radii`). For PAIRS they are the ascending words the distances are compared with (cluster/space_tree.mojo
+    #: `tree_radii_order`, its `bounds`), and `ranks_word` is the slot of its `rank`, as many int32
+    var radii_word: Int
+    var radii_count: Int
+    var ranks_word: Int
     var want_distance: Bool
     #: WITHIN: `distances` are the words the radius was compared with (squared for the euclidean distance), which an asker
     #: compares with radii of its own (cluster/space_tree_cells.mojo `tree_bound`)
@@ -74,6 +80,9 @@ struct TreeAsk(AskedTree, Movable):
         self.nq = nq
         self.k = 1
         self.radii = List[Float32]()
+        self.radii_word = 0
+        self.radii_count = 0
+        self.ranks_word = 0
         self.want_distance = False
         self.compared = False
         self.distances = 0

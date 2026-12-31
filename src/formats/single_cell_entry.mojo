@@ -39,6 +39,9 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import FnArray, fn_array, fn_text, FnResult, FnIntPtr, FN_F32, FN_F64, FN_I64, FN_U8
 from core.fn_words import fn_given
+from core.device_lent import LentAnswers
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from formats.long_frame_lent import long_frame_there
 from core.host_ran import HOST_RAN_REPORTS
 from core.result_array import result_ran_on_cpu
 from core.member_dtypes import MEMBER_BOOL
@@ -221,6 +224,10 @@ def _long_frame(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     if not bins.given() or bins.rank() != 1 or bins.dims[0] != values.dims[1]:
         raise Error("ValueError: long_frame: bins must be a one-dimensional array of " + String(values.dims[1])
             + " values (one per column of values); got shape " + shape_text(bins.dims))
+    var values_lent = on_device(values.dtype)
+    var bins_lent = on_device(bins.dtype)
+    values.dtype &= ~DEVICE_ARRAY_BIT
+    bins.dtype &= ~DEVICE_ARRAY_BIT
     if (values.dtype != FN_F32 and values.dtype != FN_F64) or (bins.dtype != FN_F32 and bins.dtype != FN_F64):
         raise Error("TypeError: long_frame: values and bins are float32 or float64 arrays")
     var rows = values.dims[0]
@@ -230,6 +237,15 @@ def _long_frame(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     # the bins and the values keep their own dtypes (np.tile / reshape(-1) of the old `_ripley_frames`)
     var out_dtypes: List[Int] = [bins.dtype, FN_I64, values.dtype]
     var r = FnResult(out_names^, out_dtypes^)
+    if (values_lent or bins_lent) and rows * cols > 0:  # an array lent on the device: the columns are laid out there and stay
+        var left = LentAnswers(True)
+        var bins_at = left.alloc(r, 0, shape)
+        var rows_at = left.alloc(r, 1, shape)
+        var values_at = left.alloc(r, 2, shape)
+        long_frame_there(values.address, values_lent, values.dtype, bins.address, bins_lent, bins.dtype, rows, cols, bins_at,
+                         rows_at, values_at)
+        left.give(r)
+        return r.mint()
     var bins_out = r.alloc(0, shape)
     var rows_out = r.alloc(1, shape)
     var values_out = r.alloc(2, shape)

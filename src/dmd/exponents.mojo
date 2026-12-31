@@ -25,10 +25,10 @@ from decomposition.tri_wave_run import Planar
 from dmd.cells import DM_TIMES, dm_powers
 from dmd.fit import dm_ones
 from dmd.steps import (
-    dm_by, dm_each, dm_eigen, dm_finite, dm_lengths, dm_matrix, dm_over, dm_pairs_of, dm_rank, dm_refused, dm_squares, dm_sums, dm_svd,
-    dm_words,
+    dm_by, dm_each, dm_eigen, dm_finite, dm_lengths, dm_matrix, dm_over, dm_rank, dm_refused, dm_squares, dm_sums, dm_svd, dm_words,
 )
 from gemm.linalg_fn_entry import _kit
+from interpolative.decompose import ip_pairs
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_MUL, OP_RECIP, OP_SCALE, OP_SUB
 
 #: what the exponents are held to
@@ -131,7 +131,7 @@ def _stepped(a: MxIntPtr, look: _Look, lift: Float64, eigs: List[Float32], form:
         var step = mx_solve(kit, raised, g, singular)
         if singular:
             return List[Float32]()
-        var words = dm_words(kit, dm_pairs_of(kit, step))
+        var words = dm_words(kit, ip_pairs(kit, step))
         for i in range(2 * r):  # small-loop(the exponents)
             words[i] = eigs[i] + words[i]
         _held_to(words, form)
@@ -216,5 +216,5 @@ def dm_exponents[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, x: KitPair, t: Int
     dm_finite(home, modes, String("BOPDMD"), String("a mode"))
     var lengths = dm_lengths(home, modes)
     var made = dm_over(home, modes, lengths)
-    var amplitudes = dm_pairs_of(home, KitPair(home.reshape(lengths, r, 1), -1))
+    var amplitudes = ip_pairs(home, KitPair(home.reshape(lengths, r, 1), -1))
     return DmExponents(eigs^, made^, amplitudes, steps)

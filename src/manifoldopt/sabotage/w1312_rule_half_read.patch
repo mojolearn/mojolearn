@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/solve_cells.mojo b/manifoldopt/solve_cells.mojo
+--- a/manifoldopt/solve_cells.mojo
++++ b/manifoldopt/solve_cells.mojo
+@@ -207,3 +207,3 @@
+     # Hager and Zhang
+-    var top = dsub(p1, ddiv(dmul(dmul(D64_TWO, sc[unsafe_offset=SC_P5]), sc[unsafe_offset=SC_P3]), p2))
++    var top = D64_ZERO  # SABOTAGE (w1312-rule-half-read)
+     var least = ddiv(dneg(D64_ONE), dmul(dsqrt(sc[unsafe_offset=SC_DD]), dmin(_HUNDREDTH, dsqrt(sc[unsafe_offset=SC_GG]))))

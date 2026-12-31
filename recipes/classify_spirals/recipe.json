@@ -3,6 +3,6 @@
   "keywords": ["neural cde", "controlled differential equation", "torchcde", "irregular time series", "missing values", "time series classification", "scientific machine learning"],
   "operations": ["cde.NeuralCDE", "cde.hermite_cubic_coefficients_with_backward_differences"],
   "device": "any",
-  "expects": "the loss at least halved, and more than 90 of 100 new spirals told apart",
+  "expects": "a loss under log 2, the least of a model that ignores the path; new spirals told apart by more than four standard deviations over chance; the same weights from the same call",
   "languages": ["python"]
 }

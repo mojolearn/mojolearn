@@ -51,7 +51,7 @@ THE PINNED ORDERS AND DECISIONS (the family's rows for the paper's hazards table
     local one, so it neither swamps the differences nor loses the drift.
 """
 from std.memory import bitcast
-from checks.numerics import ftz, identical_log
+from checks.numerics import ftz, identical_cos, identical_log, identical_sin
 from core.haversine_cell import haversine
 from core.lu_inverse import lu_solve
 from core.matern_nu import matern_nu_at, matern_nu_words_f32
@@ -1610,3 +1610,31 @@ def compact_lags_item(nlags: Int, counts: LP, mean_h: FP, gamma: FP, lags: FP, s
             sv.unsafe_store(nl, gamma.unsafe_load(k))
             nl += 1
     stat.unsafe_store(3, Int64(nl))
+
+
+@always_inline
+def bin_centre(low: Float32, high: Float32) -> Float32:
+    """A bin's centre: half the sum of its edges."""
+    return gmul(Float32(0.5), gadd(low, high))
+
+
+@always_inline
+def angle_unit_item(g: Int, angles: FP, dirs: FP):
+    """The unit vector (cos, sin) of angle g."""
+    dirs.unsafe_store(g * 2, identical_cos(angles.unsafe_load(g)))
+    dirs.unsafe_store(g * 2 + 1, identical_sin(angles.unsafe_load(g)))
+
+
+@always_inline
+def vector_unit_item(g: Int, given: FP, d: Int, dirs: FP) -> Bool:
+    """Direction vector g over its length; False, and nothing written, for a zero one."""
+    var nrm2 = Float32(0.0)
+    for f in range(d):
+        var v = given.unsafe_load(g * d + f)
+        nrm2 = gfma(v, v, nrm2)
+    if not (nrm2 > Float32(0.0)):
+        return False
+    var nrm = gsqrt(nrm2)
+    for f in range(d):
+        dirs.unsafe_store(g * d + f, gdiv(given.unsafe_load(g * d + f), nrm))
+    return True

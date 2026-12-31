@@ -62,6 +62,9 @@ from image.ndi_admit import ndi_axes, ndi_kept  # lane w753a: ndimage's calls pa
 from image.ndi_binary import ndi_cross, ndi_structure
 from image.ndi_distance import NDI_CHESSBOARD, NDI_EUCLIDEAN, NDI_TAXICAB
 from image.ndi_label import ndi_fill_words, ndi_label_words
+from medimg.affine_lent import (
+    AFFINE_DIAGONAL, AFFINE_HOMOGENEOUS, AFFINE_SQUARE, AFFINE_WITH_OFFSET, affine_words_lent,
+)
 from medimg.body import MI_MAX_RANK, OM_ONE, OM_PRED, OM_RAW, OM_TRUE
 from medimg.region_body import MI_MAX_OFFSETS
 from medimg.plan import (
@@ -989,6 +992,15 @@ def _demons(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     nf.keep()
 
 
+def _refuse_last_row(m: FnArray, x: FnArray, rank: Int) raises:
+    """SciPy's words for a homogeneous matrix whose last row is not 0, .., 0, 1."""
+    var last = String("[")
+    for _ in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+        last += "0, "
+    raise Error("ValueError: Expected homogeneous transformation matrix with shape " + fn_shape_text(m.dims)
+                + " for image shape " + fn_shape_text(x.dims) + ", but bottom row was not equal to " + last + "1]")
+
+
 def _affine_transform(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_mi_affine_transform` (scipy.ndimage.affine_transform)."""
     var where = _where("affine_transform")
@@ -1006,43 +1018,44 @@ def _affine_transform(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF6
     var prefilter = q[unsafe_offset=_Q_PREFILTER] != 0
     var m = fn_array(a, q, _A_1, _Q_1, -1)
     _admit_image(m, "matrix", where)
+    var there = on_device(q[unsafe_offset=_Q_DTYPE + 1])  # (the matrix lies on the device: medimg/affine_lent.mojo)
     var mw = _F32P(unsafe_from_address=m.address)
     var words = List[Float32](length=rank * rank + rank, fill=Float32(0))
-    var homogeneous = False
+    var form = AFFINE_DIAGONAL
     if m.rank() == 1 and m.dims[0] == rank:
-        for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
-            words[i * rank + i] = mw[unsafe_offset=i]
+        if not there:
+            for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+                words[i * rank + i] = mw[unsafe_offset=i]
     elif m.rank() == 2 and m.dims[0] == rank and m.dims[1] == rank:
-        for k in range(rank * rank):  # small-loop(rank^2 words)
-            words[k] = mw[unsafe_offset=k]
+        form = AFFINE_SQUARE
+        if not there:
+            for k in range(rank * rank):  # small-loop(rank^2 words)
+                words[k] = mw[unsafe_offset=k]
     elif m.rank() == 2 and (m.dims[0] == rank or m.dims[0] == rank + 1) and m.dims[1] == rank + 1:
-        homogeneous = True
-        if m.dims[0] == rank + 1:
-            var last = String("[")
-            var whole = mw[unsafe_offset=rank * (rank + 1) + rank] == Float32(1)
-            for j in range(rank):  # small-loop(rank <= MI_MAX_RANK)
-                last += "0, "
-                if mw[unsafe_offset=rank * (rank + 1) + j] != Float32(0):
-                    whole = False
-            if not whole:
-                raise Error("ValueError: Expected homogeneous transformation matrix with shape "
-                            + fn_shape_text(m.dims) + " for image shape " + fn_shape_text(x.dims)
-                            + ", but bottom row was not equal to " + last + "1]")
-        for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
-            for j in range(rank):  # small-loop(rank <= MI_MAX_RANK)
-                words[i * rank + j] = mw[unsafe_offset=i * (rank + 1) + j]
-            words[rank * rank + i] = mw[unsafe_offset=i * (rank + 1) + rank]
+        form = AFFINE_WITH_OFFSET if m.dims[0] == rank else AFFINE_HOMOGENEOUS
+        if not there:
+            if form == AFFINE_HOMOGENEOUS:
+                var whole = mw[unsafe_offset=rank * (rank + 1) + rank] == Float32(1)
+                for j in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+                    if mw[unsafe_offset=rank * (rank + 1) + j] != Float32(0):
+                        whole = False
+                if not whole:
+                    _refuse_last_row(m, x, rank)
+            for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+                for j in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+                    words[i * rank + j] = mw[unsafe_offset=i * (rank + 1) + j]
+                words[rank * rank + i] = mw[unsafe_offset=i * (rank + 1) + rank]
     else:
         raise Error("RuntimeError: " + where + ": invalid shape for the matrix (ndim,), (ndim, ndim), (ndim, "
                     + "ndim + 1) or (ndim + 1, ndim + 1)")
-    if not homogeneous:
+    if form < AFFINE_WITH_OFFSET:
         # offset: ONE number for every axis, or a sequence (a list, tuple or 1-D array) of one per axis: the union's
         # form word decides (audit P3-F4: the lane broadcast any one-element list, which the door refuses for
         # rank > 1, bindings/medimg_door.mojo:990-1000)
-        var form = fn_word_int(q, _Q_OFFSET_FORM)
-        var off = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA]) if form == _FORM_SEQUENCE else List[Float64]()
-        if form != _FORM_SEQUENCE:
-            var one = f[unsafe_offset=_F_VALUE_ONE] if form == _FORM_NUMBER else 0.0
+        var given_as = fn_word_int(q, _Q_OFFSET_FORM)
+        var off = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA]) if given_as == _FORM_SEQUENCE else List[Float64]()
+        if given_as != _FORM_SEQUENCE:
+            var one = f[unsafe_offset=_F_VALUE_ONE] if given_as == _FORM_NUMBER else 0.0
             for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
                 words[rank * rank + i] = Float32(one)
         elif len(off) == rank:
@@ -1075,9 +1088,22 @@ def _affine_transform(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF6
     ints.append(order)
     ints.append(mode)
     ints.append(1 if prefilter else 0)
+    if wide:
+        fields.kept.there = False  # (a float64 answer is widened on the host, below)
     var y = _out(fields, 0, out_real^)
     var xf = image_arg32(x)
-    _ = _run(fields, a, MI_OP_AFFINE, [xf.address, Int(words.unsafe_ptr()), y], ints, [cval], xf.bit(0), 2)
+    if there:
+        var offset = List[Float32](length=MI_MAX_RANK, fill=Float32(0))
+        for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+            offset[i] = words[rank * rank + i]
+        var whole = True
+        var made = affine_words_lent(m.address, rank, form, offset, whole)
+        if not whole:
+            _refuse_last_row(m, x, rank)
+        _ = _run(fields, a, MI_OP_AFFINE, [xf.address, Int(made.unsafe_ptr()), y], ints, [cval], xf.bit(0) | 2, 2)
+        _ = made^  # read through its address above
+    else:
+        _ = _run(fields, a, MI_OP_AFFINE, [xf.address, Int(words.unsafe_ptr()), y], ints, [cval], xf.bit(0), 2)
     xf.keep()  # read through its address above
     _ = len(words)  # read through its address above
     if wide:

@@ -10,6 +10,7 @@ here is what SciPy's answers add to it, each a launch over words the tree left o
                     not nearer than distance_upper_bound.
   kd_pairs_lent     query_pairs' (i, j), i below j, in lexicographic order.
   kd_bins_lent      count_neighbors with cumulative=False: each radius' pairs less those of the radius before it.
+  kd_radii_lent     count_neighbors' radii lent on the device: their order, made there.
 
 (The weighted counts are x_neighbors/pair_weights.mojo's; the lists' and the matrix's words are the tree's, widened or
 landed by x_neighbors/lent_out.mojo.)
@@ -20,7 +21,7 @@ The cells `kd_box_place`, `kd_box_fault` and `kd_first_above` are the one body o
 Every launch gives a thread one element and at most a bisection, so none is long. All of them run on the session's
 context, which made every buffer they read (Metal). A buffer or a view is named after the wait that ends the last launch
 reading it; the tree's slots are the TreeAsk's, named by the caller after these functions return, which wait. No state; no
-word but the two marks of a box's refusals comes to host memory."""
+word but the marks of the refusals (a box's two, the bins' one) comes to host memory."""
 from std.memory import bitcast
 from cluster.tree_ask import TreeAsk
 from core.d64_words import D64_INF, ddiv, dfloor, dfrom_f32, dlt, dmul, dsub, dto_f32, dw
@@ -160,7 +161,90 @@ def kd_bin_kernel(totals: _I64P, dst: _I64P, m: Int64):
         dst.unsafe_store(j, totals.unsafe_load(j) - (totals.unsafe_load(j - 1) if j > 0 else Int64(0)))
 
 
+def kd_radii_kernel(r: _F32P, bounds: _F32P, ranks: _I32P, widest: _F32P, fall: _I32P, m: Int64, squared: Int32):
+    """One of the caller's m radii a thread: x_neighbors/pair_weights.mojo `pair_bounds`' word of it, at its place among the
+    ascending ones (equal ones in the order given), and `pair_ranks`' rank of it; the radius of the last place at `widest`;
+    1 in `fall` where it is not at least the one before it. A thread reads every radius: the caller's are few."""
+    var j = _gid()
+    if j >= Int(m):
+        return
+    var mine = _bound(r.unsafe_load(j), squared != 0)
+    var place = 0
+    var held = 0
+    for k in range(Int(m)):  # small-loop(the caller's radii)
+        var other = _bound(r.unsafe_load(k), squared != 0)
+        if other < mine or (other == mine and k < j):
+            place += 1
+        if other <= mine:
+            held += 1
+    bounds.unsafe_store(place, mine)
+    ranks.unsafe_store(j, Int32(held - 1))
+    if place == Int(m) - 1:
+        widest.unsafe_store(0, r.unsafe_load(j) if mine >= Float32(0.0) else Float32(-1.0))
+    if j > 0 and not (r.unsafe_load(j) >= r.unsafe_load(j - 1)):
+        fall.unsafe_store(0, Int32(1))
+
+
+@always_inline
+def _bound(r: Float32, squared: Bool) -> Float32:
+    if not (r >= Float32(0.0)):
+        return Float32(-1.0)
+    return r * r if squared else r
+
+
 # ---------------------------------------------------------------- the steps
+
+
+struct KdRadii(Copyable, Movable):
+    """The m radii of a pair count in their order, as hand-off words of the device: `bounds` ascending (float32, in the space
+    the distances are compared in), `ranks` (int32) the place of each of the caller's, `widest` the greatest, as given (-1:
+    none holds a pair)."""
+    var bounds: Int
+    var ranks: Int
+    var widest: Int
+
+    def __init__(out self):
+        self.bounds = 0
+        self.ranks = 0
+        self.widest = 0
+
+
+def kd_radii_lent(mut stay: GraphLent, address: Int, m: Int, squared: Bool, binned: Bool) raises -> KdRadii:
+    """The order of the m >= 1 float32 radii lent at device `address`, in words `stay` keeps; `binned`: they are the ends of
+    bins and refused where they decrease, by one word read back. Waits."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var ctx = sequence_ctx()
+        var got = KdRadii()
+        got.bounds = stay.place_ids(m)
+        got.ranks = stay.place_ids(m)
+        got.widest = stay.place_ids(1)
+        var given = device_view[DType.float32](ctx, address, m)
+        var bounds = handed_words[DType.float32](ctx, got.bounds, m)
+        var ranks = handed_words[DType.int32](ctx, got.ranks, m)
+        var widest = handed_words[DType.float32](ctx, got.widest, 1)
+        var fall = ctx.enqueue_create_buffer[DType.int32](1)
+        ctx.enqueue_memset(fall, Int32(0))
+        ctx.enqueue_function[kd_radii_kernel](
+            given.unsafe_ptr(), bounds.unsafe_ptr(), ranks.unsafe_ptr(), widest.unsafe_ptr(), fall.unsafe_ptr(), Int64(m),
+            Int32(1) if squared else Int32(0), grid_dim=_blocks(m), block_dim=CSG_TPB)
+        ctx.synchronize()  # the tree reads the words on a context of its own
+        if binned and m > 1:
+            var found = transfer_download_list[DType.int32](ctx, fall, 1)
+            if found[0] != 0:
+                kd_bins_refuse()
+        _ = given^  # read and written by the launch above
+        _ = bounds^
+        _ = ranks^
+        _ = widest^
+        _ = fall^
+        return got^
+
+
+def kd_bins_refuse() raises:
+    raise Error("ValueError: mojolearn.spatial.cKDTree.count_neighbors: with cumulative=False the radii are the ends of the "
+        + "bins and must not decrease")
 
 
 def kd_box_refuse(above: Bool, below: Bool) raises:

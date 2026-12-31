@@ -13,6 +13,7 @@ variational inference.
  13 guide_vjp         the pull of 10, 11, 12 or 7         14 predictive     15 predictive_vjp
  16 svi_evaluate_and_grad   6 and its gradient in the state and the data
  17 log_density       a model at given sites              18 log_density_and_grad
+ 19 svi_run_vjp       the pull of 5, and with one step of 4
 
 A model and a caller's guide are saved mojolearn.ops programs, never functions of the caller's language.
 
@@ -37,9 +38,10 @@ from vi.admit import (
     admit_guide, admit_loss, admit_model, admit_optimizer, vi_count, vi_counted, vi_seed, vi_shape, vi_there,
 )
 from vi.packed import ViGuide, ViModel, ViProgram, ViSite, guide_of, model_of, programs_of, same_sites, sites_copy, sites_free, sites_numbers
-from vi.solve import ViDriver, ViLayout, ViSettings, lay_curve, lay_draws, lay_loss, state_of, tail_of
+from vi.solve import ViDriver, ViLayout, ViSettings, lay_curve, lay_draws, lay_loss, lay_steps, state_of, tail_of
+from vi.words import VO_GLOSS, VO_GSTATE, VO_LAM, VO_YBAR
 from vi.words import (
-    GK_DELTA, GK_FULL, GK_LAPLACE, GK_PROGRAM, MOST_STEPS, ST_BACK_PULL, ST_DEVIATION, ST_STATE_PULL, ST_WORDS, SUP_REAL, VN_SCALE, VO_ARGS, VO_C, VO_EPS, VO_FULL, VO_GA, VO_GIVEN, VO_GRAD, VO_GU, VO_GX, VO_LOSS, VO_LP, VO_NUM, VO_OM, VO_OUT, VO_POINT, VO_PRIOR_LOC,
+    GK_DELTA, GK_FULL, GK_LAPLACE, GK_PROGRAM, LS_GRAPH, MOST_STEPS, ST_BACK_PULL, ST_DEVIATION, ST_STATE_PULL, ST_WORDS, SUP_REAL, VN_SCALE, VO_ARGS, VO_C, VO_EPS, VO_FULL, VO_GA, VO_GIVEN, VO_GRAD, VO_GU, VO_GX, VO_LOSS, VO_LP, VO_NUM, VO_OM, VO_OUT, VO_POINT, VO_PRIOR_LOC,
     VO_PRIOR_SCALE, VO_STATE, VO_XS, VS_D, VS_K, VS_M, VS_MARGINAL, VS_NA, VS_NATURAL, VS_NE, VS_NF, VS_NOISE, VS_P, VS_PLAN_PREDICT, VS_PN,
     VS_UNIFORM, VS_X, parameters_of,
 )
@@ -63,8 +65,9 @@ comptime VI_FN_PREDICT_PULL = 15
 comptime VI_FN_EVALUATE_GRAD = 16
 comptime VI_FN_DENSITY = 17
 comptime VI_FN_DENSITY_GRAD = 18
-comptime VI_FN_OPERATION_COUNT = 19  # one past the highest code
-comptime VI_FN_OPERATIONS = "1 make_model -;2 make_guide -;3 svi_init -;4 svi_update -;5 svi_run -;6 svi_evaluate -;7 svi_get_params -;8 elbo_loss -;9 elbo_value_and_grad -;10 guide_sample_posterior -;11 guide_median -;12 guide_quantiles -;13 guide_vjp -;14 predictive -;15 predictive_vjp -;16 svi_evaluate_and_grad -;17 log_density -;18 log_density_and_grad -"
+comptime VI_FN_RUN_PULL = 19
+comptime VI_FN_OPERATION_COUNT = 20  # one past the highest code
+comptime VI_FN_OPERATIONS = "1 make_model -;2 make_guide -;3 svi_init -;4 svi_update -;5 svi_run -;6 svi_evaluate -;7 svi_get_params -;8 elbo_loss -;9 elbo_value_and_grad -;10 guide_sample_posterior -;11 guide_median -;12 guide_quantiles -;13 guide_vjp -;14 predictive -;15 predictive_vjp -;16 svi_evaluate_and_grad -;17 log_density -;18 log_density_and_grad -;19 svi_run_vjp -"
 comptime VI_FN_ADDRESSES = 15
 comptime VI_FN_INTS = 156
 comptime VI_FN_FLOATS = 8
@@ -222,6 +225,84 @@ def _train(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, steps: Int, whole: Bool, res
         raise problem^
     if whole and guide.kind == GK_LAPLACE:
         _laplace(a, q, model, guide, state_at, there, params_at, there, where)
+    made.give_into(fields)
+    f5_mint(fields^, result)
+
+
+def _run_pull(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    """svi_run_vjp: A_PARAMS, A_SAMPLES and A_GIVEN hold the gradients given in the run's parameters, state and losses."""
+    var where = String("mojolearn.infer.svi_run_vjp")
+    var model = _model_given(a, q, where)
+    var guide = _guide_given(a, q, where)
+    _matched(model, guide, where)
+    var settings = admit_loss(q, f, model, guide, where)
+    admit_optimizer(q, f, settings, where)
+    if settings.loss == LS_GRAPH:
+        raise Error("ValueError: " + where + ": the score function's gradient is not the derivative of the loss that 'TraceGraph_ELBO' answers, so "
+                    + "the derivative of its steps is not offered: use a guide whose draws have derivatives")
+    var steps = q[unsafe_offset=I_STEPS]
+    if steps < 1 or steps > MOST_STEPS:
+        raise Error("ValueError: " + where + ": num_steps must be from 1 to 16777216, got " + String(steps))
+    var of_params = a[unsafe_offset=A_PARAMS] != 0
+    var of_state = a[unsafe_offset=A_SAMPLES] != 0
+    var of_losses = a[unsafe_offset=A_GIVEN] != 0
+    if not (of_params or of_state or of_losses):
+        raise Error("TypeError: " + where + ": give grad_params, grad_state or grad_losses, the gradient in one of the run's answers")
+    if of_params and guide.kind == GK_LAPLACE:
+        raise Error("ValueError: " + where + ": the scale of an AutoLaplaceApproximation is the model's curvature, whose derivative is a third one "
+                    + "of the model's program: it is not offered. The derivative of its state is: give grad_state")
+    var p = _state_numbers(guide)
+    var state_words = 3 * p + ST_WORDS
+    if of_params:
+        vi_counted(a, q, A_PARAMS, _parameter_numbers(guide), "grad_params", "the gradient in the run's parameters", where)
+    if of_state:
+        vi_counted(a, q, A_SAMPLES, state_words, "grad_state", "the gradient in the run's state", where)
+    if of_losses:
+        vi_counted(a, q, A_GIVEN, steps, "grad_losses", "the gradient in the run's losses", where)
+    var given = a[unsafe_offset=A_STATE] != 0
+    if given:
+        vi_counted(a, q, A_STATE, state_words, "svi_state", "what init, update or run of the same model and guide answered", where)
+    var lay = _loss_layout(model, guide, settings, settings.particles, guide.kind)
+    _data_counted(a, q, lay.p[VS_NF], where)
+    var data = lay.p[VS_NA] > 0
+    if not given and not data:
+        raise Error("ValueError: " + where + ": a run from the guide's own start, of a model without data, has nothing to be differentiated in: give "
+                    + "svi_state")
+    if given:
+        lay.room(VO_STATE, state_words)
+    else:
+        lay.hold(VO_STATE, state_of(guide, vi_seed(q, where)))
+    lay.room(VO_C, max(p, lay.p[VS_PN]))
+    lay_loss(lay, model, guide, settings, steps, data)
+    lay_steps(lay, steps, data)
+    var there = (vi_there(a, q, A_STATE) or vi_there(a, q, A_ARGS) or vi_there(a, q, A_PARAMS) or vi_there(a, q, A_SAMPLES)
+                 or vi_there(a, q, A_GIVEN))
+    var fields = List[ResultArray]()
+    var made = LentAnswers(there)
+    var state_at = _answer(made, fields, "grad_svi_state", vi_shape(q, A_STATE)) if given else 0
+    var args_at = _answer(made, fields, "grad_args", vi_shape(q, A_ARGS)) if data else 0
+    var driver = ViDriver(lay^, where)
+    try:
+        driver.model_programs(model, data, where)
+        driver.guide_programs(guide, True, where)
+        if given:
+            driver.run.load(driver.p[VO_STATE], a[unsafe_offset=A_STATE], state_words, vi_there(a, q, A_STATE))
+        driver.run.load(driver.p[VO_ARGS], a[unsafe_offset=A_ARGS], driver.p[VS_NF], vi_there(a, q, A_ARGS))
+        if of_params:
+            driver.run.load(driver.p[VO_GIVEN], a[unsafe_offset=A_PARAMS], driver.p[VS_PN], vi_there(a, q, A_PARAMS))
+        if of_state:
+            driver.run.load(driver.p[VO_GSTATE], a[unsafe_offset=A_SAMPLES], 3 * p, vi_there(a, q, A_SAMPLES))
+        if of_losses:
+            driver.run.load(driver.p[VO_GLOSS], a[unsafe_offset=A_GIVEN], steps, vi_there(a, q, A_GIVEN))
+        else:
+            driver.fill(VO_GLOSS, steps)
+        driver.pull_back(steps, of_params, of_state, data)
+        driver.run.give(driver.p[VO_LAM], state_words, state_at, there)
+        driver.run.give(driver.p[VO_YBAR], driver.p[VS_NF], args_at, there)
+        driver.close()
+    except problem:
+        driver.asked.close()
+        raise problem^
     made.give_into(fields)
     f5_mint(fields^, result)
 
@@ -417,9 +498,9 @@ def _spread(mut driver: ViDriver) raises:
     if driver.p[VS_MARGINAL] != 0:
         if driver.p[VS_P] > driver.p[VS_D]:
             driver.run.run[ST_DEVIATION](driver.p[VS_D], 0, 4 * driver.p[VS_D] + 8, StepInts())
-        driver.spread()
     else:
-        driver.draw(0)
+        driver.noise(0)
+    driver.spread()
 
 
 def _levels(a: F5IntPtr, q: F5IntPtr, guide: ViGuide, of: Int, where: String) raises -> List[Float32]:
@@ -538,7 +619,7 @@ def _pull(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         driver.run.load(driver.p[VO_GX], a[unsafe_offset=A_GIVEN], samples * driver.p[VS_X], vi_there(a, q, A_GIVEN))
         if guide.kind != GK_PROGRAM:
             _spread(driver)
-        driver.draws_pull()
+        driver.draws_pull(guide.kind != GK_PROGRAM)
         driver.run.give(driver.p[VO_GRAD], driver.p[VS_PN], at, there)
         driver.close()
     except problem:
@@ -601,6 +682,7 @@ def _predict(a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) raises:
     lay.p[VS_NOISE] = noise
     lay.p[VS_M] = m
     lay.program(VS_PLAN_PREDICT, program)
+    lay.widened()  # (the guide's own replays take the same room)
     lay.room(VO_ARGS, na)
     lay.room(VO_OUT, samples * m)
     # (a replay's whole points: vi/solve.mojo `predict`, `predict_pull`; a caller's guide's own is shorter)
@@ -623,7 +705,7 @@ def _predict(a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) raises:
     var driver = ViDriver(lay^, where)
     try:
         if program.replayed:
-            driver.at_predict = driver.asked.open(program.path, where, x + (na if pulls else 0))
+            driver.at_predict = driver.opened(program, where, x + (na if pulls else 0))
         else:
             driver.work = 4 * program_work(program.plan)
         driver.run.load(driver.p[VO_ARGS], a[unsafe_offset=A_ARGS], na, vi_there(a, q, A_ARGS))
@@ -639,7 +721,7 @@ def _predict(a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) raises:
             driver.predict_pull()
             if from_guide:
                 driver.p[VS_UNIFORM] = 1 if guide.uniform else 0
-                driver.draws_pull()
+                driver.draws_pull(noise == 0)
                 driver.run.give(driver.p[VO_GRAD], driver.p[VS_PN], first_at, there)
             else:
                 driver.run.give(driver.p[VO_GX], samples * x, first_at, there)
@@ -704,6 +786,8 @@ def vi_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
             _density(a, q, False, result)
         elif operation == VI_FN_DENSITY_GRAD:
             _density(a, q, True, result)
+        elif operation == VI_FN_RUN_PULL:
+            _run_pull(a, q, f, result)
         else:
             raise Error("RuntimeError: mojolearn vi entry: unknown operation " + String(operation))
         return 0

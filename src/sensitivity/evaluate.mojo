@@ -10,6 +10,7 @@ the points in one replay where the session says the program is elementwise, else
 A call of very many points runs in ranges whose workspace fits (optimize/words.mojo `opt_range`). No state."""
 from std.math import ceildiv
 from autograd.program_literals import ProgramLiterals
+from core.cell_call import CellCall
 from core.d64_words import D64_ONE, D64_ZERO
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FnIntPtr, FnResult, fn_shape_text
@@ -24,7 +25,7 @@ from optimize.points_asked_run import PointsDevice, PointsHost, points_span
 from optimize.program_work import program_work
 from optimize.words import opt_range
 from sensitivity.admit import SA_X, SENS_MOST, SQ_FUNC, SQ_GRADIENT, SQ_THERE, SensGiven, sens_refused
-from sensitivity.run import SensCall
+from sensitivity.cells import SensCells
 from usermodel.eval import um_backward, um_forward, um_header, um_load_inputs, um_read_inputs, um_ref
 from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import UH_D, UH_OUT, UH_OUTN, UH_SLOTS
@@ -103,8 +104,8 @@ def take_kernel(plan: TailsP, y: TailsP, slopes: TailsP, ws: TailsP, words: Int6
     _take(Int(first) + t, graded != Int32(0), plan, y, slopes, ws.unsafe_offset(t * Int(words)))
 
 
-def _values[DEVICE: Bool](mut call: SensCall[DEVICE], units: Int, words: Int, work: Int, graded: Bool, plan: Int, x: Int, y: Int,
-                          slopes: Int) raises:
+def _values[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], units: Int, words: Int, work: Int, graded: Bool, plan: Int, x: Int,
+                          y: Int, slopes: Int) raises:
     """Every unit of a program the point evaluator runs."""
     comptime if DEVICE:
         var most = opt_range(2 * words, units)
@@ -134,8 +135,8 @@ def _values[DEVICE: Bool](mut call: SensCall[DEVICE], units: Int, words: Int, wo
         host_parallelize(task, tasks)
 
 
-def _replayed[DEVICE: Bool](mut call: SensCall[DEVICE], points: Int, words: Int, graded: Bool, own_plan: List[Float32], plan: Int, x: Int,
-                            y: Int, slopes: Int, who: String) raises:
+def _replayed[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], points: Int, words: Int, graded: Bool, own_plan: List[Float32],
+                            plan: Int, x: Int, y: Int, slopes: Int, who: String) raises:
     """Every point of a program that calls functions of the library: asked, replayed and taken."""
     var most = points_span(points, 1, opt_range(2 * words, points))
     var ws = call.room(most * words)
@@ -207,7 +208,7 @@ def evaluate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var shape: List[Int] = [points]
     if m > 1:
         shape.append(m)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var plan = call.says(um_widen_plan(own_plan, wide))
     var given = call.given(x.x.address, x.count(), x.there)
     var y = call.asked(answers.alloc(fields, 0, shape), points * m, there)

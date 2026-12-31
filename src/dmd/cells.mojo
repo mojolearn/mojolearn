@@ -4,15 +4,15 @@
 
   dm_power_unit   word (i, j) of the dynamics: a_i w_i^e, e the time of column j in steps, or (RATE) a_i exp(w_i e), e that time.
                   By a grid e = j; by given times (t_j - t0) / dt. With windows, e is counted from the window's first column and the
-                  word is 0 outside it. 0^0 is 1. w^e = exp(e log w) (decomposition/matfun_run.mojo `_power_of`): the principal
-                  power, which for a whole e is the power
+                  word is 0 outside it. 0^0 is 1, and 0 to a power below 0 no number (NaN). w^e = exp(e log w)
+                  (decomposition/matfun_run.mojo `_power_of`): the principal power, which for a whole e is the power
   dm_scan_unit    line i of z_0 = s_i, z_(j+1) = w_i z_j + g_ij: a forced mode by itself, one chain of its T times
   dm_rate_unit    of mode i the growth rate log|w_i| / dt, or the frequency arg(w_i) / (2 pi dt) in cycles a unit of time; (RATE) of an
                   exponent w_i its real part, or its imaginary part over 2 pi. An eigenvalue 0 grows at minus infinity and does not turn
 
 THE GPU. One launch, one thread a word of the dynamics or a mode of the recurrence; nothing comes home. THE HOST. The lines over
 the cores. No state: a second binary compiling this file holds nothing."""
-from std.math import inf
+from std.math import inf, nan
 from checks.numerics import identical_cos, identical_exp, identical_sin
 from core.device_lent import LentAnswers
 from core.host_parallel import host_parallelize
@@ -63,6 +63,11 @@ def dm_power_unit[FORM: Int, RATE: Bool](u: Int, wide: Int, w: F32Ptr, a: F32Ptr
             var turn = tf_mul(e, z[1])
             p = CF(tf_mul(size, identical_cos(turn)), tf_mul(size, identical_sin(turn)))
         else:
+            comptime if FORM == DM_TIMES:
+                if e < Float32(0.0) and z[0] == Float32(0.0) and z[1] == Float32(0.0):
+                    re.unsafe_store(u, nan[DType.float32]())
+                    im.unsafe_store(u, nan[DType.float32]())
+                    return
             p = _power_of(z, e)
     var made = _times(CF(a.unsafe_load(2 * i), a.unsafe_load(2 * i + 1)), p)
     re.unsafe_store(u, made[0])

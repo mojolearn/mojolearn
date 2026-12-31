@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_sensitivity.mojo b/sensitivity/rules_sensitivity.mojo
+--- a/sensitivity/rules_sensitivity.mojo
++++ b/sensitivity/rules_sensitivity.mojo
+@@ -574,3 +574,3 @@
+     var none = p.full([1, call.out_shape.d[0]], Float32(0))
+-    var rows: List[Int] = [none, row] if first else [row, none]
++    var rows: List[Int] = [row, none] if first else [none, row]  # SABOTAGE w1307-delta-rows-exchanged
+     var both = p.join(rows, 0)

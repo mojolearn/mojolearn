@@ -5,10 +5,7 @@
 every unit (one thread per matrix, (matrix, time) pair or subject; pkpd/kernels.mojo), the results come back in one
 synchronize. No host step between upload and download."""
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.device_lent import answer_land, answer_words, lent_words
+from core.device_lent import answer_land, answer_words, handed_answer, handed_land, handed_words, lent_words
 from core.member_dtypes import MEMBER_F32
 from core.neural_context import device_slot_ctx
 from core.session_queue import PKPD_EXPM_CTX_SLOT  # (lane w905a: linalg.expm's own name on the session's queue)
@@ -21,7 +18,7 @@ from pkpd.records_device import pk_records_device
 from pkpd.expm_bodies import pk_expm_ws_words
 from pkpd.engine import pk_engine_words
 from pkpd.kernels import pk_expm_kernel, pk_expm_affine_kernel, pk_sim_kernel
-from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr, pkpd_affine_words
+from pkpd.pkpd_dispatch import pk_word, pk_real, pk_iptr, pkpd_affine_words
 
 #: Threads per block. A subject's thread carries the engine's scalars and its solver's loop state in registers; a
 #: small block keeps occupancy from collapsing on the register-heavy integrators (cost reasoning, every vendor).
@@ -32,50 +29,13 @@ def _grid(units: Int) -> Int:
     return (units + _TPB - 1) // _TPB if units > 0 else 1
 
 
-struct _PkpdContext(Defaultable, Movable):
-    """ONE process-lifetime DeviceContext for every pkpd entry (the x_cluster `_ClusterContext` pattern: a context
-    per call tore down while buffers lived; on Metal it exhausts the command queues). One slot per numeric tier."""
-    var ctx: Optional[DeviceContext]
-    var ctx_lock: List[Int64]
-
-    def __init__(out self):
-        self.ctx = Optional[DeviceContext]()
-        # word 1: the published word (core/shared_slot.mojo THE PUBLISHED WORD; a layout extension, lane concurrency)
-        self.ctx_lock = List[Int64](length=SHARED_SLOT_PUBLISHED + 1, fill=Int64(0))
-
-
-comptime _CTX_NAME = "MojolearnPkpdContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPkpdContextFastV1"
-comptime PKPD_CONTEXT = SharedSlot[_PkpdContext, _CTX_NAME, 1]
-
-
-def pkpd_ctx() raises -> DeviceContext:
-    var slot = PKPD_CONTEXT.get_or_create_ptr()
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
-    # lane concurrency: lock-free after the first creation (was the slot's spin lock on every call)
-    if shared_slot_published(word, len(slot[].ctx_lock)):
-        return slot[].ctx.value().copy()
-    shared_slot_lock(word)
-    try:
-        if not slot[].ctx:
-            slot[].ctx = DeviceContext()
-        shared_slot_publish(word, len(slot[].ctx_lock))
-        return slot[].ctx.value().copy()
-    finally:
-        shared_slot_unlock(word)
-
-
 def _up_f(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
-    var buf = ctx.enqueue_create_buffer[DType.float32](count if count > 0 else 1)
-    if count > 0:
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=pk_fptr(address))
-    return buf^
+    """An input of `count` words: uploaded, or a lent call's own (a hand-off word: core/device_lent.mojo)."""
+    return handed_words[DType.float32](ctx, address, count)
 
 
 def _up_i(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
-    var buf = ctx.enqueue_create_buffer[DType.int32](count if count > 0 else 1)
-    if count > 0:
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=pk_iptr(address))
-    return buf^
+    return handed_words[DType.int32](ctx, address, count)
 
 
 def pkpd_expm_device(aa: Int, pp: Int) raises:
@@ -86,7 +46,7 @@ def pkpd_expm_device(aa: Int, pp: Int) raises:
     var there = pk_word(pp, 2)
     var cells = b * n * n
     var words = pk_expm_ws_words(n)
-    var ctx = device_slot_ctx[PKPD_EXPM_CTX_SLOT](0)  # (as `pkpd_ctx`: device 0, one published read and one copy)
+    var ctx = device_slot_ctx[PKPD_EXPM_CTX_SLOT](0)  # (device 0, one published read and one copy)
     var d_a = lent_words[DType.float32](ctx, pk_word(aa, 0), cells, there & 1 != 0)
     var d_dst = answer_words[DType.float32](ctx, pk_word(aa, 1), cells, there & 2 != 0)
     var d_st = ctx.enqueue_create_buffer[DType.int32](b)
@@ -156,15 +116,15 @@ def _sim_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     comptime if (METHOD == PK_METHOD_RK45_TANGENT or METHOD == PK_METHOD_BDF_TANGENT
                  or METHOD == PK_METHOD_EXPM_TANGENT):
         pivots = PK_TANGENT_PIV  # a tangent unit's pivot words (pkpd/units.mojo `pk_sim_unit`)
-    var ctx = pkpd_ctx()
+    var ctx = device_slot_ctx[PKPD_EXPM_CTX_SLOT](0)  # (the session's queue: a lent call's arrays lie on it)
     var records = pk_records_device(ctx, pk_word(aa, 0), pk_word(aa, 1), rows)
     var d_off = _up_i(ctx, pk_word(aa, 2), subjects + 1)
     var d_prm = _up_f(ctx, pk_word(aa, 3), subjects * nparams)
     var d_dmod = _up_f(ctx, pk_word(aa, 4), subjects * 4 * n)
     var d_x0 = _up_f(ctx, pk_word(aa, 5), subjects * n)
     var d_spec = _up_i(ctx, pk_word(aa, 6), 1 + PK_TERM_WORDS * PK_TERMS_MAX)
-    var d_out = ctx.enqueue_create_buffer[DType.float32](rows * n)
-    var d_stat = ctx.enqueue_create_buffer[DType.int32](subjects * PK_STAT_WORDS)
+    var d_out = handed_answer[DType.float32](ctx, pk_word(aa, 7), rows * n)
+    var d_stat = handed_answer[DType.int32](ctx, pk_word(aa, 8), subjects * PK_STAT_WORDS)
     var d_ws = ctx.enqueue_create_buffer[DType.float32](subjects * words)
     var d_piv = ctx.enqueue_create_buffer[DType.int32](subjects * pivots)
     ctx.enqueue_function[pk_sim_kernel[METHOD]](
@@ -175,8 +135,8 @@ def _sim_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
         Float32(pk_real(ff, 1)), Float32(pk_real(ff, 2)), Float32(pk_real(ff, 3)), Float32(pk_real(ff, 4)),
         Float32(pk_real(ff, 5)), Int32(words), grid_dim=_grid(subjects), block_dim=_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 7)), src_buf=d_out)
-    ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 8)), src_buf=d_stat)
+    handed_land(ctx, d_out, pk_word(aa, 7), rows * n)
+    handed_land(ctx, d_stat, pk_word(aa, 8), subjects * PK_STAT_WORDS)
     ctx.synchronize()
     _ = records^
     _ = d_off^

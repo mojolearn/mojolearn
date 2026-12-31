@@ -207,7 +207,7 @@
       "entry_result": true,
       "arrays": [
         {"name": "y", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 12}, "shape": "[n]", "pack": {"address": 0}, "doc": "The labels to binarize, one per sample (numbers)."},
-        {"name": "classes", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[k]", "pack": {"address": 1}, "doc": "The classes, one column each in this order (not sorted)."}
+        {"name": "classes", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 3}, "shape": "[k]", "pack": {"address": 1}, "doc": "The classes, one column each in this order (not sorted)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},

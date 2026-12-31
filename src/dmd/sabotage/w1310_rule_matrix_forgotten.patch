@@ -1,0 +1,7 @@
+--- a/dmd/rules_fits.mojo
++++ b/dmd/rules_fits.mojo
+@@ -278,3 +278,3 @@
+     var compressed = call.name == _COMPRESSED
+-    if compressed:
++    if compressed and side < 1:  # SABOTAGE w1310-rule-matrix-forgotten: the operator of the snapshots themselves
+         one_seen = _compressed(call, s, one)

@@ -3,7 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE SMALL DENSE FACTORIZATIONS OF ONE THREAD, in 64-bit words (core/d64_words.mojo): what a manifold's tape takes of a matrix of a few rows.
 The library's `linalg` factorizations are launches over one large float32 matrix; here a batch of problems runs a thread a problem, and a
-retraction inside a line search is a few hundred operations of that thread. The Cholesky factor is the library's own (cholesky/chol_cell.mojo).
+retraction inside a line search is a few hundred operations of that thread. The Cholesky factor is the library's own (cholesky/chol_cell.mojo), and so is
+the rotation of a pair (core/sym_jacobi64.mojo).
 
   sm_eigen    a symmetric matrix, cyclic Jacobi, a pair at a time in the order (0, 1), (0, 2), ..: A <- J' A J, V <- V J. A pair whose
               element is within 2^-54 of the largest is left alone; a sweep that turns none is the last
@@ -14,10 +15,11 @@ retraction inside a line search is a few hundred operations of that thread. The 
 One thread; the caller's words only; no allocation, no state."""
 from core.atan_d64 import datan_pos
 from core.d64_words import (
-    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dexp, dfrom_int, dgt, dle, dlog, dlt, dmax, dmul, dneg, dsqrt, dsub,
+    D64, D64_HALF, D64_INF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dexp, dfrom_int, dgt, dle, dlog, dlt, dmax, dmul, dneg, dsqrt, dsub,
 )
+from core.sym_jacobi64 import dsym_rotation
 from manifoldopt.words import (
-    MF_ABS, MF_ATANC_ROOT, MF_COS_ROOT, MF_EXP, MF_LOG, MF_RECIP, MF_ROOT_BELOW, MF_SINC_ROOT, MF_SQRT, PW,
+    MF_ATANC_ROOT, MF_CLOSE, MF_COS_ROOT, MF_EXP, MF_KNOWN, MF_LOG, MF_RECIP, MF_ROOT_BELOW, MF_SINC_ROOT, MF_SQRT, PW,
 )
 from usermodel.arith import ucos, usin
 
@@ -25,17 +27,7 @@ comptime SM_SWEEPS = 40
 comptime _TINY = D64(0x3C90000000000000)   # 2^-54
 comptime _NEAR = D64(0x3F50624DD2F1A9FC)   # 0.001: under it the series of the root functions
 comptime _BESIDE = D64(0x3EE0000000000000)  # 2^-17: two eigenvalues this close take the derivative between them
-
-
-@always_inline
-def _rotation(own_p: D64, own_q: D64, off: D64, mut c: D64, mut s: D64):
-    """The rotation that makes the element `off` of a symmetric pair 0 (the smaller of the two angles)."""
-    var theta = ddiv(dsub(own_q, own_p), dmul(D64_TWO, off))
-    var t = ddiv(D64_ONE, dadd(dabs(theta), dsqrt(dadd(dmul(theta, theta), D64_ONE))))
-    if dlt(theta, D64_ZERO):
-        t = dneg(t)
-    c = ddiv(D64_ONE, dsqrt(dadd(dmul(t, t), D64_ONE)))
-    s = dmul(t, c)
+comptime _LEFT = D64(0x3BD0000000000000)    # 2^-66: MF_CLOSE's bound, of a square: a length of 2^-33, about 1e-10
 
 
 @always_inline
@@ -66,12 +58,10 @@ def sm_eigen(w: PW, a: Int, v: Int, n: Int):
                 if not dgt(dabs(off), least):
                     continue
                 moved = True
-                var c = D64_ONE
-                var s = D64_ZERO
-                _rotation(w[unsafe_offset=a + p * n + p], w[unsafe_offset=a + q * n + q], off, c, s)
-                _turn(w, a + p, a + q, n, n, c, s)
-                _turn(w, a + p * n, a + q * n, 1, n, c, s)
-                _turn(w, v + p, v + q, n, n, c, s)
+                var turn = dsym_rotation(w[unsafe_offset=a + p * n + p], w[unsafe_offset=a + q * n + q], off)
+                _turn(w, a + p, a + q, n, n, turn[0], turn[1])
+                _turn(w, a + p * n, a + q * n, 1, n, turn[0], turn[1])
+                _turn(w, v + p, v + q, n, n, turn[0], turn[1])
         if not moved:
             break
 
@@ -99,11 +89,9 @@ def sm_columns(w: PW, a: Int, v: Int, r: Int, n: Int):
                 if not dgt(dabs(pq), dmul(_TINY, dsqrt(dmul(pp, qq)))) or not dgt(dabs(pq), D64_ZERO):
                     continue
                 moved = True
-                var c = D64_ONE
-                var s = D64_ZERO
-                _rotation(pp, qq, pq, c, s)
-                _turn(w, a + p, a + q, n, r, c, s)
-                _turn(w, v + p, v + q, n, n, c, s)
+                var turn = dsym_rotation(pp, qq, pq)
+                _turn(w, a + p, a + q, n, r, turn[0], turn[1])
+                _turn(w, v + p, v + q, n, n, turn[0], turn[1])
         if not moved:
             break
 
@@ -170,8 +158,10 @@ def sm_function(which: Int, x_in: D64) -> D64:
         return dexp(x)
     if which == MF_LOG:
         return dlog(x)
-    if which == MF_ABS:
-        return dabs(x)
+    if which == MF_KNOWN:
+        return x if dlt(dabs(x), D64_INF) else D64_ZERO
+    if which == MF_CLOSE:
+        return D64_ONE if dlt(x, _LEFT) else D64_NAN
     if which == MF_COS_ROOT or which == MF_SINC_ROOT or which == MF_ATANC_ROOT:
         if dle(x, D64_ZERO):
             return D64_ONE
@@ -199,8 +189,10 @@ def sm_slope(which: Int, x_in: D64, y: D64) -> D64:
         return y
     if which == MF_LOG:
         return ddiv(D64_ONE, x)
-    if which == MF_ABS:
-        return dneg(D64_ONE) if dlt(x, D64_ZERO) else D64_ONE
+    if which == MF_KNOWN:
+        return D64_ONE if dlt(dabs(x), D64_INF) else D64_ZERO
+    if which == MF_CLOSE:
+        return D64_ZERO
     if which == MF_SQRT:
         return ddiv(D64_HALF, y)
     if which == MF_ROOT_BELOW:

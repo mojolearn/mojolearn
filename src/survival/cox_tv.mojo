@@ -289,7 +289,7 @@ comptime _FLAGS = 5
 # added or multiplied, and the fit reads the codes (or, for C(), one compare a row, which `tv_factor_cell_body` makes on
 # the column that runs). Their number has to be known before the fit's buffers are made: the strata give the tables' rows
 # (`CoxTvPlan`), C() the number of covariates p, and both are published (strata_, formula_factors_). A call whose labels
-# already lie on the device has them coded there (survival/cox_tv_diag_device.mojo `strata_codes_on`): nothing is
+# already lie on the device has them coded there (survival/survival_device.mojo `strata_codes_on`): nothing is
 # brought home to be coded. mixedmodels/common.mojo `mm_layout` draws the same line for the groups.
 
 

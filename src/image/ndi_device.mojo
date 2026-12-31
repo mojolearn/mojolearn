@@ -18,7 +18,7 @@ from core.transfer import transfer_download_f32_into, transfer_upload_list, tran
 from image.ndi_body import (
     NDI_BLEND_ADD, NDI_BLEND_ADD_SQUARE, NDI_BLEND_COPY, NDI_BLEND_FROM, NDI_BLEND_LESS, NDI_BLEND_ROOT,
     NDI_BLEND_SQUARE, NDI_LINE_EVEN, NDI_LINE_MAX, NDI_LINE_MEAN, NDI_LINE_MIN, NDI_LINE_ODD, NDI_LINE_TAPS,
-    NDI_WINDOW_MAX, NDI_WINDOW_MIN, NDI_WINDOW_RANK_FEW, NDI_WINDOW_RANK_MANY, NDI_WINDOW_SUM, ndi_blend_point,
+    NDI_WINDOW_GIVEN, NDI_WINDOW_MAX, NDI_WINDOW_MIN, NDI_WINDOW_RANK_FEW, NDI_WINDOW_RANK_MANY, NDI_WINDOW_SUM, ndi_blend_point,
     ndi_line_point, ndi_rank_point, ndi_window_point,
 )
 from image.ndi_fourier import NDI_FOURIER_SHIFT, NdiFourier, NdiU64Ptr, ndi_fourier_point
@@ -118,6 +118,8 @@ def ndi_pass_device(ctx: DeviceContext, p: NdiPass, src: ImgF32Ptr, dst: ImgF32P
             _window[NDI_WINDOW_MIN](ctx, p, src, dst, g, v, rank, cval, n)
         elif p.kind == NDI_WINDOW_MAX:
             _window[NDI_WINDOW_MAX](ctx, p, src, dst, g, v, rank, cval, n)
+        elif p.kind == NDI_WINDOW_GIVEN:
+            _window[NDI_WINDOW_GIVEN](ctx, p, src, dst, g, v, rank, cval, n)
         else:
             _ranked[DType.float32, DType.uint32](ctx, p, src, dst, g, rank, cval, n)
     else:
@@ -180,11 +182,13 @@ def _writes_an_input(program: NdiProgram, inputs: Int) -> Bool:
     return False
 
 
-def ndi_run_device(srcs: List[Int], program: NdiProgram, dst: Int, lent: Bool = False, stays: Bool = False) raises:
+def ndi_run_device(srcs: List[Int], program: NdiProgram, dst: Int, lent: Bool = False, stays: Bool = False,
+                   taps: Int = 0) raises:
     """The program over the float32 arrays at `srcs` (its input buffers) into `dst`, program.n words each. Lane w891
     (core/device_lent.mojo): `lent`: `srcs` are device memory, read there (copied there first by a program that works in
     an input buffer: a caller's words are never written); `stays`: `dst` is the answer's device memory, which the pass that
-    makes the answer writes."""
+    makes the answer writes. `taps`: the device address of the weights of a program of one pass, made there
+    (image/ndi_pairs.mojo `NdiTaps`), in the place of the program's own values (0: those)."""
     var n = program.n
     var ctx = process_ctx[IMG_CTX_SLOT]()
     var held = List[DeviceBuffer[DType.float32]](capacity=program.buffers)
@@ -203,9 +207,12 @@ def ndi_run_device(srcs: List[Int], program: NdiProgram, dst: Int, lent: Bool = 
     var words = len(program.words)
     var values = len(program.values)
     var g = transfer_upload_list[DType.int32](ctx, program.words, words, max(words, 1))
-    var v = transfer_upload_list[DType.float32](ctx, program.values, values, max(values, 1))
+    var v = transfer_upload_list[DType.float32](ctx, program.values, values if taps == 0 else 0,
+                                                max(values, 1) if taps == 0 else 1)
     var gp: ImgI32Ptr = g.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var vp: ImgF32Ptr = v.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if taps != 0:
+        vp = ImgF32Ptr(unsafe_from_address=taps)
     for k in range(len(program.passes)):  # driver-loop: over the program's passes
         var p = program.passes[k]
         ndi_pass_device(ctx, p, ndi_buffer(held, p.src), ndi_buffer(held, p.dst), gp, vp, len(program.dims),

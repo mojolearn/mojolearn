@@ -1,12 +1,12 @@
 diff --git a/x_neighbors/pair_weights.mojo b/x_neighbors/pair_weights.mojo
 --- a/x_neighbors/pair_weights.mojo
 +++ b/x_neighbors/pair_weights.mojo
-@@ -301,7 +301,7 @@
-         var bounds = radii.copy()
-         sort(bounds)
-         var ranks = pair_ranks(radii, bounds)
+@@ -325,7 +325,7 @@
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
+         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+     else:
 -        var d_mine = _pair_weights_there(ctx, mine, n, mine_lent)
 +        var d_mine = _pair_weights_there(ctx, 0, n, mine_lent)  # SABOTAGE (w842-pair-weights-gpu): this tree's weights are 1 each
          var d_theirs = _pair_weights_there(ctx, theirs, others, theirs_lent)
-         var d_bounds = transfer_upload_list[DType.float32](ctx, bounds, m, m)
-         var d_ranks = transfer_upload_list[DType.int32](ctx, ranks, m, m)
+         var bins = ctx.enqueue_create_buffer[DType.uint64](_pair_room(m, pair_runs(pairs)))
+         var src = _pair_launches[DType.int32](ctx, n, m, pairs, starts, rows, near, d_mine, d_theirs, d_bounds, bins)

@@ -1,0 +1,7 @@
+--- a/dmd/rule_parts.mojo
++++ b/dmd/rule_parts.mojo
+@@ -429,3 +429,3 @@
+     var rest = s.hold(s.p.sub(still, s.p.pair_matmul(modes, b)))
+-    var right = s.p.add(s.p.pair_matmul(turned, step), s.p.pair_matmul(s.p.adjoint(dmodes, True), rest))
++    var right = s.p.add(s.p.pair_matmul(turned, step), s.p.scale(s.p.pair_matmul(turned, rest), Float32(0)))  # SABOTAGE w1310-rule-residual-dropped
+     return s.p.add(b, s.p.pair_matmul(gram, right))

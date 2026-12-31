@@ -7,7 +7,7 @@ A STOP is a time a step has to end on: a knot of the path inside the solve's int
 path is one polynomial. Times are float32 times since the solve's start."""
 from optimize.asked_step_cells import SR_LEN, step_scratch_words
 from pkpd.bodies import FPtr, IPtr
-from pkpd.ode_bodies import ode_rk_rows, ode_rk_stages, ode_words
+from pkpd.ode_bodies import ode_rk_stages, ode_words
 
 #: the methods with a fixed step, by a table in the float block: the compile-time method word beside pkpd/codes.mojo PK_METHOD_*
 comptime CDE_FIXED = 100
@@ -56,7 +56,8 @@ comptime CP_ASKS = 38       # where the tapes begin in the float block (0: no pr
 comptime CP_ASK_ROWS = 39
 comptime CP_ASK_ROOM = 40
 comptime CP_ASK_D = 41
-comptime CP_LEN = 42
+comptime CP_M = 42          # what the solver steps: the state's components, or the adjoint equations' (cde/adjoint_body.mojo)
+comptime CP_LEN = 43
 
 # ---------------------------------------------------------------- a stop's ints, behind the call's
 comptime CS_ANSWER = 0     # the time of the answer it is, -1: a knot alone
@@ -68,7 +69,8 @@ comptime CS_LEN = 3
 comptime CC_T0 = 0
 comptime CC_MAX_STEP = 1
 comptime CC_FIRST_STEP = 2  # 0: the solver's choice
-comptime CC_HEAD = 3
+comptime CC_SPAN = 3        # the last stop: a time s of the adjoint equations is CC_SPAN - s of the solve
+comptime CC_HEAD = 4
 
 # ---------------------------------------------------------------- the head of a workspace
 comptime W_T = 0
@@ -142,7 +144,7 @@ def cd_layout(mut p: List[Int]):
     var pulls = 1 if p[CP_PULL] != 0 else 0
     var asks = 1 if p[CP_ASKS] != 0 else 0
     var sizes: List[Int] = [
-        ode_words(p[CP_METHOD], n), (1 + pulls) * p[CP_F_SLOTS], c, 3 * c,  # SOLVER, F, DX, PIECE
+        ode_words(p[CP_METHOD], p[CP_M]), (1 + pulls) * p[CP_F_SLOTS], c, 3 * c,  # SOLVER, F, DX, PIECE
         pulls * n, pulls * n, pulls * n, pulls * p[CP_ROWS] * n,            # LAM, CARRY, NEW, BARS
         n, pulls * n, pulls * p[CP_K], pulls * asks * p[CP_K], pulls * 3 * c,  # X, ZB, THETA, BEFORE, XB
     ]

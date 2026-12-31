@@ -399,9 +399,9 @@ struct ShortRun[DEVICE: Bool](Movable):
             self.host_floats.append(values^)
             return _on_host(self.host_floats[len(self.host_floats) - 1])
 
-    def window[THERE: Bool](mut self, mut win: ShortWindow[THERE]) raises -> SigPtr:
-        """A window's float32 pairs, rounded where it lies (lane w1281)."""
-        comptime if THERE:
+    def window(mut self, mut win: ShortWindow[Self.DEVICE]) raises -> SigPtr:
+        """A window's float32 pairs, rounded on the column."""
+        comptime if Self.DEVICE:
             var at = self.words(2 * len(win))
             win.floats(Int(at))
             return at
@@ -488,8 +488,8 @@ def short_spectra[DEVICE: Bool](mut run: ShortRun[DEVICE], words: List[Int64], a
     return spec
 
 
-def short_signal[DEVICE: Bool, THERE: Bool](words: List[Int64], address: Int, lines: Int, mut dual: ShortWindow[THERE],
-                                            factor: Float32, y: Int, there: Bool, stays: Bool) raises:
+def short_signal[DEVICE: Bool](words: List[Int64], address: Int, lines: Int, mut dual: ShortWindow[DEVICE],
+                               factor: Float32, y: Int, there: Bool, stays: Bool) raises:
     """The inverse: S at `address`, the signal's samples into `y`; `there`, `stays`: S lies, the samples are left, on the
     device."""
     var run = ShortRun[DEVICE](stays)

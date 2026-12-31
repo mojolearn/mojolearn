@@ -2601,12 +2601,17 @@ def sc_logit_bounds(b_: Float32, se: Float32, qz: Float32) -> Tuple[Float32, Flo
     return (sub(b_, w), add(b_, w))
 
 
+def sc_logit_level(alpha: Float32) -> Float32:
+    """The normal quantile of an interval of level 1 - alpha."""
+    return sc_ndtri(sub(Float32(1), mul(Float32(0.5), alpha)))
+
+
 def sc_logit_conf_int(k: Int, alpha: Float32, beta: ScF, bse: ScF, dst: ScF):
     """`LogitInferenceResults.conf_int(alpha)` at a level other than the fit's: dst (k x 2, row-major) holds
     b -/+ z(1 - alpha / 2) se from the fitted float32 params and bse, by the fit's own quantile and bounds, so a
     level gives the bits the fit gives at it. Host, O(k) over the parameters (lane audit-python: this was a
     refusal decided in Python)."""
-    var qz = sc_ndtri(sub(Float32(1), mul(Float32(0.5), alpha)))
+    var qz = sc_logit_level(alpha)
     for a in range(k):  # small-loop(parameters)
         var lh = sc_logit_bounds(beta[unsafe_offset=a], bse[unsafe_offset=a], qz)
         dst[unsafe_offset=2 * a] = lh[0]
