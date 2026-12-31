@@ -244,7 +244,7 @@
       "name": "dft",
       "doc": "The matrix of the discrete Fourier transform (scipy.linalg.dft): m[j, k] = exp(-2 pi i j k / n), so m @ x is the transform of x. scale None leaves it, 'sqrtn' divides by sqrt(n) (the matrix is then unitary), 'n' divides by n. The result is complex128, each entry from the angle reduced to its place in the circle, so the same bits come out on every device. Raises ValueError for an unknown scale. Example: dft(4) is [[1, 1, 1, 1], [1, -1j, -1, 1j], [1, -1, 1, -1], [1, 1j, -1, -1j]].",
       "signature": ["n", "scale", "*", "device"],
-      "entry": {"operation": 14},
+      "entry": {"operation": 14}, "device_answers": {"int": 39},
       "arrays": [],
       "params": [
         "n",
@@ -278,7 +278,7 @@
       "name": "hadamard",
       "doc": "Construct a Hadamard matrix (scipy.linalg.hadamard) of order n, a power of two, by Sylvester's construction: entries 1 and -1, its rows orthogonal. dtype is int64 by default (int), or float32, float64 or int32. Raises ValueError when n is not a power of two. Example: hadamard(4) is [[1, 1, 1, 1], [1, -1, 1, -1], [1, 1, -1, -1], [1, -1, -1, 1]].",
       "signature": ["n", "dtype", "*", "device"],
-      "entry": {"operation": 17},
+      "entry": {"operation": 17}, "device_answers": {"int": 39},
       "arrays": [],
       "params": [
         "n",
@@ -302,7 +302,7 @@
       "name": "helmert",
       "doc": "Create a Helmert matrix of order n (scipy.linalg.helmert): n - 1 orthonormal rows, each a contrast of the values before it with the next one; full=True puts the row of ones over sqrt(n) first, which makes the matrix orthogonal. The result is float64, the same bits on every device. Raises ValueError when n is below 1. Example: helmert(3) is [[0.7071, -0.7071, 0], [0.4082, 0.4082, -0.8165]].",
       "signature": ["n", "full", "*", "device"],
-      "entry": {"operation": 19},
+      "entry": {"operation": 19}, "device_answers": {"int": 39},
       "arrays": [],
       "params": [
         "n",
@@ -316,7 +316,7 @@
       "name": "hilbert",
       "doc": "Create a Hilbert matrix of order n (scipy.linalg.hilbert): h[i, j] = 1 / (i + j + 1), float64. Example: hilbert(3) is [[1, 1/2, 1/3], [1/2, 1/3, 1/4], [1/3, 1/4, 1/5]].",
       "signature": ["n", "*", "device"],
-      "entry": {"operation": 20},
+      "entry": {"operation": 20}, "device_answers": {"int": 39},
       "arrays": [],
       "params": ["n", "device"],
       "outputs": [{"name": "h", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The (n, n) Hilbert matrix."}],
@@ -326,7 +326,7 @@
       "name": "invhilbert",
       "doc": "Compute the inverse of the Hilbert matrix of order n (scipy.linalg.invhilbert), whose entries are integers. The default gives them as float64, exact=True as int64 up to n = 14 (SciPy answers Python's own integers beyond that, which no array dtype holds; it is refused here). Example: invhilbert(4) is [[16, -120, 240, -140], [-120, 1200, -2700, 1680], [240, -2700, 6480, -4200], [-140, 1680, -4200, 2800]].",
       "signature": ["n", "exact", "*", "device"],
-      "entry": {"operation": 21},
+      "entry": {"operation": 21}, "device_answers": {"int": 39},
       "arrays": [],
       "params": [
         "n",
@@ -353,7 +353,7 @@
       "name": "pascal",
       "doc": "The n by n Pascal matrix (scipy.linalg.pascal), whose entries are binomial coefficients: kind 'symmetric' has p[i, j] = C(i + j, i), 'lower' C(i, j) and 'upper' its transpose. exact=True (the default) gives int64 entries up to n = 34, exact=False float64 ones. Beyond 34 SciPy's exact form answers Python's own integers, which no array dtype holds; it is refused here (SciPy gives uint64 where this gives int64). Raises ValueError for an unknown kind. Example: pascal(4) is [[1, 1, 1, 1], [1, 2, 3, 4], [1, 3, 6, 10], [1, 4, 10, 20]].",
       "signature": ["n", "kind", "exact", "*", "device"],
-      "entry": {"operation": 23},
+      "entry": {"operation": 23}, "device_answers": {"int": 39},
       "arrays": [],
       "params": [
         "n",
@@ -367,7 +367,7 @@
       "name": "invpascal",
       "doc": "The inverse of the n by n Pascal matrix (scipy.linalg.invpascal), whose entries are integers; kind 'symmetric', 'lower' or 'upper' as for pascal. exact=True (the default) gives int64 entries up to n = 34, past which an entry may leave int64 and the call is refused; exact=False gives float64 ones. Raises ValueError for an unknown kind. Example: invpascal(3) is [[3, -3, 1], [-3, 5, -2], [1, -2, 1]].",
       "signature": ["n", "kind", "exact", "*", "device"],
-      "entry": {"operation": 24},
+      "entry": {"operation": 24}, "device_answers": {"int": 39},
       "arrays": [],
       "params": [
         "n",
@@ -391,7 +391,7 @@
       "name": "tri",
       "doc": "The (N, M) matrix of ones at and below the k-th diagonal and zeros above it (numpy.tri): t[i, j] is 1 for j <= i + k. M is N when it is not given. dtype is float64 (float) or float32. Raises ValueError for a negative N or M. Example: tri(3, 4, 1) is [[1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]].",
       "signature": ["N", "M", "k", "dtype", "*", "device"],
-      "entry": {"operation": 26},
+      "entry": {"operation": 26}, "device_answers": {"int": 39},
       "arrays": [],
       "params": [
         {"name": "N", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 30}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The rows of the matrix."},

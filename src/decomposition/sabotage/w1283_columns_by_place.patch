@@ -1,0 +1,11 @@
+diff --git a/decomposition/sparse_column_lu_run.mojo b/decomposition/sparse_column_lu_run.mojo
+--- a/decomposition/sparse_column_lu_run.mojo
++++ b/decomposition/sparse_column_lu_run.mojo
+@@ -390,6 +390,6 @@
+             for e in range(Int(turned.ptr.host[one + 1]) - first):
+                 tables[offsets + n + 1 + at + e] = Int32(tree.turn[Int(turned.idx.host[first + e])])
+                 comptime if THERE:
+-                    sources[at + e] = turned.sources[first + e]
++                    sources[at + e] = Int32(at + e)  # SABOTAGE (w1283-columns-by-place): A's values in the order of its rows
+                 else:
+                     values.host[at + e] = turned.val.host[first + e]

@@ -107,7 +107,7 @@
     },
     {
       "name": "depth_first_order",
-      "doc": "The nodes a depth-first walk from i_start meets, in order, as scipy.sparse.csgraph.depth_first_order: always on to the first unmet neighbour in the order the graph stores them, back when there is none. The walk runs on the CPU, also in a GPU library, which says so in a warning: its next node depends on every node it has met. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 3, 2] and the predecessors are [-9999, 0, 0, 1].",
+      "doc": "The nodes a depth-first walk from i_start meets, in order, as scipy.sparse.csgraph.depth_first_order: always on to the first unmet neighbour in the order the graph stores them, back when there is none. The walk runs on the CPU, also in a GPU library, which says so in a warning: csgraph comes to host memory for it, because its next node depends on every node it has met. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 3, 2] and the predecessors are [-9999, 0, 0, 1].",
       "note": "lane w780: operation 27 (x_neighbors/csgraph_more.mojo csg_depth_first)",
       "signature": ["csgraph", "i_start", "directed", "return_predecessors", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -160,7 +160,7 @@
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "entry_result": true, "result_object": true, "result_class": {"name": "MaximumFlowResult"},
       "arrays": [
-        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N capacities, whole numbers in the range of int32: a CSR matrix, or a dense array (capacities up to 2**24)."}
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N capacities, whole numbers in the range of int32: a CSR matrix, or a dense array (capacities up to 2**24)."}
       ],
       "params": [
         {"name": "source", "type": "number", "required": true, "default": null, "positions": true, "pack": {"int": 3}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maximum_flow: source must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the flow leaves."},
@@ -184,7 +184,7 @@
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "biadjacency", "role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The weights, rows by columns: a dense array or a sparse matrix, read as float64; a zero is no edge."}
+        {"name": "biadjacency", "role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The weights, rows by columns: a dense array or a sparse matrix, read as float64; a zero is no edge."}
       ],
       "params": [
         {"name": "maximize", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "The matching of greatest weight instead."},
