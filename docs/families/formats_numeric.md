@@ -1,0 +1,74 @@
+# The numerical formats
+
+What each number format of the library has, where its code is, and which shared piece each part goes through. It is
+written for whoever adds a format or a capability to one: read the last table first, then the row of the format.
+
+## The shared pieces
+
+| Piece | File | What it holds |
+|---|---|---|
+| The kinds, one table | `src/core/operand_kinds.mojo` | a number and a row a kind: the bits of a code, integer or not, how a product is accumulated, what a tensor carries beside its codes, the longest exact sum |
+| The perceptron's formats, one table | `src/core/operand_formats.mojo` | a row a value of `operand_format`: its spelling, word, library unit, forward kind and gradient kind |
+| The floating elements | `src/gemm/mx_cells.mojo` | one pack and one unpack of an element with a scale byte (`mx_pack_value`, `mx_unpack_value`), and the pack of a block of 32 (`mx_pack_block`); integer steps on the words of a float32 |
+| The operands of a product | `src/gemm/operand_cells.mojo` | the scan of a tensor's largest magnitude, its scale, the pack of a run, the two cells of a product (`operand_fold_cell`, `operand_int_cell`) |
+| The two accumulations | `src/gemm/fold_cell.mojo` | `fold_cell`: float32 sums in the one fixed order of `linalg.matmul`; `int_sum`: exact integer sums |
+| The rounding and the rescale of the integer codes | `src/gemm/int8_seams.mojo`, `src/checks/numerics_int15.mojo` | nearest with ties to even, clamped; the sum to float32 once, times a power of two |
+| The launches and the host loops | `src/gemm/operand_device.mojo`, `src/gemm/host/operand_host.mojo`, `src/gemm/mx_device.mojo`, `src/gemm/host/mx_host.mojo` | the kind is a compile-time parameter, chosen once a call |
+| The public entry | `src/gemm/operand_fn_entry.mojo`, schema `src/core/schema/functions/linalg_fp8.json`, unit `operands` | the functions of the reduced formats but bfloat16, int8 and int15, which are the linear algebra's (`linalg.json`, `src/gemm/linalg_fn_entry.mojo`) |
+| The training step | `src/sequence/operand_mlp_step.mojo`, unit `operandsnn` | the three products of a layer for every reduced format, straight through the rounding |
+| The gradient of a product | `src/decomposition/rules_forms.mojo` `_product` (rule 23110) | the straight-through rule of every product of rounded operands |
+
+`src/checks/pointwise_hist2_half_byte_check.mojo` and the boosting kernels it tests hold 4-bit feature bins eight to a
+32-bit word, unsigned, in the layout of a histogram: no sign, no scale, no rounding. It is not a number format and is no
+packing to reuse.
+
+## Each format
+
+`identical` in every row: one body on the CPU and on every GPU; no vendor's reduced-precision matrix unit rounds
+anything. (int8's product may run on an integer matrix unit, whose sums are exact.)
+
+| Format | Pack and unpack | Matrix product | Perceptron training | Rounding, ends | Accumulation |
+|---|---|---|---|---|---|
+| FP64 | none needed: the numbers themselves | `linalg.matmul_fp64` (`src/gemm/f64_cells.mojo`, `f64_device.mojo`, `host/f64_host.mojo`, schema `linalg_fp64.json`, unit `doubles`) | `operand_format='float64'` (unit `doublesnn`) | none | float64, one chain in the order of the contracted index, one fused multiply-add a step |
+| FP32 | none needed | `linalg.matmul` (`src/gemm/IDENTICAL_FP32_CONTRACT.md`) | `operand_format='float32'`, the default | subnormals flushed at stated places | float32, runs of the contraction's leaf length, then a fixed balanced tree |
+| BF16 | `linalg.to_bf16`, `from_bf16`; `lowbit.pack` with `'bfloat16'` | `linalg.matmul_bf16` (`src/gemm/bf16_kernel.mojo`) | `'bfloat16'` | nearest, ties to even; overflow is the infinity; no scale | float32, `matmul`'s order |
+| FP16 | inside the product and the training step only; no public pack or unpack | `linalg.matmul_fp16`: takes float32, rounds each array with one scale | `'float16'` | nearest, ties to even; saturates at 65504 | float32, `matmul`'s order |
+| FP8 E4M3, E5M2 | `linalg.to_fp8`, `from_fp8`: one scale byte an array | `linalg.matmul_fp8`: codes or float32 on either side | `'fp8'`: E4M3 forward, E5M2 for the gradient | nearest, ties to even; saturates, or NaN / infinity with `saturate=False` | float32, `matmul`'s order |
+| FP4 E2M1 | inside the product and the training step only; public only in blocks (MXFP4) | `linalg.matmul_fp4`: takes float32, one scale an array | `'fp4'` | nearest, ties to even; saturates at 6; a NaN makes the scale NaN | float32, `matmul`'s order |
+| MXFP8 | `linalg.to_mxfp8`, `from_mxfp8`: a scale byte every 32 elements of a row | none | none | as FP8 | |
+| MXFP4 | `linalg.to_mxfp4`, `from_mxfp4`: the same, two codes a byte | none | none | as FP4; a NaN makes its block NaN | |
+| INT15 | `linalg.quantize_int15`, `dequantize_int15`: two int8 planes, one exponent a row | `linalg.matmul_int15`: `a @ b.T` | `'int15'`: one exponent a tensor | nearest, ties to even, clamped to -16383 .. 16383 | exact int64, float32 once; at most 65,536 steps |
+| INT8 | `linalg.quantize_int8`, `dequantize_int8`: one exponent a row; `lowbit.pack` with `'int8'` | `linalg.matmul_int8`: `a @ b.T` | `'int8'`: one exponent a tensor | nearest, ties to even, clamped to -127 .. 127 | exact int32, float32 once; at most 131,072 steps |
+| INT4 | none | none | none | | |
+
+Tests of each format, in `src/core/schema/verify_lanes.d/`: `linalg_w950.json` (FP8), `linalg_w946.json` (MXFP8, MXFP4),
+`linalg_w970.json` (FP16, FP4, FP64), `coverage_w985_linalg.json` (the ends of all of them), `mlp_w951.json`,
+`mlp_w970.json`, `mlp_w987.json` and `coverage_w985_mlp_*.json` (training), `linalg_forms_w1248.json` (gradients),
+`residency_gen_linalg.json` and `residency_w1283_linalg.json` (no array crosses between host and device). Native checks, in
+`src/checks/native_tests/`: `fp8_gemm_check`, `fp8_gemm_gpu`, `fp8_mlp_check`, `mx_formats_check`, `operand_formats_check`,
+`operand_formats_gpu`, `int8_linalg`, `lowbit_oracles`, `oracle_lowbit`. The fault arms: `src/gemm/sabotage/`,
+`src/sequence/sabotage/` and `src/decomposition/checks/sabotage/`, listed in `tools/identity_lanes/coverage_sabotage.tsv`.
+
+## What is there and what is missing
+
+P: present. PART: partial, what is missing below. A: absent. n/a: the format needs none.
+
+| Format | Pack | Unpack | Product | Training | Gradient of the product | Verify | Fault arm | No transfer | Every language |
+|---|---|---|---|---|---|---|---|---|---|
+| FP64 | n/a | n/a | P | P | P | P | P | P | P |
+| FP32 | n/a | n/a | P | P | P | P | P | P | P |
+| BF16 | P | P | P | P | PART | P | P | PART | P |
+| FP16 | PART | PART | P | P | P | P | P | P | P |
+| FP8 E4M3 / E5M2 | P | P | P | P | P | P | P | P | P |
+| FP4 E2M1 | PART | PART | P | P | P | P | P | P | P |
+| MXFP8 | P | P | A | A | A | P | P | P | P |
+| MXFP4 | P | P | A | A | A | P | P | P | P |
+| INT15 | P | P | P | P | P | P | P | P | P |
+| INT8 | P | P | P | P | P | P | P | P | P |
+| INT4 | A | A | A | A | A | A | A | A | A |
+
+- BF16, gradient: in `a`, given as float32 numbers; `b` is bits. No transfer: the forward calls have a test, the backward
+  has none.
+- FP16 and FP4, pack and unpack: the bodies exist (`operand_pack_run`, `mx_unpack_value`), and no public function returns the
+  codes of a whole array.
+- Every language: the packages are generated from the schema, so a public function is in all of them.
