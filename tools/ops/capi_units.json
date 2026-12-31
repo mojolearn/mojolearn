@@ -511,6 +511,10 @@
   {"unit": "catalog", "root": "capi/split/unit_catalog.mojo", "member_rows": [],
    "function_rows": ["catalog/function_rows_catalog.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "mojolearn.catalog (lane w1211, 2026-12-31): the table mojolearn.catalog.functions.v1 and nothing else (catalog/). It searches and describes the operations from the package's catalog, data files read at run time and in no key, so a new operation or a new catalog rebuilds no library for its sake; it imports no family and no family imports it (its own row of layering.json), it asks no unit and answers none"}
+   "note": "mojolearn.catalog (lane w1211, 2026-12-31): the table mojolearn.catalog.functions.v1 and nothing else (catalog/). It searches and describes the operations from the package's catalog, data files read at run time and in no key, so a new operation or a new catalog rebuilds no library for its sake; it imports no family and no family imports it (its own row of layering.json), it asks no unit and answers none"},
+  {"unit": "elementwise", "root": "capi/split/unit_elementwise.mojo", "member_rows": [],
+   "function_rows": ["optimize/function_rows_elementwise.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "scipy.optimize.elementwise (lane w1235, 2026-12-31): the table mojolearn.optimize.elementwise.v1 and the rules of its functions (optimize/elementwise_*.mojo, rules_elementwise.mojo). A unit of its own so that an edit of one of its searches rebuilds this library and neither optimize nor optsearch, which hold no kernel of it; it compiles the program form of a caller's function (optimize/fn_shared.mojo, usermodel/), asks no unit but through the rule door and answers none"}
  ]
 }

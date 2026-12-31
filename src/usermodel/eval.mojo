@@ -123,6 +123,12 @@ def um_unary[W: DType](op: Int, x: Scalar[W], f: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
+def _erf_slope[W: DType](x: Scalar[W]) -> Scalar[W]:
+    """(2 / sqrt(pi)) exp(-(x x))."""
+    return umul(utwo_over_sqrt_pi[W](), uexp(uneg(umul(x, x))))
+
+
+@always_inline
 def um_unary_slope[W: DType](op: Int, x: Scalar[W], y: Scalar[W], f: Scalar[W]) -> Scalar[W]:
     """dy/dx of a unary operation at x (y its value): the module docstring's table."""
     if op == UO_POWF:
@@ -156,7 +162,7 @@ def um_unary_slope[W: DType](op: Int, x: Scalar[W], y: Scalar[W], f: Scalar[W]) 
     if op == UO_RELU:
         return unum[W, 1.0]() if ugt(x, unum[W, 0.0]()) else unum[W, 0.0]()
     if op == UO_ERF:
-        return umul(utwo_over_sqrt_pi[W](), uexp(uneg(umul(x, x))))
+        return _erf_slope(x)
     return unum[W, 1.0]()  # UO_COPY
 
 
@@ -662,7 +668,7 @@ def um_unary_curve[W: DType](op: Int, x: Scalar[W], y: Scalar[W], f: Scalar[W]) 
     if op == UO_RECIP:
         return umul(unum[W, 2.0](), umul(y, umul(y, y)))
     if op == UO_ERF:
-        return umul(umul(unum[W, -2.0](), x), um_unary_slope(op, x, y, f))
+        return umul(umul(unum[W, -2.0](), x), _erf_slope(x))  # (not `um_unary_slope`: one formula, not the table again)
     return unum[W, 0.0]()  # UO_SCALE, UO_ABS, UO_RELU, UO_COPY
 
 
