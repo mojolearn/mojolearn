@@ -91,6 +91,30 @@ def lent_codes_at(mut rooms: LentAnswers, codes_at: Int, places: List[Int32], co
         return at
 
 
+def lent_code_counts(codes_at: Int, n: Int, k: Int) raises -> List[Int]:
+    """How many of the n int32 codes at device `codes_at` each of the k classes has, by the neighbors' one count (integer sums,
+    order-free); the k counts home. Waits."""
+    from neighbors.radius_vote_device import rn_code_counts_kernel
+    var counts = List[Int](length=max(k, 1), fill=0)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent labels on a device")
+    else:
+        var ctx = sequence_ctx()
+        var codes = device_view[DType.int32](ctx, codes_at, n)
+        var tally = ctx.enqueue_create_buffer[DType.int32](max(k, 1))
+        enqueue_fill(ctx, tally, Int32(0))
+        ctx.enqueue_function[rn_code_counts_kernel](
+            codes.unsafe_ptr(), Int32(n), Int32(k), tally.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB)
+        var home = List[Int32](length=max(k, 1), fill=Int32(0))
+        ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=tally)
+        ctx.synchronize()
+        _ = codes^
+        _ = tally^
+        for c in range(k):  # small-loop(the classes)
+            counts[c] = Int(home[c])
+    return counts^
+
+
 def table_rows_kernel(table: _U64P, codes: _I32P, dst: _U64P, count: Int64):
     """One element a thread: the float64 of its class."""
     var i = _thread()

@@ -37,7 +37,7 @@ THE REQUEST (LMF_ADDRESSES 8, LMF_INTS 40, LMF_FLOATS 8; every word borrowed unt
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
   ints      0 n, 1 d, 2 the alphas array's element count, 3 y's second extent (ridge_regression, the paths), 4 y's rank, 5 X's
             dtype word (the array at address 0 of every operation: sparse, or lent on the device), 6 address 1's
-            (lars_path, lars_path_gram, check_increasing), 7 reserved, 8 .. the operation's parameters (each `_op_*` names
+            (lars_path, lars_path_gram, the paths, check_increasing, l1_min_c), 7 reserved, 8 .. the operation's parameters (each `_op_*` names
             its words), every enum the code of the function row's spellings, every int-or-None with its given flag
   floats    0 .. the operation's float parameters
 
@@ -45,10 +45,10 @@ AN ARRAY LENT ON THE DEVICE (lanes w923, w925, w928; the schema's "device_read")
 lent words (core/device_lent.mojo `LentSlots.word`), which the companion's own upload copies device to device
 (core/fold_x_device.mojo `fold_x_fill`), or the record Ridge's fit reads (core/estimator_form.mojo `FormX`). The family's context is the
 session's (x_linear/device.mojo `linear_ctx`), so nothing waits before the fit and Metal reads it there too. Read this way:
-X, lars_path's and check_increasing's y, lars_path_gram's two arrays, the isotonic functions' y. Every answer is a host
-field: a path's steps, a model's coefficients or one number, which the fits hand home as model structure. The other
-arrays (the weights, a starting vector, the paths' y, a given Gram matrix and X'y) are host words: they are joined into
-one request there.
+X, the y of the paths and of check_increasing, lars_path_gram's two arrays, the isotonic functions' y; l1_min_c's labels are
+coded there (x_prep/lent_labels.mojo). Every answer is a host field: a path's steps, a model's coefficients or one number,
+which the fits hand home as model structure. The other arrays (the weights, a starting vector, a given Gram matrix and X'y)
+are host words: they are joined into one request there.
 
 CARE: once per public call: one construction or one fit request per fit (the class's own program, or the x_linear
 entry's, parallel inside), the result's words copied once into the RESULT. Host loops here run over model structure (a
@@ -68,6 +68,8 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE
 from core.fn_words import fn_given, fn_word_int
 from core.device_lent import LentAnswers, LentSlots, device_view, lent_home
 from core.device_write import on_device
+from core.member_labels import MEMBER_LABELS_ANY_NUMBER
+from x_prep.lent_labels import lent_code_counts, lent_label_codes
 from core.estimator_form import EstimatorForm, FormX
 from core.estimator_form import FORM_READS_WEIGHTS, FORM_READS_Y, FormBeside  # lane w1143: `_op_ridge`
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
@@ -527,7 +529,7 @@ def _cd_path_several(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, l1_ratio: Float6
         fit = mt_path_on(col, n, d, tn, l1_ratio, explicit, count, f[unsafe_offset=1], fn_word_int(q, _I + 6),
                          f[unsafe_offset=2], start, xy, random, fn_word_int(q, _I + 8), element if checks else -1)
     else:
-        var col = LxDevice(x_at, a[unsafe_offset=1], 0, n, d, tn)
+        var col = LxDevice(x_at, lent.word(a[unsafe_offset=1], n * tn, on_device(q[unsafe_offset=_Y_DTYPE])), 0, n, d, tn)
         fit = mt_path_on(col, n, d, tn, l1_ratio, explicit, count, f[unsafe_offset=1], fn_word_int(q, _I + 6),
                          f[unsafe_offset=2], start, xy, random, fn_word_int(q, _I + 8), element if checks else -1)
     lent.keep()
@@ -557,6 +559,29 @@ def _cd_path_several(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, l1_ratio: Float6
     fields.append(ResultArray(String("dual_gaps"), MEMBER_F64, 1, count, 0, gaps^))
     if q[unsafe_offset=_I + 4] != 0:
         fields.append(_i64_vector(String("n_iters"), iters))
+
+
+def _path_targets_there(mut rooms: LentAnswers, y: Int, n: Int, gram: List[Float32]) raises -> Int:
+    """`_op_cd_path`'s targets of a y lent at device `y`: y, the n zero fold ids and the given Gram matrix (host words, or none)
+    laid end to end there, on the session's queue, which the fit follows; their address, which `rooms` owns."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var there = rooms.room(2 * n + len(gram), True)
+        var ctx = sequence_ctx()
+        var whole = device_view[DType.float32](ctx, there, 2 * n + len(gram))
+        var head = whole.create_sub_buffer[DType.float32](0, n)
+        var given = device_view[DType.float32](ctx, y, n)
+        ctx.enqueue_copy(dst_buf=head, src_buf=given)
+        if len(gram) > 0:
+            var tail = whole.create_sub_buffer[DType.float32](2 * n, len(gram))
+            ctx.enqueue_copy(dst_buf=tail, src_ptr=gram.unsafe_ptr())
+            ctx.synchronize()  # the host words are the caller's
+            _ = tail^
+        _ = head^  # views of the room, and of the caller's words
+        _ = given^
+        _ = whole^
+        return there
 
 
 def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
@@ -649,24 +674,31 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     # and, lane w850, a Gram matrix given as precompute after them, used in place of X'X (scikit-learn's `_pre_fit`)
     var gram = _given_gram(a, q, d, String("precompute"))
     var y_words = 2 * n + len(gram)
-    var parts = List[Float32](length=max(y_words, 1), fill=Float32(0))
-    if n > 0:
+    var y_there = on_device(q[unsafe_offset=_Y_DTYPE]) and n > 0
+    var parts = List[Float32](length=max(0 if y_there else y_words, 1), fill=Float32(0))
+    if n > 0 and not y_there:
         unsafe_memcpy(dest=parts.unsafe_ptr(), src=_F32P(unsafe_from_address=a[unsafe_offset=1]), count=n)
     var record = ecv_path_words(d, count)
     var n_out = record
     if len(gram) > 0:
-        unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(2 * n), src=gram.unsafe_ptr(), count=len(gram))
+        if not y_there:
+            unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(2 * n), src=gram.unsafe_ptr(), count=len(gram))
         ip[ECV_IP_GRAM] = 2 * n
         n_out += 2  # the element of X's own Gram matrix the check compares (x_linear/cd.mojo `ecv_gram_record`)
     var res = List[Float32](length=n_out, fill=Float32(0))
     var lent = LentSlots()
+    var rooms = LentAnswers(True)  # (the targets joined on the device, of a y lent there)
+    var parts_at = Int(parts.unsafe_ptr())
+    if y_there:
+        parts_at = lent.word(_path_targets_there(rooms, a[unsafe_offset=1], n, gram), y_words, True)
     var dense = List[Float32]()
     var x_at = _x_words(a, q, String("lasso_path") if lasso else String("enet_path"), dense, lent)
     _say_dense(a, q, String("lasso_path") if lasso else String("enet_path"), notices, categories)
-    var request = XlFitRequest(_companion(a), ALGO_ENETCV, x_at, n * d, n, d, Int(parts.unsafe_ptr()), y_words, ip^, fp^,
+    var request = XlFitRequest(_companion(a), ALGO_ENETCV, x_at, n * d, n, d, parts_at, y_words, ip^, fp^,
                                n_out, d * d + 4 * d + 3 + count * (d + 2), 1, Int(res.unsafe_ptr()))
     xl_fit_run(request)
     lent.keep()
+    _ = rooms^
     _ = len(parts)
     _ = len(dense)  # read by the fit through x_at
     if len(gram) > 0 and (lasso or q[unsafe_offset=_I + 12] != 0):  # ints 20: enet_path's check_input
@@ -888,6 +920,17 @@ def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
     if n == 0:
         raise Error("ValueError: Found array with 0 sample(s) (shape=(0, " + String(d) + ")) while a minimum of 1 is "
                     + "required.")
+    if on_device(q[unsafe_offset=_Y_DTYPE]):
+        # labels lent on the device: sorted, coded and counted there; their k counts come home, as the classes do
+        var rooms = LentAnswers(True)
+        var slots = LentSlots()
+        var there = 0
+        var found = lent_label_codes(rooms, a[unsafe_offset=1], q[unsafe_offset=_Y_DTYPE], n, "l1_min_c", there, MEMBER_LABELS_ANY_NUMBER)
+        var tallied = lent_code_counts(there, n, found.count())
+        _l1_min_c_of(a, q, f, slots.word(there, n, True), tallied, fields)
+        slots.keep()
+        _ = rooms^
+        return
     var labels = _F64P(unsafe_from_address=a[unsafe_offset=1])
     # the classes: the sorted distinct labels (one sort of a copy; the admission's pass over the labels)
     var sorted_labels = List[Float64](length=max(n, 1), fill=0.0)
@@ -939,6 +982,16 @@ def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
         if i > 0 and sorted_labels[i] != sorted_labels[i - 1]:
             at += 1
         counts[at] += 1
+    _l1_min_c_of(a, q, f, codes_at, counts, fields)
+    _ = len(codes)
+    _ = len(classes)
+
+
+def _l1_min_c_of(a: _IntP, q: _IntP, f: _F64P, codes_at: Int, counts: List[Int], mut fields: List[ResultArray]) raises:
+    """`_op_l1_min_c` from the class codes (an address, or the slot of codes made on the device) and the class counts."""
+    var n = q[unsafe_offset=_N]
+    var d = q[unsafe_offset=_D]
+    var c = len(counts)
     # the coded columns: class 1 for two classes (shift 1, one column), every class otherwise (shift 0), and for one
     # class one column of -1 (a shift past every code)
     var cols = 1 if c <= 2 else c
@@ -959,8 +1012,6 @@ def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
         for col in range(cols):  # driver-loop: over the coded columns (model structure)
             var total = Float64(n) if c == 1 else Float64(abs(2 * counts[col + shift] - n))
             den = max(den, total * abs(f[unsafe_offset=0]))
-    _ = len(codes)
-    _ = len(classes)
     if den == 0.0:
         raise Error("ValueError: Ill-posed l1_min_c calculation: l1 will always select zero coefficients for this data")
     var value = 0.5 / den if fn_word_int(q, _I) == 0 else 2.0 / den
