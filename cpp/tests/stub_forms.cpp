@@ -858,6 +858,31 @@ void an_object_is_its_array_and_has_its_operators() {
     CHECK(last_call() == want && want.rfind("function signal.system_negated\n", 0) == 0);
 }
 
+// lane w1325: a control path is its coefficients where cdeint takes a path, and its knots and its interpolation go with them;
+// one of the two that the call gives itself stands
+void a_path_object_brings_its_knots_and_its_interpolation() {
+    namespace cde = mojolearn::cde;
+    mojolearn::UserObjective::Params program;
+    program.program = mojolearn::Value("g.prog");
+    const mojolearn::UserObjective field(program);
+    const std::vector<double> coeffs = {0.0, 1.0, 3.0}, z0 = {1.0}, t = {0.0, 2.0}, knots = {4.0, 5.0, 6.0, 7.0};
+    const cde::LinearInterpolation path(coeffs);
+    cde::cdeint_params p;
+    p.func = mojolearn::Value(field);
+    (void)cde::cdeint(path.lent("X"), z0, t, path.lent("grid_points"), mojolearn::Input(), p,
+                      mojolearn::Keywords{{"interpolation", mojolearn::Value("linear")}});
+    const std::string want = last_call();
+    (void)cde::cdeint(path, z0, t, mojolearn::Input(), mojolearn::Input(), p);
+    std::string rec = last_call();
+    CHECK(rec.rfind("function cde.cdeint\n", 0) == 0 && has(line(rec, "value func"), "kind=ESTIMATOR"));
+    CHECK(line(rec, "array X") == line(want, "array X") && line(rec, "array grid_points") == line(want, "array grid_points"));
+    CHECK(has(line(rec, "value interpolation"), "text=linear"));
+    (void)cde::cdeint(path, z0, t, knots, mojolearn::Input(), p,
+                      mojolearn::Keywords{{"interpolation", mojolearn::Value("cubic")}});
+    rec = last_call();
+    CHECK(has(line(rec, "array grid_points"), "sum=22") && has(line(rec, "value interpolation"), "text=cubic"));
+}
+
 /// An orbit's mu: a number by the name callers write, in the params struct or among the keywords, is an array of rank 0
 /// under that name; an array given there is itself; unset, it is not sent.
 void a_number_is_the_array_it_stands_for() {
@@ -892,6 +917,7 @@ int main() {
         {"an_interpolator_object_is_changed_into_another", an_interpolator_object_is_changed_into_another},
         {"a_nonlinear_constraint_is_sent_whole", a_nonlinear_constraint_is_sent_whole},
         {"an_object_is_its_array_and_has_its_operators", an_object_is_its_array_and_has_its_operators},
+        {"a_path_object_brings_its_knots_and_its_interpolation", a_path_object_brings_its_knots_and_its_interpolation},
         {"a_number_is_the_array_it_stands_for", a_number_is_the_array_it_stands_for},
         {"errors_read", errors_read}, {"a_refused_set_params_leaves_the_state", a_refused_set_params_leaves_the_state},
         {"a_construction_with_an_array_block_and_x_is_one_call", a_construction_with_an_array_block_and_x_is_one_call},

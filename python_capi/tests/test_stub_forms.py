@@ -4729,6 +4729,21 @@ def test_an_object_is_its_array_where_a_function_takes_one_and_has_its_operators
     assert last_call() == want
 
 
+def test_a_path_object_brings_its_knots_and_its_interpolation():
+    """lane w1325: a control path is its coefficients where cdeint takes a path, and its knots and its interpolation go with
+    them."""
+    func, z0, t = ml.UserObjective("g.prog"), np.array([1.0]), np.array([0.0, 2.0])
+    path = ml.cde.LinearInterpolation(np.array([0.0, 1.0, 3.0]))
+    ml.cde.cdeint(path.X, func, z0, t, grid_points=path.grid_points, interpolation="linear")
+    want = last_call()
+    ml.cde.cdeint(path, func, z0, t)
+    rec = last_call()
+    assert rec.startswith("function cde.cdeint\n") and "kind=ESTIMATOR" in line(rec, "value func")
+    for head in ("array X", "array grid_points", "value interpolation"):
+        assert line(rec, head) == line(want, head)
+    assert "text=linear" in line(rec, "value interpolation")
+
+
 def test_a_frozen_distribution_makes_its_function_forms_call():
     """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): scipy.stats' frozen form. stats.norm(loc, scale).cdf(x) makes
     exactly the C call stats.norm.cdf(x, loc, scale) makes (the same record: function, arrays, values), so its answer
