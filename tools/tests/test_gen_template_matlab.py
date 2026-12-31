@@ -221,7 +221,7 @@ def test_wrap_never_splits_a_quoted_text():
 def test_one_schema_data_file_and_one_function_spec_file():
     # lane adapters-thin: Layer 2 (one data file of every estimator's schema, a local function each; every function's
     # spec in one data file its function file reads once) and Layer 3 (no generated case file: run_tests.m reads
-    # src/capi/tests/conformance.cases)
+    # src/capi/tests/conformance.d)
     f = {"path": "f", "module": "", "name": "f", "doc": "F.",
          "signature": [{"name": "x", "array": True, "keyword_only": False}],
          "arrays": [{"name": "x", "dtypes": ["F64"], "rank": 2}], "params": [{"name": "k", "value": "int"}],

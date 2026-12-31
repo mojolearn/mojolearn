@@ -12,7 +12,7 @@
 #
 # One line per case, five TAB-separated fields:
 #   <case>  <kind>  <target>  <method>  <why this case>
-#   kind estimator: target is a class with a conformance entry (src/capi/tests/conformance.cases, its E record: the
+#   kind estimator: target is a class with a conformance entry (src/capi/tests/conformance.d, its E record: the
 #     schema's construct values and fixture), or `Class@lane`: the class as the named verify lane (its V record, the
 #     same plain form) makes it, for a class with several entries (the model imports) or whose E record is not plain
 #     (a chain of method calls). The runner makes it with

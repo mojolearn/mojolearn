@@ -5,7 +5,7 @@
  * capi/tests/function_conformance.h (the generated C copy of the same cases, deleted with its emitter
  * `cases_c_text` in tools/ops/gen_function_schema.py). Included by function_smoke.c AFTER its two case structs
  * (mojolearn_function_case, mojolearn_function_estimator_case); `function_cases_load()` reads the X records of
- * capi/tests/conformance.cases (or $MOJOLEARN_CASES: the sabotage copy) and fills
+ * capi/tests/conformance.d (or $MOJOLEARN_CASES: the sabotage copy) and fills
  *   MOJOLEARN_FUNCTION_CASES[0 .. MOJOLEARN_FUNCTION_CASE_COUNT)                     every X record's "cases", in order
  *   MOJOLEARN_FUNCTION_ESTIMATOR_CASES[0 .. MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT) every X record's "estimator_cases"
  * field by field as the generator's `_c_values`, `_c_arrays`, `_c_case_tail` and `estimator_cases_c_lines` wrote
@@ -26,7 +26,7 @@
 #include "conformance_reader.h"
 
 #ifndef MOJOLEARN_CASES_DEFAULT
-#define MOJOLEARN_CASES_DEFAULT "src/capi/tests/conformance.cases"
+#define MOJOLEARN_CASES_DEFAULT "src/capi/tests/conformance.d/case_index.cases"
 #endif
 
 static mojolearn_function_case *MOJOLEARN_FUNCTION_CASES = NULL;
@@ -538,7 +538,8 @@ static int function_cases_load(void) {
         }
         records++;
         if (cr_kind(r, r->root) != 'o') {
-            fprintf(stderr, "function_cases_load: case file line %lld: an X record is not an object\n", f.line_no);
+            fprintf(stderr, "function_cases_load: case file %s line %lld: an X record is not an object\n", cr_where(&f),
+                    f.line_no);
             cr_free(r);
             rc = -1;
             break;
@@ -553,9 +554,9 @@ static int function_cases_load(void) {
             }
             rc = fcl_case(r, function, cr_at(r, cases, i), &MOJOLEARN_FUNCTION_CASES[MOJOLEARN_FUNCTION_CASE_COUNT]);
             if (rc != 0)
-                fprintf(stderr, "function_cases_load: case file line %lld, %s case %lld: a value kind, dtype or column "
-                        "this runner does not know, or an array of a negative / too large extent\n", f.line_no,
-                        function ? function : "?", (long long)i);
+                fprintf(stderr, "function_cases_load: case file %s line %lld, %s case %lld: a value kind, dtype or column "
+                        "this runner does not know, or an array of a negative / too large extent\n", cr_where(&f),
+                        f.line_no, function ? function : "?", (long long)i);
             MOJOLEARN_FUNCTION_CASE_COUNT++;
         }
         for (int64_t i = 0; rc == 0 && i < cr_len(r, ecases); i++) {
@@ -567,9 +568,9 @@ static int function_cases_load(void) {
             rc = fcl_estimator_case(r, cr_at(r, ecases, i),
                                     &MOJOLEARN_FUNCTION_ESTIMATOR_CASES[MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT]);
             if (rc != 0)
-                fprintf(stderr, "function_cases_load: case file line %lld, %s estimator case %lld: a value kind, dtype "
+                fprintf(stderr, "function_cases_load: case file %s line %lld, %s estimator case %lld: a value kind, dtype "
                         "or column this runner does not know, or an array of a negative / too large extent\n",
-                        f.line_no, function ? function : "?", (long long)i);
+                        cr_where(&f), f.line_no, function ? function : "?", (long long)i);
             MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT++;
         }
         r = (cr_record *)cr_alloc(1, sizeof(cr_record)); /* the kept record's texts are the cases' */

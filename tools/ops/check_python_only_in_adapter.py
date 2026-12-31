@@ -321,8 +321,8 @@ SRC_ALLOWED = {
     ".in": (("capi",), "the C header's own text around its functions (capi/mojolearn_core.h.in: the comments, "
                        "#defines and structs tools/ops/gen_core_header.py joins with the C blocks written beside "
                        "each @export): the interface's text kept beside the interface, data, not a program"),
-    ".cases": (("capi/tests",), "the ONE shared conformance case file every language's runner reads (lane "
-                                "adapters-thin; written by tools/ops/gen_function_schema.py): data, not a program"),
+    ".cases": (("capi/tests",), "the ONE set of conformance cases, one file a unit and an index (lanes "
+                                "adapters-thin, w1285; written by tools/ops/gen_function_schema.py): data, not a program"),
     ".c": (("capi/tests",), "the C interface's own conformance smoke (tools/ops/capi_smoke.sh compiles it against "
                             "the header): a C program is how a C interface is exercised"),
 }

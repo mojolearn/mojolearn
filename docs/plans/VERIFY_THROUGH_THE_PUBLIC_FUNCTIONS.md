@@ -16,7 +16,7 @@ functions.
 Every caller in every language reaches the core through the library's public functions
 (`src/capi/mojolearn_core_capi.mojo`), which unpack the caller's arguments: the X, y and weight views, strided
 arrays, class labels, feature names, the keyword values, state handles. A defect in that step on one device would
-have left verify matching while callers got other bits. The conformance cases (`src/capi/tests/conformance.cases`)
+have left verify matching while callers got other bits. The conformance cases (`src/capi/tests/conformance.d`)
 cover that step for values and refusals, and compare no digest with anything (found by lane w101-verify-c-path).
 
 Verify also fed y to a classifier and a two-column target differently from the conformance replay.
@@ -122,7 +122,7 @@ What is built (each lane's report row carries its digest outcome AND its answer)
 - Data: `VerifyLane` expect_names / expect_forms / expect_counts / expect_values / expect_tolerances / expect_texts /
   expect_dtypes / expect_ranks / expect_extents (`src/core/verify_types.mojo`; `expect_atol` deleted: the oracle is one
   entry, name "", form VERIFY_EXPECT_LEADING). Written by `tools/ops/gen_verify_table.py` `expectation_lines` from the
-  chosen conformance case's `expect` list (one source: `src/capi/tests/conformance.cases`), and `oracle_lines` for the
+  chosen conformance case's `expect` list (one source: `src/capi/tests/conformance.d`), and `oracle_lines` for the
   verify_lanes.json oracles; refusal lanes keep `expect_refusal`.
 - Check: `src/core/verify_run.mojo` THE ANSWER (`_answer_check`), by the C runner's rule (function_smoke.c
   `replay_case`) plus the case's `shape`, in the same fit: a function lane right after its one call, on the visible
@@ -152,7 +152,7 @@ What is built (each lane's report row carries its digest outcome AND its answer)
 - A lane that ran to a digest with its stated expectations unjudged counts WRONG (`answer_counted`: the verdict, the
   printed lines, the release admission); UNJUDGED stays for a tamper run, a lane not on this column and a refused lane.
 - The generators, in this order (the verify table reads the function schema the case file was written for:
-  `gen_verify_table` before `gen_function_schema` refuses "conformance.cases ... and capi/mojolearn_api.json are of
+  `gen_verify_table` before `gen_function_schema` refuses "conformance.d ... and capi/mojolearn_api.json are of
   different schemas"): `gen_member_schema`, `gen_core_header`, `gen_function_schema`, `gen_verify_table`,
   `gen_adapters`.
 
@@ -196,7 +196,7 @@ construction or a call that is refused before any work.
 These are not one fit each: a member case is a short program (make, call, read, compare) with its own interpreter
 in every language's runner (`src/capi/tests/member_cases_run.h`: values with tolerance and rtol, sign-free
 compares, stored bits, shapes, absent outputs, relations between outputs, row sums, column filters). Carrying them
-into verify means a Mojo interpreter of that record form in the core, reading `conformance.cases` rows compiled into
+into verify means a Mojo interpreter of that record form in the core, reading `conformance.d` rows compiled into
 the lane tables.
 
 - Order of work: (1) function lanes' `expect` (built); (2) refusals; (3) the member cases that are an estimator lane's
