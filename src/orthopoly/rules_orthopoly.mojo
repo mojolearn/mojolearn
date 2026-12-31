@@ -536,8 +536,9 @@ def _parameters(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var logs = _formula(p, String("where(gt(i,") + power + "),log(b+i),log(a+b+" + size + "+i))-where(gt(i," + power
                             + "),0,log(i))-where(gt(i,e),0,log(i))" + (String("-log(a+b+") + size + "+i)+log(i)+0.6931471805599453" if lead else String("")),
                             letters, values, none)[0]
-        held = p.line(_formula(p, String("where(eq(e,2*floor(e/2)),1,-1)*exp(r)"), [String("e"), String("r")],
-                               [values[3], p.sum(logs, [1])], none)[0])
+        var rest = p.sum(logs, [1])
+        var signed = _formula(p, String("where(eq(e,2*floor(e/2)),1,-1)*exp(r)"), [String("e"), String("r")], [values[3], rest], none)[0]
+        held = p.line(signed)
         var over = String("1/(a+b+") + size + "+i)"
         texts.append(String("where(gt(i,") + power + "),0," + over + ")" + (String("-") + over if lead else String("")))
         texts.append(String("where(gt(i,") + power + "),1/(b+i)," + over + ")" + (String("-") + over if lead else String("")))

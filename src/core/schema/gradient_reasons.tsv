@@ -371,7 +371,6 @@ ndimage.histogram	decision	counts in bins
 ndimage.watershed_ift	decision	a region's label
 ops.gradcheck	decision	whether a gradient is right
 optimize.linear_sum_assignment	decision	which pairs are taken
-optimize.quadratic_assignment	owed	fun, the objective at the pairs taken, in A and B; which pairs are taken is a decision
 population_stability_index	decision	shares of rows in bins
 preprocessing.binarize	decision	above a threshold or not
 ripley	decision	counts of pairs within a distance
