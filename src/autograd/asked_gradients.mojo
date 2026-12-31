@@ -9,16 +9,27 @@ twice. Two things that backward does are not theirs:
    and `grad` reads, and a call of vjp between two backwards left its product there, so the next backward added to it.
    While the call runs, every trainable leaf that holds a gradient writes to storage of the call's own; when it ends, each
    has its gradient back, one that had none has none, and `grad_tensor` reads the recorded gradients it read before.
-2. IT DIFFERENTIATES EVERY TRAINABLE LEAF. `AskedOnly`, with -D MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY=1 (an experiment,
-   DEFAULT OFF: docs/apple-fast/EXPERIMENTS.md, "written, A/B owed"; an `identical` build takes the define): while the
-   call runs, a value that depends on no asked tensor requires no gradient. The tape then runs no backward launch into it.
+2. IT DIFFERENTIATES EVERY TRAINABLE LEAF. `AskedOnly`, THE DEFAULT in every build (it removes work only; the off switch
+   is -D MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY_OFF=1: docs/apple-fast/EXPERIMENTS.md): while the call runs, a value that
+   depends on no asked tensor requires no gradient. The tape then runs no backward launch into it.
+   WHY IT IS A DEFAULT WITHOUT A MEASUREMENT (the read of lane w1201; class R of the graph passes: a subset of the same
+   operations in the same order, no kernel of its own). (1) While narrowed, the graph is the one the caller would have
+   recorded with the unasked leaves made constants: the tape's own backward runs on it, launching the VJPs of the values
+   on the way and no other, in the same reverse creation order. (2) Every term of an asked gradient is still written by
+   the launch that wrote it, on the same words, and added in the same order (the paragraph below). (3) The one launch
+   that changes form is a linear or matmul node's pair of products, which becomes the wanted product alone when the other
+   operand is off the way: the body that product runs one thread a cell, in a `fast` build possibly on another route.
    THE WORDS ARE THE SAME. Let N be the asked tensors and every value that depends on one. A gradient reaches an asked
    tensor only along values of N (a value outside N has no asked tensor above it, so nothing its backward writes is read on
    the way to one). The gradient of a value of N is the sum of the terms of its readers that the output depends on; a
    reader of a value of N is itself in N, so every term is still written, by the same launch on the same words, and the
    terms are added in the readers' creation order, which nothing here changes. What is no longer run wrote gradients of
    values outside N alone. (Which kernel runs a product may follow from how many of its operands are asked: a pair of
-   products in one launch, a product alone; autograd/tape.mojo states that each writes the same chain a word.)
+   products in one launch, a product alone. In an `identical` build each writes the same chain a word: autograd/tape.mojo
+   AUTOGRAD_PAIR pairs two products only where neither takes the tile, each range of the one launch being the body its
+   own launch runs, and every route of a product folds through the one `gemm_dot`, which the host column's equality with
+   every device already holds every route to. It is also what the tape has always run for a first layer, whose input is
+   a constant.)
    The second backward of jvp is asked about its seed alone: the terms through the function's inputs, which are a whole
    second derivative, are not computed.
 
@@ -26,14 +37,16 @@ A RECORDED backward whose answer is differentiated again (vjp with create_graph)
 backward may be asked about any leaf: `asked_flags` says which values lie on the way, and autograd/higher.mojo
 `backward_recorded_to` records no operation into the others.
 
-CARE: one walk over the graph's nodes a call (as the backward's own first walk), none for a session that never calls these
-three; no launch. State: none. Unsafe memory operations: none (the buffers are the tape's, by its own pointers)."""
+CARE: two walks over the graph's nodes a call (one a narrowing, one for the stored gradients; as the backward's own first
+walk), none for a session that never calls these three; no launch. A leaf that holds a gradient lends the call one buffer
+of its size, tape storage kept until the next reset (a call records a second graph of several such buffers anyway); a
+leaf that holds none lends nothing. State: none. Unsafe memory operations: none (the buffers are the tape's, by its own pointers)."""
 from std.sys.compile import is_defined
 from sequence.exec_trait import Exec
 from autograd.tape import Tape, Tensor, _Node
 from autograd.ops import LEAF
 
-comptime ASKED_GRADIENTS_ONLY = is_defined["MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY"]()
+comptime ASKED_GRADIENTS_ONLY = not is_defined["MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY_OFF"]()
 
 
 def asked_flags(tape: Tape, asked: List[Tensor]) raises -> List[Bool]:
@@ -54,7 +67,7 @@ def asked_flags(tape: Tape, asked: List[Tensor]) raises -> List[Bool]:
 
 struct AskedOnly(Movable):
     """The values a call has taken out of its backwards (module note, 2). `narrow` before a backward, again before a second
-    one asked about fewer tensors; `give_back` when the call ends, whether it raised or not. Without the define both do
+    one asked about fewer tensors; `give_back` when the call ends, whether it raised or not. With the off switch both do
     nothing."""
     var off: List[Int]
 

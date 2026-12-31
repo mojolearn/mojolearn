@@ -1,7 +1,7 @@
 diff --git a/autograd/asked_gradients.mojo b/autograd/asked_gradients.mojo
 --- a/autograd/asked_gradients.mojo
 +++ b/autograd/asked_gradients.mojo
-@@ -111,6 +111,6 @@
+@@ -124,6 +124,6 @@
              self.at.append(i)
              self.nodes.append(n)
 -            if n.grad_ready:

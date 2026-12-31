@@ -4,7 +4,8 @@
 """Second derivatives: what vjp, jvp and hvp write and compute, and a rule's repeated values (lane w1194;
 autograd/asked_gradients.mojo, autograd/rule_duplicates.mojo).
 
-The check holds in a build with -D MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY=1 and in one without it:
+The check holds in the default build (the gradients of the asked tensors alone) and in one with the off switch
+-D MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY_OFF=1:
 
   the values, either build   f(a, b) = sum(a a b) at a = (1, 2), b = (3, 5), by hand: df/da = 2 a b = (6, 20),
                              df/db = a a = (1, 4); H v over a alone along (0.5, 1): 2 b v = (3, 10); over a and b along
@@ -14,8 +15,8 @@ The check holds in a build with -D MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY=1 and in
   the stored gradients       a backward, then each of the three calls, then a second backward: the first one's gradients
                              after every call, twice them after the second backward
   the launches               a second derivative of a two-layer network over its first weight, with every other parameter
-                             trainable and with none: the same words in every build. With the define the two make the same
-                             number of launches; without it the first makes more
+                             trainable and with none: the same words in every build. By default the two make the same
+                             number of launches; with the off switch the first makes more
   a rule's program           two exponentials of one value, two equal constants: each once, the words unchanged; scales by
                              0 and -0 stay two; a program with an operation that may write its operand is left as it is
 """
@@ -194,7 +195,7 @@ def run_asked_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], mut oth
             require(trained == alone, "H v over one weight made " + String(trained) + " launches beside trainable"
                     + " parameters it was not asked about and " + String(alone) + " beside constants")
         else:
-            require(trained > alone, "without the define the parameters not asked about are differentiated: "
+            require(trained > alone, "with the off switch the parameters not asked about are differentiated: "
                     + String(trained) + " launches against " + String(alone))
     else:
         _rule_program(s)

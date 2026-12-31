@@ -106,7 +106,7 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
             swap(saved, made.saved)
             guard = made.guard.copy()
             comptime if RULE_VALUES_ONCE:
-                # lane w1194, an experiment (default off): a value the rule states twice is computed once
+                # lane w1194 (the default; autograd/rule_duplicates.mojo): a value the rule states twice is computed once
                 _ = rule_values_once(backward)
                 if rule_values_once(guard.program) > 0:
                     _split_nodes(guard.program, guard.ints, guard.fs)

@@ -1654,7 +1654,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if create_graph:
             self.cbw_first_order("create_graph=True")  # nn-blocks-cbw
             comptime if ASKED_GRADIENTS_ONLY:
-                backward_recorded_to(self.tape, self.ex, t, seed, asked_flags(self.tape, asked))
+                var on_the_way = asked_flags(self.tape, asked)
+                if not on_the_way[t._index]:
+                    # (an output that depends on no asked tensor: the whole recorded backward, whose answer there, zeros
+                    # at a leaf and a refusal at a computed tensor, is its own; as `AskedOnly.narrow` leaves it)
+                    on_the_way.clear()
+                backward_recorded_to(self.tape, self.ex, t, seed, on_the_way)
             else:
                 backward_recorded(self.tape, self.ex, t, seed)
         elif self.cbw.holds_rules():
@@ -1699,7 +1704,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var xs = self._wrt(hs, "vjp")
         var res = List[Int](capacity=len(hs))
         var output = self.tensor(out_h)
-        # lane w1194 (autograd/asked_gradients.mojo): the stored gradients stay what they are, and (its define) no
+        # lane w1194 (autograd/asked_gradients.mojo): the stored gradients stay what they are, and (its default) no
         # gradient is computed that is not on the way to `hs`; a recorded product keeps every value's flag
         var stored = StoredGradients()
         var only = AskedOnly()

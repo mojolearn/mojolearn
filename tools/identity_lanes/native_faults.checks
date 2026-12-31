@@ -3209,6 +3209,11 @@ checks/native_tests/kept_activations.mojo	autograd/sabotage/w1194_silu_keeps_its
 # reads (both columns; the default build). asked_gradients test_asked_gradients case 2 FAILS ("an operation that read two
 # storages reads one twice")
 checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1194_one_storage_read_twice.patch
+# w1194-second-operand-not-on-the-way: autograd/asked_gradients.mojo asked_flags looks at a node's first operand alone (both
+# columns; the default build: asking for the asked tensors' gradients alone is the default, so the row needs no defines
+# column). asked_gradients test_asked_gradients case 1 FAILS (H v over one weight differs, or makes other launches, beside
+# trainable parameters it was not asked about: x w1 reads the weight as its second operand)
+checks/native_tests/asked_gradients.mojo	autograd/sabotage/w1194_second_operand_not_on_the_way.patch
 # THE GRAPH OPTIMIZER'S ARMS (lane w1176a): each changes statements only a build with the two experiments' defines reaches,
 # so its row's third column builds the driver with them, clean and patched (native_fault_runner.py _BUILT_WITH).
 # w1176-chain-drops-a-step: autograd/chain_api.mojo _chain_launch gives the one launch one step fewer than the chain holds

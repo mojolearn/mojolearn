@@ -6,18 +6,23 @@ function_rule_state.mojo `rule_pull`; twice for the mixed derivatives a rule thr
 intermediate again wherever a term needs it: the function's own inner values, an expression's under each of its partial
 derivatives, a constant beside every use. `rule_values_once` leaves the first of equal nodes and reads it for the others.
 
-AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_GRAPH_RULE_VALUES_ONCE=1 (docs/apple-fast/EXPERIMENTS.md, "written, A/B owed"; an
-`identical` build takes the define). THE WORDS ARE THE SAME: two nodes of one operation, one set of argument words and one
-set of inputs, of an operation that declares OPD_REPEATABLE (autograd/op_declared.mojo: the same inputs give the same
-output words, and it reads and writes nothing else), hold the same words; no node is moved, no sum is written in another
-order, and nothing differentiates a rule's program, so no gradient's sum has other terms. Two equal values that ONE
-operation reads stay two (`_read_together`), but for the four elementwise pairs.
+THE DEFAULT in every build (it removes work only; the off switch is -D MOJOLEARN_GRAPH_RULE_VALUES_ONCE_OFF=1:
+docs/apple-fast/EXPERIMENTS.md). WHY WITHOUT A MEASUREMENT (the read of lane w1201; class R of the graph passes, as the
+captured programs' own duplicate pass is): (1) a node goes only where an earlier node is the same OPD_REPEATABLE operation
+(autograd/op_declared.mojo: the same inputs give the same output words, and it reads and writes nothing else) on the same
+argument words and the same inputs, none of them words anything may write in place: its words are the earlier node's.
+(2) The nodes left are the program's own, unchanged, in their order; none is added, no kernel is new, no sum is written in
+another order, and nothing differentiates a rule's program, so no gradient's sum has other terms. (3) No operation comes
+to read one storage for two (`_read_together`), but the four elementwise pairs, which bind one buffer once.
 
 WHAT WRITES A VALUE. The graph passes keep off every value an operation may write in place (autograd/program_optimize.mojo
-`_written_values`). In a rule's program the only such operations are public functions and estimators' methods as nodes, and
-the arrays the library writes in place are the parameters and gradients an optimizer is given, which no rule calls; a
-program that holds any other operation of undeclared lifetime is left as it is. Functions and methods themselves are never
-made one: what they read beside their inputs (an estimator's state) is not in their words.
+`_written_values`). In a rule's program the only operations of undeclared lifetime that are let through are public
+functions and estimators' methods as nodes; the arrays the library writes in place are the parameters and gradients an
+optimizer is given, which no rule calls, but the pass does not lean on that: every operand of such a node, what it is a
+view of, every view of those words and every node that reads any of them stays as it is (`rule_values_once`, the walk
+before the merge). A program that holds any other operation of undeclared lifetime, a parameter or a 64-bit literal is
+left as it is. Functions and methods themselves are never made one: what they read beside their inputs (an estimator's
+state) is not in their words.
 
 WHY NOT THE GRAPH PASS ITSELF. It lives with the passes of captured programs, which the session's own unit does not compile
 (autograd/program_inference_metadata.mojo: an edit of a pass rebuilds the program units and no other); the key and the
@@ -32,7 +37,7 @@ from autograd.function_rules_build import rule_input, rule_node, rule_output
 from autograd.op_declared import op_declares, op_lifetime, OPD_CHAIN_PAIR, OPD_REPEATABLE, OPL_SHARES, OPL_UNDECLARED
 from autograd.program_tools import _node_key, _same_node
 
-comptime RULE_VALUES_ONCE = is_defined["MOJOLEARN_GRAPH_RULE_VALUES_ONCE"]()
+comptime RULE_VALUES_ONCE = not is_defined["MOJOLEARN_GRAPH_RULE_VALUES_ONCE_OFF"]()
 
 
 def _is_call(code: Int) -> Bool:
@@ -79,10 +84,32 @@ def rule_values_once(mut p: OpsProgram) -> Int:
     operation would then read one storage for two (`_read_together`), the later value stays and the merge is made again:
     each turn keeps one node more, and a program without such an operation takes one."""
     var count = p.n_nodes()
+    if len(p.params) != 0 or len(p.literals.at) != 0:
+        return 0  # (a rule's program reads its inputs alone and keeps no 64-bit literal: one that does is not rebuilt)
     for k in range(count):  # small-loop(the program's nodes)
         if not _is_call(p.code[k]) and _life(p, k) == OPL_UNDECLARED:
             return 0
     var stays = List[Bool](length=count, fill=False)
+    # by value: words a function or a method as a node may write in place (its operands, and what they are views of)
+    var written = List[Bool](length=p.n_in + count, fill=False)
+    for k in range(count):  # small-loop(the program's nodes)
+        if _life(p, k) != OPL_UNDECLARED:
+            continue
+        for j in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(one node's operands)
+            var u = p.args[j]
+            while u >= 0:  # small-loop(a chain of views)
+                written[u] = True
+                u = _beneath(p, u) if u >= p.n_in else -1
+    # a view of such words holds them too; a node that reads them is not the node that read them before the write
+    for k in range(count):  # small-loop(the program's nodes, in their order)
+        var reads = written[p.n_in + k]
+        for j in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(one node's operands)
+            if written[p.args[j]]:
+                reads = True
+                if j == p.a_at[k] and _life(p, k) == OPL_SHARES:
+                    written[p.n_in + k] = True
+        if reads:
+            stays[k] = True
     for _ in range(count + 1):  # small-loop(a turn a node that stays: none for most programs)
         var refs = List[Int](capacity=p.n_in + count)
         var kept = _merged(p, stays, refs)
@@ -103,6 +130,8 @@ def _merged(p: OpsProgram, stays: List[Bool], mut refs: List[Int]) -> OpsProgram
     of `p`, its value here."""
     var count = p.n_nodes()
     var kept = OpsProgram()
+    kept.live = p.live
+    kept.out_ids = p.out_ids.copy()  # (per output, and the outputs stay the outputs)
     for i in range(p.n_in):  # small-loop(the program's inputs)
         rule_input(kept, p.in_shapes[i], p.in_kinds[i] == PROGRAM_IN_IDS)
         refs.append(i)
