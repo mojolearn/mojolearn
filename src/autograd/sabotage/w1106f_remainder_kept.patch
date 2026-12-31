@@ -1,7 +1,7 @@
 diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
 --- a/signal/rules_systems.mojo
 +++ b/signal/rules_systems.mojo
-@@ -733,3 +733,3 @@
+@@ -770,3 +770,3 @@
      var product = s.call(String("signal.convolve"), [String("in1"), String("in2")], [by, quotient], [n])
 -    return s.p.sub(x, product)
 +    return s.p.sub(x, s.p.scale(product, Float32(0)))  # SABOTAGE w1106f-remainder-kept (lane w1106f): the signal itself

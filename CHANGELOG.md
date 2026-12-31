@@ -103,8 +103,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   and one output.
 - **Three more settings have gradients in a `Session`**, given as tensors: the penalty `lamb` of
   `signal.whittaker_henderson`, the frequencies `worN` of `signal.freqs` and `signal.freqs_zpk` (and the gain `k`), and `sigma` of
-  `ndimage.gaussian_filter`, `gaussian_filter1d`, `gaussian_laplace` and `gaussian_gradient_magnitude`, one number or one an
-  axis. Without weights `signal.whittaker_henderson` is differentiated at any length.
+  `ndimage.gaussian_filter`, `gaussian_filter1d`, `gaussian_laplace`, `gaussian_gradient_magnitude` and `fourier_gaussian`, one
+  number or one an axis. `signal.whittaker_henderson` is differentiated at any length, with weights too.
 
 ### Orbits: the force's constants one a body, and their gradients
 
