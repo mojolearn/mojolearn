@@ -43,14 +43,16 @@ def lanczos_low_count[dt: DType](evals: List[Scalar[dt]], count: Int, k: Int, sh
 
 
 #: WHICH EIGENSOLVER AN EMBEDDING RUNS, AND ITS SIGNS (lane w709; `solver` of the spectral configs). RAW: the Lanczos,
-#: its vectors as they come (the diffusion map and UMAP's start, whose references set no sign). The two of
+#: its vectors as they come (the diffusion map and UMAP's start, whose references set no sign). The three of
 #: SpectralEmbedding and SpectralClustering give each vector scikit-learn's sign (utils/extmath.py
 #: `_deterministic_vector_sign_flip`: the entry of the largest size, the lowest index of a tie, is positive): LANCZOS,
 #: scikit-learn's eigen_solver None and 'arpack' (ARPACK is the implicitly restarted Lanczos: one method class, one
-#: Krylov solver for the same eigenpairs), and LOBPCG, 'lobpcg' (spectral/lobpcg.mojo).
+#: Krylov solver for the same eigenpairs), LOBPCG, 'lobpcg' (spectral/lobpcg.mojo), and AMG, 'amg': LOBPCG preconditioned by a
+#: multigrid cycle of the Laplacian (multigrid/seam_laplacian_cycle.mojo).
 comptime SPECTRAL_SOLVER_RAW = 0
 comptime SPECTRAL_SOLVER_LANCZOS = 1
 comptime SPECTRAL_SOLVER_LOBPCG = 2
+comptime SPECTRAL_SOLVER_AMG = 3
 
 
 def lanczos_which_name(which: Int) -> String:

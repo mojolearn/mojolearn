@@ -24,7 +24,7 @@ dataset route on X ('nearest_neighbors'), or the n x n affinity read
 'precomputed_nearest_neighbors' on `route.fourth`), to the fit entry's
 EMBED operation dense or as COO triples, with its refusals in its words.
 NEW words (15): [0] 1, [1] 0, [2] n_components, [3] eigen_solver (0 None or
-'arpack', 1 'lobpcg'; lane w709), [4] n_neighbors
+'arpack', 1 'lobpcg', 2 'amg'), [4] n_neighbors
 (as given; auto below), [5] eigen_tol, [6] seed bits, [7] -1, [8] affinity
 code, [9] 0, [10] gamma (as given; auto below), [11] dense fit entry,
 [12] drop_first, [13] norm_laplacian, [14] 1 automatic n_neighbors
@@ -73,8 +73,8 @@ rule), [7] assign_labels code (-1 'kmeans', 0 'discretize', 1 'cluster_qr'),
 serves a dense affinity (`SPECTRAL_CAP_DENSE`), and optionally (lane
 typed-core-L4 wave 5) [12], bits: 1 = a 'precomputed' fit keeps no training
 rows (the class's public door publishes the caller's own X as
-affinity_matrix_; predict never reads them), 2 = eigen_solver 'lobpcg' (lane
-w709; without it the Lanczos, None and 'arpack').
+affinity_matrix_; predict never reads them), 2 = eigen_solver 'lobpcg', 4 =
+'amg' (without either the Lanczos, None and 'arpack').
 A clusterer, not a classifier: `y` is not read at fit, `classes` is 0.
 
 THE PUBLIC DOOR'S INPUT FORMS (lane typed-core-L4 wave 5; SpectralClustering's
@@ -177,7 +177,7 @@ from spectral.cfb_spectral_run import _DENSE_NONFINITE, _sc_check_shape, _se_che
 from spectral.spectral_native_api import SpectralEmbeddingRequest, SpectralEmbeddingOptions
 from spectral.spectral_native_api import SPECTRAL_DENSE, SPECTRAL_GRAPH
 from spectral.spectral_member_kinds import SPECTRAL_KIND_DIFFMAP
-from spectral.impl.sparse.solver.lanczos_types import SPECTRAL_SOLVER_LANCZOS, SPECTRAL_SOLVER_LOBPCG  # lane w709
+from spectral.impl.sparse.solver.lanczos_types import SPECTRAL_SOLVER_AMG, SPECTRAL_SOLVER_LANCZOS, SPECTRAL_SOLVER_LOBPCG
 # Kind 2's bodies (lane N-SIGSPEC, pass 3): DiffusionMap's two fit forms, pseudotime, export / import, outputs
 from spectral.diffmap_member import (
     diffmap_fit_door, diffmap_fit, diffmap_pseudotime, diffmap_export, diffmap_import, DIFFMAP_PSEUDOTIME,
@@ -288,7 +288,7 @@ struct SpectralMemberSlot(Copyable, Movable, Defaultable):
     # (_SE_KEEP_KNN, _SE_NO_AFFINITY).
     var se_store_slot: Int
     var se_flags: Int
-    # eigen_solver (lane w709): SPECTRAL_SOLVER_LANCZOS (None, 'arpack') or SPECTRAL_SOLVER_LOBPCG
+    # eigen_solver (lane w709): SPECTRAL_SOLVER_LANCZOS (None, 'arpack'), SPECTRAL_SOLVER_LOBPCG or SPECTRAL_SOLVER_AMG
     var solver: Int
     # The affinity an 'rbf' / 'precomputed_nearest_neighbors' fit built: host words, or THE BUILT-AFFINITY SLOT of
     # `rows_store` it was built in (audit w1025a; -1: none), read home at its first export (`_own_affinity`).
@@ -432,8 +432,8 @@ def _mint(words: _Words, count: Int) raises -> Int:
         state.drop_first = words[unsafe_offset=12] != 0.0
         state.norm_laplacian = words[unsafe_offset=13] != 0.0
         state.automatic = Int(words[unsafe_offset=14])
-        if words[unsafe_offset=3] != 0.0:
-            state.solver = SPECTRAL_SOLVER_LOBPCG  # lane w709
+        if words[unsafe_offset=3] != 0.0:  # (1 'lobpcg', 2 'amg')
+            state.solver = SPECTRAL_SOLVER_AMG if words[unsafe_offset=3] == 2.0 else SPECTRAL_SOLVER_LOBPCG
         if count > _SE_WORDS:
             state.se_store_slot = Int(words[unsafe_offset=15])
             state.se_flags = Int(words[unsafe_offset=16])
@@ -441,6 +441,8 @@ def _mint(words: _Words, count: Int) raises -> Int:
         state.no_affinity_rows = (Int(words[unsafe_offset=12]) & 1) != 0
         if (Int(words[unsafe_offset=12]) & 2) != 0:
             state.solver = SPECTRAL_SOLVER_LOBPCG  # lane w709
+        elif (Int(words[unsafe_offset=12]) & 4) != 0:
+            state.solver = SPECTRAL_SOLVER_AMG
     return _STORE.mint(state^)
 
 
@@ -1995,7 +1997,7 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SpectralClustering member takes twelve parameter words (kind, n_clusters,"
                 + " n_components, n_init, n_neighbors, eigen_tol, seed bits, assign_labels code, affinity code,"
                 + " prediction_data, gamma, dense fit entry), and an optional thirteenth (bits: 1 a 'precomputed' fit"
-                + " keeps no training rows, 2 eigen_solver='lobpcg')")
+                + " keeps no training rows, 2 eigen_solver='lobpcg', 4 eigen_solver='amg')")
         var words = _Words(unsafe_from_address=call[].params)
         if Int(words[unsafe_offset=0]) != _KIND_SPECTRAL:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: spectral member kind " + String(Int(words[unsafe_offset=0])) + " is not published")
