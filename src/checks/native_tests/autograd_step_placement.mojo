@@ -4,8 +4,9 @@
 """The memory plan of a training step (lane w1200; autograd/program_step_record.mojo; the design and the proofs:
 ~/mojolearn-evidence/w1200/step_record.md, proofs.md).
 
-The plan is an experiment, a build define, default off: -D MOJOLEARN_GRAPH_STEP_PLACEMENT=1. A verify lane cannot ask for
-a build define, so the check is here and holds in BOTH builds:
+The plan is the default since lane w1223's judgment (autograd/program_step_record.mojo GRAPH_STEP_PLACEMENT); -D
+MOJOLEARN_GRAPH_STEP_PLACEMENT_OFF=1 ends it ("the plan's define" below reads "a build with the plan"). The check holds
+in BOTH builds:
 
   every build     THE PLAN, BY HAND (autograd/program_optimize.mojo `program_step_placement` is a function of the
                   description and the trained set in every build): which node's value is handed back after which node;
@@ -78,7 +79,7 @@ comptime STEP_PLACEMENT_CASES = 2
 #: the fits' cases, then the tape's own (case 2)
 comptime STEP_PLACEMENT_ALL = 3
 #: the fit's step carries its memory plan
-comptime _PLACED = is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT"]()
+comptime _PLACED = not is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT_OFF"]()  # (lane w1223: the plan is the default)
 
 comptime _MUL = 4
 comptime _RELU = 6
