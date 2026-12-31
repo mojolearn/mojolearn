@@ -434,8 +434,8 @@ def fi_drawn_unit(t: Int, f: FP, q: IP):
     """q = [SEEN, COUNT, B, DST]; t = 0. fisher_exact of a table compared with B drawn ones: its probability, e to its log mass at SEEN,
     and the p-value (COUNT + 1) / (B + 1), COUNT the 64-bit number of drawn tables that are at most as probable."""
     var mass = dexp(_get_d(f, p(q, 0)))
-    _put_d(f, p(q, 3), mass if dlt(mass, D64_ONE) else D64_ONE)
     _put_d(f, p(q, 3) + 2, ddiv(dfrom_int(st_get64(f, p(q, 1)) + 1), dfrom_int(p(q, 2) + 1)))
+    _put_d(f, p(q, 3), mass if dlt(mass, D64_ONE) else D64_ONE)
 
 
 def fi_any_unit(t: Int, f: FP, q: IP):
