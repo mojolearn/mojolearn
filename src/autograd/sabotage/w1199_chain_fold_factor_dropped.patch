@@ -1,7 +1,7 @@
 diff --git a/autograd/chain_api.mojo b/autograd/chain_api.mojo
 --- a/autograd/chain_api.mojo
 +++ b/autograd/chain_api.mojo
-@@ -792,5 +792,5 @@
+@@ -627,5 +627,5 @@
          var factor = identical_div(Float32(1), Float32(count)) if mean else Float32(1)
          var a = table
 -        a.f6 = factor
