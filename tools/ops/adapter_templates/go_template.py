@@ -4029,8 +4029,8 @@ VIEW = {
                "Get(\"name\")",
     "errors": "every call returns an error as its last value: a *mojolearn.Error (errors.As) whose text is the library's "
               "message and begins with its class (ValueError, TypeError, ...); its Code() is the stable code "
-              "(INVALID_ARGUMENT, NOT_FITTED, ...) and Field(\"argument\") the argument it is about; Warnings() lists the warnings, whose "
-              "Details says what each is",
+              "(INVALID_ARGUMENT, NOT_FITTED, ...) and Field(\"argument\") the argument it is "
+              "about; Warnings() lists the warnings, whose Details says what each is",
     "lifetime": "the model owns native memory: Release frees it now, the garbage collector's finalizer otherwise; an "
                 "input array is read during the call only, except a large array given to a constructor, which the model "
                 "keeps until it is released",

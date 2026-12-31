@@ -137,25 +137,27 @@ static void ib_function_side(void) {
     printf("capi_smoke: index_base resample.resample_indices: %d positions plus one at base 1\n", IB_ROWS - bad);
 }
 
-/* lane w1222: one call of function `path` on two float64 / int32 arrays in base 1, field `field` read as float64 into `values`
- * (room for `room`); the count read, -1 for a refusal (counted) */
+/* lane w1222: one call of function `path` in base 1 on two tables, and with `r` above 0 on the array r of one number and the
+ * value return_length too; field `field` read as float64 into `values` (room for `room`); the count read, -1 for a refusal
+ * (counted) */
 static int64_t ib_two(const char *path, const char *key_a, const double *a, const int64_t *shape_a, const char *key_b,
                       const void *b, const int64_t *shape_b, int64_t dtype_b, double r, int lengths, const char *field,
                       double *values, int64_t room) {
     int64_t id = -1;
     OK(mojolearn_function_find(path, &id));
     if (id < 0) return -1;
-    const char *keys[3] = {"__index_base__", "r", "return_length"};
-    int64_t kinds[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL};
-    double numbers[3] = {1.0, r, (double)lengths};
-    int64_t integers[3] = {1, 0, lengths};
-    const char *texts[3] = {NULL, NULL, NULL}, *akeys[2] = {key_a, key_b};
-    const void *arrays[2] = {a, b};
-    int64_t ranks[2] = {2, 2}, dtypes[2] = {MOJOLEARN_DTYPE_F64, dtype_b};
-    const int64_t *shapes[2] = {shape_a, shape_b};
+    const char *keys[2] = {"__index_base__", "return_length"};
+    int64_t kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_BOOL};
+    double numbers[2] = {1.0, (double)lengths};
+    int64_t integers[2] = {1, lengths};
+    const char *texts[2] = {NULL, NULL}, *akeys[3] = {key_a, key_b, "r"};
+    const void *arrays[3] = {a, b, &r};
+    const int64_t single[1] = {1};
+    int64_t ranks[3] = {2, 2, 1}, dtypes[3] = {MOJOLEARN_DTYPE_F64, dtype_b, MOJOLEARN_DTYPE_F64};
+    const int64_t *shapes[3] = {shape_a, shape_b, single};
     int64_t result = 0, rows = 0, cols = 0, t = -1;
-    int64_t rc = mojolearn_function_call(id, r > 0.0 ? 3 : 1, keys, kinds, numbers, integers, texts, NULL, NULL, 2, akeys, arrays,
-                                         ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, NULL, 0, &result);
+    int64_t rc = mojolearn_function_call(id, r > 0.0 ? 2 : 1, keys, kinds, numbers, integers, texts, NULL, NULL, r > 0.0 ? 3 : 2,
+                                         akeys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, NULL, 0, &result);
     CHECK(rc == 0, "%s at base 1 refused: %s", path, last_error());
     if (rc != 0) return -1;
     rc = mojolearn_result_get(result, field, values, room * (int64_t)sizeof(double), MOJOLEARN_DTYPE_F64, &rows, &cols, &t);

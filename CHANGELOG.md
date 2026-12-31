@@ -14,6 +14,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   saved models, programs and checkpoints move between languages, devices, vendors and versions.
 - The same five are commands: `python -m mojolearn search`, `describe`, `example`, `installed` and `portability`, with `--json`.
 
+### Errors and positions
+
+- **Every error has a stable identifier** beside its words (`INVALID_ARGUMENT`, `NOT_FITTED`, `UNSUPPORTED_GRADIENT`, ...), with the
+  operation, the argument and what is supported: `e.code` and `e.details` in Python, the same fields in every language. Warnings
+  have them too: a fit that stopped early says `NOT_CONVERGED`.
+- In Julia, R and MATLAB, which count from 1, the positions that graph, neighbour, assignment, sparse and image functions take and
+  answer count from 1 too.
+
 ### Language models
 
 - **`LanguageModelTrainer` starts from a seed**: with `parameters` left out, `random_state=` draws the starting
