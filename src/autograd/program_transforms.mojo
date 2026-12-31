@@ -314,6 +314,15 @@ def vmap_report_json(p: OpsProgram, r: VmapResult, size: Int) raises -> String:
     json_put(doc, root, "rules", totals)
     json_put(doc, root, "repeated_to_units", json_add_int(doc, r.repeated))
     json_put(doc, root, "holds_axis_size", json_add_bool(doc, r.sized))
+    # audit w1333: THE BITS A UNIT, SAID. "same_bits" of an operation: a unit of its mapped value is, bit for bit, what
+    # the operation answers on that unit alone (autograd/program_vmap.mojo BITS, decided for this program's shapes and
+    # this count of units); false: a product of matrices, a linear layer or a convolution of more than 64 terms a cell
+    # whose mapped launch folds them in another order than the unit's own launch, or the class loss of ids reduced a
+    # unit. The report's own "same_bits": every operation's
+    var every = True
+    for k in range(len(r.exact)):  # driver-loop: over the source's nodes (the report, once a call)
+        every = every and r.exact[k]
+    json_put(doc, root, "same_bits", json_add_bool(doc, every))
     var rows = json_add_array(doc)
     for k in range(len(r.rule)):  # driver-loop: over the source's nodes (the report, once a call)
         var row = json_add_object(doc)
@@ -322,6 +331,7 @@ def vmap_report_json(p: OpsProgram, r: VmapResult, size: Int) raises -> String:
         json_put(doc, row, "rule", json_add_string(doc, vmap_rule_word(r.rule[k])))
         if r.rule[k] == RULE_E:
             json_put(doc, row, "units", json_add_int(doc, r.units[k]))
+        json_put(doc, row, "same_bits", json_add_bool(doc, r.exact[k]))
         json_push(doc, rows, row)
     json_put(doc, root, "nodes", rows)
     return _json_text(doc, root)
