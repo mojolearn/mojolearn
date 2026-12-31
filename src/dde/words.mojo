@@ -190,7 +190,7 @@ def dd_move(old: IPtr, new: IPtr, src: FPtr, dst: FPtr, iw: IPtr, rows: Int):
     events it holds and its `rows` rows."""
     for k in range(dp(old, DP_AT_HITS)):
         dst[unsafe_offset=k] = src[unsafe_offset=k]
-    for k in range(Int(iw[unsafe_offset=DI_HITS]) * (2 + dp(old, DP_N))):
-        dst[unsafe_offset=dp(new, DP_AT_HITS) + k] = src[unsafe_offset=dp(old, DP_AT_HITS) + k]
     for k in range(rows * dp(old, DP_ROW)):
         dst[unsafe_offset=dp(new, DP_AT_ROWS) + k] = src[unsafe_offset=dp(old, DP_AT_ROWS) + k]
+    for k in range(Int(iw[unsafe_offset=DI_HITS]) * (2 + dp(old, DP_N))):
+        dst[unsafe_offset=dp(new, DP_AT_HITS) + k] = src[unsafe_offset=dp(old, DP_AT_HITS) + k]
