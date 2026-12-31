@@ -48,9 +48,11 @@ from core.session_context import sequence_ctx
 from optimize.bvp import BVP_CONVERGED, BVP_ENDS, BVP_LEAST_TOL, BVP_NODES, BVP_SINGULAR, BvpProblem, bvp_run
 from optimize.device_quad import QuadDevice
 from autograd.program_literals import ProgramLiterals
-from optimize.fn_shared import opt_int, opt_objective_plan, opt_objective_plan_wide, opt_options, opt_ran_on_cpu
+from optimize.fn_shared import opt_int, opt_options, opt_ran_on_cpu
 from optimize.host.host_quad import QuadHost
 from optimize.lebedev_table import lebedev_points
+from optimize.points_asked_plan import points_asks, points_plan
+from optimize.quad_asked import QuadAskedDevice, QuadAskedHost
 from optimize.quad_adaptive import (
     LIMIT_ALL, LIMIT_LATER, LIMIT_NUMBER, NORM_2, NORM_MAX, QUAD_VEC_CONVERGED, QUAD_VEC_LIMIT, QUAD_VEC_ROUNDING,
     QuadLimit, QuadNest, QuadOwn, QuadProgram, WeightedRounds, cubature_run, fixed_quad_run, legendre_rule, qmc_estimates,
@@ -173,7 +175,7 @@ def _program(handle: Int, name: String, where: String, first: Int, rest: Int, on
         raise Error("TypeError: " + where + ": no function: give " + name + ", a mojolearn.optimize.UserObjective over a "
                     + "saved mojolearn.ops program")
     var wide = ProgramLiterals()
-    var plan = opt_objective_plan_wide(handle, where, name + " must be a mojolearn.optimize.UserObjective", wide)
+    var plan = points_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective", wide)
     var d = um_plan_header(plan, UH_D)
     if first > 0 and um_plan_header(plan, uh_in_size(0)) != first:
         raise Error("ValueError: " + where + ": the first input of the program of " + name + " holds "
@@ -673,7 +675,8 @@ def _nquad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) 
     var program: QuadProgram
     if q[unsafe_offset=_I_ENDS] != 0:
         # the ranges' program says how many variables there are: two answers each
-        var plan = opt_objective_plan(q[unsafe_offset=_I_ENDS], where, "ranges must be a mojolearn.optimize.UserObjective")
+        var literals = ProgramLiterals()
+        var plan = points_plan(q[unsafe_offset=_I_ENDS], where, "ranges must be a mojolearn.optimize.UserObjective", literals)
         var outputs = um_plan_header(plan, UH_OUTN)
         if outputs % 2 != 0:
             raise Error("ValueError: " + where + ": the program of ranges answers " + String(outputs) + " values; it must "
@@ -1335,6 +1338,10 @@ def _solve_bvp[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
         problem.bc_jac = _program(q[unsafe_offset=_I_ENDS + 2], "bc_jac", where, 0, 2 * n + k, False, both, plans)
         problem.has_bc_jac = True
         _answers(problem.bc_jac, (n + k) * (2 * n + k), "bc_jac", "a row (d / dy(a), d / dy(b), d / dp) a residual")
+    if (not problem.has_jac and points_asks(q[unsafe_offset=_I_FUN])) or (not problem.has_bc_jac and points_asks(q[unsafe_offset=_I_ENDS])):
+        raise Error("ValueError: " + where + ": a program of fun or bc that calls functions of the library needs its derivative as a program of "
+                    + "its own: give fun_jac for fun and bc_jac for bc (without them the Jacobian is made from the program's own instructions, "
+                    + "which such a program does not have)")
     if a[unsafe_offset=_A_POINTS] != 0:
         var own = _shape(q, _A_POINTS)
         if len(own) != 2 or own[0] != n or own[1] != n:
@@ -1589,10 +1596,35 @@ def integrate_fn_run[DEVICE: Bool](operation: Int, aa: Int, pp: Int, ff: Int, re
     if operation == INTEGRATE_FN_LEBEDEV:
         _lebedev(q, result)
         return
+    var asked = _calls_library(operation, q)
     comptime if DEVICE:
-        _served[DEVICE](_run[QuadDevice](operation, a, q, f, result))
+        if asked:
+            _served[DEVICE](_run[QuadAskedDevice](operation, a, q, f, result))
+        else:
+            _served[DEVICE](_run[QuadDevice](operation, a, q, f, result))
     else:
-        _served[DEVICE](_run[QuadHost](operation, a, q, f, result))
+        if asked:
+            _served[DEVICE](_run[QuadAskedHost](operation, a, q, f, result))
+        else:
+            _served[DEVICE](_run[QuadHost](operation, a, q, f, result))
+
+
+def _calls_library(operation: Int, q: F5IntPtr) raises -> Bool:
+    """Whether a program of the call calls functions of the library: it then runs on the columns that replay it (optimize/quad_asked.mojo).
+    Once a call; of a program that does not, one length word is read (optimize/points_asked_plan.mojo)."""
+    if operation == INTEGRATE_FN_ROOTS_LEGENDRE or operation == INTEGRATE_FN_PPOLY:
+        return False
+    if points_asks(q[unsafe_offset=_I_FUN]):
+        return True
+    if (operation != INTEGRATE_FN_DBLQUAD and operation != INTEGRATE_FN_TPLQUAD and operation != INTEGRATE_FN_NQUAD
+            and operation != INTEGRATE_FN_SOLVE_BVP):
+        return False
+    # (int 81 is a program of tplquad's alone; nquad has one there, the ranges)
+    var last = 4 if operation == INTEGRATE_FN_TPLQUAD else (1 if operation == INTEGRATE_FN_NQUAD else (2 if operation == INTEGRATE_FN_DBLQUAD else 3))
+    for k in range(last):  # small-loop(the limits' programs, or solve_bvp's bc and derivatives)
+        if points_asks(q[unsafe_offset=_I_ENDS + k]):
+            return True
+    return False
 
 
 def integrate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
