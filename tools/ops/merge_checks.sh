@@ -135,7 +135,7 @@
 #             not parse, or an apostrophe or backtick in the unquoted message of a `${name:?message}`, which opens a
 #             quotation; it runs none of them. The release's column script did not parse from 2026-12-20 to 2026-12-29;
 #             audit w1114a; tools/tests/test_check_shell_syntax.py)
-#   capability tools/ops/capability_coverage.py --check         count = CAPABILITY lines (a public operation without a
+#   capable   tools/ops/capability_coverage.py --check         count = CAPABILITY lines (a public operation without a
 #             gradient whose reason nothing says, a differentiable one of which op_declared.mojo tells the planner nothing,
 #             neither in tools/ops/capability_baseline.tsv, which --write-baseline writes; a line of that file or of
 #             src/core/schema/gradient_reasons.tsv that is no longer so; a rule none of whose arguments is named; a rule's
@@ -174,7 +174,7 @@ for generated in src/core/unicode_printable_generated.mojo src/tokenizer/impl/un
     fi
 done
 
-names=(pyfree imports names hand adapter core capi pypi schema vcover vmethods mwords formats layering versions guards pipes srconly unicode mathlint budget health cprov placeh stage fastonly mojonames metalptr ptrlife entropy shsyntax capability noscipy)
+names=(pyfree imports names hand adapter core capi pypi schema vcover vmethods mwords formats layering versions guards pipes srconly unicode mathlint budget health cprov placeh stage fastonly mojonames metalptr ptrlife entropy shsyntax capable noscipy)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -209,7 +209,7 @@ script_of() {
         ptrlife) echo tools/pointer_lifetime_lint.py ;;
         entropy) echo tools/ops/check_entropy_readers.py ;;
         shsyntax) echo tools/ops/check_shell_syntax.sh ;;
-        capability) echo tools/ops/capability_coverage.py ;;
+        capable) echotools/ops/capability_coverage.py ;;
         noscipy) echo tools/ops/check_no_scipy.py ;;
     esac
 }
@@ -255,7 +255,7 @@ run_one() {
         ptrlife) python3 tools/pointer_lifetime_lint.py ;;
         entropy) python3 tools/ops/check_entropy_readers.py ;;
         shsyntax) bash tools/ops/check_shell_syntax.sh ;;
-        capability) python3 tools/ops/capability_coverage.py --check ;;
+        capable) python3tools/ops/capability_coverage.py --check ;;
         noscipy) python3 tools/ops/check_no_scipy.py ;;
         # passes only when git grep finds nothing (rc 1); a hit (rc 0) or a git error (rc 128) fails
         placeh) git grep -n -I -E '<(DATE|TAG|SHA|GEOMEAN|NOISE|VERDICT|R|NONE OR LIST)>|<N> cases|<JOB|<HOST' \
@@ -327,7 +327,7 @@ for name in "${names[@]}"; do
         ptrlife) count=$(grep -c '^PTRLIFE FAIL ' "$log") ;;
         entropy) count=$(grep -c '^ENTROPY FAIL ' "$log") ;;
         shsyntax) count=$(grep -c '^SHSYNTAX ' "$log") ;;
-        capability) count=$(grep -c '^CAPABILITY ' "$log") ;;
+        capable) count=$(grep -c '^CAPABILITY ' "$log") ;;
         noscipy) count=$(grep -c '^NOSCIPY FAIL ' "$log") ;;
         # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
         unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;
