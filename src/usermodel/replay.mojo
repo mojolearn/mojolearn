@@ -40,11 +40,17 @@ THE CONTRACT (the one interface every solver family calls; lane w1252)
     else: no RESULT, no host array. No gradient of an arg is computed, so a function that has no rule in an arg is no
     refusal. H v is not a door of its own: a family forms it from two gradient asks (optimize/difference_body.mojo), as
     a session that loads a program does not record a second order.
-  MANY POINTS: one call a point. `ProgramReplay(path, where, points)` with points above 0 asks for one replay of all
-    points and is REFUSED, for every program, in words a user reads: that replay is right only for a program every
-    node of which is elementwise in the points, every program that comes here holds a function node, and no public
-    function declares that property (autograd/op_declared.mojo has none for a function node: a guess would answer
-    another point's number). When functions declare it, the rewrite to P points stands behind this one argument.
+  MANY POINTS (lane w1261): one call a point, or `ProgramReplay(path, where, points)` with points above 0: ONE replay
+    of all points. That replay is right only for a program every node of which is elementwise in its arrays, which the
+    session says of the program (its `io_layout`'s word `elementwise`: autograd/program_calls.mojo
+    `program_elementwise`: the session's own maps and pairs, and a call whose function's schema row declares
+    "elementwise": true); nothing is inferred for a function whose row says nothing. Such a replay takes a program
+    whose inputs and answer are ONE number a point: input i is then lent the points' i-th numbers (`points` words, one
+    input behind another), the value takes `points` words, and a gradient asked with a seed of `points` ones takes
+    `points` words an input (d value_t / d input_i,t: a point's answer depends on its own numbers alone). THE SAME BITS
+    FOR A POINT WHATEVER THE OTHERS ARE (autograd/program_slots.mojo MANY POINTS has the proof from the declaration's
+    meaning), so a family may fill a launch up with any numbers. Refused in words otherwise; the caller then replays a
+    point a call.
   THE WIDTH: FLOAT32, always. A session's tensors are float32 words, so a replay reads float32 points and answers
     float32 values and gradients; the door cannot answer in float64 (there is no float64 run of a program; the point
     evaluator's 64-bit form, usermodel/lower.mojo `um_widen_plan`, is of a plan, which such a program has not). A
@@ -198,11 +204,16 @@ struct ProgramReplay(Movable):
     var vjp_dtypes: List[Int64]
     var vjp_keys: List[String]
     var vjp_values: List[SchemaValue]
+    #: lane w1261, MANY POINTS: the points of one replay (0: the program as it was captured), and whether the session
+    #: says that every node of the program is elementwise in its arrays
+    var points: Int
+    var elementwise: Bool
 
     def __init__(out self, path: String, where: String, points: Int = 0) raises:
         """The program saved at `path`, loaded once. `where` names the public function in a refusal. `points` 0: the
-        program as it was captured, one point a call. `points` above 0 asks for the program over that many points in
-        one replay, which is refused in words (module note, MANY POINTS): the caller then replays a point a call."""
+        program as it was captured, one point a call. `points` above 0: the program over that many points in ONE
+        replay, served where the session says the program is elementwise and its inputs and its answer are one number
+        a point, refused in words otherwise (module note, MANY POINTS): the caller then replays a point a call."""
         self.family = 0
         self.session = 0
         self.program_family = 0
@@ -234,12 +245,8 @@ struct ProgramReplay(Movable):
         self.vjp_dtypes = List[Int64]()
         self.vjp_keys = List[String]()
         self.vjp_values = List[SchemaValue]()
-        if points > 0:
-            # (every field is made, and nothing is open yet: `close` is not owed)
-            raise Error("ValueError: " + where + ": the program saved at '" + path + "' calls functions of the library, "
-                        + "and no function declares that it treats each element of its arrays by itself, so one "
-                        + "replay over " + String(points) + " points at once is not known to answer each point's own "
-                        + "value; the program is replayed one point a call")
+        self.points = points
+        self.elementwise = False
         var none = List[Int]()
         var no_ranks = List[Int64]()
         var keys = List[String]()
@@ -270,6 +277,8 @@ struct ProgramReplay(Movable):
             if self.program == 0:
                 raise Error("RuntimeError: " + where + ": the session answered no program for '" + path + "'")
             self._layout()
+            if points > 0:
+                self._over_points(path)
         except problem:
             verify_c_result_free(loaded)
             self.close()
@@ -317,10 +326,44 @@ struct ProgramReplay(Movable):
             for axis in range(Int(out_words[0])):  # small-loop(the output's axes: at most 8)
                 self.output_extents[axis] = out_words[1 + axis]
                 self.outputs *= Int(out_words[1 + axis])
+            # lane w1261 (audit w1251a's part B): whether every node of the program is elementwise in its arrays, as the
+            # session says it of the program (one int64 word; a session that answers no such field says nothing: False)
+            var each = _field(handle, String("elementwise"))
+            if each >= 0:
+                ref word = kept[].arrays[each]
+                self.elementwise = (word.dtype == MEMBER_I64 and word.count() >= 1
+                                    and Int(f5_lent[DType.int64](Int(word.data.unsafe_ptr()), 1)[0]) == 1)
         except problem:
             verify_c_result_free(handle)
             raise problem^
         verify_c_result_free(handle)
+
+    def _over_points(mut self, path: String) raises:
+        """The layout of the program replayed over `points` points in one run (module note, MANY POINTS): refused in
+        words where the session does not say the program is elementwise, or an input or the output is more than one
+        number a point; else every input and the output hold `points` numbers, the captured shape with `points` for its
+        first extent (a number without an axis: one axis). Once a session."""
+        if not self.elementwise:
+            raise Error("ValueError: " + self.where + ": the program saved at '" + path + "' holds an operation, or "
+                        + "calls a function of the library, that does not declare that it treats each element of its "
+                        + "arrays by itself, so one replay over " + String(self.points) + " points at once is not "
+                        + "known to answer each point's own value; the program is replayed one point a call")
+        var single = self.outputs == 1
+        for k in range(len(self.sizes)):  # small-loop(the program's inputs)
+            single = single and self.sizes[k] == 1
+        if not single:
+            raise Error("ValueError: " + self.where + ": one replay over " + String(self.points) + " points takes a "
+                        + "program whose inputs and whose answer are one number a point; the program saved at '" + path
+                        + "' holds more, and is replayed one point a call")
+        for k in range(len(self.sizes)):  # small-loop(the program's inputs)
+            self.sizes[k] = self.points
+            self.extents[self.extents_at[k]] = Int64(self.points)  # (a rank of 0 has a word there: `_layout`)
+            if Int(self.ranks[k]) == 0:
+                self.ranks[k] = Int64(1)
+        self.outputs = self.points
+        self.output_extents[0] = Int64(self.points)
+        if self.output_rank == 0:
+            self.output_rank = 1
 
     def words(self) -> Int:
         """The words of every input together."""

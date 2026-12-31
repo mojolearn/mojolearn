@@ -43,7 +43,9 @@ from autograd.program_entries import program_execute_prepare, program_execute_ru
 from autograd.program_io import ProgramInput, HostArray
 from autograd.program_kept import program_place_fixed
 from autograd.program_save import program_save_verified
-from autograd.program_slots import LentSlot, program_slots_run, program_slots_vjp  # lane w1252: the library's own slots
+from autograd.program_slots import (  # lane w1252: the library's own slots
+    LentSlot, program_slots_run, program_slots_vjp, slots_points,
+)
 from autograd.program_slots_push import program_slots_push  # lane w1261: J v on the same slots
 from autograd.program_training_checkpoint import program_training_save_at  # lane driver-gaps
 # lane w1213: the reports of a program without a run (inspect, validate), over one walk
@@ -715,6 +717,12 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         # lane w683 (Design 1 item 1): THE TYPED DESCRIPTORS, asked once per program (a program's layout never changes
         # after it is made): `inputs` / `outputs` int64 (n, 12) rows (`_io_layout_rows`), `input_names` /
         # `output_names` TEXT (an ImportedProgram's declared names; a Program's input0 ... / output0 ...). Read in place
+        # lane w1261 (audit w1251a's part B): `elementwise`, one int64 word: 1 where every node of the program is
+        # elementwise in its arrays (autograd/program_slots.mojo `slots_points`: one walk of the nodes and, a call, its
+        # function's own declaration, once a program and kept with it), which the solvers' replay door reads before it
+        # replays a program over many points in one run
+        var each_point = List[UInt8](length=8, fill=UInt8(0))
+        each_point[0] = UInt8(1) if slots_points(s[], s[]._program_index(pid)) else UInt8(0)
         ref d = s[].programs[s[]._program_index(pid)]
         var in_ints = List[Bool](capacity=len(d.in_shapes))
         for k in range(len(d.in_shapes)):  # driver-loop: over the program's inputs (descriptors, once per read)
@@ -739,6 +747,7 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
                                    _io_layout_rows(d.out_shapes, out_ints, slot[].hs, len(d.in_shapes))))
         sink.put_field(ResultArray(String("input_names"), 5, 1, len(in_names), 0, _io_layout_names(in_names)))
         sink.put_field(ResultArray(String("output_names"), 5, 1, len(out_names), 0, _io_layout_names(out_names)))
+        sink.put_field(ResultArray(String("elementwise"), MEMBER_I64, 1, 1, 0, each_point^))
         return
     if query == SESSION_Q_PROGRAM_DESCRIBE:
         # lane parity-nn: the four descriptor attributes of Python's Program, read in place (no program copy)

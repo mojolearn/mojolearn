@@ -199,7 +199,7 @@ def program_slots_push[E: Exec & Movable & Deinitable, KIND: Int](
     var pi = s[]._program_index(pid)
     var body = s[].program(pid)
     var lends = slots_lend(s[], pi)
-    _slots_inputs(body, inputs)
+    var given = _slots_inputs(s[], pi, body, inputs)
     if len(gradients) != len(inputs):
         raise Error("ValueError: a product with a program's Jacobian on lent slots takes one gradient destination per "
                     + "input (of no element where the input is no variable): " + String(len(inputs)) + " inputs, "
@@ -230,7 +230,7 @@ def program_slots_push[E: Exec & Movable & Deinitable, KIND: Int](
                 buf = s[].tape.reserve(s[].ex, max(inputs[k].count, 1))
                 _slot_copy(s[].ex, buf, FP(unsafe_from_address=inputs[k].address), inputs[k].count)
             var wanted = gradients[k].count > 0
-            var t = s[].tape.variable_nd(s[].ex, buf, body.in_shapes[k], wanted)
+            var t = s[].tape.variable_nd(s[].ex, buf, given[k], wanted)
             var h = s[]._add(t, 0, wanted, 0)
             s[].int_words[s[]._slot(h)] = False
             st.temps.append(h)
@@ -283,13 +283,13 @@ def program_slots_push[E: Exec & Movable & Deinitable, KIND: Int](
             for k in range(len(inputs)):  # driver-loop: over the program's inputs (a direction buffer an asked one)
                 if gradients[k].count == 0:
                     continue
-                var n = body.in_shapes[k].count()
+                var n = given[k].count()
                 var at = s[].tensor(st.initial[k])._index
                 if grad_node[at] >= 0 and n > 0:
                     var vbuf = s[].tape.reserve(s[].ex, n)
                     # direction 0 before the product is recorded, so that its forward reads numbers
                     _slot_copy(s[].ex, vbuf, FP(unsafe_from_address=direction.address + 4 * first), n)
-                    var hv = s[]._leaf(vbuf, body.in_shapes[k])
+                    var hv = s[]._leaf(vbuf, given[k])
                     st.temps.append(hv)
                     gs.append(s[].tape._handle(grad_node[at]))
                     vs.append(hv)
