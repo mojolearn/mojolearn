@@ -183,6 +183,10 @@ FAMILIES = [
      "Fits of a model of your own to data with errors in both variables, explicit and implicit, with their uncertainties and "
      "gradients.",
      ("odr",), (), set()),
+    ("control", "Control",
+     "Regulators, Kalman filter gains, gramians and connections of linear systems, trajectory optimization over a plant and a "
+     "cost of your own, linear and nonlinear model predictive control, and their gradients.",
+     ("control",), (), set()),
     ("bayesopt", "Bayesian optimization",
      "Gaussian process surrogates, acquisition functions of one point and of a batch, their optimization, and an ask / tell loop for "
      "functions that are costly to evaluate.",

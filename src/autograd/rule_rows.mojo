@@ -69,6 +69,7 @@ from dae.rule_rows_dae import rule_rows_dae
 from dde.rule_rows_dde import rule_rows_dde
 from cde.rule_rows_cde import rule_rows_cde
 from odr.rule_rows_odr import rule_rows_odr
+from control.rules_control import rule_rows_control
 from differentiate.rule_rows_differentiate import rule_rows_differentiate
 from optimize.rule_rows_elementwise import rule_rows_elementwise
 from orthopoly.rules_orthopoly import rule_rows_orthopoly
@@ -236,6 +237,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_fem(operation, ask, made):  # the finite element forms' (unit fem)
         return
     if rule_rows_odr(operation, ask, made):  # the orthogonal distance regression's (unit odr)
+        return
+    if rule_rows_control(operation, ask, made):  # control's (unit control)
         return
     if rule_rows_differentiate(operation, ask, made):  # the numerical derivatives' (unit differentiate)
         return

@@ -1,0 +1,8 @@
+diff --git a/control/rules_control.mojo b/control/rules_control.mojo
+--- a/control/rules_control.mojo
++++ b/control/rules_control.mojo
+@@ -622,3 +622,3 @@
+              String("a plan was not solved, or its solver could not record which bounds are active (polish below 1)"))
+-    var active = s.hold(s.formula(String("where(eq(l,u),1,where(eq(p,1),where(eq(y,0),0,1),0))"), names, given))
++    var active = s.hold(s.formula(String("where(eq(l,u),1,where(eq(p,1),where(eq(y,0),1,0),0))"), names, given))  # SABOTAGE (w1296-rule-active-bounds)
+     names.append(String("d"))

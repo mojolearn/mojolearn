@@ -267,6 +267,18 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - **`odr.odr_vjp`** answers the gradient of a fit in its data, its weights and the model's further numbers; a recorded `odr.odr` has it as
   its derivative.
 
+### Control
+
+- **`control.lqr`**, **`dlqr`**, **`lqe`**, **`dlqe`**, **`ctrb`**, **`obsv`**, **`gram`**, **`c2d`**, **`series`**, **`parallel`**, **`feedback`**,
+  **`poles`** and **`zeros`** are python-control's functions over the matrices of a system. They run on the device where the matrices lie,
+  and each has its gradient: a regulator can sit inside a training step.
+- **`control.ilqr`** plans the controls of least cost over a horizon, for a plant and a cost of your own given as saved `mojolearn.ops` programs, by
+  iLQR or differential dynamic programming, with bounds on the controls and many problems at once.
+- **`control.MPC(dynamics, cost, u_init, ...)`** is a model predictive controller: `step(x)` answers the control to apply and starts the next plan from
+  the last, and `simulate(x, n_steps)` runs the closed loop. **`control.LinearMPC`** is the same for a linear plant, with bounds on the states too.
+- Plans and closed loops carry gradients in the start and in the programs' numbers (`control.ilqr_vjp`, `control.mpc_simulate_vjp`), so the parameters
+  of a cost or of a plant can be learned from what the controller does. The recipe `learn_control_cost` does that.
+
 ### Numerical differentiation
 
 - **`differentiate.derivative`**, **`differentiate.jacobian`** and **`differentiate.hessian`** are `scipy.differentiate`'s, for a function given
