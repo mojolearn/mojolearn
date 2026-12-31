@@ -6,26 +6,28 @@ command and decides nothing: the core runs and judges, this prints its lines, th
 
 THE STATUS: the answer's own "exit"; 1 a refusal of the core or no library; 2 words this program does not know, or a
 question the catalog refuses;
-CLI_PACKED_STATUS a GPU library that is still packed in its wheel (the Python package's `mojolearn` unpacks it and runs
-the command again: python_capi/mojolearn_diagnostics.py).
+CLI_PACKED_STATUS a GPU library that is still packed in its wheel. The Python package's `mojolearn` unpacks it and runs the
+command again (python_capi/mojolearn_diagnostics.py): it sets MOJOLEARN_CLI_PACKED_QUIET=1, and then the status alone is
+given, so the one answer of the second run is all that is printed. `mojolearn --help` lists the statuses.
 WHERE IT IS PRINTED: the answer on standard output; warnings and a refusal's words on standard error; with --json, a
 refusal's JSON object on standard output too.
 
 Serial by nature: one call and its answer (what the call runs in parallel is the core's)."""
+from std.os import getenv
 from std.sys import stderr
 from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, json_parse, json_member, json_kind, json_count,
     json_item, json_string, json_number_int, json_write, json_add_object, json_add_array, json_add_string, json_add_int,
     json_add_bool, json_put, json_push,
 )
-from cli.cli_args import cli_request, cli_help, cli_command_help, CliRequest, CLI_HELP, CLI_REFUSED
+from cli.cli_args import (
+    cli_request, cli_help, cli_command_help, CliRequest, CLI_HELP, CLI_REFUSED, CLI_PACKED_STATUS,
+)
 from cli.cli_library import cli_find, cli_refusal_json, CliAnswer, CliLibrary, CliPlace
 from cli.cli_table import (
     cli_table, cli_pieces, CliCommand, CLI_ACTION_FUNCTION, CLI_ACTION_COVERAGE, CLI_ACTION_ESTIMATOR,
 )
-from cli.commands_generated import cli_rows
-
-comptime CLI_PACKED_STATUS = 78
+from cli.commands_generated import cli_rows, CLI_VALUE_TEXT
 
 
 def _print_text(text: String):
@@ -85,6 +87,8 @@ def _print_document(bytes: List[UInt8]) raises -> Int:
         _sort_members(doc, root)
         _print_json(doc, root)
         return 0
+    if json_count(doc, lines) == 0:
+        print("")  # (no lines are one empty line, as `python -m mojolearn` prints them)
     for i in range(json_count(doc, lines)):  # driver-loop: over the answer's lines (printed as they come)
         var line = json_item(doc, lines, i)
         if json_kind(doc, line) == JSON_STRING:
@@ -147,28 +151,33 @@ def _print_coverage(library: CliLibrary, result: Int, columns: String, json: Boo
 
 def _filled(say: String, library: CliLibrary, result: Int, request: CliRequest) raises -> String:
     """`say` with each {name} the value given for it, and each {rows:field} the rows of that field of the answer."""
-    var text = say.copy()
-    var start = text.find("{")
+    var text = String("")
+    var done = 0  # (what is filled in is never read again for places: a value may hold a brace)
+    var start = say.find("{")
     while start >= 0:  # small-loop(the places of one sentence)
-        var end = text.find("}")
-        if end < start:
+        var end = say.find("}", start)
+        if end < 0:
             break
-        var asked = String(text[byte = start + 1 : end])
-        var shown = String("")
+        var asked = String(say[byte = start + 1 : end])
+        text += String(say[byte=done:start])
         if asked.startswith("rows:"):
-            shown = String(library.size(result, String(asked[byte = 5 : asked.byte_length()]))[0])
+            text += String(library.size(result, String(asked[byte = 5 : asked.byte_length()]))[0])
         else:
             var k = request.at(asked)
-            if k >= 0:
-                shown = request.texts[k].copy() if request.texts[k].byte_length() > 0 else String(request.integers[k])
-        var filled = String(text[byte=0:start]) + shown + String(text[byte = end + 1 : text.byte_length()])
-        text = filled^
-        start = text.find("{")
+            if k >= 0 and request.kinds[k] == CLI_VALUE_TEXT:
+                text += request.texts[k]
+            elif k >= 0:
+                text += String(request.integers[k])
+        done = end + 1
+        start = say.find("{", done)
+    text += String(say[byte = done : say.byte_length()])
     return text^
 
 
 def _no_library(place: CliPlace, json: Bool) -> Int:
-    """Why there is no library to call, said."""
+    """Why there is no library to call, said (module note, THE STATUS: a caller that unpacks it wants the status alone)."""
+    if place.packed and getenv("MOJOLEARN_CLI_PACKED_QUIET") == "1":
+        return CLI_PACKED_STATUS
     return _refused(CLI_PACKED_STATUS if place.packed else 1, place.refusal,
                     cli_refusal_json(String("LIBRARY_NOT_FOUND"), place.refusal), json)
 
@@ -234,7 +243,7 @@ def _run_command(command: CliCommand, request: CliRequest) raises -> Int:
         if command.form == "json":
             status = _print_document(library.bytes(answer.result, command.field))
         else:
-            print(library.text(answer.result, command.field))
+            _print_text(library.text(answer.result, command.field))
     if status == 0 and command.say.byte_length() > 0:
         print(_filled(command.say, library, answer.result, request))
     library.free(answer.result)
@@ -250,7 +259,13 @@ def _run(args: List[String]) raises -> Int:
         print(cli_help(commands))
         return 0
     if args[0] == "--version":
-        return _version(len(args) > 1 and args[1] == "--json")
+        var json = len(args) > 1 and args[1] == "--json"
+        var known = 2 if json else 1
+        if len(args) > known:
+            var message = "unrecognized arguments: " + args[known]
+            return _refused(2, "mojolearn --version: error: " + message,
+                            cli_refusal_json(String("INVALID_ARGUMENT"), message), json)
+        return _version(json)
     var request = cli_request(commands, args)
     if request.status == CLI_HELP:
         print(cli_command_help(commands, request.words))
@@ -274,4 +289,6 @@ def cli_run(args: List[String]) -> Int:
         for i in range(len(args)):  # small-loop(the words of one command line)
             json = json or args[i] == "--json"
         var message = String(problem)
-        return _refused(1, message, cli_refusal_json(String("INTERNAL"), message), json)
+        # (cli/cli_library.mojo's own refusals of a file that is no library this program can use begin with ImportError)
+        var identifier = String("LIBRARY_NOT_FOUND") if message.startswith("ImportError: ") else String("INTERNAL")
+        return _refused(1, message, cli_refusal_json(identifier, message), json)

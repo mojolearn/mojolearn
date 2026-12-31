@@ -46,11 +46,14 @@ def _suffix() -> String:
 
 
 def _open(path: String) raises -> OwnedDLHandle:
-    """dlopen: RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE."""
+    """dlopen: RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE. Refused in words with the loader's reason."""
     var flags = 2 | 4096
     comptime if CompilationTarget.is_macos():
         flags = 2 | 4 | 128
-    return OwnedDLHandle(path, flags=flags)
+    try:
+        return OwnedDLHandle(path, flags=flags)
+    except problem:
+        raise Error("ImportError: mojolearn: " + path + " could not be opened: " + String(problem))
 
 
 def _c_text(text: String) -> List[UInt8]:
@@ -174,8 +177,10 @@ def _choose(directory: String, host_only: Bool, mut place: CliPlace):
         place.path = file^
     elif _is_packed(directory, name):
         place.packed = True
-        place.refusal = ("mojolearn: the GPU library " + name + " of this package is still packed in its archive. `mojolearn "
-            + "unpack` of the Python package unpacks it; MOJOLEARN_LIB_NAME=" + _CPU_LIBRARY + " runs on the CPU instead")
+        place.refusal = ("mojolearn: the GPU library " + name + " is still packed in the archive this Python package came with, and "
+            + "this program does not unpack it. Run `python -m mojolearn_diagnostics unpack` once with that Python, then this "
+            + "command again; or set MOJOLEARN_LIB_NAME=" + _CPU_LIBRARY + " to use the CPU library. The native archives of the "
+            + "other languages hold it unpacked")
     else:
         place.refusal = "mojolearn: there is no " + file
 

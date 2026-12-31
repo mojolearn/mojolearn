@@ -14,6 +14,7 @@ split."""
 comptime CLI_ACTION_FUNCTION = "function"
 comptime CLI_ACTION_COVERAGE = "coverage"
 comptime CLI_ACTION_ESTIMATOR = "estimator"
+comptime CLI_ACTION_PYTHON = "python"  # a command of the Python package only: `target` is the line that runs it
 #: a P row's place
 comptime CLI_PLACE_OPTION = 0
 comptime CLI_PLACE_REQUIRED = 1

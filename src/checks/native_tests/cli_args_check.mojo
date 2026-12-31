@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE NATIVE COMMAND LINE READS ITS WORDS (cli/cli_table.mojo, cli/cli_args.mojo) over a table of four commands written
+"""THE NATIVE COMMAND LINE READS ITS WORDS (cli/cli_table.mojo, cli/cli_args.mojo) over a table of a few commands written
 here, not the generated one: which form of a command a flag picks, where each value goes, what is refused. Every
 expectation is worked out by hand from the rows below. No library is opened (tools/ops/cli_check.py runs the built
 program over a real one). Light and serial: a few short lists."""
@@ -26,6 +26,7 @@ def _commands() raises -> List[CliCommand]:
         "P\tport\tint\t0\t--port\t7777\tThe port.",
         "P\twide\tyesno\t0\t--wide\t\tWide or not.",
         "C\tpick\t--only\t0\tcoverage\tname=text\ttext\t\t1\t\tList.",
+        "C\telsewhere\t\t0\tpython\tpython -m a_module elsewhere\ttext\t\t0\t\tIn Python.",
     ]
     return cli_table(rows)
 
@@ -79,6 +80,39 @@ def test_two_words_a_default_and_the_words_after_two_dashes() raises:
     require(_text(_read("check -- --repeats"), "lanes") == "--repeats", "after -- a word is a value")
 
 
+def test_after_two_dashes_no_word_is_an_option() raises:
+    var request = _read("check -- --help")
+    require(request.status == CLI_RUN and _text(request, "lanes") == "--help", "--help after -- is a value")
+    require(not _read("check -- --json").json, "--json after -- asks for nothing")
+    # (--pair after -- does not pick the form --pair: the default form gets it as its one positional value)
+    request = _read("check -- --pair")
+    require(request.command == 1 and _text(request, "lanes") == "--pair", "a selector after -- picks nothing")
+
+
+def test_a_number_below_zero_and_a_text_are_values() raises:
+    require(_whole(_read("check --repeats -3"), "repeats") == -3, "a number after its flag")
+    require(_text(_read("check -5"), "lanes") == "-5" and _text(_read("check -.5"), "lanes") == "-.5", "a number by itself")
+    require(_text(_read("check -"), "lanes") == "-", "a lone dash")
+    var spaced: List[String] = ["check", "- a note", "--from", "two words", "--x y"]
+    var request = cli_request(_commands(), spaced)
+    require(request.status == CLI_RUN and _text(request, "lanes") == "- a note", "a text with spaces: " + request.message)
+    require(_text(request, "from_a") == "two words" and _text(request, "from_b") == "--x y", "both values of the flag")
+
+
+def test_text_is_kept_byte_for_byte() raises:
+    var words: List[String] = ["set", "port", "--port=8"]
+    require(_whole(cli_request(_commands(), words), "port") == 8, "the value after =")
+    var named: List[String] = ["check", "--pair", "é=木", ""]
+    var request = cli_request(_commands(), named)
+    require(_text(request, "a") == "é=木" and _text(request, "b") == "", "UTF-8, an = inside a value, an empty value")
+
+
+def test_a_command_of_the_python_package_is_said_to_be_one() raises:
+    _refused("elsewhere", "'elsewhere' is a command of the Python package: run `python -m a_module elsewhere`")
+    _refused("elsewhere --output x", "run `python -m a_module elsewhere`")
+    require(_read("elsewhere --help").status == CLI_HELP, "its help is the table's")
+
+
 def test_a_yes_or_no_option_is_true_false_or_not_given() raises:
     var yes = _read("set port --wide")
     var no = _read("set port --no-wide")
@@ -100,6 +134,9 @@ def test_what_is_refused() raises:
     _refused("check --repeats", "argument --repeats: expected one argument")
     _refused("check --from p", "argument --from: expected 2 arguments")
     _refused("check --lines", "unrecognized arguments: --lines")
+    _refused("check -j", "unrecognized arguments: -j")
+    _refused("check --repeats -j", "argument --repeats: expected one argument")
+    _refused("check --repeats --", "argument --repeats: expected one argument")
     _refused("check K L", "unrecognized arguments: L")
     _refused("check --pair x y --json=1", "it takes no value")
     _refused("pick", "needs one of its options")

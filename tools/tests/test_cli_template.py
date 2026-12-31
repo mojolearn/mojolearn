@@ -58,7 +58,7 @@ def test_every_row_has_its_cells_and_a_place_a_kind_the_reader_knows(rows):
     for r in rows:
         assert r[0] in ("C", "P") and len(r) == (COMMAND_CELLS if r[0] == "C" else PARAM_CELLS), r
         if r[0] == "C":
-            assert r[4] in ("function", "coverage", "estimator") and r[6] in ("json", "text") and r[8] in ("0", "1"), r
+            assert r[4] in ("function", "coverage", "estimator", "python") and r[6] in ("json", "text") and r[8] in ("0", "1"), r
         else:
             assert r[2] in ("int", "bool", "str", "yesno", "pair") and r[3] in ("0", "1", "2"), r
             assert (r[4] == "") == (r[3] != "0"), r
@@ -76,6 +76,29 @@ def test_the_two_command_lines_have_the_same_commands(rows, small):
         assert here[("verify", flag)] == path and command(rows, "verify", flag)[0][3] == str(nargs)
     assert here[("verify", "")] == "verification.lanes" and here[("--cite", "")] == "cite"
     assert {c for c, _p in pt.CLI_COMMANDS} <= {w for w, _s in here}
+
+
+def test_the_python_only_commands_are_the_diagnostics_modules_own_list(rows, tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("diagnostics_for_rows", ct.DIAGNOSTICS)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    here = {r[1]: r[5] for r in rows if r[0] == "C" and r[4] == "python"}
+    assert here == {w: "python -m mojolearn_diagnostics " + w for w in module.OWN_COMMANDS}
+    # PLANTED: a command with no help, and a module that no longer states its list, are named
+    for text, words in (("OWN_COMMANDS = ('doctor',)\n", "gives the command doctor no help"), ("X = 1\n", "no OWN_COMMANDS")):
+        monkeypatch.setattr(ct, "DIAGNOSTICS", tmp_path / "mojolearn_diagnostics.py")
+        ct.DIAGNOSTICS.write_text(text)
+        with pytest.raises(ct.CliTableError, match=words):
+            ct.python_only_rows()
+
+
+def test_every_command_is_compared_on_both_command_lines(rows):
+    """tools/ops/cli_check.py runs each command and each form of `verify` at least once."""
+    lines = [" ".join(c) for c in cli_check.CASES]
+    for r in rows:
+        if r[0] == "C" and r[4] != "python":
+            asked = (r[1] + " " + r[2]).strip()
+            assert [x for x in lines if x == asked or x.startswith(asked + " ")], asked
 
 
 def test_the_verify_rows_put_the_selectors_before_the_default(rows):
@@ -160,9 +183,10 @@ def test_no_module_of_the_program_names_a_command(rows):
 
 def test_the_build_line_names_its_own_directory_and_one_thread(tmp_path):
     linux = cli_program.command(["mojo"], tmp_path, tmp_path / "mojolearn", ["--target-cpu", "x"], "linux")
-    assert linux[:4] == ["mojo", "build", "-j", "1"] and "$ORIGIN" in linux and linux[-1].endswith("cli/mojolearn.mojo")
+    assert linux[:4] == ["mojo", "build", "-j", "1"] and linux[-1].endswith("cli/mojolearn.mojo")
+    assert not [w for w in linux if "$" in w]  # (`pixi run` would read it; the pack writes $ORIGIN)
     mac = cli_program.command(["mojo"], tmp_path, tmp_path / "mojolearn", [], "darwin")
-    assert mac[0] == "bash" and mac[1].endswith("tools/compile_slot.sh") and "@loader_path" in mac
+    assert mac[0] == "bash" and mac[1].endswith("tools/compile_slot.sh") and "@loader_path/../lib" in mac
 
 
 def test_the_program_compiles_its_own_files_and_the_leaves_only():
@@ -209,12 +233,17 @@ def test_a_word_that_is_no_diagnostic_is_the_native_command_lines(tmp_path, monk
 
 def test_a_packed_library_is_unpacked_and_the_command_run_again(tmp_path, monkeypatch, capfd):
     d = installed(tmp_path, monkeypatch, "import os\nname = os.environ.get('MOJOLEARN_LIB_NAME')\n"
-                                         "print(name, os.environ.get('MOJOLEARN_LIB_DIR'))\nsys.exit(0 if name else 78)")
+                                         "print(name, os.environ.get('MOJOLEARN_LIB_DIR'), "
+                                         "os.environ.get('MOJOLEARN_CLI_PACKED_QUIET'))\nsys.exit(0 if name else 78)")
     assert d.main(["env"]) == 0
     where = "%s/mojolearn_core_x_identical" % (tmp_path / "lib")
-    assert capfd.readouterr().out == "None None\nmojolearn_core_x_identical %s\n" % where
-    run = (ROOT / "src/cli/cli_run.mojo").read_text()
-    assert "comptime CLI_PACKED_STATUS = %d\n" % d.PACKED_STATUS in run
+    # (the first run is told to give its status alone, the second is not: one answer is printed)
+    assert capfd.readouterr().out == "None None 1\nmojolearn_core_x_identical %s None\n" % where
+    assert "comptime CLI_PACKED_STATUS = %d\n" % d.PACKED_STATUS in (ROOT / "src/cli/cli_args.mojo").read_text()
+    assert 'getenv("MOJOLEARN_CLI_PACKED_QUIET") == "1"' in (ROOT / "src/cli/cli_run.mojo").read_text()
+    # a library directory you name is yours: nothing is unpacked, and the program says why itself
+    monkeypatch.setenv("MOJOLEARN_LIB_DIR", str(tmp_path))
+    assert d.main(["env"]) == 78 and capfd.readouterr().out == "None %s None\n" % tmp_path
 
 
 # ---- the comparison of the two command lines (tools/ops/cli_check.py), over two programs written here

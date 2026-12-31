@@ -3,21 +3,25 @@
 """WHAT THE USER TYPED, READ AGAINST THE COMMAND TABLE (cli/cli_table.mojo): which command, and the named values its
 function gets. The rules are `python -m mojolearn`'s: a selector flag picks the form of a command and gives its first
 positional values; `--flag value` and `--flag=value`; a switch takes no value, and a yes-or-no option is `--name` or
-`--no-name`; an option given twice keeps the last; `--` ends the options. Whether a value is a good one is the core's to say: only a whole number that is none is refused
-here, because it cannot be sent as one.
+`--no-name`; an option given twice keeps the last; `--` ends the options. A word that begins with a dash is an option
+unless it is a number or holds a space (`_is_option`); a value that looks like one is given as `--flag=value` or after
+`--`. Whether a value is a good one is the core's to say: only a whole number that is none is refused here, because it
+cannot be sent as one.
 
 Two flags belong to every command: `--help` (`-h`), and `--json`, which is the command's own option when it has one and
 otherwise only asks for a refusal as a JSON object.
 
 Pure: no state, no library, nothing printed. Serial: a handful of words, once per run."""
 from cli.cli_table import (
-    CliCommand, CliParam, cli_whole_number, CLI_PLACE_OPTION, CLI_PLACE_REQUIRED,
+    CliCommand, CliParam, cli_whole_number, CLI_ACTION_PYTHON, CLI_PLACE_OPTION, CLI_PLACE_REQUIRED,
 )
 from cli.commands_generated import CLI_VALUE_INT, CLI_VALUE_BOOL, CLI_VALUE_TEXT
 
 comptime CLI_RUN = 0
 comptime CLI_HELP = 1
 comptime CLI_REFUSED = 2
+#: the exit status for a GPU library that is still packed in its wheel (python_capi/mojolearn_diagnostics.py PACKED_STATUS)
+comptime CLI_PACKED_STATUS = 78
 comptime _JSON_FLAG = "--json"
 
 
@@ -87,11 +91,27 @@ struct CliRequest(Movable):
 
 
 def _holds(args: List[String], word: String) -> Int:
-    """The place of `word` in `args`, -1 when it is not there."""
+    """The place of the option `word` in `args`, -1 when it is not there: what follows `--` is values, never an option."""
     for i in range(len(args)):  # small-loop(the words of one command line)
         if args[i] == word:
             return i
+        if args[i] == "--":
+            return -1
     return -1
+
+
+def _is_option(word: String) -> Bool:
+    """Whether `word` is written as an option (or is `--`): it begins with a dash and is more than the dash, is no number
+    (-5, -.5) and no text with a space before any `=`."""
+    var view = word.as_bytes()
+    if len(view) < 2 or Int(view[0]) != 45:
+        return False
+    var second = Int(view[1])
+    if second == 46 or (second >= 48 and second <= 57):
+        return False
+    var space = word.find(" ")
+    var equals = word.find("=")
+    return space < 0 or (equals >= 0 and equals < space)
 
 
 def _known(commands: List[CliCommand], words: String) -> Bool:
@@ -151,7 +171,7 @@ def _read_values(command: CliCommand, args: List[String], mut request: CliReques
     while i < len(args) and request.status == CLI_RUN:  # small-loop(the words of one command line)
         var word = args[i].copy()
         i += 1
-        if ended or not word.startswith("--"):
+        if ended or not _is_option(word):
             loose.append(word^)
             continue
         if word == "--":
@@ -179,7 +199,7 @@ def _read_values(command: CliCommand, args: List[String], mut request: CliReques
                 request.put_text(param, 0, String(word[byte = equals + 1 : word.byte_length()]))
             continue
         for k in range(wanted):  # small-loop(one value, or a pair)
-            if i >= len(args) or args[i].startswith("--"):
+            if i >= len(args) or _is_option(args[i]):
                 request.refuse("argument " + flag + ": expected " + (String("one argument") if wanted == 1 else String(wanted)
                     + " arguments"))
                 break
@@ -230,6 +250,9 @@ def cli_request(commands: List[CliCommand], args: List[String]) -> CliRequest:
     if request.command < 0:
         request.refuse("'" + request.words + "' needs one of its options (mojolearn " + request.words + " --help)")
         return request^
+    if commands[request.command].action == CLI_ACTION_PYTHON:
+        request.refuse("'" + request.words + "' is a command of the Python package: run `" + commands[request.command].target + "`")
+        return request^
     _read_values(commands[request.command], _ordered(commands[request.command], rest), request)
     return request^
 
@@ -275,8 +298,14 @@ def cli_help(commands: List[CliCommand]) -> String:
     var text = String("usage: mojolearn <command> [arguments] [--options]\n       mojolearn <command> --help\n\ncommands:")
     for i in range(len(commands)):  # small-loop(the table)
         text += "\n  " + _shown(commands[i]) + "\n      " + commands[i].summary
-    text += ("\n  mojolearn --version\n      The version, the library in use and its schema hash."
-        + "\n\nWith --json a refusal is also printed as a JSON object on standard output.")
+    text += "\n  mojolearn --version\n      The version, the library in use and its schema hash."
+    text += "\n\nWith --json a refusal is also printed as a JSON object on standard output."
+    text += "\n\nexit status:\n  0   done; for a verification, every result is the recorded one"
+    text += "\n  1   the library refused the command, or there is no library to use; for a verification, a result differs"
+    text += "\n  2   words this program does not know, or a question the catalog refuses"
+    text += "\n  3, 4, 5   a verification only: refused for a fast library; could not run; no reference is recorded"
+    text += "\n  " + String(CLI_PACKED_STATUS) + "  the GPU library is still packed in the Python package: `python -m mojolearn_diagnostics unpack`"
+    text += "\n      unpacks it; MOJOLEARN_LIB_NAME=mojolearn_core uses the CPU library"
     return text^
 
 

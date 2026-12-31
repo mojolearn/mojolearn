@@ -8,15 +8,17 @@ tables python_template.main_py writes into `python -m mojolearn` (SPECS, COMMAND
 module reads those very assignments out of that rendered module (`python_tables`: the literals, by the Python parser),
 so a command added there is a command here with no edit, and the two command lines cannot list different ones. What it
 adds comes from the manifest: each option's documentation, the form of the answer, whether the function runs on the
-CPU only, the coverage columns, the C interface version and the schema hash.
+CPU only, the coverage columns, the C interface version and the schema hash. The commands only the Python package has
+(they inspect a Python installation) are read the same way from the module that runs them, python_capi/
+mojolearn_diagnostics.py: OWN_COMMANDS and the help its parser gives each; the native program says who runs them.
 
 THE ROWS (tab-separated; src/cli/cli_table.mojo reads them, its note repeats the columns):
   C  words  selector  nargs  action  target  form  field  host  say  summary
      words     what the user types ("env", "conformance export", "--cite")
      selector  the flag that picks this row among the rows of the same words ("" the default one); nargs how many
                values after it are this row's first positional ones
-     action    function | coverage | estimator
-     target    the function's path; the coverage columns; Estimator.method
+     action    function | coverage | estimator | python (not run here)
+     target    the function's path; the coverage columns; Estimator.method; the line that runs a python command
      form      json (the answer is a JSON document) | text (printed as it is)
      field     the RESULT field that holds the answer
      host      1: the CPU library serves the command (every device the function lists is the CPU, or it is one of
@@ -32,6 +34,7 @@ Called by tools/ops/gen_adapters.py like a language template (`--lang cli`). Ser
 """
 import ast
 import json
+from pathlib import Path
 
 from . import plan, python_template, rust_template
 
@@ -50,6 +53,8 @@ HEADER_WORDS = (("CLI_VALUE_INT", "MOJOLEARN_VALUE_INT"), ("CLI_VALUE_BOOL", "MO
 #: loaded, so it is not one of them)
 FILE_ANSWERS = ("catalog.search", "catalog.describe", "catalog.example", "catalog.portability")
 COORDINATOR = ("cross-vendor coordinator", "Coordinator", "run")
+#: the module of the commands only the Python package has, beside the package so that it runs when the package cannot load
+DIAGNOSTICS = Path(__file__).resolve().parents[3] / "python_capi" / "mojolearn_diagnostics.py"
 
 
 class CliTableError(ValueError):
@@ -156,6 +161,27 @@ def coordinator_rows(tables, plans):
     return rows
 
 
+def python_only_rows():
+    """The commands of DIAGNOSTICS (its OWN_COMMANDS), each with the help its parser states (`add_parser(word, help=)`)."""
+    tree = ast.parse(DIAGNOSTICS.read_text())
+    words = next((ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+                  and [getattr(t, "id", "") for t in n.targets] == ["OWN_COMMANDS"]), None)
+    if not words:
+        raise CliTableError("cli_template: %s assigns no OWN_COMMANDS" % DIAGNOSTICS.name)
+    helps = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_parser" and n.args:
+            helps[ast.literal_eval(n.args[0])] = next((ast.literal_eval(k.value) for k in n.keywords if k.arg == "help"), "")
+    rows = []
+    for word in words:
+        if not helps.get(word):
+            raise CliTableError("cli_template: %s gives the command %s no help" % (DIAGNOSTICS.name, word))
+        line = "python -m %s %s" % (DIAGNOSTICS.stem, word)
+        rows.append(row("C", word, "", 0, "python", line, "text", "", 0, "",
+                        "In the Python package only (%s): %s." % (line, one_line(helps[word]))))
+    return rows
+
+
 def rows_of(plans):
     """Every row, in the order the dispatcher reads them: the verify command's rows first, its coverage and selectors
     before its default (the first row whose flag is given wins, as in `python -m mojolearn`)."""
@@ -174,7 +200,7 @@ def rows_of(plans):
         rows += function_rows(words, "", 0, path, tables, functions)
     if "cite" in functions:
         rows += function_rows("--cite", "", 0, "cite", tables, functions)
-    return rows + coordinator_rows(tables, plans)
+    return rows + coordinator_rows(tables, plans) + python_only_rows()
 
 
 def header_words():

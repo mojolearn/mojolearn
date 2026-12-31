@@ -391,9 +391,10 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-#: the commands of this module; every other word is the native command line's
+#: the commands of this module, the one list (the native command line's table reads it and each one's help below: tools/ops/
+#: adapter_templates/cli_template.py); every other word is the native command line's
 OWN_COMMANDS = ("doctor", "bug-report", "unpack")
-#: the native command line's status for a GPU library that is still packed (src/cli/cli_run.mojo CLI_PACKED_STATUS)
+#: the native command line's status for a GPU library that is still packed (src/cli/cli_args.mojo CLI_PACKED_STATUS)
 PACKED_STATUS = 78
 
 
@@ -419,9 +420,13 @@ def command_native(argv: Sequence[str]) -> int:
     if not program.is_file():
         return _status([sys.executable, "-m", name, *argv], environment)
     environment.setdefault("MOJOLEARN_MODELS_DIR", str(package_dir / "models"))
+    if not environment.get("MOJOLEARN_LIB_DIR"):
+        # (this script unpacks and runs the command again, so the first run gives its status and prints nothing)
+        environment["MOJOLEARN_CLI_PACKED_QUIET"] = "1"
     status = _status([str(program), *argv], environment)
-    if status != PACKED_STATUS or environment.get("MOJOLEARN_LIB_DIR"):
+    if status != PACKED_STATUS or "MOJOLEARN_CLI_PACKED_QUIET" not in environment:
         return status
+    del environment["MOJOLEARN_CLI_PACKED_QUIET"]
     chosen = subprocess.run([str(libdir / "mojolearn_select"), str(libdir)], check=False, capture_output=True, text=True)
     library = chosen.stdout.strip()
     if chosen.returncode != 0 or not library:

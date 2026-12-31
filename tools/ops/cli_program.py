@@ -16,8 +16,10 @@ and number leaves), nothing else: `closure` refuses another. No library unit rea
 or verify key (tools/ops/capi_split.py KEY_BUILD): a change here rebuilds this one program and verifies nothing again.
 
 The compile: the host column's own flags (tools/ops/capi_build.sh --print-flags: the CPU pin, the macOS floor and header
-room), one compiler thread, through the laptop's compile slot on macOS. Its run path names its own directory, where
-every package keeps it (lib/, beside the libraries); tools/ops/capi_wheel.py pack relocates it as it does them.
+room), one compiler thread, through the laptop's compile slot on macOS. The compiler gives it the environment's library
+directory as its run path; tools/ops/capi_wheel.py pack relocates it as it does the libraries, so that in every package
+it finds the runtime in its own directory (lib/, beside the libraries). That runtime is what the package already ships for
+the libraries: a program that needs another library refuses the pack (tools/ops/package_parts.py CommandLine).
 Serial by nature: one small program, one compile, a minute or two; the release job runs it on the box it already has.
 """
 import argparse
@@ -63,9 +65,10 @@ def flags():
 
 def command(compiler, stage_dir, dest, compile_flags, system):
     """The one compile's words."""
-    # (macOS: also lib/ beside the directory of a link to it, <prefix>/bin/mojolearn -> <prefix>/lib/mojolearn; Linux
-    # reads $ORIGIN from the file the link names)
-    origins = ["@loader_path", "@loader_path/../lib"] if system == "darwin" else ["$ORIGIN"]
+    # (macOS: also lib/ beside the directory of a link to it, <prefix>/bin/mojolearn -> <prefix>/lib/mojolearn; the pack
+    # keeps it. Linux: none here, the pack writes $ORIGIN, which the loader reads from the file the link names; a `$` word
+    # would pass through `pixi run`'s own shell on the way to the linker)
+    origins = ["@loader_path/../lib"] if system == "darwin" else []
     slot = ["bash", str(ROOT / "tools/compile_slot.sh")] if system == "darwin" else []
     paths = [w for origin in origins for w in ("-Xlinker", "-rpath", "-Xlinker", origin)]
     return slot + list(compiler) + ["build", "-j", "1"] + list(compile_flags) + paths + [
