@@ -122,6 +122,9 @@ from gbdt.options.stage_options import GbdtStageOptions, stage_options_admission
 from gbdt.options.catboost_options import (
     is_pointwise_only_score_function,
     check_tree_limits,
+    grow_policy_name,
+    grows_leaf_by_leaf,
+    pinned_max_leaves,
     pointwise_policy_check,
     querywise_pointwise_leaf_check,
     simple_leaf_iterations_check,
@@ -541,7 +544,7 @@ def _gbdt_fit_pointwise_arm(
     # (`gbdt/train.mojo`, the grow policy block) ----
     # lane gbdt-cpu-rest-4-tail (2026-11-23): `train`'s border-count and
     # depth limits in its words and place, one body (`check_tree_limits`)
-    check_tree_limits(border_count, max_depth, grow_code == GBDT_HOST_GROW_LOSSGUIDE)
+    check_tree_limits(border_count, max_depth, grows_leaf_by_leaf(grow_code))
     if not isfinite(min_child_hessian) or (
         min_child_hessian < 0 and min_child_hessian != -1
     ) or min_child_hessian > Float64(Float32.MAX_FINITE):
@@ -561,13 +564,15 @@ def _gbdt_fit_pointwise_arm(
             " under grow_policy=SymmetricTree: the leaf size is tested only"
             " under Depthwise and Lossguide. Use one of them or leave it at 1."
         )
-    if grow_code != GBDT_HOST_GROW_LOSSGUIDE and max_leaves >= 0 and max_leaves != (1 << max_depth):
+    if grow_code != GBDT_HOST_GROW_LOSSGUIDE and max_leaves >= 0 and (
+        max_leaves != pinned_max_leaves(grow_code, max_depth)
+    ):
         raise Error(
             "max_leaves option works only with lossguide tree growing"
             ": under grow_policy="
-            + String("SymmetricTree" if grow_code == 0 else "Depthwise")
-            + " CatBoost pins it to 1 << depth == "
-            + String(1 << max_depth) + ", got " + String(max_leaves)
+            + grow_policy_name(grow_code)
+            + " it is the tree's own count, "
+            + String(pinned_max_leaves(grow_code, max_depth)) + ", got " + String(max_leaves)
         )
     if grow_code == GBDT_HOST_GROW_LOSSGUIDE and max_leaves > max(65536, n_rows):  # `train`'s bound (lane w1089b)
         raise Error(
@@ -1763,10 +1768,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     for i in range(n_class_weights):  # small-loop(class weight words of params)
         class_weights.append(Float32(params.f(36 + i)))
     var grow_code = params.i(31)
-    if grow_code != 0 and grow_code != 1 and grow_code != 2:
+    if grow_code < 0 or grow_code > 3:
         raise Error(
             "gbdt_fit: grow_policy code must be 0 (SymmetricTree), 1"
-            " (Depthwise) or 2 (Lossguide), got " + String(grow_code)
+            " (Depthwise), 2 (Lossguide) or 3 (Region), got " + String(grow_code)
         )
     # lane gbdt-cpu-rest-4-ns (2026-11-23): not a CPU gap; `train` refuses
     # it first on every column, through the one body (lane
@@ -2075,7 +2080,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         raise Error(
             "Error: optimization scheme is not supported for GPU learning"
             " Loss=MultiClass;OptimizationScheme="
-            + String("Depthwise" if grow_code == 1 else "Lossguide")
+            + grow_policy_name(grow_code)
             + "; pass grow_policy='SymmetricTree'"
         )
     # lane gbdt-cpu-rest-4-sym (2026-11-23): Exact leaves on the
@@ -2102,7 +2107,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     if pw_grouped and not is_lightgbm_ranking(pw_objective) and grow_code != 0:
         raise Error(
             "loss_function='" + loss + "' is implemented on SymmetricTree only here;"
-            " grow_policy=" + String("Depthwise" if grow_code == 1 else "Lossguide")
+            " grow_policy=" + grow_policy_name(grow_code)
             + " is refused; pass grow_policy='SymmetricTree'"
         )
     # lane gbdt-cpu-rest-4-ns / -sym (2026-11-23): RMSE leaves at any
@@ -2417,7 +2422,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # lane gbdt-cpu-rest-4-tail (2026-11-23): `train`'s limits in its
     # words, one body (`check_tree_limits`); a negative depth keeps the
     # searcher's own refusal (`create_subsets`)
-    check_tree_limits(border_count, max_depth, grow_code == GBDT_HOST_GROW_LOSSGUIDE)
+    check_tree_limits(border_count, max_depth, grows_leaf_by_leaf(grow_code))
     if max_depth < 0 and grow_code == 0:
         raise Error(
             String("maxDepth must be non-negative, got ") + String(max_depth)
@@ -2460,14 +2465,14 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # the device takes it, so Lossguide's uncapped depth never shifts)
     var ns_max_leaves: Int
     if grow_code != GBDT_HOST_GROW_LOSSGUIDE:
-        ns_max_leaves = 1 << max_depth
-        if max_leaves >= 0 and max_leaves != (1 << max_depth):
+        ns_max_leaves = pinned_max_leaves(grow_code, max_depth)
+        if max_leaves >= 0 and max_leaves != ns_max_leaves:
             raise Error(
                 "max_leaves option works only with lossguide tree growing"
                 ": under grow_policy="
-                + String("SymmetricTree" if grow_code == 0 else "Depthwise")
-                + " CatBoost pins it to 1 << depth == "
-                + String(1 << max_depth) + ", got " + String(max_leaves)
+                + grow_policy_name(grow_code)
+                + " it is the tree's own count, "
+                + String(ns_max_leaves) + ", got " + String(max_leaves)
             )
     else:
         ns_max_leaves = max_leaves if max_leaves >= 0 else 31
@@ -2484,7 +2489,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     if grow_code != 0 and ns_max_leaves < 2:
         raise Error(
             "max_leaves must be at least 2 under "
-            + String("Depthwise" if grow_code == 1 else "Lossguide")
+            + grow_policy_name(grow_code)
             + ", got " + String(ns_max_leaves)
         )
     if grow_code != 0 and min_data_in_leaf < 0:

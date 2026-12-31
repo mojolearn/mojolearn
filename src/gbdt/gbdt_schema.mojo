@@ -190,7 +190,7 @@ comptime _LEARNER_PARAMS = 56
 comptime _LOSSES_REPR = "('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax')"
 comptime _BOOTSTRAP_REPR = "('Bayesian', 'Bernoulli', 'Poisson', 'No')"
 comptime _LEAF_REPR = "('Gradient', 'Newton', 'Exact', 'Simple')"
-comptime _GROW_REPR = "('SymmetricTree', 'Depthwise', 'Lossguide')"
+comptime _GROW_REPR = "('SymmetricTree', 'Depthwise', 'Lossguide', 'Region')"
 comptime _SCORE_REPR = "('Cosine', 'L2', 'LOOL2', 'NewtonCosine', 'NewtonL2', 'SatL2', 'SolarL2')"
 comptime _NAN_REPR = "('Min', 'Max', 'Forbidden')"
 comptime _BORDER_REPR = "('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy')"
@@ -525,6 +525,8 @@ def _grow_code(v: SchemaValue) -> Int:
         return 1
     if _is(v, "Lossguide"):
         return 2
+    if _is(v, "Region"):  # (lane w1289d) one path of splits a tree (gbdt/options/catboost_options.mojo GROW_REGION)
+        return 3
     return -1
 
 
@@ -1880,7 +1882,7 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
     var sk_loss = sk and _sk_only_loss(loss)
     if not sk_loss and not _in(loss, _losses()):
         if _is(loss, "QueryCrossEntropy"):
-            # by design, in CatBoost's words (its CPU training refuses it: Q4 of w1089/probes.txt), as R13's Region
+            # by design, in CatBoost's words (its CPU training refuses it: Q4 of w1089/probes.txt)
             raise Error("NotImplementedError: mojolearn: loss_function='QueryCrossEntropy': QueryCrossEntropy loss"
                 + " function is not supported for CPU learning; the values it takes are " + _LOSSES_REPR)
         raise Error("ValueError: mojolearn: loss_function must be one of " + _LOSSES_REPR + ", got " + _repr(loss))  # R1
@@ -1934,11 +1936,7 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
     ref method = v[_METHOD]
     if not _is_none(method) and _leaf_code(method) < 0:  # R12 :1913
         raise Error("ValueError: mojolearn: leaf_estimation_method must be one of " + _LEAF_REPR + ", got " + _repr(method))
-    if _is(grow, "Region"):  # R13 :1916
-        # by design, in CatBoost's words (its CPU training refuses it: Q5 of w1089/probes.txt); a fit here has one
-        # answer on the CPU and on every GPU
-        raise Error("NotImplementedError: mojolearn: grow_policy='Region': GrowPolicy Region is unimplemented for CPU; "
-            + "the values it takes are " + _GROW_REPR)
+    # (R13 :1916, the refusal of 'Region', stood here: lane w1289d grows it on both columns)
     if _grow_code(grow) < 0:  # R14 :1920
         raise Error("ValueError: mojolearn: grow_policy must be one of " + _GROW_REPR + ", got " + _repr(grow))
     var fraction = _parsed_real(v[_FRACTION])
@@ -1974,7 +1972,11 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
             raise Error("ValueError: mojolearn: max_leaves must be at least 2, got " + _str(max_leaves))
         var shift = _py_int(depth)
         var pinned = 1 << shift if shift >= 0 and shift < 63 else 0
-        if not _is(grow, "Lossguide") and leaves != pinned:
+        if _is(grow, "Region") and leaves != shift + 1:  # (lane w1289d) a path of depth splits
+            raise Error("ValueError: mojolearn: max_leaves option works only with lossguide "
+                + "tree growing; under grow_policy='Region' it is depth + 1 == " + String(shift + 1)
+                + ", got " + _str(max_leaves))
+        if not _is(grow, "Lossguide") and not _is(grow, "Region") and leaves != pinned:
             raise Error("ValueError: mojolearn: max_leaves option works only with lossguide "
                 + "tree growing; under "
                 + "grow_policy=" + _repr(grow) + " CatBoost pins it to "

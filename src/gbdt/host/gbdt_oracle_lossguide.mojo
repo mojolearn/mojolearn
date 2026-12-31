@@ -71,6 +71,21 @@ def lossguide_select_leaves_to_split(
     return out^
 
 
+def region_select_leaves_to_split(
+    defined: List[Bool], gains: List[Float32], depths: List[Int]
+) -> List[Int]:
+    """Region's next leaf (`region_select_leaves_to_split`,
+    `greedy_search_helper_lossguide.mojo`, which says why): Lossguide's
+    choice among the leaves at the tree's greatest depth."""
+    var deepest = 0
+    for i in range(len(depths)):  # driver-loop: over one tree's leaves (a compare each)
+        deepest = max(deepest, depths[i])
+    var last_pair = List[Bool]()
+    for i in range(len(depths)):  # driver-loop: over one tree's leaves (a compare each)
+        last_pair.append(defined[i] and depths[i] == deepest)
+    return lossguide_select_leaves_to_split(last_pair, gains)
+
+
 def logloss_search_pass_newton(
     targets: List[Float32],
     cursor: List[Float32],

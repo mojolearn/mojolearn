@@ -279,7 +279,7 @@ from gbdt.host.gbdt_oracle_ctr import (
 from gbdt.host.gbdt_oracle_tree_ctr import GbdtTreeCtrHost
 from gbdt.models.combination_map import TCombinationCtrs
 from gbdt.models.ctr_value_table import TCtrValueTable
-from gbdt.options.catboost_options import grow_policy_name
+from gbdt.options.catboost_options import GROW_REGION, grow_policy_name, grows_leaf_by_leaf
 from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees  # lane w707
 from gbdt.host.gbdt_oracle_eval import (
     GbdtHostEval,
@@ -316,6 +316,7 @@ from gbdt.host.gbdt_oracle_losses import (
 from gbdt.host.gbdt_oracle_lossguide import (
     logloss_search_pass_newton,
     lossguide_select_leaves_to_split,
+    region_select_leaves_to_split,
 )
 from gbdt.methods.greedy_subsets_searcher.split_properties_helper import (
     HISTOGRAMS_CURRENT_PATH,
@@ -1899,7 +1900,10 @@ def _grow_non_symmetric_tree[
     read by the NS_VARIANT_DRAWN* instantiations only, the tree's draws in
     row order (the device's plane behind the searcher's own), or empty where
     the weight plane is what they count."""
-    var lossguide = params.policy == GBDT_HOST_GROW_LOSSGUIDE
+    # Region is Lossguide's tree with another next leaf (lane w1289d): the
+    # selection reads `region`, everything else `lossguide`
+    var region = params.policy == GROW_REGION
+    var lossguide = grows_leaf_by_leaf(params.policy)
     var cosine = (
         params.score_function == GBDT_HOST_SCORE_COSINE_NS
         or params.score_function == GBDT_HOST_SCORE_NEWTON_COSINE
@@ -2289,7 +2293,13 @@ def _grow_non_symmetric_tree[
             for i in range(len(leaves)):
                 defined.append(leaves[i].best_defined)
                 gains.append(leaves[i].best_gain)
-            to_split = lossguide_select_leaves_to_split(defined, gains)
+            if region:
+                var depths = List[Int]()
+                for i in range(len(leaves)):  # driver-loop: over one tree's leaves (their depths)
+                    depths.append(leaves[i].depth())
+                to_split = region_select_leaves_to_split(defined, gains, depths)
+            else:
+                to_split = lossguide_select_leaves_to_split(defined, gains)
         else:
             for i in range(len(leaves)):
                 if leaves[i].best_defined and leaves[i].best_gain < Float32(0.0):
@@ -3286,8 +3296,8 @@ def _ns_fit_loop[
     `count_drawn`: `_ns_fit_core`'s."""
     if params.base.max_depth < 0:
         raise Error("max_depth must not be negative")
-    if params.policy != GBDT_HOST_GROW_DEPTHWISE and params.policy != GBDT_HOST_GROW_LOSSGUIDE:
-        raise Error("gbdt_host_fit_non_symmetric is Depthwise or Lossguide")
+    if params.policy != GBDT_HOST_GROW_DEPTHWISE and not grows_leaf_by_leaf(params.policy):
+        raise Error("gbdt_host_fit_non_symmetric is Depthwise, Lossguide or Region")
     if params.max_leaves < 2:
         raise Error("max_leaves must be at least 2, got " + String(params.max_leaves))
     var perm_count = len(cindexes)

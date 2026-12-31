@@ -59,6 +59,8 @@ from gbdt.options.catboost_options import (
     SCORE_FUNCTION_NEWTON_COSINE,
     SCORE_FUNCTION_NEWTON_L2,
     grow_policy_name,
+    grows_leaf_by_leaf,
+    pinned_max_leaves,
 )
 
 
@@ -162,7 +164,7 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
         if self.min_split_gain >= 0 and self.policy == GROW_SYMMETRIC:
             raise Error("min_split_gain is only supported for Depthwise and Lossguide")
         # SymmetricTree, Depthwise and Lossguide each have a searcher in
-        # this directory; `EGrowPolicy::Region` has none and no lane.
+        # this directory; Region is Lossguide's with a selection of its own.
         #
         # THIS STRUCT DOES NOT DISPATCH. Each searcher raises on a policy
         # that is not its own -- `fit_depthwise_tree`'s first statement --
@@ -172,14 +174,9 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
         if (
             self.policy != GROW_SYMMETRIC
             and self.policy != GROW_DEPTHWISE
-            and self.policy != GROW_LOSSGUIDE
+            and not grows_leaf_by_leaf(self.policy)
         ):
-            raise Error(
-                String("grow_policy=")
-                + grow_policy_name(self.policy)
-                + " has no searcher in this implementation; SymmetricTree, Depthwise"
-                " and Lossguide are grown, Region is not."
-            )
+            raise Error("grow_policy code " + String(self.policy) + " names no searcher")
         if self.max_depth < 1:
             raise Error(
                 String("the depth of a tree must be at least 1, got ")
@@ -189,13 +186,13 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
         # pinned to `1 << MaxDepth`, and a user value that differs is
         # REFUSED rather than clamped.
         if self.policy != GROW_LOSSGUIDE:
-            var pinned = 1 << self.max_depth
+            var pinned = pinned_max_leaves(self.policy, self.max_depth)
             if self.max_leaves != pinned:
                 raise Error(
                     String("max_leaves option works only with lossguide")
                     + " tree growing; for "
                     + grow_policy_name(self.policy)
-                    + " CatBoost requires max_leaves == 1 << depth == "
+                    + " it is the tree's own count, "
                     + String(pinned)
                     + ", got "
                     + String(self.max_leaves)

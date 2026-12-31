@@ -88,6 +88,21 @@ from gbdt.ctrs.ctr_binarization import (
 comptime GROW_SYMMETRIC = 0
 comptime GROW_DEPTHWISE = 1
 comptime GROW_LOSSGUIDE = 2
+#: ONE PATH OF SPLITS (lane w1289d): Lossguide's grower, whose next leaf is one of the two the last split made
+#: (greedy_search_helper_lossguide.mojo `region_select_leaves_to_split`), so a tree of depth d has at most d + 1 leaves. The
+#: model is a non-symmetric tree like any other. CatBoost trains it on a GPU alone; here a CPU fit has the same answer.
+comptime GROW_REGION = 3
+
+
+@always_inline
+def grows_leaf_by_leaf(p: Int) -> Bool:
+    """Whether a round of the grower splits one leaf (Lossguide, Region)."""
+    return p == GROW_LOSSGUIDE or p == GROW_REGION
+
+
+def pinned_max_leaves(p: Int, depth: Int) -> Int:
+    """The leaf count of every policy but Lossguide, whose user gives it: the full tree's, or a path's."""
+    return depth + 1 if p == GROW_REGION else 1 << depth
 
 
 def grow_policy_name(p: Int) -> String:
@@ -95,12 +110,14 @@ def grow_policy_name(p: Int) -> String:
         return String("SymmetricTree")
     if p == GROW_DEPTHWISE:
         return String("Depthwise")
+    if p == GROW_REGION:
+        return String("Region")
     return String("Lossguide")
 
 
 def grow_policy_from_name(name: String) raises -> Int:
     """Their `EGrowPolicy` spellings (`enums.h`), `FromString` semantics:
-    the three this implementation grows, by name; `Region` and anything else raise
+    the four by name; anything else raises
     by name rather than defaulting. An empty string is SymmetricTree, the
     constructed default (`oblivious_tree_options.cpp:23`)."""
     if name == "" or name == "SymmetricTree":
@@ -110,12 +127,9 @@ def grow_policy_from_name(name: String) raises -> Int:
     if name == "Lossguide":
         return GROW_LOSSGUIDE
     if name == "Region":
-        raise Error(
-            "grow_policy='Region': GrowPolicy Region is unimplemented for CPU;"
-            " pass SymmetricTree, Depthwise or Lossguide"
-        )
+        return GROW_REGION
     raise Error(
-        "grow_policy must be SymmetricTree, Depthwise or Lossguide, got '"
+        "grow_policy must be SymmetricTree, Depthwise, Lossguide or Region, got '"
         + name + "'"
     )
 
@@ -418,8 +432,8 @@ struct CatBoostOptions(Copyable, Movable):
     through their `NeedEstimation` arm, applied by
     `models/add_non_symmetric_tree_doc_parallel.mojo` (their
     `TAddModelDocParallel<TNonSymmetricTree>`), and written as `ntree`
-    records by `models/model_text.mojo`. `Region` is refused by name: no
-    lane implements it. `pixi run check-grow-policy` gates the dispatch."""
+    records by `models/model_text.mojo`. Region is Lossguide's grower over
+    one path of splits (`GROW_REGION`). `pixi run check-grow-policy` gates the dispatch."""
 
     var max_leaves: Int
     """`max_leaves`. **Default `1 << depth`, which is 64 at the default depth
@@ -703,18 +717,13 @@ struct CatBoostOptions(Copyable, Movable):
         ignored fails silently.
         """
         # All three GPU policies are grown since 2026-08-23 (DEVIATION
-        # 259); `Region` and anything else has no searcher.
+        # 259), and Region since lane w1289d; anything else has no searcher.
         if (
             self.grow_policy != GROW_SYMMETRIC
             and self.grow_policy != GROW_DEPTHWISE
-            and self.grow_policy != GROW_LOSSGUIDE
+            and not grows_leaf_by_leaf(self.grow_policy)
         ):
-            raise Error(
-                "grow_policy="
-                + grow_policy_name(self.grow_policy)
-                + " has no searcher in this implementation; SymmetricTree, Depthwise"
-                " and Lossguide are grown, Region is not"
-            )
+            raise Error("grow_policy code " + String(self.grow_policy) + " names no searcher")
         # `CB_ENSURE(MaxDepth <= 16, "Maximum tree depth is 16")` applies to
         # the FULL-BINARY-TREE policies (`IsBuildingFullBinaryTree`:
         # SymmetricTree and Depthwise, `enum_helpers.cpp:870-875`,
@@ -732,13 +741,13 @@ struct CatBoostOptions(Copyable, Movable):
         # the option's constructed 31 would cap a depth-6 symmetric tree at
         # 32 leaves, which is depth 5.
         if self.grow_policy != GROW_LOSSGUIDE:
-            if self.max_leaves != (1 << self.depth):
+            if self.max_leaves != pinned_max_leaves(self.grow_policy, self.depth):
                 raise Error(
                     "max_leaves option works only with lossguide tree"
                     " growing; for "
                     + grow_policy_name(self.grow_policy)
-                    + " CatBoost requires max_leaves == 1 << depth, which is "
-                    + String(1 << self.depth)
+                    + " it is the tree's own count, which is "
+                    + String(pinned_max_leaves(self.grow_policy, self.depth))
                     + " at depth "
                     + String(self.depth)
                     + "; got "

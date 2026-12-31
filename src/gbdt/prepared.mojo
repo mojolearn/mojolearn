@@ -26,7 +26,7 @@ from gbdt.metrics.optimal_const_device import device_weighted_l2
 from gbdt.options.loss_description import make_loss_description
 from gbdt.options.catboost_options import (
     GROW_SYMMETRIC, GROW_LOSSGUIDE, SCORE_FUNCTION_COSINE,
-    grow_policy_from_name, set_leaves_estimation_default,
+    grow_policy_from_name, pinned_max_leaves, set_leaves_estimation_default,
 )
 from gbdt.targets.kernel.pointwise_targets import OBJECTIVE_RMSE
 from gbdt.gpu_util.kernel.bootstrap import (
@@ -112,7 +112,7 @@ struct PreparedNumericDataset(Movable):
             raise Error("min_data_in_leaf must be positive")
         if policy == GROW_SYMMETRIC and min_data_in_leaf != 1:
             raise Error("min_data_in_leaf requires Depthwise or Lossguide")
-        if policy != GROW_LOSSGUIDE and max_leaves >= 0 and max_leaves != (1 << max_depth):
+        if policy != GROW_LOSSGUIDE and max_leaves >= 0 and max_leaves != pinned_max_leaves(policy, max_depth):
             raise Error("max_leaves works only with Lossguide")
         if max_leaves == 0 or max_leaves > 65536 or max_leaves < -1:
             raise Error("max_leaves must be -1 or in 1..65536")
