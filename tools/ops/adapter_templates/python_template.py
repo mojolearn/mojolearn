@@ -3109,7 +3109,7 @@ def number_default(a):
         try:
             v = ast.literal_eval(text)
         except (ValueError, SyntaxError):
-            return "None"
+            return text if _DEFAULT_NAME.match(text) else "None"  # (a public constant: astro's mu=GM_EARTH)
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             return repr(v)
     return "None"
@@ -3155,6 +3155,10 @@ def function_signature(f):
             has_parts = any(a.get("part_of") == name for a in f["arrays"])
             # (parity-large-a W-b: a whole that may be given as its parts' record is None when it is one)
             expr = "_whole_of(%s)" % name if has_parts else name
+            default = number_default(arrays[name])
+            if not required and default != "None" and _DEFAULT_NAME.match(default):
+                # a named default left as it is: no array is sent, the core's absent value is that constant
+                expr = "None if %s is %s else %s" % (name, default, expr)
             # lane parity-wiring round 2: the layout forms of the manifest's array (G01 W3 / W6, G10 W5)
             if arrays[name].get("as_bytes"):
                 expr = "_as_bytes(%s, %r)" % (expr, arrays[name].get("as_bytes_text") or "")
