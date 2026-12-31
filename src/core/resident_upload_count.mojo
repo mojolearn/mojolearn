@@ -18,7 +18,7 @@ exception: they are counted in EVERY build (`handoff_crossing_note`,
 check "no host crossing between device steps" (checks/native_tests/
 w25_pipeline.mojo) reads them in the unit front too, where the Pipeline's
 steps run in the built library units, which never take the define (lane
-w80-handoff-count, 2026-12-14). The slot is the process-wide SharedSlot below,
+w80-handoff-count, 2026-12-14); RUC_DEVICE_ANSWERS likewise (`device_answers_note`, `device_answers_alive`). The slot is the process-wide SharedSlot below,
 one value for the front, every unit and a check program that opens them
 (core/split_unit.mojo ONE PROCESS-WIDE STATE), so a unit's note is the
 program's count. The crossings, and the blocks handed on in host memory, are in
@@ -64,6 +64,10 @@ comptime RUC_DECOMP_KIT = 6
 #: device steps" (checks/native_tests/w25_pipeline.mojo, every build and form) reads it around a call. Counted in
 #: every build (`handoff_crossing_note`, module note), in the record of the device whose holder made it (lane w1073).
 comptime RUC_HANDOFF = DEVICE_WORK_CROSSINGS
+#: The device answers alive (lane w1332; core/device_result.mojo): one more where a RESULT's device words are allocated, one
+#: less where they are freed, in every build. The verify reads it around a refused call of a session (core/verify_run.mojo
+#: `_lane_call`): a call refused after its run holds none of its answers.
+comptime RUC_DEVICE_ANSWERS = 7
 #: The hand-off slots a carrier made for a step's device output (`member_handoff_new`): the same check reads it to
 #: know the device route was taken (a chain whose every block stayed on the host also crosses nothing).
 comptime RUC_HANDOFF_SLOTS = 8
@@ -72,7 +76,7 @@ comptime RUC_HANDOFF_SLOTS = 8
 #: once a block, never on a CPU route. A Pipeline's `execution_` reads this and RUC_HANDOFF around its fit
 #: (ensemble/meta_pipeline_run.mojo `pipe_fit`).
 comptime RUC_HANDOFF_BLOCKS = DEVICE_WORK_HOST_BLOCKS
-#: (the lists below: the families, and RUC_HANDOFF_SLOTS)
+#: (the lists below: the families, RUC_DEVICE_ANSWERS and RUC_HANDOFF_SLOTS)
 comptime RUC_FAMILIES = 9
 
 
@@ -127,6 +131,22 @@ def handoff_slot_note() raises:
     """One hand-off slot made for a step's device output (RUC_HANDOFF_SLOTS)."""
     var slot = _RUC_SLOT.get_or_create_ptr()
     _ = Atomic[Int64].fetch_add(_ruc_word(slot[].copies, RUC_HANDOFF_SLOTS), Int64(1))
+
+
+def device_answers_note(step: Int):
+    """One device answer made (`step` 1) or freed (-1): one slot lookup and one atomic add beside the allocation. Never raises:
+    a free runs where nothing may (a slot that cannot be made counts nothing)."""
+    try:
+        var slot = _RUC_SLOT.get_or_create_ptr()
+        _ = Atomic[Int64].fetch_add(_ruc_word(slot[].copies, RUC_DEVICE_ANSWERS), Int64(step))
+    except:
+        pass
+
+
+def device_answers_alive() raises -> Int:
+    """The device answers that have an owner now, every unit of the process included."""
+    var slot = _RUC_SLOT.get_or_create_ptr()
+    return Int(Atomic.load[ordering=Ordering.ACQUIRE](_ruc_word(slot[].copies, RUC_DEVICE_ANSWERS)))
 
 
 def handoff_counts() -> Int:

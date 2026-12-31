@@ -139,8 +139,8 @@ class Linalg:
         return np.clip(np.rint(x / 2.0 ** e[:, None]), -limit, limit).astype(np.int64), e.astype(np.int32)
 
     @staticmethod
-    def _numbers(q, e, least=-10 ** 4):
-        y = np.where(e[:, None] < least, 0.0, q * 2.0 ** e[:, None].astype(float))
+    def _numbers(q, e):
+        y = q * 2.0 ** e[:, None].astype(float)
         return np.where(np.abs(y) < 2.0 ** -126, 0.0, y).astype(np.float32)
 
     def quantize_int8(self, x, device=None):
@@ -163,7 +163,7 @@ class Linalg:
         return (q >> 7).astype(np.int8), (q & 127).astype(np.int8), e
 
     def dequantize_int15(self, hi, lo, exponents, device=None):
-        return self._numbers(hi.astype(np.int64) * 128 + lo, exponents, -126)
+        return self._numbers(hi.astype(np.int64) * 128 + lo, exponents)
 
     # the products
     def matmul_fp64(self, a, b, transpose_b, device):
@@ -294,6 +294,12 @@ def test_the_bound_is_reached_and_no_wider(library, name, tie, back):
 def test_past_the_largest_number_the_bound_is_the_distance_to_it(name, x, bound):
     # 1.984375 is 508 at the scale 2^-8, 60 past 448: 60 / 256; 7.75 is 1.75 past 6 and 0.75 past 7
     assert R.error_bound(R.BY_NAME[name], np.array([[x]], dtype=np.float32))[0, 0] == pytest.approx(bound, rel=1e-15)
+
+
+def test_a_tiny_row_of_integers_has_the_bound_of_every_row():
+    """A row at 2^-120 is held as one at 1 is: half a unit, 2^(-120 - 14) in int15, and not the whole number."""
+    x = np.array([[2.0 ** -120, 1.5 * 2.0 ** -120]], dtype=np.float32)
+    assert R.error_bound(R.BY_NAME["INT15"], x)[0, 0] == 2.0 ** -134 + 2.0 ** -126
 
 
 def test_the_bytes_by_hand():

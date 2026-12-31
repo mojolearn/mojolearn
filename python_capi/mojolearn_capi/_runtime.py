@@ -604,6 +604,16 @@ class WavFileWarning(UserWarning):
     """A part of a WAV file is not understood, or the file ends early: `io.wavfile.read` (SciPy's warning of the same name)."""
 
 
+class LinAlgWarning(RuntimeWarning):
+    """A matrix is ill-conditioned or exactly singular, and the answer may not be accurate: `linalg.solve`, `linalg.inv`,
+    `linalg.lu_factor` (SciPy's warning of the same name, raised as SciPy's own class when scipy.linalg is imported)."""
+
+
+class ClusterWarning(UserWarning):
+    """The observations given to `cluster.hierarchy.linkage` look like a distance matrix that was not condensed (SciPy's
+    warning of the same name, raised as SciPy's own class when scipy.cluster.hierarchy is imported)."""
+
+
 class DegenerateDataWarning(RuntimeWarning):
     """The data are degenerate and a result may not be reliable: `stats.bootstrap`'s interval that cannot be calculated, and
     the base of the two below (SciPy's warning of the same name, raised as SciPy's own class when scipy.stats is
@@ -9331,7 +9341,8 @@ def _from_state(cls, blob, fitted, own=None, extra=None, output=None):
 #: w656a: scipy.stats too (ConstantInputWarning, pearsonr's), so a filter on SciPy's class catches ours; only a module
 #: already imported is read (sys.modules), never imported here.
 _WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy", "scipy.stats", "scipy.optimize", "scipy.sparse.linalg",
-                    "scipy.integrate", "scipy.signal", "scipy.io.matlab", "scipy.io.wavfile")
+                    "scipy.integrate", "scipy.signal", "scipy.io.matlab", "scipy.io.wavfile", "scipy.linalg",
+                    "scipy.cluster.hierarchy")
 
 
 def _warning_class(category):

@@ -1,12 +1,10 @@
-diff --git a/gemm/int8_seams.mojo b/gemm/int8_seams.mojo
---- a/gemm/int8_seams.mojo
-+++ b/gemm/int8_seams.mojo
-@@ -103,7 +103,7 @@
-     var f = i32_to_f32_pinned(acc)
+diff --git a/checks/integer_codes.mojo b/checks/integer_codes.mojo
+--- a/checks/integer_codes.mojo
++++ b/checks/integer_codes.mojo
+@@ -39,5 +39,5 @@
      if e_sum >= -126 and e_sum <= 127:
          return ftz(identical_mul(f, pow2_f32(e_sum)))
--    if e_sum >= _NAN_SUM:
-+    if e_sum >= 8 * _NAN_SUM:  # SABOTAGE w1331-nan-exponent-read: the exponent of a NaN row is read as a power of two, both columns
+-    if e_sum >= INTEGER_SUM_NAN:
++    if e_sum >= 8 * INTEGER_SUM_NAN:  # SABOTAGE w1331-nan-exponent-read: the exponent of a NaN row is read as a power of two, both columns
          return bitcast[DType.float32](UInt32(0x7FC00000))
      if f == Float32(0.0):
-         return f

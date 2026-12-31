@@ -17,7 +17,7 @@ from core.cell_call import CellCall
 from core.d64_words import D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dw
 from core.device_write import DEVICE_ARRAY_BIT
 from core.dist_law_cells import DLC_EXP, DLC_UNIFORM
-from core.dist_law_run import GIVEN_LOWER, LawRun, Pair, Spread, _quantile_of, law_density, law_ends, law_quantile, law_tails
+from core.dist_law_run import GIVEN_LOWER, LawRun, Pair, Spread, law_density, law_ends, law_quantile, law_tails, quantile_of_tails
 from core.dist_law_words import DL_MAGIC
 from core.fn_entry_kit import FN_F64
 from core.law_codes import ST_NORM
@@ -51,7 +51,7 @@ def asked_of[DEVICE: Bool](joint: Joint, d: Int, x: Int, y: Int, n: Int, ask: In
         answer = law_quantile(run, law, over, at, GIVEN_LOWER)
     elif ask == ASK_FROM_TAILS:
         var high = run.array(beside, n, word)
-        answer = _quantile_of(run, law, over, Pair(at, high), law_ends(run, law))
+        answer = quantile_of_tails(run, law, over, Pair(at, high), law_ends(run, law))
     elif ask == ASK_TAIL:
         answer = law_tails(run, law, over, at, False).low
     elif ask == ASK_TAILS:

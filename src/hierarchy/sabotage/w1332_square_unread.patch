@@ -1,0 +1,12 @@
+diff --git a/hierarchy/uncondensed.mojo b/hierarchy/uncondensed.mojo
+--- a/hierarchy/uncondensed.mojo
++++ b/hierarchy/uncondensed.mojo
+@@ -31,7 +31,7 @@
+ @always_inline
+ def row_differs(i: Int, n: Int, y: _F32P) -> Bool:
+     """Whether row i of the n x n matrix is no row of a distance matrix."""
+-    if not (abs(y.unsafe_load(i * n + i)) <= _NEAR):
++    if not (abs(y.unsafe_load(i * n)) <= _NEAR):  # SABOTAGE (w1332-square-unread)
+         return True
+     for j in range(n):  # small-loop(the row's entries)
+         var a = y.unsafe_load(i * n + j)

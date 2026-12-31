@@ -91,7 +91,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `rbd_fast`, `delta`, `dgsm`, `ff`, `pawn` and `hdmr` with bootstrap intervals whose draws are the same on every device.
 - **`sensitivity.evaluate`** runs a saved `mojolearn.ops` program at every row of a sample in one launch, with its slopes, which
   `analyze.dgsm` takes in the place of finite differences. Samples carry gradients to the bounds, and the indices of `sobol`, `morris`,
-  `fast`, `rbd_fast`, `dgsm`, `ff`, `delta` and `hdmr` to the model's values.
+  `fast`, `rbd_fast`, `dgsm`, `ff`, `delta` and `hdmr` to the model's values, those of `hdmr` to the points of the sample too.
+- **`analyze.hdmr_emulate`** evaluates the expansion that `analyze.hdmr` fitted at new points, with its slopes: a model's cheap
+  stand-in. `hdmr` answers it as `Em`.
 ### Dynamic mode decomposition
 
 - **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and
@@ -184,7 +186,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `sparse.csgraph.NegativeCycleError`, `optimize.NoConvergence` and `OptimizeWarning`, `spatial.QhullError`,
   `integrate.IntegrationWarning` and `ODEintWarning`, `signal.BadCoefficients`, `io.MatWriteWarning` and `io.wavfile.WavFileWarning`.
   Each is still the class it was before (`ValueError`, `RuntimeError`, `UserWarning`). `io.wavfile.read` now warns of a file that ends
-  early and of a part it does not understand.
+  early and of a part it does not understand. `linalg.solve` and `linalg.inv` give a `linalg.LinAlgWarning` for an ill-conditioned
+  matrix, and `cluster.hierarchy.linkage` a `cluster.hierarchy.ClusterWarning` for a distance matrix that was not condensed.
 - **`fftpack`'s operators have gradients in their own numbers** (`h`, `a`, `b` and `period`), and `stats.permutation_test` and
   `stats.monte_carlo_test` of a saved program have them along an axis.
 
@@ -2713,6 +2716,8 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **A row that holds a NaN stays NaN in int8 and int15.** `linalg.quantize_int8` and `quantize_int15` give such a row the
   exponent 2147483647, and `dequantize_int8`, `dequantize_int15` and the products read it as NaN, as the 4-bit integers' do.
   Before, the NaN became the code 0.
+- **int15 holds very small rows.** `linalg.quantize_int15`, `dequantize_int15` and `matmul_int15` are exact for a row whose
+  largest magnitude is below 2^-113 too, which came back as 0, and a product cell of 0 between two very large rows is 0, not NaN.
 - **`linalg.matmul_bf16` takes the bfloat16 bits on either side**, with float32 numbers on the other, and a recorded `Session`
   gives the gradient in whichever operand is float32.
 - **`linalg.to_fp16`, `from_fp16`, `to_fp4` and `from_fp4`.** An array in half precision or in 4-bit floating-point elements with

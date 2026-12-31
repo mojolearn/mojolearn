@@ -584,10 +584,12 @@ struct RuleCall(Movable):
         var k = self.at(name)
         return k >= 0 and self.values[k].kind == SCHEMA_VALUE_TEXT
 
-    def has_empty_list(self) -> Bool:
-        """An argument is a list of nothing (axes=[]): what it means is each function's own, and no rule reads it."""
+    def has_empty_list(self, read_empty: StaticString = "") -> Bool:
+        """An argument is a list of nothing (axes=[]): what it means is each function's own, and no rule reads it, but for the one
+        named `read_empty`, which the family's rule does (autograd/rule_family.mojo `RuleFamily.reads_empty`)."""
         for k in range(len(self.values)):  # small-loop(the node's named values)
-            if self.values[k].kind == SCHEMA_VALUE_NUMBERS and len(self.values[k].numbers) == 0:
+            if (self.values[k].kind == SCHEMA_VALUE_NUMBERS and len(self.values[k].numbers) == 0
+                    and self.keys[k] != read_empty):
                 return True
         return False
 

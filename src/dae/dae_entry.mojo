@@ -24,7 +24,7 @@ THE REQUEST (DAE_FN_ADDRESSES, _INTS, _FLOATS):
 A start is made consistent before anything is integrated, on this library's device. Python-free; no state; each function of this
 file once per call."""
 from checks.numerics import _nd_inf
-from core.device_lent import LentAnswers, lent_home
+from core.device_lent import LentAnswers
 from core.device_write import on_device
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles,
@@ -281,7 +281,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
     if nargs > 0 and args_there == 0:
         c.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=nargs))
     elif nargs > 0 and asked.on and turns:
-        c.extend(lent_home(args_there, nargs))  # (lane w1265: the asks' points hold args; once a call)
+        asked.lay_args(c, args_there, nargs)  # (the asks' points hold args: copied there where the block lies)
     p[IV_TIMES] = len(c)
     c.extend(times.copy())
     p[IV_SIGNS] = len(c)

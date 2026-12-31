@@ -94,7 +94,7 @@ def _rounded(mut p: RuleProgram, x: Int, word: Int) raises -> Int:
     (1, 0). The line is the product's own group (a row's exponent, a block's scale), and m gives it the tensor's scale.
     bfloat16 has no scale and keeps 8 significant bits: the line (x_i, 64 |x_i|) in 15-bit integers, whose exponent is then
     seven places below x_i's leading bit: x_i is a whole number from 128 to 255 of that unit, rounded to nearest, ties to
-    even, which is the bfloat16 rounding (a magnitude under 2^-106 is 0 here)."""
+    even, which is the bfloat16 rounding (a magnitude under 2^-126 is 0 here)."""
     var rows = p.dim(x, 0)
     var cols = p.dim(x, 1)
     var kind = operand_format_forward(word)
@@ -269,6 +269,10 @@ struct PerceptronRules(MemberFamily):
     @staticmethod
     def lines() -> StaticString:
         return PERCEPTRON_LINES
+
+    @staticmethod
+    def reads_empty() -> StaticString:
+        return "hidden_layer_sizes"  # (a network without a hidden layer: `layers_rule` is then the chain rule of one line)
 
     @staticmethod
     def composed() -> StaticString:

@@ -18,14 +18,11 @@ diff --git a/kernel_methods/kernel_cells.mojo b/kernel_methods/kernel_cells.mojo
 
 
  @always_inline
-@@ -159,8 +160,8 @@
+@@ -159,6 +160,6 @@
      held elsewhere, as their inline copies multiplied it. PINNED=False is the SVM's verified plain product (the
      product feeds only the flush, so it is the same word; the SMO kernel row keeps its instruction sequence)."""
-     comptime if PINNED:
--        return ftz(identical_exp(ftz(identical_mul(neg_gamma, d))))
--    return ftz(identical_exp(ftz(neg_gamma * d)))
-+        return ftz(exp(ftz(identical_mul(neg_gamma, d))))  # SABOTAGE w1084-km-std-transcendentals: the vendor's exp
-+    return ftz(exp(ftz(neg_gamma * d)))  # SABOTAGE w1084-km-std-transcendentals: the vendor's exp
+-    return exp_form[DType.float32, 1, PINNED](neg_gamma, d)
++    return ftz(exp(ftz(identical_mul(neg_gamma, d))))  # SABOTAGE w1084-km-std-transcendentals: the vendor's exp
 
 
  # ---------------------------------------------------------------------------------------------- the host lane twins

@@ -17,14 +17,13 @@ CARE: once a call: the sessions, the workspaces. State: none (the sessions are c
 OPERATIONS: the family's own form (sde/run_device.mojo, sde/run_host.mojo): addresses of the call's arrays and lists, each
 named again after its last use."""
 from std.math import ceildiv
-from core.device_lent import answer_words, lent_home, lent_words
+from core.device_lent import answer_words, device_view, lent_words
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.launch_words import launch_tid
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_i32_into, transfer_upload_list
-from core.fn_f5_shared import f5_singles
 from optimize.asked_programs import LentWords
 from optimize.asked_step_cells import SR_LEN, STEP_ASK_SPREAD
 from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes
@@ -109,27 +108,48 @@ def _pulling(iw: List[Int32], count: Int) -> Bool:
     return False
 
 
+@always_inline
+def additive_word(start: UF32P, d: Int, t0: Float32, e: Int) -> Float32:
+    """Number e of the three points `sde_additive` asks g at, each t0 and a state: the start, and two others away from it."""
+    var k = e // (1 + d)
+    var i = e % (1 + d) - 1
+    if i < 0:
+        return t0
+    var v = start[unsafe_offset=i]
+    if k == 1:
+        return v + (Float32(1.0) + Float32(0.125) * Float32(i))
+    if k == 2:
+        return Float32(0.5) * v - (Float32(2.0) + Float32(0.375) * Float32(i))
+    return v
+
+
+def additive_point_kernel(start: UF32P, dst: UF32P, d: Int32, t0: Float32, count: Int32):
+    var e = launch_tid()
+    if e < Int(count):
+        dst[unsafe_offset=e] = additive_word(start, Int(d), t0, e)
+
+
 def sde_additive(asked: AskedSteps, y0: Int, there: Bool, d: Int, t0: Float32) raises -> Bool:
     """noise_type='additive' of a g that calls the library (audit w1253a): whether g answers the same words at t0 and three states,
     the first path's start and two others away from it. An ordinary g's instructions say whether they read y; a function's
     do not, so g is asked. No derivative of g is taken: a function without a rule can be additive noise. Once a call."""
     var m = asked.outputs[STEP_ASK_SPREAD]
-    var start = List[Float32](capacity=d)
-    if there:
-        start = lent_home(y0, d)
-    else:
-        start.extend(Span(unsafe_ptr=f5_singles(y0), length=d))
-    var points = List[Float32](capacity=3 * (1 + d))
-    for k in range(3):  # small-loop(the states asked)
-        points.append(t0)
-        for i in range(d):  # admission: one state's components
-            var v = start[i]
-            if k == 1:
-                v = v + (Float32(1.0) + Float32(0.125) * Float32(i))
-            elif k == 2:
-                v = Float32(0.5) * v - (Float32(2.0) + Float32(0.375) * Float32(i))
-            points.append(v)
-    var words = LentWords(points^, m)
+    var count = 3 * (1 + d)
+    var points = List[Float32]()
+    if not there:
+        var start = UF32P(unsafe_from_address=y0)
+        for e in range(count):  # admission: the three points' numbers
+            points.append(additive_word(start, d, t0, e))
+    var words = LentWords(points^, m + (count if there else 0))
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if there:  # (lane w1332: the points made where the start lies)
+            var ctx = sequence_ctx()
+            var theirs = device_view[DType.float32](ctx, y0, d)
+            var block = device_view[DType.float32](ctx, words.base(), words.count)
+            ctx.enqueue_function[additive_point_kernel](theirs.unsafe_ptr(), block.unsafe_ptr(), Int32(d), t0, Int32(count),
+                                                        grid_dim=(ceildiv(count, _TPB), 1, 1), block_dim=(_TPB, 1, 1))
+            _ = theirs^  # (views of words that outlive the call: the caller's and `words`')
+            _ = block^
     var replay = StepReplay(asked)
     var same = True
     try:
@@ -260,6 +280,7 @@ def _device(mut call: SdeCall, asked: AskedSteps, replay: StepReplay, pulls: Boo
         while first < paths:  # driver-loop: over the ranges of a call (one unless it is huge)
             var count = min(most, paths - first)
             var tapes = StepTapes(call.c, count, call.p[SP_ASK_POINT], call.p[SP_ASK_ROOM])
+            tapes.lay(asked)
             call.p[SP_ASK_ROWS] = tapes.rows
             var ints = sde_ints(call.p)
             var spec = transfer_upload_list[DType.int32](ctx, ints, len(ints), len(ints))

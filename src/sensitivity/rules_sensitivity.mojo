@@ -18,10 +18,12 @@ gradient of the answer:
                        (y_S - S y) / V, two Fourier transforms (fft.rfft, fft.irfft)
   analyze.rbd_fast     S1 in Y: analyze.rbd_fast_backward
   analyze.delta        delta and S1 in Y: analyze.delta_backward (sensitivity/cells_pull.mojo)
-  analyze.hdmr         Sa, Sb, S, ST and the sums in Y: analyze.hdmr_backward (sensitivity/cells_hdmr.mojo THE GRADIENT)
+  analyze.hdmr         Sa, Sb, S, ST and the sums in Y and X: analyze.hdmr_backward (sensitivity/cells_hdmr.mojo THE GRADIENT, and
+                       cells_hdmr_points.mojo THE GRADIENT IN X)
+  analyze.hdmr_emulate Y in X: the slopes hdmr_emulate(gradient=True) answers, times g
 An index does not depend on the bounds but through X, so its gradient in the problem is 0, dgsm's own excepted, which is refused; and the
 order of the points, their classes and the direction of a step do not move with X, so those of morris, ff, rbd_fast and delta are 0 there.
-Refused in words: the widths of the intervals (`*_conf`), analyze.hdmr in X and analyze.pawn.
+Refused in words: the widths of the intervals (`*_conf`), hdmr's select and Em, and analyze.pawn.
 
 CARE: once per node, output and set of shapes; the loops are over the variables. State: none. Unsafe memory operations: none."""
 from core.native_json_value import JSON_OBJECT, JsonDoc, json_kind, json_member, json_write
@@ -44,7 +46,8 @@ comptime _RBD_FAST = 7
 comptime _PROBLEM = 8
 comptime _DELTA = 9
 comptime _HDMR = 10
-comptime _RULES = 11
+comptime _HDMR_EMULATE = 11
+comptime _RULES = 12
 #: the variables whose pairs a rule writes out, a few operations each
 comptime _PAIRS_MOST = 64
 
@@ -80,6 +83,8 @@ def _rule_of(name: String) -> Int:
         return _DELTA
     if name == "sensitivity.analyze.hdmr":
         return _HDMR
+    if name == "sensitivity.analyze.hdmr_emulate":
+        return _HDMR_EMULATE
     return -1
 
 
@@ -108,7 +113,9 @@ def _words(name: String) -> String:
     if name == "sensitivity.analyze.delta":
         return String(". Its rule serves delta and S1 in Y; the widths of the intervals have none")
     if name == "sensitivity.analyze.hdmr":
-        return String(". Its rule serves Sa, Sb, S, ST and the sums in Y; the splines follow X, which has none, nor have the widths of the intervals")
+        return String(". Its rule serves Sa, Sb, S, ST and the sums in Y and X; the widths of the intervals, select and Em have none")
+    if name == "sensitivity.analyze.hdmr_emulate":
+        return String(". Its rule serves Y in the points X; the numbers of Em have none")
     if name == "sensitivity.analyze.delta_backward":
         return String(". It is itself the gradient of sensitivity.analyze.delta")
     if name == "sensitivity.analyze.hdmr_backward":
@@ -541,13 +548,21 @@ def _handed(call: RuleCall, mut r: RuleBuild, arguments: String, options: List[S
     return True
 
 
-def _by_function(call: RuleCall, mut r: RuleBuild, name: String, mut kept: List[Int], members: String, given: String, g: Int) raises:
+def _by_function(call: RuleCall, mut r: RuleBuild, name: String, mut kept: List[Int], members: String, given: String, g: Int,
+                 points: Bool = False) raises:
     """Y's gradient is function `name` of what `_handed` kept and of g, its argument `given`; the order in which the points stand, all that
-    the problem says of them, moves with neither."""
+    the problem says of them, moves with neither. `points`: the function answers X's too, where it is asked for."""
     var y = call.array("Y")
+    var x = call.array("X")
     var of = members + rule_mark(given, len(kept))
     kept.append(g)
-    r.give(y, r.backward.call(name, kept, of, call.in_shapes[y].dims()))
+    var both = points and r.wants(x)
+    if both:
+        of += ", \"points\": true"
+    var made = r.backward.call(name, kept, of, call.in_shapes[y].dims())
+    if both:
+        r.give(x, r.backward.output(made, 1, call.in_shapes[x].dims()))
+    r.give(y, made)
     r.give_zero(call.array("problem"))
     r.refuse_answer(False, String("an index is not finite, and has no derivative: Y does not vary"))
 
@@ -591,7 +606,7 @@ def _hdmr(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
     if not sums and which != 0 and which != 2 and which != 4 and which != 6:
         return False
     var x = call.array("X")
-    if r.wants(x) or call.in_shapes[x].ndim != 2:  # (the splines move with X, and the rule does not follow them)
+    if x < 0 or call.in_shapes[x].ndim != 2:
         return False
     var kept = List[Int]()
     var members = String("")
@@ -616,7 +631,28 @@ def _hdmr(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
         row = p.reshape(g, [1, call.out_shape.d[0]])
         row = p.pad(row, 1, 0, terms - call.out_shape.d[0])
     var rows = p.pad(row, 0, place, 3 - place)
-    _by_function(call, r, String("sensitivity.analyze.hdmr_backward"), kept, members, String("grad"), rows)
+    _by_function(call, r, String("sensitivity.analyze.hdmr_backward"), kept, members, String("grad"), rows, True)
+    return True
+
+
+def _hdmr_emulate(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """Of Y in the points X: the slopes the function itself answers, times g."""
+    var x = call.array("X")
+    var em = call.array("Em")
+    if x < 0 or em < 0 or call.output != 0 or r.wants(em):
+        return False
+    var dims = call.in_shapes[x].dims()
+    var kept = r.keep_input(x)
+    var numbers = r.keep_input(em)
+    var g = r.gradient()
+    ref p = r.backward
+    var said = rule_mark(String("Em"), 0) + ", " + rule_mark(String("X"), 1) + ", \"maxorder\": " + String(call.whole("maxorder", 2)) + ", \"m\": "
+    said += String(call.whole("m", 2)) + ", \"gradient\": true"
+    var made = p.call(String("sensitivity.analyze.hdmr_emulate"), [numbers, kept], said, [dims[0]])
+    var slopes = p.output(made, 1, dims)
+    var each = p.mul(slopes, p.reshape(g, [dims[0], 1]))
+    r.give(x, each)
+    r.refuse_answer(False, String("a value of the expansion is not finite, and has no derivative"))
     return True
 
 
@@ -657,6 +693,8 @@ struct SensitivityRules(RuleFamily):
             return _delta(call, r, arguments)
         if which == _HDMR:
             return _hdmr(call, r, arguments)
+        if which == _HDMR_EMULATE:
+            return _hdmr_emulate(call, r)
         return _rbd_fast(call, r, arguments)
 
 

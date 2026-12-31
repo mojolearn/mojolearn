@@ -550,7 +550,7 @@ def _searched_quantile(mut r: LawRun, law: Law, at: Spread, wanted: Pair, ends: 
     return x
 
 
-def _quantile_of(mut r: LawRun, law: Law, at: Spread, given: Pair, ends: Pair) -> Int:
+def quantile_of_tails(mut r: LawRun, law: Law, at: Spread, given: Pair, ends: Pair) -> Int:
     """The numbers of the probabilities `given` (lower and upper tails): closed, or searched."""
     if not law.searched():
         return _closed_quantile(r, law, at, given)
@@ -588,7 +588,7 @@ def law_quantile(mut r: LawRun, law: Law, at: Spread, p: Int, kind: Int, by_sear
     elif not law.searched() and (by_search or not law_quantile_closed(law, kind)):
         x = _searched_quantile(r, law, at, given, ends, False)  # (a discrete base's isf: the first number past the tail)
     else:
-        x = _quantile_of(r, law, at, given, ends)
+        x = quantile_of_tails(r, law, at, given, ends)
     r.cell(DLC_AT_ENDS, n, r.plan(at, law.shape), ends.low, ends.high, p, x, kind)
     return x
 
@@ -603,7 +603,7 @@ def _part_draws(mut r: LawRun, law: Law, k: Int, at: Spread, given: Pair) -> Int
             kept = j + 1
     var inner = law.alone(k, kept)
     var ends = Pair(r.constant(D64_NEG_INF, law.count), r.constant(D64_INF, law.count))
-    var x = _quantile_of(r, inner, at, given, ends)
+    var x = quantile_of_tails(r, inner, at, given, ends)
     var whole = law.alone(k, len(law.parts[k].ops))
     forth(r, whole, kept, at, x)
     return x
@@ -708,7 +708,7 @@ struct LawMeans(Movable):
         r.cell(DLC_SORT, count, self.corners, held, count)
         self.whole = r.constant(_rule_weight(), 1)
 
-    def _nodes_of(mut self, mut r: LawRun, k: Int) -> Nodes:
+    def component_nodes(mut self, mut r: LawRun, k: Int) -> Nodes:
         """Component k's nodes: between two corners and on each side of 1/2 the rule of core/contin_laws_moments.mojo."""
         if self.nodes[k].count > 0:
             return self.nodes[k]
@@ -728,7 +728,7 @@ struct LawMeans(Movable):
         var weights = r.hold(n)
         r.cell(DLC_NODE, n, t.low, t.high, count, tails.low, tails.high, weights)
         var ends = Pair(alone.row(alone.parts[0].corner_word()), alone.row(alone.parts[0].corner_word()) + count)
-        var numbers = _quantile_of(r, alone, spread, tails, ends)
+        var numbers = quantile_of_tails(r, alone, spread, tails, ends)
         self.nodes[k] = Nodes(runs, tails, weights, numbers)
         return self.nodes[k]
 
@@ -742,7 +742,7 @@ struct LawMeans(Movable):
 
     def _power(mut self, mut r: LawRun, k: Int, centre: Int, n: Int) -> Int:
         """E (y - centre)^n of component k over its nodes."""
-        var nodes = self._nodes_of(r, k)
+        var nodes = self.component_nodes(r, k)
         var at = Spread(nodes.count, self.law.shape.copy())
         var values = r.hold(at.count())
         r.cell(DLC_POWERS, at.count(), r.plan(at, self.law.shape), centre, nodes.numbers, values, n)
@@ -869,7 +869,7 @@ struct LawMeans(Movable):
             return dst
         var parts = List[Int]()
         for k in range(len(self.law.parts)):  # driver-loop: over the components
-            var nodes = self._nodes_of(r, k)
+            var nodes = self.component_nodes(r, k)
             var at = Spread(nodes.count, self.law.shape.copy())
             var d = law_density(r, self.law, at, nodes.numbers)
             var values = r.hold(at.count())
@@ -959,7 +959,7 @@ def _grid_round(mut r: LawRun, law: Law, ends: Pair, from_p: Int, to_p: Int, mod
     var n = at.count()
     var given = Pair(r.hold(n), r.hold(n))
     r.cell(DLC_GRID, n, from_p, to_p, points, law.count, given.low, given.high)
-    var x = _quantile_of(r, law, at, given, ends)
+    var x = quantile_of_tails(r, law, at, given, ends)
     r.cell(DLC_AT_ENDS, n, r.plan(at, law.shape), ends.low, ends.high, given.low, x, GIVEN_LOWER)
     var d = law_density(r, law, at, x)
     r.cell(DLC_PEAK, law.count, from_p, to_p, points, law.count, given.low, d, x, mode)

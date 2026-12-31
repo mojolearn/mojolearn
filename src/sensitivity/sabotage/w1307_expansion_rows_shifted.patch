@@ -1,8 +1,8 @@
 diff --git a/sensitivity/rules_sensitivity.mojo b/sensitivity/rules_sensitivity.mojo
 --- a/sensitivity/rules_sensitivity.mojo
 +++ b/sensitivity/rules_sensitivity.mojo
-@@ -612,3 +612,3 @@
+@@ -626,3 +626,3 @@
          row = p.pad(row, 1, 0, terms - call.out_shape.d[0])
 -    var rows = p.pad(row, 0, place, 3 - place)
 +    var rows = p.pad(row, 0, 3 - place, place)  # SABOTAGE w1307-expansion-rows-shifted
-     _by_function(call, r, String("sensitivity.analyze.hdmr_backward"), kept, members, String("grad"), rows)
+     _by_function(call, r, String("sensitivity.analyze.hdmr_backward"), kept, members, String("grad"), rows, True)
