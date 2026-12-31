@@ -8,7 +8,7 @@ workspace, and a step is one call of at most one step (IV_STEPS 1). No second bo
 
 THE STATE a solver object holds: `words` (2, W) and `counts` (2, K, int64 to a caller, as every integer an object holds),
 the float32 workspace and the int32 words of
-`ivp_problem`, row 0 before the last step and row 1 now. The dense output of a step is the same step taken once more from
+`stepper_problem`, row 0 before the last step and row 1 now. The dense output of a step is the same step taken once more from
 row 0 with the times asked for as t_eval: one step's work a call, and the numbers solve_ivp gives at those times. What no
 step has written is 0, and a step that ends the integration leaves row 1 as it was: every word is the same on every column.
 
@@ -43,7 +43,8 @@ from core.native_descriptor_call import native_descriptor_call
 from core.result_array import ResultArray, result_notices_append
 from optimize.fn_shared import opt_put, opt_ran_on_cpu, opt_shape
 from optimize.ivp_body import _FS_LEN, _FS_T, _FS_T_OLD
-from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, IvpPlan, _band, ivp_lent_bits, ivp_plan
+from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, _band, ivp_lent_bits, ivp_plan
+from optimize.stepper_answer import IvpPlan
 from optimize.lsoda_body import _LS_METH, _LS_NQ, _LS_NQU, ivs_layout
 from optimize.lsoda_table import ADAMS_ORDERS, BDF_ORDERS, LsodaOptions
 from optimize.vode_body import VO_NEWQ, VO_NQ
