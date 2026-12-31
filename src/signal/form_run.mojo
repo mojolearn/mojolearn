@@ -53,6 +53,8 @@ def form_refused(status: Int) raises:
 struct FormRun[DEVICE: Bool](Movable):
     """The words of one call (module note)."""
     var run: DesignRun[Self.DEVICE]
+    #: the answers of a run on the device stay there; a call of host arrays whose steps are worth the device sets this to
+    #: `LentAnswers(False)`, and they come home
     var stay: LentAnswers
     #: words past the caller's own, for an array of reals on its way to pairs and pairs on their way to reals
     var side: Int
@@ -112,13 +114,13 @@ struct FormRun[DEVICE: Bool](Movable):
         if what == FORM_REALS:
             src = self.side
             self.run.run[FC_REAL](count, count, StepArgs(at, src))
-        comptime if Self.DEVICE:
+        if self.stay.there:
             self.run.land(src, words, dst, FN_F64)
-        else:
-            var made = self.run.take(src, words)
-            var to = fn_lent[DType.uint64](dst, words)
-            for k in range(words):  # small-loop(a filter's numbers)
-                to[k] = made[k]
+            return
+        var made = self.run.take(src, words)
+        var to = fn_lent[DType.uint64](dst, words)
+        for k in range(words):  # small-loop(a filter's numbers)
+            to[k] = made[k]
 
     def give(mut self, mut r: FnResult):
         """The answers handed over: once, at the end."""

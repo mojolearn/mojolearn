@@ -43,6 +43,10 @@ comptime SC_JOINED = 245
 comptime SC_TALLY = 246
 comptime SC_UNEVEN = 247
 comptime SC_BY = 248
+comptime SC_ABOVE = 249
+comptime SC_ORDERED = 250
+comptime SC_POLES = 251
+comptime SC_VECTORS = 252
 
 #: the flags one element of SC_TALLY counts
 comptime TALLY_RUN = 256
@@ -269,6 +273,63 @@ def _divisor(w: DW, a: StepArgs):
 
 
 @always_inline
+def _pair_put(w: DW, at: Int, i: Int, re: D64, im: D64):
+    w[unsafe_offset=at + 2 * i] = re
+    w[unsafe_offset=at + 2 * i + 1] = im
+
+
+@always_inline
+def _ordered(w: DW, a: StepArgs):
+    """SC_ORDERED, place_poles' order of the i1 poles at i0, at i2: the real ones rising, then the pairs, rising by the one below the
+    axis, which stands first. At i3 three whole numbers: the poles placed (fewer where a complex one has no conjugate), the real
+    ones, and how often the most frequent one occurs."""
+    var n = a.i1
+    var reals = 0
+    var placed = 0
+    var most = 0
+    for side in range(2):  # the real poles, then the pairs
+        for k in range(n):  # the poles
+            var re = w[unsafe_offset=a.i0 + 2 * k]
+            var im = w[unsafe_offset=a.i0 + 2 * k + 1]
+            if side == 0:
+                if not deq(im, D64_ZERO):
+                    continue
+            elif not dlt(im, D64_ZERO):
+                continue
+            var same = 0
+            var found = side == 0
+            for l in range(n):  # the poles
+                if deq(w[unsafe_offset=a.i0 + 2 * l], re):
+                    var other = w[unsafe_offset=a.i0 + 2 * l + 1]
+                    same += 1 if deq(other, im) else 0
+                    found = found or deq(other, dneg(im))
+            if not found:
+                continue
+            most = max(most, same)
+            var each = side + 1
+            var at = placed
+            var least = 0 if side == 0 else reals
+            while at > least:  # the ones placed before it
+                var v = w[unsafe_offset=a.i2 + 2 * (at - each)]
+                var u = w[unsafe_offset=a.i2 + 2 * (at - each) + 1]
+                if not (dlt(re, v) or (deq(re, v) and dlt(im, u))):
+                    break
+                _pair_put(w, a.i2, at, v, u)
+                if side == 1:
+                    _pair_put(w, a.i2, at + 1, v, dneg(u))
+                at -= each
+            _pair_put(w, a.i2, at, re, D64_ZERO if side == 0 else im)
+            if side == 1:
+                _pair_put(w, a.i2, at + 1, re, dneg(im))
+            placed += each
+        if side == 0:
+            reals = placed
+    w[unsafe_offset=a.i3] = UInt64(placed)
+    w[unsafe_offset=a.i3 + 1] = UInt64(reals)
+    w[unsafe_offset=a.i3 + 2] = UInt64(most)
+
+
+@always_inline
 def system_cell[CELL: Int](e: Int, w: DW, a: StepArgs):
     """Element e of the step CELL (module note)."""
     comptime if CELL == SC_TIMES:
@@ -352,6 +413,41 @@ def system_cell[CELL: Int](e: Int, w: DW, a: StepArgs):
         if a.i3 != 0:
             by = ddiv(D64_ONE, by)
         w[unsafe_offset=a.i1 + e] = dmul(w[unsafe_offset=a.i0 + e], by)
+    elif CELL == SC_ORDERED:
+        _ordered(w, a)
+    elif CELL == SC_POLES:
+        # pole e of A - B K, from place_poles' (the i1 real ones at i0, each a pair's real part; then the first of each
+        # conjugate pair), as the pair e at i2
+        var first = e if e < a.i1 else a.i1 + (e - a.i1) // 2 * 2
+        var im = D64_ZERO
+        if e >= a.i1:
+            im = w[unsafe_offset=a.i0 + 2 * first + 1]
+            if first != e:
+                im = dneg(im)
+        w[unsafe_offset=a.i2 + 2 * e] = w[unsafe_offset=a.i0 + 2 * first]
+        w[unsafe_offset=a.i2 + 2 * e + 1] = im
+    elif CELL == SC_VECTORS:
+        # entry e of the i1 x i1 eigenvectors as a pair at i3: from the words at i0, i2 columns of real poles and then the real
+        # and imaginary columns of each pair; or (i4) the unit matrix
+        var k = e % a.i1
+        var re = D64_ONE if e // a.i1 == k else D64_ZERO
+        var im = D64_ZERO
+        if a.i4 == 0:
+            var first = k if k < a.i2 else a.i2 + (k - a.i2) // 2 * 2
+            re = w[unsafe_offset=a.i0 + e - k + first]
+            if k >= a.i2:
+                im = w[unsafe_offset=a.i0 + e - k + first + 1]
+                if k == first:
+                    im = dneg(im)
+        w[unsafe_offset=a.i3 + 2 * e] = re
+        w[unsafe_offset=a.i3 + 2 * e + 1] = im
+    elif CELL == SC_ABOVE:
+        # whether each of the i1 words at i0 is above 0 (1), at i2
+        var above = UInt64(1)
+        for i in range(a.i1):  # the numbers
+            if not dgt(w[unsafe_offset=a.i0 + i], D64_ZERO):
+                above = 0
+        w[unsafe_offset=a.i2] = above
     elif CELL == SC_UNEVEN:
         # whether a pair of the i1 taps at i0, counted from both ends, differs (1), at i2: |h' - h| <= d0 + d1 |h| holds for a pair
         var uneven = UInt64(0)

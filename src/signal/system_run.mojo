@@ -17,7 +17,7 @@ CARE: once per call. LIFETIMES: a run that another one's queued copy reads (`han
 state."""
 from core.d64_words import D64_ONE, dv, dw
 from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.fn_entry_kit import FN_F64, FnArray, FnIntPtr, fn_shape_text
+from core.fn_entry_kit import FN_C128, FN_F64, FnArray, FnIntPtr, fn_shape_text
 from signal.design_cells import DC_COPY, StepArgs
 from signal.filter_forms import matrix_shaped, states_shaped
 from signal.form_cells import (
@@ -177,6 +177,13 @@ def line_given(x: FnArray, what: String) raises -> Int:
     return _numbers_in(x)
 
 
+def real_line(x: FnArray, what: String) raises -> Int:
+    """`line_given` of real numbers."""
+    if (x.dtype & ~DEVICE_ARRAY_BIT) == FN_C128:
+        raise Error("TypeError: mojolearn.signal: " + what + " must be real")
+    return line_given(x, what)
+
+
 def one_number(x: FnArray) raises -> Float64:
     """The one number of an array, on the host: a step, which says how many of them a call takes."""
     if on_device(x.dtype):
@@ -222,7 +229,7 @@ struct SystemRun[THERE: Bool](Movable):
         self.dt = 0.0
         if discrete:
             var step = mo_array(a, q, given - 1)
-            if line_given(step, String("dt")) != 1:
+            if real_line(step, String("dt")) != 1:
                 raise Error("ValueError: mojolearn.signal." + fname + ": dt must be one positive number")
             self.dt = one_number(step)
             if not (self.dt > 0.0):
@@ -265,7 +272,7 @@ struct SystemRun[THERE: Bool](Movable):
         if form == 3:
             self.zeros = line_given(first, String("zeros"))
             self.poles = line_given(second, String("poles"))
-            if line_given(third, String("gain")) != 1:
+            if real_line(third, String("gain")) != 1:
                 raise Error("ValueError: mojolearn.signal." + fname + ": the gain must be one number")
             self.p = self.z + 2 * self.zeros
             self.k = self.p + 2 * self.poles
@@ -277,7 +284,7 @@ struct SystemRun[THERE: Bool](Movable):
             var cols = 0
             matrix_shaped(first, String("num"), rows, cols)
             self.cols = cols
-            self.count = line_given(second, String("den"))
+            self.count = real_line(second, String("den"))
         self.outputs = rows
         var many = rows * self.cols
         self.a = self.b + many
