@@ -158,6 +158,10 @@ def language_views(manifest, languages=LANGUAGES, workers=None):
     """{a language's name: {path: Made}} of every operation each language has."""
     for row in languages:
         writer(row)  # (a language with no renderer is refused before anything is forked)
+    try:
+        plan.manifest_facts_check(manifest)  # (as every language's `render` does: a manifest from before a fact, in words)
+    except ValueError as why:
+        raise CatalogError(str(why))
     fresh, held = [plan.build_plans(manifest)], {}
 
     def part(unit):
