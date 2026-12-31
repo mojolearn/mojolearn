@@ -4,7 +4,8 @@
 """The public module `mojolearn.special`."""
 from collections.abc import Sequence
 from typing import Any, Literal
-from ._typing import ArrayLike, Int, NDArray, Varies
+from ._runtime import _FittedObject
+from ._typing import ArrayLike, Float, Int, NDArray, Varies
 
 __all__ = [
     'agm',
@@ -46,6 +47,10 @@ __all__ = [
     'chdtrc',
     'chdtri',
     'chdtriv',
+    'chebyc',
+    'chebys',
+    'chebyt',
+    'chebyu',
     'chndtr',
     'chndtridf',
     'chndtrinc',
@@ -126,12 +131,16 @@ __all__ = [
     'gdtria',
     'gdtrib',
     'gdtrix',
+    'gegenbauer',
+    'genlaguerre',
     'h1vp',
     'h2vp',
     'hankel1',
     'hankel1e',
     'hankel2',
     'hankel2e',
+    'hermite',
+    'hermitenorm',
     'huber',
     'hyp0f1',
     'hyp1f1',
@@ -156,6 +165,7 @@ __all__ = [
     'ivp',
     'j0',
     'j1',
+    'jacobi',
     'jn',
     'jn_zeros',
     'jnjnp_zeros',
@@ -185,7 +195,9 @@ __all__ = [
     'kv',
     'kve',
     'kvp',
+    'laguerre',
     'lambertw',
+    'legendre',
     'legendre_p',
     'legendre_p_all',
     'lmbda',
@@ -254,6 +266,10 @@ __all__ = [
     'pdtrik',
     'perm',
     'poch',
+    'poly1d',
+    'poly1d_compose_backward',
+    'poly1d_roots_backward',
+    'poly1d_value_backward',
     'polygamma',
     'powm1',
     'pro_ang1',
@@ -287,6 +303,10 @@ __all__ = [
     'roots_sh_jacobi',
     'roots_sh_legendre',
     'round',
+    'sh_chebyt',
+    'sh_chebyu',
+    'sh_jacobi',
+    'sh_legendre',
     'shichi',
     'sici',
     'sinc',
@@ -449,6 +469,18 @@ def chdtri(v: ArrayLike, p: ArrayLike, out: ArrayLike | None = ..., *, where: Ar
 def chdtriv(p: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The degrees of freedom at which the chi-square distribution function chdtr(v, x) is p, element by element over the broadcast arguments (scipy.special.chdtriv)."""
 
+def chebyc(n: Int, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The Chebyshev polynomial of the first kind on [-2, 2] as a poly1d."""
+
+def chebys(n: Int, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The Chebyshev polynomial of the second kind on [-2, 2] as a poly1d."""
+
+def chebyt(n: Int, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The Chebyshev polynomial of the first kind as a poly1d."""
+
+def chebyu(n: Int, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The Chebyshev polynomial of the second kind as a poly1d."""
+
 def chndtr(x: ArrayLike, df: ArrayLike, nc: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The distribution function of the noncentral chi-square distribution, element by element over the broadcast arguments (scipy.special.chndtr); the body of stats.ncx2.cdf."""
 
@@ -563,10 +595,10 @@ def eval_chebyt(n: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, wher
 def eval_chebyu(n: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The Chebyshev polynomial of the second kind U_n(x) = sin((n + 1) acos(x)) / sin(acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyu), of any real n."""
 
-def eval_gegenbauer(n: ArrayLike, alpha: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def eval_gegenbauer(n: ArrayLike, alpha: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., derivative: Literal["alpha"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The Gegenbauer (ultraspherical) polynomial of the parameter alpha and degree n, element by element over the broadcast arguments (scipy.special.eval_gegenbauer); 0 for a whole n < 0, and for n > 0 at alpha = 0."""
 
-def eval_genlaguerre(n: ArrayLike, alpha: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def eval_genlaguerre(n: ArrayLike, alpha: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., derivative: Literal["alpha"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The generalized Laguerre polynomial of the parameter alpha > -1 and degree n, element by element over the broadcast arguments (scipy.special.eval_genlaguerre); 0 for a whole n < 0, and for a fractional n binom(n + alpha, n) 1F1(-n; alpha + 1; x)."""
 
 def eval_hermite(n: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -575,7 +607,7 @@ def eval_hermite(n: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, whe
 def eval_hermitenorm(n: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The probabilist's Hermite polynomial He_n(x), orthogonal with the weight exp(-x^2 / 2), element by element over the broadcast arguments (scipy.special.eval_hermitenorm)."""
 
-def eval_jacobi(n: ArrayLike, alpha: ArrayLike, beta: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def eval_jacobi(n: ArrayLike, alpha: ArrayLike, beta: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., derivative: Literal["alpha", "beta"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The Jacobi polynomial of the parameters alpha and beta and degree n, element by element over the broadcast arguments (scipy.special.eval_jacobi); 0 for a whole n < 0."""
 
 def eval_laguerre(n: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -590,7 +622,7 @@ def eval_sh_chebyt(n: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, w
 def eval_sh_chebyu(n: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), element by element over the broadcast arguments (scipy.special.eval_sh_chebyu)."""
 
-def eval_sh_jacobi(n: ArrayLike, p: ArrayLike, q: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+def eval_sh_jacobi(n: ArrayLike, p: ArrayLike, q: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., derivative: Literal["p", "q"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The shifted Jacobi polynomial G_n(p, q, x), the Jacobi polynomial of the parameters p - q and q - 1 at 2 x - 1 over binom(2 n + p - 1, n), whose leading coefficient is 1, element by element over the broadcast arguments (scipy.special.eval_sh_jacobi)."""
 
 def eval_sh_legendre(n: ArrayLike, x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -689,6 +721,12 @@ def gdtrib(a: ArrayLike, p: ArrayLike, x: ArrayLike, out: ArrayLike | None = ...
 def gdtrix(a: ArrayLike, b: ArrayLike, p: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The x at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrix): gammaincinv(b, p) / a."""
 
+def gegenbauer(n: Int, alpha: Float, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The Gegenbauer polynomial as a poly1d."""
+
+def genlaguerre(n: Int, alpha: Float, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The generalized Laguerre polynomial as a poly1d."""
+
 def h1vp(v: ArrayLike, z: ArrayLike, n: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The n-th derivative in the argument of the Hankel function hankel1(v, z), complex, element by element over the broadcast v and z (scipy.special.h1vp)."""
 
@@ -706,6 +744,12 @@ def hankel2(v: ArrayLike, z: ArrayLike, out: ArrayLike | None = ..., *, where: A
 
 def hankel2e(v: ArrayLike, z: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel2e)."""
+
+def hermite(n: Int, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The physicists' Hermite polynomial as a poly1d."""
+
+def hermitenorm(n: Int, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The probabilists' Hermite polynomial as a poly1d."""
 
 def huber(delta: ArrayLike, r: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Huber's loss, element by element over the broadcast arguments (scipy.special.huber): r^2 / 2 for |r| <= delta, delta (|r| - delta / 2) beyond, inf for a negative delta."""
@@ -778,6 +822,9 @@ def j0(x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = .
 
 def j1(x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The Bessel function of the first kind of order 1, J_1(x), element by element (scipy.special.j1); odd."""
+
+def jacobi(n: Int, alpha: Float, beta: Float, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The Jacobi polynomial as a poly1d."""
 
 def jn(v: ArrayLike, z: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The Bessel function of the first kind, J_v(z), element by element over the broadcast arguments (scipy.special.jn): SciPy's older name of jv, the same function at any real order."""
@@ -866,8 +913,14 @@ def kve(v: ArrayLike, z: ArrayLike, out: ArrayLike | None = ..., *, where: Array
 def kvp(v: ArrayLike, z: ArrayLike, n: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The n-th derivative in the argument of the modified Bessel function of the second kind K_v(z), z > 0, element by element over the broadcast v and z (scipy.special.kvp)."""
 
+def laguerre(n: Int, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The Laguerre polynomial as a poly1d."""
+
 def lambertw(z: ArrayLike, k: ArrayLike | None = ..., tol: ArrayLike | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The Lambert W function on branch k, the complex w with w exp(w) = z, element by element over the broadcast arguments (scipy.special.lambertw), of a complex or real z."""
+
+def legendre(n: Int, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The Legendre polynomial of degree n as a poly1d."""
 
 def legendre_p(n: ArrayLike, z: ArrayLike, *, diff_n: Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p)."""
@@ -1073,6 +1126,78 @@ def perm(N: ArrayLike, k: ArrayLike, exact: bool = ..., *, device: Literal["gpu"
 def poch(z: ArrayLike, m: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The Pochhammer symbol, or rising factorial, (z)_m = gamma(z + m) / gamma(z), element by element over the broadcast arguments (scipy.special.poch); z (z + 1) ..."""
 
+class poly1d(_FittedObject):
+    """A polynomial in one variable, numpy's poly1d(c_or_r, r): given by its coefficients, the highest power first, or with r=True by its zeros."""
+
+    device: Literal["gpu", "cpu"] | None
+    coef: NDArray
+    nodes: NDArray
+    weights: NDArray
+    limits: NDArray
+    normcoef: NDArray
+    monic: NDArray
+    evaluation: NDArray
+    def __init__(self, c_or_r: ArrayLike, r: bool = ..., variable: None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __call__(self, val: ArrayLike | poly1d) -> poly1d | Varies:
+        """The values of a polynomial at points: by its family's own recurrence where it has an evaluation (those of eval_legendre, eval_jacobi and the others, times the polynomial's factor), else by Horner's rule on its coefficients."""
+    @property
+    def order(self) -> NDArray:
+        """The degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0."""
+    @property
+    def r(self) -> NDArray:
+        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex."""
+    @property
+    def roots(self) -> NDArray:
+        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex."""
+    def deriv(self, m: Int = ...) -> poly1d:
+        """The m-th derivative of a polynomial (numpy.polyder); one coefficient, 0, where m is above the degree."""
+    def integ(self, m: Int = ..., k: ArrayLike | None = ...) -> poly1d:
+        """The m-th antiderivative of a polynomial (numpy.polyint), with the constants of integration k: one for every integral, or m of them in the order they come in; None is 0."""
+    def add(self, other: ArrayLike) -> poly1d:
+        """The sum of two polynomials, or of a polynomial and a number: as many coefficients as the longer has."""
+    def subtract(self, other: ArrayLike) -> poly1d:
+        """A polynomial less another, or less a number."""
+    def subtract_from(self, other: ArrayLike) -> poly1d:
+        """Another polynomial, or a number, less this one: other - coef."""
+    def multiply(self, other: ArrayLike) -> poly1d:
+        """The product of two polynomials, or of a polynomial and a number."""
+    def divide(self, other: ArrayLike) -> poly1d:
+        """A polynomial divided by a number; poly1d_polydiv divides by a polynomial."""
+    def negative(self) -> poly1d:
+        """A polynomial with the other sign."""
+    def power(self, k: Int) -> poly1d:
+        """A whole power of a polynomial, by its squares; the power 0 is 1."""
+    def polydiv(self, other: ArrayLike) -> tuple[NDArray, NDArray]:
+        """The quotient and the remainder of a polynomial by another (numpy.polydiv): coef is q times other plus r."""
+    def compose(self, other: ArrayLike) -> poly1d:
+        """A polynomial of a polynomial, numpy's p(q): the coefficients of coef(other(x))."""
+    def coefficient(self, k: Int) -> NDArray:
+        """The coefficient of x^k, numpy's p[k]: 0 for a k above the degree or below 0."""
+    def equal(self, other: ArrayLike) -> Varies:
+        """Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count."""
+    def weight_func(self, x: ArrayLike) -> NDArray:
+        """The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation."""
+    def __mul__(self, other: Any) -> Varies: ...
+    def __rmul__(self, other: Any) -> Varies: ...
+    def __pow__(self, other: Any) -> Varies: ...
+    def __add__(self, other: Any) -> Varies: ...
+    def __radd__(self, other: Any) -> Varies: ...
+    def __sub__(self, other: Any) -> Varies: ...
+    def __rsub__(self, other: Any) -> Varies: ...
+    def __neg__(self) -> Varies: ...
+    def __truediv__(self, other: Any) -> Varies: ...
+    def __eq__(self, other: Any) -> Varies: ...
+    def __getitem__(self, other: Any) -> Varies: ...
+
+def poly1d_compose_backward(grad_coef: ArrayLike, coef: ArrayLike, other: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The gradient of poly1d_compose in coef from the gradient grad_coef of its coefficients: for the coefficient of x^k the sum of grad_coef times the coefficients of other^k."""
+
+def poly1d_roots_backward(grad_roots: ArrayLike, coef: ArrayLike, roots: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The gradient of a polynomial's roots in its coefficients, from the gradient grad_roots of the roots: a root z moves by -z^k / p'(z) with the coefficient of x^k."""
+
+def poly1d_value_backward(grad_y: ArrayLike, coef: ArrayLike, x: ArrayLike, evaluation: ArrayLike | None = ..., wrt: Literal["x", "coef"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The gradient of poly1d_value from the gradient grad_y of its values: with wrt='x' grad_y times the polynomial's slope at each point, with wrt='coef' for the coefficient of each power the sum over the points of grad_y times that power of x (of a polynomial without an evaluation, whose values are of its coefficients)."""
+
 def polygamma(n: ArrayLike, x: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The polygamma function psi^(n)(x), the n-th derivative of the digamma function, element by element over the broadcast arguments (scipy.special.polygamma)."""
 
@@ -1171,6 +1296,18 @@ def roots_sh_legendre(n: ArrayLike, mu: bool = ..., *, device: Literal["gpu", "c
 
 def round(x: ArrayLike, out: ArrayLike | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The nearest whole number, as a floating-point one, element by element (scipy.special.round): exact, a half to the even neighbour, NaN and +-inf as they are."""
+
+def sh_chebyt(n: Int, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The shifted Chebyshev polynomial of the first kind as a poly1d."""
+
+def sh_chebyu(n: Int, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The shifted Chebyshev polynomial of the second kind as a poly1d."""
+
+def sh_jacobi(n: Int, p: Float, q: Float, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The shifted Jacobi polynomial as a poly1d."""
+
+def sh_legendre(n: Int, monic: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> poly1d:
+    """The shifted Legendre polynomial as a poly1d."""
 
 def shichi(x: ArrayLike, out: Sequence[ArrayLike] | None = ..., *, where: ArrayLike | None = ..., casting: str = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t."""

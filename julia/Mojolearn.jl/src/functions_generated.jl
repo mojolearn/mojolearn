@@ -53,6 +53,11 @@
 #   sparse.save_npz.offsets: LEFT: a C-only part of matrix: Julia passes matrix whole and the core reads no separate offsets from Julia
 #   sparse.save_npz.indices: LEFT: a C-only part of matrix: Julia passes matrix whole and the core reads no separate indices from Julia
 #   sparse.save_npz.indptr: LEFT: a C-only part of matrix: Julia passes matrix whole and the core reads no separate indptr from Julia
+#   sparse.linalg.operator_from_matrix.data: LEFT: a C-only part of A: Julia passes A whole and the core reads no separate data from Julia
+#   sparse.linalg.operator_from_matrix.shape: LEFT: a C-only part of A: Julia passes A whole and the core reads no separate shape from Julia
+#   sparse.linalg.operator_from_matrix.offsets: LEFT: a C-only part of A: Julia passes A whole and the core reads no separate offsets from Julia
+#   sparse.linalg.operator_from_matrix.indices: LEFT: a C-only part of A: Julia passes A whole and the core reads no separate indices from Julia
+#   sparse.linalg.operator_from_matrix.indptr: LEFT: a C-only part of A: Julia passes A whole and the core reads no separate indptr from Julia
 
 const _F_refine = _Function("refine"; positions = String["indices"])
 const _F_knn_graph = _Function("knn_graph"; positions = String["indices"])
@@ -241,6 +246,11 @@ const _F_decomposition_fastica = _Function("decomposition.fastica")
 const _F_diagnostics_activity_begin = _Function("diagnostics.activity_begin")
 const _F_diagnostics_activity_end = _Function("diagnostics.activity_end")
 const _F_diagnostics_mode_policy_mask = _Function("diagnostics.mode_policy_mask")
+const _F_differentiate_derivative = _Function("differentiate.derivative")
+const _F_differentiate_jacobian = _Function("differentiate.jacobian")
+const _F_differentiate_hessian = _Function("differentiate.hessian")
+const _F_differentiate_check_gradient = _Function("differentiate.check_gradient")
+const _F_differentiate_difference_vjp = _Function("differentiate.difference_vjp")
 const _F_ensemble_catboost_auto_learning_rate = _Function("ensemble.catboost_auto_learning_rate")
 const _F_feature_extraction_image_extract_patches_2d = _Function("feature_extraction.image.extract_patches_2d")
 const _F_feature_extraction_image_reconstruct_from_patches_2d = _Function("feature_extraction.image.reconstruct_from_patches_2d")
@@ -255,6 +265,20 @@ const _F_feature_selection_f_regression = _Function("feature_selection.f_regress
 const _F_feature_selection_r_regression = _Function("feature_selection.r_regression")
 const _F_feature_selection_mutual_info_classif = _Function("feature_selection.mutual_info_classif"; position_params = String["discrete_features"])
 const _F_feature_selection_mutual_info_regression = _Function("feature_selection.mutual_info_regression"; position_params = String["discrete_features"])
+const _F_fem_create_interval = _Function("fem.create_interval")
+const _F_fem_create_rectangle = _Function("fem.create_rectangle")
+const _F_fem_create_box = _Function("fem.create_box")
+const _F_fem_create_mesh = _Function("fem.create_mesh")
+const _F_fem_refine = _Function("fem.refine")
+const _F_fem_function_space = _Function("fem.function_space")
+const _F_fem_locate_dofs = _Function("fem.locate_dofs")
+const _F_fem_quadrature = _Function("fem.quadrature")
+const _F_fem_tabulate = _Function("fem.tabulate")
+const _F_fem_assemble_matrix = _Function("fem.assemble_matrix")
+const _F_fem_assemble_vector = _Function("fem.assemble_vector")
+const _F_fem_assemble_operator = _Function("fem.assemble_operator")
+const _F_fem_assemble_vjp = _Function("fem.assemble_vjp")
+const _F_fem_dirichlet_bc = _Function("fem.dirichlet_bc")
 const _F_fft_fft = _Function("fft.fft")
 const _F_fft_ifft = _Function("fft.ifft")
 const _F_fft_rfft = _Function("fft.rfft")
@@ -539,6 +563,15 @@ const _F_linalg_to_mxfp4 = _Function("linalg.to_mxfp4")
 const _F_linalg_from_mxfp4 = _Function("linalg.from_mxfp4")
 const _F_linalg_matmul_fp16 = _Function("linalg.matmul_fp16")
 const _F_linalg_matmul_fp4 = _Function("linalg.matmul_fp4")
+const _F_linalg_interpolative_interp_decomp = _Function("linalg.interpolative.interp_decomp"; positions = String["idx"])
+const _F_linalg_interpolative_reconstruct_matrix_from_id = _Function("linalg.interpolative.reconstruct_matrix_from_id")
+const _F_linalg_interpolative_reconstruct_interp_matrix = _Function("linalg.interpolative.reconstruct_interp_matrix")
+const _F_linalg_interpolative_reconstruct_skel_matrix = _Function("linalg.interpolative.reconstruct_skel_matrix")
+const _F_linalg_interpolative_id_to_svd = _Function("linalg.interpolative.id_to_svd")
+const _F_linalg_interpolative_svd = _Function("linalg.interpolative.svd")
+const _F_linalg_interpolative_estimate_spectral_norm = _Function("linalg.interpolative.estimate_spectral_norm")
+const _F_linalg_interpolative_estimate_spectral_norm_diff = _Function("linalg.interpolative.estimate_spectral_norm_diff")
+const _F_linalg_interpolative_estimate_rank = _Function("linalg.interpolative.estimate_rank")
 const _F_linalg_sqrtm = _Function("linalg.sqrtm")
 const _F_linalg_logm = _Function("linalg.logm")
 const _F_linalg_signm = _Function("linalg.signm")
@@ -916,12 +949,36 @@ const _F_clip_grad_norm_ = _Function("clip_grad_norm_"; lists = String["grads"])
 const _F_cross_entropy = _Function("cross_entropy")
 const _F_layer_norm_forward = _Function("layer_norm_forward")
 const _F_layer_norm_backward = _Function("layer_norm_backward")
+const _F_odr_odr = _Function("odr.odr")
+const _F_odr_odr_vjp = _Function("odr.odr_vjp")
+const _F_odr_make_data = _Function("odr.make_data")
+const _F_odr_make_real_data = _Function("odr.make_real_data")
+const _F_odr_make_model = _Function("odr.make_model")
+const _F_odr_unilinear_model = _Function("odr.unilinear_model")
+const _F_odr_quadratic_model = _Function("odr.quadratic_model")
+const _F_odr_exponential_model = _Function("odr.exponential_model")
+const _F_odr_multilinear_model = _Function("odr.multilinear_model")
+const _F_odr_polynomial_model = _Function("odr.polynomial_model")
+const _F_odr_model_values = _Function("odr.model_values")
+const _F_odr_model_beta_jacobian = _Function("odr.model_beta_jacobian")
+const _F_odr_model_x_jacobian = _Function("odr.model_x_jacobian")
+const _F_odr_data_y_weights = _Function("odr.data_y_weights")
+const _F_odr_data_x_weights = _Function("odr.data_x_weights")
+const _F_odr_run_odr = _Function("odr.run_odr")
+const _F_odr_restart_odr = _Function("odr.restart_odr")
+const _F_odr_set_job = _Function("odr.set_job")
 const _F_optimize_solve_qp = _Function("optimize.solve_qp")
 const _F_optimize_linprog = _Function("optimize.linprog")
 const _F_optimize_milp = _Function("optimize.milp"; lists = String["constraints_A", "constraints_lb", "constraints_ub"])
 const _F_optimize_minimize = _Function("optimize.minimize")
 const _F_optimize_isotonic_regression = _Function("optimize.isotonic_regression")
 const _F_optimize_linear_sum_assignment = _Function("optimize.linear_sum_assignment"; positions = String["row_ind", "col_ind"])
+const _F_optimize_elementwise_find_root = _Function("optimize.elementwise.find_root"; lists = String["init", "args"])
+const _F_optimize_elementwise_find_minimum = _Function("optimize.elementwise.find_minimum"; lists = String["init", "args"])
+const _F_optimize_elementwise_bracket_root = _Function("optimize.elementwise.bracket_root"; lists = String["args"])
+const _F_optimize_elementwise_bracket_minimum = _Function("optimize.elementwise.bracket_minimum"; lists = String["args"])
+const _F_optimize_elementwise_find_root_vjp = _Function("optimize.elementwise.find_root_vjp"; lists = String["args"])
+const _F_optimize_elementwise_find_minimum_vjp = _Function("optimize.elementwise.find_minimum_vjp"; lists = String["args"])
 const _F_optimize_differential_evolution = _Function("optimize.differential_evolution")
 const _F_optimize_dual_annealing = _Function("optimize.dual_annealing")
 const _F_optimize_basinhopping = _Function("optimize.basinhopping")
@@ -1300,6 +1357,79 @@ const _F_adapters_single_cell_name_positions = _Function("adapters.single_cell.n
 const _F_adapters_single_cell_category_codes = _Function("adapters.single_cell.category_codes")
 const _F_adapters_single_cell_intersect_names = _Function("adapters.single_cell.intersect_names")
 const _F_adapters_single_cell_long_frame = _Function("adapters.single_cell.long_frame"; positions = String["rows"])
+const _F_sparse_array_csr = _Function("sparse.array_csr"; lists = String["arg1"])
+const _F_sparse_array_csc = _Function("sparse.array_csc"; lists = String["arg1"])
+const _F_sparse_array_coo = _Function("sparse.array_coo"; lists = String["arg1"])
+const _F_sparse_array_dia = _Function("sparse.array_dia"; lists = String["arg1"])
+const _F_sparse_array_bsr = _Function("sparse.array_bsr"; lists = String["arg1"])
+const _F_sparse_array_dok = _Function("sparse.array_dok"; lists = String["arg1"])
+const _F_sparse_array_lil = _Function("sparse.array_lil"; lists = String["arg1"])
+const _F_sparse_array_tocsr = _Function("sparse.array_tocsr")
+const _F_sparse_array_tocsc = _Function("sparse.array_tocsc")
+const _F_sparse_array_tocoo = _Function("sparse.array_tocoo")
+const _F_sparse_array_tobsr = _Function("sparse.array_tobsr")
+const _F_sparse_array_todia = _Function("sparse.array_todia")
+const _F_sparse_array_todok = _Function("sparse.array_todok")
+const _F_sparse_array_tolil = _Function("sparse.array_tolil")
+const _F_sparse_array_astype = _Function("sparse.array_astype")
+const _F_sparse_array_transpose = _Function("sparse.array_transpose")
+const _F_sparse_array_toarray = _Function("sparse.array_toarray")
+const _F_sparse_array_dot = _Function("sparse.array_dot")
+const _F_sparse_array_dot_adjoint = _Function("sparse.array_dot_adjoint")
+const _F_sparse_array_dot_gradient = _Function("sparse.array_dot_gradient")
+const _F_sparse_array_dot_adjoint_gradient = _Function("sparse.array_dot_adjoint_gradient")
+const _F_sparse_array_matmul = _Function("sparse.array_matmul")
+const _F_sparse_array_matmul_gradient = _Function("sparse.array_matmul_gradient")
+const _F_sparse_array_add = _Function("sparse.array_add")
+const _F_sparse_array_subtract = _Function("sparse.array_subtract")
+const _F_sparse_array_multiply = _Function("sparse.array_multiply")
+const _F_sparse_array_maximum = _Function("sparse.array_maximum")
+const _F_sparse_array_minimum = _Function("sparse.array_minimum")
+const _F_sparse_array_scale = _Function("sparse.array_scale")
+const _F_sparse_array_divide = _Function("sparse.array_divide")
+const _F_sparse_array_abs = _Function("sparse.array_abs")
+const _F_sparse_array_negative = _Function("sparse.array_negative")
+const _F_sparse_array_power = _Function("sparse.array_power")
+const _F_sparse_array_sum = _Function("sparse.array_sum")
+const _F_sparse_array_mean = _Function("sparse.array_mean")
+const _F_sparse_array_max = _Function("sparse.array_max")
+const _F_sparse_array_min = _Function("sparse.array_min")
+const _F_sparse_array_argmax = _Function("sparse.array_argmax")
+const _F_sparse_array_argmin = _Function("sparse.array_argmin")
+const _F_sparse_array_compare = _Function("sparse.array_compare")
+const _F_sparse_array_nonzero = _Function("sparse.array_nonzero")
+const _F_sparse_array_asformat = _Function("sparse.array_asformat")
+const _F_sparse_array_sin = _Function("sparse.array_sin")
+const _F_sparse_array_tan = _Function("sparse.array_tan")
+const _F_sparse_array_arcsin = _Function("sparse.array_arcsin")
+const _F_sparse_array_arctan = _Function("sparse.array_arctan")
+const _F_sparse_array_sinh = _Function("sparse.array_sinh")
+const _F_sparse_array_tanh = _Function("sparse.array_tanh")
+const _F_sparse_array_arcsinh = _Function("sparse.array_arcsinh")
+const _F_sparse_array_arctanh = _Function("sparse.array_arctanh")
+const _F_sparse_array_rint = _Function("sparse.array_rint")
+const _F_sparse_array_sign = _Function("sparse.array_sign")
+const _F_sparse_array_expm1 = _Function("sparse.array_expm1")
+const _F_sparse_array_log1p = _Function("sparse.array_log1p")
+const _F_sparse_array_deg2rad = _Function("sparse.array_deg2rad")
+const _F_sparse_array_rad2deg = _Function("sparse.array_rad2deg")
+const _F_sparse_array_floor = _Function("sparse.array_floor")
+const _F_sparse_array_ceil = _Function("sparse.array_ceil")
+const _F_sparse_array_trunc = _Function("sparse.array_trunc")
+const _F_sparse_array_sqrt = _Function("sparse.array_sqrt")
+const _F_sparse_array_getnnz = _Function("sparse.array_getnnz")
+const _F_sparse_array_count_nonzero = _Function("sparse.array_count_nonzero")
+const _F_sparse_array_diagonal = _Function("sparse.array_diagonal")
+const _F_sparse_array_trace = _Function("sparse.array_trace")
+const _F_sparse_array_eliminate_zeros = _Function("sparse.array_eliminate_zeros")
+const _F_sparse_array_sum_duplicates = _Function("sparse.array_sum_duplicates")
+const _F_sparse_array_select = _Function("sparse.array_select")
+const _F_sparse_array_values_at = _Function("sparse.array_values_at")
+const _F_sparse_array_set = _Function("sparse.array_set")
+const _F_sparse_array_setdiag = _Function("sparse.array_setdiag")
+const _F_sparse_array_reshape = _Function("sparse.array_reshape")
+const _F_sparse_array_resize = _Function("sparse.array_resize")
+const _F_sparse_array_sample = _Function("sparse.array_sample")
 const _F_sparse_kron = _Function("sparse.kron")
 const _F_sparse_kronsum = _Function("sparse.kronsum")
 const _F_sparse_tril = _Function("sparse.tril")
@@ -1769,6 +1899,42 @@ const _F_special_roots_hermite = _Function("special.roots_hermite")
 const _F_special_roots_hermitenorm = _Function("special.roots_hermitenorm")
 const _F_special_roots_chebyt = _Function("special.roots_chebyt")
 const _F_special_roots_chebyu = _Function("special.roots_chebyu")
+const _F_special_legendre = _Function("special.legendre")
+const _F_special_chebyt = _Function("special.chebyt")
+const _F_special_chebyu = _Function("special.chebyu")
+const _F_special_chebyc = _Function("special.chebyc")
+const _F_special_chebys = _Function("special.chebys")
+const _F_special_jacobi = _Function("special.jacobi")
+const _F_special_laguerre = _Function("special.laguerre")
+const _F_special_genlaguerre = _Function("special.genlaguerre")
+const _F_special_hermite = _Function("special.hermite")
+const _F_special_hermitenorm = _Function("special.hermitenorm")
+const _F_special_gegenbauer = _Function("special.gegenbauer")
+const _F_special_sh_legendre = _Function("special.sh_legendre")
+const _F_special_sh_chebyt = _Function("special.sh_chebyt")
+const _F_special_sh_chebyu = _Function("special.sh_chebyu")
+const _F_special_sh_jacobi = _Function("special.sh_jacobi")
+const _F_special_poly1d_coefficients = _Function("special.poly1d_coefficients")
+const _F_special_poly1d_value = _Function("special.poly1d_value")
+const _F_special_poly1d_value_backward = _Function("special.poly1d_value_backward")
+const _F_special_poly1d_roots = _Function("special.poly1d_roots")
+const _F_special_poly1d_order = _Function("special.poly1d_order")
+const _F_special_poly1d_add = _Function("special.poly1d_add")
+const _F_special_poly1d_subtract = _Function("special.poly1d_subtract")
+const _F_special_poly1d_subtract_from = _Function("special.poly1d_subtract_from")
+const _F_special_poly1d_multiply = _Function("special.poly1d_multiply")
+const _F_special_poly1d_divide = _Function("special.poly1d_divide")
+const _F_special_poly1d_negative = _Function("special.poly1d_negative")
+const _F_special_poly1d_power = _Function("special.poly1d_power")
+const _F_special_poly1d_deriv = _Function("special.poly1d_deriv")
+const _F_special_poly1d_integ = _Function("special.poly1d_integ")
+const _F_special_poly1d_polydiv = _Function("special.poly1d_polydiv")
+const _F_special_poly1d_weight_func = _Function("special.poly1d_weight_func")
+const _F_special_poly1d_coefficient = _Function("special.poly1d_coefficient")
+const _F_special_poly1d_equal = _Function("special.poly1d_equal")
+const _F_special_poly1d_compose = _Function("special.poly1d_compose")
+const _F_special_poly1d_compose_backward = _Function("special.poly1d_compose_backward")
+const _F_special_poly1d_roots_backward = _Function("special.poly1d_roots_backward")
 const _F_special_roots_legendre = _Function("special.roots_legendre")
 const _F_special_betainc = _Function("special.betainc")
 const _F_special_betaincc = _Function("special.betaincc")
@@ -3555,6 +3721,80 @@ const _F_stats_moyal_expect = _Function("stats.moyal.expect")
 const _F_stats_moyal_rvs = _Function("stats.moyal.rvs")
 const _F_stats_moyal_fit = _Function("stats.moyal.fit")
 const _F_stats_moyal_nnlf = _Function("stats.moyal.nnlf")
+const _F_stats_mstats_gmean = _Function("stats.mstats.gmean")
+const _F_stats_mstats_hmean = _Function("stats.mstats.hmean")
+const _F_stats_mstats_moment = _Function("stats.mstats.moment")
+const _F_stats_mstats_skew = _Function("stats.mstats.skew")
+const _F_stats_mstats_kurtosis = _Function("stats.mstats.kurtosis")
+const _F_stats_mstats_variation = _Function("stats.mstats.variation")
+const _F_stats_mstats_tmean = _Function("stats.mstats.tmean")
+const _F_stats_mstats_tvar = _Function("stats.mstats.tvar")
+const _F_stats_mstats_tsem = _Function("stats.mstats.tsem")
+const _F_stats_mstats_tmin = _Function("stats.mstats.tmin")
+const _F_stats_mstats_tmax = _Function("stats.mstats.tmax")
+const _F_stats_mstats_zmap = _Function("stats.mstats.zmap")
+const _F_stats_mstats_zscore = _Function("stats.mstats.zscore")
+const _F_stats_mstats_describe = _Function("stats.mstats.describe")
+const _F_stats_mstats_sem = _Function("stats.mstats.sem")
+const _F_stats_mstats_mode = _Function("stats.mstats.mode")
+const _F_stats_mstats_ttest_1samp = _Function("stats.mstats.ttest_1samp")
+const _F_stats_mstats_ttest_rel = _Function("stats.mstats.ttest_rel")
+const _F_stats_mstats_ttest_ind = _Function("stats.mstats.ttest_ind")
+const _F_stats_mstats_mannwhitneyu = _Function("stats.mstats.mannwhitneyu")
+const _F_stats_mstats_pearsonr = _Function("stats.mstats.pearsonr")
+const _F_stats_mstats_pointbiserialr = _Function("stats.mstats.pointbiserialr")
+const _F_stats_mstats_linregress = _Function("stats.mstats.linregress")
+const _F_stats_mstats_theilslopes = _Function("stats.mstats.theilslopes")
+const _F_stats_mstats_siegelslopes = _Function("stats.mstats.siegelslopes")
+const _F_stats_mstats_brunnermunzel = _Function("stats.mstats.brunnermunzel")
+const _F_stats_mstats_spearmanr = _Function("stats.mstats.spearmanr")
+const _F_stats_mstats_kendalltau = _Function("stats.mstats.kendalltau")
+const _F_stats_mstats_ks_1samp = _Function("stats.mstats.ks_1samp")
+const _F_stats_mstats_ks_2samp = _Function("stats.mstats.ks_2samp")
+const _F_stats_mstats_skewtest = _Function("stats.mstats.skewtest")
+const _F_stats_mstats_kurtosistest = _Function("stats.mstats.kurtosistest")
+const _F_stats_mstats_normaltest = _Function("stats.mstats.normaltest")
+const _F_stats_mstats_chisquare = _Function("stats.mstats.chisquare")
+const _F_stats_mstats_kruskal = _Function("stats.mstats.kruskal"; lists = String["args", "masks"])
+const _F_stats_mstats_f_oneway = _Function("stats.mstats.f_oneway"; lists = String["args", "masks"])
+const _F_stats_mstats_friedmanchisquare = _Function("stats.mstats.friedmanchisquare"; lists = String["args", "masks"])
+const _F_stats_mstats_obrientransform = _Function("stats.mstats.obrientransform"; lists = String["args", "masks"])
+const _F_stats_mstats_argstoarray = _Function("stats.mstats.argstoarray"; lists = String["args", "masks"])
+const _F_stats_mstats_trim = _Function("stats.mstats.trim")
+const _F_stats_mstats_trima = _Function("stats.mstats.trima")
+const _F_stats_mstats_trimr = _Function("stats.mstats.trimr")
+const _F_stats_mstats_trimboth = _Function("stats.mstats.trimboth")
+const _F_stats_mstats_trimtail = _Function("stats.mstats.trimtail")
+const _F_stats_mstats_winsorize = _Function("stats.mstats.winsorize")
+const _F_stats_mstats_trimmed_mean = _Function("stats.mstats.trimmed_mean")
+const _F_stats_mstats_trimmed_var = _Function("stats.mstats.trimmed_var")
+const _F_stats_mstats_trimmed_std = _Function("stats.mstats.trimmed_std")
+const _F_stats_mstats_trimmed_stde = _Function("stats.mstats.trimmed_stde")
+const _F_stats_mstats_mquantiles = _Function("stats.mstats.mquantiles")
+const _F_stats_mstats_scoreatpercentile = _Function("stats.mstats.scoreatpercentile")
+const _F_stats_mstats_hdquantiles = _Function("stats.mstats.hdquantiles")
+const _F_stats_mstats_hdmedian = _Function("stats.mstats.hdmedian")
+const _F_stats_mstats_hdquantiles_sd = _Function("stats.mstats.hdquantiles_sd")
+const _F_stats_mstats_idealfourths = _Function("stats.mstats.idealfourths")
+const _F_stats_mstats_plotting_positions = _Function("stats.mstats.plotting_positions")
+const _F_stats_mstats_meppf = _Function("stats.mstats.meppf")
+const _F_stats_mstats_rankdata = _Function("stats.mstats.rankdata")
+const _F_stats_mstats_median_cihs = _Function("stats.mstats.median_cihs")
+const _F_stats_mstats_mjci = _Function("stats.mstats.mjci")
+const _F_stats_mstats_mquantiles_cimj = _Function("stats.mstats.mquantiles_cimj")
+const _F_stats_mstats_compare_medians_ms = _Function("stats.mstats.compare_medians_ms")
+const _F_stats_mstats_rsh = _Function("stats.mstats.rsh")
+const _F_stats_mstats_find_repeats = _Function("stats.mstats.find_repeats")
+const _F_stats_mstats_count_tied_groups = _Function("stats.mstats.count_tied_groups")
+const _F_stats_mstats_msign = _Function("stats.mstats.msign")
+const _F_stats_mstats_sen_seasonal_slopes = _Function("stats.mstats.sen_seasonal_slopes")
+const _F_stats_mstats_kendalltau_seasonal = _Function("stats.mstats.kendalltau_seasonal")
+const _F_stats_mstats_kstest = _Function("stats.mstats.kstest")
+const _F_stats_mstats_trimmed_mean_ci = _Function("stats.mstats.trimmed_mean_ci")
+const _F_stats_mstats_stde_median = _Function("stats.mstats.stde_median")
+const _F_stats_mstats_kruskalwallis = _Function("stats.mstats.kruskalwallis"; lists = String["args", "masks"])
+const _F_stats_mstats_ks_twosamp = _Function("stats.mstats.ks_twosamp")
+const _F_stats_mstats_ttest_onesamp = _Function("stats.mstats.ttest_onesamp")
 const _F_stats_multinomial_pmf = _Function("stats.multinomial.pmf")
 const _F_stats_multinomial_logpmf = _Function("stats.multinomial.logpmf")
 const _F_stats_multinomial_rvs = _Function("stats.multinomial.rvs")
@@ -4085,6 +4325,33 @@ const _F_stats_rice_expect = _Function("stats.rice.expect")
 const _F_stats_rice_rvs = _Function("stats.rice.rvs")
 const _F_stats_rice_fit = _Function("stats.rice.fit")
 const _F_stats_rice_nnlf = _Function("stats.rice.nnlf")
+const _F_stats_sampling_numerical_inverse_polynomial = _Function("stats.sampling.numerical_inverse_polynomial")
+const _F_stats_sampling_numerical_inverse_hermite = _Function("stats.sampling.numerical_inverse_hermite")
+const _F_stats_sampling_fast_generator_inversion = _Function("stats.sampling.fast_generator_inversion")
+const _F_stats_sampling_transformed_density_rejection = _Function("stats.sampling.transformed_density_rejection")
+const _F_stats_sampling_simple_ratio_uniforms = _Function("stats.sampling.simple_ratio_uniforms")
+const _F_stats_sampling_ratio_uniforms = _Function("stats.sampling.ratio_uniforms")
+const _F_stats_sampling_discrete_alias_urn = _Function("stats.sampling.discrete_alias_urn")
+const _F_stats_sampling_discrete_guide_table = _Function("stats.sampling.discrete_guide_table")
+const _F_stats_sampling_sampler_rvs = _Function("stats.sampling.sampler_rvs")
+const _F_stats_sampling_inverse_qrvs = _Function("stats.sampling.inverse_qrvs")
+const _F_stats_sampling_inverse_ppf = _Function("stats.sampling.inverse_ppf")
+const _F_stats_sampling_inverse_cdf = _Function("stats.sampling.inverse_cdf")
+const _F_stats_sampling_inverse_u_error = _Function("stats.sampling.inverse_u_error")
+const _F_stats_sampling_fast_inversion_evaluate_error = _Function("stats.sampling.fast_inversion_evaluate_error")
+const _F_stats_sampling_hat_ppf = _Function("stats.sampling.hat_ppf")
+const _F_stats_sampling_guide_ppf = _Function("stats.sampling.guide_ppf")
+const _F_stats_sampling_sampler_intervals = _Function("stats.sampling.sampler_intervals")
+const _F_stats_sampling_inverse_midpoint_error = _Function("stats.sampling.inverse_midpoint_error")
+const _F_stats_sampling_hat_area = _Function("stats.sampling.hat_area")
+const _F_stats_sampling_squeeze_area = _Function("stats.sampling.squeeze_area")
+const _F_stats_sampling_squeeze_hat_ratio = _Function("stats.sampling.squeeze_hat_ratio")
+const _F_stats_sampling_inverse_support = _Function("stats.sampling.inverse_support")
+const _F_stats_sampling_numerical_inverse_ppf = _Function("stats.sampling.numerical_inverse_ppf")
+const _F_stats_sampling_numerical_inverse_ppf_vjp = _Function("stats.sampling.numerical_inverse_ppf_vjp")
+const _F_stats_sampling_discrete_rvs = _Function("stats.sampling.discrete_rvs")
+const _F_stats_sampling_sampler_ppf_vjp = _Function("stats.sampling.sampler_ppf_vjp")
+const _F_stats_sampling_sampler_random_state = _Function("stats.sampling.sampler_random_state")
 const _F_stats_semicircular_pdf = _Function("stats.semicircular.pdf")
 const _F_stats_semicircular_logpdf = _Function("stats.semicircular.logpdf")
 const _F_stats_semicircular_cdf = _Function("stats.semicircular.cdf")
@@ -4670,7 +4937,7 @@ const _F_verification_distributed_program = _Function("verification.distributed_
 const _F_verification_partitioned_program = _Function("verification.partitioned_program")
 const _F_verification_show_paths = _Function("verification.show_paths")
 # every function slot, found once by __init__ (src/Mojolearn.jl)
-const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_base_clone, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_calibration_calibration_curve, _F_catalog_search, _F_catalog_describe, _F_catalog_installed, _F_catalog_example, _F_catalog_portability, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_cluster_vq_whiten, _F_cluster_vq_vq, _F_cluster_vq_kmeans, _F_cluster_vq_kmeans2, _F_compose_column_selection, _F_get_config, _F_set_config, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_graphical_lasso, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_sparse_csgraph_breadth_first_tree, _F_sparse_csgraph_depth_first_tree, _F_sparse_csgraph_reconstruct_path, _F_sparse_csgraph_construct_dist_matrix, _F_sparse_csgraph_csgraph_from_dense, _F_sparse_csgraph_csgraph_to_dense, _F_sparse_csgraph_csgraph_from_masked, _F_sparse_csgraph_csgraph_masked_from_dense, _F_sparse_csgraph_csgraph_to_masked, _F_sparse_csgraph_maximum_bipartite_matching, _F_sparse_csgraph_structural_rank, _F_sparse_csgraph_yen, _F_sparse_csgraph_bellman_ford, _F_sparse_csgraph_floyd_warshall, _F_sparse_csgraph_johnson, _F_sparse_csgraph_breadth_first_order, _F_sparse_csgraph_depth_first_order, _F_sparse_csgraph_reverse_cuthill_mckee, _F_sparse_csgraph_maximum_flow, _F_sparse_csgraph_min_weight_full_bipartite_matching, _F_dae_solve_dae, _F_dae_solve_dae_vjp, _F_dae_consistent_initial_conditions, _F_dae_consistent_initial_conditions_vjp, _F_datasets_make_blobs, _F_datasets_make_circles, _F_datasets_make_moons, _F_datasets_make_classification, _F_datasets_make_regression, _F_datasets_make_gaussian_quantiles, _F_datasets_make_hastie_10_2, _F_datasets_make_friedman1, _F_datasets_make_friedman2, _F_datasets_make_friedman3, _F_datasets_make_s_curve, _F_datasets_make_swiss_roll, _F_datasets_make_low_rank_matrix, _F_datasets_make_sparse_coded_signal, _F_datasets_make_sparse_uncorrelated, _F_datasets_make_spd_matrix, _F_datasets_make_sparse_spd_matrix, _F_datasets_make_multilabel_classification, _F_datasets_make_biclusters, _F_datasets_make_checkerboard, _F_datasets_load_svmlight_file, _F_datasets_load_svmlight_files, _F_datasets_dump_svmlight_file, _F_dde_solve_dde, _F_dde_solve_dde_vjp, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_extraction_image_extract_patches_2d, _F_feature_extraction_image_reconstruct_from_patches_2d, _F_feature_extraction_image_img_to_graph, _F_feature_extraction_image_grid_to_graph, _F_feature_extraction_text_strip_accents_unicode, _F_feature_extraction_text_strip_accents_ascii, _F_feature_extraction_text_strip_tags, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_fft_hfftn, _F_fft_ihfftn, _F_fft_hfft2, _F_fft_ihfft2, _F_fft_dct, _F_fft_idct, _F_fft_dst, _F_fft_idst, _F_fft_dctn, _F_fft_idctn, _F_fft_dstn, _F_fft_idstn, _F_fft_fht, _F_fft_ifht, _F_fft_fhtoffset, _F_fft_next_fast_len, _F_fft_prev_fast_len, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_adapters_h5ad_write_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_cluster_hierarchy_optimal_leaf_ordering, _F_cluster_hierarchy_cut_tree, _F_cluster_hierarchy_single, _F_cluster_hierarchy_complete, _F_cluster_hierarchy_average, _F_cluster_hierarchy_weighted, _F_cluster_hierarchy_centroid, _F_cluster_hierarchy_median, _F_cluster_hierarchy_ward, _F_cluster_hierarchy_fclusterdata, _F_cluster_hierarchy_leaders, _F_cluster_hierarchy_maxdists, _F_cluster_hierarchy_maxinconsts, _F_cluster_hierarchy_maxRstat, _F_cluster_hierarchy_is_valid_linkage, _F_cluster_hierarchy_is_valid_im, _F_cluster_hierarchy_is_monotonic, _F_cluster_hierarchy_is_isomorphic, _F_cluster_hierarchy_correspond, _F_cluster_hierarchy_num_obs_linkage, _F_cluster_hierarchy_from_mlab_linkage, _F_cluster_hierarchy_to_mlab_linkage, _F_cluster_hierarchy_to_tree, _F_cluster_hierarchy_dendrogram, _F_image_resize, _F_image_rescale, _F_image_resample_to_spacing, _F_inspection_permutation_importance, _F_inspection_partial_dependence, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_cumulative_simpson, _F_integrate_romb, _F_integrate_simpson, _F_integrate_solve_ivp, _F_integrate_odeint, _F_integrate_ode_solution_evaluate, _F_integrate_ode_solution_ends, _F_integrate_ode_new, _F_integrate_ode_integrator, _F_integrate_ode_initial_value, _F_integrate_ode_f_params, _F_integrate_ode_jac_params, _F_integrate_ode_integrate, _F_integrate_ode_solout, _F_integrate_ode_successful, _F_integrate_ode_return_code, _F_integrate_quad, _F_integrate_dblquad, _F_integrate_tplquad, _F_integrate_nquad, _F_integrate_quad_vec, _F_integrate_cubature, _F_integrate_fixed_quad, _F_integrate_tanhsinh, _F_integrate_nsum, _F_integrate_qmc_quad, _F_integrate_solve_bvp, _F_integrate_newton_cotes, _F_integrate_lebedev_rule, _F_integrate_rk45_start, _F_integrate_rk23_start, _F_integrate_dop853_start, _F_integrate_radau_start, _F_integrate_bdf_start, _F_integrate_lsoda_start, _F_integrate_ode_step, _F_integrate_ode_dense_output, _F_integrate_ode_dense_evaluate, _F_interpolate_ppoly, _F_interpolate_approximate_taylor_polynomial, _F_interpolate_aaa_fit, _F_interpolate_aaa_evaluate, _F_interpolate_aaa_poles, _F_interpolate_aaa_residues, _F_interpolate_aaa_roots, _F_interpolate_aaa_clean_up, _F_interpolate_barycentric_interpolate_backward, _F_interpolate_rbf_interpolator_backward, _F_interpolate_linear_nd_weights, _F_interpolate_generate_knots, _F_interpolate_make_splprep, _F_interpolate_splprep, _F_interpolate_barycentric_interpolate, _F_interpolate_krogh_interpolate, _F_interpolate_barycentric_weights, _F_interpolate_barycentric_derivatives, _F_interpolate_krogh_derivatives, _F_interpolate_lagrange, _F_interpolate_pade, _F_interpolate_interpn, _F_interpolate_griddata, _F_interpolate_nearest_nd_interpolator, _F_interpolate_rbf_interpolator, _F_interpolate_interp1d_values, _F_interpolate_interp, _F_interpolate_cubic_spline, _F_interpolate_pchip_interpolator, _F_interpolate_akima1d_interpolator, _F_interpolate_cubic_hermite_spline, _F_interpolate_pchip_interpolate, _F_interpolate_bpoly, _F_interpolate_ppoly_derivative, _F_interpolate_ppoly_antiderivative, _F_interpolate_ppoly_integrate, _F_interpolate_ppoly_roots, _F_interpolate_ppoly_from_bernstein_basis, _F_interpolate_bpoly_from_power_basis, _F_interpolate_bpoly_derivative, _F_interpolate_bpoly_antiderivative, _F_interpolate_bpoly_integrate, _F_interpolate_piece_coefficients, _F_interpolate_spline_coefficients, _F_interpolate_linear_nd_interpolator, _F_interpolate_clough_tocher_2d_interpolator, _F_interpolate_linear_nd_fit, _F_interpolate_clough_tocher_2d_fit, _F_interpolate_barycentric_add_xi, _F_interpolate_ppoly_extend, _F_interpolate_bpoly_extend, _F_interpolate_bpoly_from_derivatives, _F_interpolate_bspline_basis_element, _F_interpolate_bspline_from_power_basis, _F_interpolate_spline_knots, _F_interpolate_spline_coeffs, _F_interpolate_spline_residual, _F_interpolate_floater_hormann_weights, _F_interpolate_floater_hormann_interpolate, _F_interpolate_make_splrep, _F_interpolate_rbf, _F_interpolate_ppoly_from_spline, _F_interpolate_bspline, _F_interpolate_splev, _F_interpolate_splder, _F_interpolate_splantider, _F_interpolate_splint, _F_interpolate_sproot, _F_interpolate_spalde, _F_interpolate_insert, _F_interpolate_bspline_design_matrix, _F_interpolate_make_interp_spline, _F_interpolate_make_lsq_spline, _F_interpolate_make_smoothing_spline, _F_interpolate_splrep, _F_interpolate_univariate_spline_fit, _F_interpolate_interpolated_univariate_spline_fit, _F_interpolate_lsq_univariate_spline_fit, _F_interpolate_bisplrep, _F_interpolate_bisplev, _F_interpolate_smooth_bivariate_spline_fit, _F_interpolate_lsq_bivariate_spline_fit, _F_interpolate_rect_bivariate_spline_fit, _F_interpolate_bivariate_spline_evaluate, _F_interpolate_bivariate_spline_derivative, _F_interpolate_bivariate_spline_integral, _F_interpolate_bivariate_spline_residual, _F_interpolate_bivariate_spline_knots, _F_interpolate_bivariate_spline_coeffs, _F_interpolate_smooth_sphere_bivariate_spline_fit, _F_interpolate_lsq_sphere_bivariate_spline_fit, _F_interpolate_rect_sphere_bivariate_spline_fit, _F_interpolate_sphere_bivariate_spline_evaluate, _F_interpolate_sphere_bivariate_spline_residual, _F_interpolate_ndbspline_fit, _F_interpolate_ndbspline, _F_interpolate_ndbspline_derivative, _F_interpolate_ndbspline_design_matrix, _F_interpolate_ndppoly_fit, _F_interpolate_ndppoly, _F_interpolate_ndppoly_derivative, _F_interpolate_ndppoly_antiderivative, _F_interpolate_ndppoly_integrate, _F_interpolate_ndppoly_integrate_1d, _F_isotonic_isotonic_regression, _F_isotonic_check_increasing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linalg_eig, _F_linalg_eigvals, _F_linalg_schur, _F_linalg_hessenberg, _F_linalg_lu, _F_linalg_null_space, _F_linalg_orth, _F_linalg_matrix_balance, _F_linalg_matmul_fp64, _F_linalg_matmul_fp8, _F_linalg_to_fp8, _F_linalg_from_fp8, _F_linalg_to_mxfp8, _F_linalg_from_mxfp8, _F_linalg_to_mxfp4, _F_linalg_from_mxfp4, _F_linalg_matmul_fp16, _F_linalg_matmul_fp4, _F_linalg_sqrtm, _F_linalg_logm, _F_linalg_signm, _F_linalg_fractional_matrix_power, _F_linalg_cosm, _F_linalg_sinm, _F_linalg_tanm, _F_linalg_coshm, _F_linalg_sinhm, _F_linalg_tanhm, _F_linalg_funm, _F_linalg_expm_frechet, _F_linalg_expm_cond, _F_linalg_solve_sylvester, _F_linalg_solve_continuous_lyapunov, _F_linalg_solve_discrete_lyapunov, _F_linalg_solve_continuous_are, _F_linalg_solve_discrete_are, _F_linalg_qz, _F_linalg_ordqz, _F_linalg_rsf2csf, _F_linalg_qr_multiply, _F_linalg_rq, _F_linalg_pinvh, _F_linalg_subspace_angles, _F_linalg_cossin, _F_linalg_ldl, _F_linalg_clarkson_woodruff_transform, _F_linalg_eig_banded, _F_linalg_eigvals_banded, _F_linalg_matmul_toeplitz, _F_linalg_solve_circulant, _F_linalg_solve_banded, _F_linalg_solveh_banded, _F_linalg_cholesky_banded, _F_linalg_cho_solve_banded, _F_linalg_solve_toeplitz, _F_linalg_qr_update, _F_linalg_qr_insert, _F_linalg_qr_delete, _F_linalg_cdf2rdf, _F_linalg_diagsvd, _F_linalg_block_diag, _F_linalg_circulant, _F_linalg_companion, _F_linalg_convolution_matrix, _F_linalg_dft, _F_linalg_fiedler, _F_linalg_fiedler_companion, _F_linalg_hadamard, _F_linalg_hankel, _F_linalg_helmert, _F_linalg_hilbert, _F_linalg_invhilbert, _F_linalg_leslie, _F_linalg_pascal, _F_linalg_invpascal, _F_linalg_toeplitz, _F_linalg_tri, _F_linalg_bandwidth, _F_linalg_issymmetric, _F_linalg_ishermitian, _F_linalg_khatri_rao, _F_linear_model_ridge_regression, _F_linear_model_lars_path, _F_linear_model_lars_path_gram, _F_linear_model_lasso_path, _F_linear_model_enet_path, _F_linear_model_orthogonal_mp, _F_linear_model_orthogonal_mp_gram, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_check_scoring, _F_metrics_confusion_matrix_at_thresholds, _F_metrics_metric_at_thresholds, _F_metrics_consensus_score, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_metrics_dist_to_rdist, _F_metrics_rdist_to_dist, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_ndimage_zoom, _F_ndimage_map_coordinates, _F_ndimage_spline_filter, _F_ndimage_spline_filter1d, _F_ndimage_affine_transform, _F_ndimage_binary_fill_holes, _F_ndimage_binary_erosion, _F_ndimage_binary_dilation, _F_ndimage_binary_opening, _F_ndimage_binary_closing, _F_ndimage_label, _F_ndimage_binary_hit_or_miss, _F_ndimage_binary_propagation, _F_ndimage_generate_binary_structure, _F_ndimage_iterate_structure, _F_ndimage_generic_filter, _F_ndimage_generic_filter1d, _F_ndimage_vectorized_filter, _F_ndimage_generic_laplace, _F_ndimage_geometric_transform, _F_ndimage_labeled_comprehension, _F_ndimage_distance_transform_edt, _F_ndimage_distance_transform_cdt, _F_ndimage_distance_transform_bf, _F_ndimage_correlate1d, _F_ndimage_convolve1d, _F_ndimage_correlate, _F_ndimage_convolve, _F_ndimage_gaussian_filter1d, _F_ndimage_gaussian_filter, _F_ndimage_uniform_filter1d, _F_ndimage_uniform_filter, _F_ndimage_prewitt, _F_ndimage_sobel, _F_ndimage_laplace, _F_ndimage_gaussian_laplace, _F_ndimage_generic_gradient_magnitude, _F_ndimage_gaussian_gradient_magnitude, _F_ndimage_minimum_filter1d, _F_ndimage_maximum_filter1d, _F_ndimage_minimum_filter, _F_ndimage_maximum_filter, _F_ndimage_rank_filter, _F_ndimage_median_filter, _F_ndimage_percentile_filter, _F_ndimage_grey_erosion, _F_ndimage_grey_dilation, _F_ndimage_grey_opening, _F_ndimage_grey_closing, _F_ndimage_morphological_gradient, _F_ndimage_morphological_laplace, _F_ndimage_white_tophat, _F_ndimage_black_tophat, _F_ndimage_fourier_gaussian, _F_ndimage_fourier_uniform, _F_ndimage_fourier_ellipsoid, _F_ndimage_fourier_shift, _F_ndimage_shift, _F_ndimage_rotate, _F_ndimage_sum_labels, _F_ndimage_mean, _F_ndimage_variance, _F_ndimage_standard_deviation, _F_ndimage_minimum, _F_ndimage_maximum, _F_ndimage_extrema, _F_ndimage_minimum_position, _F_ndimage_maximum_position, _F_ndimage_median, _F_ndimage_center_of_mass, _F_ndimage_histogram, _F_ndimage_find_objects, _F_ndimage_value_indices, _F_ndimage_watershed_ift, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neighbors_sort_graph_by_row_values, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_nn_init_uniform_, _F_nn_init_normal_, _F_nn_init_trunc_normal_, _F_nn_init_constant_, _F_nn_init_ones_, _F_nn_init_zeros_, _F_nn_init_eye_, _F_nn_init_dirac_, _F_nn_init_xavier_uniform_, _F_nn_init_xavier_normal_, _F_nn_init_kaiming_uniform_, _F_nn_init_kaiming_normal_, _F_nn_init_orthogonal_, _F_nn_init_sparse_, _F_nn_init_calculate_gain, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_milp, _F_optimize_minimize, _F_optimize_isotonic_regression, _F_optimize_linear_sum_assignment, _F_optimize_differential_evolution, _F_optimize_dual_annealing, _F_optimize_basinhopping, _F_optimize_shgo, _F_optimize_direct, _F_optimize_brute, _F_optimize_least_squares, _F_optimize_curve_fit, _F_optimize_nnls, _F_optimize_broyden1, _F_optimize_broyden2, _F_optimize_anderson, _F_optimize_newton_krylov, _F_optimize_linearmixing, _F_optimize_diagbroyden, _F_optimize_excitingmixing, _F_optimize_brenth, _F_optimize_ridder, _F_optimize_toms748, _F_optimize_fmin, _F_optimize_fmin_powell, _F_optimize_fmin_bfgs, _F_optimize_fmin_cg, _F_optimize_fmin_ncg, _F_optimize_fmin_l_bfgs_b, _F_optimize_fmin_tnc, _F_optimize_fmin_slsqp, _F_optimize_fmin_cobyla, _F_optimize_fminbound, _F_optimize_brent, _F_optimize_golden, _F_optimize_bracket, _F_optimize_leastsq, _F_optimize_quasi_newton_start, _F_optimize_bfgs_new, _F_optimize_sr1_new, _F_optimize_bfgs_update, _F_optimize_sr1_update, _F_optimize_quasi_newton_dot, _F_optimize_quasi_newton_matrix, _F_optimize_lbfgs_inverse_product, _F_optimize_lbfgs_inverse_dense, _F_optimize_root, _F_optimize_fsolve, _F_optimize_fixed_point, _F_optimize_minimize_scalar, _F_optimize_root_scalar, _F_optimize_brentq, _F_optimize_bisect, _F_optimize_newton, _F_optimize_lsq_linear, _F_optimize_line_search, _F_optimize_approx_fprime, _F_optimize_check_grad, _F_optimize_rosen, _F_optimize_rosen_der, _F_optimize_rosen_hess, _F_optimize_rosen_hess_prod, _F_optimize_quadratic_assignment, _F_optimize_Bounds, _F_optimize_LinearConstraint, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pde_heat_backward, _F_pde_advection_backward, _F_pde_wave_backward, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_sde_sdeint, _F_sde_sdeint_vjp, _F_sde_brownian_interval, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_decimate, _F_signal_coherence, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_iirnotch, _F_signal_iirpeak, _F_signal_iircomb, _F_signal_gammatone, _F_signal_findfreqs, _F_signal_band_stop_obj, _F_signal_abcd_normalize, _F_signal_choose_conv_method, _F_signal_czt_points, _F_signal_gauss_spline, _F_signal_vectorstrength, _F_signal_cspline1d, _F_signal_cspline1d_eval, _F_signal_qspline1d, _F_signal_qspline1d_eval, _F_signal_cspline2d, _F_signal_qspline2d, _F_signal_spline_filter, _F_signal_symiirorder1, _F_signal_symiirorder2, _F_signal_whittaker_henderson, _F_signal_firwin_2d, _F_signal_dfreqresp, _F_signal_dbode, _F_signal_place_poles, _F_signal_closest_STFT_dual_window, _F_signal_find_peaks_cwt, _F_signal_upfirdn_backward, _F_signal_iirfilter, _F_signal_ellip, _F_signal_bessel, _F_signal_iirdesign, _F_signal_buttord, _F_signal_cheb1ord, _F_signal_cheb2ord, _F_signal_ellipord, _F_signal_buttap, _F_signal_cheb1ap, _F_signal_cheb2ap, _F_signal_ellipap, _F_signal_besselap, _F_signal_bilinear, _F_signal_lp2lp, _F_signal_lp2hp, _F_signal_lp2bp, _F_signal_lp2bs, _F_signal_bilinear_zpk, _F_signal_lp2lp_zpk, _F_signal_lp2hp_zpk, _F_signal_lp2bp_zpk, _F_signal_lp2bs_zpk, _F_signal_kaiserord, _F_signal_kaiser_beta, _F_signal_kaiser_atten, _F_signal_firwin2, _F_signal_firls, _F_signal_remez, _F_signal_tf2zpk, _F_signal_tf2sos, _F_signal_sos2zpk, _F_signal_tf2ss, _F_signal_ss2tf, _F_signal_zpk2ss, _F_signal_ss2zpk, _F_signal_normalize, _F_signal_residue, _F_signal_residuez, _F_signal_invres, _F_signal_invresz, _F_signal_unique_roots, _F_signal_lfiltic, _F_signal_fftconvolve, _F_signal_oaconvolve, _F_signal_deconvolve, _F_signal_sepfir2d, _F_signal_minimum_phase, _F_signal_check_COLA, _F_signal_check_NOLA, _F_signal_find_peaks, _F_signal_peak_prominences, _F_signal_peak_widths, _F_signal_argrelextrema, _F_signal_argrelmin, _F_signal_argrelmax, _F_signal_wiener, _F_signal_hilbert, _F_signal_hilbert2, _F_signal_envelope, _F_signal_resample, _F_signal_czt, _F_signal_zoom_fft, _F_signal_unit_impulse, _F_signal_max_len_seq, _F_signal_lsim, _F_signal_impulse, _F_signal_step, _F_signal_dlsim, _F_signal_dimpulse, _F_signal_dstep, _F_signal_freqresp, _F_signal_bode, _F_signal_cont2discrete, _F_signal_czt_apply, _F_signal_zoom_fft_apply, _F_signal_czt_apply_points, _F_signal_zoom_fft_apply_points, _F_signal_freqz, _F_signal_freqz_sos, _F_signal_sosfreqz, _F_signal_freqz_zpk, _F_signal_freqs, _F_signal_freqs_zpk, _F_signal_group_delay, _F_signal_convolve2d, _F_signal_correlate2d, _F_signal_correlation_lags, _F_signal_order_filter, _F_signal_medfilt, _F_signal_medfilt2d, _F_signal_savgol_coeffs, _F_signal_savgol_filter, _F_signal_chirp, _F_signal_gausspulse, _F_signal_sawtooth, _F_signal_square, _F_signal_sweep_poly, _F_signal_short_time_fft, _F_signal_stft_from_dual, _F_signal_stft_from_window, _F_signal_stft_from_win_equals_dual, _F_signal_stft_scaled, _F_signal_short_time_stft, _F_signal_short_time_spectrogram, _F_signal_short_time_istft, _F_signal_stft_p_max, _F_signal_stft_k_max, _F_signal_stft_p_num, _F_signal_stft_upper_border_begin, _F_signal_stft_p_range, _F_signal_stft_t, _F_signal_stft_nearest_k_p, _F_signal_stft_extent, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_signal_system_states, _F_signal_system_discrete_states, _F_signal_system_tf, _F_signal_system_output, _F_signal_system_impulse, _F_signal_system_step, _F_signal_system_freqresp, _F_signal_system_bode, _F_signal_system_to_tf, _F_signal_system_to_zpk, _F_signal_system_to_ss, _F_signal_system_tf_to_discrete, _F_signal_system_zpk_to_discrete, _F_signal_system_ss_to_discrete, _F_signal_system_series, _F_signal_system_parallel, _F_signal_system_difference, _F_signal_system_scaled, _F_signal_system_scaled_output, _F_signal_system_divided, _F_signal_system_offset, _F_signal_system_offset_less, _F_signal_system_offset_from, _F_signal_system_negated, _F_signal_windows_boxcar, _F_signal_windows_triang, _F_signal_windows_parzen, _F_signal_windows_bohman, _F_signal_windows_blackman, _F_signal_windows_nuttall, _F_signal_windows_blackmanharris, _F_signal_windows_flattop, _F_signal_windows_bartlett, _F_signal_windows_hann, _F_signal_windows_barthann, _F_signal_windows_hamming, _F_signal_windows_cosine, _F_signal_windows_kaiser, _F_signal_windows_gaussian, _F_signal_windows_general_gaussian, _F_signal_windows_tukey, _F_signal_windows_exponential, _F_signal_windows_lanczos, _F_signal_windows_general_hamming, _F_signal_windows_general_cosine, _F_signal_windows_taylor, _F_signal_windows_chebwin, _F_signal_windows_kaiser_bessel_derived, _F_signal_windows_dpss, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_run, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_sparse_kron, _F_sparse_kronsum, _F_sparse_tril, _F_sparse_triu, _F_sparse_hstack, _F_sparse_vstack, _F_sparse_block_array, _F_sparse_bmat, _F_sparse_block_diag, _F_sparse_eye, _F_sparse_eye_array, _F_sparse_identity, _F_sparse_diags, _F_sparse_diags_array, _F_sparse_spdiags, _F_sparse_random, _F_sparse_rand, _F_sparse_random_array, _F_sparse_swapaxes, _F_sparse_permute_dims, _F_sparse_matrix_transpose, _F_sparse_load_npz, _F_sparse_find, _F_sparse_save_npz, _F_sparse_linalg_expm_multiply, _F_sparse_linalg_lobpcg, _F_sparse_linalg_funm_multiply_krylov, _F_sparse_linalg_spsolve, _F_sparse_linalg_splu, _F_sparse_linalg_spilu, _F_sparse_linalg_factorized, _F_sparse_linalg_splu_solve, _F_sparse_linalg_spsolve_triangular, _F_sparse_linalg_inv, _F_sparse_linalg_expm, _F_sparse_linalg_norm, _F_sparse_linalg_onenormest, _F_sparse_linalg_is_sptriangular, _F_sparse_linalg_spbandwidth, _F_sparse_linalg_matrix_power, _F_sparse_linalg_laplacian_nd_apply, _F_sparse_linalg_laplacian_nd_toarray, _F_sparse_linalg_laplacian_nd_tosparse, _F_sparse_linalg_laplacian_nd_eigenvalues, _F_sparse_linalg_laplacian_nd_eigenvectors, _F_sparse_linalg_ruge_stuben_hierarchy, _F_sparse_linalg_smoothed_aggregation_hierarchy, _F_sparse_linalg_multigrid_solve, _F_sparse_linalg_multigrid_preconditioner, _F_sparse_linalg_multigrid_levels, _F_sparse_linalg_multigrid_level, _F_sparse_linalg_multigrid_operator_complexity, _F_sparse_linalg_multigrid_grid_complexity, _F_sparse_linalg_linear_operator, _F_sparse_linalg_operator_from_matrix, _F_sparse_linalg_operator_identity, _F_sparse_linalg_operator_diagonal, _F_sparse_linalg_operator_block_diagonal, _F_sparse_linalg_operator_kronecker, _F_sparse_linalg_operator_sum, _F_sparse_linalg_operator_difference, _F_sparse_linalg_operator_product, _F_sparse_linalg_operator_scaled, _F_sparse_linalg_operator_negated, _F_sparse_linalg_operator_power, _F_sparse_linalg_operator_adjoint, _F_sparse_linalg_operator_apply, _F_sparse_linalg_operator_apply_adjoint, _F_sparse_linalg_operator_args_gradient, _F_sparse_linalg_cg, _F_sparse_linalg_bicgstab, _F_sparse_linalg_gmres, _F_sparse_linalg_minres, _F_sparse_linalg_lsqr, _F_sparse_linalg_lsmr, _F_sparse_linalg_bicg, _F_sparse_linalg_cgs, _F_sparse_linalg_tfqmr, _F_sparse_linalg_qmr, _F_sparse_linalg_lgmres, _F_sparse_linalg_gcrotmk, _F_sparse_linalg_eigsh, _F_sparse_linalg_eigs, _F_sparse_linalg_svds, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_spatial_distance_directed_hausdorff, _F_spatial_distance_is_valid_dm, _F_spatial_distance_is_valid_y, _F_spatial_distance_num_obs_dm, _F_spatial_distance_num_obs_y, _F_spatial_distance_matrix, _F_spatial_procrustes, _F_spatial_ConvexHull, _F_spatial_Delaunay, _F_spatial_Voronoi, _F_spatial_SphericalVoronoi, _F_spatial_HalfspaceIntersection, _F_spatial_tsearch, _F_spatial_kdtree_query, _F_spatial_kdtree_query_ball_point, _F_spatial_kdtree_query_ball_tree, _F_spatial_kdtree_query_pairs, _F_spatial_kdtree_count_neighbors, _F_spatial_kdtree_sparse_distance_matrix, _F_spatial_minkowski_distance_p, _F_spatial_minkowski_distance, _F_spatial_geometric_slerp, _F_spatial_rectangle, _F_spatial_rectangle_volume, _F_spatial_rectangle_split, _F_spatial_rectangle_min_distance_point, _F_spatial_rectangle_max_distance_point, _F_spatial_rectangle_min_distance_rectangle, _F_spatial_rectangle_max_distance_rectangle, _F_spatial_transform_rotation_from_quat, _F_spatial_transform_rotation_from_matrix, _F_spatial_transform_rotation_from_rotvec, _F_spatial_transform_rotation_from_mrp, _F_spatial_transform_rotation_from_euler, _F_spatial_transform_rotation_from_davenport, _F_spatial_transform_rotation_as_quat, _F_spatial_transform_rotation_as_matrix, _F_spatial_transform_rotation_as_rotvec, _F_spatial_transform_rotation_as_mrp, _F_spatial_transform_rotation_as_euler, _F_spatial_transform_rotation_as_davenport, _F_spatial_transform_rotation_multiply, _F_spatial_transform_rotation_inv, _F_spatial_transform_rotation_power, _F_spatial_transform_rotation_magnitude, _F_spatial_transform_rotation_approx_equal, _F_spatial_transform_rotation_apply, _F_spatial_transform_rotation_mean, _F_spatial_transform_rotation_reduce, _F_spatial_transform_rotation_concatenate, _F_spatial_transform_rotation_identity, _F_spatial_transform_rotation_random, _F_spatial_transform_rotation_create_group, _F_spatial_transform_rotation_align_vectors, _F_spatial_transform_slerp, _F_spatial_transform_rotation_spline, _F_spatial_transform_rotation_spline_evaluate, _F_spatial_transform_rigid_transform_from_matrix, _F_spatial_transform_rigid_transform_from_rotation, _F_spatial_transform_rigid_transform_from_translation, _F_spatial_transform_rigid_transform_from_components, _F_spatial_transform_rigid_transform_from_exp_coords, _F_spatial_transform_rigid_transform_from_dual_quat, _F_spatial_transform_rigid_transform_as_exp_coords, _F_spatial_transform_rigid_transform_as_dual_quat, _F_spatial_transform_rigid_transform_as_components, _F_spatial_transform_rigid_transform_multiply, _F_spatial_transform_rigid_transform_inv, _F_spatial_transform_rigid_transform_power, _F_spatial_transform_rigid_transform_apply, _F_spatial_transform_rigid_transform_mean, _F_spatial_transform_rigid_transform_concatenate, _F_spatial_transform_rigid_transform_identity, _F_spatial_distance_euclidean, _F_spatial_distance_sqeuclidean, _F_spatial_distance_cityblock, _F_spatial_distance_chebyshev, _F_spatial_distance_minkowski, _F_spatial_distance_cosine, _F_spatial_distance_correlation, _F_spatial_distance_canberra, _F_spatial_distance_braycurtis, _F_spatial_distance_jensenshannon, _F_spatial_distance_seuclidean, _F_spatial_distance_mahalanobis, _F_spatial_distance_hamming, _F_spatial_distance_jaccard, _F_spatial_distance_dice, _F_spatial_distance_rogerstanimoto, _F_spatial_distance_russellrao, _F_spatial_distance_sokalsneath, _F_spatial_distance_yule, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_jvp, _F_special_yvp, _F_special_ivp, _F_special_kvp, _F_special_hankel1, _F_special_hankel1e, _F_special_hankel2, _F_special_hankel2e, _F_special_h1vp, _F_special_h2vp, _F_special_spherical_jn, _F_special_spherical_yn, _F_special_spherical_in, _F_special_spherical_kn, _F_special_airy, _F_special_airye, _F_special_struve, _F_special_modstruve, _F_special_jn_zeros, _F_special_jnp_zeros, _F_special_yn_zeros, _F_special_ynp_zeros, _F_special_jnyn_zeros, _F_special_y0_zeros, _F_special_y1_zeros, _F_special_y1p_zeros, _F_special_ai_zeros, _F_special_bi_zeros, _F_special_bdtr, _F_special_bdtrc, _F_special_bdtri, _F_special_nbdtr, _F_special_nbdtrc, _F_special_nbdtri, _F_special_pdtr, _F_special_pdtrc, _F_special_pdtri, _F_special_kolmogorov, _F_special_kolmogi, _F_special_smirnov, _F_special_smirnovi, _F_special_owens_t, _F_special_boxcox, _F_special_boxcox1p, _F_special_inv_boxcox, _F_special_inv_boxcox1p, _F_special_zetac, _F_special_wrightomega, _F_special_lambertw, _F_special_bernoulli, _F_special_euler, _F_special_gamma, _F_special_loggamma, _F_special_rgamma, _F_special_gammasgn, _F_special_beta, _F_special_betaln, _F_special_poch, _F_special_multigammaln, _F_special_binom, _F_special_comb, _F_special_perm, _F_special_factorial, _F_special_factorial2, _F_special_factorialk, _F_special_erfinv, _F_special_erfcinv, _F_special_erfcx, _F_special_erfi, _F_special_dawsn, _F_special_wofz, _F_special_voigt_profile, _F_special_fresnel, _F_special_kl_div, _F_special_huber, _F_special_pseudo_huber, _F_special_cbrt, _F_special_exp2, _F_special_exp10, _F_special_cosm1, _F_special_powm1, _F_special_sinc, _F_special_exprel, _F_special_round, _F_special_sindg, _F_special_cosdg, _F_special_tandg, _F_special_cotdg, _F_special_radian, _F_special_agm, _F_special_expi, _F_special_exp1, _F_special_expn, _F_special_shichi, _F_special_sici, _F_special_spence, _F_special_jv, _F_special_jve, _F_special_jn, _F_special_yv, _F_special_yve, _F_special_yn, _F_special_iv, _F_special_ive, _F_special_kv, _F_special_kve, _F_special_kn, _F_special_j0, _F_special_j1, _F_special_y0, _F_special_y1, _F_special_i0e, _F_special_i1, _F_special_i1e, _F_special_k0, _F_special_k1, _F_special_k0e, _F_special_k1e, _F_special_ellipk, _F_special_ellipkm1, _F_special_ellipkinc, _F_special_ellipe, _F_special_ellipeinc, _F_special_ellipj, _F_special_elliprc, _F_special_elliprd, _F_special_elliprf, _F_special_elliprg, _F_special_elliprj, _F_special_hyp0f1, _F_special_hyp1f1, _F_special_hyp2f1, _F_special_hyperu, _F_special_lqn, _F_special_ber, _F_special_bei, _F_special_ker, _F_special_kei, _F_special_berp, _F_special_beip, _F_special_kerp, _F_special_keip, _F_special_kelvin, _F_special_itj0y0, _F_special_it2j0y0, _F_special_iti0k0, _F_special_it2i0k0, _F_special_itstruve0, _F_special_it2struve0, _F_special_itmodstruve0, _F_special_besselpoly, _F_special_jnjnp_zeros, _F_special_lpmv, _F_special_legendre_p, _F_special_legendre_p_all, _F_special_assoc_legendre_p, _F_special_assoc_legendre_p_all, _F_special_sph_legendre_p, _F_special_sph_legendre_p_all, _F_special_sph_harm_y, _F_special_sph_harm_y_all, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_log_ndtr, _F_special_mathieu_modcem1, _F_special_mathieu_modsem1, _F_special_mathieu_modcem2, _F_special_mathieu_modsem2, _F_special_pro_rad2, _F_special_obl_rad2, _F_special_pro_ang1_cv, _F_special_obl_ang1_cv, _F_special_pro_rad1_cv, _F_special_obl_rad1_cv, _F_special_pro_rad2_cv, _F_special_obl_rad2_cv, _F_special_pro_cv_seq, _F_special_obl_cv_seq, _F_special_mathieu_even_coef, _F_special_mathieu_odd_coef, _F_special_modfresnelp, _F_special_modfresnelm, _F_special_itairy, _F_special_ber_zeros, _F_special_bei_zeros, _F_special_ker_zeros, _F_special_kei_zeros, _F_special_berp_zeros, _F_special_beip_zeros, _F_special_kerp_zeros, _F_special_keip_zeros, _F_special_kelvin_zeros, _F_special_erf_zeros, _F_special_fresnelc_zeros, _F_special_fresnels_zeros, _F_special_fresnel_zeros, _F_special_roots_chebyc, _F_special_roots_chebys, _F_special_roots_sh_legendre, _F_special_roots_sh_chebyt, _F_special_roots_sh_chebyu, _F_special_roots_sh_jacobi, _F_special_assoc_laguerre, _F_special_diric, _F_special_tklmbda, _F_special_lmbda, _F_special_riccati_jn, _F_special_riccati_yn, _F_special_pbdv_seq, _F_special_pbvv_seq, _F_special_pbdn_seq, _F_special_lqmn, _F_special_ellip_harm, _F_special_ellip_harm_2, _F_special_ellip_normal, _F_special_bdtrik, _F_special_bdtrin, _F_special_btdtria, _F_special_btdtrib, _F_special_fdtridfd, _F_special_nbdtrik, _F_special_nbdtrin, _F_special_stdtridf, _F_special_gdtrib, _F_special_pdtrik, _F_special_chdtriv, _F_special_chndtr, _F_special_chndtrix, _F_special_chndtridf, _F_special_chndtrinc, _F_special_nctdtr, _F_special_nctdtrit, _F_special_nctdtridf, _F_special_nctdtrinc, _F_special_ncfdtr, _F_special_ncfdtri, _F_special_ncfdtridfn, _F_special_ncfdtridfd, _F_special_ncfdtrinc, _F_special_nrdtrimn, _F_special_nrdtrisd, _F_special_ndtri_exp, _F_special_gdtria, _F_special_gdtrix, _F_special_wright_bessel, _F_special_log_wright_bessel, _F_special_eval_legendre, _F_special_eval_sh_legendre, _F_special_eval_chebyt, _F_special_eval_chebyc, _F_special_eval_sh_chebyt, _F_special_eval_chebyu, _F_special_eval_chebys, _F_special_eval_sh_chebyu, _F_special_eval_jacobi, _F_special_eval_sh_jacobi, _F_special_eval_gegenbauer, _F_special_eval_laguerre, _F_special_eval_genlaguerre, _F_special_eval_hermite, _F_special_eval_hermitenorm, _F_special_roots_jacobi, _F_special_roots_gegenbauer, _F_special_roots_genlaguerre, _F_special_roots_laguerre, _F_special_roots_hermite, _F_special_roots_hermitenorm, _F_special_roots_chebyt, _F_special_roots_chebyu, _F_special_roots_legendre, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_stirling2, _F_special_mathieu_a, _F_special_mathieu_b, _F_special_mathieu_cem, _F_special_mathieu_sem, _F_special_pro_cv, _F_special_obl_cv, _F_special_pro_ang1, _F_special_obl_ang1, _F_special_pro_rad1, _F_special_obl_rad1, _F_special_pbdv, _F_special_pbvv, _F_special_pbwa, _F_stats_mannwhitneyu, _F_stats_ranksums, _F_stats_wilcoxon, _F_stats_ttest_ind, _F_stats_ttest_rel, _F_stats_ttest_1samp, _F_stats_false_discovery_control, _F_stats_multipletests, _F_stats_ttest_confidence_interval, _F_stats_rankdata, _F_stats_ks_2samp, _F_stats_pearsonr, _F_stats_pearsonr_confidence_interval, _F_stats_spearmanr, _F_stats_kendalltau, _F_stats_f_oneway, _F_stats_chi2_contingency, _F_stats_describe, _F_stats_sem, _F_stats_iqr, _F_stats_zscore, _F_stats_alpha_pdf, _F_stats_alpha_logpdf, _F_stats_alpha_cdf, _F_stats_alpha_logcdf, _F_stats_alpha_sf, _F_stats_alpha_logsf, _F_stats_alpha_ppf, _F_stats_alpha_isf, _F_stats_alpha_mean, _F_stats_alpha_var, _F_stats_alpha_std, _F_stats_alpha_median, _F_stats_alpha_support, _F_stats_alpha_interval, _F_stats_alpha_stats, _F_stats_alpha_moment, _F_stats_alpha_entropy, _F_stats_alpha_expect, _F_stats_alpha_rvs, _F_stats_alpha_fit, _F_stats_alpha_nnlf, _F_stats_anglit_pdf, _F_stats_anglit_logpdf, _F_stats_anglit_cdf, _F_stats_anglit_logcdf, _F_stats_anglit_sf, _F_stats_anglit_logsf, _F_stats_anglit_ppf, _F_stats_anglit_isf, _F_stats_anglit_mean, _F_stats_anglit_var, _F_stats_anglit_std, _F_stats_anglit_median, _F_stats_anglit_support, _F_stats_anglit_interval, _F_stats_anglit_stats, _F_stats_anglit_moment, _F_stats_anglit_entropy, _F_stats_anglit_expect, _F_stats_anglit_rvs, _F_stats_anglit_fit, _F_stats_anglit_nnlf, _F_stats_arcsine_pdf, _F_stats_arcsine_logpdf, _F_stats_arcsine_cdf, _F_stats_arcsine_logcdf, _F_stats_arcsine_sf, _F_stats_arcsine_logsf, _F_stats_arcsine_ppf, _F_stats_arcsine_isf, _F_stats_arcsine_mean, _F_stats_arcsine_var, _F_stats_arcsine_std, _F_stats_arcsine_median, _F_stats_arcsine_support, _F_stats_arcsine_interval, _F_stats_arcsine_stats, _F_stats_arcsine_moment, _F_stats_arcsine_entropy, _F_stats_arcsine_expect, _F_stats_arcsine_rvs, _F_stats_arcsine_fit, _F_stats_arcsine_nnlf, _F_stats_argus_pdf, _F_stats_argus_logpdf, _F_stats_argus_cdf, _F_stats_argus_logcdf, _F_stats_argus_sf, _F_stats_argus_logsf, _F_stats_argus_ppf, _F_stats_argus_isf, _F_stats_argus_mean, _F_stats_argus_var, _F_stats_argus_std, _F_stats_argus_median, _F_stats_argus_support, _F_stats_argus_interval, _F_stats_argus_stats, _F_stats_argus_moment, _F_stats_argus_entropy, _F_stats_argus_expect, _F_stats_argus_rvs, _F_stats_argus_fit, _F_stats_argus_nnlf, _F_stats_bernoulli_pmf, _F_stats_bernoulli_logpmf, _F_stats_bernoulli_cdf, _F_stats_bernoulli_sf, _F_stats_bernoulli_ppf, _F_stats_bernoulli_mean, _F_stats_bernoulli_var, _F_stats_bernoulli_std, _F_stats_bernoulli_stats, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_logcdf, _F_stats_beta_logsf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_beta_fit, _F_stats_beta_nnlf, _F_stats_beta_mean, _F_stats_beta_var, _F_stats_beta_std, _F_stats_beta_median, _F_stats_beta_support, _F_stats_beta_interval, _F_stats_beta_stats, _F_stats_beta_moment, _F_stats_beta_entropy, _F_stats_beta_expect, _F_stats_beta_rvs, _F_stats_betabinom_pmf, _F_stats_betabinom_logpmf, _F_stats_betabinom_cdf, _F_stats_betabinom_sf, _F_stats_betabinom_ppf, _F_stats_betabinom_mean, _F_stats_betabinom_var, _F_stats_betabinom_std, _F_stats_betabinom_stats, _F_stats_betanbinom_pmf, _F_stats_betanbinom_logpmf, _F_stats_betanbinom_cdf, _F_stats_betanbinom_sf, _F_stats_betanbinom_ppf, _F_stats_betanbinom_mean, _F_stats_betanbinom_var, _F_stats_betanbinom_std, _F_stats_betanbinom_stats, _F_stats_betaprime_pdf, _F_stats_betaprime_logpdf, _F_stats_betaprime_cdf, _F_stats_betaprime_logcdf, _F_stats_betaprime_sf, _F_stats_betaprime_logsf, _F_stats_betaprime_ppf, _F_stats_betaprime_isf, _F_stats_betaprime_mean, _F_stats_betaprime_var, _F_stats_betaprime_std, _F_stats_betaprime_median, _F_stats_betaprime_support, _F_stats_betaprime_interval, _F_stats_betaprime_stats, _F_stats_betaprime_moment, _F_stats_betaprime_entropy, _F_stats_betaprime_expect, _F_stats_betaprime_rvs, _F_stats_betaprime_fit, _F_stats_betaprime_nnlf, _F_stats_binom_pmf, _F_stats_binom_logpmf, _F_stats_binom_cdf, _F_stats_binom_sf, _F_stats_binom_ppf, _F_stats_binom_mean, _F_stats_binom_var, _F_stats_binom_std, _F_stats_binom_stats, _F_stats_scoreatpercentile, _F_stats_cumfreq, _F_stats_relfreq, _F_stats_ecdf, _F_stats_ecdf_evaluate, _F_stats_ecdf_confidence_interval, _F_stats_binned_statistic, _F_stats_binned_statistic_2d, _F_stats_binned_statistic_dd, _F_stats_boltzmann_pmf, _F_stats_boltzmann_logpmf, _F_stats_boltzmann_cdf, _F_stats_boltzmann_sf, _F_stats_boltzmann_ppf, _F_stats_boltzmann_mean, _F_stats_boltzmann_var, _F_stats_boltzmann_std, _F_stats_boltzmann_stats, _F_stats_bradford_pdf, _F_stats_bradford_logpdf, _F_stats_bradford_cdf, _F_stats_bradford_logcdf, _F_stats_bradford_sf, _F_stats_bradford_logsf, _F_stats_bradford_ppf, _F_stats_bradford_isf, _F_stats_bradford_mean, _F_stats_bradford_var, _F_stats_bradford_std, _F_stats_bradford_median, _F_stats_bradford_support, _F_stats_bradford_interval, _F_stats_bradford_stats, _F_stats_bradford_moment, _F_stats_bradford_entropy, _F_stats_bradford_expect, _F_stats_bradford_rvs, _F_stats_bradford_fit, _F_stats_bradford_nnlf, _F_stats_burr_pdf, _F_stats_burr_logpdf, _F_stats_burr_cdf, _F_stats_burr_logcdf, _F_stats_burr_sf, _F_stats_burr_logsf, _F_stats_burr_ppf, _F_stats_burr_isf, _F_stats_burr_mean, _F_stats_burr_var, _F_stats_burr_std, _F_stats_burr_median, _F_stats_burr_support, _F_stats_burr_interval, _F_stats_burr_stats, _F_stats_burr_moment, _F_stats_burr_entropy, _F_stats_burr_expect, _F_stats_burr_rvs, _F_stats_burr12_pdf, _F_stats_burr12_logpdf, _F_stats_burr12_cdf, _F_stats_burr12_logcdf, _F_stats_burr12_sf, _F_stats_burr12_logsf, _F_stats_burr12_ppf, _F_stats_burr12_isf, _F_stats_burr12_mean, _F_stats_burr12_var, _F_stats_burr12_std, _F_stats_burr12_median, _F_stats_burr12_support, _F_stats_burr12_interval, _F_stats_burr12_stats, _F_stats_burr12_moment, _F_stats_burr12_entropy, _F_stats_burr12_expect, _F_stats_burr12_rvs, _F_stats_burr12_fit, _F_stats_burr12_nnlf, _F_stats_burr_fit, _F_stats_burr_nnlf, _F_stats_cauchy_pdf, _F_stats_cauchy_logpdf, _F_stats_cauchy_cdf, _F_stats_cauchy_logcdf, _F_stats_cauchy_sf, _F_stats_cauchy_logsf, _F_stats_cauchy_ppf, _F_stats_cauchy_isf, _F_stats_cauchy_mean, _F_stats_cauchy_var, _F_stats_cauchy_std, _F_stats_cauchy_median, _F_stats_cauchy_support, _F_stats_cauchy_interval, _F_stats_cauchy_stats, _F_stats_cauchy_moment, _F_stats_cauchy_entropy, _F_stats_cauchy_expect, _F_stats_cauchy_rvs, _F_stats_cauchy_fit, _F_stats_cauchy_nnlf, _F_stats_chi_pdf, _F_stats_chi_logpdf, _F_stats_chi_cdf, _F_stats_chi_logcdf, _F_stats_chi_sf, _F_stats_chi_logsf, _F_stats_chi_ppf, _F_stats_chi_isf, _F_stats_chi_mean, _F_stats_chi_var, _F_stats_chi_std, _F_stats_chi_median, _F_stats_chi_support, _F_stats_chi_interval, _F_stats_chi_stats, _F_stats_chi_moment, _F_stats_chi_entropy, _F_stats_chi_expect, _F_stats_chi_rvs, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_logcdf, _F_stats_chi2_logsf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_chi2_fit, _F_stats_chi2_nnlf, _F_stats_chi2_mean, _F_stats_chi2_var, _F_stats_chi2_std, _F_stats_chi2_median, _F_stats_chi2_support, _F_stats_chi2_interval, _F_stats_chi2_stats, _F_stats_chi2_moment, _F_stats_chi2_entropy, _F_stats_chi2_expect, _F_stats_chi2_rvs, _F_stats_chi_fit, _F_stats_chi_nnlf, _F_stats_contingency_crosstab, _F_stats_contingency_margins, _F_stats_contingency_relative_risk, _F_stats_contingency_relative_risk_confidence_interval, _F_stats_contingency_odds_ratio, _F_stats_contingency_odds_ratio_confidence_interval, _F_stats_contingency_expected_freq, _F_stats_contingency_association, _F_stats_cosine_pdf, _F_stats_cosine_logpdf, _F_stats_cosine_cdf, _F_stats_cosine_logcdf, _F_stats_cosine_sf, _F_stats_cosine_logsf, _F_stats_cosine_ppf, _F_stats_cosine_isf, _F_stats_cosine_mean, _F_stats_cosine_var, _F_stats_cosine_std, _F_stats_cosine_median, _F_stats_cosine_support, _F_stats_cosine_interval, _F_stats_cosine_stats, _F_stats_cosine_moment, _F_stats_cosine_entropy, _F_stats_cosine_expect, _F_stats_cosine_rvs, _F_stats_cosine_fit, _F_stats_cosine_nnlf, _F_stats_covariance_from_diagonal, _F_stats_covariance_from_precision, _F_stats_covariance_from_cholesky, _F_stats_covariance_from_eigendecomposition, _F_stats_covariance_whiten, _F_stats_covariance_colorize, _F_stats_covariance_matrix, _F_stats_covariance_log_pdet, _F_stats_covariance_rank, _F_stats_covariance_shape, _F_stats_crystalball_pdf, _F_stats_crystalball_logpdf, _F_stats_crystalball_cdf, _F_stats_crystalball_logcdf, _F_stats_crystalball_sf, _F_stats_crystalball_logsf, _F_stats_crystalball_ppf, _F_stats_crystalball_isf, _F_stats_crystalball_mean, _F_stats_crystalball_var, _F_stats_crystalball_std, _F_stats_crystalball_median, _F_stats_crystalball_support, _F_stats_crystalball_interval, _F_stats_crystalball_stats, _F_stats_crystalball_moment, _F_stats_crystalball_entropy, _F_stats_crystalball_expect, _F_stats_crystalball_rvs, _F_stats_crystalball_fit, _F_stats_crystalball_nnlf, _F_stats_density_support, _F_stats_density_ends, _F_stats_density_pdf, _F_stats_density_logpdf, _F_stats_density_cdf, _F_stats_density_logcdf, _F_stats_density_sf, _F_stats_density_logsf, _F_stats_density_ppf, _F_stats_density_isf, _F_stats_density_moment, _F_stats_density_mean, _F_stats_density_var, _F_stats_density_std, _F_stats_density_stats, _F_stats_density_entropy, _F_stats_density_median, _F_stats_density_interval, _F_stats_density_expect, _F_stats_density_rvs, _F_stats_density_nnlf, _F_stats_density_fit, _F_stats_dgamma_pdf, _F_stats_dgamma_logpdf, _F_stats_dgamma_cdf, _F_stats_dgamma_logcdf, _F_stats_dgamma_sf, _F_stats_dgamma_logsf, _F_stats_dgamma_ppf, _F_stats_dgamma_isf, _F_stats_dgamma_mean, _F_stats_dgamma_var, _F_stats_dgamma_std, _F_stats_dgamma_median, _F_stats_dgamma_support, _F_stats_dgamma_interval, _F_stats_dgamma_stats, _F_stats_dgamma_moment, _F_stats_dgamma_entropy, _F_stats_dgamma_expect, _F_stats_dgamma_rvs, _F_stats_dgamma_fit, _F_stats_dgamma_nnlf, _F_stats_dirichlet_pdf, _F_stats_dirichlet_logpdf, _F_stats_dirichlet_rvs, _F_stats_dirichlet_entropy, _F_stats_dirichlet_mean, _F_stats_dirichlet_var, _F_stats_dirichlet_cov, _F_stats_dirichlet_multinomial_pmf, _F_stats_dirichlet_multinomial_logpmf, _F_stats_dirichlet_multinomial_mean, _F_stats_dirichlet_multinomial_var, _F_stats_dirichlet_multinomial_cov, _F_stats_dlaplace_pmf, _F_stats_dlaplace_logpmf, _F_stats_dlaplace_cdf, _F_stats_dlaplace_sf, _F_stats_dlaplace_ppf, _F_stats_dlaplace_mean, _F_stats_dlaplace_var, _F_stats_dlaplace_std, _F_stats_dlaplace_stats, _F_stats_dpareto_lognorm_pdf, _F_stats_dpareto_lognorm_logpdf, _F_stats_dpareto_lognorm_cdf, _F_stats_dpareto_lognorm_logcdf, _F_stats_dpareto_lognorm_sf, _F_stats_dpareto_lognorm_logsf, _F_stats_dpareto_lognorm_ppf, _F_stats_dpareto_lognorm_isf, _F_stats_dpareto_lognorm_mean, _F_stats_dpareto_lognorm_var, _F_stats_dpareto_lognorm_std, _F_stats_dpareto_lognorm_median, _F_stats_dpareto_lognorm_support, _F_stats_dpareto_lognorm_interval, _F_stats_dpareto_lognorm_stats, _F_stats_dpareto_lognorm_moment, _F_stats_dpareto_lognorm_entropy, _F_stats_dpareto_lognorm_expect, _F_stats_dpareto_lognorm_rvs, _F_stats_dpareto_lognorm_fit, _F_stats_dpareto_lognorm_nnlf, _F_stats_dweibull_pdf, _F_stats_dweibull_logpdf, _F_stats_dweibull_cdf, _F_stats_dweibull_logcdf, _F_stats_dweibull_sf, _F_stats_dweibull_logsf, _F_stats_dweibull_ppf, _F_stats_dweibull_isf, _F_stats_dweibull_mean, _F_stats_dweibull_var, _F_stats_dweibull_std, _F_stats_dweibull_median, _F_stats_dweibull_support, _F_stats_dweibull_interval, _F_stats_dweibull_stats, _F_stats_dweibull_moment, _F_stats_dweibull_entropy, _F_stats_dweibull_expect, _F_stats_dweibull_rvs, _F_stats_dweibull_fit, _F_stats_dweibull_nnlf, _F_stats_erlang_pdf, _F_stats_erlang_logpdf, _F_stats_erlang_cdf, _F_stats_erlang_logcdf, _F_stats_erlang_sf, _F_stats_erlang_logsf, _F_stats_erlang_ppf, _F_stats_erlang_isf, _F_stats_erlang_mean, _F_stats_erlang_var, _F_stats_erlang_std, _F_stats_erlang_median, _F_stats_erlang_support, _F_stats_erlang_interval, _F_stats_erlang_stats, _F_stats_erlang_moment, _F_stats_erlang_entropy, _F_stats_erlang_expect, _F_stats_erlang_rvs, _F_stats_erlang_fit, _F_stats_erlang_nnlf, _F_stats_expon_pdf, _F_stats_expon_logpdf, _F_stats_expon_cdf, _F_stats_expon_logcdf, _F_stats_expon_sf, _F_stats_expon_logsf, _F_stats_expon_ppf, _F_stats_expon_isf, _F_stats_expon_mean, _F_stats_expon_var, _F_stats_expon_std, _F_stats_expon_median, _F_stats_expon_support, _F_stats_expon_interval, _F_stats_expon_stats, _F_stats_expon_moment, _F_stats_expon_entropy, _F_stats_expon_expect, _F_stats_expon_rvs, _F_stats_expon_fit, _F_stats_expon_nnlf, _F_stats_exponnorm_pdf, _F_stats_exponnorm_logpdf, _F_stats_exponnorm_cdf, _F_stats_exponnorm_logcdf, _F_stats_exponnorm_sf, _F_stats_exponnorm_logsf, _F_stats_exponnorm_ppf, _F_stats_exponnorm_isf, _F_stats_exponnorm_mean, _F_stats_exponnorm_var, _F_stats_exponnorm_std, _F_stats_exponnorm_median, _F_stats_exponnorm_support, _F_stats_exponnorm_interval, _F_stats_exponnorm_stats, _F_stats_exponnorm_moment, _F_stats_exponnorm_entropy, _F_stats_exponnorm_expect, _F_stats_exponnorm_rvs, _F_stats_exponnorm_fit, _F_stats_exponnorm_nnlf, _F_stats_exponpow_pdf, _F_stats_exponpow_logpdf, _F_stats_exponpow_cdf, _F_stats_exponpow_logcdf, _F_stats_exponpow_sf, _F_stats_exponpow_logsf, _F_stats_exponpow_ppf, _F_stats_exponpow_isf, _F_stats_exponpow_mean, _F_stats_exponpow_var, _F_stats_exponpow_std, _F_stats_exponpow_median, _F_stats_exponpow_support, _F_stats_exponpow_interval, _F_stats_exponpow_stats, _F_stats_exponpow_moment, _F_stats_exponpow_entropy, _F_stats_exponpow_expect, _F_stats_exponpow_rvs, _F_stats_exponpow_fit, _F_stats_exponpow_nnlf, _F_stats_exponweib_pdf, _F_stats_exponweib_logpdf, _F_stats_exponweib_cdf, _F_stats_exponweib_logcdf, _F_stats_exponweib_sf, _F_stats_exponweib_logsf, _F_stats_exponweib_ppf, _F_stats_exponweib_isf, _F_stats_exponweib_mean, _F_stats_exponweib_var, _F_stats_exponweib_std, _F_stats_exponweib_median, _F_stats_exponweib_support, _F_stats_exponweib_interval, _F_stats_exponweib_stats, _F_stats_exponweib_moment, _F_stats_exponweib_entropy, _F_stats_exponweib_expect, _F_stats_exponweib_rvs, _F_stats_exponweib_fit, _F_stats_exponweib_nnlf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_logcdf, _F_stats_f_logsf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_f_fit, _F_stats_f_nnlf, _F_stats_f_mean, _F_stats_f_var, _F_stats_f_std, _F_stats_f_median, _F_stats_f_support, _F_stats_f_interval, _F_stats_f_stats, _F_stats_f_moment, _F_stats_f_entropy, _F_stats_f_expect, _F_stats_f_rvs, _F_stats_fatiguelife_pdf, _F_stats_fatiguelife_logpdf, _F_stats_fatiguelife_cdf, _F_stats_fatiguelife_logcdf, _F_stats_fatiguelife_sf, _F_stats_fatiguelife_logsf, _F_stats_fatiguelife_ppf, _F_stats_fatiguelife_isf, _F_stats_fatiguelife_mean, _F_stats_fatiguelife_var, _F_stats_fatiguelife_std, _F_stats_fatiguelife_median, _F_stats_fatiguelife_support, _F_stats_fatiguelife_interval, _F_stats_fatiguelife_stats, _F_stats_fatiguelife_moment, _F_stats_fatiguelife_entropy, _F_stats_fatiguelife_expect, _F_stats_fatiguelife_rvs, _F_stats_fatiguelife_fit, _F_stats_fatiguelife_nnlf, _F_stats_fisk_pdf, _F_stats_fisk_logpdf, _F_stats_fisk_cdf, _F_stats_fisk_logcdf, _F_stats_fisk_sf, _F_stats_fisk_logsf, _F_stats_fisk_ppf, _F_stats_fisk_isf, _F_stats_fisk_mean, _F_stats_fisk_var, _F_stats_fisk_std, _F_stats_fisk_median, _F_stats_fisk_support, _F_stats_fisk_interval, _F_stats_fisk_stats, _F_stats_fisk_moment, _F_stats_fisk_entropy, _F_stats_fisk_expect, _F_stats_fisk_rvs, _F_stats_fisk_fit, _F_stats_fisk_nnlf, _F_stats_foldcauchy_pdf, _F_stats_foldcauchy_logpdf, _F_stats_foldcauchy_cdf, _F_stats_foldcauchy_logcdf, _F_stats_foldcauchy_sf, _F_stats_foldcauchy_logsf, _F_stats_foldcauchy_ppf, _F_stats_foldcauchy_isf, _F_stats_foldcauchy_mean, _F_stats_foldcauchy_var, _F_stats_foldcauchy_std, _F_stats_foldcauchy_median, _F_stats_foldcauchy_support, _F_stats_foldcauchy_interval, _F_stats_foldcauchy_stats, _F_stats_foldcauchy_moment, _F_stats_foldcauchy_entropy, _F_stats_foldcauchy_expect, _F_stats_foldcauchy_rvs, _F_stats_foldcauchy_fit, _F_stats_foldcauchy_nnlf, _F_stats_foldnorm_pdf, _F_stats_foldnorm_logpdf, _F_stats_foldnorm_cdf, _F_stats_foldnorm_logcdf, _F_stats_foldnorm_sf, _F_stats_foldnorm_logsf, _F_stats_foldnorm_ppf, _F_stats_foldnorm_isf, _F_stats_foldnorm_mean, _F_stats_foldnorm_var, _F_stats_foldnorm_std, _F_stats_foldnorm_median, _F_stats_foldnorm_support, _F_stats_foldnorm_interval, _F_stats_foldnorm_stats, _F_stats_foldnorm_moment, _F_stats_foldnorm_entropy, _F_stats_foldnorm_expect, _F_stats_foldnorm_rvs, _F_stats_foldnorm_fit, _F_stats_foldnorm_nnlf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_logcdf, _F_stats_gamma_logsf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_gamma_fit, _F_stats_gamma_nnlf, _F_stats_gamma_mean, _F_stats_gamma_var, _F_stats_gamma_std, _F_stats_gamma_median, _F_stats_gamma_support, _F_stats_gamma_interval, _F_stats_gamma_stats, _F_stats_gamma_moment, _F_stats_gamma_entropy, _F_stats_gamma_expect, _F_stats_gamma_rvs, _F_stats_gausshyper_pdf, _F_stats_gausshyper_logpdf, _F_stats_gausshyper_cdf, _F_stats_gausshyper_logcdf, _F_stats_gausshyper_sf, _F_stats_gausshyper_logsf, _F_stats_gausshyper_ppf, _F_stats_gausshyper_isf, _F_stats_gausshyper_mean, _F_stats_gausshyper_var, _F_stats_gausshyper_std, _F_stats_gausshyper_median, _F_stats_gausshyper_support, _F_stats_gausshyper_interval, _F_stats_gausshyper_stats, _F_stats_gausshyper_moment, _F_stats_gausshyper_entropy, _F_stats_gausshyper_expect, _F_stats_gausshyper_rvs, _F_stats_gausshyper_fit, _F_stats_gausshyper_nnlf, _F_stats_genexpon_pdf, _F_stats_genexpon_logpdf, _F_stats_genexpon_cdf, _F_stats_genexpon_logcdf, _F_stats_genexpon_sf, _F_stats_genexpon_logsf, _F_stats_genexpon_ppf, _F_stats_genexpon_isf, _F_stats_genexpon_mean, _F_stats_genexpon_var, _F_stats_genexpon_std, _F_stats_genexpon_median, _F_stats_genexpon_support, _F_stats_genexpon_interval, _F_stats_genexpon_stats, _F_stats_genexpon_moment, _F_stats_genexpon_entropy, _F_stats_genexpon_expect, _F_stats_genexpon_rvs, _F_stats_genexpon_fit, _F_stats_genexpon_nnlf, _F_stats_genextreme_pdf, _F_stats_genextreme_logpdf, _F_stats_genextreme_cdf, _F_stats_genextreme_logcdf, _F_stats_genextreme_sf, _F_stats_genextreme_logsf, _F_stats_genextreme_ppf, _F_stats_genextreme_isf, _F_stats_genextreme_mean, _F_stats_genextreme_var, _F_stats_genextreme_std, _F_stats_genextreme_median, _F_stats_genextreme_support, _F_stats_genextreme_interval, _F_stats_genextreme_stats, _F_stats_genextreme_moment, _F_stats_genextreme_entropy, _F_stats_genextreme_expect, _F_stats_genextreme_rvs, _F_stats_genextreme_fit, _F_stats_genextreme_nnlf, _F_stats_gengamma_pdf, _F_stats_gengamma_logpdf, _F_stats_gengamma_cdf, _F_stats_gengamma_logcdf, _F_stats_gengamma_sf, _F_stats_gengamma_logsf, _F_stats_gengamma_ppf, _F_stats_gengamma_isf, _F_stats_gengamma_mean, _F_stats_gengamma_var, _F_stats_gengamma_std, _F_stats_gengamma_median, _F_stats_gengamma_support, _F_stats_gengamma_interval, _F_stats_gengamma_stats, _F_stats_gengamma_moment, _F_stats_gengamma_entropy, _F_stats_gengamma_expect, _F_stats_gengamma_rvs, _F_stats_gengamma_fit, _F_stats_gengamma_nnlf, _F_stats_genhalflogistic_pdf, _F_stats_genhalflogistic_logpdf, _F_stats_genhalflogistic_cdf, _F_stats_genhalflogistic_logcdf, _F_stats_genhalflogistic_sf, _F_stats_genhalflogistic_logsf, _F_stats_genhalflogistic_ppf, _F_stats_genhalflogistic_isf, _F_stats_genhalflogistic_mean, _F_stats_genhalflogistic_var, _F_stats_genhalflogistic_std, _F_stats_genhalflogistic_median, _F_stats_genhalflogistic_support, _F_stats_genhalflogistic_interval, _F_stats_genhalflogistic_stats, _F_stats_genhalflogistic_moment, _F_stats_genhalflogistic_entropy, _F_stats_genhalflogistic_expect, _F_stats_genhalflogistic_rvs, _F_stats_genhalflogistic_fit, _F_stats_genhalflogistic_nnlf, _F_stats_genhyperbolic_pdf, _F_stats_genhyperbolic_logpdf, _F_stats_genhyperbolic_cdf, _F_stats_genhyperbolic_logcdf, _F_stats_genhyperbolic_sf, _F_stats_genhyperbolic_logsf, _F_stats_genhyperbolic_ppf, _F_stats_genhyperbolic_isf, _F_stats_genhyperbolic_mean, _F_stats_genhyperbolic_var, _F_stats_genhyperbolic_std, _F_stats_genhyperbolic_median, _F_stats_genhyperbolic_support, _F_stats_genhyperbolic_interval, _F_stats_genhyperbolic_stats, _F_stats_genhyperbolic_moment, _F_stats_genhyperbolic_entropy, _F_stats_genhyperbolic_expect, _F_stats_genhyperbolic_rvs, _F_stats_genhyperbolic_fit, _F_stats_genhyperbolic_nnlf, _F_stats_geninvgauss_pdf, _F_stats_geninvgauss_logpdf, _F_stats_geninvgauss_cdf, _F_stats_geninvgauss_logcdf, _F_stats_geninvgauss_sf, _F_stats_geninvgauss_logsf, _F_stats_geninvgauss_ppf, _F_stats_geninvgauss_isf, _F_stats_geninvgauss_mean, _F_stats_geninvgauss_var, _F_stats_geninvgauss_std, _F_stats_geninvgauss_median, _F_stats_geninvgauss_support, _F_stats_geninvgauss_interval, _F_stats_geninvgauss_stats, _F_stats_geninvgauss_moment, _F_stats_geninvgauss_entropy, _F_stats_geninvgauss_expect, _F_stats_geninvgauss_rvs, _F_stats_geninvgauss_fit, _F_stats_geninvgauss_nnlf, _F_stats_genlogistic_pdf, _F_stats_genlogistic_logpdf, _F_stats_genlogistic_cdf, _F_stats_genlogistic_logcdf, _F_stats_genlogistic_sf, _F_stats_genlogistic_logsf, _F_stats_genlogistic_ppf, _F_stats_genlogistic_isf, _F_stats_genlogistic_mean, _F_stats_genlogistic_var, _F_stats_genlogistic_std, _F_stats_genlogistic_median, _F_stats_genlogistic_support, _F_stats_genlogistic_interval, _F_stats_genlogistic_stats, _F_stats_genlogistic_moment, _F_stats_genlogistic_entropy, _F_stats_genlogistic_expect, _F_stats_genlogistic_rvs, _F_stats_genlogistic_fit, _F_stats_genlogistic_nnlf, _F_stats_gennorm_pdf, _F_stats_gennorm_logpdf, _F_stats_gennorm_cdf, _F_stats_gennorm_logcdf, _F_stats_gennorm_sf, _F_stats_gennorm_logsf, _F_stats_gennorm_ppf, _F_stats_gennorm_isf, _F_stats_gennorm_mean, _F_stats_gennorm_var, _F_stats_gennorm_std, _F_stats_gennorm_median, _F_stats_gennorm_support, _F_stats_gennorm_interval, _F_stats_gennorm_stats, _F_stats_gennorm_moment, _F_stats_gennorm_entropy, _F_stats_gennorm_expect, _F_stats_gennorm_rvs, _F_stats_gennorm_fit, _F_stats_gennorm_nnlf, _F_stats_genpareto_pdf, _F_stats_genpareto_logpdf, _F_stats_genpareto_cdf, _F_stats_genpareto_logcdf, _F_stats_genpareto_sf, _F_stats_genpareto_logsf, _F_stats_genpareto_ppf, _F_stats_genpareto_isf, _F_stats_genpareto_mean, _F_stats_genpareto_var, _F_stats_genpareto_std, _F_stats_genpareto_median, _F_stats_genpareto_support, _F_stats_genpareto_interval, _F_stats_genpareto_stats, _F_stats_genpareto_moment, _F_stats_genpareto_entropy, _F_stats_genpareto_expect, _F_stats_genpareto_rvs, _F_stats_genpareto_fit, _F_stats_genpareto_nnlf, _F_stats_geom_pmf, _F_stats_geom_logpmf, _F_stats_geom_cdf, _F_stats_geom_sf, _F_stats_geom_ppf, _F_stats_geom_mean, _F_stats_geom_var, _F_stats_geom_std, _F_stats_geom_stats, _F_stats_gibrat_pdf, _F_stats_gibrat_logpdf, _F_stats_gibrat_cdf, _F_stats_gibrat_logcdf, _F_stats_gibrat_sf, _F_stats_gibrat_logsf, _F_stats_gibrat_ppf, _F_stats_gibrat_isf, _F_stats_gibrat_mean, _F_stats_gibrat_var, _F_stats_gibrat_std, _F_stats_gibrat_median, _F_stats_gibrat_support, _F_stats_gibrat_interval, _F_stats_gibrat_stats, _F_stats_gibrat_moment, _F_stats_gibrat_entropy, _F_stats_gibrat_expect, _F_stats_gibrat_rvs, _F_stats_gibrat_fit, _F_stats_gibrat_nnlf, _F_stats_gompertz_pdf, _F_stats_gompertz_logpdf, _F_stats_gompertz_cdf, _F_stats_gompertz_logcdf, _F_stats_gompertz_sf, _F_stats_gompertz_logsf, _F_stats_gompertz_ppf, _F_stats_gompertz_isf, _F_stats_gompertz_mean, _F_stats_gompertz_var, _F_stats_gompertz_std, _F_stats_gompertz_median, _F_stats_gompertz_support, _F_stats_gompertz_interval, _F_stats_gompertz_stats, _F_stats_gompertz_moment, _F_stats_gompertz_entropy, _F_stats_gompertz_expect, _F_stats_gompertz_rvs, _F_stats_gompertz_fit, _F_stats_gompertz_nnlf, _F_stats_cramervonmises, _F_stats_cramervonmises_2samp, _F_stats_anderson_ksamp, _F_stats_epps_singleton_2samp, _F_stats_goodness_of_fit, _F_stats_gumbel_l_pdf, _F_stats_gumbel_l_logpdf, _F_stats_gumbel_l_cdf, _F_stats_gumbel_l_logcdf, _F_stats_gumbel_l_sf, _F_stats_gumbel_l_logsf, _F_stats_gumbel_l_ppf, _F_stats_gumbel_l_isf, _F_stats_gumbel_l_mean, _F_stats_gumbel_l_var, _F_stats_gumbel_l_std, _F_stats_gumbel_l_median, _F_stats_gumbel_l_support, _F_stats_gumbel_l_interval, _F_stats_gumbel_l_stats, _F_stats_gumbel_l_moment, _F_stats_gumbel_l_entropy, _F_stats_gumbel_l_expect, _F_stats_gumbel_l_rvs, _F_stats_gumbel_l_fit, _F_stats_gumbel_l_nnlf, _F_stats_gumbel_r_pdf, _F_stats_gumbel_r_logpdf, _F_stats_gumbel_r_cdf, _F_stats_gumbel_r_logcdf, _F_stats_gumbel_r_sf, _F_stats_gumbel_r_logsf, _F_stats_gumbel_r_ppf, _F_stats_gumbel_r_isf, _F_stats_gumbel_r_mean, _F_stats_gumbel_r_var, _F_stats_gumbel_r_std, _F_stats_gumbel_r_median, _F_stats_gumbel_r_support, _F_stats_gumbel_r_interval, _F_stats_gumbel_r_stats, _F_stats_gumbel_r_moment, _F_stats_gumbel_r_entropy, _F_stats_gumbel_r_expect, _F_stats_gumbel_r_rvs, _F_stats_gumbel_r_fit, _F_stats_gumbel_r_nnlf, _F_stats_halfcauchy_pdf, _F_stats_halfcauchy_logpdf, _F_stats_halfcauchy_cdf, _F_stats_halfcauchy_logcdf, _F_stats_halfcauchy_sf, _F_stats_halfcauchy_logsf, _F_stats_halfcauchy_ppf, _F_stats_halfcauchy_isf, _F_stats_halfcauchy_mean, _F_stats_halfcauchy_var, _F_stats_halfcauchy_std, _F_stats_halfcauchy_median, _F_stats_halfcauchy_support, _F_stats_halfcauchy_interval, _F_stats_halfcauchy_stats, _F_stats_halfcauchy_moment, _F_stats_halfcauchy_entropy, _F_stats_halfcauchy_expect, _F_stats_halfcauchy_rvs, _F_stats_halfcauchy_fit, _F_stats_halfcauchy_nnlf, _F_stats_halfgennorm_pdf, _F_stats_halfgennorm_logpdf, _F_stats_halfgennorm_cdf, _F_stats_halfgennorm_logcdf, _F_stats_halfgennorm_sf, _F_stats_halfgennorm_logsf, _F_stats_halfgennorm_ppf, _F_stats_halfgennorm_isf, _F_stats_halfgennorm_mean, _F_stats_halfgennorm_var, _F_stats_halfgennorm_std, _F_stats_halfgennorm_median, _F_stats_halfgennorm_support, _F_stats_halfgennorm_interval, _F_stats_halfgennorm_stats, _F_stats_halfgennorm_moment, _F_stats_halfgennorm_entropy, _F_stats_halfgennorm_expect, _F_stats_halfgennorm_rvs, _F_stats_halfgennorm_fit, _F_stats_halfgennorm_nnlf, _F_stats_halflogistic_pdf, _F_stats_halflogistic_logpdf, _F_stats_halflogistic_cdf, _F_stats_halflogistic_logcdf, _F_stats_halflogistic_sf, _F_stats_halflogistic_logsf, _F_stats_halflogistic_ppf, _F_stats_halflogistic_isf, _F_stats_halflogistic_mean, _F_stats_halflogistic_var, _F_stats_halflogistic_std, _F_stats_halflogistic_median, _F_stats_halflogistic_support, _F_stats_halflogistic_interval, _F_stats_halflogistic_stats, _F_stats_halflogistic_moment, _F_stats_halflogistic_entropy, _F_stats_halflogistic_expect, _F_stats_halflogistic_rvs, _F_stats_halflogistic_fit, _F_stats_halflogistic_nnlf, _F_stats_halfnorm_pdf, _F_stats_halfnorm_logpdf, _F_stats_halfnorm_cdf, _F_stats_halfnorm_logcdf, _F_stats_halfnorm_sf, _F_stats_halfnorm_logsf, _F_stats_halfnorm_ppf, _F_stats_halfnorm_isf, _F_stats_halfnorm_mean, _F_stats_halfnorm_var, _F_stats_halfnorm_std, _F_stats_halfnorm_median, _F_stats_halfnorm_support, _F_stats_halfnorm_interval, _F_stats_halfnorm_stats, _F_stats_halfnorm_moment, _F_stats_halfnorm_entropy, _F_stats_halfnorm_expect, _F_stats_halfnorm_rvs, _F_stats_halfnorm_fit, _F_stats_halfnorm_nnlf, _F_stats_hypergeom_pmf, _F_stats_hypergeom_logpmf, _F_stats_hypergeom_cdf, _F_stats_hypergeom_sf, _F_stats_hypergeom_ppf, _F_stats_hypergeom_mean, _F_stats_hypergeom_var, _F_stats_hypergeom_std, _F_stats_hypergeom_stats, _F_stats_hypsecant_pdf, _F_stats_hypsecant_logpdf, _F_stats_hypsecant_cdf, _F_stats_hypsecant_logcdf, _F_stats_hypsecant_sf, _F_stats_hypsecant_logsf, _F_stats_hypsecant_ppf, _F_stats_hypsecant_isf, _F_stats_hypsecant_mean, _F_stats_hypsecant_var, _F_stats_hypsecant_std, _F_stats_hypsecant_median, _F_stats_hypsecant_support, _F_stats_hypsecant_interval, _F_stats_hypsecant_stats, _F_stats_hypsecant_moment, _F_stats_hypsecant_entropy, _F_stats_hypsecant_expect, _F_stats_hypsecant_rvs, _F_stats_hypsecant_fit, _F_stats_hypsecant_nnlf, _F_stats_invgamma_pdf, _F_stats_invgamma_logpdf, _F_stats_invgamma_cdf, _F_stats_invgamma_logcdf, _F_stats_invgamma_sf, _F_stats_invgamma_logsf, _F_stats_invgamma_ppf, _F_stats_invgamma_isf, _F_stats_invgamma_mean, _F_stats_invgamma_var, _F_stats_invgamma_std, _F_stats_invgamma_median, _F_stats_invgamma_support, _F_stats_invgamma_interval, _F_stats_invgamma_stats, _F_stats_invgamma_moment, _F_stats_invgamma_entropy, _F_stats_invgamma_expect, _F_stats_invgamma_rvs, _F_stats_invgamma_fit, _F_stats_invgamma_nnlf, _F_stats_invgauss_pdf, _F_stats_invgauss_logpdf, _F_stats_invgauss_cdf, _F_stats_invgauss_logcdf, _F_stats_invgauss_sf, _F_stats_invgauss_logsf, _F_stats_invgauss_ppf, _F_stats_invgauss_isf, _F_stats_invgauss_mean, _F_stats_invgauss_var, _F_stats_invgauss_std, _F_stats_invgauss_median, _F_stats_invgauss_support, _F_stats_invgauss_interval, _F_stats_invgauss_stats, _F_stats_invgauss_moment, _F_stats_invgauss_entropy, _F_stats_invgauss_expect, _F_stats_invgauss_rvs, _F_stats_invgauss_fit, _F_stats_invgauss_nnlf, _F_stats_invweibull_pdf, _F_stats_invweibull_logpdf, _F_stats_invweibull_cdf, _F_stats_invweibull_logcdf, _F_stats_invweibull_sf, _F_stats_invweibull_logsf, _F_stats_invweibull_ppf, _F_stats_invweibull_isf, _F_stats_invweibull_mean, _F_stats_invweibull_var, _F_stats_invweibull_std, _F_stats_invweibull_median, _F_stats_invweibull_support, _F_stats_invweibull_interval, _F_stats_invweibull_stats, _F_stats_invweibull_moment, _F_stats_invweibull_entropy, _F_stats_invweibull_expect, _F_stats_invweibull_rvs, _F_stats_invweibull_fit, _F_stats_invweibull_nnlf, _F_stats_invwishart_pdf, _F_stats_invwishart_logpdf, _F_stats_invwishart_mode, _F_stats_invwishart_rvs, _F_stats_invwishart_entropy, _F_stats_invwishart_mean, _F_stats_invwishart_var, _F_stats_irwinhall_pdf, _F_stats_irwinhall_logpdf, _F_stats_irwinhall_cdf, _F_stats_irwinhall_logcdf, _F_stats_irwinhall_sf, _F_stats_irwinhall_logsf, _F_stats_irwinhall_ppf, _F_stats_irwinhall_isf, _F_stats_irwinhall_mean, _F_stats_irwinhall_var, _F_stats_irwinhall_std, _F_stats_irwinhall_median, _F_stats_irwinhall_support, _F_stats_irwinhall_interval, _F_stats_irwinhall_stats, _F_stats_irwinhall_moment, _F_stats_irwinhall_entropy, _F_stats_irwinhall_expect, _F_stats_irwinhall_rvs, _F_stats_irwinhall_fit, _F_stats_irwinhall_nnlf, _F_stats_jf_skew_t_pdf, _F_stats_jf_skew_t_logpdf, _F_stats_jf_skew_t_cdf, _F_stats_jf_skew_t_logcdf, _F_stats_jf_skew_t_sf, _F_stats_jf_skew_t_logsf, _F_stats_jf_skew_t_ppf, _F_stats_jf_skew_t_isf, _F_stats_jf_skew_t_mean, _F_stats_jf_skew_t_var, _F_stats_jf_skew_t_std, _F_stats_jf_skew_t_median, _F_stats_jf_skew_t_support, _F_stats_jf_skew_t_interval, _F_stats_jf_skew_t_stats, _F_stats_jf_skew_t_moment, _F_stats_jf_skew_t_entropy, _F_stats_jf_skew_t_expect, _F_stats_jf_skew_t_rvs, _F_stats_jf_skew_t_fit, _F_stats_jf_skew_t_nnlf, _F_stats_johnsonsb_pdf, _F_stats_johnsonsb_logpdf, _F_stats_johnsonsb_cdf, _F_stats_johnsonsb_logcdf, _F_stats_johnsonsb_sf, _F_stats_johnsonsb_logsf, _F_stats_johnsonsb_ppf, _F_stats_johnsonsb_isf, _F_stats_johnsonsb_mean, _F_stats_johnsonsb_var, _F_stats_johnsonsb_std, _F_stats_johnsonsb_median, _F_stats_johnsonsb_support, _F_stats_johnsonsb_interval, _F_stats_johnsonsb_stats, _F_stats_johnsonsb_moment, _F_stats_johnsonsb_entropy, _F_stats_johnsonsb_expect, _F_stats_johnsonsb_rvs, _F_stats_johnsonsb_fit, _F_stats_johnsonsb_nnlf, _F_stats_johnsonsu_pdf, _F_stats_johnsonsu_logpdf, _F_stats_johnsonsu_cdf, _F_stats_johnsonsu_logcdf, _F_stats_johnsonsu_sf, _F_stats_johnsonsu_logsf, _F_stats_johnsonsu_ppf, _F_stats_johnsonsu_isf, _F_stats_johnsonsu_mean, _F_stats_johnsonsu_var, _F_stats_johnsonsu_std, _F_stats_johnsonsu_median, _F_stats_johnsonsu_support, _F_stats_johnsonsu_interval, _F_stats_johnsonsu_stats, _F_stats_johnsonsu_moment, _F_stats_johnsonsu_entropy, _F_stats_johnsonsu_expect, _F_stats_johnsonsu_rvs, _F_stats_johnsonsu_fit, _F_stats_johnsonsu_nnlf, _F_stats_kappa3_pdf, _F_stats_kappa3_logpdf, _F_stats_kappa3_cdf, _F_stats_kappa3_logcdf, _F_stats_kappa3_sf, _F_stats_kappa3_logsf, _F_stats_kappa3_ppf, _F_stats_kappa3_isf, _F_stats_kappa3_mean, _F_stats_kappa3_var, _F_stats_kappa3_std, _F_stats_kappa3_median, _F_stats_kappa3_support, _F_stats_kappa3_interval, _F_stats_kappa3_stats, _F_stats_kappa3_moment, _F_stats_kappa3_entropy, _F_stats_kappa3_expect, _F_stats_kappa3_rvs, _F_stats_kappa3_fit, _F_stats_kappa3_nnlf, _F_stats_kappa4_pdf, _F_stats_kappa4_logpdf, _F_stats_kappa4_cdf, _F_stats_kappa4_logcdf, _F_stats_kappa4_sf, _F_stats_kappa4_logsf, _F_stats_kappa4_ppf, _F_stats_kappa4_isf, _F_stats_kappa4_mean, _F_stats_kappa4_var, _F_stats_kappa4_std, _F_stats_kappa4_median, _F_stats_kappa4_support, _F_stats_kappa4_interval, _F_stats_kappa4_stats, _F_stats_kappa4_moment, _F_stats_kappa4_entropy, _F_stats_kappa4_expect, _F_stats_kappa4_rvs, _F_stats_kappa4_fit, _F_stats_kappa4_nnlf, _F_stats_gaussian_kde_fit, _F_stats_gaussian_kde_set_bandwidth, _F_stats_gaussian_kde_marginal, _F_stats_gaussian_kde_evaluate, _F_stats_gaussian_kde_logpdf, _F_stats_gaussian_kde_integrate_box_1d, _F_stats_gaussian_kde_integrate_box, _F_stats_gaussian_kde_integrate_gaussian, _F_stats_gaussian_kde_integrate_kde, _F_stats_gaussian_kde_resample, _F_stats_gaussian_kde_covariance_factor, _F_stats_gaussian_kde_inv_cov, _F_stats_gaussian_kde_n, _F_stats_gaussian_kde_scotts_factor, _F_stats_gaussian_kde_silverman_factor, _F_stats_sobol_indices, _F_stats_sobol_indices_bootstrap, _F_stats_ksone_pdf, _F_stats_ksone_logpdf, _F_stats_ksone_cdf, _F_stats_ksone_logcdf, _F_stats_ksone_sf, _F_stats_ksone_logsf, _F_stats_ksone_ppf, _F_stats_ksone_isf, _F_stats_ksone_mean, _F_stats_ksone_var, _F_stats_ksone_std, _F_stats_ksone_median, _F_stats_ksone_support, _F_stats_ksone_interval, _F_stats_ksone_stats, _F_stats_ksone_moment, _F_stats_ksone_entropy, _F_stats_ksone_expect, _F_stats_ksone_rvs, _F_stats_ksone_fit, _F_stats_ksone_nnlf, _F_stats_kstwo_pdf, _F_stats_kstwo_logpdf, _F_stats_kstwo_cdf, _F_stats_kstwo_logcdf, _F_stats_kstwo_sf, _F_stats_kstwo_logsf, _F_stats_kstwo_ppf, _F_stats_kstwo_isf, _F_stats_kstwo_mean, _F_stats_kstwo_var, _F_stats_kstwo_std, _F_stats_kstwo_median, _F_stats_kstwo_support, _F_stats_kstwo_interval, _F_stats_kstwo_stats, _F_stats_kstwo_moment, _F_stats_kstwo_entropy, _F_stats_kstwo_expect, _F_stats_kstwo_rvs, _F_stats_kstwo_fit, _F_stats_kstwo_nnlf, _F_stats_kstwobign_pdf, _F_stats_kstwobign_logpdf, _F_stats_kstwobign_cdf, _F_stats_kstwobign_logcdf, _F_stats_kstwobign_sf, _F_stats_kstwobign_logsf, _F_stats_kstwobign_ppf, _F_stats_kstwobign_isf, _F_stats_kstwobign_mean, _F_stats_kstwobign_var, _F_stats_kstwobign_std, _F_stats_kstwobign_median, _F_stats_kstwobign_support, _F_stats_kstwobign_interval, _F_stats_kstwobign_stats, _F_stats_kstwobign_moment, _F_stats_kstwobign_entropy, _F_stats_kstwobign_expect, _F_stats_kstwobign_rvs, _F_stats_kstwobign_fit, _F_stats_kstwobign_nnlf, _F_stats_landau_pdf, _F_stats_landau_logpdf, _F_stats_landau_cdf, _F_stats_landau_logcdf, _F_stats_landau_sf, _F_stats_landau_logsf, _F_stats_landau_ppf, _F_stats_landau_isf, _F_stats_landau_mean, _F_stats_landau_var, _F_stats_landau_std, _F_stats_landau_median, _F_stats_landau_support, _F_stats_landau_interval, _F_stats_landau_stats, _F_stats_landau_moment, _F_stats_landau_entropy, _F_stats_landau_expect, _F_stats_landau_rvs, _F_stats_landau_fit, _F_stats_landau_nnlf, _F_stats_laplace_pdf, _F_stats_laplace_logpdf, _F_stats_laplace_cdf, _F_stats_laplace_logcdf, _F_stats_laplace_sf, _F_stats_laplace_logsf, _F_stats_laplace_ppf, _F_stats_laplace_isf, _F_stats_laplace_mean, _F_stats_laplace_var, _F_stats_laplace_std, _F_stats_laplace_median, _F_stats_laplace_support, _F_stats_laplace_interval, _F_stats_laplace_stats, _F_stats_laplace_moment, _F_stats_laplace_entropy, _F_stats_laplace_expect, _F_stats_laplace_rvs, _F_stats_laplace_asymmetric_pdf, _F_stats_laplace_asymmetric_logpdf, _F_stats_laplace_asymmetric_cdf, _F_stats_laplace_asymmetric_logcdf, _F_stats_laplace_asymmetric_sf, _F_stats_laplace_asymmetric_logsf, _F_stats_laplace_asymmetric_ppf, _F_stats_laplace_asymmetric_isf, _F_stats_laplace_asymmetric_mean, _F_stats_laplace_asymmetric_var, _F_stats_laplace_asymmetric_std, _F_stats_laplace_asymmetric_median, _F_stats_laplace_asymmetric_support, _F_stats_laplace_asymmetric_interval, _F_stats_laplace_asymmetric_stats, _F_stats_laplace_asymmetric_moment, _F_stats_laplace_asymmetric_entropy, _F_stats_laplace_asymmetric_expect, _F_stats_laplace_asymmetric_rvs, _F_stats_laplace_asymmetric_fit, _F_stats_laplace_asymmetric_nnlf, _F_stats_laplace_fit, _F_stats_laplace_nnlf, _F_stats_levy_pdf, _F_stats_levy_logpdf, _F_stats_levy_cdf, _F_stats_levy_logcdf, _F_stats_levy_sf, _F_stats_levy_logsf, _F_stats_levy_ppf, _F_stats_levy_isf, _F_stats_levy_mean, _F_stats_levy_var, _F_stats_levy_std, _F_stats_levy_median, _F_stats_levy_support, _F_stats_levy_interval, _F_stats_levy_stats, _F_stats_levy_moment, _F_stats_levy_entropy, _F_stats_levy_expect, _F_stats_levy_rvs, _F_stats_levy_fit, _F_stats_levy_nnlf, _F_stats_levy_l_pdf, _F_stats_levy_l_logpdf, _F_stats_levy_l_cdf, _F_stats_levy_l_logcdf, _F_stats_levy_l_sf, _F_stats_levy_l_logsf, _F_stats_levy_l_ppf, _F_stats_levy_l_isf, _F_stats_levy_l_mean, _F_stats_levy_l_var, _F_stats_levy_l_std, _F_stats_levy_l_median, _F_stats_levy_l_support, _F_stats_levy_l_interval, _F_stats_levy_l_stats, _F_stats_levy_l_moment, _F_stats_levy_l_entropy, _F_stats_levy_l_expect, _F_stats_levy_l_rvs, _F_stats_levy_l_fit, _F_stats_levy_l_nnlf, _F_stats_levy_stable_pdf, _F_stats_levy_stable_logpdf, _F_stats_levy_stable_cdf, _F_stats_levy_stable_logcdf, _F_stats_levy_stable_sf, _F_stats_levy_stable_logsf, _F_stats_levy_stable_ppf, _F_stats_levy_stable_isf, _F_stats_levy_stable_mean, _F_stats_levy_stable_var, _F_stats_levy_stable_std, _F_stats_levy_stable_median, _F_stats_levy_stable_support, _F_stats_levy_stable_interval, _F_stats_levy_stable_stats, _F_stats_levy_stable_moment, _F_stats_levy_stable_entropy, _F_stats_levy_stable_expect, _F_stats_levy_stable_rvs, _F_stats_levy_stable_fit, _F_stats_levy_stable_nnlf, _F_stats_loggamma_pdf, _F_stats_loggamma_logpdf, _F_stats_loggamma_cdf, _F_stats_loggamma_logcdf, _F_stats_loggamma_sf, _F_stats_loggamma_logsf, _F_stats_loggamma_ppf, _F_stats_loggamma_isf, _F_stats_loggamma_mean, _F_stats_loggamma_var, _F_stats_loggamma_std, _F_stats_loggamma_median, _F_stats_loggamma_support, _F_stats_loggamma_interval, _F_stats_loggamma_stats, _F_stats_loggamma_moment, _F_stats_loggamma_entropy, _F_stats_loggamma_expect, _F_stats_loggamma_rvs, _F_stats_loggamma_fit, _F_stats_loggamma_nnlf, _F_stats_logistic_pdf, _F_stats_logistic_logpdf, _F_stats_logistic_cdf, _F_stats_logistic_logcdf, _F_stats_logistic_sf, _F_stats_logistic_logsf, _F_stats_logistic_ppf, _F_stats_logistic_isf, _F_stats_logistic_mean, _F_stats_logistic_var, _F_stats_logistic_std, _F_stats_logistic_median, _F_stats_logistic_support, _F_stats_logistic_interval, _F_stats_logistic_stats, _F_stats_logistic_moment, _F_stats_logistic_entropy, _F_stats_logistic_expect, _F_stats_logistic_rvs, _F_stats_logistic_fit, _F_stats_logistic_nnlf, _F_stats_loglaplace_pdf, _F_stats_loglaplace_logpdf, _F_stats_loglaplace_cdf, _F_stats_loglaplace_logcdf, _F_stats_loglaplace_sf, _F_stats_loglaplace_logsf, _F_stats_loglaplace_ppf, _F_stats_loglaplace_isf, _F_stats_loglaplace_mean, _F_stats_loglaplace_var, _F_stats_loglaplace_std, _F_stats_loglaplace_median, _F_stats_loglaplace_support, _F_stats_loglaplace_interval, _F_stats_loglaplace_stats, _F_stats_loglaplace_moment, _F_stats_loglaplace_entropy, _F_stats_loglaplace_expect, _F_stats_loglaplace_rvs, _F_stats_loglaplace_fit, _F_stats_loglaplace_nnlf, _F_stats_lognorm_pdf, _F_stats_lognorm_logpdf, _F_stats_lognorm_cdf, _F_stats_lognorm_logcdf, _F_stats_lognorm_sf, _F_stats_lognorm_logsf, _F_stats_lognorm_ppf, _F_stats_lognorm_isf, _F_stats_lognorm_mean, _F_stats_lognorm_var, _F_stats_lognorm_std, _F_stats_lognorm_median, _F_stats_lognorm_support, _F_stats_lognorm_interval, _F_stats_lognorm_stats, _F_stats_lognorm_moment, _F_stats_lognorm_entropy, _F_stats_lognorm_expect, _F_stats_lognorm_rvs, _F_stats_lognorm_fit, _F_stats_lognorm_nnlf, _F_stats_logser_pmf, _F_stats_logser_logpmf, _F_stats_logser_cdf, _F_stats_logser_sf, _F_stats_logser_ppf, _F_stats_logser_mean, _F_stats_logser_var, _F_stats_logser_std, _F_stats_logser_stats, _F_stats_loguniform_pdf, _F_stats_loguniform_logpdf, _F_stats_loguniform_cdf, _F_stats_loguniform_logcdf, _F_stats_loguniform_sf, _F_stats_loguniform_logsf, _F_stats_loguniform_ppf, _F_stats_loguniform_isf, _F_stats_loguniform_mean, _F_stats_loguniform_var, _F_stats_loguniform_std, _F_stats_loguniform_median, _F_stats_loguniform_support, _F_stats_loguniform_interval, _F_stats_loguniform_stats, _F_stats_loguniform_moment, _F_stats_loguniform_entropy, _F_stats_loguniform_expect, _F_stats_loguniform_rvs, _F_stats_loguniform_fit, _F_stats_loguniform_nnlf, _F_stats_lomax_pdf, _F_stats_lomax_logpdf, _F_stats_lomax_cdf, _F_stats_lomax_logcdf, _F_stats_lomax_sf, _F_stats_lomax_logsf, _F_stats_lomax_ppf, _F_stats_lomax_isf, _F_stats_lomax_mean, _F_stats_lomax_var, _F_stats_lomax_std, _F_stats_lomax_median, _F_stats_lomax_support, _F_stats_lomax_interval, _F_stats_lomax_stats, _F_stats_lomax_moment, _F_stats_lomax_entropy, _F_stats_lomax_expect, _F_stats_lomax_rvs, _F_stats_lomax_fit, _F_stats_lomax_nnlf, _F_stats_matrix_normal_pdf, _F_stats_matrix_normal_logpdf, _F_stats_matrix_normal_rvs, _F_stats_matrix_normal_entropy, _F_stats_matrix_t_pdf, _F_stats_matrix_t_logpdf, _F_stats_matrix_t_rvs, _F_stats_maxwell_pdf, _F_stats_maxwell_logpdf, _F_stats_maxwell_cdf, _F_stats_maxwell_logcdf, _F_stats_maxwell_sf, _F_stats_maxwell_logsf, _F_stats_maxwell_ppf, _F_stats_maxwell_isf, _F_stats_maxwell_mean, _F_stats_maxwell_var, _F_stats_maxwell_std, _F_stats_maxwell_median, _F_stats_maxwell_support, _F_stats_maxwell_interval, _F_stats_maxwell_stats, _F_stats_maxwell_moment, _F_stats_maxwell_entropy, _F_stats_maxwell_expect, _F_stats_maxwell_rvs, _F_stats_maxwell_fit, _F_stats_maxwell_nnlf, _F_stats_mielke_pdf, _F_stats_mielke_logpdf, _F_stats_mielke_cdf, _F_stats_mielke_logcdf, _F_stats_mielke_sf, _F_stats_mielke_logsf, _F_stats_mielke_ppf, _F_stats_mielke_isf, _F_stats_mielke_mean, _F_stats_mielke_var, _F_stats_mielke_std, _F_stats_mielke_median, _F_stats_mielke_support, _F_stats_mielke_interval, _F_stats_mielke_stats, _F_stats_mielke_moment, _F_stats_mielke_entropy, _F_stats_mielke_expect, _F_stats_mielke_rvs, _F_stats_mielke_fit, _F_stats_mielke_nnlf, _F_stats_moyal_pdf, _F_stats_moyal_logpdf, _F_stats_moyal_cdf, _F_stats_moyal_logcdf, _F_stats_moyal_sf, _F_stats_moyal_logsf, _F_stats_moyal_ppf, _F_stats_moyal_isf, _F_stats_moyal_mean, _F_stats_moyal_var, _F_stats_moyal_std, _F_stats_moyal_median, _F_stats_moyal_support, _F_stats_moyal_interval, _F_stats_moyal_stats, _F_stats_moyal_moment, _F_stats_moyal_entropy, _F_stats_moyal_expect, _F_stats_moyal_rvs, _F_stats_moyal_fit, _F_stats_moyal_nnlf, _F_stats_multinomial_pmf, _F_stats_multinomial_logpmf, _F_stats_multinomial_rvs, _F_stats_multinomial_entropy, _F_stats_multinomial_mean, _F_stats_multinomial_cov, _F_stats_tukey_hsd, _F_stats_dunnett, _F_stats_tukey_hsd_confidence_interval, _F_stats_dunnett_confidence_interval, _F_stats_multivariate_hypergeom_pmf, _F_stats_multivariate_hypergeom_logpmf, _F_stats_multivariate_hypergeom_rvs, _F_stats_multivariate_hypergeom_mean, _F_stats_multivariate_hypergeom_var, _F_stats_multivariate_hypergeom_cov, _F_stats_multivariate_normal_pdf, _F_stats_multivariate_normal_logpdf, _F_stats_multivariate_normal_cdf, _F_stats_multivariate_normal_rvs, _F_stats_multivariate_normal_entropy, _F_stats_multivariate_t_pdf, _F_stats_multivariate_t_logpdf, _F_stats_multivariate_t_cdf, _F_stats_multivariate_t_rvs, _F_stats_multivariate_t_entropy, _F_stats_nakagami_pdf, _F_stats_nakagami_logpdf, _F_stats_nakagami_cdf, _F_stats_nakagami_logcdf, _F_stats_nakagami_sf, _F_stats_nakagami_logsf, _F_stats_nakagami_ppf, _F_stats_nakagami_isf, _F_stats_nakagami_mean, _F_stats_nakagami_var, _F_stats_nakagami_std, _F_stats_nakagami_median, _F_stats_nakagami_support, _F_stats_nakagami_interval, _F_stats_nakagami_stats, _F_stats_nakagami_moment, _F_stats_nakagami_entropy, _F_stats_nakagami_expect, _F_stats_nakagami_rvs, _F_stats_nakagami_fit, _F_stats_nakagami_nnlf, _F_stats_nbinom_pmf, _F_stats_nbinom_logpmf, _F_stats_nbinom_cdf, _F_stats_nbinom_sf, _F_stats_nbinom_ppf, _F_stats_nbinom_mean, _F_stats_nbinom_var, _F_stats_nbinom_std, _F_stats_nbinom_stats, _F_stats_ncf_pdf, _F_stats_ncf_logpdf, _F_stats_ncf_cdf, _F_stats_ncf_logcdf, _F_stats_ncf_sf, _F_stats_ncf_logsf, _F_stats_ncf_ppf, _F_stats_ncf_isf, _F_stats_ncf_mean, _F_stats_ncf_var, _F_stats_ncf_std, _F_stats_ncf_median, _F_stats_ncf_support, _F_stats_ncf_interval, _F_stats_ncf_stats, _F_stats_ncf_moment, _F_stats_ncf_entropy, _F_stats_ncf_expect, _F_stats_ncf_rvs, _F_stats_ncf_fit, _F_stats_ncf_nnlf, _F_stats_nchypergeom_fisher_pmf, _F_stats_nchypergeom_fisher_logpmf, _F_stats_nchypergeom_fisher_cdf, _F_stats_nchypergeom_fisher_sf, _F_stats_nchypergeom_fisher_ppf, _F_stats_nchypergeom_fisher_mean, _F_stats_nchypergeom_fisher_var, _F_stats_nchypergeom_fisher_std, _F_stats_nchypergeom_fisher_stats, _F_stats_nchypergeom_wallenius_pmf, _F_stats_nchypergeom_wallenius_logpmf, _F_stats_nchypergeom_wallenius_cdf, _F_stats_nchypergeom_wallenius_sf, _F_stats_nchypergeom_wallenius_ppf, _F_stats_nchypergeom_wallenius_mean, _F_stats_nchypergeom_wallenius_var, _F_stats_nchypergeom_wallenius_std, _F_stats_nchypergeom_wallenius_stats, _F_stats_nct_pdf, _F_stats_nct_logpdf, _F_stats_nct_cdf, _F_stats_nct_logcdf, _F_stats_nct_sf, _F_stats_nct_logsf, _F_stats_nct_ppf, _F_stats_nct_isf, _F_stats_nct_mean, _F_stats_nct_var, _F_stats_nct_std, _F_stats_nct_median, _F_stats_nct_support, _F_stats_nct_interval, _F_stats_nct_stats, _F_stats_nct_moment, _F_stats_nct_entropy, _F_stats_nct_expect, _F_stats_nct_rvs, _F_stats_nct_fit, _F_stats_nct_nnlf, _F_stats_ncx2_pdf, _F_stats_ncx2_logpdf, _F_stats_ncx2_cdf, _F_stats_ncx2_logcdf, _F_stats_ncx2_sf, _F_stats_ncx2_logsf, _F_stats_ncx2_ppf, _F_stats_ncx2_isf, _F_stats_ncx2_mean, _F_stats_ncx2_var, _F_stats_ncx2_std, _F_stats_ncx2_median, _F_stats_ncx2_support, _F_stats_ncx2_interval, _F_stats_ncx2_stats, _F_stats_ncx2_moment, _F_stats_ncx2_entropy, _F_stats_ncx2_expect, _F_stats_ncx2_rvs, _F_stats_ncx2_fit, _F_stats_ncx2_nnlf, _F_stats_nhypergeom_pmf, _F_stats_nhypergeom_logpmf, _F_stats_nhypergeom_cdf, _F_stats_nhypergeom_sf, _F_stats_nhypergeom_ppf, _F_stats_nhypergeom_mean, _F_stats_nhypergeom_var, _F_stats_nhypergeom_std, _F_stats_nhypergeom_stats, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_logcdf, _F_stats_norm_logsf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_norm_fit, _F_stats_norm_nnlf, _F_stats_norm_mean, _F_stats_norm_var, _F_stats_norm_std, _F_stats_norm_median, _F_stats_norm_support, _F_stats_norm_interval, _F_stats_norm_stats, _F_stats_norm_moment, _F_stats_norm_entropy, _F_stats_norm_expect, _F_stats_norm_rvs, _F_stats_normal_inverse_gamma_pdf, _F_stats_normal_inverse_gamma_logpdf, _F_stats_normal_inverse_gamma_mean, _F_stats_normal_inverse_gamma_var, _F_stats_normal_inverse_gamma_rvs, _F_stats_norminvgauss_pdf, _F_stats_norminvgauss_logpdf, _F_stats_norminvgauss_cdf, _F_stats_norminvgauss_logcdf, _F_stats_norminvgauss_sf, _F_stats_norminvgauss_logsf, _F_stats_norminvgauss_ppf, _F_stats_norminvgauss_isf, _F_stats_norminvgauss_mean, _F_stats_norminvgauss_var, _F_stats_norminvgauss_std, _F_stats_norminvgauss_median, _F_stats_norminvgauss_support, _F_stats_norminvgauss_interval, _F_stats_norminvgauss_stats, _F_stats_norminvgauss_moment, _F_stats_norminvgauss_entropy, _F_stats_norminvgauss_expect, _F_stats_norminvgauss_rvs, _F_stats_norminvgauss_fit, _F_stats_norminvgauss_nnlf, _F_stats_quantile, _F_stats_estimated_cdf, _F_stats_spearmanrho, _F_stats_bws_test, _F_stats_monte_carlo_test, _F_stats_power, _F_stats_multiscale_graphcorr, _F_stats_fit, _F_stats_fit_nllf, _F_stats_distribution_pdf, _F_stats_distribution_logpdf, _F_stats_distribution_pmf, _F_stats_distribution_logpmf, _F_stats_distribution_cdf, _F_stats_distribution_logcdf, _F_stats_distribution_ccdf, _F_stats_distribution_logccdf, _F_stats_distribution_icdf, _F_stats_distribution_ilogcdf, _F_stats_distribution_iccdf, _F_stats_distribution_ilogccdf, _F_stats_distribution_mode, _F_stats_distribution_median, _F_stats_distribution_mean, _F_stats_distribution_variance, _F_stats_distribution_standard_deviation, _F_stats_distribution_skewness, _F_stats_distribution_kurtosis, _F_stats_distribution_moment, _F_stats_distribution_entropy, _F_stats_distribution_logentropy, _F_stats_distribution_support, _F_stats_distribution_sample, _F_stats_distribution_stats, _F_stats_distribution_interval, _F_stats_distribution_expect, _F_stats_distribution_rvs, _F_stats_normal_distribution, _F_stats_uniform_distribution, _F_stats_logistic_distribution, _F_stats_binomial_distribution, _F_stats_make_distribution, _F_stats_mixture_distribution, _F_stats_histogram_distribution, _F_stats_discrete_distribution, _F_stats_censored_data, _F_stats_right_censored, _F_stats_left_censored, _F_stats_interval_censored, _F_stats_num_censored, _F_stats_truncate, _F_stats_order_statistic, _F_stats_abs, _F_stats_exp, _F_stats_log, _F_stats_distribution_add, _F_stats_distribution_subtract, _F_stats_distribution_subtract_from, _F_stats_distribution_multiply, _F_stats_distribution_divide, _F_stats_distribution_divide_into, _F_stats_distribution_negative, _F_stats_distribution_power, _F_stats_distribution_power_of, _F_stats_ortho_group_rvs, _F_stats_ttest_ind_from_stats, _F_stats_quantile_test, _F_stats_median_test, _F_stats_brunnermunzel, _F_stats_mood, _F_stats_ansari, _F_stats_linregress, _F_stats_pointbiserialr, _F_stats_theilslopes, _F_stats_siegelslopes, _F_stats_pareto_pdf, _F_stats_pareto_logpdf, _F_stats_pareto_cdf, _F_stats_pareto_logcdf, _F_stats_pareto_sf, _F_stats_pareto_logsf, _F_stats_pareto_ppf, _F_stats_pareto_isf, _F_stats_pareto_mean, _F_stats_pareto_var, _F_stats_pareto_std, _F_stats_pareto_median, _F_stats_pareto_support, _F_stats_pareto_interval, _F_stats_pareto_stats, _F_stats_pareto_moment, _F_stats_pareto_entropy, _F_stats_pareto_expect, _F_stats_pareto_rvs, _F_stats_pareto_fit, _F_stats_pareto_nnlf, _F_stats_pearson3_pdf, _F_stats_pearson3_logpdf, _F_stats_pearson3_cdf, _F_stats_pearson3_logcdf, _F_stats_pearson3_sf, _F_stats_pearson3_logsf, _F_stats_pearson3_ppf, _F_stats_pearson3_isf, _F_stats_pearson3_mean, _F_stats_pearson3_var, _F_stats_pearson3_std, _F_stats_pearson3_median, _F_stats_pearson3_support, _F_stats_pearson3_interval, _F_stats_pearson3_stats, _F_stats_pearson3_moment, _F_stats_pearson3_entropy, _F_stats_pearson3_expect, _F_stats_pearson3_rvs, _F_stats_pearson3_fit, _F_stats_pearson3_nnlf, _F_stats_planck_pmf, _F_stats_planck_logpmf, _F_stats_planck_cdf, _F_stats_planck_sf, _F_stats_planck_ppf, _F_stats_planck_mean, _F_stats_planck_var, _F_stats_planck_std, _F_stats_planck_stats, _F_stats_poisson_pmf, _F_stats_poisson_logpmf, _F_stats_poisson_cdf, _F_stats_poisson_sf, _F_stats_poisson_ppf, _F_stats_poisson_binom_pmf, _F_stats_poisson_binom_logpmf, _F_stats_poisson_binom_cdf, _F_stats_poisson_binom_sf, _F_stats_poisson_binom_ppf, _F_stats_poisson_binom_mean, _F_stats_poisson_binom_var, _F_stats_poisson_binom_std, _F_stats_poisson_binom_stats, _F_stats_poisson_mean, _F_stats_poisson_var, _F_stats_poisson_std, _F_stats_poisson_stats, _F_stats_powerlaw_pdf, _F_stats_powerlaw_logpdf, _F_stats_powerlaw_cdf, _F_stats_powerlaw_logcdf, _F_stats_powerlaw_sf, _F_stats_powerlaw_logsf, _F_stats_powerlaw_ppf, _F_stats_powerlaw_isf, _F_stats_powerlaw_mean, _F_stats_powerlaw_var, _F_stats_powerlaw_std, _F_stats_powerlaw_median, _F_stats_powerlaw_support, _F_stats_powerlaw_interval, _F_stats_powerlaw_stats, _F_stats_powerlaw_moment, _F_stats_powerlaw_entropy, _F_stats_powerlaw_expect, _F_stats_powerlaw_rvs, _F_stats_powerlaw_fit, _F_stats_powerlaw_nnlf, _F_stats_powerlognorm_pdf, _F_stats_powerlognorm_logpdf, _F_stats_powerlognorm_cdf, _F_stats_powerlognorm_logcdf, _F_stats_powerlognorm_sf, _F_stats_powerlognorm_logsf, _F_stats_powerlognorm_ppf, _F_stats_powerlognorm_isf, _F_stats_powerlognorm_mean, _F_stats_powerlognorm_var, _F_stats_powerlognorm_std, _F_stats_powerlognorm_median, _F_stats_powerlognorm_support, _F_stats_powerlognorm_interval, _F_stats_powerlognorm_stats, _F_stats_powerlognorm_moment, _F_stats_powerlognorm_entropy, _F_stats_powerlognorm_expect, _F_stats_powerlognorm_rvs, _F_stats_powerlognorm_fit, _F_stats_powerlognorm_nnlf, _F_stats_powernorm_pdf, _F_stats_powernorm_logpdf, _F_stats_powernorm_cdf, _F_stats_powernorm_logcdf, _F_stats_powernorm_sf, _F_stats_powernorm_logsf, _F_stats_powernorm_ppf, _F_stats_powernorm_isf, _F_stats_powernorm_mean, _F_stats_powernorm_var, _F_stats_powernorm_std, _F_stats_powernorm_median, _F_stats_powernorm_support, _F_stats_powernorm_interval, _F_stats_powernorm_stats, _F_stats_powernorm_moment, _F_stats_powernorm_entropy, _F_stats_powernorm_expect, _F_stats_powernorm_rvs, _F_stats_powernorm_fit, _F_stats_powernorm_nnlf, _F_stats_qmc_scale, _F_stats_qmc_discrepancy, _F_stats_qmc_update_discrepancy, _F_stats_qmc_geometric_discrepancy, _F_stats_randint_pmf, _F_stats_randint_logpmf, _F_stats_randint_cdf, _F_stats_randint_sf, _F_stats_randint_ppf, _F_stats_randint_mean, _F_stats_randint_var, _F_stats_randint_std, _F_stats_randint_stats, _F_stats_random_correlation_rvs, _F_stats_random_table_pmf, _F_stats_random_table_logpmf, _F_stats_random_table_mean, _F_stats_random_table_rvs, _F_stats_page_trend_test, _F_stats_weightedtau, _F_stats_chatterjeexi, _F_stats_somersd, _F_stats_quantile_test_confidence_interval, _F_stats_rayleigh_pdf, _F_stats_rayleigh_logpdf, _F_stats_rayleigh_cdf, _F_stats_rayleigh_logcdf, _F_stats_rayleigh_sf, _F_stats_rayleigh_logsf, _F_stats_rayleigh_ppf, _F_stats_rayleigh_isf, _F_stats_rayleigh_mean, _F_stats_rayleigh_var, _F_stats_rayleigh_std, _F_stats_rayleigh_median, _F_stats_rayleigh_support, _F_stats_rayleigh_interval, _F_stats_rayleigh_stats, _F_stats_rayleigh_moment, _F_stats_rayleigh_entropy, _F_stats_rayleigh_expect, _F_stats_rayleigh_rvs, _F_stats_rayleigh_fit, _F_stats_rayleigh_nnlf, _F_stats_rdist_pdf, _F_stats_rdist_logpdf, _F_stats_rdist_cdf, _F_stats_rdist_logcdf, _F_stats_rdist_sf, _F_stats_rdist_logsf, _F_stats_rdist_ppf, _F_stats_rdist_isf, _F_stats_rdist_mean, _F_stats_rdist_var, _F_stats_rdist_std, _F_stats_rdist_median, _F_stats_rdist_support, _F_stats_rdist_interval, _F_stats_rdist_stats, _F_stats_rdist_moment, _F_stats_rdist_entropy, _F_stats_rdist_expect, _F_stats_rdist_rvs, _F_stats_rdist_fit, _F_stats_rdist_nnlf, _F_stats_recipinvgauss_pdf, _F_stats_recipinvgauss_logpdf, _F_stats_recipinvgauss_cdf, _F_stats_recipinvgauss_logcdf, _F_stats_recipinvgauss_sf, _F_stats_recipinvgauss_logsf, _F_stats_recipinvgauss_ppf, _F_stats_recipinvgauss_isf, _F_stats_recipinvgauss_mean, _F_stats_recipinvgauss_var, _F_stats_recipinvgauss_std, _F_stats_recipinvgauss_median, _F_stats_recipinvgauss_support, _F_stats_recipinvgauss_interval, _F_stats_recipinvgauss_stats, _F_stats_recipinvgauss_moment, _F_stats_recipinvgauss_entropy, _F_stats_recipinvgauss_expect, _F_stats_recipinvgauss_rvs, _F_stats_recipinvgauss_fit, _F_stats_recipinvgauss_nnlf, _F_stats_rel_breitwigner_pdf, _F_stats_rel_breitwigner_logpdf, _F_stats_rel_breitwigner_cdf, _F_stats_rel_breitwigner_logcdf, _F_stats_rel_breitwigner_sf, _F_stats_rel_breitwigner_logsf, _F_stats_rel_breitwigner_ppf, _F_stats_rel_breitwigner_isf, _F_stats_rel_breitwigner_mean, _F_stats_rel_breitwigner_var, _F_stats_rel_breitwigner_std, _F_stats_rel_breitwigner_median, _F_stats_rel_breitwigner_support, _F_stats_rel_breitwigner_interval, _F_stats_rel_breitwigner_stats, _F_stats_rel_breitwigner_moment, _F_stats_rel_breitwigner_entropy, _F_stats_rel_breitwigner_expect, _F_stats_rel_breitwigner_rvs, _F_stats_rel_breitwigner_fit, _F_stats_rel_breitwigner_nnlf, _F_stats_bootstrap, _F_stats_permutation_test, _F_stats_rice_pdf, _F_stats_rice_logpdf, _F_stats_rice_cdf, _F_stats_rice_logcdf, _F_stats_rice_sf, _F_stats_rice_logsf, _F_stats_rice_ppf, _F_stats_rice_isf, _F_stats_rice_mean, _F_stats_rice_var, _F_stats_rice_std, _F_stats_rice_median, _F_stats_rice_support, _F_stats_rice_interval, _F_stats_rice_stats, _F_stats_rice_moment, _F_stats_rice_entropy, _F_stats_rice_expect, _F_stats_rice_rvs, _F_stats_rice_fit, _F_stats_rice_nnlf, _F_stats_semicircular_pdf, _F_stats_semicircular_logpdf, _F_stats_semicircular_cdf, _F_stats_semicircular_logcdf, _F_stats_semicircular_sf, _F_stats_semicircular_logsf, _F_stats_semicircular_ppf, _F_stats_semicircular_isf, _F_stats_semicircular_mean, _F_stats_semicircular_var, _F_stats_semicircular_std, _F_stats_semicircular_median, _F_stats_semicircular_support, _F_stats_semicircular_interval, _F_stats_semicircular_stats, _F_stats_semicircular_moment, _F_stats_semicircular_entropy, _F_stats_semicircular_expect, _F_stats_semicircular_rvs, _F_stats_semicircular_fit, _F_stats_semicircular_nnlf, _F_stats_chisquare, _F_stats_power_divergence, _F_stats_combine_pvalues, _F_stats_entropy, _F_stats_differential_entropy, _F_stats_wasserstein_distance, _F_stats_wasserstein_distance_nd, _F_stats_energy_distance, _F_stats_percentileofscore, _F_stats_tiecorrect, _F_stats_skellam_pmf, _F_stats_skellam_logpmf, _F_stats_skellam_cdf, _F_stats_skellam_sf, _F_stats_skellam_ppf, _F_stats_skellam_mean, _F_stats_skellam_var, _F_stats_skellam_std, _F_stats_skellam_stats, _F_stats_skewcauchy_pdf, _F_stats_skewcauchy_logpdf, _F_stats_skewcauchy_cdf, _F_stats_skewcauchy_logcdf, _F_stats_skewcauchy_sf, _F_stats_skewcauchy_logsf, _F_stats_skewcauchy_ppf, _F_stats_skewcauchy_isf, _F_stats_skewcauchy_mean, _F_stats_skewcauchy_var, _F_stats_skewcauchy_std, _F_stats_skewcauchy_median, _F_stats_skewcauchy_support, _F_stats_skewcauchy_interval, _F_stats_skewcauchy_stats, _F_stats_skewcauchy_moment, _F_stats_skewcauchy_entropy, _F_stats_skewcauchy_expect, _F_stats_skewcauchy_rvs, _F_stats_skewcauchy_fit, _F_stats_skewcauchy_nnlf, _F_stats_skewnorm_pdf, _F_stats_skewnorm_logpdf, _F_stats_skewnorm_cdf, _F_stats_skewnorm_logcdf, _F_stats_skewnorm_sf, _F_stats_skewnorm_logsf, _F_stats_skewnorm_ppf, _F_stats_skewnorm_isf, _F_stats_skewnorm_mean, _F_stats_skewnorm_var, _F_stats_skewnorm_std, _F_stats_skewnorm_median, _F_stats_skewnorm_support, _F_stats_skewnorm_interval, _F_stats_skewnorm_stats, _F_stats_skewnorm_moment, _F_stats_skewnorm_entropy, _F_stats_skewnorm_expect, _F_stats_skewnorm_rvs, _F_stats_skewnorm_fit, _F_stats_skewnorm_nnlf, _F_stats_special_ortho_group_rvs, _F_stats_studentized_range_pdf, _F_stats_studentized_range_logpdf, _F_stats_studentized_range_cdf, _F_stats_studentized_range_logcdf, _F_stats_studentized_range_sf, _F_stats_studentized_range_logsf, _F_stats_studentized_range_ppf, _F_stats_studentized_range_isf, _F_stats_studentized_range_mean, _F_stats_studentized_range_var, _F_stats_studentized_range_std, _F_stats_studentized_range_median, _F_stats_studentized_range_support, _F_stats_studentized_range_interval, _F_stats_studentized_range_stats, _F_stats_studentized_range_moment, _F_stats_studentized_range_entropy, _F_stats_studentized_range_expect, _F_stats_studentized_range_rvs, _F_stats_studentized_range_fit, _F_stats_studentized_range_nnlf, _F_stats_gmean, _F_stats_hmean, _F_stats_pmean, _F_stats_tmean, _F_stats_tvar, _F_stats_tstd, _F_stats_tsem, _F_stats_tmin, _F_stats_tmax, _F_stats_moment, _F_stats_skew, _F_stats_kurtosis, _F_stats_variation, _F_stats_gstd, _F_stats_kstat, _F_stats_kstatvar, _F_stats_circmean, _F_stats_circvar, _F_stats_circstd, _F_stats_gzscore, _F_stats_zmap, _F_stats_mode, _F_stats_trim_mean, _F_stats_trimboth, _F_stats_trim1, _F_stats_median_abs_deviation, _F_stats_directional_stats, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_logcdf, _F_stats_t_logsf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_stats_t_fit, _F_stats_t_nnlf, _F_stats_t_mean, _F_stats_t_var, _F_stats_t_std, _F_stats_t_median, _F_stats_t_support, _F_stats_t_interval, _F_stats_t_stats, _F_stats_t_moment, _F_stats_t_entropy, _F_stats_t_expect, _F_stats_t_rvs, _F_stats_kruskal, _F_stats_friedmanchisquare, _F_stats_alexandergovern, _F_stats_levene, _F_stats_bartlett, _F_stats_fligner, _F_stats_ks_1samp, _F_stats_kstest, _F_stats_shapiro, _F_stats_normaltest, _F_stats_skewtest, _F_stats_kurtosistest, _F_stats_jarque_bera, _F_stats_anderson, _F_stats_fisher_exact, _F_stats_barnard_exact, _F_stats_boschloo_exact, _F_stats_binomtest, _F_stats_binomtest_proportion_ci, _F_stats_boxcox, _F_stats_boxcox_llf, _F_stats_boxcox_normmax, _F_stats_boxcox_normplot, _F_stats_yeojohnson, _F_stats_yeojohnson_llf, _F_stats_yeojohnson_normmax, _F_stats_yeojohnson_normplot, _F_stats_probplot, _F_stats_ppcc_max, _F_stats_ppcc_plot, _F_stats_lmoment, _F_stats_expectile, _F_stats_bayes_mvs, _F_stats_mvsdist, _F_stats_obrientransform, _F_stats_sigmaclip, _F_stats_poisson_means_test, _F_stats_logrank, _F_stats_trapezoid_pdf, _F_stats_trapezoid_logpdf, _F_stats_trapezoid_cdf, _F_stats_trapezoid_logcdf, _F_stats_trapezoid_sf, _F_stats_trapezoid_logsf, _F_stats_trapezoid_ppf, _F_stats_trapezoid_isf, _F_stats_trapezoid_mean, _F_stats_trapezoid_var, _F_stats_trapezoid_std, _F_stats_trapezoid_median, _F_stats_trapezoid_support, _F_stats_trapezoid_interval, _F_stats_trapezoid_stats, _F_stats_trapezoid_moment, _F_stats_trapezoid_entropy, _F_stats_trapezoid_expect, _F_stats_trapezoid_rvs, _F_stats_trapezoid_fit, _F_stats_trapezoid_nnlf, _F_stats_triang_pdf, _F_stats_triang_logpdf, _F_stats_triang_cdf, _F_stats_triang_logcdf, _F_stats_triang_sf, _F_stats_triang_logsf, _F_stats_triang_ppf, _F_stats_triang_isf, _F_stats_triang_mean, _F_stats_triang_var, _F_stats_triang_std, _F_stats_triang_median, _F_stats_triang_support, _F_stats_triang_interval, _F_stats_triang_stats, _F_stats_triang_moment, _F_stats_triang_entropy, _F_stats_triang_expect, _F_stats_triang_rvs, _F_stats_triang_fit, _F_stats_triang_nnlf, _F_stats_truncexpon_pdf, _F_stats_truncexpon_logpdf, _F_stats_truncexpon_cdf, _F_stats_truncexpon_logcdf, _F_stats_truncexpon_sf, _F_stats_truncexpon_logsf, _F_stats_truncexpon_ppf, _F_stats_truncexpon_isf, _F_stats_truncexpon_mean, _F_stats_truncexpon_var, _F_stats_truncexpon_std, _F_stats_truncexpon_median, _F_stats_truncexpon_support, _F_stats_truncexpon_interval, _F_stats_truncexpon_stats, _F_stats_truncexpon_moment, _F_stats_truncexpon_entropy, _F_stats_truncexpon_expect, _F_stats_truncexpon_rvs, _F_stats_truncexpon_fit, _F_stats_truncexpon_nnlf, _F_stats_truncnorm_pdf, _F_stats_truncnorm_logpdf, _F_stats_truncnorm_cdf, _F_stats_truncnorm_logcdf, _F_stats_truncnorm_sf, _F_stats_truncnorm_logsf, _F_stats_truncnorm_ppf, _F_stats_truncnorm_isf, _F_stats_truncnorm_mean, _F_stats_truncnorm_var, _F_stats_truncnorm_std, _F_stats_truncnorm_median, _F_stats_truncnorm_support, _F_stats_truncnorm_interval, _F_stats_truncnorm_stats, _F_stats_truncnorm_moment, _F_stats_truncnorm_entropy, _F_stats_truncnorm_expect, _F_stats_truncnorm_rvs, _F_stats_truncnorm_fit, _F_stats_truncnorm_nnlf, _F_stats_truncpareto_pdf, _F_stats_truncpareto_logpdf, _F_stats_truncpareto_cdf, _F_stats_truncpareto_logcdf, _F_stats_truncpareto_sf, _F_stats_truncpareto_logsf, _F_stats_truncpareto_ppf, _F_stats_truncpareto_isf, _F_stats_truncpareto_mean, _F_stats_truncpareto_var, _F_stats_truncpareto_std, _F_stats_truncpareto_median, _F_stats_truncpareto_support, _F_stats_truncpareto_interval, _F_stats_truncpareto_stats, _F_stats_truncpareto_moment, _F_stats_truncpareto_entropy, _F_stats_truncpareto_expect, _F_stats_truncpareto_rvs, _F_stats_truncpareto_fit, _F_stats_truncpareto_nnlf, _F_stats_truncweibull_min_pdf, _F_stats_truncweibull_min_logpdf, _F_stats_truncweibull_min_cdf, _F_stats_truncweibull_min_logcdf, _F_stats_truncweibull_min_sf, _F_stats_truncweibull_min_logsf, _F_stats_truncweibull_min_ppf, _F_stats_truncweibull_min_isf, _F_stats_truncweibull_min_mean, _F_stats_truncweibull_min_var, _F_stats_truncweibull_min_std, _F_stats_truncweibull_min_median, _F_stats_truncweibull_min_support, _F_stats_truncweibull_min_interval, _F_stats_truncweibull_min_stats, _F_stats_truncweibull_min_moment, _F_stats_truncweibull_min_entropy, _F_stats_truncweibull_min_expect, _F_stats_truncweibull_min_rvs, _F_stats_truncweibull_min_fit, _F_stats_truncweibull_min_nnlf, _F_stats_tukeylambda_pdf, _F_stats_tukeylambda_logpdf, _F_stats_tukeylambda_cdf, _F_stats_tukeylambda_logcdf, _F_stats_tukeylambda_sf, _F_stats_tukeylambda_logsf, _F_stats_tukeylambda_ppf, _F_stats_tukeylambda_isf, _F_stats_tukeylambda_mean, _F_stats_tukeylambda_var, _F_stats_tukeylambda_std, _F_stats_tukeylambda_median, _F_stats_tukeylambda_support, _F_stats_tukeylambda_interval, _F_stats_tukeylambda_stats, _F_stats_tukeylambda_moment, _F_stats_tukeylambda_entropy, _F_stats_tukeylambda_expect, _F_stats_tukeylambda_rvs, _F_stats_tukeylambda_fit, _F_stats_tukeylambda_nnlf, _F_stats_uniform_pdf, _F_stats_uniform_logpdf, _F_stats_uniform_cdf, _F_stats_uniform_logcdf, _F_stats_uniform_sf, _F_stats_uniform_logsf, _F_stats_uniform_ppf, _F_stats_uniform_isf, _F_stats_uniform_mean, _F_stats_uniform_var, _F_stats_uniform_std, _F_stats_uniform_median, _F_stats_uniform_support, _F_stats_uniform_interval, _F_stats_uniform_stats, _F_stats_uniform_moment, _F_stats_uniform_entropy, _F_stats_uniform_expect, _F_stats_uniform_rvs, _F_stats_uniform_direction_rvs, _F_stats_uniform_fit, _F_stats_uniform_nnlf, _F_stats_unitary_group_rvs, _F_stats_vonmises_pdf, _F_stats_vonmises_logpdf, _F_stats_vonmises_cdf, _F_stats_vonmises_logcdf, _F_stats_vonmises_sf, _F_stats_vonmises_logsf, _F_stats_vonmises_ppf, _F_stats_vonmises_isf, _F_stats_vonmises_mean, _F_stats_vonmises_var, _F_stats_vonmises_std, _F_stats_vonmises_median, _F_stats_vonmises_support, _F_stats_vonmises_interval, _F_stats_vonmises_stats, _F_stats_vonmises_moment, _F_stats_vonmises_entropy, _F_stats_vonmises_expect, _F_stats_vonmises_rvs, _F_stats_vonmises_fisher_pdf, _F_stats_vonmises_fisher_logpdf, _F_stats_vonmises_fisher_rvs, _F_stats_vonmises_fisher_entropy, _F_stats_vonmises_fisher_fit, _F_stats_vonmises_fit, _F_stats_vonmises_nnlf, _F_stats_vonmises_line_pdf, _F_stats_vonmises_line_logpdf, _F_stats_vonmises_line_cdf, _F_stats_vonmises_line_logcdf, _F_stats_vonmises_line_sf, _F_stats_vonmises_line_logsf, _F_stats_vonmises_line_ppf, _F_stats_vonmises_line_isf, _F_stats_vonmises_line_mean, _F_stats_vonmises_line_var, _F_stats_vonmises_line_std, _F_stats_vonmises_line_median, _F_stats_vonmises_line_support, _F_stats_vonmises_line_interval, _F_stats_vonmises_line_stats, _F_stats_vonmises_line_moment, _F_stats_vonmises_line_entropy, _F_stats_vonmises_line_expect, _F_stats_vonmises_line_rvs, _F_stats_vonmises_line_fit, _F_stats_vonmises_line_nnlf, _F_stats_wald_pdf, _F_stats_wald_logpdf, _F_stats_wald_cdf, _F_stats_wald_logcdf, _F_stats_wald_sf, _F_stats_wald_logsf, _F_stats_wald_ppf, _F_stats_wald_isf, _F_stats_wald_mean, _F_stats_wald_var, _F_stats_wald_std, _F_stats_wald_median, _F_stats_wald_support, _F_stats_wald_interval, _F_stats_wald_stats, _F_stats_wald_moment, _F_stats_wald_entropy, _F_stats_wald_expect, _F_stats_wald_rvs, _F_stats_wald_fit, _F_stats_wald_nnlf, _F_stats_weibull_max_pdf, _F_stats_weibull_max_logpdf, _F_stats_weibull_max_cdf, _F_stats_weibull_max_logcdf, _F_stats_weibull_max_sf, _F_stats_weibull_max_logsf, _F_stats_weibull_max_ppf, _F_stats_weibull_max_isf, _F_stats_weibull_max_mean, _F_stats_weibull_max_var, _F_stats_weibull_max_std, _F_stats_weibull_max_median, _F_stats_weibull_max_support, _F_stats_weibull_max_interval, _F_stats_weibull_max_stats, _F_stats_weibull_max_moment, _F_stats_weibull_max_entropy, _F_stats_weibull_max_expect, _F_stats_weibull_max_rvs, _F_stats_weibull_max_fit, _F_stats_weibull_max_nnlf, _F_stats_weibull_min_pdf, _F_stats_weibull_min_logpdf, _F_stats_weibull_min_cdf, _F_stats_weibull_min_logcdf, _F_stats_weibull_min_sf, _F_stats_weibull_min_logsf, _F_stats_weibull_min_ppf, _F_stats_weibull_min_isf, _F_stats_weibull_min_mean, _F_stats_weibull_min_var, _F_stats_weibull_min_std, _F_stats_weibull_min_median, _F_stats_weibull_min_support, _F_stats_weibull_min_interval, _F_stats_weibull_min_stats, _F_stats_weibull_min_moment, _F_stats_weibull_min_entropy, _F_stats_weibull_min_expect, _F_stats_weibull_min_rvs, _F_stats_weibull_min_fit, _F_stats_weibull_min_nnlf, _F_stats_wishart_pdf, _F_stats_wishart_logpdf, _F_stats_wishart_mode, _F_stats_wishart_rvs, _F_stats_wishart_entropy, _F_stats_wishart_mean, _F_stats_wishart_var, _F_stats_wrapcauchy_pdf, _F_stats_wrapcauchy_logpdf, _F_stats_wrapcauchy_cdf, _F_stats_wrapcauchy_logcdf, _F_stats_wrapcauchy_sf, _F_stats_wrapcauchy_logsf, _F_stats_wrapcauchy_ppf, _F_stats_wrapcauchy_isf, _F_stats_wrapcauchy_mean, _F_stats_wrapcauchy_var, _F_stats_wrapcauchy_std, _F_stats_wrapcauchy_median, _F_stats_wrapcauchy_support, _F_stats_wrapcauchy_interval, _F_stats_wrapcauchy_stats, _F_stats_wrapcauchy_moment, _F_stats_wrapcauchy_entropy, _F_stats_wrapcauchy_expect, _F_stats_wrapcauchy_rvs, _F_stats_wrapcauchy_fit, _F_stats_wrapcauchy_nnlf, _F_stats_yulesimon_pmf, _F_stats_yulesimon_logpmf, _F_stats_yulesimon_cdf, _F_stats_yulesimon_sf, _F_stats_yulesimon_ppf, _F_stats_yulesimon_mean, _F_stats_yulesimon_var, _F_stats_yulesimon_std, _F_stats_yulesimon_stats, _F_stats_zipf_pmf, _F_stats_zipf_logpmf, _F_stats_zipf_cdf, _F_stats_zipf_sf, _F_stats_zipf_ppf, _F_stats_zipf_mean, _F_stats_zipf_var, _F_stats_zipf_std, _F_stats_zipf_stats, _F_stats_zipfian_pmf, _F_stats_zipfian_logpmf, _F_stats_zipfian_cdf, _F_stats_zipfian_sf, _F_stats_zipfian_ppf, _F_stats_zipfian_mean, _F_stats_zipfian_var, _F_stats_zipfian_std, _F_stats_zipfian_stats, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_svm_l1_min_c, _F_tree_export_text, _F_tree_export_graphviz, _F_kpss_test, _F_select_d, _F_utils_gen_batches, _F_utils_gen_even_slices, _F_utils_compute_class_weight, _F_utils_compute_sample_weight, _F_utils_safe_sqr, _F_utils_shuffle, _F_utils_extmath_row_norms, _F_utils_extmath_squared_norm, _F_utils_extmath_density, _F_utils_extmath_make_nonnegative, _F_utils_extmath_svd_flip, _F_utils_extmath_weighted_mode, _F_utils_extmath_cartesian, _F_utils_extmath_safe_sparse_dot, _F_utils_extmath_softmax, _F_utils_extmath_fast_logdet, _F_utils_extmath_randomized_range_finder, _F_utils_graph_single_source_shortest_path_length, _F_utils_murmurhash3_32, _F_utils_random_sample_without_replacement, _F_utils_sparsefuncs_mean_variance_axis, _F_utils_sparsefuncs_incr_mean_variance_axis, _F_utils_sparsefuncs_min_max_axis, _F_utils_sparsefuncs_count_nonzero, _F_utils_sparsefuncs_inplace_column_scale, _F_utils_sparsefuncs_inplace_row_scale, _F_utils_sparsefuncs_inplace_swap_row, _F_utils_sparsefuncs_inplace_swap_column, _F_utils_sparsefuncs_csc_median_axis_0, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths]
+const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_base_clone, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_calibration_calibration_curve, _F_catalog_search, _F_catalog_describe, _F_catalog_installed, _F_catalog_example, _F_catalog_portability, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_cluster_vq_whiten, _F_cluster_vq_vq, _F_cluster_vq_kmeans, _F_cluster_vq_kmeans2, _F_compose_column_selection, _F_get_config, _F_set_config, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_graphical_lasso, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_sparse_csgraph_breadth_first_tree, _F_sparse_csgraph_depth_first_tree, _F_sparse_csgraph_reconstruct_path, _F_sparse_csgraph_construct_dist_matrix, _F_sparse_csgraph_csgraph_from_dense, _F_sparse_csgraph_csgraph_to_dense, _F_sparse_csgraph_csgraph_from_masked, _F_sparse_csgraph_csgraph_masked_from_dense, _F_sparse_csgraph_csgraph_to_masked, _F_sparse_csgraph_maximum_bipartite_matching, _F_sparse_csgraph_structural_rank, _F_sparse_csgraph_yen, _F_sparse_csgraph_bellman_ford, _F_sparse_csgraph_floyd_warshall, _F_sparse_csgraph_johnson, _F_sparse_csgraph_breadth_first_order, _F_sparse_csgraph_depth_first_order, _F_sparse_csgraph_reverse_cuthill_mckee, _F_sparse_csgraph_maximum_flow, _F_sparse_csgraph_min_weight_full_bipartite_matching, _F_dae_solve_dae, _F_dae_solve_dae_vjp, _F_dae_consistent_initial_conditions, _F_dae_consistent_initial_conditions_vjp, _F_datasets_make_blobs, _F_datasets_make_circles, _F_datasets_make_moons, _F_datasets_make_classification, _F_datasets_make_regression, _F_datasets_make_gaussian_quantiles, _F_datasets_make_hastie_10_2, _F_datasets_make_friedman1, _F_datasets_make_friedman2, _F_datasets_make_friedman3, _F_datasets_make_s_curve, _F_datasets_make_swiss_roll, _F_datasets_make_low_rank_matrix, _F_datasets_make_sparse_coded_signal, _F_datasets_make_sparse_uncorrelated, _F_datasets_make_spd_matrix, _F_datasets_make_sparse_spd_matrix, _F_datasets_make_multilabel_classification, _F_datasets_make_biclusters, _F_datasets_make_checkerboard, _F_datasets_load_svmlight_file, _F_datasets_load_svmlight_files, _F_datasets_dump_svmlight_file, _F_dde_solve_dde, _F_dde_solve_dde_vjp, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_differentiate_derivative, _F_differentiate_jacobian, _F_differentiate_hessian, _F_differentiate_check_gradient, _F_differentiate_difference_vjp, _F_ensemble_catboost_auto_learning_rate, _F_feature_extraction_image_extract_patches_2d, _F_feature_extraction_image_reconstruct_from_patches_2d, _F_feature_extraction_image_img_to_graph, _F_feature_extraction_image_grid_to_graph, _F_feature_extraction_text_strip_accents_unicode, _F_feature_extraction_text_strip_accents_ascii, _F_feature_extraction_text_strip_tags, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fem_create_interval, _F_fem_create_rectangle, _F_fem_create_box, _F_fem_create_mesh, _F_fem_refine, _F_fem_function_space, _F_fem_locate_dofs, _F_fem_quadrature, _F_fem_tabulate, _F_fem_assemble_matrix, _F_fem_assemble_vector, _F_fem_assemble_operator, _F_fem_assemble_vjp, _F_fem_dirichlet_bc, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_fft_hfftn, _F_fft_ihfftn, _F_fft_hfft2, _F_fft_ihfft2, _F_fft_dct, _F_fft_idct, _F_fft_dst, _F_fft_idst, _F_fft_dctn, _F_fft_idctn, _F_fft_dstn, _F_fft_idstn, _F_fft_fht, _F_fft_ifht, _F_fft_fhtoffset, _F_fft_next_fast_len, _F_fft_prev_fast_len, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_adapters_h5ad_write_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_cluster_hierarchy_optimal_leaf_ordering, _F_cluster_hierarchy_cut_tree, _F_cluster_hierarchy_single, _F_cluster_hierarchy_complete, _F_cluster_hierarchy_average, _F_cluster_hierarchy_weighted, _F_cluster_hierarchy_centroid, _F_cluster_hierarchy_median, _F_cluster_hierarchy_ward, _F_cluster_hierarchy_fclusterdata, _F_cluster_hierarchy_leaders, _F_cluster_hierarchy_maxdists, _F_cluster_hierarchy_maxinconsts, _F_cluster_hierarchy_maxRstat, _F_cluster_hierarchy_is_valid_linkage, _F_cluster_hierarchy_is_valid_im, _F_cluster_hierarchy_is_monotonic, _F_cluster_hierarchy_is_isomorphic, _F_cluster_hierarchy_correspond, _F_cluster_hierarchy_num_obs_linkage, _F_cluster_hierarchy_from_mlab_linkage, _F_cluster_hierarchy_to_mlab_linkage, _F_cluster_hierarchy_to_tree, _F_cluster_hierarchy_dendrogram, _F_image_resize, _F_image_rescale, _F_image_resample_to_spacing, _F_inspection_permutation_importance, _F_inspection_partial_dependence, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_cumulative_simpson, _F_integrate_romb, _F_integrate_simpson, _F_integrate_solve_ivp, _F_integrate_odeint, _F_integrate_ode_solution_evaluate, _F_integrate_ode_solution_ends, _F_integrate_ode_new, _F_integrate_ode_integrator, _F_integrate_ode_initial_value, _F_integrate_ode_f_params, _F_integrate_ode_jac_params, _F_integrate_ode_integrate, _F_integrate_ode_solout, _F_integrate_ode_successful, _F_integrate_ode_return_code, _F_integrate_quad, _F_integrate_dblquad, _F_integrate_tplquad, _F_integrate_nquad, _F_integrate_quad_vec, _F_integrate_cubature, _F_integrate_fixed_quad, _F_integrate_tanhsinh, _F_integrate_nsum, _F_integrate_qmc_quad, _F_integrate_solve_bvp, _F_integrate_newton_cotes, _F_integrate_lebedev_rule, _F_integrate_rk45_start, _F_integrate_rk23_start, _F_integrate_dop853_start, _F_integrate_radau_start, _F_integrate_bdf_start, _F_integrate_lsoda_start, _F_integrate_ode_step, _F_integrate_ode_dense_output, _F_integrate_ode_dense_evaluate, _F_interpolate_ppoly, _F_interpolate_approximate_taylor_polynomial, _F_interpolate_aaa_fit, _F_interpolate_aaa_evaluate, _F_interpolate_aaa_poles, _F_interpolate_aaa_residues, _F_interpolate_aaa_roots, _F_interpolate_aaa_clean_up, _F_interpolate_barycentric_interpolate_backward, _F_interpolate_rbf_interpolator_backward, _F_interpolate_linear_nd_weights, _F_interpolate_generate_knots, _F_interpolate_make_splprep, _F_interpolate_splprep, _F_interpolate_barycentric_interpolate, _F_interpolate_krogh_interpolate, _F_interpolate_barycentric_weights, _F_interpolate_barycentric_derivatives, _F_interpolate_krogh_derivatives, _F_interpolate_lagrange, _F_interpolate_pade, _F_interpolate_interpn, _F_interpolate_griddata, _F_interpolate_nearest_nd_interpolator, _F_interpolate_rbf_interpolator, _F_interpolate_interp1d_values, _F_interpolate_interp, _F_interpolate_cubic_spline, _F_interpolate_pchip_interpolator, _F_interpolate_akima1d_interpolator, _F_interpolate_cubic_hermite_spline, _F_interpolate_pchip_interpolate, _F_interpolate_bpoly, _F_interpolate_ppoly_derivative, _F_interpolate_ppoly_antiderivative, _F_interpolate_ppoly_integrate, _F_interpolate_ppoly_roots, _F_interpolate_ppoly_from_bernstein_basis, _F_interpolate_bpoly_from_power_basis, _F_interpolate_bpoly_derivative, _F_interpolate_bpoly_antiderivative, _F_interpolate_bpoly_integrate, _F_interpolate_piece_coefficients, _F_interpolate_spline_coefficients, _F_interpolate_linear_nd_interpolator, _F_interpolate_clough_tocher_2d_interpolator, _F_interpolate_linear_nd_fit, _F_interpolate_clough_tocher_2d_fit, _F_interpolate_barycentric_add_xi, _F_interpolate_ppoly_extend, _F_interpolate_bpoly_extend, _F_interpolate_bpoly_from_derivatives, _F_interpolate_bspline_basis_element, _F_interpolate_bspline_from_power_basis, _F_interpolate_spline_knots, _F_interpolate_spline_coeffs, _F_interpolate_spline_residual, _F_interpolate_floater_hormann_weights, _F_interpolate_floater_hormann_interpolate, _F_interpolate_make_splrep, _F_interpolate_rbf, _F_interpolate_ppoly_from_spline, _F_interpolate_bspline, _F_interpolate_splev, _F_interpolate_splder, _F_interpolate_splantider, _F_interpolate_splint, _F_interpolate_sproot, _F_interpolate_spalde, _F_interpolate_insert, _F_interpolate_bspline_design_matrix, _F_interpolate_make_interp_spline, _F_interpolate_make_lsq_spline, _F_interpolate_make_smoothing_spline, _F_interpolate_splrep, _F_interpolate_univariate_spline_fit, _F_interpolate_interpolated_univariate_spline_fit, _F_interpolate_lsq_univariate_spline_fit, _F_interpolate_bisplrep, _F_interpolate_bisplev, _F_interpolate_smooth_bivariate_spline_fit, _F_interpolate_lsq_bivariate_spline_fit, _F_interpolate_rect_bivariate_spline_fit, _F_interpolate_bivariate_spline_evaluate, _F_interpolate_bivariate_spline_derivative, _F_interpolate_bivariate_spline_integral, _F_interpolate_bivariate_spline_residual, _F_interpolate_bivariate_spline_knots, _F_interpolate_bivariate_spline_coeffs, _F_interpolate_smooth_sphere_bivariate_spline_fit, _F_interpolate_lsq_sphere_bivariate_spline_fit, _F_interpolate_rect_sphere_bivariate_spline_fit, _F_interpolate_sphere_bivariate_spline_evaluate, _F_interpolate_sphere_bivariate_spline_residual, _F_interpolate_ndbspline_fit, _F_interpolate_ndbspline, _F_interpolate_ndbspline_derivative, _F_interpolate_ndbspline_design_matrix, _F_interpolate_ndppoly_fit, _F_interpolate_ndppoly, _F_interpolate_ndppoly_derivative, _F_interpolate_ndppoly_antiderivative, _F_interpolate_ndppoly_integrate, _F_interpolate_ndppoly_integrate_1d, _F_isotonic_isotonic_regression, _F_isotonic_check_increasing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linalg_eig, _F_linalg_eigvals, _F_linalg_schur, _F_linalg_hessenberg, _F_linalg_lu, _F_linalg_null_space, _F_linalg_orth, _F_linalg_matrix_balance, _F_linalg_matmul_fp64, _F_linalg_matmul_fp8, _F_linalg_to_fp8, _F_linalg_from_fp8, _F_linalg_to_mxfp8, _F_linalg_from_mxfp8, _F_linalg_to_mxfp4, _F_linalg_from_mxfp4, _F_linalg_matmul_fp16, _F_linalg_matmul_fp4, _F_linalg_interpolative_interp_decomp, _F_linalg_interpolative_reconstruct_matrix_from_id, _F_linalg_interpolative_reconstruct_interp_matrix, _F_linalg_interpolative_reconstruct_skel_matrix, _F_linalg_interpolative_id_to_svd, _F_linalg_interpolative_svd, _F_linalg_interpolative_estimate_spectral_norm, _F_linalg_interpolative_estimate_spectral_norm_diff, _F_linalg_interpolative_estimate_rank, _F_linalg_sqrtm, _F_linalg_logm, _F_linalg_signm, _F_linalg_fractional_matrix_power, _F_linalg_cosm, _F_linalg_sinm, _F_linalg_tanm, _F_linalg_coshm, _F_linalg_sinhm, _F_linalg_tanhm, _F_linalg_funm, _F_linalg_expm_frechet, _F_linalg_expm_cond, _F_linalg_solve_sylvester, _F_linalg_solve_continuous_lyapunov, _F_linalg_solve_discrete_lyapunov, _F_linalg_solve_continuous_are, _F_linalg_solve_discrete_are, _F_linalg_qz, _F_linalg_ordqz, _F_linalg_rsf2csf, _F_linalg_qr_multiply, _F_linalg_rq, _F_linalg_pinvh, _F_linalg_subspace_angles, _F_linalg_cossin, _F_linalg_ldl, _F_linalg_clarkson_woodruff_transform, _F_linalg_eig_banded, _F_linalg_eigvals_banded, _F_linalg_matmul_toeplitz, _F_linalg_solve_circulant, _F_linalg_solve_banded, _F_linalg_solveh_banded, _F_linalg_cholesky_banded, _F_linalg_cho_solve_banded, _F_linalg_solve_toeplitz, _F_linalg_qr_update, _F_linalg_qr_insert, _F_linalg_qr_delete, _F_linalg_cdf2rdf, _F_linalg_diagsvd, _F_linalg_block_diag, _F_linalg_circulant, _F_linalg_companion, _F_linalg_convolution_matrix, _F_linalg_dft, _F_linalg_fiedler, _F_linalg_fiedler_companion, _F_linalg_hadamard, _F_linalg_hankel, _F_linalg_helmert, _F_linalg_hilbert, _F_linalg_invhilbert, _F_linalg_leslie, _F_linalg_pascal, _F_linalg_invpascal, _F_linalg_toeplitz, _F_linalg_tri, _F_linalg_bandwidth, _F_linalg_issymmetric, _F_linalg_ishermitian, _F_linalg_khatri_rao, _F_linear_model_ridge_regression, _F_linear_model_lars_path, _F_linear_model_lars_path_gram, _F_linear_model_lasso_path, _F_linear_model_enet_path, _F_linear_model_orthogonal_mp, _F_linear_model_orthogonal_mp_gram, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_check_scoring, _F_metrics_confusion_matrix_at_thresholds, _F_metrics_metric_at_thresholds, _F_metrics_consensus_score, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_metrics_dist_to_rdist, _F_metrics_rdist_to_dist, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_ndimage_zoom, _F_ndimage_map_coordinates, _F_ndimage_spline_filter, _F_ndimage_spline_filter1d, _F_ndimage_affine_transform, _F_ndimage_binary_fill_holes, _F_ndimage_binary_erosion, _F_ndimage_binary_dilation, _F_ndimage_binary_opening, _F_ndimage_binary_closing, _F_ndimage_label, _F_ndimage_binary_hit_or_miss, _F_ndimage_binary_propagation, _F_ndimage_generate_binary_structure, _F_ndimage_iterate_structure, _F_ndimage_generic_filter, _F_ndimage_generic_filter1d, _F_ndimage_vectorized_filter, _F_ndimage_generic_laplace, _F_ndimage_geometric_transform, _F_ndimage_labeled_comprehension, _F_ndimage_distance_transform_edt, _F_ndimage_distance_transform_cdt, _F_ndimage_distance_transform_bf, _F_ndimage_correlate1d, _F_ndimage_convolve1d, _F_ndimage_correlate, _F_ndimage_convolve, _F_ndimage_gaussian_filter1d, _F_ndimage_gaussian_filter, _F_ndimage_uniform_filter1d, _F_ndimage_uniform_filter, _F_ndimage_prewitt, _F_ndimage_sobel, _F_ndimage_laplace, _F_ndimage_gaussian_laplace, _F_ndimage_generic_gradient_magnitude, _F_ndimage_gaussian_gradient_magnitude, _F_ndimage_minimum_filter1d, _F_ndimage_maximum_filter1d, _F_ndimage_minimum_filter, _F_ndimage_maximum_filter, _F_ndimage_rank_filter, _F_ndimage_median_filter, _F_ndimage_percentile_filter, _F_ndimage_grey_erosion, _F_ndimage_grey_dilation, _F_ndimage_grey_opening, _F_ndimage_grey_closing, _F_ndimage_morphological_gradient, _F_ndimage_morphological_laplace, _F_ndimage_white_tophat, _F_ndimage_black_tophat, _F_ndimage_fourier_gaussian, _F_ndimage_fourier_uniform, _F_ndimage_fourier_ellipsoid, _F_ndimage_fourier_shift, _F_ndimage_shift, _F_ndimage_rotate, _F_ndimage_sum_labels, _F_ndimage_mean, _F_ndimage_variance, _F_ndimage_standard_deviation, _F_ndimage_minimum, _F_ndimage_maximum, _F_ndimage_extrema, _F_ndimage_minimum_position, _F_ndimage_maximum_position, _F_ndimage_median, _F_ndimage_center_of_mass, _F_ndimage_histogram, _F_ndimage_find_objects, _F_ndimage_value_indices, _F_ndimage_watershed_ift, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neighbors_sort_graph_by_row_values, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_nn_init_uniform_, _F_nn_init_normal_, _F_nn_init_trunc_normal_, _F_nn_init_constant_, _F_nn_init_ones_, _F_nn_init_zeros_, _F_nn_init_eye_, _F_nn_init_dirac_, _F_nn_init_xavier_uniform_, _F_nn_init_xavier_normal_, _F_nn_init_kaiming_uniform_, _F_nn_init_kaiming_normal_, _F_nn_init_orthogonal_, _F_nn_init_sparse_, _F_nn_init_calculate_gain, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_odr_odr, _F_odr_odr_vjp, _F_odr_make_data, _F_odr_make_real_data, _F_odr_make_model, _F_odr_unilinear_model, _F_odr_quadratic_model, _F_odr_exponential_model, _F_odr_multilinear_model, _F_odr_polynomial_model, _F_odr_model_values, _F_odr_model_beta_jacobian, _F_odr_model_x_jacobian, _F_odr_data_y_weights, _F_odr_data_x_weights, _F_odr_run_odr, _F_odr_restart_odr, _F_odr_set_job, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_milp, _F_optimize_minimize, _F_optimize_isotonic_regression, _F_optimize_linear_sum_assignment, _F_optimize_elementwise_find_root, _F_optimize_elementwise_find_minimum, _F_optimize_elementwise_bracket_root, _F_optimize_elementwise_bracket_minimum, _F_optimize_elementwise_find_root_vjp, _F_optimize_elementwise_find_minimum_vjp, _F_optimize_differential_evolution, _F_optimize_dual_annealing, _F_optimize_basinhopping, _F_optimize_shgo, _F_optimize_direct, _F_optimize_brute, _F_optimize_least_squares, _F_optimize_curve_fit, _F_optimize_nnls, _F_optimize_broyden1, _F_optimize_broyden2, _F_optimize_anderson, _F_optimize_newton_krylov, _F_optimize_linearmixing, _F_optimize_diagbroyden, _F_optimize_excitingmixing, _F_optimize_brenth, _F_optimize_ridder, _F_optimize_toms748, _F_optimize_fmin, _F_optimize_fmin_powell, _F_optimize_fmin_bfgs, _F_optimize_fmin_cg, _F_optimize_fmin_ncg, _F_optimize_fmin_l_bfgs_b, _F_optimize_fmin_tnc, _F_optimize_fmin_slsqp, _F_optimize_fmin_cobyla, _F_optimize_fminbound, _F_optimize_brent, _F_optimize_golden, _F_optimize_bracket, _F_optimize_leastsq, _F_optimize_quasi_newton_start, _F_optimize_bfgs_new, _F_optimize_sr1_new, _F_optimize_bfgs_update, _F_optimize_sr1_update, _F_optimize_quasi_newton_dot, _F_optimize_quasi_newton_matrix, _F_optimize_lbfgs_inverse_product, _F_optimize_lbfgs_inverse_dense, _F_optimize_root, _F_optimize_fsolve, _F_optimize_fixed_point, _F_optimize_minimize_scalar, _F_optimize_root_scalar, _F_optimize_brentq, _F_optimize_bisect, _F_optimize_newton, _F_optimize_lsq_linear, _F_optimize_line_search, _F_optimize_approx_fprime, _F_optimize_check_grad, _F_optimize_rosen, _F_optimize_rosen_der, _F_optimize_rosen_hess, _F_optimize_rosen_hess_prod, _F_optimize_quadratic_assignment, _F_optimize_Bounds, _F_optimize_LinearConstraint, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pde_heat_backward, _F_pde_advection_backward, _F_pde_wave_backward, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_sde_sdeint, _F_sde_sdeint_vjp, _F_sde_brownian_interval, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_decimate, _F_signal_coherence, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_iirnotch, _F_signal_iirpeak, _F_signal_iircomb, _F_signal_gammatone, _F_signal_findfreqs, _F_signal_band_stop_obj, _F_signal_abcd_normalize, _F_signal_choose_conv_method, _F_signal_czt_points, _F_signal_gauss_spline, _F_signal_vectorstrength, _F_signal_cspline1d, _F_signal_cspline1d_eval, _F_signal_qspline1d, _F_signal_qspline1d_eval, _F_signal_cspline2d, _F_signal_qspline2d, _F_signal_spline_filter, _F_signal_symiirorder1, _F_signal_symiirorder2, _F_signal_whittaker_henderson, _F_signal_firwin_2d, _F_signal_dfreqresp, _F_signal_dbode, _F_signal_place_poles, _F_signal_closest_STFT_dual_window, _F_signal_find_peaks_cwt, _F_signal_upfirdn_backward, _F_signal_iirfilter, _F_signal_ellip, _F_signal_bessel, _F_signal_iirdesign, _F_signal_buttord, _F_signal_cheb1ord, _F_signal_cheb2ord, _F_signal_ellipord, _F_signal_buttap, _F_signal_cheb1ap, _F_signal_cheb2ap, _F_signal_ellipap, _F_signal_besselap, _F_signal_bilinear, _F_signal_lp2lp, _F_signal_lp2hp, _F_signal_lp2bp, _F_signal_lp2bs, _F_signal_bilinear_zpk, _F_signal_lp2lp_zpk, _F_signal_lp2hp_zpk, _F_signal_lp2bp_zpk, _F_signal_lp2bs_zpk, _F_signal_kaiserord, _F_signal_kaiser_beta, _F_signal_kaiser_atten, _F_signal_firwin2, _F_signal_firls, _F_signal_remez, _F_signal_tf2zpk, _F_signal_tf2sos, _F_signal_sos2zpk, _F_signal_tf2ss, _F_signal_ss2tf, _F_signal_zpk2ss, _F_signal_ss2zpk, _F_signal_normalize, _F_signal_residue, _F_signal_residuez, _F_signal_invres, _F_signal_invresz, _F_signal_unique_roots, _F_signal_lfiltic, _F_signal_fftconvolve, _F_signal_oaconvolve, _F_signal_deconvolve, _F_signal_sepfir2d, _F_signal_minimum_phase, _F_signal_check_COLA, _F_signal_check_NOLA, _F_signal_find_peaks, _F_signal_peak_prominences, _F_signal_peak_widths, _F_signal_argrelextrema, _F_signal_argrelmin, _F_signal_argrelmax, _F_signal_wiener, _F_signal_hilbert, _F_signal_hilbert2, _F_signal_envelope, _F_signal_resample, _F_signal_czt, _F_signal_zoom_fft, _F_signal_unit_impulse, _F_signal_max_len_seq, _F_signal_lsim, _F_signal_impulse, _F_signal_step, _F_signal_dlsim, _F_signal_dimpulse, _F_signal_dstep, _F_signal_freqresp, _F_signal_bode, _F_signal_cont2discrete, _F_signal_czt_apply, _F_signal_zoom_fft_apply, _F_signal_czt_apply_points, _F_signal_zoom_fft_apply_points, _F_signal_freqz, _F_signal_freqz_sos, _F_signal_sosfreqz, _F_signal_freqz_zpk, _F_signal_freqs, _F_signal_freqs_zpk, _F_signal_group_delay, _F_signal_convolve2d, _F_signal_correlate2d, _F_signal_correlation_lags, _F_signal_order_filter, _F_signal_medfilt, _F_signal_medfilt2d, _F_signal_savgol_coeffs, _F_signal_savgol_filter, _F_signal_chirp, _F_signal_gausspulse, _F_signal_sawtooth, _F_signal_square, _F_signal_sweep_poly, _F_signal_short_time_fft, _F_signal_stft_from_dual, _F_signal_stft_from_window, _F_signal_stft_from_win_equals_dual, _F_signal_stft_scaled, _F_signal_short_time_stft, _F_signal_short_time_spectrogram, _F_signal_short_time_istft, _F_signal_stft_p_max, _F_signal_stft_k_max, _F_signal_stft_p_num, _F_signal_stft_upper_border_begin, _F_signal_stft_p_range, _F_signal_stft_t, _F_signal_stft_nearest_k_p, _F_signal_stft_extent, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_signal_system_states, _F_signal_system_discrete_states, _F_signal_system_tf, _F_signal_system_output, _F_signal_system_impulse, _F_signal_system_step, _F_signal_system_freqresp, _F_signal_system_bode, _F_signal_system_to_tf, _F_signal_system_to_zpk, _F_signal_system_to_ss, _F_signal_system_tf_to_discrete, _F_signal_system_zpk_to_discrete, _F_signal_system_ss_to_discrete, _F_signal_system_series, _F_signal_system_parallel, _F_signal_system_difference, _F_signal_system_scaled, _F_signal_system_scaled_output, _F_signal_system_divided, _F_signal_system_offset, _F_signal_system_offset_less, _F_signal_system_offset_from, _F_signal_system_negated, _F_signal_windows_boxcar, _F_signal_windows_triang, _F_signal_windows_parzen, _F_signal_windows_bohman, _F_signal_windows_blackman, _F_signal_windows_nuttall, _F_signal_windows_blackmanharris, _F_signal_windows_flattop, _F_signal_windows_bartlett, _F_signal_windows_hann, _F_signal_windows_barthann, _F_signal_windows_hamming, _F_signal_windows_cosine, _F_signal_windows_kaiser, _F_signal_windows_gaussian, _F_signal_windows_general_gaussian, _F_signal_windows_tukey, _F_signal_windows_exponential, _F_signal_windows_lanczos, _F_signal_windows_general_hamming, _F_signal_windows_general_cosine, _F_signal_windows_taylor, _F_signal_windows_chebwin, _F_signal_windows_kaiser_bessel_derived, _F_signal_windows_dpss, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_run, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_sparse_array_csr, _F_sparse_array_csc, _F_sparse_array_coo, _F_sparse_array_dia, _F_sparse_array_bsr, _F_sparse_array_dok, _F_sparse_array_lil, _F_sparse_array_tocsr, _F_sparse_array_tocsc, _F_sparse_array_tocoo, _F_sparse_array_tobsr, _F_sparse_array_todia, _F_sparse_array_todok, _F_sparse_array_tolil, _F_sparse_array_astype, _F_sparse_array_transpose, _F_sparse_array_toarray, _F_sparse_array_dot, _F_sparse_array_dot_adjoint, _F_sparse_array_dot_gradient, _F_sparse_array_dot_adjoint_gradient, _F_sparse_array_matmul, _F_sparse_array_matmul_gradient, _F_sparse_array_add, _F_sparse_array_subtract, _F_sparse_array_multiply, _F_sparse_array_maximum, _F_sparse_array_minimum, _F_sparse_array_scale, _F_sparse_array_divide, _F_sparse_array_abs, _F_sparse_array_negative, _F_sparse_array_power, _F_sparse_array_sum, _F_sparse_array_mean, _F_sparse_array_max, _F_sparse_array_min, _F_sparse_array_argmax, _F_sparse_array_argmin, _F_sparse_array_compare, _F_sparse_array_nonzero, _F_sparse_array_asformat, _F_sparse_array_sin, _F_sparse_array_tan, _F_sparse_array_arcsin, _F_sparse_array_arctan, _F_sparse_array_sinh, _F_sparse_array_tanh, _F_sparse_array_arcsinh, _F_sparse_array_arctanh, _F_sparse_array_rint, _F_sparse_array_sign, _F_sparse_array_expm1, _F_sparse_array_log1p, _F_sparse_array_deg2rad, _F_sparse_array_rad2deg, _F_sparse_array_floor, _F_sparse_array_ceil, _F_sparse_array_trunc, _F_sparse_array_sqrt, _F_sparse_array_getnnz, _F_sparse_array_count_nonzero, _F_sparse_array_diagonal, _F_sparse_array_trace, _F_sparse_array_eliminate_zeros, _F_sparse_array_sum_duplicates, _F_sparse_array_select, _F_sparse_array_values_at, _F_sparse_array_set, _F_sparse_array_setdiag, _F_sparse_array_reshape, _F_sparse_array_resize, _F_sparse_array_sample, _F_sparse_kron, _F_sparse_kronsum, _F_sparse_tril, _F_sparse_triu, _F_sparse_hstack, _F_sparse_vstack, _F_sparse_block_array, _F_sparse_bmat, _F_sparse_block_diag, _F_sparse_eye, _F_sparse_eye_array, _F_sparse_identity, _F_sparse_diags, _F_sparse_diags_array, _F_sparse_spdiags, _F_sparse_random, _F_sparse_rand, _F_sparse_random_array, _F_sparse_swapaxes, _F_sparse_permute_dims, _F_sparse_matrix_transpose, _F_sparse_load_npz, _F_sparse_find, _F_sparse_save_npz, _F_sparse_linalg_expm_multiply, _F_sparse_linalg_lobpcg, _F_sparse_linalg_funm_multiply_krylov, _F_sparse_linalg_spsolve, _F_sparse_linalg_splu, _F_sparse_linalg_spilu, _F_sparse_linalg_factorized, _F_sparse_linalg_splu_solve, _F_sparse_linalg_spsolve_triangular, _F_sparse_linalg_inv, _F_sparse_linalg_expm, _F_sparse_linalg_norm, _F_sparse_linalg_onenormest, _F_sparse_linalg_is_sptriangular, _F_sparse_linalg_spbandwidth, _F_sparse_linalg_matrix_power, _F_sparse_linalg_laplacian_nd_apply, _F_sparse_linalg_laplacian_nd_toarray, _F_sparse_linalg_laplacian_nd_tosparse, _F_sparse_linalg_laplacian_nd_eigenvalues, _F_sparse_linalg_laplacian_nd_eigenvectors, _F_sparse_linalg_ruge_stuben_hierarchy, _F_sparse_linalg_smoothed_aggregation_hierarchy, _F_sparse_linalg_multigrid_solve, _F_sparse_linalg_multigrid_preconditioner, _F_sparse_linalg_multigrid_levels, _F_sparse_linalg_multigrid_level, _F_sparse_linalg_multigrid_operator_complexity, _F_sparse_linalg_multigrid_grid_complexity, _F_sparse_linalg_linear_operator, _F_sparse_linalg_operator_from_matrix, _F_sparse_linalg_operator_identity, _F_sparse_linalg_operator_diagonal, _F_sparse_linalg_operator_block_diagonal, _F_sparse_linalg_operator_kronecker, _F_sparse_linalg_operator_sum, _F_sparse_linalg_operator_difference, _F_sparse_linalg_operator_product, _F_sparse_linalg_operator_scaled, _F_sparse_linalg_operator_negated, _F_sparse_linalg_operator_power, _F_sparse_linalg_operator_adjoint, _F_sparse_linalg_operator_apply, _F_sparse_linalg_operator_apply_adjoint, _F_sparse_linalg_operator_args_gradient, _F_sparse_linalg_cg, _F_sparse_linalg_bicgstab, _F_sparse_linalg_gmres, _F_sparse_linalg_minres, _F_sparse_linalg_lsqr, _F_sparse_linalg_lsmr, _F_sparse_linalg_bicg, _F_sparse_linalg_cgs, _F_sparse_linalg_tfqmr, _F_sparse_linalg_qmr, _F_sparse_linalg_lgmres, _F_sparse_linalg_gcrotmk, _F_sparse_linalg_eigsh, _F_sparse_linalg_eigs, _F_sparse_linalg_svds, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_spatial_distance_directed_hausdorff, _F_spatial_distance_is_valid_dm, _F_spatial_distance_is_valid_y, _F_spatial_distance_num_obs_dm, _F_spatial_distance_num_obs_y, _F_spatial_distance_matrix, _F_spatial_procrustes, _F_spatial_ConvexHull, _F_spatial_Delaunay, _F_spatial_Voronoi, _F_spatial_SphericalVoronoi, _F_spatial_HalfspaceIntersection, _F_spatial_tsearch, _F_spatial_kdtree_query, _F_spatial_kdtree_query_ball_point, _F_spatial_kdtree_query_ball_tree, _F_spatial_kdtree_query_pairs, _F_spatial_kdtree_count_neighbors, _F_spatial_kdtree_sparse_distance_matrix, _F_spatial_minkowski_distance_p, _F_spatial_minkowski_distance, _F_spatial_geometric_slerp, _F_spatial_rectangle, _F_spatial_rectangle_volume, _F_spatial_rectangle_split, _F_spatial_rectangle_min_distance_point, _F_spatial_rectangle_max_distance_point, _F_spatial_rectangle_min_distance_rectangle, _F_spatial_rectangle_max_distance_rectangle, _F_spatial_transform_rotation_from_quat, _F_spatial_transform_rotation_from_matrix, _F_spatial_transform_rotation_from_rotvec, _F_spatial_transform_rotation_from_mrp, _F_spatial_transform_rotation_from_euler, _F_spatial_transform_rotation_from_davenport, _F_spatial_transform_rotation_as_quat, _F_spatial_transform_rotation_as_matrix, _F_spatial_transform_rotation_as_rotvec, _F_spatial_transform_rotation_as_mrp, _F_spatial_transform_rotation_as_euler, _F_spatial_transform_rotation_as_davenport, _F_spatial_transform_rotation_multiply, _F_spatial_transform_rotation_inv, _F_spatial_transform_rotation_power, _F_spatial_transform_rotation_magnitude, _F_spatial_transform_rotation_approx_equal, _F_spatial_transform_rotation_apply, _F_spatial_transform_rotation_mean, _F_spatial_transform_rotation_reduce, _F_spatial_transform_rotation_concatenate, _F_spatial_transform_rotation_identity, _F_spatial_transform_rotation_random, _F_spatial_transform_rotation_create_group, _F_spatial_transform_rotation_align_vectors, _F_spatial_transform_slerp, _F_spatial_transform_rotation_spline, _F_spatial_transform_rotation_spline_evaluate, _F_spatial_transform_rigid_transform_from_matrix, _F_spatial_transform_rigid_transform_from_rotation, _F_spatial_transform_rigid_transform_from_translation, _F_spatial_transform_rigid_transform_from_components, _F_spatial_transform_rigid_transform_from_exp_coords, _F_spatial_transform_rigid_transform_from_dual_quat, _F_spatial_transform_rigid_transform_as_exp_coords, _F_spatial_transform_rigid_transform_as_dual_quat, _F_spatial_transform_rigid_transform_as_components, _F_spatial_transform_rigid_transform_multiply, _F_spatial_transform_rigid_transform_inv, _F_spatial_transform_rigid_transform_power, _F_spatial_transform_rigid_transform_apply, _F_spatial_transform_rigid_transform_mean, _F_spatial_transform_rigid_transform_concatenate, _F_spatial_transform_rigid_transform_identity, _F_spatial_distance_euclidean, _F_spatial_distance_sqeuclidean, _F_spatial_distance_cityblock, _F_spatial_distance_chebyshev, _F_spatial_distance_minkowski, _F_spatial_distance_cosine, _F_spatial_distance_correlation, _F_spatial_distance_canberra, _F_spatial_distance_braycurtis, _F_spatial_distance_jensenshannon, _F_spatial_distance_seuclidean, _F_spatial_distance_mahalanobis, _F_spatial_distance_hamming, _F_spatial_distance_jaccard, _F_spatial_distance_dice, _F_spatial_distance_rogerstanimoto, _F_spatial_distance_russellrao, _F_spatial_distance_sokalsneath, _F_spatial_distance_yule, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_jvp, _F_special_yvp, _F_special_ivp, _F_special_kvp, _F_special_hankel1, _F_special_hankel1e, _F_special_hankel2, _F_special_hankel2e, _F_special_h1vp, _F_special_h2vp, _F_special_spherical_jn, _F_special_spherical_yn, _F_special_spherical_in, _F_special_spherical_kn, _F_special_airy, _F_special_airye, _F_special_struve, _F_special_modstruve, _F_special_jn_zeros, _F_special_jnp_zeros, _F_special_yn_zeros, _F_special_ynp_zeros, _F_special_jnyn_zeros, _F_special_y0_zeros, _F_special_y1_zeros, _F_special_y1p_zeros, _F_special_ai_zeros, _F_special_bi_zeros, _F_special_bdtr, _F_special_bdtrc, _F_special_bdtri, _F_special_nbdtr, _F_special_nbdtrc, _F_special_nbdtri, _F_special_pdtr, _F_special_pdtrc, _F_special_pdtri, _F_special_kolmogorov, _F_special_kolmogi, _F_special_smirnov, _F_special_smirnovi, _F_special_owens_t, _F_special_boxcox, _F_special_boxcox1p, _F_special_inv_boxcox, _F_special_inv_boxcox1p, _F_special_zetac, _F_special_wrightomega, _F_special_lambertw, _F_special_bernoulli, _F_special_euler, _F_special_gamma, _F_special_loggamma, _F_special_rgamma, _F_special_gammasgn, _F_special_beta, _F_special_betaln, _F_special_poch, _F_special_multigammaln, _F_special_binom, _F_special_comb, _F_special_perm, _F_special_factorial, _F_special_factorial2, _F_special_factorialk, _F_special_erfinv, _F_special_erfcinv, _F_special_erfcx, _F_special_erfi, _F_special_dawsn, _F_special_wofz, _F_special_voigt_profile, _F_special_fresnel, _F_special_kl_div, _F_special_huber, _F_special_pseudo_huber, _F_special_cbrt, _F_special_exp2, _F_special_exp10, _F_special_cosm1, _F_special_powm1, _F_special_sinc, _F_special_exprel, _F_special_round, _F_special_sindg, _F_special_cosdg, _F_special_tandg, _F_special_cotdg, _F_special_radian, _F_special_agm, _F_special_expi, _F_special_exp1, _F_special_expn, _F_special_shichi, _F_special_sici, _F_special_spence, _F_special_jv, _F_special_jve, _F_special_jn, _F_special_yv, _F_special_yve, _F_special_yn, _F_special_iv, _F_special_ive, _F_special_kv, _F_special_kve, _F_special_kn, _F_special_j0, _F_special_j1, _F_special_y0, _F_special_y1, _F_special_i0e, _F_special_i1, _F_special_i1e, _F_special_k0, _F_special_k1, _F_special_k0e, _F_special_k1e, _F_special_ellipk, _F_special_ellipkm1, _F_special_ellipkinc, _F_special_ellipe, _F_special_ellipeinc, _F_special_ellipj, _F_special_elliprc, _F_special_elliprd, _F_special_elliprf, _F_special_elliprg, _F_special_elliprj, _F_special_hyp0f1, _F_special_hyp1f1, _F_special_hyp2f1, _F_special_hyperu, _F_special_lqn, _F_special_ber, _F_special_bei, _F_special_ker, _F_special_kei, _F_special_berp, _F_special_beip, _F_special_kerp, _F_special_keip, _F_special_kelvin, _F_special_itj0y0, _F_special_it2j0y0, _F_special_iti0k0, _F_special_it2i0k0, _F_special_itstruve0, _F_special_it2struve0, _F_special_itmodstruve0, _F_special_besselpoly, _F_special_jnjnp_zeros, _F_special_lpmv, _F_special_legendre_p, _F_special_legendre_p_all, _F_special_assoc_legendre_p, _F_special_assoc_legendre_p_all, _F_special_sph_legendre_p, _F_special_sph_legendre_p_all, _F_special_sph_harm_y, _F_special_sph_harm_y_all, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_log_ndtr, _F_special_mathieu_modcem1, _F_special_mathieu_modsem1, _F_special_mathieu_modcem2, _F_special_mathieu_modsem2, _F_special_pro_rad2, _F_special_obl_rad2, _F_special_pro_ang1_cv, _F_special_obl_ang1_cv, _F_special_pro_rad1_cv, _F_special_obl_rad1_cv, _F_special_pro_rad2_cv, _F_special_obl_rad2_cv, _F_special_pro_cv_seq, _F_special_obl_cv_seq, _F_special_mathieu_even_coef, _F_special_mathieu_odd_coef, _F_special_modfresnelp, _F_special_modfresnelm, _F_special_itairy, _F_special_ber_zeros, _F_special_bei_zeros, _F_special_ker_zeros, _F_special_kei_zeros, _F_special_berp_zeros, _F_special_beip_zeros, _F_special_kerp_zeros, _F_special_keip_zeros, _F_special_kelvin_zeros, _F_special_erf_zeros, _F_special_fresnelc_zeros, _F_special_fresnels_zeros, _F_special_fresnel_zeros, _F_special_roots_chebyc, _F_special_roots_chebys, _F_special_roots_sh_legendre, _F_special_roots_sh_chebyt, _F_special_roots_sh_chebyu, _F_special_roots_sh_jacobi, _F_special_assoc_laguerre, _F_special_diric, _F_special_tklmbda, _F_special_lmbda, _F_special_riccati_jn, _F_special_riccati_yn, _F_special_pbdv_seq, _F_special_pbvv_seq, _F_special_pbdn_seq, _F_special_lqmn, _F_special_ellip_harm, _F_special_ellip_harm_2, _F_special_ellip_normal, _F_special_bdtrik, _F_special_bdtrin, _F_special_btdtria, _F_special_btdtrib, _F_special_fdtridfd, _F_special_nbdtrik, _F_special_nbdtrin, _F_special_stdtridf, _F_special_gdtrib, _F_special_pdtrik, _F_special_chdtriv, _F_special_chndtr, _F_special_chndtrix, _F_special_chndtridf, _F_special_chndtrinc, _F_special_nctdtr, _F_special_nctdtrit, _F_special_nctdtridf, _F_special_nctdtrinc, _F_special_ncfdtr, _F_special_ncfdtri, _F_special_ncfdtridfn, _F_special_ncfdtridfd, _F_special_ncfdtrinc, _F_special_nrdtrimn, _F_special_nrdtrisd, _F_special_ndtri_exp, _F_special_gdtria, _F_special_gdtrix, _F_special_wright_bessel, _F_special_log_wright_bessel, _F_special_eval_legendre, _F_special_eval_sh_legendre, _F_special_eval_chebyt, _F_special_eval_chebyc, _F_special_eval_sh_chebyt, _F_special_eval_chebyu, _F_special_eval_chebys, _F_special_eval_sh_chebyu, _F_special_eval_jacobi, _F_special_eval_sh_jacobi, _F_special_eval_gegenbauer, _F_special_eval_laguerre, _F_special_eval_genlaguerre, _F_special_eval_hermite, _F_special_eval_hermitenorm, _F_special_roots_jacobi, _F_special_roots_gegenbauer, _F_special_roots_genlaguerre, _F_special_roots_laguerre, _F_special_roots_hermite, _F_special_roots_hermitenorm, _F_special_roots_chebyt, _F_special_roots_chebyu, _F_special_legendre, _F_special_chebyt, _F_special_chebyu, _F_special_chebyc, _F_special_chebys, _F_special_jacobi, _F_special_laguerre, _F_special_genlaguerre, _F_special_hermite, _F_special_hermitenorm, _F_special_gegenbauer, _F_special_sh_legendre, _F_special_sh_chebyt, _F_special_sh_chebyu, _F_special_sh_jacobi, _F_special_poly1d_coefficients, _F_special_poly1d_value, _F_special_poly1d_value_backward, _F_special_poly1d_roots, _F_special_poly1d_order, _F_special_poly1d_add, _F_special_poly1d_subtract, _F_special_poly1d_subtract_from, _F_special_poly1d_multiply, _F_special_poly1d_divide, _F_special_poly1d_negative, _F_special_poly1d_power, _F_special_poly1d_deriv, _F_special_poly1d_integ, _F_special_poly1d_polydiv, _F_special_poly1d_weight_func, _F_special_poly1d_coefficient, _F_special_poly1d_equal, _F_special_poly1d_compose, _F_special_poly1d_compose_backward, _F_special_poly1d_roots_backward, _F_special_roots_legendre, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_stirling2, _F_special_mathieu_a, _F_special_mathieu_b, _F_special_mathieu_cem, _F_special_mathieu_sem, _F_special_pro_cv, _F_special_obl_cv, _F_special_pro_ang1, _F_special_obl_ang1, _F_special_pro_rad1, _F_special_obl_rad1, _F_special_pbdv, _F_special_pbvv, _F_special_pbwa, _F_stats_mannwhitneyu, _F_stats_ranksums, _F_stats_wilcoxon, _F_stats_ttest_ind, _F_stats_ttest_rel, _F_stats_ttest_1samp, _F_stats_false_discovery_control, _F_stats_multipletests, _F_stats_ttest_confidence_interval, _F_stats_rankdata, _F_stats_ks_2samp, _F_stats_pearsonr, _F_stats_pearsonr_confidence_interval, _F_stats_spearmanr, _F_stats_kendalltau, _F_stats_f_oneway, _F_stats_chi2_contingency, _F_stats_describe, _F_stats_sem, _F_stats_iqr, _F_stats_zscore, _F_stats_alpha_pdf, _F_stats_alpha_logpdf, _F_stats_alpha_cdf, _F_stats_alpha_logcdf, _F_stats_alpha_sf, _F_stats_alpha_logsf, _F_stats_alpha_ppf, _F_stats_alpha_isf, _F_stats_alpha_mean, _F_stats_alpha_var, _F_stats_alpha_std, _F_stats_alpha_median, _F_stats_alpha_support, _F_stats_alpha_interval, _F_stats_alpha_stats, _F_stats_alpha_moment, _F_stats_alpha_entropy, _F_stats_alpha_expect, _F_stats_alpha_rvs, _F_stats_alpha_fit, _F_stats_alpha_nnlf, _F_stats_anglit_pdf, _F_stats_anglit_logpdf, _F_stats_anglit_cdf, _F_stats_anglit_logcdf, _F_stats_anglit_sf, _F_stats_anglit_logsf, _F_stats_anglit_ppf, _F_stats_anglit_isf, _F_stats_anglit_mean, _F_stats_anglit_var, _F_stats_anglit_std, _F_stats_anglit_median, _F_stats_anglit_support, _F_stats_anglit_interval, _F_stats_anglit_stats, _F_stats_anglit_moment, _F_stats_anglit_entropy, _F_stats_anglit_expect, _F_stats_anglit_rvs, _F_stats_anglit_fit, _F_stats_anglit_nnlf, _F_stats_arcsine_pdf, _F_stats_arcsine_logpdf, _F_stats_arcsine_cdf, _F_stats_arcsine_logcdf, _F_stats_arcsine_sf, _F_stats_arcsine_logsf, _F_stats_arcsine_ppf, _F_stats_arcsine_isf, _F_stats_arcsine_mean, _F_stats_arcsine_var, _F_stats_arcsine_std, _F_stats_arcsine_median, _F_stats_arcsine_support, _F_stats_arcsine_interval, _F_stats_arcsine_stats, _F_stats_arcsine_moment, _F_stats_arcsine_entropy, _F_stats_arcsine_expect, _F_stats_arcsine_rvs, _F_stats_arcsine_fit, _F_stats_arcsine_nnlf, _F_stats_argus_pdf, _F_stats_argus_logpdf, _F_stats_argus_cdf, _F_stats_argus_logcdf, _F_stats_argus_sf, _F_stats_argus_logsf, _F_stats_argus_ppf, _F_stats_argus_isf, _F_stats_argus_mean, _F_stats_argus_var, _F_stats_argus_std, _F_stats_argus_median, _F_stats_argus_support, _F_stats_argus_interval, _F_stats_argus_stats, _F_stats_argus_moment, _F_stats_argus_entropy, _F_stats_argus_expect, _F_stats_argus_rvs, _F_stats_argus_fit, _F_stats_argus_nnlf, _F_stats_bernoulli_pmf, _F_stats_bernoulli_logpmf, _F_stats_bernoulli_cdf, _F_stats_bernoulli_sf, _F_stats_bernoulli_ppf, _F_stats_bernoulli_mean, _F_stats_bernoulli_var, _F_stats_bernoulli_std, _F_stats_bernoulli_stats, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_logcdf, _F_stats_beta_logsf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_beta_fit, _F_stats_beta_nnlf, _F_stats_beta_mean, _F_stats_beta_var, _F_stats_beta_std, _F_stats_beta_median, _F_stats_beta_support, _F_stats_beta_interval, _F_stats_beta_stats, _F_stats_beta_moment, _F_stats_beta_entropy, _F_stats_beta_expect, _F_stats_beta_rvs, _F_stats_betabinom_pmf, _F_stats_betabinom_logpmf, _F_stats_betabinom_cdf, _F_stats_betabinom_sf, _F_stats_betabinom_ppf, _F_stats_betabinom_mean, _F_stats_betabinom_var, _F_stats_betabinom_std, _F_stats_betabinom_stats, _F_stats_betanbinom_pmf, _F_stats_betanbinom_logpmf, _F_stats_betanbinom_cdf, _F_stats_betanbinom_sf, _F_stats_betanbinom_ppf, _F_stats_betanbinom_mean, _F_stats_betanbinom_var, _F_stats_betanbinom_std, _F_stats_betanbinom_stats, _F_stats_betaprime_pdf, _F_stats_betaprime_logpdf, _F_stats_betaprime_cdf, _F_stats_betaprime_logcdf, _F_stats_betaprime_sf, _F_stats_betaprime_logsf, _F_stats_betaprime_ppf, _F_stats_betaprime_isf, _F_stats_betaprime_mean, _F_stats_betaprime_var, _F_stats_betaprime_std, _F_stats_betaprime_median, _F_stats_betaprime_support, _F_stats_betaprime_interval, _F_stats_betaprime_stats, _F_stats_betaprime_moment, _F_stats_betaprime_entropy, _F_stats_betaprime_expect, _F_stats_betaprime_rvs, _F_stats_betaprime_fit, _F_stats_betaprime_nnlf, _F_stats_binom_pmf, _F_stats_binom_logpmf, _F_stats_binom_cdf, _F_stats_binom_sf, _F_stats_binom_ppf, _F_stats_binom_mean, _F_stats_binom_var, _F_stats_binom_std, _F_stats_binom_stats, _F_stats_scoreatpercentile, _F_stats_cumfreq, _F_stats_relfreq, _F_stats_ecdf, _F_stats_ecdf_evaluate, _F_stats_ecdf_confidence_interval, _F_stats_binned_statistic, _F_stats_binned_statistic_2d, _F_stats_binned_statistic_dd, _F_stats_boltzmann_pmf, _F_stats_boltzmann_logpmf, _F_stats_boltzmann_cdf, _F_stats_boltzmann_sf, _F_stats_boltzmann_ppf, _F_stats_boltzmann_mean, _F_stats_boltzmann_var, _F_stats_boltzmann_std, _F_stats_boltzmann_stats, _F_stats_bradford_pdf, _F_stats_bradford_logpdf, _F_stats_bradford_cdf, _F_stats_bradford_logcdf, _F_stats_bradford_sf, _F_stats_bradford_logsf, _F_stats_bradford_ppf, _F_stats_bradford_isf, _F_stats_bradford_mean, _F_stats_bradford_var, _F_stats_bradford_std, _F_stats_bradford_median, _F_stats_bradford_support, _F_stats_bradford_interval, _F_stats_bradford_stats, _F_stats_bradford_moment, _F_stats_bradford_entropy, _F_stats_bradford_expect, _F_stats_bradford_rvs, _F_stats_bradford_fit, _F_stats_bradford_nnlf, _F_stats_burr_pdf, _F_stats_burr_logpdf, _F_stats_burr_cdf, _F_stats_burr_logcdf, _F_stats_burr_sf, _F_stats_burr_logsf, _F_stats_burr_ppf, _F_stats_burr_isf, _F_stats_burr_mean, _F_stats_burr_var, _F_stats_burr_std, _F_stats_burr_median, _F_stats_burr_support, _F_stats_burr_interval, _F_stats_burr_stats, _F_stats_burr_moment, _F_stats_burr_entropy, _F_stats_burr_expect, _F_stats_burr_rvs, _F_stats_burr12_pdf, _F_stats_burr12_logpdf, _F_stats_burr12_cdf, _F_stats_burr12_logcdf, _F_stats_burr12_sf, _F_stats_burr12_logsf, _F_stats_burr12_ppf, _F_stats_burr12_isf, _F_stats_burr12_mean, _F_stats_burr12_var, _F_stats_burr12_std, _F_stats_burr12_median, _F_stats_burr12_support, _F_stats_burr12_interval, _F_stats_burr12_stats, _F_stats_burr12_moment, _F_stats_burr12_entropy, _F_stats_burr12_expect, _F_stats_burr12_rvs, _F_stats_burr12_fit, _F_stats_burr12_nnlf, _F_stats_burr_fit, _F_stats_burr_nnlf, _F_stats_cauchy_pdf, _F_stats_cauchy_logpdf, _F_stats_cauchy_cdf, _F_stats_cauchy_logcdf, _F_stats_cauchy_sf, _F_stats_cauchy_logsf, _F_stats_cauchy_ppf, _F_stats_cauchy_isf, _F_stats_cauchy_mean, _F_stats_cauchy_var, _F_stats_cauchy_std, _F_stats_cauchy_median, _F_stats_cauchy_support, _F_stats_cauchy_interval, _F_stats_cauchy_stats, _F_stats_cauchy_moment, _F_stats_cauchy_entropy, _F_stats_cauchy_expect, _F_stats_cauchy_rvs, _F_stats_cauchy_fit, _F_stats_cauchy_nnlf, _F_stats_chi_pdf, _F_stats_chi_logpdf, _F_stats_chi_cdf, _F_stats_chi_logcdf, _F_stats_chi_sf, _F_stats_chi_logsf, _F_stats_chi_ppf, _F_stats_chi_isf, _F_stats_chi_mean, _F_stats_chi_var, _F_stats_chi_std, _F_stats_chi_median, _F_stats_chi_support, _F_stats_chi_interval, _F_stats_chi_stats, _F_stats_chi_moment, _F_stats_chi_entropy, _F_stats_chi_expect, _F_stats_chi_rvs, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_logcdf, _F_stats_chi2_logsf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_chi2_fit, _F_stats_chi2_nnlf, _F_stats_chi2_mean, _F_stats_chi2_var, _F_stats_chi2_std, _F_stats_chi2_median, _F_stats_chi2_support, _F_stats_chi2_interval, _F_stats_chi2_stats, _F_stats_chi2_moment, _F_stats_chi2_entropy, _F_stats_chi2_expect, _F_stats_chi2_rvs, _F_stats_chi_fit, _F_stats_chi_nnlf, _F_stats_contingency_crosstab, _F_stats_contingency_margins, _F_stats_contingency_relative_risk, _F_stats_contingency_relative_risk_confidence_interval, _F_stats_contingency_odds_ratio, _F_stats_contingency_odds_ratio_confidence_interval, _F_stats_contingency_expected_freq, _F_stats_contingency_association, _F_stats_cosine_pdf, _F_stats_cosine_logpdf, _F_stats_cosine_cdf, _F_stats_cosine_logcdf, _F_stats_cosine_sf, _F_stats_cosine_logsf, _F_stats_cosine_ppf, _F_stats_cosine_isf, _F_stats_cosine_mean, _F_stats_cosine_var, _F_stats_cosine_std, _F_stats_cosine_median, _F_stats_cosine_support, _F_stats_cosine_interval, _F_stats_cosine_stats, _F_stats_cosine_moment, _F_stats_cosine_entropy, _F_stats_cosine_expect, _F_stats_cosine_rvs, _F_stats_cosine_fit, _F_stats_cosine_nnlf, _F_stats_covariance_from_diagonal, _F_stats_covariance_from_precision, _F_stats_covariance_from_cholesky, _F_stats_covariance_from_eigendecomposition, _F_stats_covariance_whiten, _F_stats_covariance_colorize, _F_stats_covariance_matrix, _F_stats_covariance_log_pdet, _F_stats_covariance_rank, _F_stats_covariance_shape, _F_stats_crystalball_pdf, _F_stats_crystalball_logpdf, _F_stats_crystalball_cdf, _F_stats_crystalball_logcdf, _F_stats_crystalball_sf, _F_stats_crystalball_logsf, _F_stats_crystalball_ppf, _F_stats_crystalball_isf, _F_stats_crystalball_mean, _F_stats_crystalball_var, _F_stats_crystalball_std, _F_stats_crystalball_median, _F_stats_crystalball_support, _F_stats_crystalball_interval, _F_stats_crystalball_stats, _F_stats_crystalball_moment, _F_stats_crystalball_entropy, _F_stats_crystalball_expect, _F_stats_crystalball_rvs, _F_stats_crystalball_fit, _F_stats_crystalball_nnlf, _F_stats_density_support, _F_stats_density_ends, _F_stats_density_pdf, _F_stats_density_logpdf, _F_stats_density_cdf, _F_stats_density_logcdf, _F_stats_density_sf, _F_stats_density_logsf, _F_stats_density_ppf, _F_stats_density_isf, _F_stats_density_moment, _F_stats_density_mean, _F_stats_density_var, _F_stats_density_std, _F_stats_density_stats, _F_stats_density_entropy, _F_stats_density_median, _F_stats_density_interval, _F_stats_density_expect, _F_stats_density_rvs, _F_stats_density_nnlf, _F_stats_density_fit, _F_stats_dgamma_pdf, _F_stats_dgamma_logpdf, _F_stats_dgamma_cdf, _F_stats_dgamma_logcdf, _F_stats_dgamma_sf, _F_stats_dgamma_logsf, _F_stats_dgamma_ppf, _F_stats_dgamma_isf, _F_stats_dgamma_mean, _F_stats_dgamma_var, _F_stats_dgamma_std, _F_stats_dgamma_median, _F_stats_dgamma_support, _F_stats_dgamma_interval, _F_stats_dgamma_stats, _F_stats_dgamma_moment, _F_stats_dgamma_entropy, _F_stats_dgamma_expect, _F_stats_dgamma_rvs, _F_stats_dgamma_fit, _F_stats_dgamma_nnlf, _F_stats_dirichlet_pdf, _F_stats_dirichlet_logpdf, _F_stats_dirichlet_rvs, _F_stats_dirichlet_entropy, _F_stats_dirichlet_mean, _F_stats_dirichlet_var, _F_stats_dirichlet_cov, _F_stats_dirichlet_multinomial_pmf, _F_stats_dirichlet_multinomial_logpmf, _F_stats_dirichlet_multinomial_mean, _F_stats_dirichlet_multinomial_var, _F_stats_dirichlet_multinomial_cov, _F_stats_dlaplace_pmf, _F_stats_dlaplace_logpmf, _F_stats_dlaplace_cdf, _F_stats_dlaplace_sf, _F_stats_dlaplace_ppf, _F_stats_dlaplace_mean, _F_stats_dlaplace_var, _F_stats_dlaplace_std, _F_stats_dlaplace_stats, _F_stats_dpareto_lognorm_pdf, _F_stats_dpareto_lognorm_logpdf, _F_stats_dpareto_lognorm_cdf, _F_stats_dpareto_lognorm_logcdf, _F_stats_dpareto_lognorm_sf, _F_stats_dpareto_lognorm_logsf, _F_stats_dpareto_lognorm_ppf, _F_stats_dpareto_lognorm_isf, _F_stats_dpareto_lognorm_mean, _F_stats_dpareto_lognorm_var, _F_stats_dpareto_lognorm_std, _F_stats_dpareto_lognorm_median, _F_stats_dpareto_lognorm_support, _F_stats_dpareto_lognorm_interval, _F_stats_dpareto_lognorm_stats, _F_stats_dpareto_lognorm_moment, _F_stats_dpareto_lognorm_entropy, _F_stats_dpareto_lognorm_expect, _F_stats_dpareto_lognorm_rvs, _F_stats_dpareto_lognorm_fit, _F_stats_dpareto_lognorm_nnlf, _F_stats_dweibull_pdf, _F_stats_dweibull_logpdf, _F_stats_dweibull_cdf, _F_stats_dweibull_logcdf, _F_stats_dweibull_sf, _F_stats_dweibull_logsf, _F_stats_dweibull_ppf, _F_stats_dweibull_isf, _F_stats_dweibull_mean, _F_stats_dweibull_var, _F_stats_dweibull_std, _F_stats_dweibull_median, _F_stats_dweibull_support, _F_stats_dweibull_interval, _F_stats_dweibull_stats, _F_stats_dweibull_moment, _F_stats_dweibull_entropy, _F_stats_dweibull_expect, _F_stats_dweibull_rvs, _F_stats_dweibull_fit, _F_stats_dweibull_nnlf, _F_stats_erlang_pdf, _F_stats_erlang_logpdf, _F_stats_erlang_cdf, _F_stats_erlang_logcdf, _F_stats_erlang_sf, _F_stats_erlang_logsf, _F_stats_erlang_ppf, _F_stats_erlang_isf, _F_stats_erlang_mean, _F_stats_erlang_var, _F_stats_erlang_std, _F_stats_erlang_median, _F_stats_erlang_support, _F_stats_erlang_interval, _F_stats_erlang_stats, _F_stats_erlang_moment, _F_stats_erlang_entropy, _F_stats_erlang_expect, _F_stats_erlang_rvs, _F_stats_erlang_fit, _F_stats_erlang_nnlf, _F_stats_expon_pdf, _F_stats_expon_logpdf, _F_stats_expon_cdf, _F_stats_expon_logcdf, _F_stats_expon_sf, _F_stats_expon_logsf, _F_stats_expon_ppf, _F_stats_expon_isf, _F_stats_expon_mean, _F_stats_expon_var, _F_stats_expon_std, _F_stats_expon_median, _F_stats_expon_support, _F_stats_expon_interval, _F_stats_expon_stats, _F_stats_expon_moment, _F_stats_expon_entropy, _F_stats_expon_expect, _F_stats_expon_rvs, _F_stats_expon_fit, _F_stats_expon_nnlf, _F_stats_exponnorm_pdf, _F_stats_exponnorm_logpdf, _F_stats_exponnorm_cdf, _F_stats_exponnorm_logcdf, _F_stats_exponnorm_sf, _F_stats_exponnorm_logsf, _F_stats_exponnorm_ppf, _F_stats_exponnorm_isf, _F_stats_exponnorm_mean, _F_stats_exponnorm_var, _F_stats_exponnorm_std, _F_stats_exponnorm_median, _F_stats_exponnorm_support, _F_stats_exponnorm_interval, _F_stats_exponnorm_stats, _F_stats_exponnorm_moment, _F_stats_exponnorm_entropy, _F_stats_exponnorm_expect, _F_stats_exponnorm_rvs, _F_stats_exponnorm_fit, _F_stats_exponnorm_nnlf, _F_stats_exponpow_pdf, _F_stats_exponpow_logpdf, _F_stats_exponpow_cdf, _F_stats_exponpow_logcdf, _F_stats_exponpow_sf, _F_stats_exponpow_logsf, _F_stats_exponpow_ppf, _F_stats_exponpow_isf, _F_stats_exponpow_mean, _F_stats_exponpow_var, _F_stats_exponpow_std, _F_stats_exponpow_median, _F_stats_exponpow_support, _F_stats_exponpow_interval, _F_stats_exponpow_stats, _F_stats_exponpow_moment, _F_stats_exponpow_entropy, _F_stats_exponpow_expect, _F_stats_exponpow_rvs, _F_stats_exponpow_fit, _F_stats_exponpow_nnlf, _F_stats_exponweib_pdf, _F_stats_exponweib_logpdf, _F_stats_exponweib_cdf, _F_stats_exponweib_logcdf, _F_stats_exponweib_sf, _F_stats_exponweib_logsf, _F_stats_exponweib_ppf, _F_stats_exponweib_isf, _F_stats_exponweib_mean, _F_stats_exponweib_var, _F_stats_exponweib_std, _F_stats_exponweib_median, _F_stats_exponweib_support, _F_stats_exponweib_interval, _F_stats_exponweib_stats, _F_stats_exponweib_moment, _F_stats_exponweib_entropy, _F_stats_exponweib_expect, _F_stats_exponweib_rvs, _F_stats_exponweib_fit, _F_stats_exponweib_nnlf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_logcdf, _F_stats_f_logsf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_f_fit, _F_stats_f_nnlf, _F_stats_f_mean, _F_stats_f_var, _F_stats_f_std, _F_stats_f_median, _F_stats_f_support, _F_stats_f_interval, _F_stats_f_stats, _F_stats_f_moment, _F_stats_f_entropy, _F_stats_f_expect, _F_stats_f_rvs, _F_stats_fatiguelife_pdf, _F_stats_fatiguelife_logpdf, _F_stats_fatiguelife_cdf, _F_stats_fatiguelife_logcdf, _F_stats_fatiguelife_sf, _F_stats_fatiguelife_logsf, _F_stats_fatiguelife_ppf, _F_stats_fatiguelife_isf, _F_stats_fatiguelife_mean, _F_stats_fatiguelife_var, _F_stats_fatiguelife_std, _F_stats_fatiguelife_median, _F_stats_fatiguelife_support, _F_stats_fatiguelife_interval, _F_stats_fatiguelife_stats, _F_stats_fatiguelife_moment, _F_stats_fatiguelife_entropy, _F_stats_fatiguelife_expect, _F_stats_fatiguelife_rvs, _F_stats_fatiguelife_fit, _F_stats_fatiguelife_nnlf, _F_stats_fisk_pdf, _F_stats_fisk_logpdf, _F_stats_fisk_cdf, _F_stats_fisk_logcdf, _F_stats_fisk_sf, _F_stats_fisk_logsf, _F_stats_fisk_ppf, _F_stats_fisk_isf, _F_stats_fisk_mean, _F_stats_fisk_var, _F_stats_fisk_std, _F_stats_fisk_median, _F_stats_fisk_support, _F_stats_fisk_interval, _F_stats_fisk_stats, _F_stats_fisk_moment, _F_stats_fisk_entropy, _F_stats_fisk_expect, _F_stats_fisk_rvs, _F_stats_fisk_fit, _F_stats_fisk_nnlf, _F_stats_foldcauchy_pdf, _F_stats_foldcauchy_logpdf, _F_stats_foldcauchy_cdf, _F_stats_foldcauchy_logcdf, _F_stats_foldcauchy_sf, _F_stats_foldcauchy_logsf, _F_stats_foldcauchy_ppf, _F_stats_foldcauchy_isf, _F_stats_foldcauchy_mean, _F_stats_foldcauchy_var, _F_stats_foldcauchy_std, _F_stats_foldcauchy_median, _F_stats_foldcauchy_support, _F_stats_foldcauchy_interval, _F_stats_foldcauchy_stats, _F_stats_foldcauchy_moment, _F_stats_foldcauchy_entropy, _F_stats_foldcauchy_expect, _F_stats_foldcauchy_rvs, _F_stats_foldcauchy_fit, _F_stats_foldcauchy_nnlf, _F_stats_foldnorm_pdf, _F_stats_foldnorm_logpdf, _F_stats_foldnorm_cdf, _F_stats_foldnorm_logcdf, _F_stats_foldnorm_sf, _F_stats_foldnorm_logsf, _F_stats_foldnorm_ppf, _F_stats_foldnorm_isf, _F_stats_foldnorm_mean, _F_stats_foldnorm_var, _F_stats_foldnorm_std, _F_stats_foldnorm_median, _F_stats_foldnorm_support, _F_stats_foldnorm_interval, _F_stats_foldnorm_stats, _F_stats_foldnorm_moment, _F_stats_foldnorm_entropy, _F_stats_foldnorm_expect, _F_stats_foldnorm_rvs, _F_stats_foldnorm_fit, _F_stats_foldnorm_nnlf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_logcdf, _F_stats_gamma_logsf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_gamma_fit, _F_stats_gamma_nnlf, _F_stats_gamma_mean, _F_stats_gamma_var, _F_stats_gamma_std, _F_stats_gamma_median, _F_stats_gamma_support, _F_stats_gamma_interval, _F_stats_gamma_stats, _F_stats_gamma_moment, _F_stats_gamma_entropy, _F_stats_gamma_expect, _F_stats_gamma_rvs, _F_stats_gausshyper_pdf, _F_stats_gausshyper_logpdf, _F_stats_gausshyper_cdf, _F_stats_gausshyper_logcdf, _F_stats_gausshyper_sf, _F_stats_gausshyper_logsf, _F_stats_gausshyper_ppf, _F_stats_gausshyper_isf, _F_stats_gausshyper_mean, _F_stats_gausshyper_var, _F_stats_gausshyper_std, _F_stats_gausshyper_median, _F_stats_gausshyper_support, _F_stats_gausshyper_interval, _F_stats_gausshyper_stats, _F_stats_gausshyper_moment, _F_stats_gausshyper_entropy, _F_stats_gausshyper_expect, _F_stats_gausshyper_rvs, _F_stats_gausshyper_fit, _F_stats_gausshyper_nnlf, _F_stats_genexpon_pdf, _F_stats_genexpon_logpdf, _F_stats_genexpon_cdf, _F_stats_genexpon_logcdf, _F_stats_genexpon_sf, _F_stats_genexpon_logsf, _F_stats_genexpon_ppf, _F_stats_genexpon_isf, _F_stats_genexpon_mean, _F_stats_genexpon_var, _F_stats_genexpon_std, _F_stats_genexpon_median, _F_stats_genexpon_support, _F_stats_genexpon_interval, _F_stats_genexpon_stats, _F_stats_genexpon_moment, _F_stats_genexpon_entropy, _F_stats_genexpon_expect, _F_stats_genexpon_rvs, _F_stats_genexpon_fit, _F_stats_genexpon_nnlf, _F_stats_genextreme_pdf, _F_stats_genextreme_logpdf, _F_stats_genextreme_cdf, _F_stats_genextreme_logcdf, _F_stats_genextreme_sf, _F_stats_genextreme_logsf, _F_stats_genextreme_ppf, _F_stats_genextreme_isf, _F_stats_genextreme_mean, _F_stats_genextreme_var, _F_stats_genextreme_std, _F_stats_genextreme_median, _F_stats_genextreme_support, _F_stats_genextreme_interval, _F_stats_genextreme_stats, _F_stats_genextreme_moment, _F_stats_genextreme_entropy, _F_stats_genextreme_expect, _F_stats_genextreme_rvs, _F_stats_genextreme_fit, _F_stats_genextreme_nnlf, _F_stats_gengamma_pdf, _F_stats_gengamma_logpdf, _F_stats_gengamma_cdf, _F_stats_gengamma_logcdf, _F_stats_gengamma_sf, _F_stats_gengamma_logsf, _F_stats_gengamma_ppf, _F_stats_gengamma_isf, _F_stats_gengamma_mean, _F_stats_gengamma_var, _F_stats_gengamma_std, _F_stats_gengamma_median, _F_stats_gengamma_support, _F_stats_gengamma_interval, _F_stats_gengamma_stats, _F_stats_gengamma_moment, _F_stats_gengamma_entropy, _F_stats_gengamma_expect, _F_stats_gengamma_rvs, _F_stats_gengamma_fit, _F_stats_gengamma_nnlf, _F_stats_genhalflogistic_pdf, _F_stats_genhalflogistic_logpdf, _F_stats_genhalflogistic_cdf, _F_stats_genhalflogistic_logcdf, _F_stats_genhalflogistic_sf, _F_stats_genhalflogistic_logsf, _F_stats_genhalflogistic_ppf, _F_stats_genhalflogistic_isf, _F_stats_genhalflogistic_mean, _F_stats_genhalflogistic_var, _F_stats_genhalflogistic_std, _F_stats_genhalflogistic_median, _F_stats_genhalflogistic_support, _F_stats_genhalflogistic_interval, _F_stats_genhalflogistic_stats, _F_stats_genhalflogistic_moment, _F_stats_genhalflogistic_entropy, _F_stats_genhalflogistic_expect, _F_stats_genhalflogistic_rvs, _F_stats_genhalflogistic_fit, _F_stats_genhalflogistic_nnlf, _F_stats_genhyperbolic_pdf, _F_stats_genhyperbolic_logpdf, _F_stats_genhyperbolic_cdf, _F_stats_genhyperbolic_logcdf, _F_stats_genhyperbolic_sf, _F_stats_genhyperbolic_logsf, _F_stats_genhyperbolic_ppf, _F_stats_genhyperbolic_isf, _F_stats_genhyperbolic_mean, _F_stats_genhyperbolic_var, _F_stats_genhyperbolic_std, _F_stats_genhyperbolic_median, _F_stats_genhyperbolic_support, _F_stats_genhyperbolic_interval, _F_stats_genhyperbolic_stats, _F_stats_genhyperbolic_moment, _F_stats_genhyperbolic_entropy, _F_stats_genhyperbolic_expect, _F_stats_genhyperbolic_rvs, _F_stats_genhyperbolic_fit, _F_stats_genhyperbolic_nnlf, _F_stats_geninvgauss_pdf, _F_stats_geninvgauss_logpdf, _F_stats_geninvgauss_cdf, _F_stats_geninvgauss_logcdf, _F_stats_geninvgauss_sf, _F_stats_geninvgauss_logsf, _F_stats_geninvgauss_ppf, _F_stats_geninvgauss_isf, _F_stats_geninvgauss_mean, _F_stats_geninvgauss_var, _F_stats_geninvgauss_std, _F_stats_geninvgauss_median, _F_stats_geninvgauss_support, _F_stats_geninvgauss_interval, _F_stats_geninvgauss_stats, _F_stats_geninvgauss_moment, _F_stats_geninvgauss_entropy, _F_stats_geninvgauss_expect, _F_stats_geninvgauss_rvs, _F_stats_geninvgauss_fit, _F_stats_geninvgauss_nnlf, _F_stats_genlogistic_pdf, _F_stats_genlogistic_logpdf, _F_stats_genlogistic_cdf, _F_stats_genlogistic_logcdf, _F_stats_genlogistic_sf, _F_stats_genlogistic_logsf, _F_stats_genlogistic_ppf, _F_stats_genlogistic_isf, _F_stats_genlogistic_mean, _F_stats_genlogistic_var, _F_stats_genlogistic_std, _F_stats_genlogistic_median, _F_stats_genlogistic_support, _F_stats_genlogistic_interval, _F_stats_genlogistic_stats, _F_stats_genlogistic_moment, _F_stats_genlogistic_entropy, _F_stats_genlogistic_expect, _F_stats_genlogistic_rvs, _F_stats_genlogistic_fit, _F_stats_genlogistic_nnlf, _F_stats_gennorm_pdf, _F_stats_gennorm_logpdf, _F_stats_gennorm_cdf, _F_stats_gennorm_logcdf, _F_stats_gennorm_sf, _F_stats_gennorm_logsf, _F_stats_gennorm_ppf, _F_stats_gennorm_isf, _F_stats_gennorm_mean, _F_stats_gennorm_var, _F_stats_gennorm_std, _F_stats_gennorm_median, _F_stats_gennorm_support, _F_stats_gennorm_interval, _F_stats_gennorm_stats, _F_stats_gennorm_moment, _F_stats_gennorm_entropy, _F_stats_gennorm_expect, _F_stats_gennorm_rvs, _F_stats_gennorm_fit, _F_stats_gennorm_nnlf, _F_stats_genpareto_pdf, _F_stats_genpareto_logpdf, _F_stats_genpareto_cdf, _F_stats_genpareto_logcdf, _F_stats_genpareto_sf, _F_stats_genpareto_logsf, _F_stats_genpareto_ppf, _F_stats_genpareto_isf, _F_stats_genpareto_mean, _F_stats_genpareto_var, _F_stats_genpareto_std, _F_stats_genpareto_median, _F_stats_genpareto_support, _F_stats_genpareto_interval, _F_stats_genpareto_stats, _F_stats_genpareto_moment, _F_stats_genpareto_entropy, _F_stats_genpareto_expect, _F_stats_genpareto_rvs, _F_stats_genpareto_fit, _F_stats_genpareto_nnlf, _F_stats_geom_pmf, _F_stats_geom_logpmf, _F_stats_geom_cdf, _F_stats_geom_sf, _F_stats_geom_ppf, _F_stats_geom_mean, _F_stats_geom_var, _F_stats_geom_std, _F_stats_geom_stats, _F_stats_gibrat_pdf, _F_stats_gibrat_logpdf, _F_stats_gibrat_cdf, _F_stats_gibrat_logcdf, _F_stats_gibrat_sf, _F_stats_gibrat_logsf, _F_stats_gibrat_ppf, _F_stats_gibrat_isf, _F_stats_gibrat_mean, _F_stats_gibrat_var, _F_stats_gibrat_std, _F_stats_gibrat_median, _F_stats_gibrat_support, _F_stats_gibrat_interval, _F_stats_gibrat_stats, _F_stats_gibrat_moment, _F_stats_gibrat_entropy, _F_stats_gibrat_expect, _F_stats_gibrat_rvs, _F_stats_gibrat_fit, _F_stats_gibrat_nnlf, _F_stats_gompertz_pdf, _F_stats_gompertz_logpdf, _F_stats_gompertz_cdf, _F_stats_gompertz_logcdf, _F_stats_gompertz_sf, _F_stats_gompertz_logsf, _F_stats_gompertz_ppf, _F_stats_gompertz_isf, _F_stats_gompertz_mean, _F_stats_gompertz_var, _F_stats_gompertz_std, _F_stats_gompertz_median, _F_stats_gompertz_support, _F_stats_gompertz_interval, _F_stats_gompertz_stats, _F_stats_gompertz_moment, _F_stats_gompertz_entropy, _F_stats_gompertz_expect, _F_stats_gompertz_rvs, _F_stats_gompertz_fit, _F_stats_gompertz_nnlf, _F_stats_cramervonmises, _F_stats_cramervonmises_2samp, _F_stats_anderson_ksamp, _F_stats_epps_singleton_2samp, _F_stats_goodness_of_fit, _F_stats_gumbel_l_pdf, _F_stats_gumbel_l_logpdf, _F_stats_gumbel_l_cdf, _F_stats_gumbel_l_logcdf, _F_stats_gumbel_l_sf, _F_stats_gumbel_l_logsf, _F_stats_gumbel_l_ppf, _F_stats_gumbel_l_isf, _F_stats_gumbel_l_mean, _F_stats_gumbel_l_var, _F_stats_gumbel_l_std, _F_stats_gumbel_l_median, _F_stats_gumbel_l_support, _F_stats_gumbel_l_interval, _F_stats_gumbel_l_stats, _F_stats_gumbel_l_moment, _F_stats_gumbel_l_entropy, _F_stats_gumbel_l_expect, _F_stats_gumbel_l_rvs, _F_stats_gumbel_l_fit, _F_stats_gumbel_l_nnlf, _F_stats_gumbel_r_pdf, _F_stats_gumbel_r_logpdf, _F_stats_gumbel_r_cdf, _F_stats_gumbel_r_logcdf, _F_stats_gumbel_r_sf, _F_stats_gumbel_r_logsf, _F_stats_gumbel_r_ppf, _F_stats_gumbel_r_isf, _F_stats_gumbel_r_mean, _F_stats_gumbel_r_var, _F_stats_gumbel_r_std, _F_stats_gumbel_r_median, _F_stats_gumbel_r_support, _F_stats_gumbel_r_interval, _F_stats_gumbel_r_stats, _F_stats_gumbel_r_moment, _F_stats_gumbel_r_entropy, _F_stats_gumbel_r_expect, _F_stats_gumbel_r_rvs, _F_stats_gumbel_r_fit, _F_stats_gumbel_r_nnlf, _F_stats_halfcauchy_pdf, _F_stats_halfcauchy_logpdf, _F_stats_halfcauchy_cdf, _F_stats_halfcauchy_logcdf, _F_stats_halfcauchy_sf, _F_stats_halfcauchy_logsf, _F_stats_halfcauchy_ppf, _F_stats_halfcauchy_isf, _F_stats_halfcauchy_mean, _F_stats_halfcauchy_var, _F_stats_halfcauchy_std, _F_stats_halfcauchy_median, _F_stats_halfcauchy_support, _F_stats_halfcauchy_interval, _F_stats_halfcauchy_stats, _F_stats_halfcauchy_moment, _F_stats_halfcauchy_entropy, _F_stats_halfcauchy_expect, _F_stats_halfcauchy_rvs, _F_stats_halfcauchy_fit, _F_stats_halfcauchy_nnlf, _F_stats_halfgennorm_pdf, _F_stats_halfgennorm_logpdf, _F_stats_halfgennorm_cdf, _F_stats_halfgennorm_logcdf, _F_stats_halfgennorm_sf, _F_stats_halfgennorm_logsf, _F_stats_halfgennorm_ppf, _F_stats_halfgennorm_isf, _F_stats_halfgennorm_mean, _F_stats_halfgennorm_var, _F_stats_halfgennorm_std, _F_stats_halfgennorm_median, _F_stats_halfgennorm_support, _F_stats_halfgennorm_interval, _F_stats_halfgennorm_stats, _F_stats_halfgennorm_moment, _F_stats_halfgennorm_entropy, _F_stats_halfgennorm_expect, _F_stats_halfgennorm_rvs, _F_stats_halfgennorm_fit, _F_stats_halfgennorm_nnlf, _F_stats_halflogistic_pdf, _F_stats_halflogistic_logpdf, _F_stats_halflogistic_cdf, _F_stats_halflogistic_logcdf, _F_stats_halflogistic_sf, _F_stats_halflogistic_logsf, _F_stats_halflogistic_ppf, _F_stats_halflogistic_isf, _F_stats_halflogistic_mean, _F_stats_halflogistic_var, _F_stats_halflogistic_std, _F_stats_halflogistic_median, _F_stats_halflogistic_support, _F_stats_halflogistic_interval, _F_stats_halflogistic_stats, _F_stats_halflogistic_moment, _F_stats_halflogistic_entropy, _F_stats_halflogistic_expect, _F_stats_halflogistic_rvs, _F_stats_halflogistic_fit, _F_stats_halflogistic_nnlf, _F_stats_halfnorm_pdf, _F_stats_halfnorm_logpdf, _F_stats_halfnorm_cdf, _F_stats_halfnorm_logcdf, _F_stats_halfnorm_sf, _F_stats_halfnorm_logsf, _F_stats_halfnorm_ppf, _F_stats_halfnorm_isf, _F_stats_halfnorm_mean, _F_stats_halfnorm_var, _F_stats_halfnorm_std, _F_stats_halfnorm_median, _F_stats_halfnorm_support, _F_stats_halfnorm_interval, _F_stats_halfnorm_stats, _F_stats_halfnorm_moment, _F_stats_halfnorm_entropy, _F_stats_halfnorm_expect, _F_stats_halfnorm_rvs, _F_stats_halfnorm_fit, _F_stats_halfnorm_nnlf, _F_stats_hypergeom_pmf, _F_stats_hypergeom_logpmf, _F_stats_hypergeom_cdf, _F_stats_hypergeom_sf, _F_stats_hypergeom_ppf, _F_stats_hypergeom_mean, _F_stats_hypergeom_var, _F_stats_hypergeom_std, _F_stats_hypergeom_stats, _F_stats_hypsecant_pdf, _F_stats_hypsecant_logpdf, _F_stats_hypsecant_cdf, _F_stats_hypsecant_logcdf, _F_stats_hypsecant_sf, _F_stats_hypsecant_logsf, _F_stats_hypsecant_ppf, _F_stats_hypsecant_isf, _F_stats_hypsecant_mean, _F_stats_hypsecant_var, _F_stats_hypsecant_std, _F_stats_hypsecant_median, _F_stats_hypsecant_support, _F_stats_hypsecant_interval, _F_stats_hypsecant_stats, _F_stats_hypsecant_moment, _F_stats_hypsecant_entropy, _F_stats_hypsecant_expect, _F_stats_hypsecant_rvs, _F_stats_hypsecant_fit, _F_stats_hypsecant_nnlf, _F_stats_invgamma_pdf, _F_stats_invgamma_logpdf, _F_stats_invgamma_cdf, _F_stats_invgamma_logcdf, _F_stats_invgamma_sf, _F_stats_invgamma_logsf, _F_stats_invgamma_ppf, _F_stats_invgamma_isf, _F_stats_invgamma_mean, _F_stats_invgamma_var, _F_stats_invgamma_std, _F_stats_invgamma_median, _F_stats_invgamma_support, _F_stats_invgamma_interval, _F_stats_invgamma_stats, _F_stats_invgamma_moment, _F_stats_invgamma_entropy, _F_stats_invgamma_expect, _F_stats_invgamma_rvs, _F_stats_invgamma_fit, _F_stats_invgamma_nnlf, _F_stats_invgauss_pdf, _F_stats_invgauss_logpdf, _F_stats_invgauss_cdf, _F_stats_invgauss_logcdf, _F_stats_invgauss_sf, _F_stats_invgauss_logsf, _F_stats_invgauss_ppf, _F_stats_invgauss_isf, _F_stats_invgauss_mean, _F_stats_invgauss_var, _F_stats_invgauss_std, _F_stats_invgauss_median, _F_stats_invgauss_support, _F_stats_invgauss_interval, _F_stats_invgauss_stats, _F_stats_invgauss_moment, _F_stats_invgauss_entropy, _F_stats_invgauss_expect, _F_stats_invgauss_rvs, _F_stats_invgauss_fit, _F_stats_invgauss_nnlf, _F_stats_invweibull_pdf, _F_stats_invweibull_logpdf, _F_stats_invweibull_cdf, _F_stats_invweibull_logcdf, _F_stats_invweibull_sf, _F_stats_invweibull_logsf, _F_stats_invweibull_ppf, _F_stats_invweibull_isf, _F_stats_invweibull_mean, _F_stats_invweibull_var, _F_stats_invweibull_std, _F_stats_invweibull_median, _F_stats_invweibull_support, _F_stats_invweibull_interval, _F_stats_invweibull_stats, _F_stats_invweibull_moment, _F_stats_invweibull_entropy, _F_stats_invweibull_expect, _F_stats_invweibull_rvs, _F_stats_invweibull_fit, _F_stats_invweibull_nnlf, _F_stats_invwishart_pdf, _F_stats_invwishart_logpdf, _F_stats_invwishart_mode, _F_stats_invwishart_rvs, _F_stats_invwishart_entropy, _F_stats_invwishart_mean, _F_stats_invwishart_var, _F_stats_irwinhall_pdf, _F_stats_irwinhall_logpdf, _F_stats_irwinhall_cdf, _F_stats_irwinhall_logcdf, _F_stats_irwinhall_sf, _F_stats_irwinhall_logsf, _F_stats_irwinhall_ppf, _F_stats_irwinhall_isf, _F_stats_irwinhall_mean, _F_stats_irwinhall_var, _F_stats_irwinhall_std, _F_stats_irwinhall_median, _F_stats_irwinhall_support, _F_stats_irwinhall_interval, _F_stats_irwinhall_stats, _F_stats_irwinhall_moment, _F_stats_irwinhall_entropy, _F_stats_irwinhall_expect, _F_stats_irwinhall_rvs, _F_stats_irwinhall_fit, _F_stats_irwinhall_nnlf, _F_stats_jf_skew_t_pdf, _F_stats_jf_skew_t_logpdf, _F_stats_jf_skew_t_cdf, _F_stats_jf_skew_t_logcdf, _F_stats_jf_skew_t_sf, _F_stats_jf_skew_t_logsf, _F_stats_jf_skew_t_ppf, _F_stats_jf_skew_t_isf, _F_stats_jf_skew_t_mean, _F_stats_jf_skew_t_var, _F_stats_jf_skew_t_std, _F_stats_jf_skew_t_median, _F_stats_jf_skew_t_support, _F_stats_jf_skew_t_interval, _F_stats_jf_skew_t_stats, _F_stats_jf_skew_t_moment, _F_stats_jf_skew_t_entropy, _F_stats_jf_skew_t_expect, _F_stats_jf_skew_t_rvs, _F_stats_jf_skew_t_fit, _F_stats_jf_skew_t_nnlf, _F_stats_johnsonsb_pdf, _F_stats_johnsonsb_logpdf, _F_stats_johnsonsb_cdf, _F_stats_johnsonsb_logcdf, _F_stats_johnsonsb_sf, _F_stats_johnsonsb_logsf, _F_stats_johnsonsb_ppf, _F_stats_johnsonsb_isf, _F_stats_johnsonsb_mean, _F_stats_johnsonsb_var, _F_stats_johnsonsb_std, _F_stats_johnsonsb_median, _F_stats_johnsonsb_support, _F_stats_johnsonsb_interval, _F_stats_johnsonsb_stats, _F_stats_johnsonsb_moment, _F_stats_johnsonsb_entropy, _F_stats_johnsonsb_expect, _F_stats_johnsonsb_rvs, _F_stats_johnsonsb_fit, _F_stats_johnsonsb_nnlf, _F_stats_johnsonsu_pdf, _F_stats_johnsonsu_logpdf, _F_stats_johnsonsu_cdf, _F_stats_johnsonsu_logcdf, _F_stats_johnsonsu_sf, _F_stats_johnsonsu_logsf, _F_stats_johnsonsu_ppf, _F_stats_johnsonsu_isf, _F_stats_johnsonsu_mean, _F_stats_johnsonsu_var, _F_stats_johnsonsu_std, _F_stats_johnsonsu_median, _F_stats_johnsonsu_support, _F_stats_johnsonsu_interval, _F_stats_johnsonsu_stats, _F_stats_johnsonsu_moment, _F_stats_johnsonsu_entropy, _F_stats_johnsonsu_expect, _F_stats_johnsonsu_rvs, _F_stats_johnsonsu_fit, _F_stats_johnsonsu_nnlf, _F_stats_kappa3_pdf, _F_stats_kappa3_logpdf, _F_stats_kappa3_cdf, _F_stats_kappa3_logcdf, _F_stats_kappa3_sf, _F_stats_kappa3_logsf, _F_stats_kappa3_ppf, _F_stats_kappa3_isf, _F_stats_kappa3_mean, _F_stats_kappa3_var, _F_stats_kappa3_std, _F_stats_kappa3_median, _F_stats_kappa3_support, _F_stats_kappa3_interval, _F_stats_kappa3_stats, _F_stats_kappa3_moment, _F_stats_kappa3_entropy, _F_stats_kappa3_expect, _F_stats_kappa3_rvs, _F_stats_kappa3_fit, _F_stats_kappa3_nnlf, _F_stats_kappa4_pdf, _F_stats_kappa4_logpdf, _F_stats_kappa4_cdf, _F_stats_kappa4_logcdf, _F_stats_kappa4_sf, _F_stats_kappa4_logsf, _F_stats_kappa4_ppf, _F_stats_kappa4_isf, _F_stats_kappa4_mean, _F_stats_kappa4_var, _F_stats_kappa4_std, _F_stats_kappa4_median, _F_stats_kappa4_support, _F_stats_kappa4_interval, _F_stats_kappa4_stats, _F_stats_kappa4_moment, _F_stats_kappa4_entropy, _F_stats_kappa4_expect, _F_stats_kappa4_rvs, _F_stats_kappa4_fit, _F_stats_kappa4_nnlf, _F_stats_gaussian_kde_fit, _F_stats_gaussian_kde_set_bandwidth, _F_stats_gaussian_kde_marginal, _F_stats_gaussian_kde_evaluate, _F_stats_gaussian_kde_logpdf, _F_stats_gaussian_kde_integrate_box_1d, _F_stats_gaussian_kde_integrate_box, _F_stats_gaussian_kde_integrate_gaussian, _F_stats_gaussian_kde_integrate_kde, _F_stats_gaussian_kde_resample, _F_stats_gaussian_kde_covariance_factor, _F_stats_gaussian_kde_inv_cov, _F_stats_gaussian_kde_n, _F_stats_gaussian_kde_scotts_factor, _F_stats_gaussian_kde_silverman_factor, _F_stats_sobol_indices, _F_stats_sobol_indices_bootstrap, _F_stats_ksone_pdf, _F_stats_ksone_logpdf, _F_stats_ksone_cdf, _F_stats_ksone_logcdf, _F_stats_ksone_sf, _F_stats_ksone_logsf, _F_stats_ksone_ppf, _F_stats_ksone_isf, _F_stats_ksone_mean, _F_stats_ksone_var, _F_stats_ksone_std, _F_stats_ksone_median, _F_stats_ksone_support, _F_stats_ksone_interval, _F_stats_ksone_stats, _F_stats_ksone_moment, _F_stats_ksone_entropy, _F_stats_ksone_expect, _F_stats_ksone_rvs, _F_stats_ksone_fit, _F_stats_ksone_nnlf, _F_stats_kstwo_pdf, _F_stats_kstwo_logpdf, _F_stats_kstwo_cdf, _F_stats_kstwo_logcdf, _F_stats_kstwo_sf, _F_stats_kstwo_logsf, _F_stats_kstwo_ppf, _F_stats_kstwo_isf, _F_stats_kstwo_mean, _F_stats_kstwo_var, _F_stats_kstwo_std, _F_stats_kstwo_median, _F_stats_kstwo_support, _F_stats_kstwo_interval, _F_stats_kstwo_stats, _F_stats_kstwo_moment, _F_stats_kstwo_entropy, _F_stats_kstwo_expect, _F_stats_kstwo_rvs, _F_stats_kstwo_fit, _F_stats_kstwo_nnlf, _F_stats_kstwobign_pdf, _F_stats_kstwobign_logpdf, _F_stats_kstwobign_cdf, _F_stats_kstwobign_logcdf, _F_stats_kstwobign_sf, _F_stats_kstwobign_logsf, _F_stats_kstwobign_ppf, _F_stats_kstwobign_isf, _F_stats_kstwobign_mean, _F_stats_kstwobign_var, _F_stats_kstwobign_std, _F_stats_kstwobign_median, _F_stats_kstwobign_support, _F_stats_kstwobign_interval, _F_stats_kstwobign_stats, _F_stats_kstwobign_moment, _F_stats_kstwobign_entropy, _F_stats_kstwobign_expect, _F_stats_kstwobign_rvs, _F_stats_kstwobign_fit, _F_stats_kstwobign_nnlf, _F_stats_landau_pdf, _F_stats_landau_logpdf, _F_stats_landau_cdf, _F_stats_landau_logcdf, _F_stats_landau_sf, _F_stats_landau_logsf, _F_stats_landau_ppf, _F_stats_landau_isf, _F_stats_landau_mean, _F_stats_landau_var, _F_stats_landau_std, _F_stats_landau_median, _F_stats_landau_support, _F_stats_landau_interval, _F_stats_landau_stats, _F_stats_landau_moment, _F_stats_landau_entropy, _F_stats_landau_expect, _F_stats_landau_rvs, _F_stats_landau_fit, _F_stats_landau_nnlf, _F_stats_laplace_pdf, _F_stats_laplace_logpdf, _F_stats_laplace_cdf, _F_stats_laplace_logcdf, _F_stats_laplace_sf, _F_stats_laplace_logsf, _F_stats_laplace_ppf, _F_stats_laplace_isf, _F_stats_laplace_mean, _F_stats_laplace_var, _F_stats_laplace_std, _F_stats_laplace_median, _F_stats_laplace_support, _F_stats_laplace_interval, _F_stats_laplace_stats, _F_stats_laplace_moment, _F_stats_laplace_entropy, _F_stats_laplace_expect, _F_stats_laplace_rvs, _F_stats_laplace_asymmetric_pdf, _F_stats_laplace_asymmetric_logpdf, _F_stats_laplace_asymmetric_cdf, _F_stats_laplace_asymmetric_logcdf, _F_stats_laplace_asymmetric_sf, _F_stats_laplace_asymmetric_logsf, _F_stats_laplace_asymmetric_ppf, _F_stats_laplace_asymmetric_isf, _F_stats_laplace_asymmetric_mean, _F_stats_laplace_asymmetric_var, _F_stats_laplace_asymmetric_std, _F_stats_laplace_asymmetric_median, _F_stats_laplace_asymmetric_support, _F_stats_laplace_asymmetric_interval, _F_stats_laplace_asymmetric_stats, _F_stats_laplace_asymmetric_moment, _F_stats_laplace_asymmetric_entropy, _F_stats_laplace_asymmetric_expect, _F_stats_laplace_asymmetric_rvs, _F_stats_laplace_asymmetric_fit, _F_stats_laplace_asymmetric_nnlf, _F_stats_laplace_fit, _F_stats_laplace_nnlf, _F_stats_levy_pdf, _F_stats_levy_logpdf, _F_stats_levy_cdf, _F_stats_levy_logcdf, _F_stats_levy_sf, _F_stats_levy_logsf, _F_stats_levy_ppf, _F_stats_levy_isf, _F_stats_levy_mean, _F_stats_levy_var, _F_stats_levy_std, _F_stats_levy_median, _F_stats_levy_support, _F_stats_levy_interval, _F_stats_levy_stats, _F_stats_levy_moment, _F_stats_levy_entropy, _F_stats_levy_expect, _F_stats_levy_rvs, _F_stats_levy_fit, _F_stats_levy_nnlf, _F_stats_levy_l_pdf, _F_stats_levy_l_logpdf, _F_stats_levy_l_cdf, _F_stats_levy_l_logcdf, _F_stats_levy_l_sf, _F_stats_levy_l_logsf, _F_stats_levy_l_ppf, _F_stats_levy_l_isf, _F_stats_levy_l_mean, _F_stats_levy_l_var, _F_stats_levy_l_std, _F_stats_levy_l_median, _F_stats_levy_l_support, _F_stats_levy_l_interval, _F_stats_levy_l_stats, _F_stats_levy_l_moment, _F_stats_levy_l_entropy, _F_stats_levy_l_expect, _F_stats_levy_l_rvs, _F_stats_levy_l_fit, _F_stats_levy_l_nnlf, _F_stats_levy_stable_pdf, _F_stats_levy_stable_logpdf, _F_stats_levy_stable_cdf, _F_stats_levy_stable_logcdf, _F_stats_levy_stable_sf, _F_stats_levy_stable_logsf, _F_stats_levy_stable_ppf, _F_stats_levy_stable_isf, _F_stats_levy_stable_mean, _F_stats_levy_stable_var, _F_stats_levy_stable_std, _F_stats_levy_stable_median, _F_stats_levy_stable_support, _F_stats_levy_stable_interval, _F_stats_levy_stable_stats, _F_stats_levy_stable_moment, _F_stats_levy_stable_entropy, _F_stats_levy_stable_expect, _F_stats_levy_stable_rvs, _F_stats_levy_stable_fit, _F_stats_levy_stable_nnlf, _F_stats_loggamma_pdf, _F_stats_loggamma_logpdf, _F_stats_loggamma_cdf, _F_stats_loggamma_logcdf, _F_stats_loggamma_sf, _F_stats_loggamma_logsf, _F_stats_loggamma_ppf, _F_stats_loggamma_isf, _F_stats_loggamma_mean, _F_stats_loggamma_var, _F_stats_loggamma_std, _F_stats_loggamma_median, _F_stats_loggamma_support, _F_stats_loggamma_interval, _F_stats_loggamma_stats, _F_stats_loggamma_moment, _F_stats_loggamma_entropy, _F_stats_loggamma_expect, _F_stats_loggamma_rvs, _F_stats_loggamma_fit, _F_stats_loggamma_nnlf, _F_stats_logistic_pdf, _F_stats_logistic_logpdf, _F_stats_logistic_cdf, _F_stats_logistic_logcdf, _F_stats_logistic_sf, _F_stats_logistic_logsf, _F_stats_logistic_ppf, _F_stats_logistic_isf, _F_stats_logistic_mean, _F_stats_logistic_var, _F_stats_logistic_std, _F_stats_logistic_median, _F_stats_logistic_support, _F_stats_logistic_interval, _F_stats_logistic_stats, _F_stats_logistic_moment, _F_stats_logistic_entropy, _F_stats_logistic_expect, _F_stats_logistic_rvs, _F_stats_logistic_fit, _F_stats_logistic_nnlf, _F_stats_loglaplace_pdf, _F_stats_loglaplace_logpdf, _F_stats_loglaplace_cdf, _F_stats_loglaplace_logcdf, _F_stats_loglaplace_sf, _F_stats_loglaplace_logsf, _F_stats_loglaplace_ppf, _F_stats_loglaplace_isf, _F_stats_loglaplace_mean, _F_stats_loglaplace_var, _F_stats_loglaplace_std, _F_stats_loglaplace_median, _F_stats_loglaplace_support, _F_stats_loglaplace_interval, _F_stats_loglaplace_stats, _F_stats_loglaplace_moment, _F_stats_loglaplace_entropy, _F_stats_loglaplace_expect, _F_stats_loglaplace_rvs, _F_stats_loglaplace_fit, _F_stats_loglaplace_nnlf, _F_stats_lognorm_pdf, _F_stats_lognorm_logpdf, _F_stats_lognorm_cdf, _F_stats_lognorm_logcdf, _F_stats_lognorm_sf, _F_stats_lognorm_logsf, _F_stats_lognorm_ppf, _F_stats_lognorm_isf, _F_stats_lognorm_mean, _F_stats_lognorm_var, _F_stats_lognorm_std, _F_stats_lognorm_median, _F_stats_lognorm_support, _F_stats_lognorm_interval, _F_stats_lognorm_stats, _F_stats_lognorm_moment, _F_stats_lognorm_entropy, _F_stats_lognorm_expect, _F_stats_lognorm_rvs, _F_stats_lognorm_fit, _F_stats_lognorm_nnlf, _F_stats_logser_pmf, _F_stats_logser_logpmf, _F_stats_logser_cdf, _F_stats_logser_sf, _F_stats_logser_ppf, _F_stats_logser_mean, _F_stats_logser_var, _F_stats_logser_std, _F_stats_logser_stats, _F_stats_loguniform_pdf, _F_stats_loguniform_logpdf, _F_stats_loguniform_cdf, _F_stats_loguniform_logcdf, _F_stats_loguniform_sf, _F_stats_loguniform_logsf, _F_stats_loguniform_ppf, _F_stats_loguniform_isf, _F_stats_loguniform_mean, _F_stats_loguniform_var, _F_stats_loguniform_std, _F_stats_loguniform_median, _F_stats_loguniform_support, _F_stats_loguniform_interval, _F_stats_loguniform_stats, _F_stats_loguniform_moment, _F_stats_loguniform_entropy, _F_stats_loguniform_expect, _F_stats_loguniform_rvs, _F_stats_loguniform_fit, _F_stats_loguniform_nnlf, _F_stats_lomax_pdf, _F_stats_lomax_logpdf, _F_stats_lomax_cdf, _F_stats_lomax_logcdf, _F_stats_lomax_sf, _F_stats_lomax_logsf, _F_stats_lomax_ppf, _F_stats_lomax_isf, _F_stats_lomax_mean, _F_stats_lomax_var, _F_stats_lomax_std, _F_stats_lomax_median, _F_stats_lomax_support, _F_stats_lomax_interval, _F_stats_lomax_stats, _F_stats_lomax_moment, _F_stats_lomax_entropy, _F_stats_lomax_expect, _F_stats_lomax_rvs, _F_stats_lomax_fit, _F_stats_lomax_nnlf, _F_stats_matrix_normal_pdf, _F_stats_matrix_normal_logpdf, _F_stats_matrix_normal_rvs, _F_stats_matrix_normal_entropy, _F_stats_matrix_t_pdf, _F_stats_matrix_t_logpdf, _F_stats_matrix_t_rvs, _F_stats_maxwell_pdf, _F_stats_maxwell_logpdf, _F_stats_maxwell_cdf, _F_stats_maxwell_logcdf, _F_stats_maxwell_sf, _F_stats_maxwell_logsf, _F_stats_maxwell_ppf, _F_stats_maxwell_isf, _F_stats_maxwell_mean, _F_stats_maxwell_var, _F_stats_maxwell_std, _F_stats_maxwell_median, _F_stats_maxwell_support, _F_stats_maxwell_interval, _F_stats_maxwell_stats, _F_stats_maxwell_moment, _F_stats_maxwell_entropy, _F_stats_maxwell_expect, _F_stats_maxwell_rvs, _F_stats_maxwell_fit, _F_stats_maxwell_nnlf, _F_stats_mielke_pdf, _F_stats_mielke_logpdf, _F_stats_mielke_cdf, _F_stats_mielke_logcdf, _F_stats_mielke_sf, _F_stats_mielke_logsf, _F_stats_mielke_ppf, _F_stats_mielke_isf, _F_stats_mielke_mean, _F_stats_mielke_var, _F_stats_mielke_std, _F_stats_mielke_median, _F_stats_mielke_support, _F_stats_mielke_interval, _F_stats_mielke_stats, _F_stats_mielke_moment, _F_stats_mielke_entropy, _F_stats_mielke_expect, _F_stats_mielke_rvs, _F_stats_mielke_fit, _F_stats_mielke_nnlf, _F_stats_moyal_pdf, _F_stats_moyal_logpdf, _F_stats_moyal_cdf, _F_stats_moyal_logcdf, _F_stats_moyal_sf, _F_stats_moyal_logsf, _F_stats_moyal_ppf, _F_stats_moyal_isf, _F_stats_moyal_mean, _F_stats_moyal_var, _F_stats_moyal_std, _F_stats_moyal_median, _F_stats_moyal_support, _F_stats_moyal_interval, _F_stats_moyal_stats, _F_stats_moyal_moment, _F_stats_moyal_entropy, _F_stats_moyal_expect, _F_stats_moyal_rvs, _F_stats_moyal_fit, _F_stats_moyal_nnlf, _F_stats_mstats_gmean, _F_stats_mstats_hmean, _F_stats_mstats_moment, _F_stats_mstats_skew, _F_stats_mstats_kurtosis, _F_stats_mstats_variation, _F_stats_mstats_tmean, _F_stats_mstats_tvar, _F_stats_mstats_tsem, _F_stats_mstats_tmin, _F_stats_mstats_tmax, _F_stats_mstats_zmap, _F_stats_mstats_zscore, _F_stats_mstats_describe, _F_stats_mstats_sem, _F_stats_mstats_mode, _F_stats_mstats_ttest_1samp, _F_stats_mstats_ttest_rel, _F_stats_mstats_ttest_ind, _F_stats_mstats_mannwhitneyu, _F_stats_mstats_pearsonr, _F_stats_mstats_pointbiserialr, _F_stats_mstats_linregress, _F_stats_mstats_theilslopes, _F_stats_mstats_siegelslopes, _F_stats_mstats_brunnermunzel, _F_stats_mstats_spearmanr, _F_stats_mstats_kendalltau, _F_stats_mstats_ks_1samp, _F_stats_mstats_ks_2samp, _F_stats_mstats_skewtest, _F_stats_mstats_kurtosistest, _F_stats_mstats_normaltest, _F_stats_mstats_chisquare, _F_stats_mstats_kruskal, _F_stats_mstats_f_oneway, _F_stats_mstats_friedmanchisquare, _F_stats_mstats_obrientransform, _F_stats_mstats_argstoarray, _F_stats_mstats_trim, _F_stats_mstats_trima, _F_stats_mstats_trimr, _F_stats_mstats_trimboth, _F_stats_mstats_trimtail, _F_stats_mstats_winsorize, _F_stats_mstats_trimmed_mean, _F_stats_mstats_trimmed_var, _F_stats_mstats_trimmed_std, _F_stats_mstats_trimmed_stde, _F_stats_mstats_mquantiles, _F_stats_mstats_scoreatpercentile, _F_stats_mstats_hdquantiles, _F_stats_mstats_hdmedian, _F_stats_mstats_hdquantiles_sd, _F_stats_mstats_idealfourths, _F_stats_mstats_plotting_positions, _F_stats_mstats_meppf, _F_stats_mstats_rankdata, _F_stats_mstats_median_cihs, _F_stats_mstats_mjci, _F_stats_mstats_mquantiles_cimj, _F_stats_mstats_compare_medians_ms, _F_stats_mstats_rsh, _F_stats_mstats_find_repeats, _F_stats_mstats_count_tied_groups, _F_stats_mstats_msign, _F_stats_mstats_sen_seasonal_slopes, _F_stats_mstats_kendalltau_seasonal, _F_stats_mstats_kstest, _F_stats_mstats_trimmed_mean_ci, _F_stats_mstats_stde_median, _F_stats_mstats_kruskalwallis, _F_stats_mstats_ks_twosamp, _F_stats_mstats_ttest_onesamp, _F_stats_multinomial_pmf, _F_stats_multinomial_logpmf, _F_stats_multinomial_rvs, _F_stats_multinomial_entropy, _F_stats_multinomial_mean, _F_stats_multinomial_cov, _F_stats_tukey_hsd, _F_stats_dunnett, _F_stats_tukey_hsd_confidence_interval, _F_stats_dunnett_confidence_interval, _F_stats_multivariate_hypergeom_pmf, _F_stats_multivariate_hypergeom_logpmf, _F_stats_multivariate_hypergeom_rvs, _F_stats_multivariate_hypergeom_mean, _F_stats_multivariate_hypergeom_var, _F_stats_multivariate_hypergeom_cov, _F_stats_multivariate_normal_pdf, _F_stats_multivariate_normal_logpdf, _F_stats_multivariate_normal_cdf, _F_stats_multivariate_normal_rvs, _F_stats_multivariate_normal_entropy, _F_stats_multivariate_t_pdf, _F_stats_multivariate_t_logpdf, _F_stats_multivariate_t_cdf, _F_stats_multivariate_t_rvs, _F_stats_multivariate_t_entropy, _F_stats_nakagami_pdf, _F_stats_nakagami_logpdf, _F_stats_nakagami_cdf, _F_stats_nakagami_logcdf, _F_stats_nakagami_sf, _F_stats_nakagami_logsf, _F_stats_nakagami_ppf, _F_stats_nakagami_isf, _F_stats_nakagami_mean, _F_stats_nakagami_var, _F_stats_nakagami_std, _F_stats_nakagami_median, _F_stats_nakagami_support, _F_stats_nakagami_interval, _F_stats_nakagami_stats, _F_stats_nakagami_moment, _F_stats_nakagami_entropy, _F_stats_nakagami_expect, _F_stats_nakagami_rvs, _F_stats_nakagami_fit, _F_stats_nakagami_nnlf, _F_stats_nbinom_pmf, _F_stats_nbinom_logpmf, _F_stats_nbinom_cdf, _F_stats_nbinom_sf, _F_stats_nbinom_ppf, _F_stats_nbinom_mean, _F_stats_nbinom_var, _F_stats_nbinom_std, _F_stats_nbinom_stats, _F_stats_ncf_pdf, _F_stats_ncf_logpdf, _F_stats_ncf_cdf, _F_stats_ncf_logcdf, _F_stats_ncf_sf, _F_stats_ncf_logsf, _F_stats_ncf_ppf, _F_stats_ncf_isf, _F_stats_ncf_mean, _F_stats_ncf_var, _F_stats_ncf_std, _F_stats_ncf_median, _F_stats_ncf_support, _F_stats_ncf_interval, _F_stats_ncf_stats, _F_stats_ncf_moment, _F_stats_ncf_entropy, _F_stats_ncf_expect, _F_stats_ncf_rvs, _F_stats_ncf_fit, _F_stats_ncf_nnlf, _F_stats_nchypergeom_fisher_pmf, _F_stats_nchypergeom_fisher_logpmf, _F_stats_nchypergeom_fisher_cdf, _F_stats_nchypergeom_fisher_sf, _F_stats_nchypergeom_fisher_ppf, _F_stats_nchypergeom_fisher_mean, _F_stats_nchypergeom_fisher_var, _F_stats_nchypergeom_fisher_std, _F_stats_nchypergeom_fisher_stats, _F_stats_nchypergeom_wallenius_pmf, _F_stats_nchypergeom_wallenius_logpmf, _F_stats_nchypergeom_wallenius_cdf, _F_stats_nchypergeom_wallenius_sf, _F_stats_nchypergeom_wallenius_ppf, _F_stats_nchypergeom_wallenius_mean, _F_stats_nchypergeom_wallenius_var, _F_stats_nchypergeom_wallenius_std, _F_stats_nchypergeom_wallenius_stats, _F_stats_nct_pdf, _F_stats_nct_logpdf, _F_stats_nct_cdf, _F_stats_nct_logcdf, _F_stats_nct_sf, _F_stats_nct_logsf, _F_stats_nct_ppf, _F_stats_nct_isf, _F_stats_nct_mean, _F_stats_nct_var, _F_stats_nct_std, _F_stats_nct_median, _F_stats_nct_support, _F_stats_nct_interval, _F_stats_nct_stats, _F_stats_nct_moment, _F_stats_nct_entropy, _F_stats_nct_expect, _F_stats_nct_rvs, _F_stats_nct_fit, _F_stats_nct_nnlf, _F_stats_ncx2_pdf, _F_stats_ncx2_logpdf, _F_stats_ncx2_cdf, _F_stats_ncx2_logcdf, _F_stats_ncx2_sf, _F_stats_ncx2_logsf, _F_stats_ncx2_ppf, _F_stats_ncx2_isf, _F_stats_ncx2_mean, _F_stats_ncx2_var, _F_stats_ncx2_std, _F_stats_ncx2_median, _F_stats_ncx2_support, _F_stats_ncx2_interval, _F_stats_ncx2_stats, _F_stats_ncx2_moment, _F_stats_ncx2_entropy, _F_stats_ncx2_expect, _F_stats_ncx2_rvs, _F_stats_ncx2_fit, _F_stats_ncx2_nnlf, _F_stats_nhypergeom_pmf, _F_stats_nhypergeom_logpmf, _F_stats_nhypergeom_cdf, _F_stats_nhypergeom_sf, _F_stats_nhypergeom_ppf, _F_stats_nhypergeom_mean, _F_stats_nhypergeom_var, _F_stats_nhypergeom_std, _F_stats_nhypergeom_stats, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_logcdf, _F_stats_norm_logsf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_norm_fit, _F_stats_norm_nnlf, _F_stats_norm_mean, _F_stats_norm_var, _F_stats_norm_std, _F_stats_norm_median, _F_stats_norm_support, _F_stats_norm_interval, _F_stats_norm_stats, _F_stats_norm_moment, _F_stats_norm_entropy, _F_stats_norm_expect, _F_stats_norm_rvs, _F_stats_normal_inverse_gamma_pdf, _F_stats_normal_inverse_gamma_logpdf, _F_stats_normal_inverse_gamma_mean, _F_stats_normal_inverse_gamma_var, _F_stats_normal_inverse_gamma_rvs, _F_stats_norminvgauss_pdf, _F_stats_norminvgauss_logpdf, _F_stats_norminvgauss_cdf, _F_stats_norminvgauss_logcdf, _F_stats_norminvgauss_sf, _F_stats_norminvgauss_logsf, _F_stats_norminvgauss_ppf, _F_stats_norminvgauss_isf, _F_stats_norminvgauss_mean, _F_stats_norminvgauss_var, _F_stats_norminvgauss_std, _F_stats_norminvgauss_median, _F_stats_norminvgauss_support, _F_stats_norminvgauss_interval, _F_stats_norminvgauss_stats, _F_stats_norminvgauss_moment, _F_stats_norminvgauss_entropy, _F_stats_norminvgauss_expect, _F_stats_norminvgauss_rvs, _F_stats_norminvgauss_fit, _F_stats_norminvgauss_nnlf, _F_stats_quantile, _F_stats_estimated_cdf, _F_stats_spearmanrho, _F_stats_bws_test, _F_stats_monte_carlo_test, _F_stats_power, _F_stats_multiscale_graphcorr, _F_stats_fit, _F_stats_fit_nllf, _F_stats_distribution_pdf, _F_stats_distribution_logpdf, _F_stats_distribution_pmf, _F_stats_distribution_logpmf, _F_stats_distribution_cdf, _F_stats_distribution_logcdf, _F_stats_distribution_ccdf, _F_stats_distribution_logccdf, _F_stats_distribution_icdf, _F_stats_distribution_ilogcdf, _F_stats_distribution_iccdf, _F_stats_distribution_ilogccdf, _F_stats_distribution_mode, _F_stats_distribution_median, _F_stats_distribution_mean, _F_stats_distribution_variance, _F_stats_distribution_standard_deviation, _F_stats_distribution_skewness, _F_stats_distribution_kurtosis, _F_stats_distribution_moment, _F_stats_distribution_entropy, _F_stats_distribution_logentropy, _F_stats_distribution_support, _F_stats_distribution_sample, _F_stats_distribution_stats, _F_stats_distribution_interval, _F_stats_distribution_expect, _F_stats_distribution_rvs, _F_stats_normal_distribution, _F_stats_uniform_distribution, _F_stats_logistic_distribution, _F_stats_binomial_distribution, _F_stats_make_distribution, _F_stats_mixture_distribution, _F_stats_histogram_distribution, _F_stats_discrete_distribution, _F_stats_censored_data, _F_stats_right_censored, _F_stats_left_censored, _F_stats_interval_censored, _F_stats_num_censored, _F_stats_truncate, _F_stats_order_statistic, _F_stats_abs, _F_stats_exp, _F_stats_log, _F_stats_distribution_add, _F_stats_distribution_subtract, _F_stats_distribution_subtract_from, _F_stats_distribution_multiply, _F_stats_distribution_divide, _F_stats_distribution_divide_into, _F_stats_distribution_negative, _F_stats_distribution_power, _F_stats_distribution_power_of, _F_stats_ortho_group_rvs, _F_stats_ttest_ind_from_stats, _F_stats_quantile_test, _F_stats_median_test, _F_stats_brunnermunzel, _F_stats_mood, _F_stats_ansari, _F_stats_linregress, _F_stats_pointbiserialr, _F_stats_theilslopes, _F_stats_siegelslopes, _F_stats_pareto_pdf, _F_stats_pareto_logpdf, _F_stats_pareto_cdf, _F_stats_pareto_logcdf, _F_stats_pareto_sf, _F_stats_pareto_logsf, _F_stats_pareto_ppf, _F_stats_pareto_isf, _F_stats_pareto_mean, _F_stats_pareto_var, _F_stats_pareto_std, _F_stats_pareto_median, _F_stats_pareto_support, _F_stats_pareto_interval, _F_stats_pareto_stats, _F_stats_pareto_moment, _F_stats_pareto_entropy, _F_stats_pareto_expect, _F_stats_pareto_rvs, _F_stats_pareto_fit, _F_stats_pareto_nnlf, _F_stats_pearson3_pdf, _F_stats_pearson3_logpdf, _F_stats_pearson3_cdf, _F_stats_pearson3_logcdf, _F_stats_pearson3_sf, _F_stats_pearson3_logsf, _F_stats_pearson3_ppf, _F_stats_pearson3_isf, _F_stats_pearson3_mean, _F_stats_pearson3_var, _F_stats_pearson3_std, _F_stats_pearson3_median, _F_stats_pearson3_support, _F_stats_pearson3_interval, _F_stats_pearson3_stats, _F_stats_pearson3_moment, _F_stats_pearson3_entropy, _F_stats_pearson3_expect, _F_stats_pearson3_rvs, _F_stats_pearson3_fit, _F_stats_pearson3_nnlf, _F_stats_planck_pmf, _F_stats_planck_logpmf, _F_stats_planck_cdf, _F_stats_planck_sf, _F_stats_planck_ppf, _F_stats_planck_mean, _F_stats_planck_var, _F_stats_planck_std, _F_stats_planck_stats, _F_stats_poisson_pmf, _F_stats_poisson_logpmf, _F_stats_poisson_cdf, _F_stats_poisson_sf, _F_stats_poisson_ppf, _F_stats_poisson_binom_pmf, _F_stats_poisson_binom_logpmf, _F_stats_poisson_binom_cdf, _F_stats_poisson_binom_sf, _F_stats_poisson_binom_ppf, _F_stats_poisson_binom_mean, _F_stats_poisson_binom_var, _F_stats_poisson_binom_std, _F_stats_poisson_binom_stats, _F_stats_poisson_mean, _F_stats_poisson_var, _F_stats_poisson_std, _F_stats_poisson_stats, _F_stats_powerlaw_pdf, _F_stats_powerlaw_logpdf, _F_stats_powerlaw_cdf, _F_stats_powerlaw_logcdf, _F_stats_powerlaw_sf, _F_stats_powerlaw_logsf, _F_stats_powerlaw_ppf, _F_stats_powerlaw_isf, _F_stats_powerlaw_mean, _F_stats_powerlaw_var, _F_stats_powerlaw_std, _F_stats_powerlaw_median, _F_stats_powerlaw_support, _F_stats_powerlaw_interval, _F_stats_powerlaw_stats, _F_stats_powerlaw_moment, _F_stats_powerlaw_entropy, _F_stats_powerlaw_expect, _F_stats_powerlaw_rvs, _F_stats_powerlaw_fit, _F_stats_powerlaw_nnlf, _F_stats_powerlognorm_pdf, _F_stats_powerlognorm_logpdf, _F_stats_powerlognorm_cdf, _F_stats_powerlognorm_logcdf, _F_stats_powerlognorm_sf, _F_stats_powerlognorm_logsf, _F_stats_powerlognorm_ppf, _F_stats_powerlognorm_isf, _F_stats_powerlognorm_mean, _F_stats_powerlognorm_var, _F_stats_powerlognorm_std, _F_stats_powerlognorm_median, _F_stats_powerlognorm_support, _F_stats_powerlognorm_interval, _F_stats_powerlognorm_stats, _F_stats_powerlognorm_moment, _F_stats_powerlognorm_entropy, _F_stats_powerlognorm_expect, _F_stats_powerlognorm_rvs, _F_stats_powerlognorm_fit, _F_stats_powerlognorm_nnlf, _F_stats_powernorm_pdf, _F_stats_powernorm_logpdf, _F_stats_powernorm_cdf, _F_stats_powernorm_logcdf, _F_stats_powernorm_sf, _F_stats_powernorm_logsf, _F_stats_powernorm_ppf, _F_stats_powernorm_isf, _F_stats_powernorm_mean, _F_stats_powernorm_var, _F_stats_powernorm_std, _F_stats_powernorm_median, _F_stats_powernorm_support, _F_stats_powernorm_interval, _F_stats_powernorm_stats, _F_stats_powernorm_moment, _F_stats_powernorm_entropy, _F_stats_powernorm_expect, _F_stats_powernorm_rvs, _F_stats_powernorm_fit, _F_stats_powernorm_nnlf, _F_stats_qmc_scale, _F_stats_qmc_discrepancy, _F_stats_qmc_update_discrepancy, _F_stats_qmc_geometric_discrepancy, _F_stats_randint_pmf, _F_stats_randint_logpmf, _F_stats_randint_cdf, _F_stats_randint_sf, _F_stats_randint_ppf, _F_stats_randint_mean, _F_stats_randint_var, _F_stats_randint_std, _F_stats_randint_stats, _F_stats_random_correlation_rvs, _F_stats_random_table_pmf, _F_stats_random_table_logpmf, _F_stats_random_table_mean, _F_stats_random_table_rvs, _F_stats_page_trend_test, _F_stats_weightedtau, _F_stats_chatterjeexi, _F_stats_somersd, _F_stats_quantile_test_confidence_interval, _F_stats_rayleigh_pdf, _F_stats_rayleigh_logpdf, _F_stats_rayleigh_cdf, _F_stats_rayleigh_logcdf, _F_stats_rayleigh_sf, _F_stats_rayleigh_logsf, _F_stats_rayleigh_ppf, _F_stats_rayleigh_isf, _F_stats_rayleigh_mean, _F_stats_rayleigh_var, _F_stats_rayleigh_std, _F_stats_rayleigh_median, _F_stats_rayleigh_support, _F_stats_rayleigh_interval, _F_stats_rayleigh_stats, _F_stats_rayleigh_moment, _F_stats_rayleigh_entropy, _F_stats_rayleigh_expect, _F_stats_rayleigh_rvs, _F_stats_rayleigh_fit, _F_stats_rayleigh_nnlf, _F_stats_rdist_pdf, _F_stats_rdist_logpdf, _F_stats_rdist_cdf, _F_stats_rdist_logcdf, _F_stats_rdist_sf, _F_stats_rdist_logsf, _F_stats_rdist_ppf, _F_stats_rdist_isf, _F_stats_rdist_mean, _F_stats_rdist_var, _F_stats_rdist_std, _F_stats_rdist_median, _F_stats_rdist_support, _F_stats_rdist_interval, _F_stats_rdist_stats, _F_stats_rdist_moment, _F_stats_rdist_entropy, _F_stats_rdist_expect, _F_stats_rdist_rvs, _F_stats_rdist_fit, _F_stats_rdist_nnlf, _F_stats_recipinvgauss_pdf, _F_stats_recipinvgauss_logpdf, _F_stats_recipinvgauss_cdf, _F_stats_recipinvgauss_logcdf, _F_stats_recipinvgauss_sf, _F_stats_recipinvgauss_logsf, _F_stats_recipinvgauss_ppf, _F_stats_recipinvgauss_isf, _F_stats_recipinvgauss_mean, _F_stats_recipinvgauss_var, _F_stats_recipinvgauss_std, _F_stats_recipinvgauss_median, _F_stats_recipinvgauss_support, _F_stats_recipinvgauss_interval, _F_stats_recipinvgauss_stats, _F_stats_recipinvgauss_moment, _F_stats_recipinvgauss_entropy, _F_stats_recipinvgauss_expect, _F_stats_recipinvgauss_rvs, _F_stats_recipinvgauss_fit, _F_stats_recipinvgauss_nnlf, _F_stats_rel_breitwigner_pdf, _F_stats_rel_breitwigner_logpdf, _F_stats_rel_breitwigner_cdf, _F_stats_rel_breitwigner_logcdf, _F_stats_rel_breitwigner_sf, _F_stats_rel_breitwigner_logsf, _F_stats_rel_breitwigner_ppf, _F_stats_rel_breitwigner_isf, _F_stats_rel_breitwigner_mean, _F_stats_rel_breitwigner_var, _F_stats_rel_breitwigner_std, _F_stats_rel_breitwigner_median, _F_stats_rel_breitwigner_support, _F_stats_rel_breitwigner_interval, _F_stats_rel_breitwigner_stats, _F_stats_rel_breitwigner_moment, _F_stats_rel_breitwigner_entropy, _F_stats_rel_breitwigner_expect, _F_stats_rel_breitwigner_rvs, _F_stats_rel_breitwigner_fit, _F_stats_rel_breitwigner_nnlf, _F_stats_bootstrap, _F_stats_permutation_test, _F_stats_rice_pdf, _F_stats_rice_logpdf, _F_stats_rice_cdf, _F_stats_rice_logcdf, _F_stats_rice_sf, _F_stats_rice_logsf, _F_stats_rice_ppf, _F_stats_rice_isf, _F_stats_rice_mean, _F_stats_rice_var, _F_stats_rice_std, _F_stats_rice_median, _F_stats_rice_support, _F_stats_rice_interval, _F_stats_rice_stats, _F_stats_rice_moment, _F_stats_rice_entropy, _F_stats_rice_expect, _F_stats_rice_rvs, _F_stats_rice_fit, _F_stats_rice_nnlf, _F_stats_sampling_numerical_inverse_polynomial, _F_stats_sampling_numerical_inverse_hermite, _F_stats_sampling_fast_generator_inversion, _F_stats_sampling_transformed_density_rejection, _F_stats_sampling_simple_ratio_uniforms, _F_stats_sampling_ratio_uniforms, _F_stats_sampling_discrete_alias_urn, _F_stats_sampling_discrete_guide_table, _F_stats_sampling_sampler_rvs, _F_stats_sampling_inverse_qrvs, _F_stats_sampling_inverse_ppf, _F_stats_sampling_inverse_cdf, _F_stats_sampling_inverse_u_error, _F_stats_sampling_fast_inversion_evaluate_error, _F_stats_sampling_hat_ppf, _F_stats_sampling_guide_ppf, _F_stats_sampling_sampler_intervals, _F_stats_sampling_inverse_midpoint_error, _F_stats_sampling_hat_area, _F_stats_sampling_squeeze_area, _F_stats_sampling_squeeze_hat_ratio, _F_stats_sampling_inverse_support, _F_stats_sampling_numerical_inverse_ppf, _F_stats_sampling_numerical_inverse_ppf_vjp, _F_stats_sampling_discrete_rvs, _F_stats_sampling_sampler_ppf_vjp, _F_stats_sampling_sampler_random_state, _F_stats_semicircular_pdf, _F_stats_semicircular_logpdf, _F_stats_semicircular_cdf, _F_stats_semicircular_logcdf, _F_stats_semicircular_sf, _F_stats_semicircular_logsf, _F_stats_semicircular_ppf, _F_stats_semicircular_isf, _F_stats_semicircular_mean, _F_stats_semicircular_var, _F_stats_semicircular_std, _F_stats_semicircular_median, _F_stats_semicircular_support, _F_stats_semicircular_interval, _F_stats_semicircular_stats, _F_stats_semicircular_moment, _F_stats_semicircular_entropy, _F_stats_semicircular_expect, _F_stats_semicircular_rvs, _F_stats_semicircular_fit, _F_stats_semicircular_nnlf, _F_stats_chisquare, _F_stats_power_divergence, _F_stats_combine_pvalues, _F_stats_entropy, _F_stats_differential_entropy, _F_stats_wasserstein_distance, _F_stats_wasserstein_distance_nd, _F_stats_energy_distance, _F_stats_percentileofscore, _F_stats_tiecorrect, _F_stats_skellam_pmf, _F_stats_skellam_logpmf, _F_stats_skellam_cdf, _F_stats_skellam_sf, _F_stats_skellam_ppf, _F_stats_skellam_mean, _F_stats_skellam_var, _F_stats_skellam_std, _F_stats_skellam_stats, _F_stats_skewcauchy_pdf, _F_stats_skewcauchy_logpdf, _F_stats_skewcauchy_cdf, _F_stats_skewcauchy_logcdf, _F_stats_skewcauchy_sf, _F_stats_skewcauchy_logsf, _F_stats_skewcauchy_ppf, _F_stats_skewcauchy_isf, _F_stats_skewcauchy_mean, _F_stats_skewcauchy_var, _F_stats_skewcauchy_std, _F_stats_skewcauchy_median, _F_stats_skewcauchy_support, _F_stats_skewcauchy_interval, _F_stats_skewcauchy_stats, _F_stats_skewcauchy_moment, _F_stats_skewcauchy_entropy, _F_stats_skewcauchy_expect, _F_stats_skewcauchy_rvs, _F_stats_skewcauchy_fit, _F_stats_skewcauchy_nnlf, _F_stats_skewnorm_pdf, _F_stats_skewnorm_logpdf, _F_stats_skewnorm_cdf, _F_stats_skewnorm_logcdf, _F_stats_skewnorm_sf, _F_stats_skewnorm_logsf, _F_stats_skewnorm_ppf, _F_stats_skewnorm_isf, _F_stats_skewnorm_mean, _F_stats_skewnorm_var, _F_stats_skewnorm_std, _F_stats_skewnorm_median, _F_stats_skewnorm_support, _F_stats_skewnorm_interval, _F_stats_skewnorm_stats, _F_stats_skewnorm_moment, _F_stats_skewnorm_entropy, _F_stats_skewnorm_expect, _F_stats_skewnorm_rvs, _F_stats_skewnorm_fit, _F_stats_skewnorm_nnlf, _F_stats_special_ortho_group_rvs, _F_stats_studentized_range_pdf, _F_stats_studentized_range_logpdf, _F_stats_studentized_range_cdf, _F_stats_studentized_range_logcdf, _F_stats_studentized_range_sf, _F_stats_studentized_range_logsf, _F_stats_studentized_range_ppf, _F_stats_studentized_range_isf, _F_stats_studentized_range_mean, _F_stats_studentized_range_var, _F_stats_studentized_range_std, _F_stats_studentized_range_median, _F_stats_studentized_range_support, _F_stats_studentized_range_interval, _F_stats_studentized_range_stats, _F_stats_studentized_range_moment, _F_stats_studentized_range_entropy, _F_stats_studentized_range_expect, _F_stats_studentized_range_rvs, _F_stats_studentized_range_fit, _F_stats_studentized_range_nnlf, _F_stats_gmean, _F_stats_hmean, _F_stats_pmean, _F_stats_tmean, _F_stats_tvar, _F_stats_tstd, _F_stats_tsem, _F_stats_tmin, _F_stats_tmax, _F_stats_moment, _F_stats_skew, _F_stats_kurtosis, _F_stats_variation, _F_stats_gstd, _F_stats_kstat, _F_stats_kstatvar, _F_stats_circmean, _F_stats_circvar, _F_stats_circstd, _F_stats_gzscore, _F_stats_zmap, _F_stats_mode, _F_stats_trim_mean, _F_stats_trimboth, _F_stats_trim1, _F_stats_median_abs_deviation, _F_stats_directional_stats, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_logcdf, _F_stats_t_logsf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_stats_t_fit, _F_stats_t_nnlf, _F_stats_t_mean, _F_stats_t_var, _F_stats_t_std, _F_stats_t_median, _F_stats_t_support, _F_stats_t_interval, _F_stats_t_stats, _F_stats_t_moment, _F_stats_t_entropy, _F_stats_t_expect, _F_stats_t_rvs, _F_stats_kruskal, _F_stats_friedmanchisquare, _F_stats_alexandergovern, _F_stats_levene, _F_stats_bartlett, _F_stats_fligner, _F_stats_ks_1samp, _F_stats_kstest, _F_stats_shapiro, _F_stats_normaltest, _F_stats_skewtest, _F_stats_kurtosistest, _F_stats_jarque_bera, _F_stats_anderson, _F_stats_fisher_exact, _F_stats_barnard_exact, _F_stats_boschloo_exact, _F_stats_binomtest, _F_stats_binomtest_proportion_ci, _F_stats_boxcox, _F_stats_boxcox_llf, _F_stats_boxcox_normmax, _F_stats_boxcox_normplot, _F_stats_yeojohnson, _F_stats_yeojohnson_llf, _F_stats_yeojohnson_normmax, _F_stats_yeojohnson_normplot, _F_stats_probplot, _F_stats_ppcc_max, _F_stats_ppcc_plot, _F_stats_lmoment, _F_stats_expectile, _F_stats_bayes_mvs, _F_stats_mvsdist, _F_stats_obrientransform, _F_stats_sigmaclip, _F_stats_poisson_means_test, _F_stats_logrank, _F_stats_trapezoid_pdf, _F_stats_trapezoid_logpdf, _F_stats_trapezoid_cdf, _F_stats_trapezoid_logcdf, _F_stats_trapezoid_sf, _F_stats_trapezoid_logsf, _F_stats_trapezoid_ppf, _F_stats_trapezoid_isf, _F_stats_trapezoid_mean, _F_stats_trapezoid_var, _F_stats_trapezoid_std, _F_stats_trapezoid_median, _F_stats_trapezoid_support, _F_stats_trapezoid_interval, _F_stats_trapezoid_stats, _F_stats_trapezoid_moment, _F_stats_trapezoid_entropy, _F_stats_trapezoid_expect, _F_stats_trapezoid_rvs, _F_stats_trapezoid_fit, _F_stats_trapezoid_nnlf, _F_stats_triang_pdf, _F_stats_triang_logpdf, _F_stats_triang_cdf, _F_stats_triang_logcdf, _F_stats_triang_sf, _F_stats_triang_logsf, _F_stats_triang_ppf, _F_stats_triang_isf, _F_stats_triang_mean, _F_stats_triang_var, _F_stats_triang_std, _F_stats_triang_median, _F_stats_triang_support, _F_stats_triang_interval, _F_stats_triang_stats, _F_stats_triang_moment, _F_stats_triang_entropy, _F_stats_triang_expect, _F_stats_triang_rvs, _F_stats_triang_fit, _F_stats_triang_nnlf, _F_stats_truncexpon_pdf, _F_stats_truncexpon_logpdf, _F_stats_truncexpon_cdf, _F_stats_truncexpon_logcdf, _F_stats_truncexpon_sf, _F_stats_truncexpon_logsf, _F_stats_truncexpon_ppf, _F_stats_truncexpon_isf, _F_stats_truncexpon_mean, _F_stats_truncexpon_var, _F_stats_truncexpon_std, _F_stats_truncexpon_median, _F_stats_truncexpon_support, _F_stats_truncexpon_interval, _F_stats_truncexpon_stats, _F_stats_truncexpon_moment, _F_stats_truncexpon_entropy, _F_stats_truncexpon_expect, _F_stats_truncexpon_rvs, _F_stats_truncexpon_fit, _F_stats_truncexpon_nnlf, _F_stats_truncnorm_pdf, _F_stats_truncnorm_logpdf, _F_stats_truncnorm_cdf, _F_stats_truncnorm_logcdf, _F_stats_truncnorm_sf, _F_stats_truncnorm_logsf, _F_stats_truncnorm_ppf, _F_stats_truncnorm_isf, _F_stats_truncnorm_mean, _F_stats_truncnorm_var, _F_stats_truncnorm_std, _F_stats_truncnorm_median, _F_stats_truncnorm_support, _F_stats_truncnorm_interval, _F_stats_truncnorm_stats, _F_stats_truncnorm_moment, _F_stats_truncnorm_entropy, _F_stats_truncnorm_expect, _F_stats_truncnorm_rvs, _F_stats_truncnorm_fit, _F_stats_truncnorm_nnlf, _F_stats_truncpareto_pdf, _F_stats_truncpareto_logpdf, _F_stats_truncpareto_cdf, _F_stats_truncpareto_logcdf, _F_stats_truncpareto_sf, _F_stats_truncpareto_logsf, _F_stats_truncpareto_ppf, _F_stats_truncpareto_isf, _F_stats_truncpareto_mean, _F_stats_truncpareto_var, _F_stats_truncpareto_std, _F_stats_truncpareto_median, _F_stats_truncpareto_support, _F_stats_truncpareto_interval, _F_stats_truncpareto_stats, _F_stats_truncpareto_moment, _F_stats_truncpareto_entropy, _F_stats_truncpareto_expect, _F_stats_truncpareto_rvs, _F_stats_truncpareto_fit, _F_stats_truncpareto_nnlf, _F_stats_truncweibull_min_pdf, _F_stats_truncweibull_min_logpdf, _F_stats_truncweibull_min_cdf, _F_stats_truncweibull_min_logcdf, _F_stats_truncweibull_min_sf, _F_stats_truncweibull_min_logsf, _F_stats_truncweibull_min_ppf, _F_stats_truncweibull_min_isf, _F_stats_truncweibull_min_mean, _F_stats_truncweibull_min_var, _F_stats_truncweibull_min_std, _F_stats_truncweibull_min_median, _F_stats_truncweibull_min_support, _F_stats_truncweibull_min_interval, _F_stats_truncweibull_min_stats, _F_stats_truncweibull_min_moment, _F_stats_truncweibull_min_entropy, _F_stats_truncweibull_min_expect, _F_stats_truncweibull_min_rvs, _F_stats_truncweibull_min_fit, _F_stats_truncweibull_min_nnlf, _F_stats_tukeylambda_pdf, _F_stats_tukeylambda_logpdf, _F_stats_tukeylambda_cdf, _F_stats_tukeylambda_logcdf, _F_stats_tukeylambda_sf, _F_stats_tukeylambda_logsf, _F_stats_tukeylambda_ppf, _F_stats_tukeylambda_isf, _F_stats_tukeylambda_mean, _F_stats_tukeylambda_var, _F_stats_tukeylambda_std, _F_stats_tukeylambda_median, _F_stats_tukeylambda_support, _F_stats_tukeylambda_interval, _F_stats_tukeylambda_stats, _F_stats_tukeylambda_moment, _F_stats_tukeylambda_entropy, _F_stats_tukeylambda_expect, _F_stats_tukeylambda_rvs, _F_stats_tukeylambda_fit, _F_stats_tukeylambda_nnlf, _F_stats_uniform_pdf, _F_stats_uniform_logpdf, _F_stats_uniform_cdf, _F_stats_uniform_logcdf, _F_stats_uniform_sf, _F_stats_uniform_logsf, _F_stats_uniform_ppf, _F_stats_uniform_isf, _F_stats_uniform_mean, _F_stats_uniform_var, _F_stats_uniform_std, _F_stats_uniform_median, _F_stats_uniform_support, _F_stats_uniform_interval, _F_stats_uniform_stats, _F_stats_uniform_moment, _F_stats_uniform_entropy, _F_stats_uniform_expect, _F_stats_uniform_rvs, _F_stats_uniform_direction_rvs, _F_stats_uniform_fit, _F_stats_uniform_nnlf, _F_stats_unitary_group_rvs, _F_stats_vonmises_pdf, _F_stats_vonmises_logpdf, _F_stats_vonmises_cdf, _F_stats_vonmises_logcdf, _F_stats_vonmises_sf, _F_stats_vonmises_logsf, _F_stats_vonmises_ppf, _F_stats_vonmises_isf, _F_stats_vonmises_mean, _F_stats_vonmises_var, _F_stats_vonmises_std, _F_stats_vonmises_median, _F_stats_vonmises_support, _F_stats_vonmises_interval, _F_stats_vonmises_stats, _F_stats_vonmises_moment, _F_stats_vonmises_entropy, _F_stats_vonmises_expect, _F_stats_vonmises_rvs, _F_stats_vonmises_fisher_pdf, _F_stats_vonmises_fisher_logpdf, _F_stats_vonmises_fisher_rvs, _F_stats_vonmises_fisher_entropy, _F_stats_vonmises_fisher_fit, _F_stats_vonmises_fit, _F_stats_vonmises_nnlf, _F_stats_vonmises_line_pdf, _F_stats_vonmises_line_logpdf, _F_stats_vonmises_line_cdf, _F_stats_vonmises_line_logcdf, _F_stats_vonmises_line_sf, _F_stats_vonmises_line_logsf, _F_stats_vonmises_line_ppf, _F_stats_vonmises_line_isf, _F_stats_vonmises_line_mean, _F_stats_vonmises_line_var, _F_stats_vonmises_line_std, _F_stats_vonmises_line_median, _F_stats_vonmises_line_support, _F_stats_vonmises_line_interval, _F_stats_vonmises_line_stats, _F_stats_vonmises_line_moment, _F_stats_vonmises_line_entropy, _F_stats_vonmises_line_expect, _F_stats_vonmises_line_rvs, _F_stats_vonmises_line_fit, _F_stats_vonmises_line_nnlf, _F_stats_wald_pdf, _F_stats_wald_logpdf, _F_stats_wald_cdf, _F_stats_wald_logcdf, _F_stats_wald_sf, _F_stats_wald_logsf, _F_stats_wald_ppf, _F_stats_wald_isf, _F_stats_wald_mean, _F_stats_wald_var, _F_stats_wald_std, _F_stats_wald_median, _F_stats_wald_support, _F_stats_wald_interval, _F_stats_wald_stats, _F_stats_wald_moment, _F_stats_wald_entropy, _F_stats_wald_expect, _F_stats_wald_rvs, _F_stats_wald_fit, _F_stats_wald_nnlf, _F_stats_weibull_max_pdf, _F_stats_weibull_max_logpdf, _F_stats_weibull_max_cdf, _F_stats_weibull_max_logcdf, _F_stats_weibull_max_sf, _F_stats_weibull_max_logsf, _F_stats_weibull_max_ppf, _F_stats_weibull_max_isf, _F_stats_weibull_max_mean, _F_stats_weibull_max_var, _F_stats_weibull_max_std, _F_stats_weibull_max_median, _F_stats_weibull_max_support, _F_stats_weibull_max_interval, _F_stats_weibull_max_stats, _F_stats_weibull_max_moment, _F_stats_weibull_max_entropy, _F_stats_weibull_max_expect, _F_stats_weibull_max_rvs, _F_stats_weibull_max_fit, _F_stats_weibull_max_nnlf, _F_stats_weibull_min_pdf, _F_stats_weibull_min_logpdf, _F_stats_weibull_min_cdf, _F_stats_weibull_min_logcdf, _F_stats_weibull_min_sf, _F_stats_weibull_min_logsf, _F_stats_weibull_min_ppf, _F_stats_weibull_min_isf, _F_stats_weibull_min_mean, _F_stats_weibull_min_var, _F_stats_weibull_min_std, _F_stats_weibull_min_median, _F_stats_weibull_min_support, _F_stats_weibull_min_interval, _F_stats_weibull_min_stats, _F_stats_weibull_min_moment, _F_stats_weibull_min_entropy, _F_stats_weibull_min_expect, _F_stats_weibull_min_rvs, _F_stats_weibull_min_fit, _F_stats_weibull_min_nnlf, _F_stats_wishart_pdf, _F_stats_wishart_logpdf, _F_stats_wishart_mode, _F_stats_wishart_rvs, _F_stats_wishart_entropy, _F_stats_wishart_mean, _F_stats_wishart_var, _F_stats_wrapcauchy_pdf, _F_stats_wrapcauchy_logpdf, _F_stats_wrapcauchy_cdf, _F_stats_wrapcauchy_logcdf, _F_stats_wrapcauchy_sf, _F_stats_wrapcauchy_logsf, _F_stats_wrapcauchy_ppf, _F_stats_wrapcauchy_isf, _F_stats_wrapcauchy_mean, _F_stats_wrapcauchy_var, _F_stats_wrapcauchy_std, _F_stats_wrapcauchy_median, _F_stats_wrapcauchy_support, _F_stats_wrapcauchy_interval, _F_stats_wrapcauchy_stats, _F_stats_wrapcauchy_moment, _F_stats_wrapcauchy_entropy, _F_stats_wrapcauchy_expect, _F_stats_wrapcauchy_rvs, _F_stats_wrapcauchy_fit, _F_stats_wrapcauchy_nnlf, _F_stats_yulesimon_pmf, _F_stats_yulesimon_logpmf, _F_stats_yulesimon_cdf, _F_stats_yulesimon_sf, _F_stats_yulesimon_ppf, _F_stats_yulesimon_mean, _F_stats_yulesimon_var, _F_stats_yulesimon_std, _F_stats_yulesimon_stats, _F_stats_zipf_pmf, _F_stats_zipf_logpmf, _F_stats_zipf_cdf, _F_stats_zipf_sf, _F_stats_zipf_ppf, _F_stats_zipf_mean, _F_stats_zipf_var, _F_stats_zipf_std, _F_stats_zipf_stats, _F_stats_zipfian_pmf, _F_stats_zipfian_logpmf, _F_stats_zipfian_cdf, _F_stats_zipfian_sf, _F_stats_zipfian_ppf, _F_stats_zipfian_mean, _F_stats_zipfian_var, _F_stats_zipfian_std, _F_stats_zipfian_stats, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_svm_l1_min_c, _F_tree_export_text, _F_tree_export_graphviz, _F_kpss_test, _F_select_d, _F_utils_gen_batches, _F_utils_gen_even_slices, _F_utils_compute_class_weight, _F_utils_compute_sample_weight, _F_utils_safe_sqr, _F_utils_shuffle, _F_utils_extmath_row_norms, _F_utils_extmath_squared_norm, _F_utils_extmath_density, _F_utils_extmath_make_nonnegative, _F_utils_extmath_svd_flip, _F_utils_extmath_weighted_mode, _F_utils_extmath_cartesian, _F_utils_extmath_safe_sparse_dot, _F_utils_extmath_softmax, _F_utils_extmath_fast_logdet, _F_utils_extmath_randomized_range_finder, _F_utils_graph_single_source_shortest_path_length, _F_utils_murmurhash3_32, _F_utils_random_sample_without_replacement, _F_utils_sparsefuncs_mean_variance_axis, _F_utils_sparsefuncs_incr_mean_variance_axis, _F_utils_sparsefuncs_min_max_axis, _F_utils_sparsefuncs_count_nonzero, _F_utils_sparsefuncs_inplace_column_scale, _F_utils_sparsefuncs_inplace_row_scale, _F_utils_sparsefuncs_inplace_swap_row, _F_utils_sparsefuncs_inplace_swap_column, _F_utils_sparsefuncs_csc_median_axis_0, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths]
 
 """
     refine(dataset, queries, candidates; k, metric, numeric_mode, device, kwargs...)
@@ -6402,6 +6669,15 @@ const _OBJECTS = Dict{String,_ObjectRow}(
     "interpolate.InterpolatedUnivariateSpline" => _ObjectRow("interpolate.UnivariateSpline", _F_interpolate_interpolated_univariate_spline_fit, String["x", "y", "w"], String["xb", "xe", "k", "check_finite", "device"], String["t", "c", "k"], String["k"], String["x", "y", "w", "xb", "xe", "ext", "check_finite", "device"], _ObjectRule[_ObjectRule("task", 1, "", "")], ""),
     "interpolate.LSQUnivariateSpline" => _ObjectRow("interpolate.UnivariateSpline", _F_interpolate_lsq_univariate_spline_fit, String["x", "y", "t", "w"], String["xb", "xe", "k", "check_finite", "device"], String["t", "c", "k"], String["k"], String["x", "y", "w", "xb", "xe", "ext", "check_finite", "device"], _ObjectRule[_ObjectRule("task", -1, "", "")], ""),
     "metrics.DistanceMetric" => _ObjectRow("metrics.DistanceMetric", nothing, String[], String[], String[], String[], String["metric", "p", "w", "V", "VI", "device"], _ObjectRule[], ""),
+    "odr.Data" => _ObjectRow("odr.Data", _F_odr_make_data, String["x", "y", "we", "wd", "fix"], String["meta", "device"], String["data", "x", "y"], String[], String["device"], _ObjectRule[], ""),
+    "odr.RealData" => _ObjectRow("odr.Data", _F_odr_make_real_data, String["x", "y", "sx", "sy", "covx", "covy", "fix"], String["meta", "device"], String["data", "x", "y"], String[], String["device"], _ObjectRule[], ""),
+    "odr.Model" => _ObjectRow("odr.Model", _F_odr_make_model, String["extra_args"], String["fcn", "fjacb", "fjacd", "estimate", "implicit", "meta", "device"], String["model"], String[], String["device"], _ObjectRule[], ""),
+    "odr.unilinear" => _ObjectRow("odr.Model", _F_odr_unilinear_model, String[], String["device"], String["model"], String[], String["device"], _ObjectRule[], ""),
+    "odr.quadratic" => _ObjectRow("odr.Model", _F_odr_quadratic_model, String[], String["device"], String["model"], String[], String["device"], _ObjectRule[], ""),
+    "odr.exponential" => _ObjectRow("odr.Model", _F_odr_exponential_model, String[], String["device"], String["model"], String[], String["device"], _ObjectRule[], ""),
+    "odr.multilinear" => _ObjectRow("odr.Model", _F_odr_multilinear_model, String[], String["device"], String["model"], String[], String["device"], _ObjectRule[], ""),
+    "odr.polynomial" => _ObjectRow("odr.Model", _F_odr_polynomial_model, String[], String["order", "device"], String["model"], String[], String["device"], _ObjectRule[], ""),
+    "odr.ODR" => _ObjectRow("odr.ODR", nothing, String[], String[], String[], String[], String["data", "model", "beta0", "delta0", "ifixb", "ifixx", "job", "iprint", "errfile", "rptfile", "ndigit", "taufac", "sstol", "partol", "maxit", "stpb", "stpd", "sclb", "scld", "work", "iwork", "overwrite", "device"], _ObjectRule[], ""),
     "optimize.BFGS" => _ObjectRow("optimize.BFGS", _F_optimize_bfgs_new, String[], String["exception_strategy", "min_curvature", "init_scale", "device"], String["matrix", "first", "approx", "strategy"], String["first", "approx"], String["exception_strategy", "min_curvature", "init_scale", "device"], _ObjectRule[], ""),
     "optimize.SR1" => _ObjectRow("optimize.SR1", _F_optimize_sr1_new, String[], String["min_denominator", "init_scale", "device"], String["matrix", "first", "approx", "strategy"], String["first", "approx"], String["min_denominator", "init_scale", "device"], _ObjectRule[], ""),
     "optimize.LbfgsInvHessProduct" => _ObjectRow("optimize.LbfgsInvHessProduct", nothing, String[], String[], String[], String[], String["sk", "yk", "device"], _ObjectRule[], ""),
@@ -6416,6 +6692,20 @@ const _OBJECTS = Dict{String,_ObjectRow}(
     "signal.stft_from_win_equals_dual" => _ObjectRow("signal.ShortTimeFFT", _F_signal_stft_from_win_equals_dual, String["desired_win"], String["hop", "fs", "fft_mode", "mfft", "scale_to", "phase_shift", "device"], String["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"], String[], String["device"], _ObjectRule[], ""),
     "signal.lti" => _ObjectRow("signal.StateSpace", _F_signal_system_states, String["first", "second", "third", "fourth"], String["device"], String["A", "B", "C", "D", "dt"], String[], String["device"], _ObjectRule[], ""),
     "signal.dlti" => _ObjectRow("signal.StateSpace", _F_signal_system_discrete_states, String["first", "second", "third", "fourth", "dt"], String["device"], String["A", "B", "C", "D", "dt"], String[], String["device"], _ObjectRule[], ""),
+    "sparse.csr_array" => _ObjectRow("sparse.csr_array", _F_sparse_array_csr, String["arg1", "shape"], String["dtype", "copy", "device"], String["shape", "nnz", "data", "indices", "indptr"], String[], String["device"], _ObjectRule[_ObjectRule("format", "csr", "", "")], ""),
+    "sparse.csc_array" => _ObjectRow("sparse.csc_array", _F_sparse_array_csc, String["arg1", "shape"], String["dtype", "copy", "device"], String["shape", "nnz", "data", "indices", "indptr"], String[], String["device"], _ObjectRule[_ObjectRule("format", "csc", "", "")], ""),
+    "sparse.coo_array" => _ObjectRow("sparse.coo_array", _F_sparse_array_coo, String["arg1", "shape"], String["dtype", "copy", "device"], String["shape", "nnz", "data", "row", "col"], String[], String["device"], _ObjectRule[_ObjectRule("format", "coo", "", "")], ""),
+    "sparse.bsr_array" => _ObjectRow("sparse.bsr_array", _F_sparse_array_bsr, String["arg1", "shape"], String["dtype", "copy", "blocksize", "device"], String["shape", "nnz", "data", "indices", "indptr"], String[], String["device"], _ObjectRule[_ObjectRule("format", "bsr", "", "")], ""),
+    "sparse.dia_array" => _ObjectRow("sparse.dia_array", _F_sparse_array_dia, String["arg1", "shape"], String["dtype", "copy", "device"], String["shape", "nnz", "data", "offsets"], String[], String["device"], _ObjectRule[_ObjectRule("format", "dia", "", "")], ""),
+    "sparse.dok_array" => _ObjectRow("sparse.dok_array", _F_sparse_array_dok, String["arg1", "shape"], String["dtype", "copy", "device"], String["shape", "nnz", "data", "row", "col"], String[], String["device"], _ObjectRule[_ObjectRule("format", "dok", "", "")], ""),
+    "sparse.lil_array" => _ObjectRow("sparse.lil_array", _F_sparse_array_lil, String["arg1", "shape"], String["dtype", "copy", "device"], String["shape", "nnz", "data", "indices", "indptr"], String[], String["device"], _ObjectRule[_ObjectRule("format", "lil", "", "")], ""),
+    "sparse.csr_matrix" => _ObjectRow("sparse.csr_matrix", _F_sparse_array_csr, String["arg1", "shape"], String["dtype", "copy", "device"], String["shape", "nnz", "data", "indices", "indptr"], String[], String["device"], _ObjectRule[_ObjectRule("format", "csr", "", "")], ""),
+    "sparse.csc_matrix" => _ObjectRow("sparse.csc_matrix", _F_sparse_array_csc, String["arg1", "shape"], String["dtype", "copy", "device"], String["shape", "nnz", "data", "indices", "indptr"], String[], String["device"], _ObjectRule[_ObjectRule("format", "csc", "", "")], ""),
+    "sparse.coo_matrix" => _ObjectRow("sparse.coo_matrix", _F_sparse_array_coo, String["arg1", "shape"], String["dtype", "copy", "device"], String["shape", "nnz", "data", "row", "col"], String[], String["device"], _ObjectRule[_ObjectRule("format", "coo", "", "")], ""),
+    "sparse.bsr_matrix" => _ObjectRow("sparse.bsr_matrix", _F_sparse_array_bsr, String["arg1", "shape"], String["dtype", "copy", "blocksize", "device"], String["shape", "nnz", "data", "indices", "indptr"], String[], String["device"], _ObjectRule[_ObjectRule("format", "bsr", "", "")], ""),
+    "sparse.dia_matrix" => _ObjectRow("sparse.dia_matrix", _F_sparse_array_dia, String["arg1", "shape"], String["dtype", "copy", "device"], String["shape", "nnz", "data", "offsets"], String[], String["device"], _ObjectRule[_ObjectRule("format", "dia", "", "")], ""),
+    "sparse.dok_matrix" => _ObjectRow("sparse.dok_matrix", _F_sparse_array_dok, String["arg1", "shape"], String["dtype", "copy", "device"], String["shape", "nnz", "data", "row", "col"], String[], String["device"], _ObjectRule[_ObjectRule("format", "dok", "", "")], ""),
+    "sparse.lil_matrix" => _ObjectRow("sparse.lil_matrix", _F_sparse_array_lil, String["arg1", "shape"], String["dtype", "copy", "device"], String["shape", "nnz", "data", "indices", "indptr"], String[], String["device"], _ObjectRule[_ObjectRule("format", "lil", "", "")], ""),
     "sparse.linalg.LaplacianNd" => _ObjectRow("sparse.linalg.LaplacianNd", nothing, String[], String[], String[], String[], String["grid_shape", "boundary_conditions", "dtype", "device"], _ObjectRule[], ""),
     "sparse.linalg.LinearOperator" => _ObjectRow("sparse.linalg.LinearOperator", _F_sparse_linalg_linear_operator, String["args"], String["shape", "matvec", "rmatvec", "matmat", "dtype", "rmatmat", "device"], String["operator", "shape"], String[], String["args", "device"], _ObjectRule[], ""),
     "sparse.linalg.aslinearoperator" => _ObjectRow("sparse.linalg.LinearOperator", _F_sparse_linalg_operator_from_matrix, String["A"], String["device"], String["operator", "shape"], String[], String["device"], _ObjectRule[], ""),
@@ -6447,6 +6737,22 @@ const _OBJECTS = Dict{String,_ObjectRow}(
     "spatial.transform.rigid_transform_from_dual_quat" => _ObjectRow("spatial.transform.RigidTransform", _F_spatial_transform_rigid_transform_from_dual_quat, String["dual_quat"], String["scalar_first", "device"], String["matrix"], String[], String["device"], _ObjectRule[], ""),
     "spatial.transform.rigid_transform_concatenate" => _ObjectRow("spatial.transform.RigidTransform", _F_spatial_transform_rigid_transform_concatenate, String["transforms"], String["device"], String["matrix"], String[], String["device"], _ObjectRule[], ""),
     "spatial.transform.rigid_transform_identity" => _ObjectRow("spatial.transform.RigidTransform", _F_spatial_transform_rigid_transform_identity, String["shape"], String["num", "device"], String["matrix"], String[], String["device"], _ObjectRule[], ""),
+    "special.poly1d" => _ObjectRow("special.poly1d", _F_special_poly1d_coefficients, String["c_or_r"], String["r", "variable", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.legendre" => _ObjectRow("special.poly1d", _F_special_legendre, String[], String["n", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.chebyt" => _ObjectRow("special.poly1d", _F_special_chebyt, String[], String["n", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.chebyu" => _ObjectRow("special.poly1d", _F_special_chebyu, String[], String["n", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.chebyc" => _ObjectRow("special.poly1d", _F_special_chebyc, String[], String["n", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.chebys" => _ObjectRow("special.poly1d", _F_special_chebys, String[], String["n", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.jacobi" => _ObjectRow("special.poly1d", _F_special_jacobi, String[], String["n", "alpha", "beta", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.laguerre" => _ObjectRow("special.poly1d", _F_special_laguerre, String[], String["n", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.genlaguerre" => _ObjectRow("special.poly1d", _F_special_genlaguerre, String[], String["n", "alpha", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.hermite" => _ObjectRow("special.poly1d", _F_special_hermite, String[], String["n", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.hermitenorm" => _ObjectRow("special.poly1d", _F_special_hermitenorm, String[], String["n", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.gegenbauer" => _ObjectRow("special.poly1d", _F_special_gegenbauer, String[], String["n", "alpha", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.sh_legendre" => _ObjectRow("special.poly1d", _F_special_sh_legendre, String[], String["n", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.sh_chebyt" => _ObjectRow("special.poly1d", _F_special_sh_chebyt, String[], String["n", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.sh_chebyu" => _ObjectRow("special.poly1d", _F_special_sh_chebyu, String[], String["n", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
+    "special.sh_jacobi" => _ObjectRow("special.poly1d", _F_special_sh_jacobi, String[], String["n", "p", "q", "monic", "device"], String["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"], String[], String["device"], _ObjectRule[], ""),
     "stats.Covariance" => _ObjectRow("stats.Covariance", nothing, String[], String[], String[], String[], String["parts", "device"], _ObjectRule[], ""),
     "stats.rv_continuous" => _ObjectRow("stats.rv_continuous", _F_stats_density_ends, String[], String["density", "a", "b", "momtype", "name", "longname", "device"], String["ends"], String[], String["density", "a", "b", "xtol", "device"], _ObjectRule[], ""),
     "stats.gaussian_kde" => _ObjectRow("stats.gaussian_kde", _F_stats_gaussian_kde_fit, String["dataset", "weights"], String["bw_method", "device"], String["kernels", "dataset", "weights", "covariance", "factor", "neff", "d"], String["d"], String["device"], _ObjectRule[], ""),
@@ -6472,6 +6778,14 @@ const _OBJECTS = Dict{String,_ObjectRow}(
     "stats.right_censored" => _ObjectRow("stats.CensoredData", _F_stats_right_censored, String["x", "censored"], String["device"], String["interval"], String[], String["device"], _ObjectRule[], ""),
     "stats.left_censored" => _ObjectRow("stats.CensoredData", _F_stats_left_censored, String["x", "censored"], String["device"], String["interval"], String[], String["device"], _ObjectRule[], ""),
     "stats.interval_censored" => _ObjectRow("stats.CensoredData", _F_stats_interval_censored, String["low", "high"], String["device"], String["interval"], String[], String["device"], _ObjectRule[], ""),
+    "stats.sampling.NumericalInversePolynomial" => _ObjectRow("stats.sampling.NumericalInversePolynomial", _F_stats_sampling_numerical_inverse_polynomial, String["dist", "domain", "args"], String["mode", "center", "order", "u_resolution", "pdf", "device"], String["table"], String[], String["dist", "random_state", "pdf", "cdf", "args", "device"], _ObjectRule[], ""),
+    "stats.sampling.NumericalInverseHermite" => _ObjectRow("stats.sampling.NumericalInverseHermite", _F_stats_sampling_numerical_inverse_hermite, String["dist", "domain", "construction_points", "args"], String["order", "u_resolution", "pdf", "dpdf", "cdf", "device"], String["table"], String[], String["dist", "random_state", "pdf", "cdf", "args", "device"], _ObjectRule[], ""),
+    "stats.sampling.FastGeneratorInversion" => _ObjectRow("stats.sampling.FastGeneratorInversion", _F_stats_sampling_fast_generator_inversion, String["dist", "domain", "loc", "scale"], String["ignore_shape_range", "device"], String["table", "loc", "scale"], String[], String["dist", "random_state", "device"], _ObjectRule[], ""),
+    "stats.sampling.TransformedDensityRejection" => _ObjectRow("stats.sampling.TransformedDensityRejection", _F_stats_sampling_transformed_density_rejection, String["dist", "domain", "construction_points", "args"], String["mode", "center", "c", "use_dars", "max_squeeze_hat_ratio", "pdf", "dpdf", "device"], String["table"], String[], String["dist", "random_state", "pdf", "args", "device"], _ObjectRule[], ""),
+    "stats.sampling.SimpleRatioUniforms" => _ObjectRow("stats.sampling.SimpleRatioUniforms", _F_stats_sampling_simple_ratio_uniforms, String["dist", "domain", "args"], String["mode", "pdf_area", "cdf_at_mode", "pdf", "device"], String["table"], String[], String["dist", "random_state", "pdf", "args", "device"], _ObjectRule[], ""),
+    "stats.sampling.RatioUniforms" => _ObjectRow("stats.sampling.RatioUniforms", _F_stats_sampling_ratio_uniforms, String["dist", "args"], String["pdf", "umax", "vmin", "vmax", "c", "device"], String["table"], String[], String["pdf", "random_state", "dist", "args", "device"], _ObjectRule[], ""),
+    "stats.sampling.DiscreteAliasUrn" => _ObjectRow("stats.sampling.DiscreteAliasUrn", _F_stats_sampling_discrete_alias_urn, String["dist", "domain", "pmf"], String["urn_factor", "device"], String["table"], String[], String["random_state", "device"], _ObjectRule[], ""),
+    "stats.sampling.DiscreteGuideTable" => _ObjectRow("stats.sampling.DiscreteGuideTable", _F_stats_sampling_discrete_guide_table, String["dist", "domain", "pmf"], String["guide_factor", "device"], String["table"], String[], String["random_state", "device"], _ObjectRule[], ""),
 )
 const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
     "compose.make_column_selector" => Dict{String,_ObjectMethod}(
@@ -6632,6 +6946,20 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "dist_to_rdist" => _ObjectMethod(_F_metrics_dist_to_rdist, Pair{String,String}["dist" => "dist"], String["dist"], String[], String["dist"], String["metric", "p", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "rdist_to_dist" => _ObjectMethod(_F_metrics_rdist_to_dist, Pair{String,String}["rdist" => "rdist"], String["rdist"], String[], String["rdist"], String["metric", "p", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
+    "odr.Data" => Dict{String,_ObjectMethod}(
+        "we" => _ObjectMethod(_F_odr_data_y_weights, Pair{String,String}[], String[], String[], String["data"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "wd" => _ObjectMethod(_F_odr_data_x_weights, Pair{String,String}[], String[], String[], String["data"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+    ),
+    "odr.Model" => Dict{String,_ObjectMethod}(
+        "fcn" => _ObjectMethod(_F_odr_model_values, Pair{String,String}["beta" => "beta", "x" => "x"], String["beta", "x"], String[], String["model", "beta", "x"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "fjacb" => _ObjectMethod(_F_odr_model_beta_jacobian, Pair{String,String}["beta" => "beta", "x" => "x"], String["beta", "x"], String[], String["model", "beta", "x"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "fjacd" => _ObjectMethod(_F_odr_model_x_jacobian, Pair{String,String}["beta" => "beta", "x" => "x"], String["beta", "x"], String[], String["model", "beta", "x"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+    ),
+    "odr.ODR" => Dict{String,_ObjectMethod}(
+        "run" => _ObjectMethod(_F_odr_run_odr, Pair{String,String}[], String[], String[], String["data", "model", "beta0", "delta0", "ifixb", "ifixx", "stpb", "stpd", "sclb", "scld", "work"], String["job", "iprint", "errfile", "rptfile", "ndigit", "taufac", "sstol", "partol", "maxit", "iwork", "overwrite", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "restart" => _ObjectMethod(_F_odr_restart_odr, Pair{String,String}["iter" => "iter", "last_work" => "last_work"], String[], String[], String["data", "model", "beta0", "delta0", "ifixb", "ifixx", "stpb", "stpd", "sclb", "scld", "work", "last_work"], String["job", "iprint", "errfile", "rptfile", "ndigit", "taufac", "sstol", "partol", "maxit", "iwork", "overwrite", "iter", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set_job" => _ObjectMethod(_F_odr_set_job, Pair{String,String}["fit_type" => "fit_type", "deriv" => "deriv", "var_calc" => "var_calc", "del_init" => "del_init", "restart" => "restart"], String[], String[], String[], String["job", "fit_type", "deriv", "var_calc", "del_init", "restart", "device"], "odr.ODR", _ObjectRule[], false, String["job"], String["job"], String[], String[]),
+    ),
     "optimize.BFGS" => Dict{String,_ObjectMethod}(
         "initialize" => _ObjectMethod(_F_optimize_quasi_newton_start, Pair{String,String}["n" => "n", "approx_type" => "approx_type"], String["n", "approx_type"], String[], String[], String["n", "approx_type", "device"], "optimize.BFGS", _ObjectRule[], false, String["matrix", "first", "approx"], String["first", "approx"], String[], String[]),
         "update" => _ObjectMethod(_F_optimize_bfgs_update, Pair{String,String}["delta_x" => "delta_x", "delta_grad" => "delta_grad"], String["delta_x", "delta_grad"], String[], String["matrix", "delta_x", "delta_grad"], String["exception_strategy", "min_curvature", "init_scale", "first", "approx", "device"], "optimize.BFGS", _ObjectRule[], false, String["matrix", "first", "approx"], String["first", "approx"], String[], String[]),
@@ -6716,6 +7044,865 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "to_zpk" => _ObjectMethod(_F_signal_system_to_zpk, Pair{String,String}[], String[], String[], String["zeros", "poles", "gain"], String["device"], "signal.ZerosPolesGain", _ObjectRule[], false, String["zeros", "poles", "gain"], String[], String[], String[]),
         "to_ss" => _ObjectMethod(_F_signal_system_to_ss, Pair{String,String}[], String[], String[], String["zeros", "poles", "gain"], String["device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D"], String[], String[], String[]),
         "to_discrete" => _ObjectMethod(_F_signal_system_zpk_to_discrete, Pair{String,String}["dt" => "new_dt", "method" => "method", "alpha" => "alpha"], String["dt"], String[], String["zeros", "poles", "gain", "dt"], String["new_dt", "method", "alpha", "device"], "signal.ZerosPolesGain", _ObjectRule[], false, String["zeros", "poles", "gain", "dt"], String[], String[], String[]),
+    ),
+    "sparse.csr_array" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dok_array", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.lil_array", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "indices", "indptr"], String["k", "format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["comparison", "format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "indices", "indptr"], String["n", "format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sin" => _ObjectMethod(_F_sparse_array_sin, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tan" => _ObjectMethod(_F_sparse_array_tan, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arcsin" => _ObjectMethod(_F_sparse_array_arcsin, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arctan" => _ObjectMethod(_F_sparse_array_arctan, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sinh" => _ObjectMethod(_F_sparse_array_sinh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tanh" => _ObjectMethod(_F_sparse_array_tanh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arcsinh" => _ObjectMethod(_F_sparse_array_arcsinh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arctanh" => _ObjectMethod(_F_sparse_array_arctanh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "rint" => _ObjectMethod(_F_sparse_array_rint, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sign" => _ObjectMethod(_F_sparse_array_sign, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "expm1" => _ObjectMethod(_F_sparse_array_expm1, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "log1p" => _ObjectMethod(_F_sparse_array_log1p, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "deg2rad" => _ObjectMethod(_F_sparse_array_deg2rad, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "rad2deg" => _ObjectMethod(_F_sparse_array_rad2deg, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "floor" => _ObjectMethod(_F_sparse_array_floor, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "ceil" => _ObjectMethod(_F_sparse_array_ceil, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "trunc" => _ObjectMethod(_F_sparse_array_trunc, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sqrt" => _ObjectMethod(_F_sparse_array_sqrt, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "max" => _ObjectMethod(_F_sparse_array_max, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "min" => _ObjectMethod(_F_sparse_array_min, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmax" => _ObjectMethod(_F_sparse_array_argmax, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmin" => _ObjectMethod(_F_sparse_array_argmin, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "indices", "indptr"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "indices", "indptr"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "eliminate_zeros" => _ObjectMethod(_F_sparse_array_eliminate_zeros, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sum_duplicates" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sort_indices" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+    ),
+    "sparse.csc_array" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dok_array", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.lil_array", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "indices", "indptr"], String["k", "format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["comparison", "format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "indices", "indptr"], String["n", "format", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sin" => _ObjectMethod(_F_sparse_array_sin, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tan" => _ObjectMethod(_F_sparse_array_tan, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arcsin" => _ObjectMethod(_F_sparse_array_arcsin, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arctan" => _ObjectMethod(_F_sparse_array_arctan, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sinh" => _ObjectMethod(_F_sparse_array_sinh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tanh" => _ObjectMethod(_F_sparse_array_tanh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arcsinh" => _ObjectMethod(_F_sparse_array_arcsinh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arctanh" => _ObjectMethod(_F_sparse_array_arctanh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "rint" => _ObjectMethod(_F_sparse_array_rint, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sign" => _ObjectMethod(_F_sparse_array_sign, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "expm1" => _ObjectMethod(_F_sparse_array_expm1, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "log1p" => _ObjectMethod(_F_sparse_array_log1p, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "deg2rad" => _ObjectMethod(_F_sparse_array_deg2rad, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "rad2deg" => _ObjectMethod(_F_sparse_array_rad2deg, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "floor" => _ObjectMethod(_F_sparse_array_floor, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "ceil" => _ObjectMethod(_F_sparse_array_ceil, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "trunc" => _ObjectMethod(_F_sparse_array_trunc, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sqrt" => _ObjectMethod(_F_sparse_array_sqrt, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "max" => _ObjectMethod(_F_sparse_array_max, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "min" => _ObjectMethod(_F_sparse_array_min, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmax" => _ObjectMethod(_F_sparse_array_argmax, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmin" => _ObjectMethod(_F_sparse_array_argmin, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "indices", "indptr"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "indices", "indptr"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "eliminate_zeros" => _ObjectMethod(_F_sparse_array_eliminate_zeros, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sum_duplicates" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sort_indices" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+    ),
+    "sparse.coo_array" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.dok_array", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.lil_array", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "row", "col"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "row", "col"], String["to", "format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "row", "col"], String["k", "format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["comparison", "format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "row", "col"], String["n", "format", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "sin" => _ObjectMethod(_F_sparse_array_sin, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tan" => _ObjectMethod(_F_sparse_array_tan, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "arcsin" => _ObjectMethod(_F_sparse_array_arcsin, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "arctan" => _ObjectMethod(_F_sparse_array_arctan, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "sinh" => _ObjectMethod(_F_sparse_array_sinh, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tanh" => _ObjectMethod(_F_sparse_array_tanh, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "arcsinh" => _ObjectMethod(_F_sparse_array_arcsinh, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "arctanh" => _ObjectMethod(_F_sparse_array_arctanh, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "rint" => _ObjectMethod(_F_sparse_array_rint, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "sign" => _ObjectMethod(_F_sparse_array_sign, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "expm1" => _ObjectMethod(_F_sparse_array_expm1, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "log1p" => _ObjectMethod(_F_sparse_array_log1p, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "deg2rad" => _ObjectMethod(_F_sparse_array_deg2rad, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "rad2deg" => _ObjectMethod(_F_sparse_array_rad2deg, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "floor" => _ObjectMethod(_F_sparse_array_floor, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "ceil" => _ObjectMethod(_F_sparse_array_ceil, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "trunc" => _ObjectMethod(_F_sparse_array_trunc, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "sqrt" => _ObjectMethod(_F_sparse_array_sqrt, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "max" => _ObjectMethod(_F_sparse_array_max, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "row", "col"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "min" => _ObjectMethod(_F_sparse_array_min, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "row", "col"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmax" => _ObjectMethod(_F_sparse_array_argmax, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmin" => _ObjectMethod(_F_sparse_array_argmin, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "row", "col"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "row", "col"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "eliminate_zeros" => _ObjectMethod(_F_sparse_array_eliminate_zeros, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "sum_duplicates" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "sort_indices" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+    ),
+    "sparse.bsr_array" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dok_array", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.lil_array", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "indices", "indptr"], String["k", "format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["comparison", "format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "indices", "indptr"], String["n", "format", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sin" => _ObjectMethod(_F_sparse_array_sin, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tan" => _ObjectMethod(_F_sparse_array_tan, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arcsin" => _ObjectMethod(_F_sparse_array_arcsin, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arctan" => _ObjectMethod(_F_sparse_array_arctan, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sinh" => _ObjectMethod(_F_sparse_array_sinh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tanh" => _ObjectMethod(_F_sparse_array_tanh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arcsinh" => _ObjectMethod(_F_sparse_array_arcsinh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arctanh" => _ObjectMethod(_F_sparse_array_arctanh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "rint" => _ObjectMethod(_F_sparse_array_rint, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sign" => _ObjectMethod(_F_sparse_array_sign, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "expm1" => _ObjectMethod(_F_sparse_array_expm1, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "log1p" => _ObjectMethod(_F_sparse_array_log1p, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "deg2rad" => _ObjectMethod(_F_sparse_array_deg2rad, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "rad2deg" => _ObjectMethod(_F_sparse_array_rad2deg, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "floor" => _ObjectMethod(_F_sparse_array_floor, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "ceil" => _ObjectMethod(_F_sparse_array_ceil, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "trunc" => _ObjectMethod(_F_sparse_array_trunc, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sqrt" => _ObjectMethod(_F_sparse_array_sqrt, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "max" => _ObjectMethod(_F_sparse_array_max, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "min" => _ObjectMethod(_F_sparse_array_min, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmax" => _ObjectMethod(_F_sparse_array_argmax, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmin" => _ObjectMethod(_F_sparse_array_argmin, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "indices", "indptr"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "indices", "indptr"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "eliminate_zeros" => _ObjectMethod(_F_sparse_array_eliminate_zeros, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sum_duplicates" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sort_indices" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+    ),
+    "sparse.dia_array" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "fresh", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "fresh", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "fresh", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "fresh", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "fresh", "device"], "sparse.dok_array", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "fresh", "device"], "sparse.lil_array", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "offsets"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "offsets"], String["to", "format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "offsets"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "offsets"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "offsets"], String["k", "format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "offsets"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "offsets"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "offsets"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "offsets"], String["comparison", "format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "offsets"], String["n", "format", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "sin" => _ObjectMethod(_F_sparse_array_sin, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "tan" => _ObjectMethod(_F_sparse_array_tan, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "arcsin" => _ObjectMethod(_F_sparse_array_arcsin, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "arctan" => _ObjectMethod(_F_sparse_array_arctan, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "sinh" => _ObjectMethod(_F_sparse_array_sinh, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "tanh" => _ObjectMethod(_F_sparse_array_tanh, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "arcsinh" => _ObjectMethod(_F_sparse_array_arcsinh, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "arctanh" => _ObjectMethod(_F_sparse_array_arctanh, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "rint" => _ObjectMethod(_F_sparse_array_rint, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "sign" => _ObjectMethod(_F_sparse_array_sign, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "expm1" => _ObjectMethod(_F_sparse_array_expm1, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "log1p" => _ObjectMethod(_F_sparse_array_log1p, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "deg2rad" => _ObjectMethod(_F_sparse_array_deg2rad, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "rad2deg" => _ObjectMethod(_F_sparse_array_rad2deg, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "floor" => _ObjectMethod(_F_sparse_array_floor, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "ceil" => _ObjectMethod(_F_sparse_array_ceil, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "trunc" => _ObjectMethod(_F_sparse_array_trunc, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "sqrt" => _ObjectMethod(_F_sparse_array_sqrt, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "offsets"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "offsets"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "max" => _ObjectMethod(_F_sparse_array_max, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "offsets"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "min" => _ObjectMethod(_F_sparse_array_min, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "offsets"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmax" => _ObjectMethod(_F_sparse_array_argmax, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "offsets"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmin" => _ObjectMethod(_F_sparse_array_argmin, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "offsets"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "offsets"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "offsets"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "eliminate_zeros" => _ObjectMethod(_F_sparse_array_eliminate_zeros, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "sum_duplicates" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "sort_indices" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_array", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+    ),
+    "sparse.dok_array" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.dok_array", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.lil_array", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "row", "col"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.dok_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "row", "col"], String["to", "format", "device"], "sparse.dok_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.dok_array", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.dok_array", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "row", "col"], String["format", "device"], "sparse.dok_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "row", "col"], String["k", "format", "device"], "sparse.dok_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "row", "col"], String["format", "device"], "sparse.dok_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "row", "col"], String["format", "device"], "sparse.dok_array", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["comparison", "format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "row", "col"], String["n", "format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "row", "col"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "row", "col"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+    ),
+    "sparse.lil_array" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csc_array", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.coo_array", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_array", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dia_array", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dok_array", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.lil_array", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.lil_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "device"], "sparse.lil_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.lil_array", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.lil_array", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "indices", "indptr"], String["format", "device"], "sparse.lil_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "indices", "indptr"], String["k", "format", "device"], "sparse.lil_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.lil_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.lil_array", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["comparison", "format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "indices", "indptr"], String["n", "format", "device"], "sparse.csr_array", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "indices", "indptr"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "indices", "indptr"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+    ),
+    "sparse.csr_matrix" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dok_matrix", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.lil_matrix", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getrow" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["i" => "rows"], String["i"], String[], String["data", "shape", "rows", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getcol" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["j" => "columns"], String["j"], String[], String["data", "shape", "columns", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "indices", "indptr"], String["k", "format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "getnnz" => _ObjectMethod(_F_sparse_array_getnnz, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["comparison", "format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "indices", "indptr"], String["n", "format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sin" => _ObjectMethod(_F_sparse_array_sin, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tan" => _ObjectMethod(_F_sparse_array_tan, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arcsin" => _ObjectMethod(_F_sparse_array_arcsin, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arctan" => _ObjectMethod(_F_sparse_array_arctan, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sinh" => _ObjectMethod(_F_sparse_array_sinh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tanh" => _ObjectMethod(_F_sparse_array_tanh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arcsinh" => _ObjectMethod(_F_sparse_array_arcsinh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arctanh" => _ObjectMethod(_F_sparse_array_arctanh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "rint" => _ObjectMethod(_F_sparse_array_rint, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sign" => _ObjectMethod(_F_sparse_array_sign, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "expm1" => _ObjectMethod(_F_sparse_array_expm1, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "log1p" => _ObjectMethod(_F_sparse_array_log1p, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "deg2rad" => _ObjectMethod(_F_sparse_array_deg2rad, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "rad2deg" => _ObjectMethod(_F_sparse_array_rad2deg, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "floor" => _ObjectMethod(_F_sparse_array_floor, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "ceil" => _ObjectMethod(_F_sparse_array_ceil, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "trunc" => _ObjectMethod(_F_sparse_array_trunc, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sqrt" => _ObjectMethod(_F_sparse_array_sqrt, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "max" => _ObjectMethod(_F_sparse_array_max, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "min" => _ObjectMethod(_F_sparse_array_min, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmax" => _ObjectMethod(_F_sparse_array_argmax, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmin" => _ObjectMethod(_F_sparse_array_argmin, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "indices", "indptr"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "indices", "indptr"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "eliminate_zeros" => _ObjectMethod(_F_sparse_array_eliminate_zeros, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sum_duplicates" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sort_indices" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+    ),
+    "sparse.csc_matrix" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dok_matrix", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.lil_matrix", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getrow" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["i" => "rows"], String["i"], String[], String["data", "shape", "rows", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getcol" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["j" => "columns"], String["j"], String[], String["data", "shape", "columns", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "indices", "indptr"], String["k", "format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "getnnz" => _ObjectMethod(_F_sparse_array_getnnz, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["comparison", "format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "indices", "indptr"], String["n", "format", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sin" => _ObjectMethod(_F_sparse_array_sin, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tan" => _ObjectMethod(_F_sparse_array_tan, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arcsin" => _ObjectMethod(_F_sparse_array_arcsin, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arctan" => _ObjectMethod(_F_sparse_array_arctan, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sinh" => _ObjectMethod(_F_sparse_array_sinh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tanh" => _ObjectMethod(_F_sparse_array_tanh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arcsinh" => _ObjectMethod(_F_sparse_array_arcsinh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arctanh" => _ObjectMethod(_F_sparse_array_arctanh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "rint" => _ObjectMethod(_F_sparse_array_rint, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sign" => _ObjectMethod(_F_sparse_array_sign, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "expm1" => _ObjectMethod(_F_sparse_array_expm1, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "log1p" => _ObjectMethod(_F_sparse_array_log1p, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "deg2rad" => _ObjectMethod(_F_sparse_array_deg2rad, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "rad2deg" => _ObjectMethod(_F_sparse_array_rad2deg, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "floor" => _ObjectMethod(_F_sparse_array_floor, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "ceil" => _ObjectMethod(_F_sparse_array_ceil, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "trunc" => _ObjectMethod(_F_sparse_array_trunc, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sqrt" => _ObjectMethod(_F_sparse_array_sqrt, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "max" => _ObjectMethod(_F_sparse_array_max, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "min" => _ObjectMethod(_F_sparse_array_min, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmax" => _ObjectMethod(_F_sparse_array_argmax, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmin" => _ObjectMethod(_F_sparse_array_argmin, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "indices", "indptr"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "indices", "indptr"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "eliminate_zeros" => _ObjectMethod(_F_sparse_array_eliminate_zeros, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sum_duplicates" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sort_indices" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csc_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+    ),
+    "sparse.coo_matrix" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.dok_matrix", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.lil_matrix", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "row", "col"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "row", "col"], String["to", "format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getrow" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["i" => "rows"], String["i"], String[], String["data", "shape", "rows", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getcol" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["j" => "columns"], String["j"], String[], String["data", "shape", "columns", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "row", "col"], String["k", "format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "getnnz" => _ObjectMethod(_F_sparse_array_getnnz, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["comparison", "format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "row", "col"], String["n", "format", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "sin" => _ObjectMethod(_F_sparse_array_sin, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tan" => _ObjectMethod(_F_sparse_array_tan, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "arcsin" => _ObjectMethod(_F_sparse_array_arcsin, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "arctan" => _ObjectMethod(_F_sparse_array_arctan, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "sinh" => _ObjectMethod(_F_sparse_array_sinh, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tanh" => _ObjectMethod(_F_sparse_array_tanh, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "arcsinh" => _ObjectMethod(_F_sparse_array_arcsinh, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "arctanh" => _ObjectMethod(_F_sparse_array_arctanh, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "rint" => _ObjectMethod(_F_sparse_array_rint, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "sign" => _ObjectMethod(_F_sparse_array_sign, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "expm1" => _ObjectMethod(_F_sparse_array_expm1, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "log1p" => _ObjectMethod(_F_sparse_array_log1p, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "deg2rad" => _ObjectMethod(_F_sparse_array_deg2rad, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "rad2deg" => _ObjectMethod(_F_sparse_array_rad2deg, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "floor" => _ObjectMethod(_F_sparse_array_floor, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "ceil" => _ObjectMethod(_F_sparse_array_ceil, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "trunc" => _ObjectMethod(_F_sparse_array_trunc, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "sqrt" => _ObjectMethod(_F_sparse_array_sqrt, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "max" => _ObjectMethod(_F_sparse_array_max, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "row", "col"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "min" => _ObjectMethod(_F_sparse_array_min, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "row", "col"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmax" => _ObjectMethod(_F_sparse_array_argmax, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmin" => _ObjectMethod(_F_sparse_array_argmin, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "row", "col"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "row", "col"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "eliminate_zeros" => _ObjectMethod(_F_sparse_array_eliminate_zeros, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "sum_duplicates" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "sort_indices" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.coo_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+    ),
+    "sparse.bsr_matrix" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dok_matrix", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.lil_matrix", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getrow" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["i" => "rows"], String["i"], String[], String["data", "shape", "rows", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getcol" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["j" => "columns"], String["j"], String[], String["data", "shape", "columns", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "indices", "indptr"], String["k", "format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "getnnz" => _ObjectMethod(_F_sparse_array_getnnz, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["comparison", "format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "indices", "indptr"], String["n", "format", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sin" => _ObjectMethod(_F_sparse_array_sin, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tan" => _ObjectMethod(_F_sparse_array_tan, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arcsin" => _ObjectMethod(_F_sparse_array_arcsin, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arctan" => _ObjectMethod(_F_sparse_array_arctan, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sinh" => _ObjectMethod(_F_sparse_array_sinh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tanh" => _ObjectMethod(_F_sparse_array_tanh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arcsinh" => _ObjectMethod(_F_sparse_array_arcsinh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "arctanh" => _ObjectMethod(_F_sparse_array_arctanh, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "rint" => _ObjectMethod(_F_sparse_array_rint, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sign" => _ObjectMethod(_F_sparse_array_sign, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "expm1" => _ObjectMethod(_F_sparse_array_expm1, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "log1p" => _ObjectMethod(_F_sparse_array_log1p, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "deg2rad" => _ObjectMethod(_F_sparse_array_deg2rad, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "rad2deg" => _ObjectMethod(_F_sparse_array_rad2deg, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "floor" => _ObjectMethod(_F_sparse_array_floor, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "ceil" => _ObjectMethod(_F_sparse_array_ceil, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "trunc" => _ObjectMethod(_F_sparse_array_trunc, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sqrt" => _ObjectMethod(_F_sparse_array_sqrt, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "max" => _ObjectMethod(_F_sparse_array_max, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "min" => _ObjectMethod(_F_sparse_array_min, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmax" => _ObjectMethod(_F_sparse_array_argmax, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmin" => _ObjectMethod(_F_sparse_array_argmin, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "indices", "indptr"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "indices", "indptr"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "eliminate_zeros" => _ObjectMethod(_F_sparse_array_eliminate_zeros, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sum_duplicates" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "sort_indices" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.bsr_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+    ),
+    "sparse.dia_matrix" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "fresh", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "fresh", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "fresh", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "fresh", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "fresh", "device"], "sparse.dok_matrix", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "offsets"], String["format", "fresh", "device"], "sparse.lil_matrix", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "offsets"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "offsets"], String["to", "format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "offsets"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getrow" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["i" => "rows"], String["i"], String[], String["data", "shape", "rows", "offsets"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getcol" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["j" => "columns"], String["j"], String[], String["data", "shape", "columns", "offsets"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "offsets"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "offsets"], String["k", "format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "offsets"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "getnnz" => _ObjectMethod(_F_sparse_array_getnnz, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "offsets"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "offsets"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "offsets"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "offsets"], String["comparison", "format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "offsets"], String["n", "format", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "sin" => _ObjectMethod(_F_sparse_array_sin, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "tan" => _ObjectMethod(_F_sparse_array_tan, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "arcsin" => _ObjectMethod(_F_sparse_array_arcsin, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "arctan" => _ObjectMethod(_F_sparse_array_arctan, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "sinh" => _ObjectMethod(_F_sparse_array_sinh, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "tanh" => _ObjectMethod(_F_sparse_array_tanh, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "arcsinh" => _ObjectMethod(_F_sparse_array_arcsinh, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "arctanh" => _ObjectMethod(_F_sparse_array_arctanh, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "rint" => _ObjectMethod(_F_sparse_array_rint, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "sign" => _ObjectMethod(_F_sparse_array_sign, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "expm1" => _ObjectMethod(_F_sparse_array_expm1, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "log1p" => _ObjectMethod(_F_sparse_array_log1p, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "deg2rad" => _ObjectMethod(_F_sparse_array_deg2rad, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "rad2deg" => _ObjectMethod(_F_sparse_array_rad2deg, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "floor" => _ObjectMethod(_F_sparse_array_floor, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "ceil" => _ObjectMethod(_F_sparse_array_ceil, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "trunc" => _ObjectMethod(_F_sparse_array_trunc, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "sqrt" => _ObjectMethod(_F_sparse_array_sqrt, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "offsets"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "offsets"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "max" => _ObjectMethod(_F_sparse_array_max, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "offsets"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "min" => _ObjectMethod(_F_sparse_array_min, Pair{String,String}["axis" => "axis", "explicit" => "explicit"], String[], String[], String["data", "shape", "offsets"], String["axis", "explicit", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmax" => _ObjectMethod(_F_sparse_array_argmax, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "offsets"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "argmin" => _ObjectMethod(_F_sparse_array_argmin, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "offsets"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "offsets"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "offsets"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "eliminate_zeros" => _ObjectMethod(_F_sparse_array_eliminate_zeros, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "sum_duplicates" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "sort_indices" => _ObjectMethod(_F_sparse_array_sum_duplicates, Pair{String,String}[], String[], String[], String["data", "shape", "offsets"], String["format", "device"], "sparse.dia_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+    ),
+    "sparse.dok_matrix" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.dok_matrix", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "row", "col"], String["format", "fresh", "device"], "sparse.lil_matrix", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "row", "col"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.dok_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "row", "col"], String["to", "format", "device"], "sparse.dok_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.dok_matrix", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.dok_matrix", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getrow" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["i" => "rows"], String["i"], String[], String["data", "shape", "rows", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getcol" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["j" => "columns"], String["j"], String[], String["data", "shape", "columns", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "row", "col"], String["format", "device"], "sparse.dok_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "row", "col"], String["k", "format", "device"], "sparse.dok_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "row", "col"], String["format", "device"], "sparse.dok_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "row", "col"], String["format", "device"], "sparse.dok_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "getnnz" => _ObjectMethod(_F_sparse_array_getnnz, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "row", "col"], String["comparison", "format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "row", "col"], String["n", "format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "row", "col"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "row", "col"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "row", "col"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "row", "col"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+    ),
+    "sparse.lil_matrix" => Dict{String,_ObjectMethod}(
+        "toarray" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "todense" => _ObjectMethod(_F_sparse_array_toarray, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "tocsr" => _ObjectMethod(_F_sparse_array_tocsr, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocsc" => _ObjectMethod(_F_sparse_array_tocsc, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.csc_matrix", _ObjectRule[_ObjectRule("format", "csc", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "tocoo" => _ObjectMethod(_F_sparse_array_tocoo, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.coo_matrix", _ObjectRule[_ObjectRule("format", "coo", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tobsr" => _ObjectMethod(_F_sparse_array_tobsr, Pair{String,String}["blocksize" => "block_shape", "copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "block_shape", "fresh", "device"], "sparse.bsr_matrix", _ObjectRule[_ObjectRule("format", "bsr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "todia" => _ObjectMethod(_F_sparse_array_todia, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dia_matrix", _ObjectRule[_ObjectRule("format", "dia", "", "")], false, String["shape", "nnz", "data", "offsets"], String[], String[], String[]),
+        "todok" => _ObjectMethod(_F_sparse_array_todok, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.dok_matrix", _ObjectRule[_ObjectRule("format", "dok", "", "")], false, String["shape", "nnz", "data", "row", "col"], String[], String[], String[]),
+        "tolil" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}["copy" => "fresh"], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "fresh", "device"], "sparse.lil_matrix", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "asformat" => _ObjectMethod(_F_sparse_array_asformat, Pair{String,String}["format" => "to", "copy" => "fresh"], String["format"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "fresh", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "copy" => _ObjectMethod(_F_sparse_array_tolil, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.lil_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "astype" => _ObjectMethod(_F_sparse_array_astype, Pair{String,String}["dtype" => "to"], String["dtype"], String[], String["data", "shape", "indices", "indptr"], String["to", "format", "device"], "sparse.lil_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "transpose" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.lil_matrix", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "T" => _ObjectMethod(_F_sparse_array_transpose, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.lil_matrix", _ObjectRule[_ObjectRule("format", "lil", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "select" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["rows" => "rows", "columns" => "columns"], String[], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getrow" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["i" => "rows"], String["i"], String[], String["data", "shape", "rows", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "getcol" => _ObjectMethod(_F_sparse_array_select, Pair{String,String}["j" => "columns"], String["j"], String[], String["data", "shape", "columns", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "values_at" => _ObjectMethod(_F_sparse_array_values_at, Pair{String,String}["rows" => "rows", "columns" => "columns"], String["rows", "columns"], String[], String["data", "shape", "rows", "columns", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set" => _ObjectMethod(_F_sparse_array_set, Pair{String,String}["rows" => "rows", "columns" => "columns", "values" => "x"], String["rows", "columns", "values"], String[], String["data", "shape", "rows", "columns", "x", "indices", "indptr"], String["format", "device"], "sparse.lil_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "setdiag" => _ObjectMethod(_F_sparse_array_setdiag, Pair{String,String}["values" => "x", "k" => "k"], String["values"], String[], String["data", "shape", "x", "indices", "indptr"], String["k", "format", "device"], "sparse.lil_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "reshape" => _ObjectMethod(_F_sparse_array_reshape, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.lil_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "resize" => _ObjectMethod(_F_sparse_array_resize, Pair{String,String}["shape" => "new_shape"], String["shape"], String[], String["data", "shape", "new_shape", "indices", "indptr"], String["format", "device"], "sparse.lil_matrix", _ObjectRule[], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "count_nonzero" => _ObjectMethod(_F_sparse_array_count_nonzero, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "getnnz" => _ObjectMethod(_F_sparse_array_getnnz, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dot" => _ObjectMethod(_F_sparse_array_dot, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdot" => _ObjectMethod(_F_sparse_array_dot_adjoint, Pair{String,String}["x" => "x"], String["x"], String[], String["data", "shape", "x", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "matmul" => _ObjectMethod(_F_sparse_array_matmul, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "add" => _ObjectMethod(_F_sparse_array_add, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "subtract" => _ObjectMethod(_F_sparse_array_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "multiply" => _ObjectMethod(_F_sparse_array_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "maximum" => _ObjectMethod(_F_sparse_array_maximum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "minimum" => _ObjectMethod(_F_sparse_array_minimum, Pair{String,String}["other" => "other"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "compare" => _ObjectMethod(_F_sparse_array_compare, Pair{String,String}["other" => "other", "comparison" => "comparison"], String["other"], String[], String["data", "shape", "other", "indices", "indptr"], String["comparison", "format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "scale" => _ObjectMethod(_F_sparse_array_scale, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "divide" => _ObjectMethod(_F_sparse_array_divide, Pair{String,String}["x" => "other"], String["x"], String[], String["data", "shape", "other", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "abs" => _ObjectMethod(_F_sparse_array_abs, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "negative" => _ObjectMethod(_F_sparse_array_negative, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "power" => _ObjectMethod(_F_sparse_array_power, Pair{String,String}["n" => "n"], String["n"], String[], String["data", "shape", "indices", "indptr"], String["n", "format", "device"], "sparse.csr_matrix", _ObjectRule[_ObjectRule("format", "csr", "", "")], false, String["shape", "nnz", "data", "indices", "indptr"], String[], String[], String[]),
+        "nonzero" => _ObjectMethod(_F_sparse_array_nonzero, Pair{String,String}[], String[], String[], String["data", "shape", "indices", "indptr"], String["format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "sum" => _ObjectMethod(_F_sparse_array_sum, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "mean" => _ObjectMethod(_F_sparse_array_mean, Pair{String,String}["axis" => "axis"], String[], String[], String["data", "shape", "indices", "indptr"], String["axis", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "diagonal" => _ObjectMethod(_F_sparse_array_diagonal, Pair{String,String}["k" => "k"], String[], String[], String["data", "shape", "indices", "indptr"], String["k", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "trace" => _ObjectMethod(_F_sparse_array_trace, Pair{String,String}["offset" => "offset"], String[], String[], String["data", "shape", "indices", "indptr"], String["offset", "format", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "sparse.linalg.LaplacianNd" => Dict{String,_ObjectMethod}(
         "__call__" => _ObjectMethod(_F_sparse_linalg_laplacian_nd_apply, Pair{String,String}["x" => "x"], String["x"], String[], String["x"], String["grid_shape", "boundary_conditions", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
@@ -6802,6 +7989,26 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "inv" => _ObjectMethod(_F_spatial_transform_rigid_transform_inv, Pair{String,String}[], String[], String[], String["matrix"], String["device"], "spatial.transform.RigidTransform", _ObjectRule[], false, String["matrix"], String[], String[], String[]),
         "apply" => _ObjectMethod(_F_spatial_transform_rigid_transform_apply, Pair{String,String}["vector" => "vector", "inverse" => "inverse"], String["vector"], String[], String["matrix", "vector"], String["inverse", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "mean" => _ObjectMethod(_F_spatial_transform_rigid_transform_mean, Pair{String,String}["weights" => "weights", "axis" => "axis"], String[], String[], String["matrix", "weights", "axis"], String["device"], "spatial.transform.RigidTransform", _ObjectRule[], false, String["matrix"], String[], String[], String[]),
+    ),
+    "special.poly1d" => Dict{String,_ObjectMethod}(
+        "__call__" => _ObjectMethod(_F_special_poly1d_value, Pair{String,String}["val" => "x"], String["val"], String[], String["coef", "x", "evaluation"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "order" => _ObjectMethod(_F_special_poly1d_order, Pair{String,String}[], String[], String[], String["coef"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "r" => _ObjectMethod(_F_special_poly1d_roots, Pair{String,String}[], String[], String[], String["coef", "nodes"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "roots" => _ObjectMethod(_F_special_poly1d_roots, Pair{String,String}[], String[], String[], String["coef", "nodes"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "deriv" => _ObjectMethod(_F_special_poly1d_deriv, Pair{String,String}["m" => "m"], String[], String[], String["coef"], String["m", "device"], "special.poly1d", _ObjectRule[], false, String["coef"], String[], String[], String["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]),
+        "integ" => _ObjectMethod(_F_special_poly1d_integ, Pair{String,String}["m" => "m", "k" => "k"], String[], String[], String["coef", "k"], String["m", "device"], "special.poly1d", _ObjectRule[], false, String["coef"], String[], String[], String["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]),
+        "add" => _ObjectMethod(_F_special_poly1d_add, Pair{String,String}["other" => "other"], String["other"], String[], String["coef", "other"], String["device"], "special.poly1d", _ObjectRule[], false, String["coef"], String[], String[], String["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]),
+        "subtract" => _ObjectMethod(_F_special_poly1d_subtract, Pair{String,String}["other" => "other"], String["other"], String[], String["coef", "other"], String["device"], "special.poly1d", _ObjectRule[], false, String["coef"], String[], String[], String["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]),
+        "subtract_from" => _ObjectMethod(_F_special_poly1d_subtract_from, Pair{String,String}["other" => "other"], String["other"], String[], String["coef", "other"], String["device"], "special.poly1d", _ObjectRule[], false, String["coef"], String[], String[], String["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]),
+        "multiply" => _ObjectMethod(_F_special_poly1d_multiply, Pair{String,String}["other" => "other"], String["other"], String[], String["coef", "other"], String["device"], "special.poly1d", _ObjectRule[], false, String["coef"], String[], String[], String["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]),
+        "divide" => _ObjectMethod(_F_special_poly1d_divide, Pair{String,String}["other" => "other"], String["other"], String[], String["coef", "other"], String["device"], "special.poly1d", _ObjectRule[], false, String["coef"], String[], String[], String["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]),
+        "negative" => _ObjectMethod(_F_special_poly1d_negative, Pair{String,String}[], String[], String[], String["coef"], String["device"], "special.poly1d", _ObjectRule[], false, String["coef"], String[], String[], String["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]),
+        "power" => _ObjectMethod(_F_special_poly1d_power, Pair{String,String}["k" => "k"], String["k"], String[], String["coef"], String["k", "device"], "special.poly1d", _ObjectRule[], false, String["coef"], String[], String[], String["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]),
+        "polydiv" => _ObjectMethod(_F_special_poly1d_polydiv, Pair{String,String}["other" => "other"], String["other"], String[], String["coef", "other"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "compose" => _ObjectMethod(_F_special_poly1d_compose, Pair{String,String}["other" => "other"], String["other"], String[], String["coef", "other"], String["device"], "special.poly1d", _ObjectRule[], false, String["coef"], String[], String[], String["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]),
+        "coefficient" => _ObjectMethod(_F_special_poly1d_coefficient, Pair{String,String}["k" => "k"], String["k"], String[], String["coef"], String["k", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "equal" => _ObjectMethod(_F_special_poly1d_equal, Pair{String,String}["other" => "other"], String["other"], String[], String["coef", "other"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "weight_func" => _ObjectMethod(_F_special_poly1d_weight_func, Pair{String,String}["x" => "x"], String["x"], String[], String["x", "evaluation"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "stats.Covariance" => Dict{String,_ObjectMethod}(
         "whiten" => _ObjectMethod(_F_stats_covariance_whiten, Pair{String,String}["x" => "x"], String["x"], String[], String["parts", "x"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
@@ -6936,6 +8143,56 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
     "stats.CensoredData" => Dict{String,_ObjectMethod}(
         "num_censored" => _ObjectMethod(_F_stats_num_censored, Pair{String,String}[], String[], String[], String["interval"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
+    "stats.sampling.NumericalInversePolynomial" => Dict{String,_ObjectMethod}(
+        "ppf" => _ObjectMethod(_F_stats_sampling_inverse_ppf, Pair{String,String}["u" => "u"], String["u"], String[], String["table", "u"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "cdf" => _ObjectMethod(_F_stats_sampling_inverse_cdf, Pair{String,String}["x" => "x"], String["x"], String[], String["table", "x"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rvs" => _ObjectMethod(_F_stats_sampling_sampler_rvs, Pair{String,String}["size" => "size", "random_state" => "random_state"], String[], String["random_state"], String["table", "dist", "args"], String["size", "random_state", "pdf", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "qrvs" => _ObjectMethod(_F_stats_sampling_inverse_qrvs, Pair{String,String}["size" => "size", "d" => "d", "qmc_engine" => "qmc_engine"], String[], String[], String["table"], String["size", "d", "qmc_engine", "random_state", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "u_error" => _ObjectMethod(_F_stats_sampling_inverse_u_error, Pair{String,String}["sample_size" => "sample_size"], String[], String[], String["table", "dist", "args"], String["sample_size", "cdf", "random_state", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "intervals" => _ObjectMethod(_F_stats_sampling_sampler_intervals, Pair{String,String}[], String[], String[], String["table"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set_random_state" => _ObjectMethod(_F_stats_sampling_sampler_random_state, Pair{String,String}["random_state" => "seed"], String[], String[], String[], String["seed", "device"], "stats.sampling.NumericalInversePolynomial", _ObjectRule[], false, String["random_state"], String["random_state"], String[], String[]),
+    ),
+    "stats.sampling.NumericalInverseHermite" => Dict{String,_ObjectMethod}(
+        "ppf" => _ObjectMethod(_F_stats_sampling_inverse_ppf, Pair{String,String}["u" => "u"], String["u"], String[], String["table", "u"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rvs" => _ObjectMethod(_F_stats_sampling_sampler_rvs, Pair{String,String}["size" => "size", "random_state" => "random_state"], String[], String["random_state"], String["table", "dist", "args"], String["size", "random_state", "pdf", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "qrvs" => _ObjectMethod(_F_stats_sampling_inverse_qrvs, Pair{String,String}["size" => "size", "d" => "d", "qmc_engine" => "qmc_engine"], String[], String[], String["table"], String["size", "d", "qmc_engine", "random_state", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "u_error" => _ObjectMethod(_F_stats_sampling_inverse_u_error, Pair{String,String}["sample_size" => "sample_size"], String[], String[], String["table", "dist", "args"], String["sample_size", "cdf", "random_state", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "midpoint_error" => _ObjectMethod(_F_stats_sampling_inverse_midpoint_error, Pair{String,String}[], String[], String[], String["table"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "intervals" => _ObjectMethod(_F_stats_sampling_sampler_intervals, Pair{String,String}[], String[], String[], String["table"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set_random_state" => _ObjectMethod(_F_stats_sampling_sampler_random_state, Pair{String,String}["random_state" => "seed"], String[], String[], String[], String["seed", "device"], "stats.sampling.NumericalInverseHermite", _ObjectRule[], false, String["random_state"], String["random_state"], String[], String[]),
+    ),
+    "stats.sampling.FastGeneratorInversion" => Dict{String,_ObjectMethod}(
+        "ppf" => _ObjectMethod(_F_stats_sampling_inverse_ppf, Pair{String,String}["q" => "u"], String["q"], String[], String["table", "u", "loc", "scale"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "cdf" => _ObjectMethod(_F_stats_sampling_inverse_cdf, Pair{String,String}["x" => "x"], String["x"], String[], String["table", "x", "loc", "scale"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rvs" => _ObjectMethod(_F_stats_sampling_sampler_rvs, Pair{String,String}["size" => "size"], String[], String[], String["table", "dist", "loc", "scale"], String["size", "random_state", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "qrvs" => _ObjectMethod(_F_stats_sampling_inverse_qrvs, Pair{String,String}["size" => "size", "d" => "d", "qmc_engine" => "qmc_engine"], String[], String[], String["table", "loc", "scale"], String["size", "d", "qmc_engine", "random_state", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "evaluate_error" => _ObjectMethod(_F_stats_sampling_fast_inversion_evaluate_error, Pair{String,String}["size" => "size", "random_state" => "random_state", "x_error" => "x_error"], String[], String["random_state"], String["table", "dist", "loc", "scale"], String["size", "random_state", "x_error", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "support" => _ObjectMethod(_F_stats_sampling_inverse_support, Pair{String,String}[], String[], String[], String["table", "loc", "scale"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+    ),
+    "stats.sampling.TransformedDensityRejection" => Dict{String,_ObjectMethod}(
+        "rvs" => _ObjectMethod(_F_stats_sampling_sampler_rvs, Pair{String,String}["size" => "size", "random_state" => "random_state"], String[], String["random_state"], String["table", "dist", "args"], String["size", "random_state", "pdf", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "ppf_hat" => _ObjectMethod(_F_stats_sampling_hat_ppf, Pair{String,String}["u" => "u"], String["u"], String[], String["table", "u"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "hat_area" => _ObjectMethod(_F_stats_sampling_hat_area, Pair{String,String}[], String[], String[], String["table"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "squeeze_area" => _ObjectMethod(_F_stats_sampling_squeeze_area, Pair{String,String}[], String[], String[], String["table"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "squeeze_hat_ratio" => _ObjectMethod(_F_stats_sampling_squeeze_hat_ratio, Pair{String,String}[], String[], String[], String["table"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set_random_state" => _ObjectMethod(_F_stats_sampling_sampler_random_state, Pair{String,String}["random_state" => "seed"], String[], String[], String[], String["seed", "device"], "stats.sampling.TransformedDensityRejection", _ObjectRule[], false, String["random_state"], String["random_state"], String[], String[]),
+    ),
+    "stats.sampling.SimpleRatioUniforms" => Dict{String,_ObjectMethod}(
+        "rvs" => _ObjectMethod(_F_stats_sampling_sampler_rvs, Pair{String,String}["size" => "size", "random_state" => "random_state"], String[], String["random_state"], String["table", "dist", "args"], String["size", "random_state", "pdf", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set_random_state" => _ObjectMethod(_F_stats_sampling_sampler_random_state, Pair{String,String}["random_state" => "seed"], String[], String[], String[], String["seed", "device"], "stats.sampling.SimpleRatioUniforms", _ObjectRule[], false, String["random_state"], String["random_state"], String[], String[]),
+    ),
+    "stats.sampling.RatioUniforms" => Dict{String,_ObjectMethod}(
+        "rvs" => _ObjectMethod(_F_stats_sampling_sampler_rvs, Pair{String,String}["size" => "size"], String[], String[], String["table", "dist", "args"], String["size", "random_state", "pdf", "device"], "", _ObjectRule[_ObjectRule("size", 1, "", "")], false, String[], String[], String[], String[]),
+    ),
+    "stats.sampling.DiscreteAliasUrn" => Dict{String,_ObjectMethod}(
+        "rvs" => _ObjectMethod(_F_stats_sampling_discrete_rvs, Pair{String,String}["size" => "size", "random_state" => "random_state"], String[], String["random_state"], String["table"], String["size", "random_state", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set_random_state" => _ObjectMethod(_F_stats_sampling_sampler_random_state, Pair{String,String}["random_state" => "seed"], String[], String[], String[], String["seed", "device"], "stats.sampling.DiscreteAliasUrn", _ObjectRule[], false, String["random_state"], String["random_state"], String[], String[]),
+    ),
+    "stats.sampling.DiscreteGuideTable" => Dict{String,_ObjectMethod}(
+        "rvs" => _ObjectMethod(_F_stats_sampling_discrete_rvs, Pair{String,String}["size" => "size", "random_state" => "random_state"], String[], String["random_state"], String["table"], String["size", "random_state", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "ppf" => _ObjectMethod(_F_stats_sampling_guide_ppf, Pair{String,String}["u" => "u"], String["u"], String[], String["table", "u"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "set_random_state" => _ObjectMethod(_F_stats_sampling_sampler_random_state, Pair{String,String}["random_state" => "seed"], String[], String[], String[], String["seed", "device"], "stats.sampling.DiscreteGuideTable", _ObjectRule[], false, String["random_state"], String["random_state"], String[], String[]),
+    ),
 )
 const _OBJECT_OPERATORS = Dict{Tuple{String,Symbol,Symbol},String}(
     ("signal.StateSpace", Symbol("*"), :object) => "series",
@@ -6955,13 +8212,31 @@ const _OBJECT_OPERATORS = Dict{Tuple{String,Symbol,Symbol},String}(
     ("sparse.linalg.LinearOperator", Symbol("+"), :object) => "add",
     ("sparse.linalg.LinearOperator", Symbol("-"), :alone) => "negated",
     ("sparse.linalg.LinearOperator", Symbol("-"), :object) => "subtract",
+    ("special.poly1d", Symbol("()"), :object) => "compose",
+    ("special.poly1d", Symbol("*"), :object) => "multiply",
+    ("special.poly1d", Symbol("*"), :reflected) => "multiply",
+    ("special.poly1d", Symbol("*"), :value) => "multiply",
+    ("special.poly1d", Symbol("+"), :object) => "add",
+    ("special.poly1d", Symbol("+"), :reflected) => "add",
+    ("special.poly1d", Symbol("+"), :value) => "add",
+    ("special.poly1d", Symbol("-"), :alone) => "negative",
+    ("special.poly1d", Symbol("-"), :object) => "subtract",
+    ("special.poly1d", Symbol("-"), :reflected) => "subtract_from",
+    ("special.poly1d", Symbol("-"), :value) => "subtract",
+    ("special.poly1d", Symbol("/"), :object) => "polydiv",
+    ("special.poly1d", Symbol("/"), :value) => "divide",
+    ("special.poly1d", Symbol("=="), :object) => "equal",
+    ("special.poly1d", Symbol("[]"), :value) => "coefficient",
 )
 const _OBJECT_OPERANDS = Dict{String,Vector{Pair{String,Symbol}}}(
     "signal.StateSpace" => ["A" => Symbol("other_A"), "B" => Symbol("other_B"), "C" => Symbol("other_C"), "D" => Symbol("other_D"), "dt" => Symbol("other_dt")],
     "sparse.linalg.LinearOperator" => ["operator" => Symbol("other")],
+    "special.poly1d" => ["coef" => Symbol("other")],
 )
 # the held array that is the object where a function takes one
 const _OBJECT_GIVEN = Dict{String,String}(
+    "odr.Data" => "data",
+    "odr.Model" => "model",
     "optimize.BFGS" => "strategy",
     "optimize.SR1" => "strategy",
     "sparse.linalg.LinearOperator" => "operator",
@@ -10769,6 +12044,155 @@ mode_policy_mask(; kwargs...) = Mojolearn._function_call(Mojolearn._F_diagnostic
 
 end # @eval Diagnostics
 
+@eval Differentiate begin
+
+"""
+    derivative(x; f, args, kwargs, tolerances, maxiter, order, initial_step, step_factor, step_direction, preserve_shape, callback, numeric_mode, device, rest_...)
+
+The derivative of a function of one variable by finite differences, for many points at once (SciPy's derivative). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. x, the arrays of args, initial_step and step_direction broadcast together: each element is a derivative of its own. args is one array whose first axis is the program's inputs after x: a tuple of numbers, or a tuple of arrays of one shape. The first iteration fits a polynomial to f at `order` points around x; each later one divides the step by step_factor, evaluates f at two new points and takes the difference of its estimate from the last as the error. An element stops when its error meets the tolerance, when the error grows more than ten times (rounding has overtaken the formula), or after maxiter iterations. Returns SciPy's result: success, status, df, error, nit, nfev and x, each in the broadcast shape. Its uses beside automatic differentiation: checking a gradient (check_gradient does it for a program), and a function whose program gives no gradient, such as one with detach. The derivatives are computed in 64-bit arithmetic on every device. Example: the program exp(x) at x = 1 gives df = 2.718281828 with an error of about 1e-9. Inside a recording session df has its gradient in x and args, by the program's exact second derivatives. nfev counts as SciPy's does: x itself, `order` points in the first iteration and two in each later one. Differences from SciPy: preserve_shape, below; kwargs and callback take only None.
+
+- `x`: an array (F64). The points to differentiate at.
+- `args`: an array (F64), optional. Numbers for the inputs of the program after x, in their order.
+- `initial_step`: an array (F64), or one number; default 0.5. The largest step of the first iteration, a number or an array that broadcasts with x; 0.5 when not given. It should be about the length over which the function changes.
+- `step_direction`: an array (F64), or one number; default 0.0. Where the points of the stencil lie, a number or an array that broadcasts with x: 0 on both sides of x (central differences), above 0 at x and above it, below 0 at x and below it. For a function that ends at x.
+- `f` (default `nothing`): The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers.
+- `kwargs` (default `nothing`): SciPy's keyword arguments of f. Must be None: a program's inputs have no names, and args gives them in their order.
+- `tolerances` (default `nothing`): atol (2.2e-308) and rtol (1.49e-8), non-negative numbers: a value has converged when its error is under atol + rtol |df|.
+- `maxiter` (default `10`): The most iterations; each divides the step by step_factor.
+- `order` (default `8`): The order of the finite difference formula, at most 512; an odd one is raised to the next even one. The first iteration evaluates f at x and at as many points around it.
+- `step_factor` (default `2.0`): What each iteration divides the step by. Under 1 the steps grow.
+- `preserve_shape` (default `false`): The program answers several values. Either it takes one x and answers a vector or a matrix: each value is differentiated by itself, and the answers have the values' shape, broadcast with x and args. Or its first input holds all of x and it answers as many values, element k of which depends on x[k] alone; args is then the flat list of its other inputs. The first form is the faster one for many x: its elements run in parallel, where a program of all of x is evaluated whole at every step.
+- `callback` (default `nothing`): Must be None.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (success, status, df, error, nit, nfev, x).
+
+- returns `success`: Whether status is 0.
+- returns `status`: 0 the tolerance was met, -1 the error grew and the iteration stopped, -2 maxiter was reached, -3 a value was not finite.
+- returns `df`: The derivatives, float64; NaN where status is -3.
+- returns `error`: The estimated errors: the distance between the last two estimates.
+- returns `nit`: The iterations.
+- returns `nfev`: The points at which f was evaluated.
+- returns `x`: The points, broadcast with the other arrays.
+"""
+derivative(x; f, args = nothing, kwargs = Mojolearn._UNSET, tolerances = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, order = Mojolearn._UNSET, initial_step = nothing, step_factor = Mojolearn._UNSET, step_direction = nothing, preserve_shape = Mojolearn._UNSET, callback = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, rest_...) = Mojolearn._function_call(Mojolearn._F_differentiate_derivative, (x = x, args = args, initial_step = initial_step, step_direction = step_direction), (f = f, kwargs = kwargs, tolerances = tolerances, maxiter = maxiter, order = order, step_factor = step_factor, preserve_shape = preserve_shape, callback = callback, numeric_mode = numeric_mode, device = device), rest_)
+
+"""
+    jacobian(x; f, tolerances, maxiter, order, initial_step, step_factor, step_direction, args, numeric_mode, device, kwargs...)
+
+The Jacobian of a function of several variables by finite differences, at many points at once (SciPy's jacobian). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the m variables, then args' numbers, and which answers n values. x has shape (m, ...): its first axis is the variables, the others the points. Every partial derivative is found as derivative finds one, with a step, an error and an end of its own. Returns SciPy's result: success, status, df, error, nit and nfev; df[i, j] is the derivative of value i in variable j, of shape (n, m, ...), or (m, ...), the gradient, for a program of one value. args, this library's own argument, holds numbers that every point shares. Computed in 64-bit arithmetic on every device. Example: the program x0 x1 at x = (2, 3) gives df = (3, 2). Inside a recording session df has its gradient in x and args, by the program's exact second derivatives.
+
+- `x`: an array (F64). The points to differentiate at.
+- `args`: an array (F64), optional. Numbers for the inputs of the program after x, in their order.
+- `initial_step`: an array (F64), or one number; default 0.5. The largest step of the first iteration, a number or an array that broadcasts with x; 0.5 when not given. It should be about the length over which the function changes.
+- `step_direction`: an array (F64), or one number; default 0.0. Where the points of the stencil lie, a number or an array that broadcasts with x: 0 on both sides of x (central differences), above 0 at x and above it, below 0 at x and below it. For a function that ends at x.
+- `f` (default `nothing`): The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers.
+- `tolerances` (default `nothing`): atol (2.2e-308) and rtol (1.49e-8), non-negative numbers: a value has converged when its error is under atol + rtol |df|.
+- `maxiter` (default `10`): The most iterations; each divides the step by step_factor.
+- `order` (default `8`): The order of the finite difference formula, at most 512; an odd one is raised to the next even one. The first iteration evaluates f at x and at as many points around it.
+- `step_factor` (default `2.0`): What each iteration divides the step by. Under 1 the steps grow.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (success, status, df, error, nit, nfev).
+
+- returns `success`: Whether status is 0.
+- returns `status`: 0 the tolerance was met, -1 the error grew and the iteration stopped, -2 maxiter was reached, -3 a value was not finite.
+- returns `df`: The Jacobians, (n, m, ...), or the gradients, (m, ...); float64.
+- returns `error`: The estimated errors, of df's shape.
+- returns `nit`: The iterations of each partial derivative.
+- returns `nfev`: The points evaluated for each.
+"""
+jacobian(x; f, tolerances = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, order = Mojolearn._UNSET, initial_step = nothing, step_factor = Mojolearn._UNSET, step_direction = nothing, args = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_differentiate_jacobian, (x = x, args = args, initial_step = initial_step, step_direction = step_direction), (f = f, tolerances = tolerances, maxiter = maxiter, order = order, step_factor = step_factor, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    hessian(x; f, tolerances, maxiter, order, initial_step, step_factor, args, numeric_mode, device, kwargs...)
+
+The Hessian of a function of several variables by finite differences, at many points at once (SciPy's hessian). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the m variables, then args' numbers, and which answers one value. x has shape (m, ...): its first axis is the variables, the others the points. Each second derivative is the derivative in one variable of the derivative in the other, the inner one to a hundredth of the tolerance. Returns SciPy's result: success, status, ddf, error and nfev; ddf has shape (m, m, ...) and is symmetric: each pair of variables is computed once. args, this library's own argument, holds numbers that every point shares. Computed in 64-bit arithmetic on every device. Example: the program x0^2 x1 at x = (2, 3) gives ddf = [[6, 4], [4, 0]]. The program's exact Hessian is what optimize.minimize uses; this one is for checking it. Inside a recording session ddf has its gradient in x and args, by the same formula over the program's exact first derivatives. A second difference divides by a step twice, so few digits are left of a small one: an error above the tolerance with status -1 is common.
+
+- `x`: an array (F64). The points to differentiate at.
+- `args`: an array (F64), optional. Numbers for the inputs of the program after x, in their order.
+- `initial_step`: an array (F64), or one number; default 0.5. The largest step of the first iteration, a number or an array that broadcasts with x; 0.5 when not given. It should be about the length over which the function changes.
+- `f` (default `nothing`): The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers.
+- `tolerances` (default `nothing`): atol (2.2e-308) and rtol (1.49e-8), non-negative numbers: a value has converged when its error is under atol + rtol |df|.
+- `maxiter` (default `10`): The most iterations; each divides the step by step_factor.
+- `order` (default `8`): The order of the finite difference formula, at most 512; an odd one is raised to the next even one. The first iteration evaluates f at x and at as many points around it.
+- `step_factor` (default `2.0`): What each iteration divides the step by. Under 1 the steps grow.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (success, status, ddf, error, nfev).
+
+- returns `success`: Whether status is 0.
+- returns `status`: 0 the tolerance was met, -1 the error grew and the iteration stopped, -2 maxiter was reached, -3 a value was not finite.
+- returns `ddf`: The Hessians, (m, m, ...), float64.
+- returns `error`: The estimated errors, of ddf's shape.
+- returns `nfev`: The points evaluated for each second derivative: those of every inner derivative, summed. The two places of a pair of variables hold one count.
+"""
+hessian(x; f, tolerances = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, order = Mojolearn._UNSET, initial_step = nothing, step_factor = Mojolearn._UNSET, args = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_differentiate_hessian, (x = x, args = args, initial_step = initial_step), (f = f, tolerances = tolerances, maxiter = maxiter, order = order, step_factor = step_factor, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    check_gradient(x; f, args, atol, rtol, tolerances, maxiter, order, initial_step, step_factor, step_direction, numeric_mode, device, kwargs...)
+
+The gradient that automatic differentiation gives for a program beside the numerical one, and their difference, number by number: a check of the derivative rules a program is made of. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the m variables, then args' numbers, and which answers n values; x has shape (m, ...), as in jacobian. What is compared is the derivative of every value in every variable of x, at every point; derivatives in args are not checked (put a number into x to check its own). autodiff is the Jacobian by the reverse sweeps that every optimizer of this library runs, in float32 arithmetic at x rounded to float32; df is jacobian's, in 64-bit arithmetic at x as given, with its error. Returns agrees, difference (autodiff - df), autodiff, df, error, status, success, nit and nfev, each of the Jacobian's shape. agrees says |difference| <= atol + rtol |df|, number by number, as torch.autograd.gradcheck decides it, with its defaults: atol is the distance allowed beside a derivative near 0, rtol the share of a larger one. They leave room for float32's rounding and say nothing of how far df itself was carried, which tolerances does. agrees does not read error or status: where error is not small beside atol + rtol |df| the check decides nothing, so give another initial_step; where df is not a number agrees is false. A program with detach, or at a kink of abs, relu, minimum or maximum, disagrees by its nature. Example: the program x0 x1 at (2, 3) gives autodiff (3, 2), df (3, 2) and difference about 0. optimize.check_grad answers one distance of a gradient program from a forward difference, and ops.gradcheck checks a backward program of your own.
+
+- `x`: an array (F64). The points to differentiate at.
+- `args`: an array (F64), optional. Numbers for the inputs of the program after x, in their order.
+- `initial_step`: an array (F64), or one number; default 0.5. The largest step of the first iteration, a number or an array that broadcasts with x; 0.5 when not given. It should be about the length over which the function changes.
+- `step_direction`: an array (F64), or one number; default 0.0. Where the points of the stencil lie, a number or an array that broadcasts with x: 0 on both sides of x (central differences), above 0 at x and above it, below 0 at x and below it. For a function that ends at x.
+- `f` (default `nothing`): The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers.
+- `atol` (default `1e-05`): The absolute tolerance of agrees: the distance between autodiff and df that is allowed whatever df is.
+- `rtol` (default `0.001`): The relative tolerance of agrees: what is allowed besides, as a share of |df|.
+- `tolerances` (default `nothing`): atol (2.2e-308) and rtol (1.49e-8), non-negative numbers: a value has converged when its error is under atol + rtol |df|.
+- `maxiter` (default `10`): The most iterations; each divides the step by step_factor.
+- `order` (default `8`): The order of the finite difference formula, at most 512; an odd one is raised to the next even one. The first iteration evaluates f at x and at as many points around it.
+- `step_factor` (default `2.0`): What each iteration divides the step by. Under 1 the steps grow.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (agrees, difference, autodiff, df, error, status, success, nit, nfev).
+
+- returns `agrees`: Whether |difference| <= atol + rtol |df|.
+- returns `difference`: autodiff - df.
+- returns `autodiff`: The program's own Jacobian, float32 numbers held as float64.
+- returns `df`: The numerical one.
+- returns `error`: The estimated error of df.
+- returns `status`: How df ended, as jacobian's.
+- returns `success`: Whether status is 0: df met tolerances. It says nothing of autodiff.
+- returns `nit`: The iterations of df.
+- returns `nfev`: The points evaluated for df.
+"""
+check_gradient(x; f, args = nothing, atol = Mojolearn._UNSET, rtol = Mojolearn._UNSET, tolerances = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, order = Mojolearn._UNSET, initial_step = nothing, step_factor = Mojolearn._UNSET, step_direction = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_differentiate_check_gradient, (x = x, args = args, initial_step = initial_step, step_direction = step_direction), (f = f, atol = atol, rtol = rtol, tolerances = tolerances, maxiter = maxiter, order = order, step_factor = step_factor, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    difference_vjp(x, grad; f, args, of, preserve_shape, tolerances, maxiter, order, initial_step, step_factor, numeric_mode, device, kwargs...)
+
+The gradient of a number in x and args, given its gradient in the answer of derivative, jacobian or hessian (of): the vector-Jacobian product a recording session runs backward, float32. grad has the shape of df, or of ddf. For of='derivative' and of='jacobian' the derivative of the answer is the program's exact second derivative, by one sweep forward over reverse for each point and variable: no step is taken. For of='hessian' the third derivatives are the Hessian's own formula over the program's exact first derivatives, with hessian's tolerances, maxiter, order, initial_step and step_factor, which belong to it alone. Returns (grad_x, grad_args), of the shapes of x and args, axes along which one was broadcast summed; grad_args is absent without args. Inside a recording session the answer for of='derivative' has its gradient in grad, in which it is linear. Example: for the program a x^2, df = 2 a x, so grad = 1 at x = 3, a = 2 gives grad_x = 4 and grad_args = 6.
+
+- `x`: an array (F64). The points to differentiate at.
+- `grad`: an array (F32). The gradient in df (ddf of a Hessian), of its shape.
+- `args`: an array (F64), optional. Numbers for the inputs of the program after x, in their order.
+- `initial_step`: an array (F64), or one number; default 0.5. The largest step of the first iteration, a number or an array that broadcasts with x; 0.5 when not given. It should be about the length over which the function changes.
+- `f` (default `nothing`): The function: a UserObjective over a saved mojolearn.ops program that takes x, then args' numbers.
+- `of` (default `"derivative"`): The function whose answer grad is the gradient in: 'derivative', 'jacobian' or 'hessian'.
+- `preserve_shape` (default `false`): derivative's, for of='derivative'.
+- `tolerances` (default `nothing`): atol (2.2e-308) and rtol (1.49e-8), non-negative numbers: a value has converged when its error is under atol + rtol |df|.
+- `maxiter` (default `10`): The most iterations; each divides the step by step_factor.
+- `order` (default `8`): The order of the finite difference formula, at most 512; an odd one is raised to the next even one. The first iteration evaluates f at x and at as many points around it.
+- `step_factor` (default `2.0`): What each iteration divides the step by. Under 1 the steps grow.
+- `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (grad_x, grad_args).
+
+- returns `grad_x`: The gradient in x, of its shape.
+- returns `grad_args`: With args: the gradient in them, of their shape.
+"""
+difference_vjp(x, grad; f, args = nothing, of = Mojolearn._UNSET, preserve_shape = Mojolearn._UNSET, tolerances = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, order = Mojolearn._UNSET, initial_step = nothing, step_factor = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_differentiate_difference_vjp, (x = x, grad = grad, args = args, initial_step = initial_step), (f = f, of = of, preserve_shape = preserve_shape, tolerances = tolerances, maxiter = maxiter, order = order, step_factor = step_factor, numeric_mode = numeric_mode, device = device), kwargs)
+
+end # @eval Differentiate
+
 @eval Ensemble begin
 
 """
@@ -11017,6 +12441,337 @@ Returns its output, or a NamedTuple of its outputs by name (mi).
 mutual_info_regression(X, y; discrete_features = Mojolearn._UNSET, n_neighbors = Mojolearn._UNSET, copy = Mojolearn._UNSET, random_state = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_feature_selection_mutual_info_regression, (X = X, y = y), (discrete_features = discrete_features, n_neighbors = n_neighbors, copy = copy, random_state = random_state, n_jobs = n_jobs, device = device), kwargs)
 
 end # @eval FeatureSelection
+
+@eval Fem begin
+
+"""
+    create_interval(; nx, points, device, kwargs...)
+
+A mesh of nx equal intervals between two points of a line. Returns a Mesh: points (nx + 1, 1), cells (nx, 2), facets (2, 1), the two ends, with facet_tags 1 at the low end and 2 at the high one, and cell_type 'interval'. Example: create_interval(2) has points 0, 0.5, 1 and cells [[0, 1], [1, 2]].
+
+- `points`: an array (F64), optional. The two ends, (2,). None: 0 and 1.
+- `nx` (required): The number of cells.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (points, cells, facets, facet_tags, cell_type).
+
+- returns `points`: The vertices, (N, dim).
+- returns `cells`: The vertices of every cell.
+- returns `facets`: The vertices of every facet of the boundary.
+- returns `facet_tags`: A whole number a facet: of a generated mesh the side of the box it lies on, 1 x low, 2 x high, 3 y low, 4 y high, 5 z low, 6 z high.
+- returns `cell_type`: The cell's name.
+"""
+create_interval(; nx, points = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_create_interval, (points = points,), (nx = nx, device = device), kwargs)
+
+"""
+    create_rectangle(points, n; cell_type, diagonal, device, kwargs...)
+
+A mesh of a rectangle between two opposite corners, n[0] by n[1] equal boxes, each one quadrilateral or cut in two triangles along a diagonal. Returns a Mesh; the facets are the edges of the boundary, tagged 1 (x low), 2 (x high), 3 (y low), 4 (y high). Vertex (i, j) of the grid has the number i + (n[0] + 1) j. Example: create_rectangle([[0, 0], [1, 1]], [1, 1]) has the triangles [[0, 1, 3], [0, 3, 2]].
+
+- `points`: an array (F64). The low corner and the high one, (2, 2).
+- `n`: an array (I64). The boxes along x and along y, (2,).
+- `cell_type` (default `"triangle"`): 'triangle' or 'quadrilateral'.
+- `diagonal` (default `"right"`): The diagonal triangles are cut along: 'right' from a box's low corner to its high one, 'left' the other.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (points, cells, facets, facet_tags, cell_type).
+
+- returns `points`: The vertices, (N, dim).
+- returns `cells`: The vertices of every cell.
+- returns `facets`: The vertices of every facet of the boundary.
+- returns `facet_tags`: A whole number a facet: of a generated mesh the side of the box it lies on, 1 x low, 2 x high, 3 y low, 4 y high, 5 z low, 6 z high.
+- returns `cell_type`: The cell's name.
+"""
+create_rectangle(points, n; cell_type = Mojolearn._UNSET, diagonal = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_create_rectangle, (points = points, n = n), (cell_type = cell_type, diagonal = diagonal, device = device), kwargs)
+
+"""
+    create_box(points, n; cell_type, device, kwargs...)
+
+A mesh of a box between two opposite corners, n[0] by n[1] by n[2] equal boxes, each one hexahedron or cut in six tetrahedra around its diagonal from the low corner to the high one, so that neighbours meet face to face. Returns a Mesh; the facets are the faces of the boundary, tagged 1 to 6: x low, x high, y low, y high, z low, z high. Example: create_box([[0, 0, 0], [1, 1, 1]], [1, 1, 1], 'hexahedron') has the one cell [0, 1, 2, 3, 4, 5, 6, 7] and six facets.
+
+- `points`: an array (F64). The low corner and the high one, (2, 3).
+- `n`: an array (I64). The boxes along x, y and z, (3,).
+- `cell_type` (default `"tetrahedron"`): 'tetrahedron' or 'hexahedron'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (points, cells, facets, facet_tags, cell_type).
+
+- returns `points`: The vertices, (N, dim).
+- returns `cells`: The vertices of every cell.
+- returns `facets`: The vertices of every facet of the boundary.
+- returns `facet_tags`: A whole number a facet: of a generated mesh the side of the box it lies on, 1 x low, 2 x high, 3 y low, 4 y high, 5 z low, 6 z high.
+- returns `cell_type`: The cell's name.
+"""
+create_box(points, n; cell_type = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_create_box, (points = points, n = n), (cell_type = cell_type, device = device), kwargs)
+
+"""
+    create_mesh(points, cells; cell_type, device, kwargs...)
+
+A mesh from your own points and cells. The vertices of a triangle or a tetrahedron are put in the order that gives it a positive volume (the last two are exchanged where it is negative); the facets that one cell alone has are answered as the boundary, each tagged 1. Returns a Mesh. Raises ValueError for a cell of no volume, a quadrilateral or hexahedron whose vertices are not in the order of the tensor product, a point that is no cell's vertex, a NaN or an infinity, IndexError for a vertex that does not exist. In a recording mojolearn.ops Session the points carry their gradient on. Example: create_mesh([[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 1, 2], [1, 3, 2]]) has four boundary edges; the edge (1, 2), which both triangles have, is none of them.
+
+- `points`: an array (F32). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
+- `cells`: an array (I32). The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
+- `cell_type` (default `nothing`): The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (points, cells, facets, facet_tags, cell_type).
+
+- returns `points`: The vertices, (N, dim).
+- returns `cells`: The vertices of every cell.
+- returns `facets`: The vertices of every facet of the boundary.
+- returns `facet_tags`: A whole number a facet: of a generated mesh the side of the box it lies on, 1 x low, 2 x high, 3 y low, 4 y high, 5 z low, 6 z high.
+- returns `cell_type`: The cell's name.
+"""
+create_mesh(points, cells; cell_type = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_create_mesh, (points = points, cells = cells), (cell_type = cell_type, device = device), kwargs)
+
+"""
+    refine(points, cells; facets, facet_tags, cell_type, device, kwargs...)
+
+Every cell cut by halving its edges: an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8. The octahedron inside a tetrahedron is cut along its shortest diagonal, which gives the least flat cells. Neighbours meet face to face: no vertex hangs on an edge. In a recording mojolearn.ops Session the new points carry gradients in the points. The new vertices are numbered after the old ones: the middles of the edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. Returns a Mesh. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).
+
+- `points`: an array (F32). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
+- `cells`: an array (I32). The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
+- `facets`: an array (I32), optional. The vertices of facets of the boundary, a row a facet: one vertex (intervals), two (triangles and quadrilaterals), three (tetrahedra) or four (hexahedra; in the order of the tensor product, the first opposite the last), as create_mesh and the generators answer them.
+- `facet_tags`: an array (I32), optional. One whole number a facet, which names the part of the boundary it belongs to.
+- `cell_type` (default `nothing`): The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (points, cells, facets, facet_tags, cell_type).
+
+- returns `points`: The vertices, (N, dim).
+- returns `cells`: The vertices of every cell.
+- returns `facets`: The vertices of every facet of the boundary.
+- returns `facet_tags`: A whole number a facet: of a generated mesh the side of the box it lies on, 1 x low, 2 x high, 3 y low, 4 y high, 5 z low, 6 z high.
+- returns `cell_type`: The cell's name.
+"""
+refine(points, cells; facets = nothing, facet_tags = nothing, cell_type = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_refine, (points = points, cells = cells, facets = facets, facet_tags = facet_tags), (cell_type = cell_type, device = device), kwargs)
+
+"""
+    function_space(points, cells; cell_type, degree, device, kwargs...)
+
+The Lagrange element of a degree on a mesh: P1 or P2 on intervals, triangles and tetrahedra, Q1 or Q2 on quadrilaterals and hexahedra. Returns a FunctionSpace: dofmap (E, nodes a cell), the nodes of every cell, its vertices first, then (degree 2) its edges' middles, a hexahedron's faces' middles and a quadrilateral's or hexahedron's own; dof_points (nodes, dim), every node's coordinates; num_dofs. A node on an edge or a face has one number in every cell that holds it: the vertices keep theirs, the edges follow in the order of (lesser vertex, greater), then the faces, then the cells. In a recording mojolearn.ops Session dof_points carry gradients in points. Example: two intervals [0, 1], [1, 2] of the points 0, 1, 2 with degree=2 have the dofmap [[0, 1, 3], [1, 2, 4]] and nodes at 0, 1, 2, 0.5, 1.5.
+
+- `points`: an array (F32). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
+- `cells`: an array (I32). The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
+- `cell_type` (default `nothing`): The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone.
+- `degree` (default `1`): The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (dofmap, dof_points, num_dofs).
+
+- returns `dofmap`: The nodes of every cell, (E, nodes a cell).
+- returns `dof_points`: The nodes' coordinates, (nodes, dim).
+- returns `num_dofs`: The nodes.
+"""
+function_space(points, cells; cell_type = Mojolearn._UNSET, degree = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_function_space, (points = points, cells = cells), (cell_type = cell_type, degree = degree, device = device), kwargs)
+
+"""
+    locate_dofs(points, cells; facets, facet_tags, tag, cell_type, degree, dofmap, block_size, component, device, kwargs...)
+
+The unknowns that lie on facets: of the nodes on the facets whose number in facet_tags is tag (on every facet given, with tag None), ascending. With block_size above 1 a node has that many unknowns, node * block_size + component: all of them, or the one of component. What a Dirichlet condition holds: dirichlet_bc takes them. Raises ValueError for a facet with the tag that is no facet of exactly one cell. Example: on create_interval(2), locate_dofs(points, cells, facets, facet_tags, 2) is [2].
+
+- `points`: an array (F32). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
+- `cells`: an array (I32). The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
+- `facets`: an array (I32), optional. The vertices of facets of the boundary, a row a facet: one vertex (intervals), two (triangles and quadrilaterals), three (tetrahedra) or four (hexahedra; in the order of the tensor product, the first opposite the last), as create_mesh and the generators answer them.
+- `facet_tags`: an array (I32), optional. One whole number a facet, which names the part of the boundary it belongs to.
+- `dofmap`: an array (I32), optional. The nodes of the element on every cell, (E, nodes a cell), as function_space answers it. None: the cells' vertices for degree 1; for degree 2 the nodes are numbered again in this call, the same as function_space numbers them.
+- `tag` (default `nothing`): The facets that count: those whose number in facet_tags is this one. None: every facet given.
+- `cell_type` (default `nothing`): The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone.
+- `degree` (default `1`): The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron).
+- `block_size` (default `1`): The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given.
+- `component` (default `nothing`): With block_size above 1: the one component whose unknowns are answered. None: all of them.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (dofs).
+
+- returns `dofs`: The unknowns, ascending.
+"""
+locate_dofs(points, cells; facets = nothing, facet_tags = nothing, tag = Mojolearn._UNSET, cell_type = Mojolearn._UNSET, degree = Mojolearn._UNSET, dofmap = nothing, block_size = Mojolearn._UNSET, component = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_locate_dofs, (points = points, cells = cells, facets = facets, facet_tags = facet_tags, dofmap = dofmap), (tag = tag, cell_type = cell_type, degree = degree, block_size = block_size, component = component, device = device), kwargs)
+
+"""
+    quadrature(; cell_type, degree, device, kwargs...)
+
+The Gauss rule of a reference cell that integrates polynomials of a degree exactly: its points (Q, dim) and weights (Q,), float64, the weights' sum the cell's volume. On the interval, the square and the cube the Gauss-Legendre points of each direction; on the triangle and the tetrahedron the same points in the collapsed coordinates (x, y, z) = (u, v (1 - u), w (1 - u)(1 - v)). The reference triangle has the vertices (0, 0), (1, 0), (0, 1), the others likewise. Example: quadrature('interval', 1) is the point 0.5 with the weight 1.
+
+- `cell_type` (default `nothing`): The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone.
+- `degree` (default `2`): The polynomial degree the rule is exact to, up to 30.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (points, weights).
+
+- returns `points`: The points, (Q, dim).
+- returns `weights`: The weights, (Q,).
+"""
+quadrature(; cell_type, degree = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_quadrature, NamedTuple(), (cell_type = cell_type, degree = degree, device = device), kwargs)
+
+"""
+    tabulate(points; cell_type, degree, device, kwargs...)
+
+The basis functions of a Lagrange element and their gradients at points of the reference cell: values (P, nodes) and gradients (P, nodes, dim), the nodes in the order of function_space's dofmap. In a recording mojolearn.ops Session values carry gradients in points. Example: tabulate('triangle', 1, [[0.25, 0.25]]) has the values [0.5, 0.25, 0.25] and the gradients [[-1, -1], [1, 0], [0, 1]].
+
+- `points`: an array (F32). Points of the reference cell, (P, dim).
+- `cell_type` (default `nothing`): The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone.
+- `degree` (default `1`): The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (values, gradients).
+
+- returns `values`: The functions' values, (P, nodes).
+- returns `gradients`: Their gradients in the reference coordinates, (P, nodes, dim).
+"""
+tabulate(points; cell_type, degree = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_tabulate, (points = points,), (cell_type = cell_type, degree = degree, device = device), kwargs)
+
+"""
+    assemble_matrix(points, cells; form, cell_type, degree, dofmap, block_size, coefficient, coefficient_on, velocity, lmbda, program, args, facets, facet_tags, tag, quadrature_degree, device, kwargs...)
+
+The matrix of a bilinear form over a mesh, a csr SparseMatrix of float32, assembled on the device, a cell a thread: 'mass', the integral of c u v; 'stiffness', of c grad u . grad v; 'advection', of c (velocity . grad u) v; 'elasticity', of lmbda div u div v + 2 mu eps(u) : eps(v) for a displacement of dim components (mu is coefficient); 'robin', the integral of c u v over the facets with the tag. c is coefficient (one number, one a cell or one a vertex), times program's value at the point where one is given. Entry (i, j) pairs the test function of unknown i with the trial function of unknown j. Every form of one mesh and element has the same stored pattern (an entry for every two unknowns that share a cell, zeros kept), so two matrices are added by adding their data. The entries that meet in one place are added in the order of the cells, in float64, and rounded once: the same bits on the CPU and on every GPU. In a recording mojolearn.ops Session data carries gradients with respect to coefficient, lmbda, velocity, points and args (fem.assemble_vjp). Raises ValueError for a cell of no or of negative volume. Example: assemble_matrix('stiffness', [[0], [1], [2]], [[0, 1], [1, 2]]) is [[1, -1, 0], [-1, 2, -1], [0, -1, 1]].
+
+- `points`: an array (F32). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
+- `cells`: an array (I32). The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
+- `dofmap`: an array (I32), optional. The nodes of the element on every cell, (E, nodes a cell), as function_space answers it. None: the cells' vertices for degree 1; for degree 2 the nodes are numbered again in this call, the same as function_space numbers them.
+- `coefficient`: an array (F32), optional. The coefficient of the form: one number, one a cell (E,), or one a vertex (N,), which is interpolated inside a cell. For 'elasticity' it is the shear modulus mu; for 'source' and 'neumann' it is the density itself, with block_size numbers a place for a vector unknown: (block_size,), (E, block_size) or (N, block_size). None is 1.
+- `velocity`: an array (F32), optional. The velocity of 'advection': (dim,) for all the mesh, (E, dim) a cell, or (N, dim) a vertex.
+- `lmbda`: an array (F32), optional. Lame's first parameter of 'elasticity': one number, one a cell or one a vertex. None is 1.
+- `args`: an array (F32), optional. The numbers of program's inputs after the point, in their order.
+- `facets`: an array (I32), optional. The vertices of facets of the boundary, a row a facet: one vertex (intervals), two (triangles and quadrilaterals), three (tetrahedra) or four (hexahedra; in the order of the tensor product, the first opposite the last), as create_mesh and the generators answer them.
+- `facet_tags`: an array (I32), optional. One whole number a facet, which names the part of the boundary it belongs to.
+- `form` (required): The bilinear form: 'mass', 'stiffness', 'advection', 'elasticity' or 'robin'.
+- `cell_type` (default `nothing`): The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone.
+- `degree` (default `1`): The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron).
+- `block_size` (default `1`): The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given.
+- `coefficient_on` (default `nothing`): Whether coefficient, lmbda and velocity hold a number a cell ('cells') or a vertex ('vertices'). None reads it from their length, and is refused in words for a mesh with as many cells as vertices.
+- `program` (default `nothing`): A coefficient given as a function of the place: a UserObjective whose saved program takes a point (dim values) and args' numbers and answers one number. It is evaluated at every quadrature point and multiplies the form beside coefficient.
+- `tag` (default `nothing`): The facets that count: those whose number in facet_tags is this one. None: every facet given.
+- `quadrature_degree` (default `nothing`): The polynomial degree the rule integrates exactly, up to 30. None: twice the element's degree on a simplex and one more on a quadrilateral or hexahedron, and one more where a coefficient by vertices raises the form's degree above that. Every form is then integrated exactly on simplices, parallelograms and parallelepipeds; on other quadrilaterals and hexahedra, and for a program's values, the rule approximates.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (format, shape, nnz, data, indices, indptr, row, col, offsets).
+
+- returns `format`: 'csr'.
+- returns `shape`: The rows and the columns: the unknowns, twice.
+- returns `nnz`: The stored entries.
+- returns `data`: The values, (nnz,).
+- returns `indices`: The column of each entry, ascending in a row.
+- returns `indptr`: Where each row's entries start, and the end.
+- returns `row`: Not of a csr matrix.
+- returns `col`: Not of a csr matrix.
+- returns `offsets`: Not of a csr matrix.
+"""
+assemble_matrix(points, cells; form, cell_type = Mojolearn._UNSET, degree = Mojolearn._UNSET, dofmap = nothing, block_size = Mojolearn._UNSET, coefficient = nothing, coefficient_on = Mojolearn._UNSET, velocity = nothing, lmbda = nothing, program = Mojolearn._UNSET, args = nothing, facets = nothing, facet_tags = nothing, tag = Mojolearn._UNSET, quadrature_degree = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_assemble_matrix, (points = points, cells = cells, dofmap = dofmap, coefficient = coefficient, velocity = velocity, lmbda = lmbda, args = args, facets = facets, facet_tags = facet_tags), (form = form, cell_type = cell_type, degree = degree, block_size = block_size, coefficient_on = coefficient_on, program = program, tag = tag, quadrature_degree = quadrature_degree, device = device), kwargs)
+
+"""
+    assemble_vector(points, cells; form, cell_type, degree, dofmap, block_size, coefficient, coefficient_on, program, args, facets, facet_tags, tag, quadrature_degree, device, kwargs...)
+
+The vector of a linear form over a mesh, float32, assembled on the device, a cell a thread: 'source', the integral of f v; 'neumann', the integral of g v over the facets with the tag. f or g is coefficient (one number, one a cell or one a vertex; block_size numbers each for a vector unknown), times program's value at the point where one is given. The numbers that meet in one unknown are added in the order of the cells, in float64, and rounded once. In a recording mojolearn.ops Session b carries gradients with respect to coefficient, points and args. Example: assemble_vector('source', [[0], [1], [2]], [[0, 1], [1, 2]]) is [0.5, 1, 0.5].
+
+- `points`: an array (F32). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
+- `cells`: an array (I32). The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
+- `dofmap`: an array (I32), optional. The nodes of the element on every cell, (E, nodes a cell), as function_space answers it. None: the cells' vertices for degree 1; for degree 2 the nodes are numbered again in this call, the same as function_space numbers them.
+- `coefficient`: an array (F32), optional. The coefficient of the form: one number, one a cell (E,), or one a vertex (N,), which is interpolated inside a cell. For 'elasticity' it is the shear modulus mu; for 'source' and 'neumann' it is the density itself, with block_size numbers a place for a vector unknown: (block_size,), (E, block_size) or (N, block_size). None is 1.
+- `args`: an array (F32), optional. The numbers of program's inputs after the point, in their order.
+- `facets`: an array (I32), optional. The vertices of facets of the boundary, a row a facet: one vertex (intervals), two (triangles and quadrilaterals), three (tetrahedra) or four (hexahedra; in the order of the tensor product, the first opposite the last), as create_mesh and the generators answer them.
+- `facet_tags`: an array (I32), optional. One whole number a facet, which names the part of the boundary it belongs to.
+- `form` (required): The linear form: 'source' or 'neumann'.
+- `cell_type` (default `nothing`): The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone.
+- `degree` (default `1`): The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron).
+- `block_size` (default `1`): The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given.
+- `coefficient_on` (default `nothing`): Whether coefficient, lmbda and velocity hold a number a cell ('cells') or a vertex ('vertices'). None reads it from their length, and is refused in words for a mesh with as many cells as vertices.
+- `program` (default `nothing`): A coefficient given as a function of the place: a UserObjective whose saved program takes a point (dim values) and args' numbers and answers one number. It is evaluated at every quadrature point and multiplies the form beside coefficient.
+- `tag` (default `nothing`): The facets that count: those whose number in facet_tags is this one. None: every facet given.
+- `quadrature_degree` (default `nothing`): The polynomial degree the rule integrates exactly, up to 30. None: twice the element's degree on a simplex and one more on a quadrilateral or hexahedron, and one more where a coefficient by vertices raises the form's degree above that. Every form is then integrated exactly on simplices, parallelograms and parallelepipeds; on other quadrilaterals and hexahedra, and for a program's values, the rule approximates.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (b).
+
+- returns `b`: The vector, one number an unknown.
+"""
+assemble_vector(points, cells; form, cell_type = Mojolearn._UNSET, degree = Mojolearn._UNSET, dofmap = nothing, block_size = Mojolearn._UNSET, coefficient = nothing, coefficient_on = Mojolearn._UNSET, program = Mojolearn._UNSET, args = nothing, facets = nothing, facet_tags = nothing, tag = Mojolearn._UNSET, quadrature_degree = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_assemble_vector, (points = points, cells = cells, dofmap = dofmap, coefficient = coefficient, args = args, facets = facets, facet_tags = facet_tags), (form = form, cell_type = cell_type, degree = degree, block_size = block_size, coefficient_on = coefficient_on, program = program, tag = tag, quadrature_degree = quadrature_degree, device = device), kwargs)
+
+"""
+    assemble_operator(points, cells; form, cell_type, degree, dofmap, block_size, coefficient, coefficient_on, velocity, lmbda, program, args, facets, facet_tags, tag, quadrature_degree, device, kwargs...)
+
+A bilinear form as a linear operator, with no matrix of the mesh made: the product G^T B G, where G takes the unknowns to every cell's own, B holds the cells' matrices side by side and G^T adds the cells' answers into the unknowns. Every solver of sparse.linalg takes it where it takes a matrix, and applies it on the device. It is the matrix assemble_matrix answers, as a product: its answers agree with that matrix' to rounding, the sums being made in another order. Returns (operator, shape). Example: cg(assemble_operator('stiffness', points, cells)[0], b) solves with the stiffness matrix.
+
+- `points`: an array (F32). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
+- `cells`: an array (I32). The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
+- `dofmap`: an array (I32), optional. The nodes of the element on every cell, (E, nodes a cell), as function_space answers it. None: the cells' vertices for degree 1; for degree 2 the nodes are numbered again in this call, the same as function_space numbers them.
+- `coefficient`: an array (F32), optional. The coefficient of the form: one number, one a cell (E,), or one a vertex (N,), which is interpolated inside a cell. For 'elasticity' it is the shear modulus mu; for 'source' and 'neumann' it is the density itself, with block_size numbers a place for a vector unknown: (block_size,), (E, block_size) or (N, block_size). None is 1.
+- `velocity`: an array (F32), optional. The velocity of 'advection': (dim,) for all the mesh, (E, dim) a cell, or (N, dim) a vertex.
+- `lmbda`: an array (F32), optional. Lame's first parameter of 'elasticity': one number, one a cell or one a vertex. None is 1.
+- `args`: an array (F32), optional. The numbers of program's inputs after the point, in their order.
+- `facets`: an array (I32), optional. The vertices of facets of the boundary, a row a facet: one vertex (intervals), two (triangles and quadrilaterals), three (tetrahedra) or four (hexahedra; in the order of the tensor product, the first opposite the last), as create_mesh and the generators answer them.
+- `facet_tags`: an array (I32), optional. One whole number a facet, which names the part of the boundary it belongs to.
+- `form` (required): The bilinear form, as in assemble_matrix.
+- `cell_type` (default `nothing`): The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone.
+- `degree` (default `1`): The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron).
+- `block_size` (default `1`): The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given.
+- `coefficient_on` (default `nothing`): Whether coefficient, lmbda and velocity hold a number a cell ('cells') or a vertex ('vertices'). None reads it from their length, and is refused in words for a mesh with as many cells as vertices.
+- `program` (default `nothing`): A coefficient given as a function of the place: a UserObjective whose saved program takes a point (dim values) and args' numbers and answers one number. It is evaluated at every quadrature point and multiplies the form beside coefficient.
+- `tag` (default `nothing`): The facets that count: those whose number in facet_tags is this one. None: every facet given.
+- `quadrature_degree` (default `nothing`): The polynomial degree the rule integrates exactly, up to 30. None: twice the element's degree on a simplex and one more on a quadrilateral or hexahedron, and one more where a coefficient by vertices raises the form's degree above that. Every form is then integrated exactly on simplices, parallelograms and parallelepipeds; on other quadrilaterals and hexahedra, and for a program's values, the rule approximates.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (operator, shape).
+
+- returns `operator`: The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix.
+- returns `shape`: (N, N), N the unknowns.
+"""
+assemble_operator(points, cells; form, cell_type = Mojolearn._UNSET, degree = Mojolearn._UNSET, dofmap = nothing, block_size = Mojolearn._UNSET, coefficient = nothing, coefficient_on = Mojolearn._UNSET, velocity = nothing, lmbda = nothing, program = Mojolearn._UNSET, args = nothing, facets = nothing, facet_tags = nothing, tag = Mojolearn._UNSET, quadrature_degree = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_assemble_operator, (points = points, cells = cells, dofmap = dofmap, coefficient = coefficient, velocity = velocity, lmbda = lmbda, args = args, facets = facets, facet_tags = facet_tags), (form = form, cell_type = cell_type, degree = degree, block_size = block_size, coefficient_on = coefficient_on, program = program, tag = tag, quadrature_degree = quadrature_degree, device = device), kwargs)
+
+"""
+    assemble_vjp(grad, points, cells; form, cell_type, degree, dofmap, block_size, coefficient, coefficient_on, velocity, lmbda, program, args, facets, facet_tags, tag, quadrature_degree, device, kwargs...)
+
+The gradient of a number in what a form was assembled from, given its gradient in the stored values of assemble_matrix's matrix or in assemble_vector's vector: what a recording Session's backward calls for a recorded assembly. form and the other arguments are those of the assembly; grad holds one number a stored entry (a matrix form) or an unknown (a vector form). Returns the gradients in coefficient, lmbda, velocity, points and args, each of the shape of what was given; one 0 for what was not given. The cells are run backward on the device, a cell a thread, and the parts that meet in one vertex are added in the order of the cells. Raises ValueError where the assembly would. Example: with form='stiffness' on the two intervals of the points 0, 1, 2 and coefficient [1, 1] (a cell), the gradient 1 in entry (0, 0) alone gives the coefficient's gradient [1, 0] and the points' gradient [1, -1, 0].
+
+- `grad`: an array (F32). The gradient in the assembled numbers: (nnz,) for a matrix form, in the order of its data, or (N,) for a vector form.
+- `points`: an array (F32). The vertices' coordinates, (N, dim): dim 1, 2 or 3. (N,) for points on a line.
+- `cells`: an array (I32). The vertices of every cell, (E, 2) intervals, (E, 3) triangles, (E, 4) quadrilaterals or tetrahedra, (E, 8) hexahedra. A quadrilateral's and a hexahedron's vertices are in the order of the tensor product: (0, 0), (1, 0), (0, 1), (1, 1), then the same with z = 1.
+- `dofmap`: an array (I32), optional. The nodes of the element on every cell, (E, nodes a cell), as function_space answers it. None: the cells' vertices for degree 1; for degree 2 the nodes are numbered again in this call, the same as function_space numbers them.
+- `coefficient`: an array (F32), optional. The coefficient of the form: one number, one a cell (E,), or one a vertex (N,), which is interpolated inside a cell. For 'elasticity' it is the shear modulus mu; for 'source' and 'neumann' it is the density itself, with block_size numbers a place for a vector unknown: (block_size,), (E, block_size) or (N, block_size). None is 1.
+- `velocity`: an array (F32), optional. The velocity of 'advection': (dim,) for all the mesh, (E, dim) a cell, or (N, dim) a vertex.
+- `lmbda`: an array (F32), optional. Lame's first parameter of 'elasticity': one number, one a cell or one a vertex. None is 1.
+- `args`: an array (F32), optional. The numbers of program's inputs after the point, in their order.
+- `facets`: an array (I32), optional. The vertices of facets of the boundary, a row a facet: one vertex (intervals), two (triangles and quadrilaterals), three (tetrahedra) or four (hexahedra; in the order of the tensor product, the first opposite the last), as create_mesh and the generators answer them.
+- `facet_tags`: an array (I32), optional. One whole number a facet, which names the part of the boundary it belongs to.
+- `form` (required): The form that was assembled.
+- `cell_type` (default `nothing`): The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone.
+- `degree` (default `1`): The degree of the Lagrange element: 1 (a node a vertex) or 2 (also a node on every edge, on every face of a hexahedron and inside a quadrilateral and a hexahedron).
+- `block_size` (default `1`): The unknowns of one node, up to 8: unknown number is node * block_size + component. 'elasticity' has dim, whatever is given.
+- `coefficient_on` (default `nothing`): Whether coefficient, lmbda and velocity hold a number a cell ('cells') or a vertex ('vertices'). None reads it from their length, and is refused in words for a mesh with as many cells as vertices.
+- `program` (default `nothing`): A coefficient given as a function of the place: a UserObjective whose saved program takes a point (dim values) and args' numbers and answers one number. It is evaluated at every quadrature point and multiplies the form beside coefficient.
+- `tag` (default `nothing`): The facets that count: those whose number in facet_tags is this one. None: every facet given.
+- `quadrature_degree` (default `nothing`): The polynomial degree the rule integrates exactly, up to 30. None: twice the element's degree on a simplex and one more on a quadrilateral or hexahedron, and one more where a coefficient by vertices raises the form's degree above that. Every form is then integrated exactly on simplices, parallelograms and parallelepipeds; on other quadrilaterals and hexahedra, and for a program's values, the rule approximates.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (coefficient, lmbda, velocity, points, args).
+
+- returns `coefficient`: The gradient in coefficient, of its shape; [0] where none was given.
+- returns `lmbda`: The gradient in lmbda, likewise.
+- returns `velocity`: The gradient in velocity, likewise.
+- returns `points`: The gradient in the vertices' coordinates, of points' shape.
+- returns `args`: The gradient in args, likewise.
+"""
+assemble_vjp(grad, points, cells; form, cell_type = Mojolearn._UNSET, degree = Mojolearn._UNSET, dofmap = nothing, block_size = Mojolearn._UNSET, coefficient = nothing, coefficient_on = Mojolearn._UNSET, velocity = nothing, lmbda = nothing, program = Mojolearn._UNSET, args = nothing, facets = nothing, facet_tags = nothing, tag = Mojolearn._UNSET, quadrature_degree = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_assemble_vjp, (grad = grad, points = points, cells = cells, dofmap = dofmap, coefficient = coefficient, velocity = velocity, lmbda = lmbda, args = args, facets = facets, facet_tags = facet_tags), (form = form, cell_type = cell_type, degree = degree, block_size = block_size, coefficient_on = coefficient_on, program = program, tag = tag, quadrature_degree = quadrature_degree, device = device), kwargs)
+
+"""
+    dirichlet_bc(A, b, dofs; values, device, kwargs...)
+
+A Dirichlet condition applied to an assembled system A x = b: the unknowns of dofs are held at values. The rows and the columns of those unknowns become those of the identity, the columns' parts go to the right side, b - A[:, dofs] values, and b holds the values there, so a symmetric A stays symmetric and the solution has x[dofs] = values. A is a csr matrix, as assemble_matrix answers it, and keeps its stored pattern: returns (data, b), the new stored values of A, to be read with A's own indices and indptr, and the new right side. In a recording mojolearn.ops Session both carry gradients with respect to A's stored values, b and values. Raises ValueError for an unknown named twice and for a row of dofs without a stored diagonal entry. Example: for A = [[2, -1], [-1, 2]] (four stored entries), b = [0, 0], dofs = [1] and values = [3], data is [2, 0, 0, 1] and b is [3, 3].
+
+- `A`: an array (F32). The matrix, csr and square.
+- `b`: an array (F32). The right side, one number a row of A.
+- `dofs`: an array (I32). The unknowns to hold, each once, as locate_dofs answers them.
+- `values`: an array (F32), optional. What the unknowns are held at: one number for all of them, or one each. None is 0.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (data, b).
+
+- returns `data`: The stored values of the constrained matrix, in A's own pattern.
+- returns `b`: The constrained right side.
+"""
+dirichlet_bc(A, b, dofs; values = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_dirichlet_bc, (A = A, b = b, dofs = dofs, values = values), (device = device,), kwargs)
+
+end # @eval Fem
 
 @eval Fft begin
 
@@ -16495,6 +18250,162 @@ Returns its output, or a NamedTuple of its outputs by name (c).
 khatri_rao(a, b; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_khatri_rao, (a = a, b = b), (device = device,), kwargs)
 
 end # @eval Linalg
+
+@eval LinalgInterpolative begin
+
+"""
+    interp_decomp(A; eps_or_k, rand, rng, device, kwargs...)
+
+Interpolative decomposition of a matrix (scipy.linalg.interpolative.interp_decomp): choose K of A's columns and write the others in them, A[:, idx[K:]] = A[:, idx[:K]] @ proj up to an error. With eps_or_k below 1 it is a relative precision and the result is (k, idx, proj), k the rank found: columns are taken, each time the one with the longest part outside the ones before it, until that part is at most eps_or_k times the longest column. With eps_or_k at least 1 it is the rank K and the result is (idx, proj). idx (N,) holds every column once, the chosen ones first; proj is (K, N - K). The columns are chosen from a random sketch of A (rand=True) or from A itself (rand=False). A may be a LinearOperator, of which only products with vectors are asked: a few more than K with its transpose, and K with it. In a recording mojolearn.ops Session proj carries gradients to A, real or complex, at the columns chosen; a rank and an order of columns have no derivative. Differences from SciPy: the results are float32, or complex64 for a complex A (64-bit input is converted once), so a precision below about 1e-6 counts rounding as rank; proj is the least-squares solution on A whichever way the columns were found, where SciPy's randomized routes read it off the sketch, so for the same columns the error is never larger here, in any column or in norm; rng is a seed, not a numpy Generator; columns that the ones before them already hold to rounding get coefficients 0; rng None is the fixed seed 0. Raises ValueError for a rank above min(M, N), a negative eps_or_k, or an infinity or NaN. Example: for A = [[2, 0, 2], [0, 3, 6]], interp_decomp(A, 2, rand=False) is idx = [2, 0, 1], proj = [[0.5], [-0.5]]: column 1 is half of column 2 less half of column 0.
+
+- `A`: an array (F32/C64/U32). The matrix (M, N), real or complex, or a real LinearOperator that has both matvec and rmatvec.
+- `eps_or_k` (required): Below 1: the relative precision, and the rank is found. At least 1: the rank, up to min(M, N).
+- `rand` (default `true`): Choose the columns from a random sketch of A, the default; False reads A itself. A LinearOperator is always sketched. A matrix with no more rows or columns than its sketch would have is read itself.
+- `rng` (default `nothing`): The seed of the random numbers; None is the fixed seed 0. A seed gives the same numbers on the CPU and on every GPU. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (k, idx, proj).
+
+- returns `k`: With eps_or_k below 1 only: the rank found.
+- returns `idx`: The order of the columns, (N,), the chosen ones first.
+- returns `proj`: The interpolation coefficients, (K, N - K).
+"""
+interp_decomp(A; eps_or_k, rand = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_interpolative_interp_decomp, (A = A,), (eps_or_k = eps_or_k, rand = rand, rng = rng, device = device), kwargs)
+
+"""
+    reconstruct_matrix_from_id(B, idx, proj; device, kwargs...)
+
+The matrix an interpolative decomposition stands for (scipy.linalg.interpolative.reconstruct_matrix_from_id): B @ [I, proj] with its columns in their own order, so that column idx[j] is column j of B for j < K and B @ proj[:, j - K] after. It carries gradients to B and proj. The result is float32, or complex64 when an array is complex. Raises ValueError when the shapes do not match or idx is not an order of the N columns. Example: with B = [[2, 2], [6, 0]], idx = [2, 0, 1] and proj = [[0.5], [-0.5]] it is [[2, 0, 2], [0, 3, 6]].
+
+- `B`: an array (F32/C64). The skeleton matrix (M, K): the first K columns that idx names.
+- `idx`: an array (I64). The order of the columns, the chosen ones first, as interp_decomp answers it.
+- `proj`: an array (F32/C64). The interpolation coefficients (K, N - K), as interp_decomp answers them.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (A).
+
+- returns `A`: The matrix, (M, N).
+"""
+reconstruct_matrix_from_id(B, idx, proj; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_interpolative_reconstruct_matrix_from_id, (B = B, idx = idx, proj = proj), (device = device,), kwargs)
+
+"""
+    reconstruct_interp_matrix(idx, proj; device, kwargs...)
+
+The interpolation matrix P of a decomposition (scipy.linalg.interpolative.reconstruct_interp_matrix), A = B @ P: column idx[j] of P is column j of the identity for j < K and proj[:, j - K] after. It carries gradients to proj. The result is float32, or complex64 for a complex proj. Raises ValueError when idx is not an order of the N columns. Example: idx = [2, 0, 1] and proj = [[0.5], [-0.5]] give [[0, 0.5, 1], [1, -0.5, 0]].
+
+- `idx`: an array (I64). The order of the columns, the chosen ones first, as interp_decomp answers it.
+- `proj`: an array (F32/C64). The interpolation coefficients (K, N - K), as interp_decomp answers them.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (P).
+
+- returns `P`: The interpolation matrix, (K, N).
+"""
+reconstruct_interp_matrix(idx, proj; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_interpolative_reconstruct_interp_matrix, (idx = idx, proj = proj), (device = device,), kwargs)
+
+"""
+    reconstruct_skel_matrix(A, idx; k, device, kwargs...)
+
+The skeleton matrix of a decomposition (scipy.linalg.interpolative.reconstruct_skel_matrix): the columns A[:, idx[:k]]. It carries gradients to A. The result is float32, or complex64 for a complex A. Raises ValueError when idx has fewer than k numbers, IndexError when one of them names no column. Example: A = [[2, 0, 2], [0, 3, 6]], k = 2 and idx = [2, 0, 1] give [[2, 2], [6, 0]].
+
+- `A`: an array (F32/C64). The matrix (M, N), real or complex.
+- `idx`: an array (I64). The order of the columns, the chosen ones first, as interp_decomp answers it.
+- `k` (required): The rank of the decomposition: how many columns are taken, from 0 to N.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (B).
+
+- returns `B`: The columns, (M, k).
+"""
+reconstruct_skel_matrix(A, idx; k, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_interpolative_reconstruct_skel_matrix, (A = A, idx = idx), (k = k, device = device), kwargs)
+
+"""
+    id_to_svd(B, idx, proj; device, kwargs...)
+
+The singular value decomposition of the matrix an interpolative decomposition stands for (scipy.linalg.interpolative.id_to_svd): (U, S, V) with B @ P = U @ diag(S) @ V^H, U (M, K), S (K,) descending and V (N, K), from two QR factorizations and one small decomposition, without forming the matrix. S carries gradients to B and proj, real or complex. Differences from SciPy: the results are float32, or complex64 for complex arrays; of a real matrix each column of U has its largest entry positive and V's goes with it; of a complex one the common phase of a column of U and of V is the algorithm's, the same on every device, and a column of U beside a value of 0 is zeros. Raises ValueError when the shapes do not match or B has fewer rows than columns. Example: B = [[1], [0]], idx = [1, 0] and proj = [[0.75]] are the matrix [[0.75, 1], [0, 0]], and give U = [[1], [0]], S = [1.25], V = [[0.6], [0.8]].
+
+- `B`: an array (F32/C64). The skeleton matrix (M, K): the first K columns that idx names.
+- `idx`: an array (I64). The order of the columns, the chosen ones first, as interp_decomp answers it.
+- `proj`: an array (F32/C64). The interpolation coefficients (K, N - K), as interp_decomp answers them.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (U, S, V).
+
+- returns `U`: The left singular vectors, (M, K).
+- returns `S`: The singular values, (K,), descending.
+- returns `V`: The right singular vectors, (N, K), one a column: V, not its transpose.
+"""
+id_to_svd(B, idx, proj; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_interpolative_id_to_svd, (B = B, idx = idx, proj = proj), (device = device,), kwargs)
+
+"""
+    svd(A; eps_or_k, rand, rng, device, kwargs...)
+
+Singular value decomposition of low rank through an interpolative one (scipy.linalg.interpolative.svd): (U, S, V) with A = U @ diag(S) @ V^H up to an error, U (M, K), S (K,) descending and V (N, K). It is interp_decomp(A, eps_or_k, rand, rng), then id_to_svd of the columns it chose, so K, the precision and what is asked of a LinearOperator are as there. The best approximation of rank K is linalg.svd's, cut; this one costs K products with A and is near it when the singular values after the K-th are small. In a recording mojolearn.ops Session S carries gradients to A, real or complex, at the columns chosen. Differences from SciPy: the results are float32, or complex64 for a complex A, with id_to_svd's signs; rng None is the fixed seed 0. Raises ValueError for a rank above min(M, N), a negative eps_or_k, or an infinity or NaN. Example: svd([[3, 0], [0, 4]], 2) is U = [[0, 1], [1, 0]], S = [4, 3], V = [[0, 1], [1, 0]].
+
+- `A`: an array (F32/C64/U32). The matrix (M, N), real or complex, or a real LinearOperator that has both matvec and rmatvec.
+- `eps_or_k` (required): Below 1: the relative precision, and the rank is found. At least 1: the rank, up to min(M, N).
+- `rand` (default `true`): Choose the columns from a random sketch of A, the default; False reads A itself. A LinearOperator is always sketched. A matrix with no more rows or columns than its sketch would have is read itself.
+- `rng` (default `nothing`): The seed of the random numbers; None is the fixed seed 0. A seed gives the same numbers on the CPU and on every GPU. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (U, S, V).
+
+- returns `U`: The left singular vectors, (M, K).
+- returns `S`: The singular values, (K,), descending.
+- returns `V`: The right singular vectors, (N, K), one a column: V, not its transpose.
+"""
+svd(A; eps_or_k, rand = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_interpolative_svd, (A = A,), (eps_or_k = eps_or_k, rand = rand, rng = rng, device = device), kwargs)
+
+"""
+    estimate_spectral_norm(A; its, rng, device, kwargs...)
+
+Estimate the spectral norm of a matrix, its largest singular value, by power iteration (scipy.linalg.interpolative.estimate_spectral_norm): from a random vector, its iterations multiply by A and by its conjugate transpose. The estimate is at most the norm, but for rounding, and is close when the largest singular value stands clear of the second. A may be a LinearOperator, which costs one product with it and one with its transpose an iteration. In a recording mojolearn.ops Session the estimate carries gradients to A, real or complex, where the iterations have reached the norm. Differences from SciPy: the computation is float32, or complex64 for a complex A; rng None is the fixed seed 0. Raises ValueError for its below 1 or an infinity or NaN. Example: estimate_spectral_norm([[0, 5], [0, 0]]) is 5.
+
+- `A`: an array (F32/C64/U32). The matrix (M, N), real or complex, or a real LinearOperator that has both matvec and rmatvec.
+- `its` (default `20`): The number of power iterations.
+- `rng` (default `nothing`): The seed of the random numbers; None is the fixed seed 0. A seed gives the same numbers on the CPU and on every GPU. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (norm).
+
+- returns `norm`: The estimate.
+"""
+estimate_spectral_norm(A; its = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_interpolative_estimate_spectral_norm, (A = A,), (its = its, rng = rng, device = device), kwargs)
+
+"""
+    estimate_spectral_norm_diff(A, B; its, rng, device, kwargs...)
+
+Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.
+
+- `A`: an array (F32/C64/U32). The matrix (M, N), real or complex, or a real LinearOperator that has both matvec and rmatvec.
+- `B`: an array (F32/C64/U32). The matrix taken away, (M, N), or a LinearOperator, as A.
+- `its` (default `20`): The number of power iterations.
+- `rng` (default `nothing`): The seed of the random numbers; None is the fixed seed 0. A seed gives the same numbers on the CPU and on every GPU. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (norm).
+
+- returns `norm`: The estimate.
+"""
+estimate_spectral_norm_diff(A, B; its = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_interpolative_estimate_spectral_norm_diff, (A = A, B = B), (its = its, rng = rng, device = device), kwargs)
+
+"""
+    estimate_rank(A; eps, rng, device, kwargs...)
+
+Estimate the rank of a matrix to a relative precision from a random sketch (scipy.linalg.interpolative.estimate_rank): the k that interp_decomp(A, eps, rng=rng) finds, the number of columns whose part outside the ones before them is longer than eps times the longest column. A may be a LinearOperator, of which products with its transpose are asked, and all of its columns when no small sketch settles the rank. Differences from SciPy: the answer is the rank found, where SciPy's for an array is typically about 8 above it; the computation is float32, so an eps below about 1e-6 counts rounding as rank; rng None is the fixed seed 0. Raises ValueError for an eps outside [0, 1) or an infinity or NaN. Example: estimate_rank([[1, 2], [2, 4]], 1e-5) is 1.
+
+- `A`: an array (F32/C64/U32). The matrix (M, N), real or complex, or a real LinearOperator that has both matvec and rmatvec.
+- `eps` (required): The relative precision, from 0 to below 1.
+- `rng` (default `nothing`): The seed of the random numbers; None is the fixed seed 0. A seed gives the same numbers on the CPU and on every GPU. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (rank).
+
+- returns `rank`: The rank.
+"""
+estimate_rank(A; eps, rng = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_interpolative_estimate_rank, (A = A,), (eps = eps, rng = rng, device = device), kwargs)
+
+end # @eval LinalgInterpolative
 
 @eval LinearModel begin
 
@@ -22462,6 +24373,240 @@ residual_dropout_backward(gradient; p = Mojolearn._UNSET, seed = Mojolearn._UNSE
 
 end # @eval Training
 
+@eval Odr begin
+
+"""
+    odr(beta0, y, x; fcn, we, wd, fjacb, fjacd, extra_args, ifixx, ifixb, job, iprint, errfile, rptfile, ndigit, taufac, sstol, partol, maxit, stpb, stpd, sclb, scld, work, iwork, full_output, delta0, device, kwargs...)
+
+Fit a model y = f(beta, x) to data with errors in x and in y, SciPy's odr(fcn, beta0, y, x, ...): the parameters beta and the errors delta of x that make the sum over the observations of eps' We eps + delta' Wd delta least, where eps = f(beta, x + delta) - y: orthogonal distance regression. fcn is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of beta and x; its derivatives are exact. With job 1 the model is implicit, f(beta, x + delta) = 0 for every observation, and y is the count of its equations. The method is ODRPACK's trust-region Levenberg-Marquardt method, which takes each observation's errors out by themselves, so the work and the memory grow with n and not with its square. The fit is made in float64 on the device it runs on, the same bits on every one; arrays are float32. Returns beta, sd_beta and cov_beta: the parameters, their standard deviations, and their covariance before it is multiplied by res_var, as SciPy's. full_output=True adds a dict: delta, eps, xplus = x + delta and y = f(beta, xplus); res_var, the sum of squares over the degrees of freedom (the observations that some free parameter or error moves and whose weight is above 0, less the parameters the data determine; the sum itself where none is left); sum_square and its two parts; inv_condnum, the reciprocal condition number of the parameters' triangular factor, each column over its parameter's scale; rel_error, the relative error of fcn's values; work, what a restart takes; info, 1 to 4 for how it ended, 2 or 4 for an implicit model, 10 more where the data do not determine every parameter and 20 more where they determine none, and stopreason, that in words. In a recording mojolearn.ops Session beta and delta carry gradients in y, x, we, wd and extra_args (odr_vjp). An estimator of a line through noisy abscissas: with a program of b1 x + b0 and y = x = [0, 1, 2], beta is (0, 1). Raises ValueError for weights that are not positive (semi)definite, a model that is not finite at beta0, and shapes that do not fit.
+
+- `beta0`: an array (F32). The parameters' start, (p,).
+- `y`: an array (F32). The observed responses, (n,), or (q, n) with a row for each of q responses. For an implicit model the whole number q of its equations an observation.
+- `x`: an array (F32). The observed x, (n,), or (m, n) with a row for each of its m variables.
+- `we`: an array (F32), optional. The weights of the errors in y: one number for all; (q,), the diagonal of every observation's matrix; (n,), one number an observation, for one response; (q, q), every observation's matrix; (q, n), the diagonals; (q, q, n), the matrices. A weight of 0 leaves an observation out. None is 1. For an implicit model one positive number, the first penalty (10).
+- `wd`: an array (F32), optional. The weights of the errors in x, in the shapes of we with m for q; every one positive, every matrix positive definite. None is 1.
+- `extra_args`: an array (F32), optional. Numbers for the inputs of fcn, fjacb and fjacd after beta and x, in their order.
+- `ifixx`: an array (F32), optional. Which numbers of x have errors: 0 takes one as exact, another number does not; (m,) for every observation, or x's shape. None: all have.
+- `ifixb`: an array (F32), optional. Which parameters are fitted, (p,): 0 keeps one at its start, another number lets it move. None: all are fitted.
+- `stpb`: an array (F32), optional. Steps of finite differences in the parameters, (p,), each a part of its parameter's size: the derivative in beta is then taken by differences, forward ones, or central ones with deriv 1. None: the exact derivative.
+- `stpd`: an array (F32), optional. Those of x, (m,) or x's shape, for the derivative in x.
+- `sclb`: an array (F32), optional. Scales of the parameters, (p,), positive: about one over each one's size. They shape the steps, not the answer. None: from beta0.
+- `scld`: an array (F32), optional. Scales of the errors in x, positive: one number, (m,), or x's shape. None: from x.
+- `work`: an array (F64), optional. For a restart (job's first digit 1): the work an earlier fit of the same data and model answered; the fit goes on from it, and beta0 gives the scales alone. With del_init 1 and no restart: an array that begins with the errors of x to start from.
+- `delta0`: an array (F32), optional. The start of the errors in x, of x's shape; None is 0.
+- `fcn` (default `nothing`): The model f(beta, x): a UserObjective whose program takes the parameters, p numbers in one input or in several, then x, then extra_args' numbers. Its x is either all the observations, (n,) or (m, n), and it answers (n,) or (q, n), as SciPy's function does; or one observation, m numbers, and it answers q.
+- `fjacb` (default `nothing`): The derivative of f in the parameters beta: a program of fcn's inputs that answers (q p, n), the row q' p + k that of response q' in parameter k, or q p numbers for one observation. None: the exact derivative of fcn's program, which is what a fit needs.
+- `fjacd` (default `nothing`): The derivative of f in x, as fjacb: (q m, n), or q m numbers for one observation. None: the exact one.
+- `job` (default `nothing`): ODRPACK's five digits, from the last: fit_type, 0 for errors in both variables, 1 for an implicit model, 2 for ordinary least squares, x exact; deriv, 0 or 1 for the derivatives of fcn itself, exact, or by forward (0) or central (1) differences where stpb, stpd or ndigit is given, 2 for fjacb and fjacd compared with the exact ones first, 3 for fjacb and fjacd as they are; var_calc, 0 for the covariance from derivatives at the solution, 1 from the last step's, 2 for none; del_init, 1 to start from the errors of x given, delta0 or the head of work; restart, 1 to go on from work. set_job writes it. None is 0 with fjacb and fjacd used where given.
+- `iprint` (default `nothing`): SciPy's printed reports: None only.
+- `errfile` (default `nothing`): SciPy's file of errors: None only.
+- `rptfile` (default `nothing`): SciPy's file of reports: None only.
+- `ndigit` (default `nothing`): The good decimal digits of fcn's values, where they have fewer than float64's: the derivatives not given are then taken by differences, with steps of 10^(-ndigit / 2 - 2) of a number's size, of 10^(-ndigit / 3) for central ones, unless stpb or stpd says others; and rel_error is 10^-ndigit. None, or less than 2: exact derivatives, and rel_error is measured.
+- `taufac` (default `nothing`): The first trust region's radius as a part of the first full step, in (0, 1]; None, or a value outside, is 1. Less where the first step goes too far.
+- `sstol` (default `nothing`): The fit ends when the sum of squares changes by less than this part of it, in (0, 1); None, or a value outside, is 1.49e-8, the square root of float64's rounding.
+- `partol` (default `nothing`): Or when the parameters and errors change by less than this part of their size, in (0, 1); None, or a value outside, is 3.67e-11, and 6.06e-6 for an implicit model.
+- `maxit` (default `nothing`): The most iterations. None, or a negative number, is 50, 10 for a restart, and 100 for an implicit model either way, which is what SciPy's odr does; 0 answers the numbers of the start itself.
+- `iwork` (default `nothing`): SciPy's integer work array: None only.
+- `full_output` (default `false`): Also answer the errors, the sums of squares and how the fit ended, in a dict.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (beta, sd_beta, cov_beta, delta, eps, xplus, y, res_var, sum_square, sum_square_delta, sum_square_eps, inv_condnum, rel_error, work, info, stopreason).
+
+- returns `beta`: The fitted parameters, (p,).
+- returns `sd_beta`: Their standard deviations, the square roots of res_var times cov_beta's diagonal; 0 for one that was kept fixed.
+- returns `cov_beta`: Their covariance before the residual variance multiplies it, (p, p).
+- returns `delta`: With full_output: the errors in x, of its shape.
+- returns `eps`: With full_output: the errors in y, f(beta, x + delta) - y, of its shape; for an implicit model f itself.
+- returns `xplus`: With full_output: x + delta.
+- returns `y`: With full_output: f(beta, x + delta).
+- returns `res_var`: With full_output: the residual variance.
+- returns `sum_square`: With full_output: the weighted sum of squares.
+- returns `sum_square_delta`: With full_output: the part of the errors in x.
+- returns `sum_square_eps`: With full_output: the part of the errors in y; for an implicit model what the penalty leaves of f.
+- returns `inv_condnum`: With full_output: the reciprocal condition number of the parameters the data determine, 0 where they determine none or no covariance was asked for.
+- returns `rel_error`: With full_output: the relative error of fcn's values: 10^-ndigit, or as fcn's values at five points about beta0 show it, never less than float64's rounding, 2.2e-16.
+- returns `work`: With full_output: what a restart goes on from, (m n + p + 4,): delta in x's order, beta, the trust region's radius, the Levenberg-Marquardt parameter, an implicit model's penalty (else 0) and the iterations made. ODRPACK's array begins with delta too; the rest of its workspace, which SciPy's work_ind names (copies of the other answers, factors, scales), is not here.
+- returns `info`: With full_output: 1 the sum of squares converged, 2 the parameters did, 3 both, 4 the iterations ran out (an implicit model's is 2 or 4); 10 more where the problem is not of full rank at the solution, 20 more where no parameter is determined.
+- returns `stopreason`: With full_output: that in SciPy's words, a list.
+"""
+odr(beta0, y, x; fcn, we = nothing, wd = nothing, fjacb = Mojolearn._UNSET, fjacd = Mojolearn._UNSET, extra_args = nothing, ifixx = nothing, ifixb = nothing, job = Mojolearn._UNSET, iprint = Mojolearn._UNSET, errfile = Mojolearn._UNSET, rptfile = Mojolearn._UNSET, ndigit = Mojolearn._UNSET, taufac = Mojolearn._UNSET, sstol = Mojolearn._UNSET, partol = Mojolearn._UNSET, maxit = Mojolearn._UNSET, stpb = nothing, stpd = nothing, sclb = nothing, scld = nothing, work = nothing, iwork = Mojolearn._UNSET, full_output = Mojolearn._UNSET, delta0 = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_odr_odr, (beta0 = beta0, y = y, x = x, we = we, wd = wd, extra_args = extra_args, ifixx = ifixx, ifixb = ifixb, stpb = stpb, stpd = stpd, sclb = sclb, scld = scld, work = work, delta0 = delta0), (fcn = fcn, fjacb = fjacb, fjacd = fjacd, job = job, iprint = iprint, errfile = errfile, rptfile = rptfile, ndigit = ndigit, taufac = taufac, sstol = sstol, partol = partol, maxit = maxit, iwork = iwork, full_output = full_output, device = device), kwargs)
+
+"""
+    odr_vjp(beta0, y, x, grad_beta; fcn, we, wd, fjacb, fjacd, extra_args, ifixx, ifixb, job, taufac, sstol, partol, maxit, sclb, scld, work, delta0, grad_delta, device, kwargs...)
+
+The gradient of a number in the data of a fit, given its gradient in the fitted beta (and delta): the vector-Jacobian product of odr, by the implicit function theorem at the solution. The arguments are odr's, and grad_beta and grad_delta. The fit is made again, then one linear solve with the whole Hessian of the sum of squares, the second derivatives of fcn among it, each observation's errors taken out as in the fit. Returns grad_x and grad_y, of their shapes, and grad_extra_args, grad_we and grad_wd where those are given, of theirs; the gradient in a matrix of weights is that of its symmetric part. An implicit model has no grad_y and no grad_we. The start, the scales and what was kept fixed have no gradient. Example: for the line y = b x with x exact (job 2) and data x = [1, 2], y = [1, 2], b is sum(x y) / sum(x x), and grad_beta = [1] gives grad_y = [0.2, 0.4]. Raises ValueError where the solution is no strict minimum: a parameter the data do not determine has no derivative.
+
+- `beta0`: an array (F32). The parameters' start, (p,).
+- `y`: an array (F32). The observed responses, (n,), or (q, n) with a row for each of q responses. For an implicit model the whole number q of its equations an observation.
+- `x`: an array (F32). The observed x, (n,), or (m, n) with a row for each of its m variables.
+- `grad_beta`: an array (F32). The number's gradient in the fitted beta, (p,).
+- `we`: an array (F32), optional. The weights of the errors in y: one number for all; (q,), the diagonal of every observation's matrix; (n,), one number an observation, for one response; (q, q), every observation's matrix; (q, n), the diagonals; (q, q, n), the matrices. A weight of 0 leaves an observation out. None is 1. For an implicit model one positive number, the first penalty (10).
+- `wd`: an array (F32), optional. The weights of the errors in x, in the shapes of we with m for q; every one positive, every matrix positive definite. None is 1.
+- `extra_args`: an array (F32), optional. Numbers for the inputs of fcn, fjacb and fjacd after beta and x, in their order.
+- `ifixx`: an array (F32), optional. Which numbers of x have errors: 0 takes one as exact, another number does not; (m,) for every observation, or x's shape. None: all have.
+- `ifixb`: an array (F32), optional. Which parameters are fitted, (p,): 0 keeps one at its start, another number lets it move. None: all are fitted.
+- `sclb`: an array (F32), optional. Scales of the parameters, (p,), positive: about one over each one's size. They shape the steps, not the answer. None: from beta0.
+- `scld`: an array (F32), optional. Scales of the errors in x, positive: one number, (m,), or x's shape. None: from x.
+- `work`: an array (F64), optional. For a restart (job's first digit 1): the work an earlier fit of the same data and model answered; the fit goes on from it, and beta0 gives the scales alone. With del_init 1 and no restart: an array that begins with the errors of x to start from.
+- `delta0`: an array (F32), optional. The start of the errors in x, of x's shape; None is 0.
+- `grad_delta`: an array (F32), optional. Its gradient in the fitted delta, of x's shape; None is 0.
+- `fcn` (default `nothing`): The model f(beta, x): a UserObjective whose program takes the parameters, p numbers in one input or in several, then x, then extra_args' numbers. Its x is either all the observations, (n,) or (m, n), and it answers (n,) or (q, n), as SciPy's function does; or one observation, m numbers, and it answers q.
+- `fjacb` (default `nothing`): The derivative of f in the parameters beta: a program of fcn's inputs that answers (q p, n), the row q' p + k that of response q' in parameter k, or q p numbers for one observation. None: the exact derivative of fcn's program, which is what a fit needs.
+- `fjacd` (default `nothing`): The derivative of f in x, as fjacb: (q m, n), or q m numbers for one observation. None: the exact one.
+- `job` (default `nothing`): ODRPACK's five digits, from the last: fit_type, 0 for errors in both variables, 1 for an implicit model, 2 for ordinary least squares, x exact; deriv, 0 or 1 for the derivatives of fcn itself, exact, or by forward (0) or central (1) differences where stpb, stpd or ndigit is given, 2 for fjacb and fjacd compared with the exact ones first, 3 for fjacb and fjacd as they are; var_calc, 0 for the covariance from derivatives at the solution, 1 from the last step's, 2 for none; del_init, 1 to start from the errors of x given, delta0 or the head of work; restart, 1 to go on from work. set_job writes it. None is 0 with fjacb and fjacd used where given.
+- `taufac` (default `nothing`): The first trust region's radius as a part of the first full step, in (0, 1]; None, or a value outside, is 1. Less where the first step goes too far.
+- `sstol` (default `nothing`): The fit ends when the sum of squares changes by less than this part of it, in (0, 1); None, or a value outside, is 1.49e-8, the square root of float64's rounding.
+- `partol` (default `nothing`): Or when the parameters and errors change by less than this part of their size, in (0, 1); None, or a value outside, is 3.67e-11, and 6.06e-6 for an implicit model.
+- `maxit` (default `nothing`): The most iterations. None, or a negative number, is 50, 10 for a restart, and 100 for an implicit model either way, which is what SciPy's odr does; 0 answers the numbers of the start itself.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (grad_x, grad_y, grad_extra_args, grad_we, grad_wd).
+
+- returns `grad_x`: The gradient in x, of its shape.
+- returns `grad_y`: The gradient in y, of its shape; absent for an implicit model.
+- returns `grad_extra_args`: With extra_args: the gradient in them, of their shape.
+- returns `grad_we`: With we: the gradient in it, of its shape; absent for an implicit model.
+- returns `grad_wd`: With wd: the gradient in it, of its shape.
+"""
+odr_vjp(beta0, y, x, grad_beta; fcn, we = nothing, wd = nothing, fjacb = Mojolearn._UNSET, fjacd = Mojolearn._UNSET, extra_args = nothing, ifixx = nothing, ifixb = nothing, job = Mojolearn._UNSET, taufac = Mojolearn._UNSET, sstol = Mojolearn._UNSET, partol = Mojolearn._UNSET, maxit = Mojolearn._UNSET, sclb = nothing, scld = nothing, work = nothing, delta0 = nothing, grad_delta = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_odr_odr_vjp, (beta0 = beta0, y = y, x = x, grad_beta = grad_beta, we = we, wd = wd, extra_args = extra_args, ifixx = ifixx, ifixb = ifixb, sclb = sclb, scld = scld, work = work, delta0 = delta0, grad_delta = grad_delta), (fcn = fcn, fjacb = fjacb, fjacd = fjacd, job = job, taufac = taufac, sstol = sstol, partol = partol, maxit = maxit, device = device), kwargs)
+
+"""
+    Data(x, y; we, wd, fix, meta, device)
+
+The data to fit, SciPy's Data(x, y, we, wd, fix): x of shape (n,) or (m, n), y of shape (n,) or (q, n), or for an implicit model the count q of its equations, and the weights of their errors, in any of the forms odr takes. x and y are the arrays, we and wd the weights the fit uses. fix marks the numbers of x that are exact with 0. Example: ODR(Data([0, 1, 2], [1, 3, 5]), unilinear).run().beta is (2, 1).
+
+- `x`: an array.
+- `y`: an array.
+- `we`: an array.
+- `wd`: an array.
+- `fix`: an array.
+- `meta`: SciPy's dict of labels: None only.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.we()`; `.wd()`.
+"""
+Data(x, y; we = Mojolearn._UNSET, wd = Mojolearn._UNSET, fix = Mojolearn._UNSET, meta = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("odr.Data", (x = x, y = y, we = we, wd = wd, fix = fix, meta = meta, device = device))
+
+"""
+    RealData(x, y; sx, sy, covx, covy, fix, meta, device)
+
+Data with the uncertainties of a measurement, SciPy's RealData(x, y, sx, sy, covx, covy, fix): standard deviations, whose weights are 1 / s^2, or covariance matrices, whose weights are their inverses. we and wd answer those weights.
+
+- `x`: an array.
+- `y`: an array.
+- `sx`: an array.
+- `sy`: an array.
+- `covx`: an array.
+- `covy`: an array.
+- `fix`: an array.
+- `meta`: SciPy's dict of labels: None only.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.we()`; `.wd()`.
+"""
+RealData(x, y; sx = Mojolearn._UNSET, sy = Mojolearn._UNSET, covx = Mojolearn._UNSET, covy = Mojolearn._UNSET, fix = Mojolearn._UNSET, meta = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("odr.RealData", (x = x, y = y, sx = sx, sy = sy, covx = covx, covy = covy, fix = fix, meta = meta, device = device))
+
+"""
+    Model(; fcn, fjacb, fjacd, extra_args, estimate, implicit, meta, device)
+
+The model to fit, SciPy's Model(fcn, fjacb, fjacd, extra_args, estimate, implicit): fcn is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the parameters and x, whose derivatives are exact, so fjacb and fjacd need not be given. fcn(beta, x) evaluates it, fjacb(beta, x) and fjacd(beta, x) its derivatives. The ready ones are unilinear, quadratic, exponential and multilinear, objects as in SciPy (in C++, Rust, Go, Mojo and Lean a call without arguments), and polynomial(order).
+
+- `fcn`: The model f(beta, x): a UserObjective whose program takes the parameters, p numbers in one input or in several, then x, then extra_args' numbers. Its x is either all the observations, (n,) or (m, n), and it answers (n,) or (q, n), as SciPy's function does; or one observation, m numbers, and it answers q.
+- `fjacb`: The derivative of f in the parameters beta: a program of fcn's inputs that answers (q p, n), the row q' p + k that of response q' in parameter k, or q p numbers for one observation. None: the exact derivative of fcn's program, which is what a fit needs.
+- `fjacd`: The derivative of f in x, as fjacb: (q m, n), or q m numbers for one observation. None: the exact one.
+- `extra_args`: an array.
+- `estimate`: SciPy's function that guesses beta0: None only.
+- `implicit`: Whether the model is implicit, f(beta, x + delta) = 0; its data then have the count of equations for y.
+- `meta`: SciPy's dict of labels: None only.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.fcn(beta, x)`; `.fjacb(beta, x)`; `.fjacd(beta, x)`.
+"""
+Model(; fcn = Mojolearn._UNSET, fjacb = Mojolearn._UNSET, fjacd = Mojolearn._UNSET, extra_args = Mojolearn._UNSET, estimate = Mojolearn._UNSET, implicit = Mojolearn._UNSET, meta = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("odr.Model", (fcn = fcn, fjacb = fjacb, fjacd = fjacd, extra_args = extra_args, estimate = estimate, implicit = implicit, meta = meta, device = device))
+
+"""
+    unilinear
+
+The model beta[0] x + beta[1], SciPy's unilinear. Example: ODR(Data(x, y), unilinear).run().
+
+A `Mojolearn.FittedObject`: `.fcn(beta, x)`; `.fjacb(beta, x)`; `.fjacd(beta, x)`.
+"""
+const unilinear = Mojolearn._ReadyObject("odr.unilinear")
+
+"""
+    quadratic
+
+The model (beta[0] x + beta[1]) x + beta[2], SciPy's quadratic.
+
+A `Mojolearn.FittedObject`: `.fcn(beta, x)`; `.fjacb(beta, x)`; `.fjacd(beta, x)`.
+"""
+const quadratic = Mojolearn._ReadyObject("odr.quadratic")
+
+"""
+    exponential
+
+The model beta[0] + exp(beta[1] x), SciPy's exponential.
+
+A `Mojolearn.FittedObject`: `.fcn(beta, x)`; `.fjacb(beta, x)`; `.fjacd(beta, x)`.
+"""
+const exponential = Mojolearn._ReadyObject("odr.exponential")
+
+"""
+    multilinear
+
+The model beta[0] + the sum of beta[j] x[j - 1] over x's variables, SciPy's multilinear.
+
+A `Mojolearn.FittedObject`: `.fcn(beta, x)`; `.fjacb(beta, x)`; `.fjacd(beta, x)`.
+"""
+const multilinear = Mojolearn._ReadyObject("odr.multilinear")
+
+"""
+    polynomial(order; device)
+
+The model beta[0] + the sum of beta[k] x**k for k from 1 to order, or over a list of powers, SciPy's polynomial(order).
+
+- `order`: The largest power, a whole number from 1 to 64, or a list of the powers.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.fcn(beta, x)`; `.fjacb(beta, x)`; `.fjacd(beta, x)`.
+"""
+polynomial(order; device = Mojolearn._UNSET) = Mojolearn._object_new("odr.polynomial", (order = order, device = device))
+
+"""
+    ODR(data, model; beta0, delta0, ifixb, ifixx, job, iprint, errfile, rptfile, ndigit, taufac, sstol, partol, maxit, stpb, stpd, sclb, scld, work, iwork, overwrite, device)
+
+A fit of a model to data with errors in both variables, SciPy's ODR(data, model, beta0, ...): run() makes it and answers an Output, set_job(fit_type=2) before it chooses ordinary least squares (1 an implicit model, 0 errors in both variables), restart(iter) goes on for iter more iterations from last_work, the work of an Output. Python gives it by itself: output is the last Output of run or restart. restart before run raises OdrError. Example: ODR(RealData(x, y, sx=sx, sy=sy), unilinear, beta0=[1, 0]).run().beta.
+
+- `data`: an array.
+- `model`: an array.
+- `beta0`: an array.
+- `delta0`: an array.
+- `ifixb`: an array.
+- `ifixx`: an array.
+- `job`: ODRPACK's five digits, from the last: fit_type, 0 for errors in both variables, 1 for an implicit model, 2 for ordinary least squares, x exact; deriv, 0 or 1 for the derivatives of fcn itself, exact, or by forward (0) or central (1) differences where stpb, stpd or ndigit is given, 2 for fjacb and fjacd compared with the exact ones first, 3 for fjacb and fjacd as they are; var_calc, 0 for the covariance from derivatives at the solution, 1 from the last step's, 2 for none; del_init, 1 to start from the errors of x given, delta0 or the head of work; restart, 1 to go on from work. set_job writes it. None is 0 with fjacb and fjacd used where given.
+- `iprint`: SciPy's printed reports: None only.
+- `errfile`: SciPy's file of errors: None only.
+- `rptfile`: SciPy's file of reports: None only.
+- `ndigit`: The good decimal digits of fcn's values, where they have fewer than float64's: the derivatives not given are then taken by differences, with steps of 10^(-ndigit / 2 - 2) of a number's size, of 10^(-ndigit / 3) for central ones, unless stpb or stpd says others; and rel_error is 10^-ndigit. None, or less than 2: exact derivatives, and rel_error is measured.
+- `taufac`: The first trust region's radius as a part of the first full step, in (0, 1]; None, or a value outside, is 1. Less where the first step goes too far.
+- `sstol`: The fit ends when the sum of squares changes by less than this part of it, in (0, 1); None, or a value outside, is 1.49e-8, the square root of float64's rounding.
+- `partol`: Or when the parameters and errors change by less than this part of their size, in (0, 1); None, or a value outside, is 3.67e-11, and 6.06e-6 for an implicit model.
+- `maxit`: The most iterations. None, or a negative number, is 50, 10 for a restart, and 100 for an implicit model either way, which is what SciPy's odr does; 0 answers the numbers of the start itself.
+- `stpb`: an array.
+- `stpd`: an array.
+- `sclb`: an array.
+- `scld`: an array.
+- `work`: an array.
+- `iwork`: SciPy's integer work array: None only.
+- `overwrite`: Whether SciPy's files may be replaced: False only.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.run()`; `.restart(iter, last_work)`; `.set_job(fit_type, deriv, var_calc, del_init, restart)`.
+"""
+ODR(data, model; beta0 = Mojolearn._UNSET, delta0 = Mojolearn._UNSET, ifixb = Mojolearn._UNSET, ifixx = Mojolearn._UNSET, job = Mojolearn._UNSET, iprint = Mojolearn._UNSET, errfile = Mojolearn._UNSET, rptfile = Mojolearn._UNSET, ndigit = Mojolearn._UNSET, taufac = Mojolearn._UNSET, sstol = Mojolearn._UNSET, partol = Mojolearn._UNSET, maxit = Mojolearn._UNSET, stpb = Mojolearn._UNSET, stpd = Mojolearn._UNSET, sclb = Mojolearn._UNSET, scld = Mojolearn._UNSET, work = Mojolearn._UNSET, iwork = Mojolearn._UNSET, overwrite = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("odr.ODR", (data = data, model = model, beta0 = beta0, delta0 = delta0, ifixb = ifixb, ifixx = ifixx, job = job, iprint = iprint, errfile = errfile, rptfile = rptfile, ndigit = ndigit, taufac = taufac, sstol = sstol, partol = partol, maxit = maxit, stpb = stpb, stpd = stpd, sclb = sclb, scld = scld, work = work, iwork = iwork, overwrite = overwrite, device = device))
+
+end # @eval Odr
+
 @eval Optimize begin
 
 """
@@ -24224,6 +26369,154 @@ Returns a `Mojolearn.FittedObject`: called with (x); `.matvec(x)`; `.matmat(X)`;
 LbfgsInvHessProduct(sk, yk; device = Mojolearn._UNSET) = Mojolearn._object_new("optimize.LbfgsInvHessProduct", (sk = sk, yk = yk, device = device))
 
 end # @eval Optimize
+
+@eval OptimizeElementwise begin
+
+"""
+    find_root(init; f, args, kwargs, tolerances, maxiter, callback, device, rest_...)
+
+Find a root of a function of one variable in each of many brackets at once (SciPy's scipy.optimize.elementwise.find_root), by Chandrupatla's method: inverse quadratic interpolation where it is safe, bisection elsewhere. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. init is the tuple (xl, xr) of the brackets' ends, between which f changes sign, or one array with them along its first axis (bracket_root's bracket). init and the arrays of args broadcast together, and each element is a problem of its own: it stops when its own tolerance is met, and its result does not depend on the others. On the GPU every element is a thread. The computation is in float32 when every array given is float32, else in float64. Returns SciPy's result: success, status, x, f_x, nfev, nit, bracket and f_bracket, each in the broadcast shape; bracket and f_bracket hold the ends (xl, xr) of the last bracket and f there along a first axis of 2. status is 0 where the root was found, -1 where f does not change sign between the ends, -2 where maxiter was reached and -3 where an end is not finite or f is not a number at both ends; x and f_x are NaN for -1 and -3. Where f is not a number at one end only the search goes on, as SciPy's does: it may find a root beyond it, or close in on the place where f stops being a number, which f_x tells. Example: with the program of x**2 - c, find_root(f, (0.0, 3.0), args=(np.array([1.0, 4.0]),)).x is [1, 2]. A recorded call has the derivative of x in args, by the implicit function theorem. Differences from SciPy: kwargs and callback take only None.
+
+- `init`: a list of arrays (F32/F64). The brackets' ends: the tuple (xl, xr), or one array with them along its first axis.
+- `args`: a list of arrays (F32/F64), optional. The program's inputs after x, in their order: a tuple of arrays or numbers, one for each input; in Python one number alone is a tuple of it. They broadcast with the others, and an element of f takes one number of each.
+- `f` (default `nothing`): The function: a UserObjective whose program takes x, one number, then one number of each array of args, and answers one value.
+- `kwargs` (default `nothing`): SciPy's keyword arguments of f. Must be None: a program's inputs have no names, and args gives them in their order.
+- `tolerances` (default `nothing`): Non-negative numbers under the keys xatol, xrtol, fatol and frtol, the absolute and relative tolerances on x and on f(x); a key left out keeps its default.
+- `maxiter` (default `nothing`): The most iterations of an element; None is as many as bisection needs for any bracket, 2046 in float64 and 254 in float32.
+- `callback` (default `nothing`): SciPy's per-iteration callback: only None is taken.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (success, status, x, f_x, nfev, nit, bracket, f_bracket).
+
+- returns `success`: Whether status is 0.
+- returns `status`: 0 found, -1 no change of sign, -2 maxiter reached, -3 an end is not finite or f is not a number at either end.
+- returns `x`: The roots.
+- returns `f_x`: f at the roots.
+- returns `nfev`: The evaluations of f.
+- returns `nit`: The iterations.
+- returns `bracket`: The ends (xl, xr) of the last bracket, xl first.
+- returns `f_bracket`: f at those ends.
+"""
+find_root(init; f, args = nothing, kwargs = Mojolearn._UNSET, tolerances = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, callback = Mojolearn._UNSET, device = Mojolearn._UNSET, rest_...) = Mojolearn._function_call(Mojolearn._F_optimize_elementwise_find_root, (init = init, args = args), (f = f, kwargs = kwargs, tolerances = tolerances, maxiter = maxiter, callback = callback, device = device), rest_)
+
+"""
+    find_minimum(init; f, args, kwargs, tolerances, maxiter, callback, device, rest_...)
+
+Find a minimum of a function of one variable in each of many brackets at once (SciPy's scipy.optimize.elementwise.find_minimum), by Chandrupatla's method: the minimum of the parabola through three points where two in a row agree, a golden section elsewhere. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. init is the tuple (xl, xm, xr) of points with f(xm) at most f(xl) and f(xr), or one array with them along its first axis (bracket_minimum's bracket). init and the arrays of args broadcast together, and each element is a problem of its own: it stops when its own tolerance is met, and its result does not depend on the others. On the GPU every element is a thread. The computation is in float32 when every array given is float32, else in float64. Returns SciPy's result: success, status, x, f_x, nfev, nit, bracket and f_bracket, each in the broadcast shape; bracket and f_bracket hold the points (xl, xm, xr) of the last bracket and f there along a first axis of 3. status is 0 where the minimum was found, -1 where init is no bracket, -2 where maxiter was reached and -3 where a value was not finite; x and f_x are NaN for -1 and -3. Example: with the program of (x - c)**2, find_minimum(f, (0.0, 1.0, 5.0), args=(2.0,)).x is 2. A recorded call has the derivatives of x and of f_x in args. Differences from SciPy: kwargs and callback take only None.
+
+- `init`: a list of arrays (F32/F64). The brackets' points: the tuple (xl, xm, xr), or one array with them along its first axis.
+- `args`: a list of arrays (F32/F64), optional. The program's inputs after x, in their order: a tuple of arrays or numbers, one for each input; in Python one number alone is a tuple of it. They broadcast with the others, and an element of f takes one number of each.
+- `f` (default `nothing`): The function: a UserObjective whose program takes x, one number, then one number of each array of args, and answers one value.
+- `kwargs` (default `nothing`): SciPy's keyword arguments of f. Must be None: a program's inputs have no names, and args gives them in their order.
+- `tolerances` (default `nothing`): Non-negative numbers under the keys xatol, xrtol, fatol and frtol, the absolute and relative tolerances on x and on f(x); a key left out keeps its default.
+- `maxiter` (default `100`): The most iterations of an element.
+- `callback` (default `nothing`): SciPy's per-iteration callback: only None is taken.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (success, status, x, f_x, nfev, nit, bracket, f_bracket).
+
+- returns `success`: Whether status is 0.
+- returns `status`: 0 found, -1 init is no bracket, -2 maxiter reached, -3 a value was not finite.
+- returns `x`: The minima's places.
+- returns `f_x`: f there.
+- returns `nfev`: The evaluations of f.
+- returns `nit`: The iterations.
+- returns `bracket`: The points (xl, xm, xr) of the last bracket, xl first.
+- returns `f_bracket`: f at those points.
+"""
+find_minimum(init; f, args = nothing, kwargs = Mojolearn._UNSET, tolerances = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, callback = Mojolearn._UNSET, device = Mojolearn._UNSET, rest_...) = Mojolearn._function_call(Mojolearn._F_optimize_elementwise_find_minimum, (init = init, args = args), (f = f, kwargs = kwargs, tolerances = tolerances, maxiter = maxiter, callback = callback, device = device), rest_)
+
+"""
+    bracket_root(xl0; f, xr0, xmin, xmax, factor, args, kwargs, maxiter, device, rest_...)
+
+Bracket a root of a function of one variable, for many functions at once (SciPy's scipy.optimize.elementwise.bracket_root): from the points xl0 and xr0 an end moves to the left and another to the right until f changes sign between two points of one of them. Without a limit in its direction an end's distance from the other starting point grows by factor a step; with one its distance to the limit shrinks by factor. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. All the arrays broadcast together, and each element is a search of its own; on the GPU every element is a thread. The computation is in float32 when every array given is float32, else in float64. Returns SciPy's result: success, status, bracket, f_bracket, nfev and nit, each in the broadcast shape; bracket and f_bracket hold the ends (xl, xr) and f there along a first axis of 2, and bracket is find_root's init. Where both ends pass a change of sign at one step, the narrower interval is answered, the left one of two alike. status is 0 where a bracket was found, -1 where both ends came to their limits without one, -2 where maxiter was reached, -3 where a value was not finite and -5 where xmin <= xl0 < xr0 <= xmax does not hold; the ends are then the farthest points asked for. Example: with the program of x - c and c = 10, bracket_root(f, 0.0, 1.0, args=(10.0,)).bracket is [8, 16]. Difference from SciPy: kwargs takes only None.
+
+- `xl0`: an array (F32/F64). The left starting point.
+- `xr0`: an array (F32/F64), optional. The right starting point; None is xl0 + 1, or an eighth of the way from xl0 to xmax where that is less.
+- `xmin`: an array (F32/F64), optional. The lowest abscissa the search may ask for; None is no limit.
+- `xmax`: an array (F32/F64), optional. The highest abscissa the search may ask for; None is no limit.
+- `factor`: an array (F32/F64), optional. How much farther each step goes, above 1; None is 2.
+- `args`: a list of arrays (F32/F64), optional. The program's inputs after x, in their order: a tuple of arrays or numbers, one for each input; in Python one number alone is a tuple of it. They broadcast with the others, and an element of f takes one number of each.
+- `f` (default `nothing`): The function: a UserObjective whose program takes x, one number, then one number of each array of args, and answers one value.
+- `kwargs` (default `nothing`): SciPy's keyword arguments of f. Must be None: a program's inputs have no names, and args gives them in their order.
+- `maxiter` (default `1000`): The most iterations of an element.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (success, status, bracket, f_bracket, nfev, nit).
+
+- returns `success`: Whether status is 0.
+- returns `status`: 0 found, -1 the limits were reached, -2 maxiter reached, -3 a value was not finite, -5 the starting points are not in order.
+- returns `bracket`: The ends (xl, xr).
+- returns `f_bracket`: f at those ends.
+- returns `nfev`: The evaluations of f.
+- returns `nit`: The iterations.
+"""
+bracket_root(xl0; f, xr0 = nothing, xmin = nothing, xmax = nothing, factor = nothing, args = nothing, kwargs = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, device = Mojolearn._UNSET, rest_...) = Mojolearn._function_call(Mojolearn._F_optimize_elementwise_bracket_root, (xl0 = xl0, xr0 = xr0, xmin = xmin, xmax = xmax, factor = factor, args = args), (f = f, kwargs = kwargs, maxiter = maxiter, device = device), rest_)
+
+"""
+    bracket_minimum(xm0; f, xl0, xr0, xmin, xmax, factor, args, kwargs, maxiter, device, rest_...)
+
+Bracket a minimum of a function of one variable, for many functions at once (SciPy's scipy.optimize.elementwise.bracket_minimum): from three points the search walks downhill until f rises again. Without a limit in its direction each step is factor times the one before; with one the distance to the limit shrinks by factor. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one x, then one number of each array of args, and answers one value. All the arrays broadcast together, and each element is a search of its own; on the GPU every element is a thread. The computation is in float32 when every array given is float32, else in float64. Returns SciPy's result: success, status, bracket, f_bracket, nfev and nit, each in the broadcast shape; bracket and f_bracket hold the points (xl, xm, xr) and f there along a first axis of 3, and bracket is find_minimum's init. status is 0 where a bracket was found, -1 where the search came to its limit (the limit is then the minimum of a function with one valley), -2 where maxiter was reached, -3 where a value was not finite and -5 where xmin <= xl0 < xm0 < xr0 <= xmax does not hold. Example: with the program of (x - c)**2 and c = 10, bracket_minimum(f, 0.0, args=(10.0,)).bracket is [4.5, 8.5, 16.5]. Difference from SciPy: kwargs takes only None.
+
+- `xm0`: an array (F32/F64). The middle starting point.
+- `xl0`: an array (F32/F64), optional. The left starting point; None is xm0 - 0.5, or a sixteenth of the way to xmin where that is less.
+- `xr0`: an array (F32/F64), optional. The right starting point; None is xm0 + 0.5, or a sixteenth of the way to xmax where that is less.
+- `xmin`: an array (F32/F64), optional. The lowest abscissa the search may ask for; None is no limit.
+- `xmax`: an array (F32/F64), optional. The highest abscissa the search may ask for; None is no limit.
+- `factor`: an array (F32/F64), optional. How much farther each step goes, above 1; None is 2.
+- `args`: a list of arrays (F32/F64), optional. The program's inputs after x, in their order: a tuple of arrays or numbers, one for each input; in Python one number alone is a tuple of it. They broadcast with the others, and an element of f takes one number of each.
+- `f` (default `nothing`): The function: a UserObjective whose program takes x, one number, then one number of each array of args, and answers one value.
+- `kwargs` (default `nothing`): SciPy's keyword arguments of f. Must be None: a program's inputs have no names, and args gives them in their order.
+- `maxiter` (default `1000`): The most iterations of an element.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (success, status, bracket, f_bracket, nfev, nit).
+
+- returns `success`: Whether status is 0.
+- returns `status`: 0 found, -1 the limit was reached, -2 maxiter reached, -3 a value was not finite, -5 the starting points are not in order.
+- returns `bracket`: The points (xl, xm, xr).
+- returns `f_bracket`: f at those points.
+- returns `nfev`: The evaluations of f.
+- returns `nit`: The iterations.
+"""
+bracket_minimum(xm0; f, xl0 = nothing, xr0 = nothing, xmin = nothing, xmax = nothing, factor = nothing, args = nothing, kwargs = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, device = Mojolearn._UNSET, rest_...) = Mojolearn._function_call(Mojolearn._F_optimize_elementwise_bracket_minimum, (xm0 = xm0, xl0 = xl0, xr0 = xr0, xmin = xmin, xmax = xmax, factor = factor, args = args), (f = f, kwargs = kwargs, maxiter = maxiter, device = device), rest_)
+
+"""
+    find_root_vjp(x, grad_x, args; f, device, kwargs...)
+
+The gradient of a number in args, given its gradient grad_x in the roots x that find_root answered with them: the vector-Jacobian product of the roots. By the implicit function theorem a root moves by -(df/da) / (df/dx) for each number a of args, both slopes the exact derivatives of the program at (x, args). x and grad_x have the shape of find_root's answer, with which args broadcasts. Returns grad_args, one gradient for each array of args and each element: its first axis is the arrays of args in their order, the others those of x. The gradient of an array of args that was repeated over elements is the sum of its row over them. A recorded call has its derivative in grad_x. An element whose grad_x is 0 has the gradient 0. The computation is in float32 when every array given is float32, else in float64. Example: with the program of x**2 - c at c = 4 and the root 2, find_root_vjp(f, 2.0, 1.0, (4.0,)) is [0.25].
+
+- `x`: an array (F32/F64). The roots.
+- `grad_x`: an array (F32/F64). The gradient in x, of its shape.
+- `args`: a list of arrays (F32/F64). The arrays of args find_root was given.
+- `f` (default `nothing`): The function: a UserObjective whose program takes x, one number, then one number of each array of args, and answers one value.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (grad_args).
+
+- returns `grad_args`: The gradient: a row an array of args, each of the shape of x.
+"""
+find_root_vjp(x, grad_x, args; f, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_elementwise_find_root_vjp, (x = x, grad_x = grad_x, args = args), (f = f, device = device), kwargs)
+
+"""
+    find_minimum_vjp(x, grad_x, args; f, grad_f_x, device, kwargs...)
+
+The gradient of a number in args, given its gradients grad_x and grad_f_x in the x and f_x that find_minimum answered with them: the vector-Jacobian product of the minima. The slope of f in x is 0 at a minimum, so the minimum moves by -(d2f/dx da) / (d2f/dx2) for each number a of args, and its value by df/da; the derivatives are the exact ones of the program at (x, args). x, grad_x and grad_f_x have the shape of find_minimum's answer, with which args broadcasts. Returns grad_args, one gradient for each array of args and each element: its first axis is the arrays of args in their order, the others those of x. The gradient of an array of args that was repeated over elements is the sum of its row over them. A recorded call has its derivative in grad_x and grad_f_x. An element whose given gradients are 0 has the gradient 0. The computation is in float32 when every array given is float32, else in float64. Example: with the program of (x - c)**2 at c = 2 and the minimum 2, find_minimum_vjp(f, 2.0, 1.0, (2.0,)) is [1].
+
+- `x`: an array (F32/F64). The minima's places.
+- `grad_x`: an array (F32/F64). The gradient in x, of its shape.
+- `args`: a list of arrays (F32/F64). The arrays of args find_minimum was given.
+- `grad_f_x`: an array (F32/F64), optional. The gradient in f_x, of the shape of x; None is 0.
+- `f` (default `nothing`): The function: a UserObjective whose program takes x, one number, then one number of each array of args, and answers one value.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (grad_args).
+
+- returns `grad_args`: The gradient: a row an array of args, each of the shape of x.
+"""
+find_minimum_vjp(x, grad_x, args; f, grad_f_x = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_elementwise_find_minimum_vjp, (x = x, grad_x = grad_x, args = args, grad_f_x = grad_f_x), (f = f, device = device), kwargs)
+
+end # @eval OptimizeElementwise
 
 @eval ParallelTraining begin
 
@@ -29300,6 +31593,100 @@ end # @eval AdaptersSingleCell
 @eval Sparse begin
 
 """
+    array_dot_gradient(data, shape, x, y; format, indices, indptr, row, col, offsets, device, kwargs...)
+
+The gradient of the sum of y * (A x) in the numbers A stores, its pattern fixed: for the number at (i, j) the sum over the vectors of x[j] y[i]. In data's shape. Example: with A = diag(5, 7), x = [1, 2] and y = [3, 4] it is [3, 8].
+
+- `data`: an array (F32/F64/I32/I64). The numbers stored: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+- `shape`: an array (I64). The rows and the columns.
+- `x`: an array (F32/F64/I32/I64). The vector, (N,), or the block of vectors in columns, (N, K).
+- `y`: an array (F32/F64/I32/I64). What each number of the product is multiplied by, in its shape.
+- `indices`: an array (I32), optional. The column of each entry ('csr', 'lil') or block ('bsr'), or the row of each ('csc').
+- `indptr`: an array (I32), optional. Where each row's entries start ('csr', 'bsr', 'lil'), or each column's ('csc'), and the end.
+- `row`: an array (I32), optional. The row of each entry ('coo', 'dok').
+- `col`: an array (I32), optional. The column of each entry ('coo', 'dok').
+- `offsets`: an array (I32), optional. The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+- `format` (default `"csr"`): The format the arrays are of.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (gradient).
+
+- returns `gradient`: One number for each stored.
+"""
+array_dot_gradient(data, shape, x, y; format = Mojolearn._UNSET, indices = nothing, indptr = nothing, row = nothing, col = nothing, offsets = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_array_dot_gradient, (data = data, shape = shape, x = x, y = y, indices = indices, indptr = indptr, row = row, col = col, offsets = offsets), (format = format, device = device), kwargs)
+
+"""
+    array_dot_adjoint_gradient(data, shape, x, y; format, indices, indptr, row, col, offsets, device, kwargs...)
+
+The gradient of the sum of y * (A.T x) in the numbers A stores: for the number at (i, j) the sum over the vectors of x[i] y[j]. Example: with A = [[0, 5], [0, 0]], x = [2, 1] and y = [1, 3] it is [6].
+
+- `data`: an array (F32/F64/I32/I64). The numbers stored: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+- `shape`: an array (I64). The rows and the columns.
+- `x`: an array (F32/F64/I32/I64). The vector, (N,), or the block of vectors in columns, (N, K).
+- `y`: an array (F32/F64/I32/I64). What each number of the product is multiplied by, in its shape.
+- `indices`: an array (I32), optional. The column of each entry ('csr', 'lil') or block ('bsr'), or the row of each ('csc').
+- `indptr`: an array (I32), optional. Where each row's entries start ('csr', 'bsr', 'lil'), or each column's ('csc'), and the end.
+- `row`: an array (I32), optional. The row of each entry ('coo', 'dok').
+- `col`: an array (I32), optional. The column of each entry ('coo', 'dok').
+- `offsets`: an array (I32), optional. The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+- `format` (default `"csr"`): The format the arrays are of.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (gradient).
+
+- returns `gradient`: One number for each stored.
+"""
+array_dot_adjoint_gradient(data, shape, x, y; format = Mojolearn._UNSET, indices = nothing, indptr = nothing, row = nothing, col = nothing, offsets = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_array_dot_adjoint_gradient, (data = data, shape = shape, x = x, y = y, indices = indices, indptr = indptr, row = row, col = col, offsets = offsets), (format = format, device = device), kwargs)
+
+"""
+    array_matmul_gradient(data, shape, other, y, y_indices, y_indptr; side, format, indices, indptr, row, col, offsets, device, kwargs...)
+
+The gradient of the sum of Y * (A @ B) in the numbers A stores (side 'left') or B stores ('right'), the patterns fixed. y, y_indices and y_indptr are the numbers of Y on the product's csr pattern. Example: with A = [[2]], B = [[3]] and Y = [[5]] it is [15] on the left and [10] on the right.
+
+- `data`: an array (F32/F64/I32/I64). The numbers stored: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+- `shape`: an array (I64). The rows and the columns.
+- `other`: an array (F32/F64/I32/I64). The other matrix, sparse or dense (its numbers that are not zero).
+- `y`: an array (F32/F64/I32/I64). What each number of the product is multiplied by.
+- `y_indices`: an array (I32). The column of each.
+- `y_indptr`: an array (I32). Where each row starts, and the end.
+- `indices`: an array (I32), optional. The column of each entry ('csr', 'lil') or block ('bsr'), or the row of each ('csc').
+- `indptr`: an array (I32), optional. Where each row's entries start ('csr', 'bsr', 'lil'), or each column's ('csc'), and the end.
+- `row`: an array (I32), optional. The row of each entry ('coo', 'dok').
+- `col`: an array (I32), optional. The column of each entry ('coo', 'dok').
+- `offsets`: an array (I32), optional. The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+- `side` (default `"left"`): 'left' for the gradient in A, 'right' in B.
+- `format` (default `"csr"`): The format the arrays are of.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (gradient).
+
+- returns `gradient`: One number for each stored.
+"""
+array_matmul_gradient(data, shape, other, y, y_indices, y_indptr; side = Mojolearn._UNSET, format = Mojolearn._UNSET, indices = nothing, indptr = nothing, row = nothing, col = nothing, offsets = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_array_matmul_gradient, (data = data, shape = shape, other = other, y = y, y_indices = y_indices, y_indptr = y_indptr, indices = indices, indptr = indptr, row = row, col = col, offsets = offsets), (side = side, format = format, device = device), kwargs)
+
+"""
+    array_sample(data, shape, other; format, indices, indptr, row, col, offsets, device, kwargs...)
+
+The numbers of another matrix at the places this one stores, 0 where the other has none: a mask, or a gradient put back on a pattern. In data's shape. Example: at the places of [[1, 2], [0, 3]] the matrix [[0, 5], [6, 7]] has [0, 5, 7].
+
+- `data`: an array (F32/F64/I32/I64). The numbers stored: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+- `shape`: an array (I64). The rows and the columns.
+- `other`: an array (F32/F64/I32/I64). The other matrix, sparse or dense (its numbers that are not zero).
+- `indices`: an array (I32), optional. The column of each entry ('csr', 'lil') or block ('bsr'), or the row of each ('csc').
+- `indptr`: an array (I32), optional. Where each row's entries start ('csr', 'bsr', 'lil'), or each column's ('csc'), and the end.
+- `row`: an array (I32), optional. The row of each entry ('coo', 'dok').
+- `col`: an array (I32), optional. The column of each entry ('coo', 'dok').
+- `offsets`: an array (I32), optional. The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+- `format` (default `"csr"`): The format the arrays are of.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (values).
+
+- returns `values`: One number for each stored.
+"""
+array_sample(data, shape, other; format = Mojolearn._UNSET, indices = nothing, indptr = nothing, row = nothing, col = nothing, offsets = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_array_sample, (data = data, shape = shape, other = other, indices = indices, indptr = indptr, row = row, col = col, offsets = offsets), (format = format, device = device), kwargs)
+
+"""
     kron(A, B; format, device, kwargs...)
 
 The Kronecker product of two matrices (scipy.sparse.kron): the matrix of blocks A[i, j] B. Example: kron([[0, 2], [5, 0]], [[1, 2], [3, 4]]) is [[0, 0, 2, 4], [0, 0, 6, 8], [5, 10, 0, 0], [15, 20, 0, 0]]. With format='bsr' a B that is at least half full is the block.
@@ -29872,6 +32259,218 @@ Write a sparse matrix to a .npz file as scipy.sparse.save_npz does: SciPy's load
 Returns its output, or a NamedTuple of its outputs by name ().
 """
 save_npz(matrix; file, compressed = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_save_npz, (matrix = matrix,), (file = file, compressed = compressed), kwargs)
+
+"""
+    csr_array(arg1; shape, dtype, copy, device)
+
+A sparse matrix by its rows (scipy.sparse.csr_array): data, indices and indptr, the form for products and for taking rows. arg1 is a matrix, dense or sparse, (M, N), (data, (row, col)) or (data, indices, indptr). Each row's columns ascend and repeated entries are added from the start. It is taken wherever a sparse matrix is: an estimator's X, sparse.linalg's solvers and aslinearoperator, hstack and the other functions of this module. In Python A @ B, A + B, A - B, A * B, A / 2, -A, A ** 2, A > B (and ==, !=, <, <=, >=), A[rows, columns] and A[i, j] = v are the methods matmul or dot, add, subtract, multiply or scale, divide, negative, power, compare, select or values_at, and set; a row or a column taken out has two axes. set makes the arrays anew, so one place costs as much as all of the matrix: give many places in one call, or build a lil_array or a dok_array and convert it once. Example: csr_array([[1, 0], [0, 2]]).dot([3, 4]) is [3, 8].
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.sin()`; `.tan()`; `.arcsin()`; `.arctan()`; `.sinh()`; `.tanh()`; `.arcsinh()`; `.arctanh()`; `.rint()`; `.sign()`; `.expm1()`; `.log1p()`; `.deg2rad()`; `.rad2deg()`; `.floor()`; `.ceil()`; `.trunc()`; `.sqrt()`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.max(axis, explicit)`; `.min(axis, explicit)`; `.argmax(axis)`; `.argmin(axis)`; `.diagonal(k)`; `.trace(offset)`; `.eliminate_zeros()`; `.sum_duplicates()`; `.sort_indices()`.
+"""
+csr_array(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.csr_array", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
+
+"""
+    csc_array(arg1; shape, dtype, copy, device)
+
+A sparse matrix by its columns (scipy.sparse.csc_array): the form for taking columns and for the direct solves. Its arguments and methods are csr_array's. Example: csc_array([[1, 0], [0, 2]]).T is the csr_array of the same arrays.
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.sin()`; `.tan()`; `.arcsin()`; `.arctan()`; `.sinh()`; `.tanh()`; `.arcsinh()`; `.arctanh()`; `.rint()`; `.sign()`; `.expm1()`; `.log1p()`; `.deg2rad()`; `.rad2deg()`; `.floor()`; `.ceil()`; `.trunc()`; `.sqrt()`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.max(axis, explicit)`; `.min(axis, explicit)`; `.argmax(axis)`; `.argmin(axis)`; `.diagonal(k)`; `.trace(offset)`; `.eliminate_zeros()`; `.sum_duplicates()`; `.sort_indices()`.
+"""
+csc_array(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.csc_array", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
+
+"""
+    coo_array(arg1; shape, dtype, copy, device)
+
+A sparse matrix by its entries' places (scipy.sparse.coo_array): the form for assembling one, for entries given twice at a place stay two and count as their sum. Its arguments and methods are csr_array's; with another operand it answers csr. Example: coo_array(([1, 2], ([0, 0], [1, 1])), shape=(1, 2)).toarray() is [[0, 3]].
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.sin()`; `.tan()`; `.arcsin()`; `.arctan()`; `.sinh()`; `.tanh()`; `.arcsinh()`; `.arctanh()`; `.rint()`; `.sign()`; `.expm1()`; `.log1p()`; `.deg2rad()`; `.rad2deg()`; `.floor()`; `.ceil()`; `.trunc()`; `.sqrt()`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.max(axis, explicit)`; `.min(axis, explicit)`; `.argmax(axis)`; `.argmin(axis)`; `.diagonal(k)`; `.trace(offset)`; `.eliminate_zeros()`; `.sum_duplicates()`; `.sort_indices()`.
+"""
+coo_array(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.coo_array", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
+
+"""
+    bsr_array(arg1; shape, dtype, copy, blocksize, device)
+
+A sparse matrix of dense blocks (scipy.sparse.bsr_array), for the matrices of vector-valued problems: its product takes a block at a time. data is (blocks, R, C). Its other arguments and its methods are csr_array's. Example: bsr_array([[1, 2], [3, 4]], blocksize=(2, 2)).dot([1, 1]) is [3, 7].
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `blocksize`: The rows and the columns of a block; None chooses a square of 1, 2, 3, 4 or 6 by how full its blocks would be.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.sin()`; `.tan()`; `.arcsin()`; `.arctan()`; `.sinh()`; `.tanh()`; `.arcsinh()`; `.arctanh()`; `.rint()`; `.sign()`; `.expm1()`; `.log1p()`; `.deg2rad()`; `.rad2deg()`; `.floor()`; `.ceil()`; `.trunc()`; `.sqrt()`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.max(axis, explicit)`; `.min(axis, explicit)`; `.argmax(axis)`; `.argmin(axis)`; `.diagonal(k)`; `.trace(offset)`; `.eliminate_zeros()`; `.sum_duplicates()`; `.sort_indices()`.
+"""
+bsr_array(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, blocksize = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.bsr_array", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, blocksize = blocksize, device = device))
+
+"""
+    dia_array(arg1; shape, dtype, copy, device)
+
+A sparse matrix by its diagonals (scipy.sparse.dia_array), for the matrices of grids: its product reads no column number. arg1 is also (data, offsets) with a shape: entry c of data's row d stands in column c of diagonal offsets[d]. Its other arguments and its methods are csr_array's. Example: dia_array(([[1, 2]], [0]), shape=(2, 2)).dot([3, 4]) is [3, 8].
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.sin()`; `.tan()`; `.arcsin()`; `.arctan()`; `.sinh()`; `.tanh()`; `.arcsinh()`; `.arctanh()`; `.rint()`; `.sign()`; `.expm1()`; `.log1p()`; `.deg2rad()`; `.rad2deg()`; `.floor()`; `.ceil()`; `.trunc()`; `.sqrt()`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.max(axis, explicit)`; `.min(axis, explicit)`; `.argmax(axis)`; `.argmin(axis)`; `.diagonal(k)`; `.trace(offset)`; `.eliminate_zeros()`; `.sum_duplicates()`; `.sort_indices()`.
+"""
+dia_array(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.dia_array", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
+
+"""
+    dok_array(arg1; shape, dtype, copy, device)
+
+A sparse matrix that is built place by place (scipy.sparse.dok_array): set puts numbers at places, many in one call, and a zero that is set is no entry. In Python A[i, j] = v only notes the number, and what was noted is put in its places together when the matrix is next read, so a loop over places is cheap. Its arithmetic answers csr. It is a form for building: convert it once, with tocsr(), and compute with the answer. Its entries are held in order as data, row and col. Example: A = dok_array((2, 2)); A.set([0, 1], [1, 0], [5, 6]); A.toarray() is [[0, 5], [6, 0]].
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.diagonal(k)`; `.trace(offset)`.
+"""
+dok_array(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.dok_array", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
+
+"""
+    lil_array(arg1; shape, dtype, copy, device)
+
+A sparse matrix that is built row by row (scipy.sparse.lil_array): as dok_array, a form for building, held by its rows. Convert it once, with tocsr(), and compute with the answer. Row i's columns are indices[indptr[i]:indptr[i + 1]], where SciPy has a list a row. Example: A = lil_array((2, 2)); A.set([0], [1], [5]); A.tocsr().nnz is 1.
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.diagonal(k)`; `.trace(offset)`.
+"""
+lil_array(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.lil_array", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
+
+"""
+    csr_matrix(arg1; shape, dtype, copy, device)
+
+csr_array under SciPy's older class (scipy.sparse.csr_matrix). What differs, as in SciPy: A * B is the matrix product and A ** n the matrix power (sparse.linalg.matrix_power) in Python, A.multiply(B) and A.power(n) being the ones number by number; and there are getrow(i), getcol(j) and getnnz(axis). Example: csr_matrix([[1, 0], [0, 2]]).dot([3, 4]) is [3, 8].
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.getrow(i)`; `.getcol(j)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.getnnz(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.sin()`; `.tan()`; `.arcsin()`; `.arctan()`; `.sinh()`; `.tanh()`; `.arcsinh()`; `.arctanh()`; `.rint()`; `.sign()`; `.expm1()`; `.log1p()`; `.deg2rad()`; `.rad2deg()`; `.floor()`; `.ceil()`; `.trunc()`; `.sqrt()`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.max(axis, explicit)`; `.min(axis, explicit)`; `.argmax(axis)`; `.argmin(axis)`; `.diagonal(k)`; `.trace(offset)`; `.eliminate_zeros()`; `.sum_duplicates()`; `.sort_indices()`.
+"""
+csr_matrix(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.csr_matrix", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
+
+"""
+    csc_matrix(arg1; shape, dtype, copy, device)
+
+csc_array under SciPy's older class (scipy.sparse.csc_matrix); csr_matrix says what differs. Example: csc_matrix([[1, 0], [0, 2]]).nnz is 2.
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.getrow(i)`; `.getcol(j)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.getnnz(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.sin()`; `.tan()`; `.arcsin()`; `.arctan()`; `.sinh()`; `.tanh()`; `.arcsinh()`; `.arctanh()`; `.rint()`; `.sign()`; `.expm1()`; `.log1p()`; `.deg2rad()`; `.rad2deg()`; `.floor()`; `.ceil()`; `.trunc()`; `.sqrt()`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.max(axis, explicit)`; `.min(axis, explicit)`; `.argmax(axis)`; `.argmin(axis)`; `.diagonal(k)`; `.trace(offset)`; `.eliminate_zeros()`; `.sum_duplicates()`; `.sort_indices()`.
+"""
+csc_matrix(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.csc_matrix", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
+
+"""
+    coo_matrix(arg1; shape, dtype, copy, device)
+
+coo_array under SciPy's older class (scipy.sparse.coo_matrix); csr_matrix says what differs. Example: coo_matrix(([5], ([0], [1])), shape=(2, 2)).toarray() is [[0, 5], [0, 0]].
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.getrow(i)`; `.getcol(j)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.getnnz(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.sin()`; `.tan()`; `.arcsin()`; `.arctan()`; `.sinh()`; `.tanh()`; `.arcsinh()`; `.arctanh()`; `.rint()`; `.sign()`; `.expm1()`; `.log1p()`; `.deg2rad()`; `.rad2deg()`; `.floor()`; `.ceil()`; `.trunc()`; `.sqrt()`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.max(axis, explicit)`; `.min(axis, explicit)`; `.argmax(axis)`; `.argmin(axis)`; `.diagonal(k)`; `.trace(offset)`; `.eliminate_zeros()`; `.sum_duplicates()`; `.sort_indices()`.
+"""
+coo_matrix(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.coo_matrix", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
+
+"""
+    bsr_matrix(arg1; shape, dtype, copy, blocksize, device)
+
+bsr_array under SciPy's older class (scipy.sparse.bsr_matrix); csr_matrix says what differs. Example: bsr_matrix([[1, 2], [3, 4]], blocksize=(2, 2)).data has the shape (1, 2, 2).
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `blocksize`: The rows and the columns of a block; None chooses a square of 1, 2, 3, 4 or 6 by how full its blocks would be.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.getrow(i)`; `.getcol(j)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.getnnz(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.sin()`; `.tan()`; `.arcsin()`; `.arctan()`; `.sinh()`; `.tanh()`; `.arcsinh()`; `.arctanh()`; `.rint()`; `.sign()`; `.expm1()`; `.log1p()`; `.deg2rad()`; `.rad2deg()`; `.floor()`; `.ceil()`; `.trunc()`; `.sqrt()`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.max(axis, explicit)`; `.min(axis, explicit)`; `.argmax(axis)`; `.argmin(axis)`; `.diagonal(k)`; `.trace(offset)`; `.eliminate_zeros()`; `.sum_duplicates()`; `.sort_indices()`.
+"""
+bsr_matrix(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, blocksize = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.bsr_matrix", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, blocksize = blocksize, device = device))
+
+"""
+    dia_matrix(arg1; shape, dtype, copy, device)
+
+dia_array under SciPy's older class (scipy.sparse.dia_matrix); csr_matrix says what differs. Example: dia_matrix(([[1, 2]], [0]), shape=(2, 2)).toarray() is [[1, 0], [0, 2]].
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.getrow(i)`; `.getcol(j)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.getnnz(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.sin()`; `.tan()`; `.arcsin()`; `.arctan()`; `.sinh()`; `.tanh()`; `.arcsinh()`; `.arctanh()`; `.rint()`; `.sign()`; `.expm1()`; `.log1p()`; `.deg2rad()`; `.rad2deg()`; `.floor()`; `.ceil()`; `.trunc()`; `.sqrt()`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.max(axis, explicit)`; `.min(axis, explicit)`; `.argmax(axis)`; `.argmin(axis)`; `.diagonal(k)`; `.trace(offset)`; `.eliminate_zeros()`; `.sum_duplicates()`; `.sort_indices()`.
+"""
+dia_matrix(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.dia_matrix", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
+
+"""
+    dok_matrix(arg1; shape, dtype, copy, device)
+
+dok_array under SciPy's older class (scipy.sparse.dok_matrix): a form for building. Example: dok_matrix((2, 2)).nnz is 0.
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.getrow(i)`; `.getcol(j)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.getnnz(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.diagonal(k)`; `.trace(offset)`.
+"""
+dok_matrix(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.dok_matrix", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
+
+"""
+    lil_matrix(arg1; shape, dtype, copy, device)
+
+lil_array under SciPy's older class (scipy.sparse.lil_matrix): a form for building. Example: lil_matrix((2, 2)).nnz is 0.
+
+- `arg1`: an array.
+- `shape`: an array.
+- `dtype`: The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have.
+- `copy`: Whether the answer must not share arrays with what it is made of. It never does, so either value is met.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.toarray()`; `.todense()`; `.tocsr(copy)`; `.tocsc(copy)`; `.tocoo(copy)`; `.tobsr(blocksize, copy)`; `.todia(copy)`; `.todok(copy)`; `.tolil(copy)`; `.asformat(format, copy)`; `.copy()`; `.astype(dtype)`; `.transpose()`; `.T()`; `.select(rows, columns)`; `.getrow(i)`; `.getcol(j)`; `.values_at(rows, columns)`; `.set(rows, columns, values)`; `.setdiag(values, k)`; `.reshape(shape)`; `.resize(shape)`; `.count_nonzero(axis)`; `.getnnz(axis)`; `.dot(x)`; `.rdot(x)`; `.matmul(other)`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.maximum(other)`; `.minimum(other)`; `.compare(other, comparison)`; `.scale(x)`; `.divide(x)`; `.abs()`; `.negative()`; `.power(n)`; `.nonzero()`; `.sum(axis)`; `.mean(axis)`; `.diagonal(k)`; `.trace(offset)`.
+"""
+lil_matrix(arg1; shape = Mojolearn._UNSET, dtype = Mojolearn._UNSET, copy = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.lil_matrix", (arg1 = arg1, shape = shape, dtype = dtype, copy = copy, device = device))
 
 end # @eval Sparse
 
@@ -30702,7 +33301,7 @@ Returns a `Mojolearn.FittedObject`: `.matvec(x)`; `.rmatvec(x)`; `.matmat(X)`; `
 LinearOperator(shape; matvec = Mojolearn._UNSET, rmatvec = Mojolearn._UNSET, matmat = Mojolearn._UNSET, dtype = Mojolearn._UNSET, rmatmat = Mojolearn._UNSET, args = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.linalg.LinearOperator", (shape = shape, matvec = matvec, rmatvec = rmatvec, matmat = matmat, dtype = dtype, rmatmat = rmatmat, args = args, device = device))
 
 """
-    aslinearoperator(A; device)
+    aslinearoperator(; A, device)
 
 A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO matrix, or a dense array. A solver given it does what it does with the matrix; combined with other operators it is applied product by product.
 
@@ -30711,7 +33310,7 @@ A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO mat
 
 Returns a `Mojolearn.FittedObject`: `.matvec(x)`; `.rmatvec(x)`; `.matmat(X)`; `.rmatmat(X)`; called with (x); `.dot(x)`; `.adjoint()`; `.transpose()`; `.H()`; `.T()`; `.add(other)`; `.subtract(other)`; `.multiply(other)`; `.scaled(alpha)`; `.negated()`; `.power(p)`; `.block_diagonal(other)`; `.kronecker(other)`.
 """
-aslinearoperator(A; device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.linalg.aslinearoperator", (A = A, device = device))
+aslinearoperator(; A = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("sparse.linalg.aslinearoperator", (A = A, device = device))
 
 """
     MultilevelSolver(hierarchy; device)
@@ -36655,7 +39254,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 eval_sh_chebyu(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_sh_chebyu, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
-    eval_jacobi(n, alpha, beta, x; out, var"where", casting, device, kwargs...)
+    eval_jacobi(n, alpha, beta, x; out, var"where", casting, derivative, device, kwargs...)
 
 The Jacobi polynomial of the parameters alpha and beta and degree n, element by element over the broadcast arguments (scipy.special.eval_jacobi); 0 for a whole n < 0. For a fractional n its hypergeometric form binom(n + alpha, n) 2F1(-n, n + alpha + beta + 1; alpha + 1; (1 - x) / 2). NaN for a whole degree above 10^6. Example: eval_jacobi(2, 1.0, 1.0, 0.5) is 0.1875.
 
@@ -36666,16 +39265,17 @@ The Jacobi polynomial of the parameters alpha and beta and degree n, element by 
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
 - `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
+- `derivative` (default `nothing`): None for the value; 'alpha' or 'beta' for its derivative in that parameter, at a whole degree, a real x and both parameters above -1 (NaN elsewhere).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_jacobi(n, alpha, beta, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_jacobi, (n = n, alpha = alpha, beta = beta, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
+eval_jacobi(n, alpha, beta, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, derivative = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_jacobi, (n = n, alpha = alpha, beta = beta, x = x, out = out, var"where" = var"where"), (casting = casting, derivative = derivative, device = device), kwargs)
 
 """
-    eval_sh_jacobi(n, p, q, x; out, var"where", casting, device, kwargs...)
+    eval_sh_jacobi(n, p, q, x; out, var"where", casting, derivative, device, kwargs...)
 
 The shifted Jacobi polynomial G_n(p, q, x), the Jacobi polynomial of the parameters p - q and q - 1 at 2 x - 1 over binom(2 n + p - 1, n), whose leading coefficient is 1, element by element over the broadcast arguments (scipy.special.eval_sh_jacobi). As eval_jacobi. Example: eval_sh_jacobi(1, 3.0, 2.0, 0.75) is 0.75 - 2/4 = 0.25.
 
@@ -36686,16 +39286,17 @@ The shifted Jacobi polynomial G_n(p, q, x), the Jacobi polynomial of the paramet
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
 - `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
+- `derivative` (default `nothing`): None for the value; 'p' or 'q' for its derivative in that parameter, at a whole degree, a real x, p - q above -1 and q above 0 (NaN elsewhere).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_sh_jacobi(n, p, q, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_sh_jacobi, (n = n, p = p, q = q, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
+eval_sh_jacobi(n, p, q, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, derivative = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_sh_jacobi, (n = n, p = p, q = q, x = x, out = out, var"where" = var"where"), (casting = casting, derivative = derivative, device = device), kwargs)
 
 """
-    eval_gegenbauer(n, alpha, x; out, var"where", casting, device, kwargs...)
+    eval_gegenbauer(n, alpha, x; out, var"where", casting, derivative, device, kwargs...)
 
 The Gegenbauer (ultraspherical) polynomial of the parameter alpha and degree n, element by element over the broadcast arguments (scipy.special.eval_gegenbauer); 0 for a whole n < 0, and for n > 0 at alpha = 0. For a fractional n its hypergeometric form. NaN for a whole degree above 10^6. Example: eval_gegenbauer(2, 2.0, 0.5) is 1.0.
 
@@ -36705,13 +39306,14 @@ The Gegenbauer (ultraspherical) polynomial of the parameter alpha and degree n, 
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
 - `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
+- `derivative` (default `nothing`): None for the value; 'alpha' for its derivative in that parameter, at a whole degree and a real x (NaN at another degree).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_gegenbauer(n, alpha, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_gegenbauer, (n = n, alpha = alpha, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
+eval_gegenbauer(n, alpha, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, derivative = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_gegenbauer, (n = n, alpha = alpha, x = x, out = out, var"where" = var"where"), (casting = casting, derivative = derivative, device = device), kwargs)
 
 """
     eval_laguerre(n, x; out, var"where", casting, device, kwargs...)
@@ -36732,7 +39334,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 eval_laguerre(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_laguerre, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
-    eval_genlaguerre(n, alpha, x; out, var"where", casting, device, kwargs...)
+    eval_genlaguerre(n, alpha, x; out, var"where", casting, derivative, device, kwargs...)
 
 The generalized Laguerre polynomial of the parameter alpha > -1 and degree n, element by element over the broadcast arguments (scipy.special.eval_genlaguerre); 0 for a whole n < 0, and for a fractional n binom(n + alpha, n) 1F1(-n; alpha + 1; x). NaN for alpha <= -1 and for a whole degree above 10^6. Example: eval_genlaguerre(2, 1.0, 1.0) is 0.5.
 
@@ -36742,13 +39344,14 @@ The generalized Laguerre polynomial of the parameter alpha > -1 and degree n, el
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
 - `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
+- `derivative` (default `nothing`): None for the value; 'alpha' for its derivative in that parameter, at a whole degree, a real x and alpha above -1 (NaN elsewhere).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_genlaguerre(n, alpha, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_genlaguerre, (n = n, alpha = alpha, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
+eval_genlaguerre(n, alpha, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, derivative = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_genlaguerre, (n = n, alpha = alpha, x = x, out = out, var"where" = var"where"), (casting = casting, derivative = derivative, device = device), kwargs)
 
 """
     eval_hermite(n, x; out, var"where", casting, device, kwargs...)
@@ -36925,6 +39528,56 @@ Returns its output, or a NamedTuple of its outputs by name (x, w, mu).
 - returns `mu`: With mu=True: the sum of the weights, pi / 2.
 """
 roots_chebyu(n; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_roots_chebyu, (n = n,), (mu = mu, device = device), kwargs)
+
+"""
+    poly1d_value_backward(grad_y, coef, x; evaluation, wrt, device, kwargs...)
+
+The gradient of poly1d_value from the gradient grad_y of its values: with wrt='x' grad_y times the polynomial's slope at each point, with wrt='coef' for the coefficient of each power the sum over the points of grad_y times that power of x (of a polynomial without an evaluation, whose values are of its coefficients). Example: poly1d_value_backward([1, 1], [1, 0, -1], [2, 3], wrt='coef') is [13, 5, 2].
+
+- `grad_y`: an array (F64). The gradient of the values, of their shape.
+- `coef`: an array (F64). The polynomial's coefficients, the highest power first: a line of at least one, or one number.
+- `x`: an array (F64). The points, any shape.
+- `evaluation`: an array (F64), optional. What legendre, jacobi and the other orthogonal polynomials answer under that name; None or empty: the values are of the coefficients.
+- `wrt` (default `"x"`): What the gradient is in: 'x' or 'coef'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (gradient).
+
+- returns `gradient`: The gradient, of x's shape or of coef's.
+"""
+poly1d_value_backward(grad_y, coef, x; evaluation = nothing, wrt = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_poly1d_value_backward, (grad_y = grad_y, coef = coef, x = x, evaluation = evaluation), (wrt = wrt, device = device), kwargs)
+
+"""
+    poly1d_compose_backward(grad_coef, coef, other; device, kwargs...)
+
+The gradient of poly1d_compose in coef from the gradient grad_coef of its coefficients: for the coefficient of x^k the sum of grad_coef times the coefficients of other^k. (The gradient in other is grad_coef correlated with poly1d_compose(poly1d_deriv(coef), other).) Example: poly1d_compose_backward([1, 10, 100], [1, 2, 3], [2, 1]) is [144, 120, 100].
+
+- `grad_coef`: an array (F64). The gradient of the composed polynomial's coefficients, as many.
+- `coef`: an array (F64). The polynomial's coefficients, the highest power first: a line of at least one, or one number.
+- `other`: an array (F64). The other polynomial's coefficients, the highest power first, or a number.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (gradient).
+
+- returns `gradient`: The gradient, of coef's shape.
+"""
+poly1d_compose_backward(grad_coef, coef, other; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_poly1d_compose_backward, (grad_coef = grad_coef, coef = coef, other = other), (device = device,), kwargs)
+
+"""
+    poly1d_roots_backward(grad_roots, coef, roots; device, kwargs...)
+
+The gradient of a polynomial's roots in its coefficients, from the gradient grad_roots of the roots: a root z moves by -z^k / p'(z) with the coefficient of x^k. Complex roots are given as rows (real part, imaginary part), and their gradient so too. Refused where roots meet, since a root where others meet it has no derivative. Example: the roots of x^2 - 3 x + 2 are 1 and 2, and poly1d_roots_backward([1, 10], [1, -3, 2], [1, 2]) is [-39, -19, -9].
+
+- `grad_roots`: an array (F64). The gradient of the roots, of their shape.
+- `coef`: an array (F64). The polynomial's coefficients, the highest power first: a line of at least one, or one number.
+- `roots`: an array (F64). The roots, (m,), or (m, 2) of real and imaginary parts.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (gradient).
+
+- returns `gradient`: The gradient, of coef's shape.
+"""
+poly1d_roots_backward(grad_roots, coef, roots; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_poly1d_roots_backward, (grad_roots = grad_roots, coef = coef, roots = roots), (device = device,), kwargs)
 
 """
     roots_legendre(; n, mu, device, kwargs...)
@@ -37546,6 +40199,221 @@ Returns its output, or a NamedTuple of its outputs by name (w, wp).
 - returns `wp`: Its derivative, as w.
 """
 pbwa(a, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pbwa, (a = a, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
+
+"""
+    poly1d(c_or_r; r, variable, device)
+
+A polynomial in one variable, numpy's poly1d(c_or_r, r): given by its coefficients, the highest power first, or with r=True by its zeros. legendre, jacobi and scipy.special's other orthogonal polynomials answer one with their Gauss rule beside it, SciPy's orthopoly1d: nodes, weights (a row of zero, weight, weight over the weight function for each), limits, normcoef and monic. Called with points it gives the values, an orthogonal polynomial's by its own recurrence at any degree. +, -, * with polynomials and numbers, / by a number, ** (the method power), and deriv, integ and polydiv answer polynomials of their coefficients alone, as numpy's do. coef holds the coefficients, coefficient(k) is that of x^k (numpy's p[k]), r (or roots) the zeros and order the degree; compose(q) is the polynomial p(q(x)), equal(q) whether the two are one, and weight_func(x) the weight function of an orthogonal polynomial, SciPy's attribute of that name. The coefficients are real, and a polynomial does not change: poly1d(p.coef) is a new one, without the zeros a sum may leave in front. A polynomial is not printed. Example: poly1d([1, 0, -1])(2) is 3.
+
+- `c_or_r`: an array.
+- `r`: The numbers are the polynomial's zeros.
+- `variable`: Must be None: the letter numpy prints a polynomial with.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+poly1d(c_or_r; r = Mojolearn._UNSET, variable = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.poly1d", (c_or_r = c_or_r, r = r, variable = variable, device = device))
+
+"""
+    legendre(n; monic, device)
+
+The Legendre polynomial of degree n as a poly1d.
+
+- `n`: The degree, at least 0.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+legendre(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.legendre", (n = n, monic = monic, device = device))
+
+"""
+    chebyt(n; monic, device)
+
+The Chebyshev polynomial of the first kind as a poly1d.
+
+- `n`: The degree, at least 0.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+chebyt(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.chebyt", (n = n, monic = monic, device = device))
+
+"""
+    chebyu(n; monic, device)
+
+The Chebyshev polynomial of the second kind as a poly1d.
+
+- `n`: The degree, at least 0.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+chebyu(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.chebyu", (n = n, monic = monic, device = device))
+
+"""
+    chebyc(n; monic, device)
+
+The Chebyshev polynomial of the first kind on [-2, 2] as a poly1d.
+
+- `n`: The degree, at least 0.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+chebyc(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.chebyc", (n = n, monic = monic, device = device))
+
+"""
+    chebys(n; monic, device)
+
+The Chebyshev polynomial of the second kind on [-2, 2] as a poly1d.
+
+- `n`: The degree, at least 0.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+chebys(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.chebys", (n = n, monic = monic, device = device))
+
+"""
+    jacobi(n, alpha, beta; monic, device)
+
+The Jacobi polynomial as a poly1d.
+
+- `n`: The degree, at least 0.
+- `alpha`: The parameter alpha, above -1.
+- `beta`: The parameter beta, above -1.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+jacobi(n, alpha, beta; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.jacobi", (n = n, alpha = alpha, beta = beta, monic = monic, device = device))
+
+"""
+    laguerre(n; monic, device)
+
+The Laguerre polynomial as a poly1d.
+
+- `n`: The degree, at least 0.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+laguerre(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.laguerre", (n = n, monic = monic, device = device))
+
+"""
+    genlaguerre(n, alpha; monic, device)
+
+The generalized Laguerre polynomial as a poly1d.
+
+- `n`: The degree, at least 0.
+- `alpha`: The parameter alpha, above -1.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+genlaguerre(n, alpha; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.genlaguerre", (n = n, alpha = alpha, monic = monic, device = device))
+
+"""
+    hermite(n; monic, device)
+
+The physicists' Hermite polynomial as a poly1d.
+
+- `n`: The degree, at least 0.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+hermite(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.hermite", (n = n, monic = monic, device = device))
+
+"""
+    hermitenorm(n; monic, device)
+
+The probabilists' Hermite polynomial as a poly1d.
+
+- `n`: The degree, at least 0.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+hermitenorm(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.hermitenorm", (n = n, monic = monic, device = device))
+
+"""
+    gegenbauer(n, alpha; monic, device)
+
+The Gegenbauer polynomial as a poly1d.
+
+- `n`: The degree, at least 0.
+- `alpha`: The parameter alpha, above -0.5.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+gegenbauer(n, alpha; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.gegenbauer", (n = n, alpha = alpha, monic = monic, device = device))
+
+"""
+    sh_legendre(n; monic, device)
+
+The shifted Legendre polynomial as a poly1d.
+
+- `n`: The degree, at least 0.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+sh_legendre(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.sh_legendre", (n = n, monic = monic, device = device))
+
+"""
+    sh_chebyt(n; monic, device)
+
+The shifted Chebyshev polynomial of the first kind as a poly1d.
+
+- `n`: The degree, at least 0.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+sh_chebyt(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.sh_chebyt", (n = n, monic = monic, device = device))
+
+"""
+    sh_chebyu(n; monic, device)
+
+The shifted Chebyshev polynomial of the second kind as a poly1d.
+
+- `n`: The degree, at least 0.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+sh_chebyu(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.sh_chebyu", (n = n, monic = monic, device = device))
+
+"""
+    sh_jacobi(n, p, q; monic, device)
+
+The shifted Jacobi polynomial as a poly1d.
+
+- `n`: The degree, at least 0.
+- `p`: The first parameter, above q - 1.
+- `q`: The second parameter, above 0.
+- `monic`: Divide the polynomial by its leading coefficient.
+- `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+"""
+sh_jacobi(n, p, q; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.sh_jacobi", (n = n, p = p, q = q, monic = monic, device = device))
 
 end # @eval Special
 
@@ -72883,6 +75751,1453 @@ Mojolearn._frozen_law(d::Frozen) = ("moyal", merge((; ), d.kwargs))
 
 end # @eval StatsMoyal
 
+@eval StatsMstats begin
+
+"""
+    gmean(a; axis, dtype, weights, nan_policy, keepdims, a_mask, weights_mask, device, kwargs...)
+
+Geometric mean of the values that are not masked (scipy.stats.mstats.gmean): stats.gmean over them, weighted where weights are given. A slice whose every value is masked answers NaN. The same bits come out on the CPU and on every GPU. Example: gmean([1, 4, 100], a_mask=[0, 0, 1]) is 2.0.
+
+- `a`: an array (F32). The data, of any rank.
+- `weights`: an array (F32), optional. The weight of each value, broadcastable with a (None: every value counts once).
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `weights_mask`: an array (F32), optional. The mask of the weights: a value whose weight is masked does not count.
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `dtype` (default `nothing`): Only None: the values are taken as float32 and the mean is computed and returned in float64.
+- `nan_policy` (default `"propagate"`): A NaN that is not masked: 'propagate' gives NaN for its slice, 'omit' leaves it out, 'raise' refuses.
+- `keepdims` (default `false`): Keep the reduced axis with length one.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The geometric mean of each slice (a scalar for 1-D data).
+"""
+gmean(a; axis = Mojolearn._UNSET, dtype = Mojolearn._UNSET, weights = nothing, nan_policy = Mojolearn._UNSET, keepdims = Mojolearn._UNSET, a_mask = nothing, weights_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_gmean, (a = Mojolearn._unmasked(a), weights = Mojolearn._unmasked(weights), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask"), weights_mask = Mojolearn._mask_given(weights, weights_mask, "weights_mask")), (axis = axis, dtype = dtype, nan_policy = nan_policy, keepdims = keepdims, device = device), kwargs)
+
+"""
+    hmean(a; axis, dtype, weights, nan_policy, keepdims, a_mask, weights_mask, device, kwargs...)
+
+Harmonic mean of the values that are not masked (scipy.stats.mstats.hmean): stats.hmean over them. A negative value gives NaN, with a warning; a slice whose every value is masked answers NaN. The same bits come out on the CPU and on every GPU. Example: hmean([1, 4, 100], a_mask=[0, 0, 1]) is 1.6.
+
+- `a`: an array (F32). The data, of any rank.
+- `weights`: an array (F32), optional. The weight of each value, broadcastable with a (None: every value counts once).
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `weights_mask`: an array (F32), optional. The mask of the weights: a value whose weight is masked does not count.
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `dtype` (default `nothing`): Only None: the values are taken as float32 and the mean is computed and returned in float64.
+- `nan_policy` (default `"propagate"`): A NaN that is not masked: 'propagate' gives NaN for its slice, 'omit' leaves it out, 'raise' refuses.
+- `keepdims` (default `false`): Keep the reduced axis with length one.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The harmonic mean of each slice (a scalar for 1-D data).
+"""
+hmean(a; axis = Mojolearn._UNSET, dtype = Mojolearn._UNSET, weights = nothing, nan_policy = Mojolearn._UNSET, keepdims = Mojolearn._UNSET, a_mask = nothing, weights_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_hmean, (a = Mojolearn._unmasked(a), weights = Mojolearn._unmasked(weights), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask"), weights_mask = Mojolearn._mask_given(weights, weights_mask, "weights_mask")), (axis = axis, dtype = dtype, nan_policy = nan_policy, keepdims = keepdims, device = device), kwargs)
+
+"""
+    moment(a; moment, axis, a_mask, device, kwargs...)
+
+Moment about the mean of the values that are not masked (scipy.stats.mstats.moment): the mean of (a - mean)**moment. Several moments add a leading axis, one row each. Example: moment([1, 2, 3, 4, 5, 99], 2, a_mask=[0, 0, 0, 0, 0, 1]) is 2.0.
+
+- `a`: an array (F32). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `moment` (default `1`): The order of the moment, an integer, or several.
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The moment of each slice (a scalar for 1-D data and one order).
+- returns `mask`: The mask of the answer: 1 for a slice without a value that counts, else 0.
+"""
+moment(a; moment = Mojolearn._UNSET, axis = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_moment, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (moment = moment, axis = axis, device = device), kwargs)
+
+"""
+    skew(a; axis, bias, a_mask, device, kwargs...)
+
+Skewness of the values that are not masked (scipy.stats.mstats.skew): their third standardized moment, 0 where they are all equal (stats.skew answers NaN there). Example: skew([0, 0, 3, 50], a_mask=[0, 0, 0, 1]) is 0.7071.
+
+- `a`: an array (F32). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `bias` (default `true`): False corrects the statistic for statistical bias.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The skewness of each slice (a scalar for 1-D data).
+- returns `mask`: The mask of the answer: 1 for a slice without a value that counts, else 0.
+"""
+skew(a; axis = Mojolearn._UNSET, bias = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_skew, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (axis = axis, bias = bias, device = device), kwargs)
+
+"""
+    kurtosis(a; axis, fisher, bias, a_mask, device, kwargs...)
+
+Kurtosis of the values that are not masked (scipy.stats.mstats.kurtosis): their fourth standardized moment, less 3 with fisher=True. Where they are all equal it is -3, or 0 with fisher=False (stats.kurtosis answers NaN there). Example: kurtosis([0, 0, 3, 50], a_mask=[0, 0, 0, 1]) is -1.5.
+
+- `a`: an array (F32). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `fisher` (default `true`): Fisher's definition (0 for the normal distribution) or Pearson's (3).
+- `bias` (default `true`): False corrects the statistic for statistical bias.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The kurtosis of each slice (a scalar for 1-D data).
+- returns `mask`: The mask of the answer: 1 for a slice without a value that counts, else 0.
+"""
+kurtosis(a; axis = Mojolearn._UNSET, fisher = Mojolearn._UNSET, bias = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_kurtosis, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (axis = axis, fisher = fisher, bias = bias, device = device), kwargs)
+
+"""
+    variation(a; axis, ddof, a_mask, device, kwargs...)
+
+Coefficient of variation of the values that are not masked (scipy.stats.mstats.variation): their standard deviation over their mean. Example: variation([1, 3, 50], a_mask=[0, 0, 1]) is 0.5.
+
+- `a`: an array (F32). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `ddof` (default `0`): Delta degrees of freedom of the variance: its divisor is n - ddof, n the number of values that count.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The coefficient of variation of each slice (a scalar for 1-D data).
+- returns `mask`: The mask of the answer: 1 for a slice with no more than ddof values that count, or with none, else 0.
+"""
+variation(a; axis = Mojolearn._UNSET, ddof = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_variation, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (axis = axis, ddof = ddof, device = device), kwargs)
+
+"""
+    tmean(a; limits_low, limits_high, inclusive_low, inclusive_high, axis, a_mask, device, kwargs...)
+
+Mean of the values that are not masked and lie within limits=(low, high) (scipy.stats.mstats.tmean). A slice with none answers NaN. The limits are compared in float64, the values summed from float32 in one fixed order. Example: tmean([0, 1, 2, 3], (1, 3), a_mask=[0, 0, 1, 0]) is 2.0.
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `limits_low` (default `nothing`): The lower limit, the first of Python's limits=(low, high) (None: no lower limit). In Python one number is both limits and None is no limit.
+- `limits_high` (default `nothing`): The upper limit, the second of Python's limits=(low, high) (None: no upper limit).
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The trimmed mean of each slice (a scalar with axis=None).
+- returns `mask`: The mask of the answer: 1 for a slice without a value that counts, else 0.
+"""
+tmean(a; limits_low = Mojolearn._UNSET, limits_high = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, axis = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_tmean, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (limits_low = limits_low, limits_high = limits_high, inclusive_low = inclusive_low, inclusive_high = inclusive_high, axis = axis, device = device), kwargs)
+
+"""
+    tvar(a; limits_low, limits_high, inclusive_low, inclusive_high, axis, ddof, a_mask, device, kwargs...)
+
+Variance, with divisor n - ddof, of the values that are not masked and lie within limits=(low, high) (scipy.stats.mstats.tvar). The array is flattened first, as SciPy flattens it, so there is one answer; stats.tvar works along an axis. Example: tvar([0, 1, 3, 5], (1, None), a_mask=[0, 0, 0, 1]) is 2.0.
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `limits_low` (default `nothing`): The lower limit, the first of Python's limits=(low, high) (None: no lower limit). In Python one number is both limits and None is no limit.
+- `limits_high` (default `nothing`): The upper limit, the second of Python's limits=(low, high) (None: no upper limit).
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `axis` (default `0`): The axis of the flattened array: 0, -1 or None, which all mean the whole array; another is refused.
+- `ddof` (default `1`): Delta degrees of freedom of the variance: its divisor is n - ddof, n the number of values that count.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The trimmed variance, a number.
+- returns `mask`: The mask of the answer: 1 where no more than ddof values count, or none, else 0.
+"""
+tvar(a; limits_low = Mojolearn._UNSET, limits_high = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, axis = Mojolearn._UNSET, ddof = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_tvar, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (limits_low = limits_low, limits_high = limits_high, inclusive_low = inclusive_low, inclusive_high = inclusive_high, axis = axis, ddof = ddof, device = device), kwargs)
+
+"""
+    tsem(a; limits_low, limits_high, inclusive_low, inclusive_high, axis, ddof, a_mask, device, kwargs...)
+
+Standard error of the mean of the values that are not masked and lie within limits=(low, high) (scipy.stats.mstats.tsem). The array is flattened first, as SciPy flattens it, so there is one answer; stats.tsem works along an axis. Example: tsem([0, 1, 3, 5], (1, None), a_mask=[0, 0, 0, 1]) is 1.0.
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `limits_low` (default `nothing`): The lower limit, the first of Python's limits=(low, high) (None: no lower limit). In Python one number is both limits and None is no limit.
+- `limits_high` (default `nothing`): The upper limit, the second of Python's limits=(low, high) (None: no upper limit).
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `axis` (default `0`): The axis of the flattened array: 0, -1 or None, which all mean the whole array; another is refused.
+- `ddof` (default `1`): Delta degrees of freedom of the variance: its divisor is n - ddof, n the number of values that count.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The trimmed standard error, a number.
+- returns `mask`: The mask of the answer: 1 where no more than ddof values count, or none, else 0.
+"""
+tsem(a; limits_low = Mojolearn._UNSET, limits_high = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, axis = Mojolearn._UNSET, ddof = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_tsem, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (limits_low = limits_low, limits_high = limits_high, inclusive_low = inclusive_low, inclusive_high = inclusive_high, axis = axis, ddof = ddof, device = device), kwargs)
+
+"""
+    tmin(a; lowerlimit, axis, inclusive, a_mask, device, kwargs...)
+
+Smallest value that is not masked and not below lowerlimit (scipy.stats.mstats.tmin). A slice with none answers NaN. Example: tmin([4, 1, 2, 3], 2, inclusive=False) is 3.0.
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `lowerlimit` (default `nothing`): Values below it are left out (None: none is).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `inclusive` (default `true`): Whether a value equal to the limit is kept.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The trimmed minimum of each slice (a scalar for 1-D data).
+- returns `mask`: The mask of the answer: 1 for a slice without a value that counts, else 0.
+"""
+tmin(a; lowerlimit = Mojolearn._UNSET, axis = Mojolearn._UNSET, inclusive = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_tmin, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (lowerlimit = lowerlimit, axis = axis, inclusive = inclusive, device = device), kwargs)
+
+"""
+    tmax(a; upperlimit, axis, inclusive, a_mask, device, kwargs...)
+
+Largest value that is not masked and not above upperlimit (scipy.stats.mstats.tmax). A slice with none answers NaN. Example: tmax([4, 1, 2, 3], a_mask=[1, 0, 0, 0]) is 3.0.
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `upperlimit` (default `nothing`): Values above it are left out (None: none is).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `inclusive` (default `true`): Whether a value equal to the limit is kept.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The trimmed maximum of each slice (a scalar for 1-D data).
+- returns `mask`: The mask of the answer: 1 for a slice without a value that counts, else 0.
+"""
+tmax(a; upperlimit = Mojolearn._UNSET, axis = Mojolearn._UNSET, inclusive = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_tmax, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (upperlimit = upperlimit, axis = axis, inclusive = inclusive, device = device), kwargs)
+
+"""
+    zmap(scores, compare; axis, ddof, nan_policy, scores_mask, compare_mask, device, kwargs...)
+
+Relative z scores (scipy.stats.mstats.zmap): (scores - mean) / std, the mean and the standard deviation those of the values of compare that are not masked. A masked score is NaN. Example: zmap([4, 0], [1, 3, 50], compare_mask=[0, 0, 1]) is [2, -2].
+
+- `scores`: an array (F32). The values to score, broadcastable with compare apart from axis.
+- `compare`: an array (F32). The values the mean and the standard deviation are taken from.
+- `scores_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `compare_mask`: an array (F32), optional. The mask of compare, in its shape (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `ddof` (default `0`): Delta degrees of freedom of the variance: its divisor is n - ddof, n the number of values that count.
+- `nan_policy` (default `"propagate"`): A NaN that is not masked: 'propagate' gives NaN for its slice, 'omit' leaves it out, 'raise' refuses.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The scores, in the shape of scores.
+"""
+zmap(scores, compare; axis = Mojolearn._UNSET, ddof = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, scores_mask = nothing, compare_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_zmap, (scores = Mojolearn._unmasked(scores), compare = Mojolearn._unmasked(compare), scores_mask = Mojolearn._mask_given(scores, scores_mask, "scores_mask"), compare_mask = Mojolearn._mask_given(compare, compare_mask, "compare_mask")), (axis = axis, ddof = ddof, nan_policy = nan_policy, device = device), kwargs)
+
+"""
+    zscore(a; axis, ddof, nan_policy, a_mask, device, kwargs...)
+
+z scores of the values that are not masked by their own mean and standard deviation (scipy.stats.mstats.zscore), in float64. A masked value's score is NaN, and so is every score of a constant slice. Example: zscore([1, 3, 50], a_mask=[0, 0, 1]) is [-1, 1, nan].
+
+- `a`: an array (F32). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `ddof` (default `0`): Delta degrees of freedom of the variance: its divisor is n - ddof, n the number of values that count.
+- `nan_policy` (default `"propagate"`): A NaN that is not masked: 'propagate' gives NaN for its slice, 'omit' leaves it out, 'raise' refuses.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The scores, in the shape of a.
+"""
+zscore(a; axis = Mojolearn._UNSET, ddof = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_zscore, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (axis = axis, ddof = ddof, nan_policy = nan_policy, device = device), kwargs)
+
+"""
+    describe(a; axis, ddof, bias, a_mask, device, kwargs...)
+
+Descriptive statistics of the values that are not masked (scipy.stats.mstats.describe): stats.describe over them, with divisor n - ddof (ddof 0, where stats.describe has 1). Example: describe([1, 3, 50], a_mask=[0, 0, 1]) has nobs 2, mean 2.0 and variance 1.0.
+
+- `a`: an array (F32). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `ddof` (default `0`): Delta degrees of freedom of the variance: its divisor is n - ddof, n the number of values that count.
+- `bias` (default `true`): False corrects the statistic for statistical bias.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (nobs, minmax, mean, variance, skewness, kurtosis).
+
+- returns `nobs`: How many values of each slice count.
+- returns `minmax`: Row 0 the smallest values, row 1 the largest.
+- returns `mean`: The mean of each slice.
+- returns `variance`: The variance of each slice.
+- returns `skewness`: The skewness of each slice.
+- returns `kurtosis`: Fisher's kurtosis of each slice.
+"""
+describe(a; axis = Mojolearn._UNSET, ddof = Mojolearn._UNSET, bias = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_describe, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (axis = axis, ddof = ddof, bias = bias, device = device), kwargs)
+
+"""
+    sem(a; axis, ddof, a_mask, device, kwargs...)
+
+Standard error of the mean of the values that are not masked (scipy.stats.mstats.sem). A slice of at most one value answers NaN. Example: sem([1, 3, 50], a_mask=[0, 0, 1]) is 1.0.
+
+- `a`: an array (F32). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `ddof` (default `1`): Delta degrees of freedom of the variance: its divisor is n - ddof, n the number of values that count.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The standard error of each slice (a scalar for 1-D data).
+- returns `mask`: The mask of the answer: 1 for a slice with no more than ddof values that count, or with none, else 0.
+"""
+sem(a; axis = Mojolearn._UNSET, ddof = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_sem, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (axis = axis, ddof = ddof, device = device), kwargs)
+
+"""
+    mode(a; axis, a_mask, device, kwargs...)
+
+Most common of the values that are not masked, the smallest of several, and its count (scipy.stats.mstats.mode). The reduced axis is kept with length one. A slice whose every value is masked has mode NaN and count 0. Example: mode([3, 1, 3, 1, 1], a_mask=[0, 0, 0, 1, 1]) has mode [3.0] and count [2].
+
+- `a`: an array (F32). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (mode, count).
+
+- returns `mode`: The modal value of each slice.
+- returns `count`: How often it stands in the slice.
+"""
+mode(a; axis = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_mode, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (axis = axis, device = device), kwargs)
+
+"""
+    ttest_1samp(a, popmean; axis, alternative, a_mask, device, kwargs...)
+
+t test of the mean of the values that are not masked against popmean (scipy.stats.mstats.ttest_1samp). a has one or two dimensions. Example: ttest_1samp([1, 3, 50], 0, a_mask=[0, 0, 1]) has statistic 2.0.
+
+- `a`: an array (F32). The data, of any rank.
+- `popmean`: an array (F32). The expected mean: one value, or one a slice.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, df, standard_error, estimate).
+
+- returns `statistic`: The t statistic of each slice (a scalar for a 1-D sample).
+- returns `pvalue`: The p-value.
+- returns `df`: The degrees of freedom.
+- returns `standard_error`: The standard error of the mean.
+- returns `estimate`: The mean.
+"""
+ttest_1samp(a, popmean; axis = Mojolearn._UNSET, alternative = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_ttest_1samp, (a = Mojolearn._unmasked(a), popmean = popmean, a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (axis = axis, alternative = alternative, device = device), kwargs)
+
+"""
+    ttest_rel(a, b; axis, alternative, a_mask, b_mask, device, kwargs...)
+
+t test of two paired samples (scipy.stats.mstats.ttest_rel): a pair with either value masked does not count. The samples have one or two dimensions. Example: ttest_rel([1, 3, 9], [0, 0, 9], b_mask=[0, 0, 1]) has statistic 2.0.
+
+- `a`: an array (F32). The data, of any rank.
+- `b`: an array (F32). The second sample.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `b_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, df, standard_error, estimate).
+
+- returns `statistic`: The t statistic of each slice (a scalar for a 1-D sample).
+- returns `pvalue`: The p-value.
+- returns `df`: The degrees of freedom.
+- returns `standard_error`: The standard error of the mean.
+- returns `estimate`: The mean.
+"""
+ttest_rel(a, b; axis = Mojolearn._UNSET, alternative = Mojolearn._UNSET, a_mask = nothing, b_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_ttest_rel, (a = Mojolearn._unmasked(a), b = Mojolearn._unmasked(b), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask"), b_mask = Mojolearn._mask_given(b, b_mask, "b_mask")), (axis = axis, alternative = alternative, device = device), kwargs)
+
+"""
+    ttest_ind(a, b; axis, equal_var, alternative, a_mask, b_mask, device, kwargs...)
+
+t test of two independent samples over the values that are not masked (scipy.stats.mstats.ttest_ind): Student's, or Welch's with equal_var=False. The samples have one or two dimensions. Example: ttest_ind([1, 3, 50], [-1, 1], a_mask=[0, 0, 1]) has statistic 1.4142.
+
+- `a`: an array (F32). The data, of any rank.
+- `b`: an array (F32). The second sample.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `b_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `equal_var` (default `true`): One variance for both samples (Student) or one each (Welch).
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, df, standard_error, estimate).
+
+- returns `statistic`: The t statistic of each slice (a scalar for a 1-D sample).
+- returns `pvalue`: The p-value.
+- returns `df`: The degrees of freedom.
+- returns `standard_error`: The standard error of the mean.
+- returns `estimate`: The mean.
+"""
+ttest_ind(a, b; axis = Mojolearn._UNSET, equal_var = Mojolearn._UNSET, alternative = Mojolearn._UNSET, a_mask = nothing, b_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_ttest_ind, (a = Mojolearn._unmasked(a), b = Mojolearn._unmasked(b), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask"), b_mask = Mojolearn._mask_given(b, b_mask, "b_mask")), (axis = axis, equal_var = equal_var, alternative = alternative, device = device), kwargs)
+
+"""
+    mannwhitneyu(x, y; use_continuity, x_mask, y_mask, device, kwargs...)
+
+Mann-Whitney rank test of the values that are not masked, each sample flattened (scipy.stats.mstats.mannwhitneyu): the smaller of the two samples' U statistics and its two-sided normal p-value. Example: mannwhitneyu([1, 2, 99], [3, 4], x_mask=[0, 0, 1]) has statistic 0.0 and pvalue 0.2453.
+
+- `x`: an array (F32). The first sample.
+- `y`: an array (F32). The second sample.
+- `x_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `y_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `use_continuity` (default `true`): Whether a half is taken off the statistic's distance from its mean.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, zstatistic).
+
+- returns `statistic`: The smaller U statistic.
+- returns `pvalue`: The two-sided p-value of the normal approximation.
+- returns `zstatistic`: The normal score of the first sample's U.
+"""
+mannwhitneyu(x, y; use_continuity = Mojolearn._UNSET, x_mask = nothing, y_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_mannwhitneyu, (x = Mojolearn._unmasked(x), y = Mojolearn._unmasked(y), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask"), y_mask = Mojolearn._mask_given(y, y_mask, "y_mask")), (use_continuity = use_continuity, device = device), kwargs)
+
+"""
+    pearsonr(x, y; x_mask, y_mask, device, kwargs...)
+
+Pearson's correlation of two flattened samples and its two-sided p-value (scipy.stats.mstats.pearsonr): a pair with either value masked does not count. Example: pearsonr([1, 2, 3, 9], [1, 3, 2, 9], y_mask=[0, 0, 0, 1]) has statistic 0.5 and pvalue 0.6667.
+
+- `x`: an array (F32). The first sample.
+- `y`: an array (F32). The second sample, of as many values.
+- `x_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `y_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
+
+- returns `statistic`: The correlation.
+- returns `pvalue`: The two-sided p-value.
+"""
+pearsonr(x, y; x_mask = nothing, y_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_pearsonr, (x = Mojolearn._unmasked(x), y = Mojolearn._unmasked(y), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask"), y_mask = Mojolearn._mask_given(y, y_mask, "y_mask")), (device = device,), kwargs)
+
+"""
+    pointbiserialr(x, y; x_mask, y_mask, device, kwargs...)
+
+Point biserial correlation of a binary variable x and a variable y, flattened (scipy.stats.mstats.pointbiserialr). A pair with either value masked or NaN does not count. Give x as 0 and 1 or as booleans. Example: pointbiserialr([0, 0, 1, 1], [0, 1, 2, nan]) has correlation 0.8660 and pvalue 0.3333.
+
+- `x`: an array (F32). The binary variable.
+- `y`: an array (F32). The other variable, of as many values.
+- `x_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `y_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (correlation, pvalue).
+
+- returns `correlation`: The correlation.
+- returns `pvalue`: The two-sided p-value.
+"""
+pointbiserialr(x, y; x_mask = nothing, y_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_pointbiserialr, (x = Mojolearn._unmasked(x), y = Mojolearn._unmasked(y), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask"), y_mask = Mojolearn._mask_given(y, y_mask, "y_mask")), (device = device,), kwargs)
+
+"""
+    linregress(x; y, x_mask, y_mask, device, kwargs...)
+
+Least-squares line through the pairs that are not masked (scipy.stats.mstats.linregress): a pair with either value masked does not count. With x alone, x is an array of two rows or two columns. Example: linregress([0, 1, 2, 3], [1, 3, 5, 0], y_mask=[0, 0, 0, 1]) has slope 2.0 and intercept 1.0.
+
+- `x`: an array (F32). The independent values.
+- `y`: an array (F32), optional. The dependent values, as many (None: x holds both).
+- `x_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `y_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (slope, intercept, rvalue, pvalue, stderr, intercept_stderr).
+
+- returns `slope`: The slope.
+- returns `intercept`: The intercept.
+- returns `rvalue`: The correlation.
+- returns `pvalue`: The two-sided p-value of a slope of 0.
+- returns `stderr`: The slope's standard error.
+- returns `intercept_stderr`: The intercept's standard error.
+"""
+linregress(x; y = nothing, x_mask = nothing, y_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_linregress, (x = Mojolearn._unmasked(x), y = Mojolearn._unmasked(y), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask"), y_mask = Mojolearn._mask_given(y, y_mask, "y_mask")), (device = device,), kwargs)
+
+"""
+    theilslopes(y; x, alpha, method, y_mask, x_mask, device, kwargs...)
+
+Theil-Sen estimator of a line through the points that are not masked (scipy.stats.mstats.theilslopes): stats.theilslopes over them. Without x the points stand at 0, 1, 2, .., the masked ones counted. Example: theilslopes([0, 1, 2, 10, 0], y_mask=[0, 0, 0, 0, 1]) has slope 2.1667.
+
+- `y`: an array (F32). The dependent values.
+- `x`: an array (F32), optional. The independent values, as many (None: 0, 1, 2, ..).
+- `y_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `x_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `alpha` (default `0.95`): The confidence level of the interval; 0.95 and 0.05 both mean 95 percent.
+- `method` (default `"separate"`): How the intercept is formed: 'separate' or 'joint'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (slope, intercept, low_slope, high_slope).
+
+- returns `slope`: The median slope.
+- returns `intercept`: The intercept.
+- returns `low_slope`: The interval's lower bound.
+- returns `high_slope`: The interval's upper bound.
+"""
+theilslopes(y; x = nothing, alpha = Mojolearn._UNSET, method = Mojolearn._UNSET, y_mask = nothing, x_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_theilslopes, (y = Mojolearn._unmasked(y), x = Mojolearn._unmasked(x), y_mask = Mojolearn._mask_given(y, y_mask, "y_mask"), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask")), (alpha = alpha, method = method, device = device), kwargs)
+
+"""
+    siegelslopes(y; x, method, y_mask, x_mask, device, kwargs...)
+
+Siegel's repeated medians through the points that are not masked (scipy.stats.mstats.siegelslopes): stats.siegelslopes over them. Without x the points stand at 0, 1, 2, .., the masked ones counted. Example: siegelslopes([0, 1, 2, 99], y_mask=[0, 0, 0, 1]) has slope 1.0 and intercept 0.0.
+
+- `y`: an array (F32). The dependent values.
+- `x`: an array (F32), optional. The independent values, as many (None: 0, 1, 2, ..).
+- `y_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `x_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `method` (default `"hierarchical"`): How the intercept is formed: 'hierarchical' or 'separate'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (slope, intercept).
+
+- returns `slope`: The slope.
+- returns `intercept`: The intercept.
+"""
+siegelslopes(y; x = nothing, method = Mojolearn._UNSET, y_mask = nothing, x_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_siegelslopes, (y = Mojolearn._unmasked(y), x = Mojolearn._unmasked(x), y_mask = Mojolearn._mask_given(y, y_mask, "y_mask"), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask")), (method = method, device = device), kwargs)
+
+"""
+    brunnermunzel(x, y; alternative, distribution, x_mask, y_mask, device, kwargs...)
+
+Brunner-Munzel test of the values that are not masked, each sample flattened (scipy.stats.mstats.brunnermunzel). Example: brunnermunzel([1, 2, 3, 9], [2, 3, 4], x_mask=[0, 0, 0, 1]) has statistic 1.3363.
+
+- `x`: an array (F32). The first sample.
+- `y`: an array (F32). The second sample.
+- `x_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `y_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `distribution` (default `"t"`): The distribution of the statistic: 't' or 'normal'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
+
+- returns `statistic`: The statistic W.
+- returns `pvalue`: The p-value.
+"""
+brunnermunzel(x, y; alternative = Mojolearn._UNSET, distribution = Mojolearn._UNSET, x_mask = nothing, y_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_brunnermunzel, (x = Mojolearn._unmasked(x), y = Mojolearn._unmasked(y), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask"), y_mask = Mojolearn._mask_given(y, y_mask, "y_mask")), (alternative = alternative, distribution = distribution, device = device), kwargs)
+
+"""
+    spearmanr(x; y, use_ties, axis, nan_policy, alternative, x_mask, y_mask, device, kwargs...)
+
+Spearman's rank correlation (scipy.stats.mstats.spearmanr): each pair of variables is ranked on the observations where neither is masked. x and y are two samples, or with axis=0 (or 1) the columns (rows) of x, and of y beside them, are the variables; two variables answer numbers, more a matrix. A pair with fewer than 3 observations is refused. Example: spearmanr([1, 2, 3, 9], [10, 30, 20, 0], y_mask=[0, 0, 0, 1]) has statistic 0.5.
+
+- `x`: an array (F32). The first variable, or an array of several.
+- `y`: an array (F32), optional. The second variable, or several more (None: x holds them all).
+- `x_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `y_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `use_ties` (default `true`): Only True: equal values share their average rank.
+- `axis` (default `nothing`): None flattens x and y; 0 takes the columns as the variables, 1 the rows.
+- `nan_policy` (default `"propagate"`): A NaN that is not masked: 'propagate' gives NaN for its slice, 'omit' leaves it out, 'raise' refuses.
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, correlation).
+
+- returns `statistic`: The correlation, or the matrix of every pair's.
+- returns `pvalue`: The p-value, or the matrix of them.
+- returns `correlation`: The statistic, under its older name.
+"""
+spearmanr(x; y = nothing, use_ties = Mojolearn._UNSET, axis = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, alternative = Mojolearn._UNSET, x_mask = nothing, y_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_spearmanr, (x = Mojolearn._unmasked(x), y = Mojolearn._unmasked(y), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask"), y_mask = Mojolearn._mask_given(y, y_mask, "y_mask")), (use_ties = use_ties, axis = axis, nan_policy = nan_policy, alternative = alternative, device = device), kwargs)
+
+"""
+    kendalltau(x, y; use_ties, use_missing, method, alternative, x_mask, y_mask, device, kwargs...)
+
+Kendall's tau of two flattened samples (scipy.stats.mstats.kendalltau): a pair with either value masked does not count. use_ties=True is tau-b; use_ties=False divides by every pair and corrects no tie. use_missing=True gives each masked pair the mean rank in both samples and counts it in the statistic, while the number of pairs stays that of the others, as SciPy does: tau may then pass 1. Example: kendalltau([1, 2, 3, 9], [1, 3, 2, 0], y_mask=[0, 0, 0, 1]) has statistic 0.3333 and pvalue 1.0.
+
+- `x`: an array (F32). The first sample.
+- `y`: an array (F32). The second sample, of as many values.
+- `x_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `y_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `use_ties` (default `true`): Whether ties are corrected for.
+- `use_missing` (default `false`): Whether a masked pair counts with the mean rank in both samples, or is left out.
+- `method` (default `"auto"`): The p-value: 'exact' (no ties), 'asymptotic', or 'auto', exact for small samples without ties.
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, correlation).
+
+- returns `statistic`: The tau statistic.
+- returns `pvalue`: The p-value.
+- returns `correlation`: The statistic, under its older name.
+"""
+kendalltau(x, y; use_ties = Mojolearn._UNSET, use_missing = Mojolearn._UNSET, method = Mojolearn._UNSET, alternative = Mojolearn._UNSET, x_mask = nothing, y_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_kendalltau, (x = Mojolearn._unmasked(x), y = Mojolearn._unmasked(y), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask"), y_mask = Mojolearn._mask_given(y, y_mask, "y_mask")), (use_ties = use_ties, use_missing = use_missing, method = method, alternative = alternative, device = device), kwargs)
+
+"""
+    ks_1samp(x; cdf, args, alternative, method, x_mask, device, kwargs...)
+
+One-sample Kolmogorov-Smirnov test of the values that are not masked, flattened (scipy.stats.mstats.ks_1samp). cdf is the name of a continuous distribution of stats and args its parameters: no function of yours is called. Example: ks_1samp([0.25, 0.5, 0.75, 9], 'beta', args=(1, 1), x_mask=[0, 0, 0, 1]) has statistic 0.25.
+
+- `x`: an array (F32). The sample.
+- `x_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `cdf` (required): The name of the reference distribution, as stats has it.
+- `args` (default `[]`): The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale.
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `method` (default `"auto"`): The two-sided p-value: 'exact' ('auto' takes it), 'approx' (twice the one-sided tail) or 'asymp' (the limit law).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, statistic_location, statistic_sign).
+
+- returns `statistic`: The KS statistic.
+- returns `pvalue`: The p-value.
+- returns `statistic_location`: The observation at which the statistic is attained.
+- returns `statistic_sign`: +1 when the statistic is D+, -1 when it is D-.
+"""
+ks_1samp(x; cdf, args = Mojolearn._UNSET, alternative = Mojolearn._UNSET, method = Mojolearn._UNSET, x_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_ks_1samp, (x = Mojolearn._unmasked(x), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask")), (cdf = cdf, args = args, alternative = alternative, method = method, device = device), kwargs)
+
+"""
+    ks_2samp(data1, data2; alternative, method, data1_mask, data2_mask, device, kwargs...)
+
+Two-sample Kolmogorov-Smirnov test of the values that are not masked, each sample flattened (scipy.stats.mstats.ks_2samp). The statistic and the p-value are formed in float32. Example: ks_2samp([1, 2, 99], [3, 4], data1_mask=[0, 0, 1]) has statistic 1.0 and pvalue 0.3333.
+
+- `data1`: an array (F32). The first sample.
+- `data2`: an array (F32). The second sample.
+- `data1_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `data2_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `method` (default `"auto"`): The p-value: 'exact', 'asymp', or 'auto', exact for small samples.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, statistic_location, statistic_sign).
+
+- returns `statistic`: The KS statistic.
+- returns `pvalue`: The p-value.
+- returns `statistic_location`: The observation at which the statistic is attained.
+- returns `statistic_sign`: +1 when the statistic is D+, -1 when it is D-.
+"""
+ks_2samp(data1, data2; alternative = Mojolearn._UNSET, method = Mojolearn._UNSET, data1_mask = nothing, data2_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_ks_2samp, (data1 = Mojolearn._unmasked(data1), data2 = Mojolearn._unmasked(data2), data1_mask = Mojolearn._mask_given(data1, data1_mask, "data1_mask"), data2_mask = Mojolearn._mask_given(data2, data2_mask, "data2_mask")), (alternative = alternative, method = method, device = device), kwargs)
+
+"""
+    skewtest(a; axis, alternative, a_mask, device, kwargs...)
+
+Test whether the skewness of the values that are not masked is the normal distribution's (scipy.stats.mstats.skewtest): stats.skewtest over them. Fewer than 8 values give NaN. Example: skewtest([1, 2, 3, 4, 5, 6, 7, 8, 99], a_mask=[0, 0, 0, 0, 0, 0, 0, 0, 1]) has statistic 1.0108.
+
+- `a`: an array (F32). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
+
+- returns `statistic`: The statistic of each slice (a scalar for a 1-D sample).
+- returns `pvalue`: The p-value.
+"""
+skewtest(a; axis = Mojolearn._UNSET, alternative = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_skewtest, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (axis = axis, alternative = alternative, device = device), kwargs)
+
+"""
+    kurtosistest(a; axis, alternative, a_mask, device, kwargs...)
+
+Test whether the kurtosis of the values that are not masked is the normal distribution's (scipy.stats.mstats.kurtosistest): stats.kurtosistest over them. Fewer than 5 values give NaN. Example: kurtosistest([-1, 1, -1, 1, -1, 1, -1, 1, 99], a_mask=[0, 0, 0, 0, 0, 0, 0, 0, 1]) has statistic -2.9420.
+
+- `a`: an array (F32). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
+
+- returns `statistic`: The statistic of each slice (a scalar for a 1-D sample).
+- returns `pvalue`: The p-value.
+"""
+kurtosistest(a; axis = Mojolearn._UNSET, alternative = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_kurtosistest, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (axis = axis, alternative = alternative, device = device), kwargs)
+
+"""
+    normaltest(a; axis, a_mask, device, kwargs...)
+
+D'Agostino and Pearson's test that the values that are not masked come from a normal distribution (scipy.stats.mstats.normaltest): the squares of skewtest's and kurtosistest's statistics, summed. Example: normaltest([-1, 1, -1, 1, -1, 1, -1, 1, 99], a_mask=[0, 0, 0, 0, 0, 0, 0, 0, 1]) has statistic 9.6770.
+
+- `a`: an array (F32). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
+
+- returns `statistic`: The statistic of each slice (a scalar for a 1-D sample).
+- returns `pvalue`: The p-value.
+"""
+normaltest(a; axis = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_normaltest, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (axis = axis, device = device), kwargs)
+
+"""
+    chisquare(f_obs; f_exp, ddof, axis, sum_check, nan_policy, keepdims, f_obs_mask, f_exp_mask, device, kwargs...)
+
+Pearson's chi-square test over the frequencies that are not masked (scipy.stats.mstats.chisquare): stats.chisquare over them; the degrees of freedom count them alone. Example: chisquare([16, 18, 16, 14, 12, 12, 99], f_obs_mask=[0, 0, 0, 0, 0, 0, 1]) has statistic 2.0 and pvalue 0.8491.
+
+- `f_obs`: an array (F64). The observed frequencies.
+- `f_exp`: an array (F64), optional. The expected frequencies, broadcastable with f_obs (None: each slice's mean).
+- `f_obs_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `f_exp_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `ddof` (default `0`): Further degrees of freedom to take off: the test has n - 1 - ddof.
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `sum_check` (default `true`): Refuse observed and expected frequencies whose sums along axis differ by more than 1.5e-8 of the smaller.
+- `nan_policy` (default `"propagate"`): A NaN that is not masked: 'propagate' gives NaN for its slice, 'omit' leaves it out, 'raise' refuses.
+- `keepdims` (default `false`): Keep the reduced axis with length one.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
+
+- returns `statistic`: The statistic of each slice (a scalar for a 1-D sample).
+- returns `pvalue`: The p-value.
+"""
+chisquare(f_obs; f_exp = nothing, ddof = Mojolearn._UNSET, axis = Mojolearn._UNSET, sum_check = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, keepdims = Mojolearn._UNSET, f_obs_mask = nothing, f_exp_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_chisquare, (f_obs = Mojolearn._unmasked(f_obs), f_exp = Mojolearn._unmasked(f_exp), f_obs_mask = Mojolearn._mask_given(f_obs, f_obs_mask, "f_obs_mask"), f_exp_mask = Mojolearn._mask_given(f_exp, f_exp_mask, "f_exp_mask")), (ddof = ddof, axis = axis, sum_check = sum_check, nan_policy = nan_policy, keepdims = keepdims, device = device), kwargs)
+
+"""
+    kruskal(args; masks, device, kwargs...)
+
+Kruskal-Wallis test of two or more samples over the values that are not masked (scipy.stats.mstats.kruskal). Example: kruskal([1, 2, 9], [3, 4], masks=[[0, 0, 1], [0, 0]]) has statistic 2.4.
+
+- `args`: a list of arrays (F32). The samples, each a sequence of numbers.
+- `masks`: a list of arrays (F32), optional. One mask a sample, each in its sample's shape: 1 or True where a value does not count (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
+
+- returns `statistic`: The statistic of each slice (a scalar for a 1-D sample).
+- returns `pvalue`: The p-value.
+"""
+kruskal(args; masks = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_kruskal, (args = Mojolearn._unmasked_each(args), masks = Mojolearn._masks_given(args, masks, "masks")), (device = device,), kwargs)
+
+"""
+    f_oneway(args; masks, device, kwargs...)
+
+One-way analysis of variance of two or more samples over the values that are not masked (scipy.stats.mstats.f_oneway). Example: f_oneway([0, 2, 9], [3, 5], masks=[[0, 0, 1], [0, 0]]) has statistic 4.5.
+
+- `args`: a list of arrays (F32). The samples, each a sequence of numbers.
+- `masks`: a list of arrays (F32), optional. One mask a sample, each in its sample's shape: 1 or True where a value does not count (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
+
+- returns `statistic`: The statistic of each slice (a scalar for a 1-D sample).
+- returns `pvalue`: The p-value.
+"""
+f_oneway(args; masks = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_f_oneway, (args = Mojolearn._unmasked_each(args), masks = Mojolearn._masks_given(args, masks, "masks")), (device = device,), kwargs)
+
+"""
+    friedmanchisquare(args; masks, device, kwargs...)
+
+Friedman test of three or more matched samples (scipy.stats.mstats.friedmanchisquare): observation i of each sample is of subject i, and a subject with a masked value in any sample does not count. Example: friedmanchisquare([1, 2, 9], [2, 3, 0], [3, 4, 0], masks=[[0, 0, 1], [0, 0, 0], [0, 0, 0]]) has statistic 4.0.
+
+- `args`: a list of arrays (F32). The samples, each a sequence of numbers.
+- `masks`: a list of arrays (F32), optional. One mask a sample, each in its sample's shape: 1 or True where a value does not count (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
+
+- returns `statistic`: The statistic of each slice (a scalar for a 1-D sample).
+- returns `pvalue`: The p-value.
+"""
+friedmanchisquare(args; masks = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_friedmanchisquare, (args = Mojolearn._unmasked_each(args), masks = Mojolearn._masks_given(args, masks, "masks")), (device = device,), kwargs)
+
+"""
+    obrientransform(args; masks, device, kwargs...)
+
+O'Brien's transform of one or more samples over the values that are not masked (scipy.stats.mstats.obrientransform), a column a sample, as long as the longest: a place without a value is masked. The mean of a column is its sample's variance. Example: obrientransform([1, 2, 3, 9], masks=[[0, 0, 0, 1]]) has the column 1.75, -0.5, 1.75 and a masked last place.
+
+- `args`: a list of arrays (F64). The samples, each a sequence of numbers.
+- `masks`: a list of arrays (F32), optional. One mask a sample, each in its sample's shape: 1 or True where a value does not count (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The values. A masked place holds no number of the answer.
+- returns `mask`: The mask of the values, in their shape: 1 where a value does not count, else 0.
+"""
+obrientransform(args; masks = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_obrientransform, (args = Mojolearn._unmasked_each(args), masks = Mojolearn._masks_given(args, masks, "masks")), (device = device,), kwargs)
+
+"""
+    argstoarray(args; masks, device, kwargs...)
+
+Two-dimensional masked array of a group of sequences (scipy.stats.mstats.argstoarray), a row a sequence, as long as the longest. A place past a sequence's end holds 0 and is masked, and so is a value that is NaN or infinite. Example: argstoarray([1, 2], [3]) has rows (1, 2) and (3, masked).
+
+- `args`: a list of arrays (F64). The samples, each a sequence of numbers.
+- `masks`: a list of arrays (F32), optional. One mask a sample, each in its sample's shape: 1 or True where a value does not count (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The values. A masked place holds no number of the answer.
+- returns `mask`: The mask of the values, in their shape: 1 where a value does not count, else 0.
+"""
+argstoarray(args; masks = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_argstoarray, (args = Mojolearn._unmasked_each(args), masks = Mojolearn._masks_given(args, masks, "masks")), (device = device,), kwargs)
+
+"""
+    trim(a; limits_low, limits_high, inclusive_low, inclusive_high, relative, axis, a_mask, device, kwargs...)
+
+Mask the values outside limits=(low, high), or with relative=True the shares low and high of each slice's smallest and largest values (scipy.stats.mstats.trim). Example: trim([1, 2, 3, 4, 5], (2, 4)) masks 1 and 5.
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `limits_low` (default `nothing`): The lower limit, the first of Python's limits=(low, high) (None: no lower limit). In Python one number is both limits and None is no limit.
+- `limits_high` (default `nothing`): The upper limit, the second of Python's limits=(low, high) (None: no upper limit).
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `relative` (default `false`): Whether the limits are shares of each slice's values, cut from its sorted ends, or values themselves.
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The values. A masked place holds no number of the answer.
+- returns `mask`: The mask of the values, in their shape: 1 where a value does not count, else 0.
+"""
+trim(a; limits_low = Mojolearn._UNSET, limits_high = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, relative = Mojolearn._UNSET, axis = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_trim, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (limits_low = limits_low, limits_high = limits_high, inclusive_low = inclusive_low, inclusive_high = inclusive_high, relative = relative, axis = axis, device = device), kwargs)
+
+"""
+    trima(a; limits_low, limits_high, inclusive_low, inclusive_high, a_mask, device, kwargs...)
+
+Mask the values below the lower or above the upper of limits=(low, high) (scipy.stats.mstats.trima); a value equal to a limit is kept where inclusive says so. A NaN is not masked. Example: trima([1, 2, 3, 4, 5], (2, 4), (False, True)) masks 1, 2 and 5.
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `limits_low` (default `nothing`): The lower limit, the first of Python's limits=(low, high) (None: no lower limit). In Python one number is both limits and None is no limit.
+- `limits_high` (default `nothing`): The upper limit, the second of Python's limits=(low, high) (None: no upper limit).
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The values. A masked place holds no number of the answer.
+- returns `mask`: The mask of the values, in their shape: 1 where a value does not count, else 0.
+"""
+trima(a; limits_low = Mojolearn._UNSET, limits_high = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_trima, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (limits_low = limits_low, limits_high = limits_high, inclusive_low = inclusive_low, inclusive_high = inclusive_high, device = device), kwargs)
+
+"""
+    trimr(a; limits_low, limits_high, inclusive_low, inclusive_high, axis, a_mask, device, kwargs...)
+
+Mask the shares limits=(low, high) of the smallest and the largest values of each slice (scipy.stats.mstats.trimr). Of n values that count int(low n) are masked at the lower end; inclusive=(False, False) rounds to the nearest. Of equal values the first in the array are cut from the lower end first. Example: trimr([5, 1, 4, 2, 3], (0.2, 0.2)) masks 1 and 5.
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `limits_low` (default `nothing`): The lower limit, the first of Python's limits=(low, high) (None: no lower limit). In Python one number is both limits and None is no limit.
+- `limits_high` (default `nothing`): The upper limit, the second of Python's limits=(low, high) (None: no upper limit).
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The values. A masked place holds no number of the answer.
+- returns `mask`: The mask of the values, in their shape: 1 where a value does not count, else 0.
+"""
+trimr(a; limits_low = Mojolearn._UNSET, limits_high = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, axis = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_trimr, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (limits_low = limits_low, limits_high = limits_high, inclusive_low = inclusive_low, inclusive_high = inclusive_high, axis = axis, device = device), kwargs)
+
+"""
+    trimboth(data; proportiontocut, inclusive_low, inclusive_high, axis, data_mask, device, kwargs...)
+
+Mask the share proportiontocut of the smallest and of the largest values of each slice (scipy.stats.mstats.trimboth): trimr with the same limit at both ends. Example: trimboth([5, 1, 4, 2, 3]) masks 1 and 5.
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `proportiontocut` (default `0.2`): The share of each slice's values to cut from an end, between 0 and 1.
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The values. A masked place holds no number of the answer.
+- returns `mask`: The mask of the values, in their shape: 1 where a value does not count, else 0.
+"""
+trimboth(data; proportiontocut = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, axis = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_trimboth, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (proportiontocut = proportiontocut, inclusive_low = inclusive_low, inclusive_high = inclusive_high, axis = axis, device = device), kwargs)
+
+"""
+    trimtail(data; proportiontocut, tail, inclusive_low, inclusive_high, axis, data_mask, device, kwargs...)
+
+Mask the share proportiontocut of the values of one tail of each slice (scipy.stats.mstats.trimtail): the smallest with tail='left', the largest with 'right'. Example: trimtail([5, 1, 4, 2, 3], 0.4) masks 1 and 2.
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `proportiontocut` (default `0.2`): The share of each slice's values to cut from an end, between 0 and 1.
+- `tail` (default `"left"`): The tail to cut: 'left' or 'right'.
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The values. A masked place holds no number of the answer.
+- returns `mask`: The mask of the values, in their shape: 1 where a value does not count, else 0.
+"""
+trimtail(data; proportiontocut = Mojolearn._UNSET, tail = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, axis = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_trimtail, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (proportiontocut = proportiontocut, tail = tail, inclusive_low = inclusive_low, inclusive_high = inclusive_high, axis = axis, device = device), kwargs)
+
+"""
+    winsorize(a; limits_low, limits_high, inclusive_low, inclusive_high, inplace, axis, nan_policy, a_mask, device, kwargs...)
+
+Set the shares limits=(low, high) of the smallest and the largest values of each slice to the nearest value that stays (scipy.stats.mstats.winsorize), masked values aside. With nan_policy='propagate' a NaN counts as the largest value. Example: winsorize([5, 1, 4, 2, 3], (0.2, 0.2)) is [4, 2, 4, 2, 3].
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `limits_low` (default `nothing`): The lower limit, the first of Python's limits=(low, high) (None: no lower limit). In Python one number is both limits and None is no limit.
+- `limits_high` (default `nothing`): The upper limit, the second of Python's limits=(low, high) (None: no upper limit).
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `inplace` (default `false`): SciPy's switch for writing the answer into the memory of a. Only False: a is read, and the answer is an array of its own with the same values.
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `nan_policy` (default `"propagate"`): A NaN that is not masked: 'propagate' ranks it above every number, 'omit' leaves it as it is and out of the ranking, 'raise' refuses.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The values. A masked place holds no number of the answer.
+- returns `mask`: The mask of the values, in their shape: 1 where a value does not count, else 0.
+"""
+winsorize(a; limits_low = Mojolearn._UNSET, limits_high = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, inplace = Mojolearn._UNSET, axis = Mojolearn._UNSET, nan_policy = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_winsorize, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (limits_low = limits_low, limits_high = limits_high, inclusive_low = inclusive_low, inclusive_high = inclusive_high, inplace = inplace, axis = axis, nan_policy = nan_policy, device = device), kwargs)
+
+"""
+    trimmed_mean(a; limits_low, limits_high, inclusive_low, inclusive_high, relative, axis, a_mask, device, kwargs...)
+
+Mean of each slice after trim (scipy.stats.mstats.trimmed_mean): of what is left when the shares limits=(low, high) of its smallest and largest values are cut, or with relative=False the values outside the limits. Example: trimmed_mean([5, 1, 4, 2, 3], (0.2, 0.2)) is 3.0.
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `limits_low` (default `0.1`): The lower limit, the first of Python's limits=(low, high) (None: no lower limit). In Python one number is both limits and None is no limit.
+- `limits_high` (default `0.1`): The upper limit, the second of Python's limits=(low, high) (None: no upper limit).
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `relative` (default `true`): Whether the limits are shares of each slice's values, cut from its sorted ends, or values themselves.
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The answer of each slice (a scalar with axis=None).
+- returns `mask`: The mask of the answer: 1 for a slice of which no value is left (or no more than ddof), else 0.
+"""
+trimmed_mean(a; limits_low = Mojolearn._UNSET, limits_high = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, relative = Mojolearn._UNSET, axis = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_trimmed_mean, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (limits_low = limits_low, limits_high = limits_high, inclusive_low = inclusive_low, inclusive_high = inclusive_high, relative = relative, axis = axis, device = device), kwargs)
+
+"""
+    trimmed_var(a; limits_low, limits_high, inclusive_low, inclusive_high, relative, axis, ddof, a_mask, device, kwargs...)
+
+Variance of each slice after trim (scipy.stats.mstats.trimmed_var), with divisor n - ddof, n the number of values left. Example: trimmed_var([5, 1, 4, 2, 3], (0.2, 0.2)) is 0.6667.
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `limits_low` (default `0.1`): The lower limit, the first of Python's limits=(low, high) (None: no lower limit). In Python one number is both limits and None is no limit.
+- `limits_high` (default `0.1`): The upper limit, the second of Python's limits=(low, high) (None: no upper limit).
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `relative` (default `true`): Whether the limits are shares of each slice's values, cut from its sorted ends, or values themselves.
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `ddof` (default `0`): Delta degrees of freedom of the variance: its divisor is n - ddof, n the number of values that count.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The answer of each slice (a scalar with axis=None).
+- returns `mask`: The mask of the answer: 1 for a slice of which no value is left (or no more than ddof), else 0.
+"""
+trimmed_var(a; limits_low = Mojolearn._UNSET, limits_high = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, relative = Mojolearn._UNSET, axis = Mojolearn._UNSET, ddof = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_trimmed_var, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (limits_low = limits_low, limits_high = limits_high, inclusive_low = inclusive_low, inclusive_high = inclusive_high, relative = relative, axis = axis, ddof = ddof, device = device), kwargs)
+
+"""
+    trimmed_std(a; limits_low, limits_high, inclusive_low, inclusive_high, relative, axis, ddof, a_mask, device, kwargs...)
+
+Standard deviation of each slice after trim (scipy.stats.mstats.trimmed_std), with divisor n - ddof, n the number of values left. Example: trimmed_std([5, 1, 4, 2, 3], (0.2, 0.2)) is 0.8165.
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `limits_low` (default `0.1`): The lower limit, the first of Python's limits=(low, high) (None: no lower limit). In Python one number is both limits and None is no limit.
+- `limits_high` (default `0.1`): The upper limit, the second of Python's limits=(low, high) (None: no upper limit).
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `relative` (default `true`): Whether the limits are shares of each slice's values, cut from its sorted ends, or values themselves.
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `ddof` (default `0`): Delta degrees of freedom of the variance: its divisor is n - ddof, n the number of values that count.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The answer of each slice (a scalar with axis=None).
+- returns `mask`: The mask of the answer: 1 for a slice of which no value is left (or no more than ddof), else 0.
+"""
+trimmed_std(a; limits_low = Mojolearn._UNSET, limits_high = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, relative = Mojolearn._UNSET, axis = Mojolearn._UNSET, ddof = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_trimmed_std, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (limits_low = limits_low, limits_high = limits_high, inclusive_low = inclusive_low, inclusive_high = inclusive_high, relative = relative, axis = axis, ddof = ddof, device = device), kwargs)
+
+"""
+    trimmed_stde(a; limits_low, limits_high, inclusive_low, inclusive_high, axis, a_mask, device, kwargs...)
+
+Standard error of the trimmed mean of each slice (scipy.stats.mstats.trimmed_stde): the winsorized values' standard deviation over (1 - low - high) times the root of the slice's length, its masked values counted, as SciPy counts them. Example: trimmed_stde([5, 1, 4, 2, 3], (0.2, 0.2)) is 0.7454.
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `limits_low` (default `0.1`): The lower limit, the first of Python's limits=(low, high) (None: no lower limit). In Python one number is both limits and None is no limit.
+- `limits_high` (default `0.1`): The upper limit, the second of Python's limits=(low, high) (None: no upper limit).
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The standard error of each slice, a number with axis=None.
+"""
+trimmed_stde(a; limits_low = Mojolearn._UNSET, limits_high = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, axis = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_trimmed_stde, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (limits_low = limits_low, limits_high = limits_high, inclusive_low = inclusive_low, inclusive_high = inclusive_high, axis = axis, device = device), kwargs)
+
+"""
+    mquantiles(a; prob, alphap, betap, axis, limit_low, limit_high, a_mask, device, kwargs...)
+
+Empirical quantiles of the values that are not masked (scipy.stats.mstats.mquantiles): of n sorted values the quantile p lies at n p + alphap + p (1 - alphap - betap), between its neighbours. limit=(low, high) leaves out what is not strictly between them. The quantiles stand along axis. The data have at most two dimensions. Example: mquantiles([1, 2, 3, 9], a_mask=[0, 0, 0, 1]) is [1.2, 2.0, 2.8].
+
+- `a`: an array (F64). The data, of any rank.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `prob` (default `[0.25, 0.5, 0.75]`): The probabilities of the quantiles, each in [0, 1]; one number is a sequence of one.
+- `alphap` (default `0.4`): The first plotting position.
+- `betap` (default `0.4`): The second plotting position.
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `limit_low` (default `nothing`): Values at or below it are left out, the first of Python's limit=(low, high) (None: none is).
+- `limit_high` (default `nothing`): Values at or above it are left out, the second of Python's limit=(low, high) (None: none is).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The answers, one for each probability in the place of axis.
+- returns `mask`: The mask of the answers: 1 where the answer is no number (a slice without a value that counts), else 0.
+"""
+mquantiles(a; prob = Mojolearn._UNSET, alphap = Mojolearn._UNSET, betap = Mojolearn._UNSET, axis = Mojolearn._UNSET, limit_low = Mojolearn._UNSET, limit_high = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_mquantiles, (a = Mojolearn._unmasked(a), a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (prob = prob, alphap = alphap, betap = betap, axis = axis, limit_low = limit_low, limit_high = limit_high, device = device), kwargs)
+
+"""
+    scoreatpercentile(data; per, limit_low, limit_high, alphap, betap, data_mask, device, kwargs...)
+
+Score at a percentile of the values that are not masked (scipy.stats.mstats.scoreatpercentile): mquantiles at per / 100, along the first axis. Example: scoreatpercentile([1, 2, 3, 9], 50, data_mask=[0, 0, 0, 1]) is 2.0.
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `per` (required): The percentile, in [0, 100].
+- `limit_low` (default `nothing`): Values at or below it are left out, the first of Python's limit=(low, high) (None: none is).
+- `limit_high` (default `nothing`): Values at or above it are left out, the second of Python's limit=(low, high) (None: none is).
+- `alphap` (default `0.4`): The first plotting position.
+- `betap` (default `0.4`): The second plotting position.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The answers, one for each probability in the place of axis.
+- returns `mask`: The mask of the answers: 1 where the answer is no number (a slice without a value that counts), else 0.
+"""
+scoreatpercentile(data; per, limit_low = Mojolearn._UNSET, limit_high = Mojolearn._UNSET, alphap = Mojolearn._UNSET, betap = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_scoreatpercentile, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (per = per, limit_low = limit_low, limit_high = limit_high, alphap = alphap, betap = betap, device = device), kwargs)
+
+"""
+    hdquantiles(data; prob, axis, var, data_mask, device, kwargs...)
+
+Harrell and Davis' quantiles of the values that are not masked (scipy.stats.mstats.hdquantiles): sums of the sorted values weighted by a beta distribution. var=True adds the weighted variance as a second row. Fewer than two values give NaN. The data have at most two dimensions. Example: hdquantiles([1, 3, 9], [0.5], data_mask=[0, 0, 1]) is [2.0].
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `prob` (default `[0.25, 0.5, 0.75]`): The probabilities of the quantiles, each in [0, 1]; one number is a sequence of one.
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `var` (default `false`): Answer the variance of each estimate too, as a second row.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The answers, one for each probability in the place of axis.
+- returns `mask`: The mask of the answers: 1 where the answer is no number (a slice without a value that counts), else 0.
+"""
+hdquantiles(data; prob = Mojolearn._UNSET, axis = Mojolearn._UNSET, var = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_hdquantiles, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (prob = prob, axis = axis, var = var, device = device), kwargs)
+
+"""
+    hdmedian(data; axis, var, data_mask, device, kwargs...)
+
+Harrell and Davis' median of the values that are not masked (scipy.stats.mstats.hdmedian): hdquantiles at 1/2 along axis, the last by default. Example: hdmedian([1, 3, 9], data_mask=[0, 0, 1]) is 2.0.
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `-1`): The axis along which the function works; None flattens the array.
+- `var` (default `false`): Answer the variance of each estimate too, as a second row.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The answers, one for each probability in the place of axis.
+- returns `mask`: The mask of the answers: 1 where the answer is no number (a slice without a value that counts), else 0.
+"""
+hdmedian(data; axis = Mojolearn._UNSET, var = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_hdmedian, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (axis = axis, var = var, device = device), kwargs)
+
+"""
+    hdquantiles_sd(data; prob, axis, data_mask, device, kwargs...)
+
+Jackknife standard error of Harrell and Davis' quantiles (scipy.stats.mstats.hdquantiles_sd): from the quantiles without one of the values that are not masked, each in turn. Example: hdquantiles_sd([1, 3, 9], [0.5], data_mask=[0, 0, 1]) is [1.0].
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `prob` (default `[0.25, 0.5, 0.75]`): The probabilities of the quantiles, each in [0, 1]; one number is a sequence of one.
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The standard errors, one for each probability in the place of axis.
+"""
+hdquantiles_sd(data; prob = Mojolearn._UNSET, axis = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_hdquantiles_sd, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (prob = prob, axis = axis, device = device), kwargs)
+
+"""
+    idealfourths(data; axis, data_mask, device, kwargs...)
+
+Ideal fourths of the values that are not masked (scipy.stats.mstats.idealfourths): estimates of the lower and the upper quartile from two order statistics each. Fewer than three values give NaN. Example: idealfourths([0, 6, 12, 99], data_mask=[0, 0, 0, 1]) is [1.0, 11.0].
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The lower and the upper number, in the place of axis.
+"""
+idealfourths(data; axis = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_idealfourths, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (axis = axis, device = device), kwargs)
+
+"""
+    plotting_positions(data; alpha, beta, data_mask, device, kwargs...)
+
+Plotting positions of the flattened data (scipy.stats.mstats.plotting_positions): (i - alpha) / (n + 1 - alpha - beta) for the i-th smallest of the n values that are not masked; a masked value has 0 and stays masked. Example: plotting_positions([3, 1, 2, 9], data_mask=[0, 0, 0, 1]) is [0.8125, 0.1875, 0.5, masked].
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `alpha` (default `0.4`): The first plotting position.
+- `beta` (default `0.4`): The second plotting position.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The values. A masked place holds no number of the answer.
+- returns `mask`: The mask of the values, in their shape: 1 where a value does not count, else 0.
+"""
+plotting_positions(data; alpha = Mojolearn._UNSET, beta = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_plotting_positions, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (alpha = alpha, beta = beta, device = device), kwargs)
+
+"""
+    meppf(data; alpha, beta, data_mask, device, kwargs...)
+
+Plotting positions of the flattened data under SciPy's second name (scipy.stats.mstats.meppf): plotting_positions. Example: meppf([3, 1, 2], 0, 0) is [0.75, 0.25, 0.5].
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `alpha` (default `0.4`): The first plotting position.
+- `beta` (default `0.4`): The second plotting position.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The values. A masked place holds no number of the answer.
+- returns `mask`: The mask of the values, in their shape: 1 where a value does not count, else 0.
+"""
+meppf(data; alpha = Mojolearn._UNSET, beta = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_meppf, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (alpha = alpha, beta = beta, device = device), kwargs)
+
+"""
+    rankdata(data; axis, use_missing, data_mask, device, kwargs...)
+
+Ranks of the values that are not masked, from 1 (scipy.stats.mstats.rankdata): equal values share their average rank. A masked value has rank 0, or with use_missing=True the mean rank; a NaN that is not masked ranks above every number. Example: rankdata([3, 1, 3, 9], data_mask=[0, 0, 0, 1]) is [2.5, 1.0, 2.5, 0.0].
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `nothing`): The axis along which the values are ranked; None ranks them all together.
+- `use_missing` (default `false`): Whether a masked value has the mean rank instead of 0.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The answer, in the shape of the data.
+"""
+rankdata(data; axis = Mojolearn._UNSET, use_missing = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_rankdata, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (axis = axis, use_missing = use_missing, device = device), kwargs)
+
+"""
+    median_cihs(data; alpha, axis, data_mask, device, kwargs...)
+
+Hettmansperger and Sheather's confidence interval of the median of the values that are not masked (scipy.stats.mstats.median_cihs). NaN for a slice too short to have one. Example: median_cihs([0, 14, 20, 30, 36, 50]) is [5.0, 45.0].
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `alpha` (default `0.05`): The confidence level of the interval is 1 - alpha; 0.05 and 0.95 mean the same.
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The lower and the upper number, in the place of axis.
+"""
+median_cihs(data; alpha = Mojolearn._UNSET, axis = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_median_cihs, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (alpha = alpha, axis = axis, device = device), kwargs)
+
+"""
+    mjci(data; prob, axis, data_mask, device, kwargs...)
+
+Maritz and Jarrett's standard errors of the quantiles of the values that are not masked (scipy.stats.mstats.mjci). NaN where the quantile is at an end of the slice. The data have at most two dimensions. Example: mjci([0, 1, 2, 3], [0.5]) is [0.9270].
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `prob` (default `[0.25, 0.5, 0.75]`): The probabilities of the quantiles, each in [0, 1]; one number is a sequence of one.
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The standard errors, one for each probability in the place of axis.
+"""
+mjci(data; prob = Mojolearn._UNSET, axis = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_mjci, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (prob = prob, axis = axis, device = device), kwargs)
+
+"""
+    mquantiles_cimj(data; prob, alpha, axis, data_mask, device, kwargs...)
+
+Confidence intervals of the quantiles of the values that are not masked (scipy.stats.mstats.mquantiles_cimj): mquantiles with alphap = betap = 0, less and plus the normal quantile at 1 - alpha / 2 times mjci's standard error. Example: mquantiles_cimj([0, 1, 2, 3], [0.5]) is ([-0.3169], [3.3169]).
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `prob` (default `[0.25, 0.5, 0.75]`): The probabilities of the quantiles, each in [0, 1]; one number is a sequence of one.
+- `alpha` (default `0.05`): The confidence level of the interval is 1 - alpha; 0.05 and 0.95 mean the same.
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (lower, upper).
+
+- returns `lower`: The lower ends, one for each probability in the place of axis.
+- returns `upper`: The upper ends.
+"""
+mquantiles_cimj(data; prob = Mojolearn._UNSET, alpha = Mojolearn._UNSET, axis = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_mquantiles_cimj, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (prob = prob, alpha = alpha, axis = axis, device = device), kwargs)
+
+"""
+    compare_medians_ms(group_1, group_2; axis, group_1_mask, group_2_mask, device, kwargs...)
+
+Compare the medians of two independent groups (scipy.stats.mstats.compare_medians_ms): the normal distribution's upper tail at their distance over McKean and Schrader's standard error of it, the masked values left out. A group of fewer than seven values has no such error: NaN. Example: compare_medians_ms([0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4, 5, 6]) is 0.5.
+
+- `group_1`: an array (F64). The first group.
+- `group_2`: an array (F64). The second group.
+- `group_1_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `group_2_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The standard error of each slice, a number with axis=None.
+"""
+compare_medians_ms(group_1, group_2; axis = Mojolearn._UNSET, group_1_mask = nothing, group_2_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_compare_medians_ms, (group_1 = Mojolearn._unmasked(group_1), group_2 = Mojolearn._unmasked(group_2), group_1_mask = Mojolearn._mask_given(group_1, group_1_mask, "group_1_mask"), group_2_mask = Mojolearn._mask_given(group_2, group_2_mask, "group_2_mask")), (axis = axis, device = device), kwargs)
+
+"""
+    rsh(data; points, data_mask, points_mask, device, kwargs...)
+
+Rosenblatt's shifted histogram of the values that are not masked (scipy.stats.mstats.rsh): the density estimate at each of the points, or at the data themselves, over a window of 1.2 times the ideal fourths' range over the fifth root of n. An estimate at a masked point is masked. Example: rsh([0, 6, 12], [6]) is [0.0519].
+
+- `data`: an array (F64). The data, one-dimensional.
+- `points`: an array (F64), optional. The points to estimate the density at (None: the data).
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `points_mask`: an array (F32), optional. The mask of the points (None: none is masked).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result, mask).
+
+- returns `result`: The values. A masked place holds no number of the answer.
+- returns `mask`: The mask of the values, in their shape: 1 where a value does not count, else 0.
+"""
+rsh(data; points = nothing, data_mask = nothing, points_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_rsh, (data = Mojolearn._unmasked(data), points = Mojolearn._unmasked(points), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask"), points_mask = Mojolearn._mask_given(points, points_mask, "points_mask")), (device = device,), kwargs)
+
+"""
+    find_repeats(arr; arr_mask, device, kwargs...)
+
+The values that stand more than once among those that are not masked, ascending, and how often each does (scipy.stats.mstats.find_repeats). Example: find_repeats([2, 1, 2, 3, 1, 2]) is ([1.0, 2.0], [2, 3]).
+
+- `arr`: an array (F64). The data, of any rank.
+- `arr_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (values, counts).
+
+- returns `values`: The repeated values.
+- returns `counts`: How often each stands.
+"""
+find_repeats(arr; arr_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_find_repeats, (arr = Mojolearn._unmasked(arr), arr_mask = Mojolearn._mask_given(arr, arr_mask, "arr_mask")), (device = device,), kwargs)
+
+"""
+    count_tied_groups(x; use_missing, x_mask, device, kwargs...)
+
+How many groups of equal values have each size (scipy.stats.mstats.count_tied_groups): a mapping from each size to the number of groups that have it, empty where no value stands twice. With use_missing=True the masked values are one more group. Example: count_tied_groups([0, 0, 0, 2, 2, 2, 3, 3, 4]) is {2: 1, 3: 2}.
+
+- `x`: an array (F64). The data, of any rank.
+- `x_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `use_missing` (default `false`): Whether the masked values take part as one group.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (groups).
+
+- returns `groups`: A mapping from each size a group of equal values has to how many groups have it.
+"""
+count_tied_groups(x; use_missing = Mojolearn._UNSET, x_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_count_tied_groups, (x = Mojolearn._unmasked(x), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask")), (use_missing = use_missing, device = device), kwargs)
+
+"""
+    msign(x; x_mask, device, kwargs...)
+
+Sign of each value, 0 where it is masked (scipy.stats.mstats.msign). Example: msign([-2, 0, 3, -5], x_mask=[0, 0, 0, 1]) is [-1, 0, 1, 0].
+
+- `x`: an array (F64). The data, of any rank.
+- `x_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The answer, in the shape of the data.
+"""
+msign(x; x_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_msign, (x = Mojolearn._unmasked(x), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask")), (device = device,), kwargs)
+
+"""
+    sen_seasonal_slopes(x; x_mask, device, kwargs...)
+
+Theil-Sen slopes of seasonal data (scipy.stats.mstats.sen_seasonal_slopes): x has a column a season and a row a year. The median of the slopes between every two values of a season that are not masked, for each season, and the median of all of them. Example: sen_seasonal_slopes([[0, 0], [1, 3], [4, 9]], x_mask=[[0, 0], [0, 0], [0, 1]]) has intra_slope [2.0, 3.0] and inter_slope 2.5.
+
+- `x`: an array (F64). The data, a season a column.
+- `x_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (intra_slope, inter_slope).
+
+- returns `intra_slope`: The slope of each season.
+- returns `inter_slope`: The slope over every season.
+"""
+sen_seasonal_slopes(x; x_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_sen_seasonal_slopes, (x = Mojolearn._unmasked(x), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask")), (device = device,), kwargs)
+
+"""
+    kendalltau_seasonal(x; x_mask, device, kwargs...)
+
+Hirsch and Slack's test of a trend in seasonal data (scipy.stats.mstats.kendalltau_seasonal): x has a column a season and a row a year. Kendall's tau of each season against time and of all of them, with p-values that take the seasons as independent and as dependent. SciPy's keys 'seasonal tau', 'global tau (alt)' and so on are the names below. A NaN that is not masked makes every answer NaN. Example: kendalltau_seasonal([[1], [2], [3]]) has seasonal_tau [1.0].
+
+- `x`: an array (F64). The data, a season a column.
+- `x_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (seasonal_tau, seasonal_pvalue, global_tau, global_tau_alt, global_pvalue_indep, global_pvalue_dep, chi2_total, chi2_trend).
+
+- returns `seasonal_tau`: The tau of each season.
+- returns `seasonal_pvalue`: Its p-value.
+- returns `global_tau`: The tau over every season.
+- returns `global_tau_alt`: The same over the pairs of the seasons alone.
+- returns `global_pvalue_indep`: The p-value of independent seasons.
+- returns `global_pvalue_dep`: The p-value of dependent seasons.
+- returns `chi2_total`: The sum of the seasons' squared scores.
+- returns `chi2_trend`: The part of it a common trend explains.
+"""
+kendalltau_seasonal(x; x_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_kendalltau_seasonal, (x = Mojolearn._unmasked(x), x_mask = Mojolearn._mask_given(x, x_mask, "x_mask")), (device = device,), kwargs)
+
+"""
+    kstest(data1; data2, args, alternative, method, data1_mask, data2_mask, device, kwargs...)
+
+Kolmogorov-Smirnov test of one or two samples over the values that are not masked, each flattened (scipy.stats.mstats.kstest): with data2 the name of a continuous distribution of stats the one-sample test, the same answer as ks_1samp; with data2 a second sample the two-sample test, the same answer as ks_2samp. args are the distribution's parameters: no function of yours is called. Example: kstest([0.25, 0.5, 0.75, 9], 'beta', args=(1, 1), data1_mask=[0, 0, 0, 1]) has statistic 0.25.
+
+- `data1`: an array (F32). The first sample.
+- `data1_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `data2_mask`: an array (F32), optional. The mask of a second sample, in its shape (None: every value counts); refused beside a distribution's name.
+- `data2` (required): The reference distribution by its name, as stats has it, or a second sample.
+- `args` (default `[]`): The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale; none with a second sample.
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `method` (default `"auto"`): How the p-value is computed: 'auto', 'exact', 'approx' (one sample only) or 'asymp', as ks_1samp and ks_2samp read it.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, statistic_location, statistic_sign).
+
+- returns `statistic`: The KS statistic.
+- returns `pvalue`: The p-value.
+- returns `statistic_location`: The observation at which the statistic is attained.
+- returns `statistic_sign`: +1 when the statistic is D+, -1 when it is D-.
+"""
+kstest(data1; data2, args = Mojolearn._UNSET, alternative = Mojolearn._UNSET, method = Mojolearn._UNSET, data1_mask = nothing, data2_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_kstest, (data1 = Mojolearn._unmasked(data1), data1_mask = Mojolearn._mask_given(data1, data1_mask, "data1_mask"), data2_mask = Mojolearn._mask_given(data2, data2_mask, "data2_mask")), (data2 = Mojolearn._unmasked(data2), args = args, alternative = alternative, method = method, device = device), kwargs)
+
+"""
+    trimmed_mean_ci(data; limits_low, limits_high, inclusive_low, inclusive_high, alpha, axis, data_mask, device, kwargs...)
+
+Confidence interval of the trimmed mean of each slice (scipy.stats.mstats.trimmed_mean_ci): the mean of what is left when the shares limits=(low, high) of its smallest and largest values are cut, less and plus trimmed_stde times Student's quantile at 1 - alpha / 2 on one degree of freedom fewer than the number of values left. Example: trimmed_mean_ci([5, 1, 4, 2, 3], alpha=0.5) is [2.3914, 3.6086].
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `limits_low` (default `0.2`): The lower limit, the first of Python's limits=(low, high) (None: no lower limit). In Python one number is both limits and None is no limit.
+- `limits_high` (default `0.2`): The upper limit, the second of Python's limits=(low, high) (None: no upper limit).
+- `inclusive_low` (default `true`): Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest.
+- `inclusive_high` (default `true`): The same of the upper limit, the second of Python's inclusive=(True, True).
+- `alpha` (default `0.05`): The confidence level of the interval is 1 - alpha.
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: Row 0 the lower ends, row 1 the upper.
+"""
+trimmed_mean_ci(data; limits_low = Mojolearn._UNSET, limits_high = Mojolearn._UNSET, inclusive_low = Mojolearn._UNSET, inclusive_high = Mojolearn._UNSET, alpha = Mojolearn._UNSET, axis = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_trimmed_mean_ci, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (limits_low = limits_low, limits_high = limits_high, inclusive_low = inclusive_low, inclusive_high = inclusive_high, alpha = alpha, axis = axis, device = device), kwargs)
+
+"""
+    stde_median(data; axis, data_mask, device, kwargs...)
+
+McKean and Schrader's standard error of the median of the values of each slice that are not masked (scipy.stats.mstats.stde_median): the distance between two order statistics over twice the normal quantile at 0.995. A slice of fewer than seven values has none: NaN. The data have at most two dimensions. Example: stde_median([0, 1, 2, 3, 4, 5, 6]) is 1.1647.
+
+- `data`: an array (F64). The data, of any rank.
+- `data_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `nothing`): The axis along which the function works; None flattens the array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The standard error of each slice, a number with axis=None.
+"""
+stde_median(data; axis = Mojolearn._UNSET, data_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_stde_median, (data = Mojolearn._unmasked(data), data_mask = Mojolearn._mask_given(data, data_mask, "data_mask")), (axis = axis, device = device), kwargs)
+
+"""
+    kruskalwallis(args; masks, device, kwargs...)
+
+Kruskal-Wallis test under SciPy's second name (scipy.stats.mstats.kruskalwallis): kruskal. Example: kruskalwallis([1, 2], [3, 4]) has statistic 2.4.
+
+- `args`: a list of arrays (F32). The samples, each a sequence of numbers.
+- `masks`: a list of arrays (F32), optional. One mask a sample, each in its sample's shape: 1 or True where a value does not count (None: every value counts).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
+
+- returns `statistic`: The statistic of each slice (a scalar for a 1-D sample).
+- returns `pvalue`: The p-value.
+"""
+kruskalwallis(args; masks = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_kruskalwallis, (args = Mojolearn._unmasked_each(args), masks = Mojolearn._masks_given(args, masks, "masks")), (device = device,), kwargs)
+
+"""
+    ks_twosamp(data1, data2; alternative, method, data1_mask, data2_mask, device, kwargs...)
+
+Two-sample Kolmogorov-Smirnov test under SciPy's second name (scipy.stats.mstats.ks_twosamp): ks_2samp. Example: ks_twosamp([1, 2], [3, 4]) has statistic 1.0 and pvalue 0.3333.
+
+- `data1`: an array (F32). The first sample.
+- `data2`: an array (F32). The second sample.
+- `data1_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `data2_mask`: an array (F32), optional. The mask of the second sample, in its shape (None: every value counts).
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `method` (default `"auto"`): The p-value: 'exact', 'asymp', or 'auto', exact for small samples.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, statistic_location, statistic_sign).
+
+- returns `statistic`: The KS statistic.
+- returns `pvalue`: The p-value.
+- returns `statistic_location`: The observation at which the statistic is attained.
+- returns `statistic_sign`: +1 when the statistic is D+, -1 when it is D-.
+"""
+ks_twosamp(data1, data2; alternative = Mojolearn._UNSET, method = Mojolearn._UNSET, data1_mask = nothing, data2_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_ks_twosamp, (data1 = Mojolearn._unmasked(data1), data2 = Mojolearn._unmasked(data2), data1_mask = Mojolearn._mask_given(data1, data1_mask, "data1_mask"), data2_mask = Mojolearn._mask_given(data2, data2_mask, "data2_mask")), (alternative = alternative, method = method, device = device), kwargs)
+
+"""
+    ttest_onesamp(a, popmean; axis, alternative, a_mask, device, kwargs...)
+
+t test of the mean against popmean under SciPy's second name (scipy.stats.mstats.ttest_onesamp): ttest_1samp. Example: ttest_onesamp([1, 3], 0) has statistic 2.0.
+
+- `a`: an array (F32). The data, of any rank.
+- `popmean`: an array (F32). The expected mean: one value, or one a slice.
+- `a_mask`: an array (F32), optional. The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts).
+- `axis` (default `0`): The axis along which the function works; None flattens the array.
+- `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, df, standard_error, estimate).
+
+- returns `statistic`: The t statistic of each slice (a scalar for a 1-D sample).
+- returns `pvalue`: The p-value.
+- returns `df`: The degrees of freedom.
+- returns `standard_error`: The standard error of the mean.
+- returns `estimate`: The mean.
+"""
+ttest_onesamp(a, popmean; axis = Mojolearn._UNSET, alternative = Mojolearn._UNSET, a_mask = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_mstats_ttest_onesamp, (a = Mojolearn._unmasked(a), popmean = popmean, a_mask = Mojolearn._mask_given(a, a_mask, "a_mask")), (axis = axis, alternative = alternative, device = device), kwargs)
+
+end # @eval StatsMstats
+
 @eval StatsMultinomial begin
 
 """
@@ -81657,6 +85972,234 @@ rvs(d::Frozen; own...) = rvs(d.args...; d.kwargs..., own...)
 Mojolearn._frozen_law(d::Frozen) = ("rice", merge((; shape1 = d.args[1]), d.kwargs))
 
 end # @eval StatsRice
+
+@eval StatsSampling begin
+
+"""
+    numerical_inverse_ppf(u; dist, args, loc, scale, pdf, mode, center, domain, order, u_resolution, device, kwargs...)
+
+The quantiles of a density in one call: numerical_inverse_polynomial and inverse_ppf together, float64, with gradients. In a recording mojolearn.ops Session the answer carries gradients with respect to u, args (a program's further inputs, or the shape parameters of dist), loc and scale, so draws of a distribution whose parameters are being learned are this function at uniform numbers u: x = loc + scale ppf(u; args). The density need not integrate to 1. Example: numerical_inverse_ppf([0.5], stats.make_distribution('gamma', 2), args=[1.0]) is log 2, the median of the exponential distribution. SciPy has no function of this kind; its classes make the table once and hold no parameter.
+
+- `u`: an array (F64). The probabilities (array_like), from 0 to 1; NaN is answered for the others.
+- `dist`: an array (F64), optional. The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf.
+- `args`: an array (F64), optional. Numbers for the programs' inputs after x, in their order. With dist: the distribution's shape parameters, in the place of those it was made with.
+- `loc`: an array (F64), optional. A shift of the numbers, one number (default 0).
+- `scale`: an array (F64), optional. A scale of the numbers, one number above 0 (default 1).
+- `domain`: an array (F64), optional. The two ends of the numbers drawn, the distribution held to them; an end may be infinite. None is the distribution's own support, or for pdf the whole line.
+- `pdf` (default `nothing`): The density, in dist's place: a UserObjective whose program takes x, then args' numbers, and answers one value. Its integral need not be 1.
+- `mode` (default `nothing`): Where the density is largest; None: it is not known, and center stands for it.
+- `center` (default `nothing`): A number where the density is not small, from which its mass is looked for. None is mode, else a distribution's median, else 0 or the middle of the domain.
+- `order` (default `5`): The degree of the polynomials, from 3 to 17.
+- `u_resolution` (default `1e-10`): The largest error in the probability, |cdf(ppf(u)) - u|, that the pieces are made to, from 1e-14 to 1e-5.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+
+- returns `result`: The numbers, of u's shape.
+"""
+numerical_inverse_ppf(u; dist = nothing, args = nothing, loc = nothing, scale = nothing, pdf = Mojolearn._UNSET, mode = Mojolearn._UNSET, center = Mojolearn._UNSET, domain = nothing, order = Mojolearn._UNSET, u_resolution = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_sampling_numerical_inverse_ppf, (u = u, dist = dist, args = args, loc = loc, scale = scale, domain = domain), (pdf = pdf, mode = mode, center = center, order = order, u_resolution = u_resolution, device = device), kwargs)
+
+"""
+    numerical_inverse_ppf_vjp(u, grad; dist, args, loc, scale, pdf, mode, center, domain, order, u_resolution, device, kwargs...)
+
+The gradient of a number in u, args, loc and scale, given its gradient in the answer of numerical_inverse_ppf: the vector-Jacobian product, float64. x(u; args) solves cdf(x; args) = u, so dx / du = scale / pdf(x) and dx / d args = -scale (d cdf / d args) / pdf(x), with pdf and cdf over the density's integral. d cdf / d args is the integral of the program's own derivative in args; of dist it is a difference of its distribution function over 2^-17 of the parameter on both sides, an error of about 1e-10. With dist and args there is no domain. Example: of the exponential density exp(-a x), whose quantile is -log(1 - u) / a, the gradient in a at u = 0.5 and a = 1 is -log 2.
+
+- `u`: an array (F64). The probabilities (array_like), from 0 to 1; NaN is answered for the others.
+- `grad`: an array (F64). The gradient in the answer of numerical_inverse_ppf, of u's shape.
+- `dist`: an array (F64), optional. The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf.
+- `args`: an array (F64), optional. Numbers for the programs' inputs after x, in their order. With dist: the distribution's shape parameters, in the place of those it was made with.
+- `loc`: an array (F64), optional. A shift of the numbers, one number (default 0).
+- `scale`: an array (F64), optional. A scale of the numbers, one number above 0 (default 1).
+- `domain`: an array (F64), optional. The two ends of the numbers drawn, the distribution held to them; an end may be infinite. None is the distribution's own support, or for pdf the whole line.
+- `pdf` (default `nothing`): The density, in dist's place: a UserObjective whose program takes x, then args' numbers, and answers one value. Its integral need not be 1.
+- `mode` (default `nothing`): Where the density is largest; None: it is not known, and center stands for it.
+- `center` (default `nothing`): A number where the density is not small, from which its mass is looked for. None is mode, else a distribution's median, else 0 or the middle of the domain.
+- `order` (default `5`): The degree of the polynomials, from 3 to 17.
+- `u_resolution` (default `1e-10`): The largest error in the probability, |cdf(ppf(u)) - u|, that the pieces are made to, from 1e-14 to 1e-5.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (grad_u, grad_loc, grad_scale, grad_args).
+
+- returns `grad_u`: The gradient in u, of its shape.
+- returns `grad_loc`: The gradient in loc, (1,).
+- returns `grad_scale`: The gradient in scale, (1,).
+- returns `grad_args`: With args: the gradient in each of them.
+"""
+numerical_inverse_ppf_vjp(u, grad; dist = nothing, args = nothing, loc = nothing, scale = nothing, pdf = Mojolearn._UNSET, mode = Mojolearn._UNSET, center = Mojolearn._UNSET, domain = nothing, order = Mojolearn._UNSET, u_resolution = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_sampling_numerical_inverse_ppf_vjp, (u = u, grad = grad, dist = dist, args = args, loc = loc, scale = scale, domain = domain), (pdf = pdf, mode = mode, center = center, order = order, u_resolution = u_resolution, device = device), kwargs)
+
+"""
+    sampler_ppf_vjp(table, u, grad; loc, scale, device, kwargs...)
+
+The gradient of a number in u, loc and scale, given its gradient in the answer of inverse_ppf: the vector-Jacobian product, float64, by the derivative of the table's own polynomials. Of a TransformedDensityRejection's table it is the gradient of hat_ppf in u, the hat's area over its height. The table is held as it is: numerical_inverse_ppf has the gradient in the density's parameters too. Example: of a table of x = 2 u, a gradient of 1 gives 2 in u.
+
+- `table`: an array (F64). The table a sampler holds, which its setup answered.
+- `u`: an array (F64). The probabilities (array_like), from 0 to 1; NaN is answered for the others.
+- `grad`: an array (F64). The gradient in the quantiles, of u's shape.
+- `loc`: an array (F64), optional. A shift of the numbers, one number (default 0).
+- `scale`: an array (F64), optional. A scale of the numbers, one number above 0 (default 1).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (grad_u, grad_loc, grad_scale).
+
+- returns `grad_u`: The gradient in u, of its shape.
+- returns `grad_loc`: The gradient in loc, (1,).
+- returns `grad_scale`: The gradient in scale, (1,).
+"""
+sampler_ppf_vjp(table, u, grad; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_sampling_sampler_ppf_vjp, (table = table, u = u, grad = grad, loc = loc, scale = scale), (device = device,), kwargs)
+
+"""
+    NumericalInversePolynomial(; dist, mode, center, domain, order, u_resolution, random_state, pdf, cdf, args, device)
+
+Random variates of a continuous distribution by a fast quantile function made from its density alone, SciPy's NumericalInversePolynomial(dist, order=, u_resolution=): the setup cuts the density's mass into pieces whose inverse is a polynomial, and ppf, cdf, rvs and qrvs read them. dist is a distribution of mojolearn.stats; a density of your own is pdf, a mojolearn.optimize.UserObjective over a saved program, and cdf, needed by u_error alone, its distribution function. The draws are those of random_state, given here, to one rvs call, or by set_random_state for the calls after it: rvs() of one sampler gives the same draws until it is set anew. Example: s = NumericalInversePolynomial(stats.make_distribution('gamma', 2)); s.ppf(0.5); s.rvs(1000, random_state=7).
+
+- `dist`: an array.
+- `mode`: Where the density is largest; None: it is not known, and center stands for it.
+- `center`: A number where the density is not small, from which its mass is looked for. None is mode, else a distribution's median, else 0 or the middle of the domain.
+- `domain`: an array.
+- `order`: The degree of the polynomials, from 3 to 17.
+- `u_resolution`: The largest error in the probability, |cdf(ppf(u)) - u|, that the pieces are made to, from 1e-14 to 1e-5.
+- `random_state`: The seed of the draws. A sampler holds a seed and no stream that moves on: the same call gives the same draws, on every device, and another seed gives others. None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `pdf`: The density, in dist's place: a UserObjective whose program takes x, then args' numbers, and answers one value. Its integral need not be 1.
+- `cdf`: The distribution function, a program of the same inputs as pdf.
+- `args`: an array.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.ppf(u)`; `.cdf(x)`; `.rvs(size, random_state)`; `.qrvs(size, d, qmc_engine)`; `.u_error(sample_size)`; `.intervals()`; `.set_random_state(random_state)`.
+"""
+NumericalInversePolynomial(; dist = Mojolearn._UNSET, mode = Mojolearn._UNSET, center = Mojolearn._UNSET, domain = Mojolearn._UNSET, order = Mojolearn._UNSET, u_resolution = Mojolearn._UNSET, random_state = Mojolearn._UNSET, pdf = Mojolearn._UNSET, cdf = Mojolearn._UNSET, args = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.sampling.NumericalInversePolynomial", (dist = dist, mode = mode, center = center, domain = domain, order = order, u_resolution = u_resolution, random_state = random_state, pdf = pdf, cdf = cdf, args = args, device = device))
+
+"""
+    NumericalInverseHermite(; dist, domain, order, u_resolution, construction_points, random_state, pdf, dpdf, cdf, args, device)
+
+Random variates of a continuous distribution by a fast quantile function made from its distribution function, SciPy's NumericalInverseHermite(dist, order=, u_resolution=): Hermite polynomials of order 1 (cdf alone), 3 (the density too) or 5 (its derivative too). dist is a distribution of mojolearn.stats; of your own give cdf, pdf and dpdf, each a mojolearn.optimize.UserObjective over a saved program. Example: s = NumericalInverseHermite(stats.make_distribution('norm')); s.ppf(0.975) is 1.95996.
+
+- `dist`: an array.
+- `domain`: an array.
+- `order`: The degree of the polynomials: 1 (cdf alone), 3 (pdf too) or 5 (dpdf too).
+- `u_resolution`: The largest error in the probability at a piece's middle, from 1e-14 to 1e-2.
+- `construction_points`: an array.
+- `random_state`: The seed of the draws. A sampler holds a seed and no stream that moves on: the same call gives the same draws, on every device, and another seed gives others. None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `pdf`: The density, in dist's place: a UserObjective whose program takes x, then args' numbers, and answers one value. Its integral need not be 1.
+- `dpdf`: The density's derivative in x, a program of the same inputs as pdf. A distribution's own is formed from its density.
+- `cdf`: The distribution function, a program of the same inputs as pdf.
+- `args`: an array.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.ppf(u)`; `.rvs(size, random_state)`; `.qrvs(size, d, qmc_engine)`; `.u_error(sample_size)`; `.midpoint_error()`; `.intervals()`; `.set_random_state(random_state)`.
+"""
+NumericalInverseHermite(; dist = Mojolearn._UNSET, domain = Mojolearn._UNSET, order = Mojolearn._UNSET, u_resolution = Mojolearn._UNSET, construction_points = Mojolearn._UNSET, random_state = Mojolearn._UNSET, pdf = Mojolearn._UNSET, dpdf = Mojolearn._UNSET, cdf = Mojolearn._UNSET, args = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.sampling.NumericalInverseHermite", (dist = dist, domain = domain, order = order, u_resolution = u_resolution, construction_points = construction_points, random_state = random_state, pdf = pdf, dpdf = dpdf, cdf = cdf, args = args, device = device))
+
+"""
+    FastGeneratorInversion(; dist, domain, ignore_shape_range, random_state, loc, scale, device)
+
+Fast random variates of a distribution of mojolearn.stats by numerical inversion, SciPy's FastGeneratorInversion(dist): order 5 and an error in the probability under 1e-10. loc and scale are read from the distribution, as in SciPy: those of stats.make_distribution(stats.gamma(2, loc=1, scale=3)) are 1 and 3; given as arguments they stand in their place. loc, scale and random_state are attributes that may be set, and the draws, the quantiles and the support follow with no new setup. No list limits the distributions or their shape parameters: the error is measured as the table is made. Example: g = FastGeneratorInversion(stats.make_distribution('gamma', 2), scale=3); g.rvs(1000); g.evaluate_error().
+
+- `dist`: an array.
+- `domain`: an array.
+- `ignore_shape_range`: In SciPy, whether shape parameters outside a tested range are taken. Here the error is measured for the parameters given, whatever they are, so no range is refused and this changes nothing.
+- `random_state`: The seed of the draws. A sampler holds a seed and no stream that moves on: the same call gives the same draws, on every device, and another seed gives others. None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `loc`: an array.
+- `scale`: an array.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.ppf(q)`; `.cdf(x)`; `.rvs(size)`; `.qrvs(size, d, qmc_engine)`; `.evaluate_error(size, random_state, x_error)`; `.support()`.
+"""
+FastGeneratorInversion(; dist = Mojolearn._UNSET, domain = Mojolearn._UNSET, ignore_shape_range = Mojolearn._UNSET, random_state = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.sampling.FastGeneratorInversion", (dist = dist, domain = domain, ignore_shape_range = ignore_shape_range, random_state = random_state, loc = loc, scale = scale, device = device))
+
+"""
+    TransformedDensityRejection(; dist, mode, center, domain, c, construction_points, use_dars, max_squeeze_hat_ratio, random_state, pdf, dpdf, args, device)
+
+Random variates of a continuous distribution by rejection from tangents of its transformed density, SciPy's TransformedDensityRejection(dist, c=, construction_points=): exact draws of a density whose -1 / sqrt (c = -0.5) or logarithm (c = 0) is concave, with a short setup, and almost none of them needing a value of the density. dist is a distribution of mojolearn.stats; of your own give pdf and its derivative dpdf, each a mojolearn.optimize.UserObjective over a saved program. Example: s = TransformedDensityRejection(stats.make_distribution('norm')); s.rvs(1000); s.squeeze_hat_ratio.
+
+- `dist`: an array.
+- `mode`: Where the density is largest; None: it is not known, and center stands for it.
+- `center`: A number where the density is not small, from which its mass is looked for. None is mode, else a distribution's median, else 0 or the middle of the domain.
+- `domain`: an array.
+- `c`: The transform: -0.5 for -1 / sqrt(pdf), 0 for log(pdf).
+- `construction_points`: an array.
+- `use_dars`: Add points where the hat and the squeeze are far apart until max_squeeze_hat_ratio is reached.
+- `max_squeeze_hat_ratio`: The share of the hat's area that the squeeze is made to hold, from 0 to 1: that share of the draws needs no value of the density.
+- `random_state`: The seed of the draws. A sampler holds a seed and no stream that moves on: the same call gives the same draws, on every device, and another seed gives others. None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `pdf`: The density, in dist's place: a UserObjective whose program takes x, then args' numbers, and answers one value. Its integral need not be 1.
+- `dpdf`: The density's derivative in x, a program of the same inputs as pdf. A distribution's own is formed from its density.
+- `args`: an array.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.rvs(size, random_state)`; `.ppf_hat(u)`; `.hat_area()`; `.squeeze_area()`; `.squeeze_hat_ratio()`; `.set_random_state(random_state)`.
+"""
+TransformedDensityRejection(; dist = Mojolearn._UNSET, mode = Mojolearn._UNSET, center = Mojolearn._UNSET, domain = Mojolearn._UNSET, c = Mojolearn._UNSET, construction_points = Mojolearn._UNSET, use_dars = Mojolearn._UNSET, max_squeeze_hat_ratio = Mojolearn._UNSET, random_state = Mojolearn._UNSET, pdf = Mojolearn._UNSET, dpdf = Mojolearn._UNSET, args = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.sampling.TransformedDensityRejection", (dist = dist, mode = mode, center = center, domain = domain, c = c, construction_points = construction_points, use_dars = use_dars, max_squeeze_hat_ratio = max_squeeze_hat_ratio, random_state = random_state, pdf = pdf, dpdf = dpdf, args = args, device = device))
+
+"""
+    SimpleRatioUniforms(; dist, mode, pdf_area, domain, cdf_at_mode, random_state, pdf, args, device)
+
+Random variates of a continuous distribution by the ratio of uniforms from its mode and area, SciPy's SimpleRatioUniforms(dist, mode=, pdf_area=, cdf_at_mode=): the shortest setup, for a density whose -1 / sqrt is concave. dist is a distribution of mojolearn.stats; a density of your own is pdf, a mojolearn.optimize.UserObjective over a saved program. Example: s = SimpleRatioUniforms(stats.make_distribution('norm'), mode=0); s.rvs(10).
+
+- `dist`: an array.
+- `mode`: Where the density is largest; None: it is searched for, which takes a density that rises to it and falls from it.
+- `pdf_area`: The integral of the density over the domain, or a number above it. One below it gives draws of another distribution.
+- `domain`: an array.
+- `cdf_at_mode`: The probability below the mode, which halves the box.
+- `random_state`: The seed of the draws. A sampler holds a seed and no stream that moves on: the same call gives the same draws, on every device, and another seed gives others. None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `pdf`: The density, in dist's place: a UserObjective whose program takes x, then args' numbers, and answers one value. Its integral need not be 1.
+- `args`: an array.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.rvs(size, random_state)`; `.set_random_state(random_state)`.
+"""
+SimpleRatioUniforms(; dist = Mojolearn._UNSET, mode = Mojolearn._UNSET, pdf_area = Mojolearn._UNSET, domain = Mojolearn._UNSET, cdf_at_mode = Mojolearn._UNSET, random_state = Mojolearn._UNSET, pdf = Mojolearn._UNSET, args = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.sampling.SimpleRatioUniforms", (dist = dist, mode = mode, pdf_area = pdf_area, domain = domain, cdf_at_mode = cdf_at_mode, random_state = random_state, pdf = pdf, args = args, device = device))
+
+"""
+    RatioUniforms(umax, vmin, vmax; pdf, c, random_state, dist, args, device)
+
+Random variates of a density by the ratio of uniforms from a box you give, SciPy's RatioUniforms(pdf, umax=, vmin=, vmax=, c=): umax is the largest sqrt(pdf(x)), vmin and vmax the least and the largest (x - c) sqrt(pdf(x)). pdf is a mojolearn.optimize.UserObjective over a saved program, and need not integrate to 1; or give dist, a distribution of mojolearn.stats. Example: with the program of exp(-x^2 / 2), RatioUniforms(pdf, umax=1, vmin=-0.8578, vmax=0.8578).rvs(1000) draws from the normal distribution.
+
+- `pdf`: The density, in dist's place: a UserObjective whose program takes x, then args' numbers, and answers one value. Its integral need not be 1.
+- `umax`: The upper side of u.
+- `vmin`: The lower side of v.
+- `vmax`: The upper side of v.
+- `c`: The shift of the ratio.
+- `random_state`: The seed of the draws. A sampler holds a seed and no stream that moves on: the same call gives the same draws, on every device, and another seed gives others. None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `dist`: an array.
+- `args`: an array.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.rvs(size)`.
+"""
+RatioUniforms(umax, vmin, vmax; pdf = Mojolearn._UNSET, c = Mojolearn._UNSET, random_state = Mojolearn._UNSET, dist = Mojolearn._UNSET, args = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.sampling.RatioUniforms", (pdf = pdf, umax = umax, vmin = vmin, vmax = vmax, c = c, random_state = random_state, dist = dist, args = args, device = device))
+
+"""
+    DiscreteAliasUrn(; dist, domain, urn_factor, random_state, pmf, device)
+
+Random numbers with given probabilities by the alias method, SciPy's DiscreteAliasUrn(dist, domain=, urn_factor=): one look at a table a draw, however many numbers there are. dist is the vector of the probabilities of 0, 1, .., or of the numbers from domain's first; a discrete distribution of mojolearn.stats is pmf. Example: DiscreteAliasUrn([0.18, 0.02, 0.8]).rvs(10).
+
+- `dist`: an array.
+- `domain`: an array.
+- `urn_factor`: The table's parts over the count of the probabilities, 1 or more.
+- `random_state`: The seed of the draws. A sampler holds a seed and no stream that moves on: the same call gives the same draws, on every device, and another seed gives others. None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `pmf`: an array.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.rvs(size, random_state)`; `.set_random_state(random_state)`.
+"""
+DiscreteAliasUrn(; dist = Mojolearn._UNSET, domain = Mojolearn._UNSET, urn_factor = Mojolearn._UNSET, random_state = Mojolearn._UNSET, pmf = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.sampling.DiscreteAliasUrn", (dist = dist, domain = domain, urn_factor = urn_factor, random_state = random_state, pmf = pmf, device = device))
+
+"""
+    DiscreteGuideTable(; dist, domain, guide_factor, random_state, pmf, device)
+
+Random numbers with given probabilities by inversion with a guide table, SciPy's DiscreteGuideTable(dist, domain=, guide_factor=), whose ppf is the quantile function. dist is the vector of the probabilities of 0, 1, .., or of the numbers from domain's first; a discrete distribution of mojolearn.stats is pmf. Example: DiscreteGuideTable([0.18, 0.02, 0.8]).ppf(0.19) is 1.
+
+- `dist`: an array.
+- `domain`: an array.
+- `guide_factor`: The guide's entries over the count of the probabilities; 0 is one entry, a search from the first number.
+- `random_state`: The seed of the draws. A sampler holds a seed and no stream that moves on: the same call gives the same draws, on every device, and another seed gives others. None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `pmf`: an array.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.rvs(size, random_state)`; `.ppf(u)`; `.set_random_state(random_state)`.
+"""
+DiscreteGuideTable(; dist = Mojolearn._UNSET, domain = Mojolearn._UNSET, guide_factor = Mojolearn._UNSET, random_state = Mojolearn._UNSET, pmf = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("stats.sampling.DiscreteGuideTable", (dist = dist, domain = domain, guide_factor = guide_factor, random_state = random_state, pmf = pmf, device = device))
+
+end # @eval StatsSampling
 
 @eval StatsSemicircular begin
 

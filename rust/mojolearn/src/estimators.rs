@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 764235404339305635;
+pub const SCHEMA_HASH: i64 = 689975522184683072;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -100,6 +100,7 @@ pub(crate) fn error_word(kind: &str) -> &'static str {
         "NotFittedError" => "NOT_FITTED",
         "NotImplementedError" => "UNSUPPORTED_OPERATION",
         "OSError" => "IO_ERROR",
+        "OdrError" => "WRONG_STATE",
         "OverflowError" => "INVALID_ARGUMENT",
         "PermissionError" => "IO_ERROR",
         "RecursionError" => "INVALID_ARGUMENT",
@@ -108,6 +109,7 @@ pub(crate) fn error_word(kind: &str) -> &'static str {
         "SyntaxError" => "INVALID_ARGUMENT",
         "TimeoutError" => "IO_ERROR",
         "TypeError" => "INVALID_ARGUMENT",
+        "UNURANError" => "INVALID_ARGUMENT",
         "UnicodeDecodeError" => "INVALID_ARGUMENT",
         "UnicodeEncodeError" => "INVALID_ARGUMENT",
         "UnicodeError" => "INVALID_ARGUMENT",
