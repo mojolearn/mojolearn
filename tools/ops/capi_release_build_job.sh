@@ -509,6 +509,11 @@ cc -O2 -shared -fPIC -o "$RES/libs/libmojolearn_select.so" adapters/select/mojol
 # carry it for the adapters that link the core when they are built, which run it to choose the library)
 cc -O2 -DMOJOLEARN_SELECT_MAIN -o "$RES/libs/mojolearn_select" adapters/select/mojolearn_select.c -ldl \
     >> "$RES/logs/select.log" 2>&1 || { FAILED=$(( FAILED + 1 )); LINES+=("- mojolearn_select: $(tail -n 3 "$RES/logs/select.log" | tr '\n' ' ')"); }
+# THE NATIVE COMMAND LINE (tools/ops/cli_program.py: src/cli/, one small Mojo program, a minute or two, serial by
+# nature), which the core wheel and the native archive carry beside the libraries: made here, in the package step, and
+# only when this job packs; no library's build or key reads it
+[ "$PACK" != 1 ] || python3 tools/ops/cli_program.py build --out "$RES/libs" > "$RES/logs/command-line.log" 2>&1 \
+    || { FAILED=$(( FAILED + 1 )); LINES+=("- mojolearn (the native command line): $(grep -m 1 -a -E ' error: |REFUSING: |cli_program: ' "$RES/logs/command-line.log" | cut -c1-220) (logs/command-line.log)"); }
 # the owned host math the identical libraries were staged against (each identical library's build built it into its own
 # directory from the one source, tools/ops/portable_math/, written by an atomic rename): it ships beside them
 # (tools/ops/capi_wheel.py pack). Taken from the first library's directory that holds it, the CPU column's first (before,

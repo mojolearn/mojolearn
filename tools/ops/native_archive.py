@@ -7,7 +7,8 @@ the Homebrew formula that installs them.
     native_archive.py archive --wheels DIR --out DIR [--mojo-package FILE]
         every wheel of DIR that carries libraries, checked against DIR/SHA256SUMS and repackaged as
         <project>-<version>-<wheel tag>.tar.gz: the wheel's mojolearn/lib/ byte for byte under mojolearn-<version>/lib/
-        (the libraries, columns.json and the selector, libmojolearn_select with its program mojolearn_select; a packed
+        (the libraries, columns.json, the selector, libmojolearn_select with its program mojolearn_select, and the
+        native command line, the program mojolearn; a packed
         set's archive, tools/ops/packed_sets.py, as its members: the other languages get plain libraries), the
         licence, VERSION and SHA256SUMS; the core archive also carries the commit's headers under include/ (the C
         headers, and the C++ adapter's headers under include/mojolearn/), the C++ adapter's CMake package under

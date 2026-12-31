@@ -247,7 +247,8 @@ class Carry:
         loaded = self.__dict__.get("_library_loaded", {}).get(platform, {})
         mine = {f: loaded.get(f, h) for f, h in files.items()
                 if f == front or (CW.UNIT_RE.match(f) and CW.UNIT_RE.match(f).group(2) == suffix)
-                or "/" in f}
+                # (every other file of lib/ but the native command line: no verification runs it)
+                or ("/" in f and f.rsplit("/", 1)[-1] != CW.CLI_PROGRAM)}
         columns, units = self.library_meta(platform)
         swap = {files[f]: d for f, d in loaded.items() if f in files}
 

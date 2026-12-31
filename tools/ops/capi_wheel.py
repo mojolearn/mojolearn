@@ -43,7 +43,8 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         with the console script `mojolearn = mojolearn_diagnostics:main`, and libmojolearn_select
         (adapters/select/mojolearn_select.c: which library the adapter loads, from columns.json and a device probe)
         with its program form mojolearn_select (SELECT_PROGRAM: what the adapters that link when they are built run;
-        the native archive carries it from here).
+        the native archive carries it from here), and the native command line (lib/mojolearn, CLI_PROGRAM), which the
+        console script runs for every command that is not a diagnostic.
     capi_wheel.py columns DIR [--version V]
         (re)writes DIR/columns.json from the core libraries DIR holds, one column per line (capi_build.sh runs it).
     capi_wheel.py modes TARGET [--platform linux|macos]
@@ -98,6 +99,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cli_program  # noqa: E402  (the native command line's program name; its build is that file's)
 import macos_floor  # noqa: E402  (the macOS floor of the wheels, and the Metal libraries' one stated minimum)
 import packed_sets as PS  # noqa: E402  (THE PACKED SETS: the archives, their layout and their readers)
 import release_targets as RT  # noqa: E402  (THE ONE LIST of GPU targets: vendors, modes, the form of the device code)
@@ -153,6 +155,12 @@ SELECT_LIB = "libmojolearn_select"
 # with no variable set. It is in the wheel so that the native archive (tools/ops/native_archive.py, which repackages
 # the wheels' lib/ byte for byte) carries the same bytes: one build, by tools/ops/capi_build.sh or the release job
 SELECT_PROGRAM = "mojolearn_select"
+# THE NATIVE COMMAND LINE (src/cli/, built by tools/ops/cli_program.py in the package step): the executable `mojolearn`
+# beside the libraries of the package's wheel, and so of the native archive every other language's package installs. It
+# opens the library at run time and no verification runs it, so it is in no library set's key (release_tool/carry.py)
+CLI_PROGRAM = cli_program.PROGRAM
+#: the programs of lib/ (no suffix marks them): shipped 0755, with a macOS minimum of their own
+PROGRAMS = (SELECT_PROGRAM, CLI_PROGRAM)
 COLUMNS_FILE = "columns.json"
 
 # the platform tags. Linux: the glibc of the build box's image (runpod/base ubuntu 22.04: glibc 2.35, the tag the old
@@ -625,7 +633,7 @@ HOST_MATH_HELPER = {"linux": "libMojolearnMath.so", "macos": "libMojolearnMath.d
 def built_here(name):
     """True for a library or program of lib/ this project builds: a core library, a family unit, the library choice, the
     owned host math. Every other binary there is a bundled runtime library."""
-    return bool(LIB_RE.match(name) or UNIT_RE.match(name) or name == SELECT_PROGRAM
+    return bool(LIB_RE.match(name) or UNIT_RE.match(name) or name in PROGRAMS
                 or name.startswith(SELECT_LIB + ".") or name in HOST_MATH_HELPER.values())
 
 
@@ -777,7 +785,7 @@ def write_shipped_keys(libs, out, per_project, projects):
             shipped[name] = sha256_bytes(data)
             if LIB_RE.match(name) or UNIT_RE.match(name):
                 shipped_code[name] = content_identity.identity(bytes(data))
-            if not (LIB_RE.match(name) or UNIT_RE.match(name) or name.startswith(SELECT_LIB)
+            if not (LIB_RE.match(name) or UNIT_RE.match(name) or name.startswith(SELECT_LIB) or name == CLI_PROGRAM
                     or name.startswith("libMojolearnMath.") or name.endswith(".json")):
                 names.append(name)
         runtime_of[project] = names
@@ -938,7 +946,13 @@ def pack(args):
                 built_units[row["file"]] = row
             built_fronts = {f: r for f, r in (built_doc.get("fronts") or {}).items() if isinstance(r, dict)}
         unit_rows = []
-        base_roots = [p for t in package_targets for p in roots.get(t, [])]
+        # the native command line, built for this pack (--command; default: beside the libraries), a closure root too: its
+        # runtime ships with the package
+        cli = Path(args.command).resolve() if args.command else libs / CLI_PROGRAM
+        if not cli.is_file():
+            raise SystemExit("capi_wheel: %s is missing (the native command line: python3 tools/ops/cli_program.py build "
+                             "--out DIR)" % cli)
+        base_roots = [p for t in package_targets for p in roots.get(t, [])] + [cli]
         # libMojolearnMath is shipped from the libraries' directory (above), never looked up in the runtime directory
         own = {helper.name}
         base = closure(platform, base_roots + extra_roots, runtime_dir, already=own)
@@ -970,6 +984,13 @@ def pack(args):
                 files[LIBDIR + "/" + SELECT_PROGRAM] = (stage / SELECT_PROGRAM).read_bytes()
                 files[LIBDIR + "/" + shipped_helper.name] = shipped_helper.read_bytes()
                 files.update(runtime_files(platform, base, stage, tools, hm_py, host_math_rows, supplier))
+                # the native command line, relocated and staged for the owned host math as a runtime library is (in an
+                # experiment build, whose runtime is as supplied, relocated only: there is no LIEF at hand)
+                if supplier is None:
+                    files.update(runtime_files(platform, {CLI_PROGRAM: cli}, stage, tools, hm_py, host_math_rows))
+                else:
+                    relocate(platform, cli, stage / CLI_PROGRAM, tools)
+                    files[LIBDIR + "/" + CLI_PROGRAM] = (stage / CLI_PROGRAM).read_bytes()
             mine = [p for t in targets for p in roots.get(t, [])]
             if role not in ("full", "core") and mine:
                 files.update(runtime_files(platform, closure(platform, mine, runtime_dir, already=set(base) | own),
@@ -1040,7 +1061,7 @@ def pack(args):
             # the macOS floor of these wheels, from every staged library's own metadata (one tag for the release's macOS
             # wheels: they install together); it is the minimum the Metal rows state, so the library choice compares a
             # Mac with what the shipped kernels really need
-            staged = sorted(p for p in stage.iterdir() if p.suffix == EXT[platform] or p.name == SELECT_PROGRAM)
+            staged = sorted(p for p in stage.iterdir() if p.suffix == EXT[platform] or p.name in PROGRAMS)
             report = macos_floor.inspect(staged, getattr(args, "macos_floor", None))
             tag = report["tag"]
             (out / "macos_floor.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
@@ -1255,6 +1276,9 @@ def audit_one(path, version):
             if select not in libs:
                 problems.append("%s: no %s (the library choice, adapters/select/mojolearn_select.c)"
                                 % (path.name, select))
+        if CLI_PROGRAM not in libs:
+            problems.append("%s: no %s/%s (the native command line, tools/ops/cli_program.py)"
+                            % (path.name, LIBDIR, CLI_PROGRAM))
         entry = data.get(info_dir + "entry_points.txt", b"").decode()
         if "mojolearn = mojolearn_diagnostics:main" not in entry:
             problems.append("%s: no console script mojolearn = mojolearn_diagnostics:main" % path.name)
@@ -1855,9 +1879,9 @@ def published(args):
 
 
 def executable(name):
-    """A shipped library or the selector's program (wheel members, and the native archive's,
+    """A shipped library or a program of lib/ (PROGRAMS; wheel members, and the native archive's,
     tools/ops/native_archive.py): written with mode 0755, every other file 0644."""
-    return name.endswith((".so", ".dylib")) or ".so." in name or name.rsplit("/", 1)[-1] == SELECT_PROGRAM
+    return name.endswith((".so", ".dylib")) or ".so." in name or name.rsplit("/", 1)[-1] in PROGRAMS
 
 
 # (the native archives and the Homebrew formula: tools/ops/native_archive.py, outside the verify key this file is in)
@@ -1875,6 +1899,8 @@ def main(argv=None):
     p.add_argument("--modes", default="identical,fast")
     p.add_argument("--version", default="")
     p.add_argument("--patchelf", default="")
+    p.add_argument("--command", default="",
+                   help="the native command line's program (tools/ops/cli_program.py build; default: LIBS/mojolearn)")
     p.add_argument("--macos-floor", default=None,
                    help="macOS: the floor the wheel is tagged at (e.g. 15.0); a shipped library or Metal payload whose "
                         "minimum is above it refuses the pack (tools/ops/macos_floor.py)")

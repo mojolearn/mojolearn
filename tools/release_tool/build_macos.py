@@ -106,7 +106,13 @@ class BuildMacos:
         runtime = ROOT / ".pixi" / "envs" / "default" / "lib"
         # THE WHEEL'S FLOOR IS THE MOJO RUNTIME'S, macOS 15 (lane w508): every library and Metal payload must run there
         # (capi_build.sh builds the Metal libraries for apple-m1, whose AIR is macOS 15); one above it refuses the pack
+        # the native command line (tools/ops/cli_program.py), made in the package step into a directory of its own: the
+        # libraries' directory stays the files the Apple column verifies
+        cli = self.rel / "command-line" / "macos"
+        run([PY, "tools/ops/cli_program.py", "build", "--out", cli, *self.mojo_compiler()],
+            self.rel / "logs" / "command-line-macos.log", cwd=self.repo)
         run([PY, "tools/ops/capi_wheel.py", "pack", "--platform", "macos", "--libs", libs, "--out", out,
+             "--command", cli / "mojolearn",
              "--runtime-dir", runtime, "--version", self.version, "--macos-floor", MACOS_FLOOR]
             + (["--modes", self.args.modes] if self.args.modes else []),
             self.rel / "logs" / "pack-macos.log", cwd=self.repo)

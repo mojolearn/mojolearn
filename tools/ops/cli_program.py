@@ -63,10 +63,13 @@ def flags():
 
 def command(compiler, stage_dir, dest, compile_flags, system):
     """The one compile's words."""
-    origin = "@loader_path" if system == "darwin" else "$ORIGIN"
+    # (macOS: also lib/ beside the directory of a link to it, <prefix>/bin/mojolearn -> <prefix>/lib/mojolearn; Linux
+    # reads $ORIGIN from the file the link names)
+    origins = ["@loader_path", "@loader_path/../lib"] if system == "darwin" else ["$ORIGIN"]
     slot = ["bash", str(ROOT / "tools/compile_slot.sh")] if system == "darwin" else []
-    return slot + list(compiler) + ["build", "-j", "1"] + list(compile_flags) + [
-        "-Xlinker", "-rpath", "-Xlinker", origin, "-I", str(stage_dir), "-o", str(dest), str(Path(stage_dir) / ENTRY)]
+    paths = [w for origin in origins for w in ("-Xlinker", "-rpath", "-Xlinker", origin)]
+    return slot + list(compiler) + ["build", "-j", "1"] + list(compile_flags) + paths + [
+        "-I", str(stage_dir), "-o", str(dest), str(Path(stage_dir) / ENTRY)]
 
 
 def build(args):

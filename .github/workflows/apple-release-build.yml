@@ -206,7 +206,11 @@ jobs:
           rm -f libs/units-*.json
           ls -l libs
           pixi run -e default python3 tools/ops/capi_wheel.py columns libs
+          # the native command line, made in the package step (tools/ops/cli_program.py), outside libs/: that directory
+          # is uploaded below as the Apple column's libraries
+          pixi run -e default python3 tools/ops/cli_program.py build --out out/command-line --mojo mojo
           pixi run -e default python3 tools/ops/capi_wheel.py pack --platform macos --libs libs --out out/wheel \
+              --command out/command-line/mojolearn \
               --runtime-dir "$PWD/.pixi/envs/default/lib" --modes "$MODES" \
               --macos-floor "$(python3 tools/ops/macos_floor.py --metal-minimum)"
           pixi run -e default python3 tools/ops/capi_wheel.py audit out/wheel/*.whl --json out/wheel/audit.json
