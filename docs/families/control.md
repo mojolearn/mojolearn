@@ -3,15 +3,17 @@
 Linear systems by their matrices with python-control's names, trajectory optimization over a plant and a cost given as saved `mojolearn.ops`
 programs, and linear and nonlinear model predictive control; all differentiable. Code: `src/control/`; schemas:
 `src/core/schema/functions/control.json` (the matrices) and `control_trajectory.json` (the programs); verify tests:
-`src/core/schema/verify_lanes.d/control_w1296.json`; the unit `control`.
+`src/core/schema/verify_lanes.d/control_w1296.json` and `control_w1314.json`; the unit `control`.
 
 | public name | what it answers |
 |---|---|
 | `lqr`, `dlqr` | the regulator's gain K, the Riccati solution S, the closed loop's eigenvalues E |
 | `lqe`, `dlqe` | the steady Kalman filter's gain L, the error's covariance P, E |
 | `ctrb`, `obsv`, `gram` | controllability, observability, the gramians and their factors |
-| `c2d` | a continuous system sampled: `zoh`, `bilinear`, `euler`, `backward_diff` |
+| `c2d` | a continuous system sampled: `zoh`, `bilinear`, `euler`, `backward_diff`, `gbt`, `foh`, `impulse` |
 | `series`, `parallel`, `feedback`, `poles`, `zeros` | two systems as one; a system's poles and zeros |
+| `margin` | a loop's gain and phase margins and where they stand |
+| `minreal` | the states that inputs reach and outputs see |
 | `ilqr`, `ilqr_vjp` | the plan of least cost over a horizon by iLQR or DDP, and the gradient through it |
 | `MPC`: `step`, `simulate` | nonlinear model predictive control (`mpc_step`, `mpc_simulate`, `mpc_simulate_vjp`) |
 | `LinearMPC`: `step`, `simulate` | a linear plant with bounds on controls and states (`linear_mpc`, `linear_mpc_simulate`) |
@@ -32,6 +34,20 @@ equation always has its solution.
 
 An eigenvalue w of M - w J, with p (M - w J) = 0 and (M - w J) x = 0, moves by p dM x / (p J x). J is the identity for E and for the poles, and
 diag(I, 0) for the zeros of [[A, B], [C, D]].
+
+## Systems, and which body computes them
+
+`c2d` is `signal.cont2discrete` of the four matrices, at the step `prewarp_frequency` makes of Ts; `series` and `parallel` are `signal.system_series` and
+`signal.system_parallel`, whose states are put in python-control's order (the first system's first); their gradients are those functions' own rules.
+They compute in float64 and the matrices of `control` are float32, rounded once. `poles` is `linalg.eigvals`. `feedback` and `zeros` have no
+other body in the library.
+
+`margin` (`control/margins.mojo`) reads the response `signal.system_freqresp` answers on the frequencies the poles and zeros place, finds the changes
+of sign of Im H (with Re H < 0) and of |H|^2 - 1, and cuts each interval until its ends are neighbours. Its derivative: at a crossing w, F(w, p) = 0
+gives dw = -(dF/dp) / (dF/dw), with H = C (z I - A)^-1 B + D and dH/dw = -C (z I - A)^-2 B dz/dw.
+
+`minreal` (`control/reduction.mojo`) is the staircase form: orthonormal V_1 of B, V_(k+1) of A V_k less what V_1 .. V_k hold, as many columns as singular
+values above `tol`; A <- V'AV, B <- V'B, C <- C V, and the same of (A', C'). Unlike the balanced form it serves an unstable system.
 
 ## A plan (`control/traj_cells.mojo`, `control/stage_solve.mojo`)
 
@@ -60,6 +76,12 @@ sweep solves it for (dz_t, dlambda_t). Then
     d / dx_0   = dlambda_0
     d / dargs  = the sum over t of  d2/dargs dz (l + lambda' f) dz_t  +  (df/dargs)' dlambda_(t+1)
 
+    d / dbound = gu_t + (H_t dz_t)_u + (df/du)' dlambda_(t+1)   in the row of a control that the bound holds; 0 for one that is free
+
+(the last is what the transposed system leaves in the row it does not solve). A gradient c given in the plan's cost J is one in its states and
+controls, gx = c dJ/dx and gu = c dJ/du, for which dz = 0 and dlambda = c lambda, and args' own c dl/dargs beside it: the envelope theorem.
+The controls a search starts from do not move the plan it ends at; a gradient in them is refused.
+
 (Amos et al. 2018, "Differentiable MPC for end-to-end planning and control"). No iteration is differentiated, so the memory does not grow with
 their number. The rule starts the solve at the plan the call answered. A plan that did not converge is refused.
 
@@ -70,8 +92,11 @@ of args to theirs.
 ## The linear plant with bounds (`control/horizon.mojo`)
 
 The states are Phi x_0 + Gamma u, so the program in u alone has the Hessian Gamma' Q_ Gamma + R_, the same at every step: it is made once, and only the
-linear term and the sides change. `optimize.solve_qp` solves it and refines the answer on the bounds it found active. The derivative is that of the
-linear system those bounds make. A horizon of T stages is a dense program of T m unknowns: for a long horizon without bounds on the states `ilqr`
+linear term and the sides change. `optimize.solve_qp` solves it and refines the answer on the bounds it found active. Its iteration (OSQP's) stops at
+`eps`, about 1e-5 of the controls, and where no bound is active it refines nothing; there one step u <- u - H^-1 (H u + q), its slope in float64 and
+H^-1 by one Cholesky factor kept for the loop, makes the plan exact to float32. A program without bounds is solved by two such steps alone. It stays
+on `solve_qp` and not on `cvxlayers.quadratic_program`: a side may be infinite, or two sides equal, as they lie on the device. The derivative is that of the
+linear system the active bounds make, whose other unknowns are the multipliers. A horizon of T stages is a dense program of T m unknowns: for a long horizon without bounds on the states `ilqr`
 is the faster one.
 
 ## Programs that call the library
@@ -82,6 +107,6 @@ second ones central differences of those with a step of 2^-7. Its values are flo
 ## Compatibility
 
 python-control takes a `StateSpace` object where these take its matrices, in its order; `gram(A, B, C, type, dt)` and
-`c2d(A, B, C, D, Ts, method, prewarp_frequency)` name what that object holds. `signal.StateSpace` is SciPy's object on the host in float64. From
+`c2d(A, B, C, D, Ts, method, alpha, prewarp_frequency)` name what that object holds. `signal.StateSpace` is SciPy's object, in float64. From
 mpc.pytorch: a control has the axes (batch, horizon, m), where it puts time first; `lqr_iter` is 100, not 10, and a plan that did not
 converge is answered with a warning.

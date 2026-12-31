@@ -1,0 +1,7 @@
+--- a/dmd/exponents.mojo
++++ b/dmd/exponents.mojo
+@@ -71,3 +71,3 @@
+     for i in range(len(eigs) // 2):  # small-loop(the exponents)
+-        if form == DM_IMAGINARY or (form == DM_STABLE and eigs[2 * i] > Float32(0.0)):
++        if form >= DM_STABLE and eigs[2 * i] > Float32(0.0):  # SABOTAGE w1310-imag-as-stable: 'imag' lets an exponent decay
+             eigs[2 * i] = Float32(0.0)

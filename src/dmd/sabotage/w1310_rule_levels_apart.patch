@@ -1,0 +1,7 @@
+--- a/dmd/rules_fits.mojo
++++ b/dmd/rules_fits.mojo
+@@ -567,3 +567,3 @@
+                     slow = _as_pairs(s, s.p.pair_part(slow, 0))
+-                pieces.append(s.p.sub(window, slow))
++                pieces.append(s.p.sub(window, s.hold(slow)))  # SABOTAGE w1310-rule-levels-apart: what a level takes away does not move
+             start += width

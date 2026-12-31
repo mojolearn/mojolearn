@@ -7,6 +7,7 @@ ls_run_device) on the signal family's process context (core/session_queue.mojo S
 the call's device-work lock (taken once per call by core/function_call.mojo, never per launch). A call given an array on
 the device (lane w910) decodes the same request, answers its outputs in the RESULT it mints (signal/estimate_lent.mojo) and
 runs the same runner. No state of its own."""
+from core.device_lent import LentAnswers
 from core.device_write import DEVICE_ARRAY_BIT
 from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64
 from core.lent_operand import LENT_RECAST, words_up
@@ -25,8 +26,8 @@ from signal.host.mt_host import MT_OUTPUT_FTEST
 from signal.lombscargle import LS_NORM_AMPLITUDE
 from signal.multitaper import MT_OUTPUT_COMPLEX
 from signal.spectral_entry import (
-    SpectralWords, spectral_layout_check, spectral_dpss_decode, spectral_mt_decode, spectral_mt_finish,
-    spectral_ls_decode, spectral_there, SPECTRAL_OP_DPSS, SPECTRAL_OP_MULTITAPER, SPECTRAL_OP_FTEST, spectral_size,
+    SpectralWords, spectral_layout_check, spectral_dpss_decode, spectral_dpss_fields, spectral_mt_decode, spectral_mt_finish,
+    SPECTRAL_DPSS_STAYS, spectral_ls_decode, spectral_there, SPECTRAL_OP_DPSS, SPECTRAL_OP_MULTITAPER, SPECTRAL_OP_FTEST, spectral_size,
     SPECTRAL_SIZE_OP, SIGNAL_SPECTRAL_ADDRESSES, SPECTRAL_DTYPE0,
 )
 
@@ -98,7 +99,12 @@ def signal_spectral_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
         var ctx = process_ctx[SIGNAL_CTX_SLOT]()
         if operation == SPECTRAL_OP_DPSS:
             var c = spectral_dpss_decode(w)
-            dpss_run_device(ctx, c.m, c.nw, c.kmax, c.norm, c.sym, c.ratios, c.dst, c.rdst)
+            # (an M of 0 has no word to keep: its field is a host one)
+            var stay = LentAnswers(w.q[unsafe_offset=SPECTRAL_DPSS_STAYS] != 0 and c.m > 0)
+            var fields = spectral_dpss_fields(w, c, stay)
+            dpss_run_device(ctx, c.m, c.nw, c.kmax, c.norm, c.sym, c.ratios, c.dst, c.rdst, stay.there)
+            stay.give(fields)
+            word[] = fields.mint()
         elif spectral_there(w) != 0:
             if operation == SPECTRAL_OP_MULTITAPER or operation == SPECTRAL_OP_FTEST:
                 word[] = _mt_lent(ctx, operation, w, result)

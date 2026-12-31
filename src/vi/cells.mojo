@@ -31,6 +31,7 @@ from randstreams.stream import (
     RS_HALF_LOG_2PI, RandStream, rs_normal_at, rs_permutation_at, rs_stream_words, rs_uniform_at,
 )
 from sequence.opt_torch_body import torch_adam_element, torch_adam_scalars, torch_sgd_element
+from vi.adjoint_cells import add_cell, aside_cell, curve_cell, most_cell, optimizer_pull_cell, reach_cell, shift_cell
 from vi.program_cells import density_cell, draw_cell, hessian_cell, predict_cell, predict_pull_cell, pull_cell, value_cell
 from vi.scale_cells import (
     column_cell, deviation_cell, differ_cell, gram_cell, gram_factor_cell, inverse_row_cell, laplace_out_cell, low_rank_density,
@@ -55,6 +56,7 @@ from vi.words import (
     ST_LR_SOLVE, ST_LR_TURN, ST_NATURAL, ST_NATURAL_SITE, ST_NOISE, ST_NUDGE, ST_PIVOT, ST_PLACE, ST_PREDICT, ST_PREDICT_PULL, ST_PULL,
     ST_ROWS, ST_SITE, ST_STATE_PULL, ST_STEP, ST_SUM, ST_TRIANGLE, ST_VALUE, ST_WEIGH,
 )
+from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT
 
 comptime _HALF = Float32(0.5)
 comptime _NONE = Float32(0)
@@ -654,3 +656,20 @@ def vi_cell[STAGE: Int](t: Int, q: StepInts, spec: IP, plan: F32P, w: F32P, scr:
         _summed(t, spec, w)
     elif STAGE == ST_STATE_PULL:
         _state_pull(t, q, spec, w)
+    elif STAGE == ST_ASIDE:
+        aside_cell(t, q, spec, w)
+    elif STAGE == ST_MOVED:
+        var slope = _at(spec, w, VO_GRAD)[unsafe_offset=t]
+        w[unsafe_offset=q.a0 + t] = mul(slope, _at(spec, w, VO_C)[unsafe_offset=t]) if _is_scale(t, spec) else slope
+    elif STAGE == ST_OPT_PULL:
+        optimizer_pull_cell(t, q, spec, w)
+    elif STAGE == ST_MOST:
+        most_cell(t, q, spec, w)
+    elif STAGE == ST_REACH:
+        reach_cell(spec, w)
+    elif STAGE == ST_SHIFT:
+        shift_cell(t, q, spec, w)
+    elif STAGE == ST_CURVE:
+        curve_cell(t, q, spec, w)
+    elif STAGE == ST_ADD:
+        add_cell(t, q, w)

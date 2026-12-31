@@ -1,0 +1,9 @@
+diff --git a/interpolate/places.mojo b/interpolate/places.mojo
+--- a/interpolate/places.mojo
++++ b/interpolate/places.mojo
+@@ -333,4 +333,4 @@
+         run.load(at + self.around, self.given.address, self.given.n, True)
+-        run.fill(at + self.around + self.given.n, self.around, self.high)
++        run.fill(at + self.around + self.given.n, self.around, self.low)  # SABOTAGE w1308-high-end-low: the upper end's knots at the lower end
+
+     def write[DEVICE: Bool](self, mut kept: LentAnswers, mut fields: FnResult, which: Int) raises:

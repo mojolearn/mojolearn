@@ -12,11 +12,12 @@ which both calls ask of the same seed:
   22705  infer.svi_evaluate, and the loss of infer.svi_evaluate_and_grad, in svi_state and args    by infer.svi_evaluate_and_grad
   22706  infer.predictive in posterior_samples and args, or in the guide's params    by infer.predictive_vjp
   22707  infer.log_density, and the density of infer.log_density_and_grad, in sites and args    by infer.log_density_and_grad
+  22708  infer.svi_run, each of its three answers, in svi_state and args     by infer.svi_run_vjp
+  22709  infer.svi_update, both, in svi_state and args                       by the same, of one step
 
 The model, the guide and the levels of the quantiles have none: two are packed programs, the levels are a setting. A step of
-the optimizer moves by the loss's gradient, so its own derivative is a second one of the model's program: infer.svi_update
-and infer.svi_run are refused by their names, and a training step that is to be differentiated is recorded out of
-infer.elbo_loss.
+the optimizer moves by the loss's gradient, so its own derivative takes products with the loss's second derivatives, which
+infer.svi_run_vjp forms from its exact gradients at two points (vi/adjoint_cells.mojo).
 
 THE ARGUMENTS ARE HANDED ON AS THEY WERE WRITTEN (sde/rules_sde.mojo says why). CARE: once per node, output and set of shapes; a
 call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
@@ -34,6 +35,8 @@ comptime VI_PARAMS_RULE = 22704
 comptime VI_EVALUATE_RULE = 22705
 comptime VI_PREDICT_RULE = 22706
 comptime VI_DENSITY_RULE = 22707
+comptime VI_RUN_RULE = 22708
+comptime VI_UPDATE_RULE = 22709
 comptime _NOT_FINITE = "a value of the answer is not finite, and has no derivative: a draw has left the model's domain"
 
 
@@ -52,18 +55,22 @@ def vi_rule_find(name: String) -> Int:
         return VI_EVALUATE_RULE
     if name == "infer.log_density" or name == "infer.log_density_and_grad":
         return VI_DENSITY_RULE
+    if name == "infer.svi_run":
+        return VI_RUN_RULE
+    if name == "infer.svi_update":
+        return VI_UPDATE_RULE
     return VI_PREDICT_RULE if name == "infer.predictive" else -1
 
 
 def vi_rule_holds(rule: Int) -> Bool:
-    return rule >= VI_LOSS_RULE and rule <= VI_DENSITY_RULE
+    return rule >= VI_LOSS_RULE and rule <= VI_UPDATE_RULE
 
 
 def vi_rule_words(name: String) -> String:
     """What a refusal adds. Error path only."""
     if name == "infer.svi_run" or name == "infer.svi_update":
-        return String(". A step moves by the loss's gradient, and its derivative would be a second one of the model's program: record a "
-                      + "training step out of infer.elbo_loss, whose gradient is in params and args")
+        return String(". Its rule serves svi_state and args; the parameters that a run answers for an AutoLaplaceApproximation, and the steps of "
+                      + "'TraceGraph_ELBO', have none")
     if name == "infer.elbo_loss" or name == "infer.elbo_value_and_grad":
         return String(". Its rule serves the loss, in params and args; a second derivative of the loss is not offered")
     if name == "infer.svi_evaluate" or name == "infer.svi_evaluate_and_grad":
@@ -72,7 +79,7 @@ def vi_rule_words(name: String) -> String:
         return String(". Its rule serves the density, in sites and args; a second derivative of it is not offered")
     if name == "infer.predictive":
         return String(". Its rule serves posterior_samples and args, or the params of a guide it draws from together with args")
-    if name == "infer.guide_vjp" or name == "infer.predictive_vjp":
+    if name == "infer.guide_vjp" or name == "infer.predictive_vjp" or name == "infer.svi_run_vjp":
         return String(". It is itself a gradient")
     if name == "infer.svi_get_params":
         return String(". Its rule serves svi_state; the scale of an AutoLaplaceApproximation, the model's curvature, has none")
@@ -208,6 +215,41 @@ def _predict_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) rai
     return True
 
 
+def _steps_rule(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> Bool:
+    """One answer of a run of the optimizer, or of one step, in the state it began from and in the data."""
+    var allowed: List[String] = [String("svi_state"), String("args"), String("model"), String("guide")]
+    var words: List[String] = [String("grad_params"), String("grad_state"), String("grad_losses")]
+    var which = call.output + (1 if rule == VI_UPDATE_RULE else 0)  # (a step answers no parameters)
+    if which >= len(words) or not rule_named_only(call, allowed):
+        return False
+    var state_at = call.array("svi_state")
+    var args_at = call.array("args")
+    if not (r.wants(state_at) or r.wants(args_at)):
+        return True  # (a packed object alone asks for a gradient: refused by its name)
+    if state_at == args_at:
+        return False
+    var members = String("")
+    if rule == VI_UPDATE_RULE:
+        members = String("\"num_steps\": 1, ")
+    var kept = List[Int]()
+    if not _handed(call, r, doc, root, List[String](), members, kept):
+        return False
+    var given = r.gradient()
+    members += rule_mark(words[which], len(kept))
+    kept.append(given)
+    # (svi_run_vjp's first answer is the gradient in the state, where one was given, else the one in the data)
+    var first_at = state_at if state_at >= 0 else args_at
+    var called = r.backward.call(String("infer.svi_run_vjp"), kept, members, call.in_shapes[first_at].dims())
+    var args_bar = -1
+    if first_at != args_at and r.wants(args_at):
+        args_bar = r.backward.output(called, 1, call.in_shapes[args_at].dims())
+    r.give(first_at, called)
+    if args_bar >= 0:
+        r.give(args_at, args_bar)
+    r.refuse_answer(False, String(_NOT_FINITE))
+    return True
+
+
 def vi_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
     """The rule's programs (module note). False: none for these arguments."""
     var doc = JsonDoc()
@@ -218,6 +260,8 @@ def vi_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rais
         return _loss_rule(rule, call, r, doc, root)
     if rule == VI_PREDICT_RULE:
         return _predict_rule(call, r, doc, root)
+    if rule == VI_RUN_RULE or rule == VI_UPDATE_RULE:
+        return _steps_rule(rule, call, r, doc, root)
     return _guide_rule(rule, call, r, doc, root)
 
 

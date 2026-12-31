@@ -32,7 +32,7 @@ from interpolate.admit import (
 from interpolate.knot_cells import knot_count, knot_word
 from interpolate.lent_checks import lent_order
 from interpolate.run import InterpRun
-from interpolate.words import IC_KNOTS, InterpArgs, KNOTS_ENDS
+from interpolate.words import IC_KNOTS, InterpArgs, KNOTS_ENDS, KNOTS_RING
 
 
 struct Widened(Movable):
@@ -209,6 +209,21 @@ struct Places(Copyable, Movable):
             made.words.append(self.words[i])
         return made^
 
+    def part(self, first: Int, count: Int) -> Places:
+        """The `count` of them from number `first` on (`low` and `high` stay as they were, and `state`, for places that rise)."""
+        var made = Places(List[Float64]())
+        made.n = count
+        made.lent = self.lent and count > 0
+        made.state = self.state
+        made.low = self.low
+        made.high = self.high
+        if self.lent:
+            made.address = self.address + 8 * first
+            return made^
+        for i in range(first, first + count):  # PACK: the places
+            made.words.append(self.words[i])
+        return made^
+
     def array(self) raises -> InterpArray:
         """They as an array of the call, a lent one's where it lies; this value is named after the last read of it."""
         if self.lent:
@@ -258,6 +273,75 @@ struct Places(Copyable, Movable):
             ip_line_there(kept.alloc(fields, which, ip_one(self.n)), 0, self)
         else:
             ip_write(fields, which, self.words, ip_one(self.n))
+
+
+struct FitKnots(Copyable, Movable):
+    """The knots of a least-squares fit (lane w1281): the caller's, all of them, or those inside with the ends `around` times around
+    them, or (ring) those of a period, `around` - 1 more a side a period away; on the host, or, where the caller's lie on the
+    device, there."""
+    var given: Places
+    #: how often each end stands around the caller's (0: they hold the ends)
+    var around: Int
+    var low: Float64
+    var high: Float64
+    var ring: Bool
+    var n: Int
+
+    def __init__(out self, var given: Places, around: Int, low: Float64, high: Float64, ring: Bool = False):
+        self.n = given.n + 2 * around
+        self.given = given^
+        self.around = around
+        self.low = low
+        self.high = high
+        self.ring = ring
+
+    def line(self) -> List[Float64]:
+        """The ends once around the caller's, of a host array."""
+        var t = List[Float64](length=1, fill=self.low)
+        t.extend(self.given.words.copy())
+        t.append(self.high)
+        return t^
+
+    def numbers(self) -> List[Float64]:
+        """The knots of a host array."""
+        if self.ring:
+            return knots_of(self.line(), self.around - 1, KNOTS_RING, self.low, self.high)
+        var t = List[Float64](length=self.around, fill=self.low)
+        t.extend(self.given.words.copy())
+        t.extend(List[Float64](length=self.around, fill=self.high))
+        return t^
+
+    def lay_line[DEVICE: Bool](self, mut run: InterpRun[DEVICE], at: Int) raises:
+        """`line` to the given.n + 2 words of the run from `at` on."""
+        if not self.given.lent:
+            run.put(at, self.line())
+            return
+        run.fill(at, 1, self.low)
+        run.load(at + 1, self.given.address, self.given.n, True)
+        run.fill(at + 1 + self.given.n, 1, self.high)
+
+    def lay[DEVICE: Bool](self, mut run: InterpRun[DEVICE], at: Int, room_at: Int = 0) raises:
+        """The knots to the words of the run from `at` on; room_at: a lent ring's `line`, given.n + 2 words of its own."""
+        if not self.given.lent:
+            run.put(at, self.numbers())
+            return
+        if self.ring:
+            self.lay_line(run, room_at)
+            knots_laid(run, room_at, self.given.n + 2, at, self.around - 1, KNOTS_RING)
+            return
+        run.fill(at, self.around, self.low)
+        run.load(at + self.around, self.given.address, self.given.n, True)
+        run.fill(at + self.around + self.given.n, self.around, self.high)
+
+    def write[DEVICE: Bool](self, mut kept: LentAnswers, mut fields: FnResult, which: Int) raises:
+        """Field `which`: the knots, a lent array's on the device. Waits there."""
+        if not (self.given.lent and kept.there):
+            ip_write(fields, which, self.numbers(), ip_one(self.n))
+            return
+        var run = InterpRun[DEVICE](self.n + self.given.n + 2)
+        self.lay(run, 0, self.n)
+        run.take(0, self.n, kept.alloc(fields, which, ip_one(self.n)), True)
+        run.finish()
 
 
 def axes_lent(axes: List[Places]) -> Bool:

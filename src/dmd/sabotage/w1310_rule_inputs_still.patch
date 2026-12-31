@@ -1,0 +1,7 @@
+--- a/dmd/rules_fits.mojo
++++ b/dmd/rules_fits.mojo
+@@ -375,3 +375,3 @@
+         real = real and _is_real(s, String("B_known"), 2)
+-        return _steps(call, s, one, one, s.p.sub(two, s.p.pair_matmul(b, inputs)), m, real)
++        return _steps(call, s, one, one, s.p.add(two, s.p.pair_matmul(b, inputs)), m, real)  # SABOTAGE w1310-rule-inputs-still: B I is added
+     var pair = _projected(s, one, two, call.whole(String("tlsq_rank"), 0), real)

@@ -1,0 +1,8 @@
+diff --git a/signal/design_run.mojo b/signal/design_run.mojo
+--- a/signal/design_run.mojo
++++ b/signal/design_run.mojo
+@@ -246,3 +246,3 @@
+         if stay.there:
+-            self.land(at, count, dst, FN_F64)
++            self.land(0, count, dst, FN_F64)  # SABOTAGE w1308-taps-from-the-head: the run's first words for the taps
+             return

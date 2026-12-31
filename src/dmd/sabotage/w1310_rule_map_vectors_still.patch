@@ -1,0 +1,7 @@
+--- a/dmd/rules_fits.mojo
++++ b/dmd/rules_fits.mojo
+@@ -316,3 +316,3 @@
+     var f = _subspace(s, seen, s.p.dim(_known(call, s, 1), 0), real)
+-    var p = s.p.add(f.u, f.du)
++    var p = s.hold(s.p.add(f.u, f.du))  # SABOTAGE w1310-rule-map-vectors-still: the map's vectors do not turn
+     var operator = s.p.pair_matmul(s.p.pair_matmul(s.p.adjoint(p, True), pair.two), s.p.pair_matmul(back, p))
