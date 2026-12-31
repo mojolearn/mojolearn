@@ -31,13 +31,13 @@ from ensemble.device_layout import device_has_nan_f32, upload_forest_x
 from ensemble.decisiontree.decisiontree import DecisionTreeParams
 from ensemble.randomforest import RF_params, fit_forest, n_sampled_rows_for, bootstrap_mask_scatter_kernel
 from ensemble.rsf_objective import RsfObjective
-from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row, rsf_leaf_risk, rsf_side_words
+from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_leaf_low, rsf_predict_row, rsf_leaf_risk, rsf_side_words
 from ensemble.oob_device import OOB_TPB, rf_oob_rows_kernel
 from ensemble.decisiontree.batched_levelalgo.random_utils import fnv1a32_hash_seed_tree
 from core.philox import launch_uniform_int
 from survx.rsf_words import (
     FW_N, FW_D, FW_SLOTS, FW_TREES, FW_MAX_DEPTH, FW_MAX_LEAVES, FW_N_BINS, FW_MIN_LEAF, FW_MIN_SPLIT, FW_BOOTSTRAP,
-    FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FW_TREE_START, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
+    FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FW_TREE_START, FW_LOW, RSF_LOW_WORDS, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
     PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, PW_OUTPUTS, RSF_OUT_RISK, RSF_OUT_CHF, RSF_OUT_SURV,
     RW_TREES, RW_SLOTS, RW_NODES, QW_N, QW_D, QW_TREES, QW_SLOTS, QW_NODES, QW_OUTPUTS, QW_HANDLE,
     OW_N, OW_D, OW_TREES, OW_SLOTS, OW_NODES, OW_SEED, OF_MAX_SAMPLES,
@@ -73,6 +73,16 @@ def rsf_curves_kernel(shares: RF32, left: RI32, curves: RF32, slots_in: Int32, n
     else:
         for k in range(w):  # small-loop(over one node's curve words)
             curves[unsafe_offset=t * w + k] = Float32(0)
+
+
+def rsf_low_kernel(shares: RF32, left: RI32, curves: RF32, dst: RF32, slots_in: Int32, nodes_in: Int32):
+    """Node t: what it keeps under low_memory (`rsf_leaf_low`), its curves made in its own slice of `curves`."""
+    var t = _gid()
+    if t >= Int(nodes_in):
+        return
+    var w = 2 * Int(slots_in)
+    rsf_leaf_low(shares.unsafe_offset(t * w), curves.unsafe_offset(t * w), dst.unsafe_offset(t * RSF_LOW_WORDS), Int(slots_in),
+                 Int(left[unsafe_offset=t]) == -1)
 
 
 def rsf_predict_kernel[MISSING: Bool](x: RF32, offsets: RI32, colid: RI32, quesval: RF32, left: RI32, curves: RF32, chf: RF32,
@@ -211,17 +221,27 @@ def rsf_fit_device(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     var dshares = _up_f32(ctx, Int(shares.unsafe_ptr()), total * w)
     var dleft = _up_i32(ctx, a[5], total)
     var dcurves = ctx.enqueue_create_buffer[DType.float32](max(total * w, 1))
-    ctx.enqueue_function[rsf_curves_kernel](
-        dshares.unsafe_ptr(), dleft.unsafe_ptr(), dcurves.unsafe_ptr(), Int32(slots), Int32(total),
-        grid_dim=(_grid(total), 1, 1), block_dim=(RSF_TPB, 1, 1))
-    ctx.synchronize()
-    _download(ctx, dcurves, total * w, a[6])
+    if p[FW_LOW] != 0:
+        var dlow = ctx.enqueue_create_buffer[DType.float32](max(total * RSF_LOW_WORDS, 1))
+        ctx.enqueue_function[rsf_low_kernel](
+            dshares.unsafe_ptr(), dleft.unsafe_ptr(), dcurves.unsafe_ptr(), dlow.unsafe_ptr(), Int32(slots), Int32(total),
+            grid_dim=(_grid(total), 1, 1), block_dim=(RSF_TPB, 1, 1))
+        ctx.synchronize()
+        _download(ctx, dlow, total * RSF_LOW_WORDS, a[6])
+        _ = dlow^
+    else:
+        ctx.enqueue_function[rsf_curves_kernel](
+            dshares.unsafe_ptr(), dleft.unsafe_ptr(), dcurves.unsafe_ptr(), Int32(slots), Int32(total),
+            grid_dim=(_grid(total), 1, 1), block_dim=(RSF_TPB, 1, 1))
+        ctx.synchronize()
+        _download(ctx, dcurves, total * w, a[6])
     MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[7])[unsafe_offset=FI_NODES] = Float32(total)
     _ = dx^
     _ = dy^
     _ = dsw^
     _ = dshares^
     _ = dleft^
+    _ = dcurves^
     _ = shares^
     _ = forest^
     _ = ctx^

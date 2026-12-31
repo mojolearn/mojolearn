@@ -159,6 +159,18 @@ def rsf_leaf_risk(cv: RF32, slots: Int) -> Float32:
 
 
 @always_inline
+def rsf_leaf_low(p: RF32, scratch: RF32, dst: RF32, slots: Int, leaf: Bool):
+    """What a node keeps under low_memory: in place of a leaf's curves (F4, made in `scratch`, 2 * slots words) its risk
+    score (F7) as the cumulative hazard at the one event time of a grid of two slots, four words, so that the walk, its
+    average over the trees and the out-of-bag pass read it as they read any forest. An inner node's words are 0."""
+    for k in range(4):  # small-loop(the node's words)
+        dst[unsafe_offset=k] = Float32(0)
+    if leaf:
+        rsf_leaf_curves(p, scratch, slots)
+        dst[unsafe_offset=1] = rsf_leaf_risk(scratch, slots)
+
+
+@always_inline
 def rsf_walk[MISSING: Bool = False](colid: RI32, quesval: RF32, left: RI32, base: Int, xr: RF32) -> Int:
     """F5: the leaf (an index within the tree) row `xr` reaches in the tree whose nodes start at `base`. MISSING
     (compile time, for rows that hold a NaN): `colid` holds the MISSING model's column words, 4 * column + side
