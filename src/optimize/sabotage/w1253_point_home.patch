@@ -1,15 +1,15 @@
 diff --git a/optimize/asked_stepper.mojo b/optimize/asked_stepper.mojo
 --- a/optimize/asked_stepper.mojo
 +++ b/optimize/asked_stepper.mojo
-@@ -29,3 +29,5 @@
+@@ -30,3 +30,5 @@
  the block's and args' addresses are words handed to the replay."""
 +from core.device_lent import lent_home  # SABOTAGE (w1253-point-home)
 +from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
  from optimize.asked_programs import AskedProgram, AskedRuns, LentWords, asked_plan
  from optimize.asked_step_cells import (
-@@ -194,4 +196,6 @@
+@@ -209,4 +211,6 @@
+                 raise Error("RuntimeError: " + asked.where + ": state " + String(t) + " asked program " + String(kind)
                              + ", which the call does not have")
-             var row = self.first + (Int(report[unsafe_offset=SR_ROW]) * self.states + t) * wide
 +            comptime if not MEMBER_ROUTE_COLUMN_HOST:
 +                _ = lent_home(self.block.base() + 4 * (row + 1), self.d)  # SABOTAGE (w1253-point-home)
              replay.runs.value(replay.place[kind], self.block.at(row + 1),

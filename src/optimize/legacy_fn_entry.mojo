@@ -34,7 +34,7 @@ from optimize.scalar_body import (
 from optimize.open_root_body import OptProgramFn
 from optimize.fn_shared import opt_ran_on_cpu
 from optimize.asked_one import AskedOne  # lane w1253
-from optimize.asked_programs import asked_calls
+from optimize.asked_programs import asked_stands
 from optimize.one_device import OneFn, one_check, one_holds_data  # lane w996
 from optimize.scalar_fn_entry import _BOUNDED, _BRENT, _GOLDEN, _ONE_NUMBER, _plan_of, _words
 from optimize.search_request import (
@@ -406,7 +406,7 @@ def bracket_run[DEVICE: Bool](call: SearchCall) raises:
     var fun = OptProgramFn(_words(plan), _words(scr), _words(scr).unsafe_offset(slots))
     var flag = 0
     var failed = List[Float32](length=1, fill=Float32(0))
-    if asked_calls(call.q[unsafe_offset=S_FUN]):  # lane w1253: a program that calls the library, replayed; one test a call
+    if asked_stands(plan):  # lane w1253: a program that calls the library, replayed; one word of the plan read a call
         var asked = AskedOne(call.q[unsafe_offset=S_FUN], "func", call.args(), call.where)
         flag = opt_bracket(asked, Float32(call.f[unsafe_offset=0]), Float32(call.f[unsafe_offset=1]), _words(r).unsafe_origin_cast[MutAnyOrigin](),
                            Float32(call.f[unsafe_offset=2]), call.q[unsafe_offset=_I_MAXITER])

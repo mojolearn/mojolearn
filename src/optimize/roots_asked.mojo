@@ -22,7 +22,9 @@ evaluations read again are stated per method in optimize/roots_body.mojo.
 
 CARE: reached only by a program with a function node. State: none (the session and its program are the call's own, closed
 on every path). UNSAFE MEMORY OPERATIONS: the address of the run's `s` as `Lent`, whose run outlives the rounds."""
+from optimize.asked_programs import GivenProgram
 from optimize.asked_run import AskedObjective, asked_objective_of
+from optimize.fn_shared import opt_with_args
 from optimize.roots_body import (
     RA_ASKED, RA_DIVERGED, RA_KIND, RA_LEN, RA_ROW, RA_STATUS, RQ_ASK_FLAGS, RQ_ASK_HEAD, RQ_ASK_HEAD_WORDS, RQ_ASK_LEN,
     RQ_ASK_OWN, RQ_ASK_STRIDE, RQ_ASK_TAPE, asked_answer, asked_rows,
@@ -38,11 +40,15 @@ from usermodel.words import UH_WORDS
 
 
 def asked_program(call: SearchCall, slot: Int, name: String, mut asked: AskedObjective) raises -> List[Float32]:
-    """The program in int `slot` of the call (module note). Once a call."""
-    if call.q[unsafe_offset=slot] != 0:
-        asked = asked_objective_of(call.q[unsafe_offset=slot])
+    """The program in int `slot` of the call (module note). Once a call: one state lookup of a program that has a plan, as
+    `SearchCall.program` makes it; whether it calls the library is asked of one that has none alone (audit w1253a)."""
+    var given = GivenProgram(call.q[unsafe_offset=slot])
+    if given.packed:
+        return opt_with_args(given.take(call.where, name), call.args(), call.where)
+    if given.handle != 0:
+        asked = asked_objective_of(given.handle)
     if not asked.on:
-        return call.program(slot, name)
+        return call.program(slot, name)  # (its refusal in its words)
     asked.args = call.args()
     var variables = -len(asked.args)
     for k in range(len(asked.inputs)):  # small-loop(the program's inputs)

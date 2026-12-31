@@ -13,7 +13,7 @@ CARE: once a call: the sessions, the workspaces. State: none (the sessions are c
 OPERATIONS: the family's own form (sde/run_device.mojo, sde/run_host.mojo): addresses of the call's arrays and lists, each
 named again after its last use."""
 from std.math import ceildiv
-from core.device_lent import answer_words, lent_words, publish_words
+from core.device_lent import answer_words, lent_home, lent_words, publish_words
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.hostptr import f32_ptr
@@ -22,15 +22,17 @@ from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_into, transfer_download_i32_into, transfer_upload_list
-from optimize.asked_step_cells import SR_LEN
+from core.fn_f5_shared import f5_singles
+from optimize.asked_programs import LentWords
+from optimize.asked_step_cells import SR_LEN, STEP_ASK_SPREAD
 from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes
 from optimize.words import opt_range
 from sde.call import SdeCall, sde_ints
 from sde.solve_body import sd_solve, sd_words
 from sde.words import (
-    IPtr, IS_FLOOR, IS_LEN, IS_REJECTED, IS_STATE, IS_TAKEN, SD_DONE, SP_ASKS, SP_ASK_ROOM, SP_ASK_ROWS, SP_D, SP_PATHS, sp,
+    IPtr, IS_FLOOR, IS_LEN, IS_REJECTED, IS_STATE, IS_TAKEN, SD_DONE, SD_RUNNING, SP_ASKS, SP_ASK_ROOM, SP_ASK_ROWS, SP_D, SP_PATHS, sp,
 )
-from usermodel.arith import UF32P
+from usermodel.arith import UF32P, word_int
 
 comptime _POOL = ("MojolearnSdeStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnSdeStagesFastV1")
 comptime _INT_POOL = ("MojolearnSdeIntStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnSdeIntStagesFastV1")
@@ -73,6 +75,55 @@ def _counted(mut call: SdeCall, iw: List[Int32], first: Int, count: Int):
         call.failed[first + t] = Int32(0) if Int(iw[t * _INTS + IS_STATE]) == SD_DONE else Int32(1)
 
 
+def _running(iw: List[Int32], count: Int) -> Bool:
+    """Whether a path goes on though no path asked: a state that is no number any more asks nothing (its values are NaN:
+    optimize/asked_step_cells.mojo), so it takes SP_LAUNCH steps a run and needs the next one as an ordinary path does. Read of
+    a round that replayed nothing alone."""
+    for t in range(count):  # driver-loop: over the paths' states
+        if Int(iw[t * _INTS + IS_STATE]) == SD_RUNNING:
+            return True
+    return False
+
+
+def sde_additive(asked: AskedSteps, y0: Int, there: Bool, d: Int, t0: Float32) raises -> Bool:
+    """noise_type='additive' of a g that calls the library (audit w1253a): whether g answers the same words at t0 and three states,
+    the first path's start and two others away from it. An ordinary g's instructions say whether they read y; a function's
+    do not, so g is asked. No derivative of g is taken: a function without a rule can be additive noise. Once a call."""
+    var m = asked.outputs[STEP_ASK_SPREAD]
+    var start = List[Float32](capacity=d)
+    if there:
+        start = lent_home(y0, d)
+    else:
+        start.extend(Span(unsafe_ptr=f5_singles(y0), length=d))
+    var points = List[Float32](capacity=3 * (1 + d))
+    for k in range(3):  # small-loop(the states asked)
+        points.append(t0)
+        for i in range(d):  # admission: one state's components
+            var v = start[i]
+            if k == 1:
+                v = v + (Float32(1.0) + Float32(0.125) * Float32(i))
+            elif k == 2:
+                v = Float32(0.5) * v - (Float32(2.0) + Float32(0.375) * Float32(i))
+            points.append(v)
+    var words = LentWords(points^, m)
+    var replay = StepReplay(asked)
+    var same = True
+    try:
+        var first = List[Float32]()
+        for k in range(3):  # driver-loop: over the states asked (a replay each)
+            replay.runs.value(replay.place[STEP_ASK_SPREAD], words.at(k * (1 + d)), replay.args, words.at(3 * (1 + d)))
+            var now = words.words(3 * (1 + d), m)
+            if k == 0:
+                first = now.copy()
+            for e in range(m):  # admission: g's values
+                same = same and word_int(now[e]) == word_int(first[e])
+        replay.end()
+    except problem:
+        replay.close()
+        raise problem^
+    return same
+
+
 def _host(mut call: SdeCall, asked: AskedSteps, work: Int, replay: StepReplay) raises:
     var paths = call.p[SP_PATHS]
     var d = call.p[SP_D]
@@ -109,7 +160,7 @@ def _host(mut call: SdeCall, asked: AskedSteps, work: Int, replay: StepReplay) r
         host_parallelize(task, tasks)
         _ = len(ints)
         start = False
-        if not tapes.answered(iw_at, _INTS, IS_LEN, asked, replay):
+        if not tapes.answered(iw_at, _INTS, IS_LEN, asked, replay) and not _running(iw, paths):
             break
     _counted(call, iw, 0, paths)
     _ = len(ws)
@@ -155,7 +206,7 @@ def _device(mut call: SdeCall, asked: AskedSteps, replay: StepReplay) raises:
                 transfer_download_i32_into[_INT_POOL](ctx, iw, count * _INTS,
                                                       MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(home.unsafe_ptr())))
                 start = False
-                if not tapes.answered(Int(home.unsafe_ptr()), _INTS, IS_LEN, asked, replay):
+                if not tapes.answered(Int(home.unsafe_ptr()), _INTS, IS_LEN, asked, replay) and not _running(home, count):
                     break
             _counted(call, home, first, count)
             _ = spec^

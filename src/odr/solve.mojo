@@ -96,7 +96,8 @@ struct OdrProblem(Movable):
     var step_delta_number: Float64
     var central: Bool
     var asks: Bool                 # a program calls functions of the library: the fit runs on odr/asked.mojo's column
-    var fcn_error: Float64        # the relative error of the model's values: ndigit's, else 0 until `measure` finds it
+    var single: Bool               # and it is fcn: the model's values are float32 numbers
+    var fcn_error: Float64         # the relative error of the model's values: ndigit's, else 0 until `measure` finds it
     # a restart's: `work`'s corrections (0: none given), its parameters and its numbers
     var work_at: Int
     var work_there: Bool
@@ -139,6 +140,7 @@ struct OdrProblem(Movable):
         self.step_delta_number = 0.0
         self.central = False
         self.asks = False
+        self.single = False
         self.fcn_error = 0.0
         self.work_at = 0
         self.work_there = False

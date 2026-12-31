@@ -4,7 +4,11 @@
 optimize/quad_column.mojo's interface over `QuadDevice` and over `QuadHost`, which run every launch that evaluates no such program as
 they are. A launch that does (optimize/quad_cells.mojo `quad_evaluates`) is run twice, its units' evaluations replayed between
 (optimize/points_asked_run.mojo). So every driver of the quadratures (quad's QUADPACK rounds, nquad's levels, quad_vec, cubature,
-tanhsinh, nsum, fixed_quad, qmc_quad) is the one it was, and the columns of an ordinary integrand hold no statement of this.
+tanhsinh, nsum, fixed_quad, qmc_quad, solve_bvp) is the one it was, and the columns of an ordinary integrand hold no statement of this.
+solve_bvp's launch BV_JAC asks the derivative of every value of its program: a pull a value.
+
+A REPLAYED VALUE IS A FLOAT32 NUMBER under the drivers' float64 sums: ASKS tells the entry to raise the tolerances to what such values show
+and to state an error no smaller than their rounding (optimize/quad_fn_entry.mojo `_shown`, `_stated`).
 
 WHICH COLUMN A CALL TAKES is decided once, when it is admitted (optimize/quad_fn_entry.mojo `_calls_library`). A call may hold several
 programs (a limit of dblquad is one): each launch names its own by its place (QuadArgs.i9), so a call whose integrand calls the library
@@ -17,6 +21,7 @@ STATE: none of the module; the sessions are the column's fields and are closed w
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from max.gpu.host import DeviceBuffer
+from optimize.bvp_cells import BV_JAC
 from optimize.device import OPT_TPB, _gid, _grid
 from optimize.device_quad import QuadDevice
 from optimize.host.host_quad import QuadHost
@@ -42,7 +47,7 @@ def _which(places: List[Int], at: Int) -> Int:
 
 def _evaluations(cell: Int) -> Int:
     """The most evaluations a unit of the launch `cell` makes: at x and at -x, but where it takes inputs as they are given."""
-    return 1 if cell == QC_AT or cell == QC_SAMPLE else 2
+    return 1 if cell == QC_AT or cell == QC_SAMPLE or cell == BV_JAC else 2
 
 
 def quad_asked_kernel[CELL: Int, EV: Int](plan: PW, w: PW, x: PW, scr: PW, units: Int64, first: Int64, slots: Int64, i0: Int64,
@@ -58,6 +63,7 @@ def quad_asked_kernel[CELL: Int, EV: Int](plan: PW, w: PW, x: PW, scr: PW, units
 
 
 struct QuadAskedDevice(QuadColumn):
+    comptime ASKS = True
     var base: QuadDevice
     var places: List[Int]
     var programs: List[PointsDevice]
@@ -111,7 +117,7 @@ struct QuadAskedDevice(QuadColumn):
                 while first < units:  # driver-loop: over the launch ranges of one round
                     var count = min(span, units - first)
                     self._pass[CELL, EV_ASK](count, first, slots, a)
-                    self.programs[which].answer[DType.uint64](self.base.scratch, count, slots, False, _evaluations(CELL))
+                    self.programs[which].answer[DType.uint64](self.base.scratch, count, slots, CELL == BV_JAC, _evaluations(CELL))
                     self._pass[CELL, EV_TAKE](count, first, slots, a)
                     first += count
                 return
@@ -128,6 +134,7 @@ struct QuadAskedDevice(QuadColumn):
 
 
 struct QuadAskedHost(QuadColumn):
+    comptime ASKS = True
     var base: QuadHost
     var places: List[Int]
     var programs: List[PointsHost]
@@ -191,7 +198,7 @@ struct QuadAskedHost(QuadColumn):
                 while first < units:  # driver-loop: over the ranges of one round
                     var count = min(span, units - first)
                     self._pass[CELL, EV_ASK](count, first, slots, a)
-                    self.programs[which].answer[DType.uint64](Int(self.units.unsafe_ptr()), count, slots, False, _evaluations(CELL))
+                    self.programs[which].answer[DType.uint64](Int(self.units.unsafe_ptr()), count, slots, CELL == BV_JAC, _evaluations(CELL))
                     self._pass[CELL, EV_TAKE](count, first, slots, a)
                     first += count
                 return

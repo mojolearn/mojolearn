@@ -52,8 +52,9 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from optimize.fn_shared import (
-    I_ARGS, opt_args, opt_int, opt_objective_plan, opt_options, opt_shape, opt_where, opt_with_args,
+    I_ARGS, opt_args, opt_int, opt_options, opt_shape, opt_where, opt_with_args,
 )
+from optimize.asked_programs import GivenProgram
 from optimize.asked_run import AskedObjective, asked_objective_of
 from optimize.lsq_asked import LsqReplay  # lane w1255
 from optimize.lsq_whole import lsq_lower_factor  # lane w842
@@ -317,15 +318,17 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved "
                     + "mojolearn.ops program that answers the residual vector")
     # lane w1255: a program that calls the library has no plan; it is replayed (optimize/lsq_asked.mojo), and the header of its
-    # counts stands for the plan. Which of the two: read once a call
-    var asked = asked_objective_of(q[unsafe_offset=_I_FUN])
+    # counts stands for the plan. Which of the two is asked of a program without a plan alone (audit w1253a)
+    var asked = AskedObjective()
     var args = opt_args(a, q, f, I_ARGS)
+    var given = GivenProgram(q[unsafe_offset=_I_FUN])
+    if not given.packed:
+        asked = asked_objective_of(q[unsafe_offset=_I_FUN])
     var plan = List[Float32]()
     if asked.on:
         plan = replayed_plan(_asked_words(asked) - len(args), asked.outputs)
     else:
-        plan = opt_with_args(opt_objective_plan(q[unsafe_offset=_I_FUN], where, "fun must be a mojolearn.optimize.UserObjective"),
-                             args, where)
+        plan = opt_with_args(given.take(where, "fun must be a mojolearn.optimize.UserObjective"), args, where)
     var lm = q[unsafe_offset=_I_METHOD] == _LM
     if lm and q[unsafe_offset=_I_LOSS] != LOSS_LINEAR:
         raise Error("ValueError: method='lm' supports only 'linear' loss function.")
@@ -491,10 +494,13 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if q[unsafe_offset=_I_FUN] == 0:
         raise Error("TypeError: " + where + ": no function: give f, a mojolearn.optimize.UserObjective over a saved "
                     + "mojolearn.ops program of the data and the parameters")
-    var asked = asked_objective_of(q[unsafe_offset=_I_FUN])  # lane w1255, as in `_least_squares`
+    var asked = AskedObjective()  # lane w1255, as in `_least_squares`
+    var given = GivenProgram(q[unsafe_offset=_I_FUN])
+    if not given.packed:
+        asked = asked_objective_of(q[unsafe_offset=_I_FUN])
     var whole = List[Float32]()
     if not asked.on:
-        whole = opt_objective_plan(q[unsafe_offset=_I_FUN], where, "f must be a mojolearn.optimize.UserObjective")
+        whole = given.take(where, "f must be a mojolearn.optimize.UserObjective")
     if a[unsafe_offset=0] == 0 or a[unsafe_offset=1] == 0:
         raise Error("TypeError: " + where + ": xdata and ydata are required")
     var x_count = f5_count(opt_shape(q, 0))

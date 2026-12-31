@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """WHAT EVERY STEPPER DOES WITH THE CALLER'S FUNCTION INSIDE A KERNEL, ONCE: a saved program of (t, y, *args) whose inputs
 hold the first words of its scratch in that order (usermodel/lower.mojo lays them first; optimize/stepper_call.mojo
-`stepper_program` admits the program and puts t first). Read by the ordinary differential equations (optimize/ivp_body.mojo:
+`stepper_checked` admits the program and puts t first). Read by the ordinary differential equations (optimize/ivp_body.mojo:
 the right-hand side, its Jacobian, the events) and the stochastic ones (sde/step_body.mojo: drift and diffusion). A solver of
 equations with a delay or an algebraic part gives its further arguments behind y in the same way.
 

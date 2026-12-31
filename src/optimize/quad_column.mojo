@@ -22,6 +22,10 @@ comptime QUAD_MOST_VALUES = 64 * 1024 * 1024
 
 
 trait QuadColumn(Deinitable, Movable):
+    #: a program of the call calls functions of the library and is replayed (optimize/quad_asked.mojo): its values are float32 numbers,
+    #: so the entry raises the tolerances to what they show. A compile-time word: the other columns' calls hold no statement of it
+    comptime ASKS: Bool
+
     def __init__(out self, var plans: List[UInt64]) raises:
         """A column over the programs, their plans one after another."""
         ...

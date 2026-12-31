@@ -23,6 +23,7 @@ def _no_device(none: Bool) raises:
 
 
 struct QuadHost(QuadColumn):
+    comptime ASKS = False
     var plans: List[UInt64]
     var words: List[UInt64]
     var points: List[UInt64]
