@@ -32,7 +32,17 @@ def stepper_program(handle: Int, name: String, n: Int, nargs: Int, where: String
                     numbers: String = "args") raises -> List[Float32]:
     """The plan of f or of the events, its inputs t (1 value), y (n) and args (nargs); `t_last`: the program takes y
     before t (odeint's order), and the plan returned t before y."""
-    var plan = opt_objective_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective")
+    return stepper_checked(opt_objective_plan(handle, where, stepper_wrong(name)), name, n, nargs, where, t_last, numbers)
+
+
+def stepper_wrong(name: String) -> String:
+    """What a state that is no program is told, given as `name`."""
+    return name + " must be a mojolearn.optimize.UserObjective"
+
+
+def stepper_checked(var plan: List[Float32], name: String, n: Int, nargs: Int, where: String, t_last: Bool,
+                    numbers: String = "args") raises -> List[Float32]:
+    """`stepper_program` of a plan its caller has read already."""
     var t_at = 1 if t_last else 0
     if um_plan_header(plan, UH_NIN) < 2 or um_plan_header(plan, uh_in_size(t_at)) != 1:
         raise Error("ValueError: " + where + ": the program of " + name + " takes " + ("y as its first input, t (one value)"

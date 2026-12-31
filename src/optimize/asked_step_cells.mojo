@@ -42,7 +42,9 @@ comptime STEP_ASK_JAC = 3     # the Jacobian at (t, y), as the caller's program 
 comptime STEP_ASK_SPREAD = 4  # a stochastic equation's diffusion at (t, y)
 comptime STEP_ASK_DELAYS = 5  # a delay equation's delays at (t, y), and its history at t
 comptime STEP_ASK_HISTORY = 6
-comptime STEP_ASK_KINDS = 7   # one past the last
+comptime STEP_ASK_KINDS = 7   # one past the last program's
+#: STEP_ASK_SLOPES + k: the derivative of program k's m values in the words of its point, m rows of d words, by pulls
+comptime STEP_ASK_SLOPES = 8
 
 # ---- the scratch's head
 comptime SA_CURSOR = 0  # the evaluations since the step began

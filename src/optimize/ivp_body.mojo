@@ -21,8 +21,8 @@ stops there (IVP_FULL) until the caller has taken the record.
 float32 throughout, on the seams of the ODE bodies, the program evaluator and the root finder. No allocation, no module
 state."""
 from optimize.asked_step_cells import (  # lane w1253: read by the instances with ASKS alone
-    SA_BEGUN, SR_LEN, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_JAC, step_ask, step_asked, step_copy, step_copy_ints, step_point,
-    step_report, step_run_begins, step_saved_at, step_taken,
+    SA_BEGUN, SR_LEN, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_JAC, STEP_ASK_SLOPES, step_ask, step_asked, step_copy, step_copy_ints,
+    step_point, step_report, step_run_begins, step_saved_at, step_taken,
 )
 from optimize.dense_steps import ds_keep
 from optimize.lsoda_body import (
@@ -156,7 +156,7 @@ struct ProgramField[LSODA: Bool, OWN: Bool, ASKS: Bool = False](OdeField):
             var rows = prm.unsafe_offset(Int(spec[unsafe_offset=IV_JAC]))
             comptime if Self.LSODA:
                 if form != IVJ_CONSTANT:
-                    _stored_jacobian[Self.ASKS](prm,pb, spec, n, ws, x_at, r_at, j_at, t, form == IVJ_COLUMNS)
+                    _stored_jacobian[Self.ASKS](prm, pb, spec, n, ws, x_at, r_at, j_at, t, form == IVJ_COLUMNS)
                     return
             comptime if Self.ASKS:
                 if form == IVJ_PROGRAM:
@@ -172,7 +172,13 @@ struct ProgramField[LSODA: Bool, OWN: Bool, ASKS: Bool = False](OdeField):
                     ws[unsafe_offset=j_at + k * n + i] = pk_m(along, rows[unsafe_offset=i * n + k])
             return
         comptime if Self.ASKS:
-            return  # (never reached: the admission gives such a call IVJ_PROGRAM, IVJ_COLUMNS or IVJ_CONSTANT)
+            # f's own derivative by pulls: a row a component of f, 1 + n words, one a word of the point (t before y, or behind it)
+            var slopes = _asked(prm, spec, n, ws, x_at, r_at, t, STEP_ASK_SLOPES + STEP_ASK_FUN)
+            var first = 0 if spec[unsafe_offset=IV_ASK_LAST] != Int32(0) else 1
+            for k in range(n):
+                for i in range(n):
+                    ws[unsafe_offset=j_at + k * n + i] = pk_m(along, slopes[unsafe_offset=i * (1 + n) + first + k])
+            return
         var plan = prm.unsafe_offset(Int(spec[unsafe_offset=IV_FUN]))
         var scr = ws.unsafe_offset(r_at)
         _load(prm, scr, n, ws, x_at, t)

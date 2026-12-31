@@ -23,7 +23,7 @@ from core.cluster_member_words import member_words_f32_slots
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_state_entry import member_state_find
 from core.d64_words import dv
-from optimize.fn_shared import opt_objective_plan_wide
+from optimize.fn_shared import opt_objective_packed, opt_objective_plan_wide
 from optimize.points_asked_cells import pa_unit_words
 from usermodel.arith import int_word, word_int
 from usermodel.lower import UmAsked, um_plan_header, um_record_asked, um_record_file
@@ -72,6 +72,9 @@ def points_asks(handle: Int) raises -> Bool:
 def points_plan(handle: Int, where: String, wrong: String, mut wide: ProgramLiterals, evaluations: Int = 2) raises -> List[Float32]:
     """The plan of the UserObjective `handle` for a body that makes at most `evaluations` evaluations a unit (module note). `wrong`:
     what a state of another class is told (optimize/fn_shared.mojo `opt_objective_plan_wide`)."""
+    var packed = List[Float32]()
+    if opt_objective_packed(handle, packed, wide):  # (the one lookup and the one plan of every other program)
+        return packed^
     var path = String("")
     var asked = _asked(handle, path)
     if not asked.asks:

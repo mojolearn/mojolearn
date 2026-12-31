@@ -184,28 +184,46 @@ def opt_objective_plan_wide(handle: Int, where: String, wrong: String,
                             mut wide: ProgramLiterals) raises -> List[Float32]:
     """`opt_objective_plan`, and in `wide` the plan's words that float32 rounded with their numbers, for a 64-bit
     evaluation (usermodel/lower.mojo `um_widen_plan`): behind the plan in the state's words."""
+    var plan = List[Float32]()
+    if opt_objective_packed(handle, plan, wide):
+        return plan^
     var entry = member_state_find(handle)
     ref record = entry[].record
     if record.name != "UserObjective":
         raise Error("TypeError: " + where + ": " + wrong + " (got " + record.name + ")")
+    for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
+        if record.keys[k] == "program" and record.values[k].kind == SCHEMA_VALUE_TEXT:
+            return um_lower_file_wide(record.values[k].text, wide)  # the loader's refusal in its words
+        if record.keys[k] == "program" and record.values[k].kind == _PROGRAM_TREE:
+            # the record tuple as a TREE (lane parity-large-a): the lowering's refusal in its words
+            return bayes_program_record_plan(record.values[k], record.name, wide)
+    raise Error("TypeError: " + where + ": the UserObjective names no saved program (pass the path a program was "
+                + "saved to: mojolearn.ops Program.save)")
+
+
+def opt_objective_packed(handle: Int, mut plan: List[Float32], mut wide: ProgramLiterals) raises -> Bool:
+    """WHICH EVALUATOR A PROGRAM TAKES, read where its plan is read (audit w1253a): True, with the plan (and `wide`, as
+    `opt_objective_plan_wide`), where the UserObjective's construction packed one, which it does of every program the point
+    evaluator runs. False, and nothing written, for any other handle (0: none): the caller then asks whether the program calls
+    functions of the library (optimize/asked_programs.mojo, asked_run.mojo, points_asked_plan.mojo), or lets
+    `opt_objective_plan` refuse it. So a call with an ordinary program makes the ONE state lookup it made before a program
+    could call the library, and no other. Once per program and call."""
+    if handle == 0:
+        return False
+    var entry = member_state_find(handle)
+    ref record = entry[].record
     ref w = record.words
     var count = Int(w[1]) if len(w) > 1 else 0
-    if count < 1 or len(w) < BAYES_USER_HEAD + member_words_f32_slots(count):
-        for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
-            if record.keys[k] == "program" and record.values[k].kind == SCHEMA_VALUE_TEXT:
-                return um_lower_file_wide(record.values[k].text, wide)  # the loader's refusal in its words
-            if record.keys[k] == "program" and record.values[k].kind == _PROGRAM_TREE:
-                # the record tuple as a TREE (lane parity-large-a): the lowering's refusal in its words
-                return bayes_program_record_plan(record.values[k], record.name, wide)
-        raise Error("TypeError: " + where + ": the UserObjective names no saved program (pass the path a program was "
-                    + "saved to: mojolearn.ops Program.save)")
+    if record.name != "UserObjective" or count < 1 or len(w) < BAYES_USER_HEAD + member_words_f32_slots(count):
+        return False
     var at = BAYES_USER_HEAD + member_words_f32_slots(count)
     var rounded = Int(w[at]) if len(w) > at else 0
     if len(w) > at + 2 * rounded:
         for k in range(rounded):  # admission: the numbers float32 rounded, once per call
             wide.at.append(Int(w[at + 1 + 2 * k]))
             wide.value.append(w[at + 2 + 2 * k])
-    return member_words_take_f32(Int(w.unsafe_ptr()), BAYES_USER_HEAD, count)
+    plan = member_words_take_f32(Int(w.unsafe_ptr()), BAYES_USER_HEAD, count)
+    return True
 
 
 def opt_objective_record(handle: Int, where: String, wrong: String) raises -> UmRecord:

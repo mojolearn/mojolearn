@@ -28,7 +28,7 @@ from checks.numerics import _nd_inf
 from core.device_lent import device_view, publish_words
 from core.device_write import on_device
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from optimize.asked_programs import asked_calls  # lane w1253: programs that call the library
+from optimize.asked_programs import GivenProgram  # lane w1253: programs that call the library
 from optimize.asked_step_cells import STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_JAC, step_scratch_words
 from optimize.asked_stepper import AskedSteps
 from optimize.device import _opt_ctx, _up, _up_i32
@@ -61,7 +61,7 @@ from optimize.words import (
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU
 from pkpd.ode_bodies import ode_implicit
 from optimize.stepper_call import (  # what every stepper admits and answers
-    stepper_attribute, stepper_limits, stepper_program, stepper_times, stepper_tolerance,
+    stepper_attribute, stepper_checked, stepper_limits, stepper_times, stepper_tolerance, stepper_wrong,
 )
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_OUTN, UH_SLOTS
@@ -173,13 +173,13 @@ def ivp_lent_bits(q: F5IntPtr, y0: Int, args: Int) -> Int:
     return (IVP_LENT_Y0 if on_device(q[unsafe_offset=y0]) else 0) | (IVP_LENT_ARGS if on_device(q[unsafe_offset=args]) else 0)
 
 
-def _program(mut asked: AskedSteps, kind: Int, handle: Int, name: String, n: Int, nargs: Int, where: String, t_last: Bool,
+def _program(mut asked: AskedSteps, kind: Int, mut given: GivenProgram, name: String, n: Int, nargs: Int, where: String, t_last: Bool,
              numbers: String) raises -> List[Float32]:
-    """A program of the call as the kernels run it (`stepper_program`), or, where the call's programs are replayed (lane
+    """A program of the call as the kernels run it (`stepper_checked`), or, where the call's programs are replayed (lane
     w1253), the header that stands in its place. Once a program."""
     if asked.on:
-        return asked.admit(kind, handle, name, n, nargs, numbers)
-    return stepper_program(handle, name, n, nargs, where, t_last, numbers)
+        return asked.admit(kind, given.handle, name, n, nargs, numbers)
+    return stepper_checked(given.take(where, stepper_wrong(name)), name, n, nargs, where, t_last, numbers)
 
 
 def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: String, t_last: Bool, own: LsodaOptions,
@@ -250,10 +250,13 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     var nargs = f5_count(opt_shape(q, 3)) if a[unsafe_offset=3] != 0 else 0
     var asked = AskedSteps()
     # lane w1253: once a call. Where one of the call's programs calls the library, each of them is replayed
-    # (optimize/asked_stepper.mojo), given args there: args lent on the device are read where they lie
+    # (optimize/asked_stepper.mojo), given args there: args lent on the device are read where they lie. Each program is looked
+    # up here, once, and its plan taken below
     var jac_given = jac_form == IVJ_PROGRAM or jac_form == IVJ_COLUMNS
-    if (asked_calls(q[unsafe_offset=_I_FUN]) or asked_calls(q[unsafe_offset=_I_EVENTS])
-            or (jac_given and asked_calls(q[unsafe_offset=_I_JAC]))):
+    var own_fun = GivenProgram(q[unsafe_offset=_I_FUN])
+    var own_events = GivenProgram(q[unsafe_offset=_I_EVENTS])
+    var own_jac = GivenProgram(q[unsafe_offset=_I_JAC] if jac_given else 0)
+    if own_fun.asks() or own_events.asks() or own_jac.asks():
         asked.on = True
         asked.where = where.copy()
         asked.t_last = t_last
@@ -263,7 +266,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
             asked.args.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=3]), length=nargs))
         asked.own_jac_args = own.own_jac_args
         asked.jac_args = own.jac_args.copy()
-    var fun = _program(asked, STEP_ASK_FUN, q[unsafe_offset=_I_FUN], fun_name, n, nargs, where, t_last, "args")
+    var fun = _program(asked, STEP_ASK_FUN, own_fun, fun_name, n, nargs, where, t_last, "args")
     if um_plan_header(fun, UH_OUTN) != n:
         raise Error("ValueError: " + where + ": the program of " + fun_name + " answers " + String(um_plan_header(fun, UH_OUTN))
                     + " values; dy/dt has the " + String(n) + " of y0")
@@ -271,8 +274,8 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     var jac_slots = 0
     if jac_form == IVJ_PROGRAM or jac_form == IVJ_COLUMNS:
         var jac_name = String("Dfun") if fun_name == "func" else String("jac")
-        jac = _program(asked, STEP_ASK_JAC, q[unsafe_offset=_I_JAC], jac_name, n, len(own.jac_args) if own.own_jac_args else nargs, where, t_last,
-                              "jac_params" if own.own_jac_args else "args")
+        jac = _program(asked, STEP_ASK_JAC, own_jac, jac_name, n, len(own.jac_args) if own.own_jac_args else nargs, where, t_last,
+                       "jac_params" if own.own_jac_args else "args")
         jac_slots = um_plan_header(jac, UH_SLOTS)
         if banded:  # scipy's packed form, a row a diagonal
             if um_plan_header(jac, UH_OUTN) != (own.lower + own.upper + 1) * n:
@@ -291,7 +294,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     var events = List[Float32]()
     var ne = 0
     if q[unsafe_offset=_I_EVENTS] != 0:
-        events = _program(asked, STEP_ASK_EVENTS, q[unsafe_offset=_I_EVENTS], "events", n, nargs, where, t_last, "args")
+        events = _program(asked, STEP_ASK_EVENTS, own_events, "events", n, nargs, where, t_last, "args")
         ne = um_plan_header(events, UH_OUTN)
     # (a rank word is read only of an array that was given: the solver classes' requests use the others' ints themselves)
     var terminal_shape = opt_shape(q, 4) if a[unsafe_offset=4] != 0 else List[Int]()
@@ -361,9 +364,8 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     p[IV_STOP_ROW] = 1 if own.stop_row else 0
     if asked.on:
         # lane w1253: the scratch of every program is the asking one, with the kept step; the tapes' place is set a round
-        if jac_form == IVJ_EXACT and ivs_implicit(method):  # (asked as a program's; refused in words when a step asks it)
-            p[IV_JAC_FORM] = IVJ_PROGRAM
-            asked.outputs[STEP_ASK_JAC] = n * n
+        if jac_form == IVJ_EXACT and ivs_implicit(method):  # (f's own derivative: its pulls, in a row of their own)
+            asked.sloped = STEP_ASK_FUN
         p[IV_ASKS] = len(c)
         p[IV_ASK_LAST] = 1 if t_last else 0
         p[IV_ASK_ROOM] = asked.room()

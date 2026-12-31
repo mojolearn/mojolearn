@@ -6,13 +6,14 @@ the replay route. A program with a function node (a `Session.function`) has no p
 Session of its own through usermodel/replay.mojo `ProgramReplay` (its first note is the contract), called HERE ALONE for
 these families.
 
-  asked_calls         whether a UserObjective's program calls the library: decided ONCE when a solve is planned. A program
-                      its construction lowered answers at one length word
+  GivenProgram        a program of a call as its state holds it, by the ONE state lookup the call made for it before a program
+                      could call the library: its plan, or that it has none, and only then whether it calls the library
+  asked_calls         that question alone: whether a UserObjective's program calls the library
   AskedProgram        such a call's program, whether it calls the library or not: the path it was saved to, the words of
                       each input and of the output
   asked_plan          the plan that stands in its place in the entries' own checks: a header of no instruction, whose
-                      counts are the program's (its output's words, one word of scratch)
-  LentWords           words of the call's own kept where the session runs, which the points, the args and the answers of a
+                      counts are the program's (its output's words, one word of scratch); `asked_stands` knows one
+  LentWords          words of the call's own kept where the session runs, which the points, the args and the answers of a
                       replay are lent out of
   AskedRuns           the programs of one call, each in its session, replayed on lent words; closed by `close`
 
@@ -30,9 +31,11 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_state_entry import member_state_find
 from core.session_context import sequence_ctx
+from autograd.program_literals import ProgramLiterals
 from bayes.bayes_schema import BAYES_USER_HEAD
+from optimize.fn_shared import opt_objective_packed, opt_objective_plan
 from usermodel.arith import UF32P, int_word
-from usermodel.lower import um_record_asked, um_record_file
+from usermodel.lower import um_plan_header, um_record_asked, um_record_file
 from usermodel.replay import Lent, ProgramReplay
 from usermodel.words import (
     UH_CONST, UH_D, UH_INST, UH_MAGIC, UH_NCONST, UH_NIN, UH_NINST, UH_OUT, UH_OUTN, UH_OUT_COLS, UH_OUT_ROWS, UH_SLOTS,
@@ -61,6 +64,33 @@ def asked_calls(handle: Int) raises -> Bool:
         var saved = um_record_file(record.values[k].text)
         return um_record_asked(saved.ints, saved.what).asks
     return False
+
+
+struct GivenProgram(Movable):
+    """A program of a call, `handle` its UserObjective's (0: not given): `packed`, with its plan, where the construction
+    lowered it (optimize/fn_shared.mojo `opt_objective_packed`). Once a program; the plan is taken once (`take`)."""
+
+    var handle: Int
+    var packed: Bool
+    var plan: List[Float32]
+
+    def __init__(out self, handle: Int) raises:
+        self.handle = handle
+        self.plan = List[Float32]()
+        var wide = ProgramLiterals()
+        self.packed = opt_objective_packed(handle, self.plan, wide)
+
+    def asks(self) raises -> Bool:
+        """Whether it calls the library: read of a program without a plan alone."""
+        return not self.packed and asked_calls(self.handle)
+
+    def take(mut self, where: String, wrong: String) raises -> List[Float32]:
+        """Its plan; of a program that has none, `opt_objective_plan`'s refusal in its words."""
+        if not self.packed:
+            return opt_objective_plan(self.handle, where, wrong)
+        var plan = List[Float32]()
+        swap(plan, self.plan)
+        return plan^
 
 
 struct AskedProgram(Movable):
@@ -125,6 +155,12 @@ def asked_plan(d: Int, outputs: Int) -> List[Float32]:
     plan[UH_OUT_COLS] = int_word(outputs)
     plan[UH_WORDS] = _nd_nan()
     return plan^
+
+
+def asked_stands(plan: List[Float32]) -> Bool:
+    """Whether a plan of a finder over one number is `asked_plan`'s header: a program has an input, the header none. One
+    word read."""
+    return um_plan_header(plan, UH_NIN) == 0
 
 
 struct LentWords(Movable):
@@ -220,6 +256,13 @@ struct AskedRuns(Movable):
     def value_grad(self, k: Int, point: Lent, args: Lent, value: Lent, gradient: Lent, seed: Lent) raises:
         """Program k's one value at `value` and its gradient in the point's words at `gradient`; `seed`: a word of 1."""
         self.programs[k][].evaluate_slots(point, args, value, gradient, seed, True)
+
+    def jacobian(self, k: Int, point: Lent, args: Lent, value: Lent, window: Lent, rows: Lent, stride: Int) raises:
+        """The derivative of program k's m values in the words of the point, value e's row `e stride` words into `rows`: m
+        pulls of one replay, each by a unit cotangent of the 2 m words at `window` (usermodel/jacobian.mojo `pull_window`).
+        The values at `value`. An input the program does not read has zeros."""
+        var m = self.programs[k][].outputs
+        self.programs[k][].pull_slots(point, args, value, Lent(window.base, window.at + m), rows, -1, stride, m)
 
     def count_crossings(self) raises:
         """What the programs' own function nodes moved between the host and the device at their last replays, noted on the
