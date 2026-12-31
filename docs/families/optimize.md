@@ -181,8 +181,10 @@ which asks the value alone, takes it.
   (`src/usermodel/replay.mojo` `evaluate_slots`, `src/autograd/program_slots.mojo`). A round brings home the info
   rows alone (5 words a problem: the flag, the ask's kind and row) and sends up the operation's own request. A start
   and args a session lent on the device are read there; `x` and `jac` then stay device answers.
+- The finders over one number (`src/optimize/asked_one.mojo`) and the initial-value solvers
+  (`src/optimize/asked_stepper.mojo`) take such a program too (lane w1253): docs/plans/SCIENTIFIC_COMPOSITION.md part (g).
 - Every other method, and every other solver that takes a program, refuses such a program in words that name the
-  function and these two methods (`src/usermodel/lower.mojo` `_refuse_function_node`).
+  function and the calls that take one (`src/usermodel/lower.mojo` `_refuse_function_node`).
 - Tests: `identity.w1245.minimize-library-objective-lbfgsb`, `-nelder-mead`; fault arms
   `w1245-gradient-one-word-early`, `w1245-row-of-another-kind`. Lane w1252: `identity.w1252.minimize-on-slots-transfers`
   (the solve as a node of a session: copies 0, uploads 0, downloads 0), `identity.w1252.minimize-on-slots-args`; fault

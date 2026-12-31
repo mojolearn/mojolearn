@@ -1188,8 +1188,8 @@ The mechanism, one for every solver: a solve is deterministic, so it is RUN AGAI
   answer to the tape and run the operation again, until no problem is pending.
 - A row is checked when it is read (its kind and the bits of its point); a run that asks another point is refused.
 
-Served: `optimize.minimize` with `method='L-BFGS-B'` and `'Nelder-Mead'`. Every other method and solver refuses in words
-that name those. The design, the cost and the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
+Served: `optimize.minimize` with `method='L-BFGS-B'` and `'Nelder-Mead'`; the finders over one number and the initial-value
+solvers (lane w1253, below). Every other method and solver refuses in words that name those. The design, the cost and the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
 `left.txt`.
 
 THE REPLAY ON SLOTS (lane w1252, 2026-12-31; written, not compiled, not run). The point and its answer no longer pass
@@ -1208,3 +1208,16 @@ through host memory, on any column.
   reads and writes, once, and bring home the info rows alone.
 - THE ONE INTERFACE a solver family calls is `usermodel/replay.mojo` (`ProgramReplay`: `variables_are`, `evaluate_slots`,
   `crossed`, `close`); its contract is that file's first note. Records: `~/mojolearn-evidence/w1252/`.
+
+THE FINDERS OVER ONE NUMBER AND THE INITIAL-VALUE SOLVERS (lane w1253, 2026-12-31; written, not compiled, not run).
+- `minimize_scalar`, `fminbound`, `brent`, `golden`, `bracket`, `root_scalar`, `brentq`, `brenth`, `bisect`, `ridder`,
+  `toms748`, `newton` (`optimize/asked_one.mojo`): the chain of points runs on the host on every column, so an evaluation is
+  a replay where the point is chosen and nothing is run again.
+- `solve_ivp`, `odeint`, the solver classes, `ode` (`optimize/asked_ivp.mojo`), `sdeint` (`sde/asked_run.mojo`) and `solve_dde`
+  (`dde/solve_body.mojo` `dd_asked`): ONE STEP is run again (`optimize/asked_step_cells.mojo`). The workspace is kept before a
+  step and put back where the step asked what its tape does not answer; the tapes stand behind the call's float block, where
+  the kernel and the session both reach them, and grow when a step asks more than they hold.
+- Not served: a method that reads the Jacobian without one given (`Radau`, `BDF`, and `LSODA` / `odeint` once they turn stiff:
+  refused where the Jacobian is asked), `solve_dae` (two matrices of its programs a step), `sdeint` by `milstein` (the derivative
+  of g along g) and with `noise_type='additive'` (read from g's plan), and the gradients of these solves.
+  Records: `~/mojolearn-evidence/w1253/`.
