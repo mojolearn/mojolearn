@@ -5,7 +5,8 @@
 are decomposition/rules_embeddings.mojo's, after the graph each class makes of its rows:
 
   SpectralEmbedding.embedding_, SpectralClustering.embedding_
-        the graph: exp(-gamma |x_i - x_j|^2) with affinity='rbf' (gamma None: 1 / the columns), the rows themselves with 'precomputed';
+        the graph: exp(-gamma |x_i - x_j|^2) with affinity='rbf' (gamma None: 1 / the columns), the rows themselves with 'precomputed',
+        the kernel of SpectralClustering's other kernel names (lane w1289);
         then the normalized Laplacian's eigenvectors. A graph of nearest rows is 0 and 1: constant, and refused
   DiffusionMap  the graph W given: K = W / (q q'), q its rows' sums; T = K / (z z'), z the roots of K's rows' sums
         embedding_    T's eigenvectors v; eigenvalues_   v' T v
@@ -73,11 +74,61 @@ def _by_laplacian(call: RuleCall, mut s: RuleStatement, x: Int) raises -> Int:
         return -1
     if affinity == "precomputed":
         return laplacian_vectors(s, x, True) if d == n else -1
-    if affinity != "rbf" or n * n * d > _MOST_VALUES:
+    if n * n * d > _MOST_VALUES:
         return -1
     var gamma = call.real("gamma", 1.0 if clusters else 1.0 / Float64(d))
-    var weights = s.formula(String("exp(0-g*q)"), [String("g"), String("q")], [s.constant(gamma), _apart_squared(s, x)])
-    return laplacian_vectors(s, weights, True)
+    var weights: Int
+    if affinity == "rbf":
+        weights = s.formula(String("exp(0-g*q)"), [String("g"), String("q")], [s.constant(gamma), _apart_squared(s, x)])
+    else:
+        weights = _kernel_weights(call, s, x, affinity, gamma) if clusters else -1
+    return laplacian_vectors(s, weights, True) if weights >= 0 else -1
+
+
+def _kernel_weights(call: RuleCall, mut s: RuleStatement, x: Int, affinity: String, gamma: Float64) raises -> Int:
+    """(n, n): scikit-learn's kernel of that name of every two rows of x (lane w1289); -1 where it has no statement ('nearest_neighbors'
+    makes a graph of 0 and 1, 'additive_chi2' is never positive and no fit takes it)."""
+    var n = s.p.dim(x, 0)
+    var d = s.p.dim(x, 1)
+    var g = s.constant(gamma)
+    if affinity == "laplacian" or affinity == "chi2":
+        var a = s.p.reshape(x, [n, 1, d])
+        var b = s.p.reshape(x, [1, n, d])
+        var steps = s.p.sub(a, b)
+        var parts: Int
+        if affinity == "laplacian":
+            # |a - b| has a corner where two rows share a number; a row and itself (n d zeros) are no edge of the graph
+            var equal = s.hold(s.p.compare(RULE_EQ, steps, s.p.full([1, 1, 1], Float32(0))))
+            var count = s.p.sum(s.p.reshape(s.p.sum(equal, [2]), [n, n]), [1])
+            s.refuse(s.p.compare(RULE_NE, count, s.p.full([1, 1], Float32(d))),
+                     String("two rows have one number in a column, where the laplacian kernel has a corner"))
+            parts = s.formula(String("abs(v)"), [String("v")], [steps])
+        else:
+            parts = s.formula(String("where(gt(u,0),v*v/where(gt(u,0),u,1),0)"), [String("u"), String("v")], [s.p.add(a, b), steps])
+        return s.formula(String("exp(0-g*q)"), [String("g"), String("q")], [g, s.p.reshape(s.p.sum(parts, [2]), [n, n])])
+    var dots = s.p.matmul(x, s.p.transpose(x))
+    if affinity == "linear":
+        return dots
+    if affinity == "cosine":
+        var squares = s.p.sum(s.p.mul(x, x), [1])
+        s.refuse(s.p.compare(RULE_EQ, squares, s.p.full([1, 1], Float32(0))), String("a row of zeros has no direction"))
+        var lengths = s.p.sqrt(squares)
+        return s.p.div(s.p.div(dots, lengths), s.p.transpose(lengths))
+    if affinity != "sigmoid" and affinity != "poly" and affinity != "polynomial":
+        return -1
+    var base = s.formula(String("g*t+c"), [String("g"), String("t"), String("c")], [g, dots, s.constant(call.real("coef0", 1.0))])
+    if affinity == "sigmoid":
+        return s.formula(String("tanh(t)"), [String("t")], [base])
+    var degree = call.real("degree", 3.0)
+    if degree <= 32.0 and Float64(Int(degree)) == degree:
+        if degree < 1.0:
+            return -1  # (every kernel value is 1: no row moves the graph)
+        var power = base
+        for _ in range(Int(degree) - 1):  # small-loop(the polynomial's degree, once a binding)
+            power = s.p.mul(power, base)
+        return power
+    # (a base that is not above 0 has no such power, and the fit refused it)
+    return s.formula(String("where(gt(t,0),pow(where(gt(t,0),t,1),p),0)"), [String("t"), String("p")], [base, s.constant(degree)])
 
 
 def _by_diffusion(call: RuleCall, mut s: RuleStatement, w: Int) raises -> Int:

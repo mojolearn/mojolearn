@@ -100,6 +100,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`LogisticRegression` and `LogisticRegressionCV`** take `solver='newton-cg'` and `solver='newton-cholesky'`, Newton's method for the l2
   penalty or none, for two or more classes and with sample weights (and in `LogisticRegression` a sparse `X`), and `dual=True` with
   `solver='liblinear'` and the l2 penalty.
+- **`SpectralClustering`** takes scikit-learn's other kernel names as its `affinity`: `'linear'`, `'poly'` / `'polynomial'`, `'sigmoid'`,
+  `'laplacian'`, `'cosine'`, `'chi2'` and `'additive_chi2'`, with `gamma`, `degree` and `coef0`, in `fit`, `predict`, saved models and
+  the gradient of `embedding_`. Rows between which the kernel is negative are refused.
+- **`RandomSurvivalForest`** takes `min_weight_fraction_leaf`, `warm_start` and `low_memory`, with scikit-survival's meaning.
+- **`HighlyVariableGenes`** takes `flavor='seurat_v3_paper'`, and **`CSP`** `restr_type='whitening'`.
+
 ### Resampling with a statistic of your own, and sparse utilities
 
 - **`stats.bootstrap`, `stats.permutation_test`, `stats.monte_carlo_test` and `stats.power`** take a saved `mojolearn.ops` program for the

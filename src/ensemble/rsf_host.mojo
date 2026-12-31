@@ -22,7 +22,7 @@ from ensemble.host.oob import rf_host_oob_rows
 from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row, rsf_leaf_risk, rsf_side_words
 from survx.rsf_words import (
     FW_N, FW_D, FW_SLOTS, FW_TREES, FW_MAX_DEPTH, FW_MAX_LEAVES, FW_N_BINS, FW_MIN_LEAF, FW_MIN_SPLIT, FW_BOOTSTRAP,
-    FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
+    FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FW_TREE_START, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
     PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, RSF_HOST_LOGRANK, OW_N, OW_D, OW_TREES, OW_SLOTS, OW_NODES, OW_SEED,
     OF_MAX_SAMPLES, PW_MISSING, OW_MISSING, RSF_INFINITY_REFUSAL,
 )
@@ -93,7 +93,7 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     var x_owned = List[Float32]()
     swap(x_owned, xcol)
     var forest = rf_host_fit(x_owned^, labels, List[Float32](), n, d, 2 * slots, True, rsf_host_params(p, f),
-                             Float32(1), notices_to_stderr=False)
+                             Float32(1), tree_start=p[FW_TREE_START], notices_to_stderr=False)
     var total = len(forest.colid)
     if total > n_trees * bound:
         raise Error("RuntimeError: mojolearn.survx.RandomSurvivalForest.fit: the forest holds " + String(total)

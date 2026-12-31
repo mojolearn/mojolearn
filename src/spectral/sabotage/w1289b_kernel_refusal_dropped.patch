@@ -1,0 +1,9 @@
+diff --git a/spectral/spectral_member.mojo b/spectral/spectral_member.mojo
+--- a/spectral/spectral_member.mojo
++++ b/spectral/spectral_member.mojo
+@@ -633,4 +633,4 @@
+     if n_out == _DENSE_EMPTY:  # ('linear' of rows of 0, 'additive_chi2' of rows that are one)
+         raise Error("mojolearn SpectralClustering: the kernel of every two of the rows is 0: the graph has no edge")
+-    if n_out == _DENSE_NONFINITE or n_out == _DENSE_NEGATIVE:
++    if n_out == _DENSE_NONFINITE:  # SABOTAGE w1289b-spectral-kernel-refusal-dropped: a negative kernel is not refused as one
+         raise Error("mojolearn SpectralClustering: " + spectral_kernel_negative())
