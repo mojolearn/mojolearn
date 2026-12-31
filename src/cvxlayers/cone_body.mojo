@@ -22,13 +22,29 @@ THE START solves the same system with W = I for the least |s| (Andersen, Dahl an
 
 THE STOP, on the scaled problem: the measure is the greatest of |A x + s - b| / (1 + |b|), |P x + A'y + c| / (1 + |c|) (greatest entries) and
 s'y / max(1, |objective|). Below 2^-40 the run ends; it ends too where the measure no longer halves after it met `eps`. The best iterate is the
-answer. A y in the cone with |A'y| <= 2^-27 (-b'y) shows that no point meets the rows; an x with |P x| and |A x + s| <= 2^-27 (-c'x) that the
-objective has no least value. CV_STALLS iterations without a better iterate, or a number that is not finite: ended as numerical.
+answer. CV_STALLS iterations without a better iterate, or a number that is not finite: ended as numerical.
+
+THE CERTIFICATES, with d = 2^-24, looked for at every iterate before one meets `eps`; |b|, |c|, |P| the greatest entries.
+  No point meets the rows: y in the cone with |b| |A'y| <= d (-b'y). For any x that met them -b'y = -x'A'y - s'y <= |x|_1 |A'y|, so |x|_1 >= |b| / d.
+  No least value: x with |c| |A x + s| <= d (-c'x) and |c| |P x| <= d |P| (-c'x): along x the cost falls, the rows hold and the curvature is 0.
+WHY d = 2^-24: the rows are float32 numbers, each right to 2^-24 of itself, so at an x that is 1 / d times their right sides A x is not known
+to within b: the rows as given do not say whether such a point meets them. Measured in |b|, |c| and |P| each test is the same for a program and for
+that program with its right sides, its cost or its matrix in another unit; without them a program whose one point is 10^9 would be called
+infeasible.
+WHY AN ITERATE GETS THERE before CV_STALLS: where no point meets the rows |A x + s - b| cannot fall below a positive number, so in each iteration
+some row blocks the step: its slack goes from s to s / 100. Newton's row s dy + y ds = -s y + sigma mu gives there dy >= -y ds / s - y, and with
+alpha ds = -0.99 s its multiplier grows to at least y (1.99 - alpha), about twice y, alpha going to 0. P x + A'y + c is multiplied by 1 - alpha, so
+A'y stays of the size of P x + c while -b'y doubles: from a start of the size of 1, 2^24 is 25 iterations. (The corrector's term makes it fewer.)
+Without a least value x and s change places with y in the same argument.
 
 THE ANSWER is made exact in its zeros: with v = y - s on a block, y is v's nearest point of the cone and s = y - v (Moreau), so a row that is
 not active has the multiplier 0 and an active one the slack 0, and the backward (cvxlayers/adjoint_body.mojo) reads the active set off them.
 Where an eigenvalue of v (v itself on a nonnegative row, v0 +- |v1| on a cone) is within 32 sqrt(mu) of 0, a row is active with a multiplier
-of 0: the two are of one size, sqrt(mu), there, and mu over the greater one's square elsewhere. The solution has then no derivative.
+of 0, and the solution has no derivative. WHY 32: near the end s y = mu on every row. A row active with a multiplier of 0 has y = k s near it, k
+the curvature of the cost per unit of slack, so y = sqrt(k mu), s = sqrt(mu / k) and |y - s| = sqrt(mu) |k - 1| / sqrt(k), which is below 32 sqrt(mu)
+for every k from 2^-10 to 2^10: the scaled cost has entries of the size of 1, and a row whose k is outside has a condition of a thousand of its own.
+Any other row has one of the two at its limit and the other at mu over it: it is misread only where that limit is below 32 sqrt(mu), 2^-15 or less
+of the scaled cost or rows, for mu <= 2^-40 at the stop.
 
 A STAGE is a range of independent cells (cvxlayers/system_cells.mojo's note): one thread runs a problem's stages one after another
 (`cone_problem`), or a launch runs one (cvxlayers/device.mojo): the words are the same.
@@ -46,19 +62,23 @@ from cvxlayers.system_cells import (
 from cvxlayers.words import (
     CV_REFINE, CvLayout, CvShape, FORM_MATRIX, PW_FORM, PW_JOIN, PW_MAXIT, SC_ALPHA, SC_BEST, SC_BEST_MU, SC_BNORM, SC_CNORM, SC_KAPPA, SC_MU,
     SC_NIT, SC_OBJ, SC_RUN, SC_SHIFT_S, SC_SHIFT_Y, SC_SMU, SC_STALLS, SC_STATUS, ST_INFEASIBLE, ST_LIMIT, ST_NOT_CONVEX, ST_NUMERICAL, ST_SOLVED,
-    ST_UNBOUNDED, cv_shape,
+    SC_BMAX, SC_CMAX, SC_PMAX, ST_UNBOUNDED, cv_shape,
 )
 from optimize.simplex_body import VF, VI, VW
 
-comptime _TIGHT = UInt64(0x3D70000000000000)      # 2^-40
-comptime _CERTAIN = UInt64(0x3E40000000000000)    # 2^-27
+#: 2^-40, solved to the last: the float32 answers need 2^-24, which leaves 2^16 for the program's own condition, and the residuals are made
+#: with 2^-53 a term, so programs of a few thousand variables and rows still reach it
+comptime _TIGHT = UInt64(0x3D70000000000000)
+#: 2^-24, what a float32 number is right to: THE CERTIFICATES' d (module note), and a start this near the cone's edge is moved off it
+comptime _CERTAIN = UInt64(0x3E70000000000000)
 comptime _FRACTION = UInt64(0x3FEFAE147AE147AE)   # 0.99
 comptime _THIRTY_TWO = UInt64(0x4040000000000000)
 comptime _FLOOR = UInt64(0x3E50000000000000)      # 2^-26: a float32 answer tells no smaller number from 0 beside 1
-#: P's least eigenvalue over its greatest entry that counts as 0: a float32 matrix of a rank below its order has rounding of this size
+#: P's least eigenvalue over its greatest entry that counts as 0 is -max(2^-20, n 2^-24): entries rounded to float32 are each off by at most 2^-24 of
+#: the greatest, which moves an eigenvalue by at most n times that; 2^-20 is the same for entries that are float32 sums of 16 products
 comptime _CURVED = UInt64(0x3EB0000000000000)     # 2^-20
-#: iterations without a better iterate; reasoned, not measured: a program without a solution takes about as many to show its certificate
-comptime CV_STALLS = 15
+#: iterations without a better iterate: as many as a multiplier that doubles needs to show a certificate (module note WHY AN ITERATE GETS THERE)
+comptime CV_STALLS = 25
 
 # ---- the stages; (cells) and `arg`
 comptime CS_COST = 0      # (n) a row of P, and c
@@ -219,12 +239,17 @@ def cone_cell[S: Int](L: CvLayout, g: CvShape, C: CvProgram, R: CvAnswer, pi: VI
             most = dmax(most, dabs(v))
         var c = program_linear(C, pi, which, n, t)
         ws[L.c + t] = c
+        ws[L.res + t] = most  # (P's alone, for `CS_SCALES`)
         ws[L.rx + t] = dmax(most, dabs(c))
     elif S == CS_ROW:
         row_loaded(L, g, C, pi, ws, which, t)
         ws[L.b + t] = program_side(C, pi, which, g, t)
     elif S == CS_SCALES:
         scales_set(L, g, pi, ws)
+        var most = D64_ZERO
+        for j in range(n):  # native data loop (over the variables)
+            most = dmax(most, ws[L.res + j])
+        ws[L.sc + SC_PMAX] = dmul(ws[L.sc + SC_KAPPA], most)
     elif S == CS_APPLY:
         if t < n:
             var kappa = ws[L.sc + SC_KAPPA]
@@ -235,10 +260,13 @@ def cone_cell[S: Int](L: CvLayout, g: CvShape, C: CvProgram, R: CvAnswer, pi: VI
             row_scaled(L, g, ws, t - n)
             ws[L.b + t - n] = dmul(ws[L.rho + t - n], ws[L.b + t - n])
     elif S == CS_CURVED:
+        # (measured in P's own greatest entry: beside a cost of 1 a P of -1e-7 is as little convex as one of -1)
+        var size = ws[L.sc + SC_PMAX]
+        var shift = dmul(dmax(_CURVED, dmul(dfrom_int(n), _CERTAIN)), size if dlt(D64_ZERO, size) else D64_ONE)
         for k in range(t + 1):  # native data loop (along the row)
             var v = ws[L.p + t * n + k] if t < n else D64_ZERO
             if k == t:
-                v = dadd(v, _CURVED) if t < n else D64_ONE
+                v = dadd(v, shift) if t < n else D64_ONE
             ws[L.kk + t * L.nr + k] = v
     elif S == CS_CONVEX:
         # (a pivot that is no number is not below 0 here: the first test ends such a run)
@@ -259,6 +287,8 @@ def cone_cell[S: Int](L: CvLayout, g: CvShape, C: CvProgram, R: CvAnswer, pi: VI
             ws[L.kept_s + i] = D64_ZERO
         ws[L.sc + SC_BNORM] = dadd(D64_ONE, bnorm)
         ws[L.sc + SC_CNORM] = dadd(D64_ONE, cnorm)
+        ws[L.sc + SC_BMAX] = bnorm
+        ws[L.sc + SC_CMAX] = cnorm
         ws[L.sc + SC_RUN] = UInt64(1) if curved else UInt64(0)
         ws[L.sc + SC_STATUS] = UInt64(ST_LIMIT if curved else ST_NOT_CONVEX)
         ws[L.sc + SC_NIT] = 0
@@ -340,12 +370,16 @@ def cone_cell[S: Int](L: CvLayout, g: CvShape, C: CvProgram, R: CvAnswer, pi: VI
             _moved(L, g, pi, ws, alpha, t - L.nr)
     elif S == CS_LEFT:
         if t < n:
-            var acc = ws[L.c + t]
+            # (P x and A'y stand in the solve's rhs and res until the next direction: `CS_TEST`'s certificates read them)
+            var acc = D64_ZERO
             for j in range(n):  # native data loop (over the variables)
                 acc = dadd(acc, dmul(ws[L.p + t * n + j], ws[L.x + j]))
+            ws[L.rhs + t] = acc
+            var pull = D64_ZERO
             for i in range(m):  # native data loop (over the rows)
-                acc = dadd(acc, dmul(ws[L.a + i * n + t], ws[L.y + i]))
-            ws[L.rx + t] = acc
+                pull = dadd(pull, dmul(ws[L.a + i * n + t], ws[L.y + i]))
+            ws[L.res + t] = pull
+            ws[L.rx + t] = dadd(dadd(ws[L.c + t], acc), pull)
         else:
             var i = t - n
             var acc = dsub(ws[L.s + i], ws[L.b + i])
@@ -508,8 +542,10 @@ def _moved(L: CvLayout, g: CvShape, pi: VI, ws: VW, alpha: D64, u: Int):
 
 @always_inline
 def _test(L: CvLayout, g: CvShape, pi: VI, ws: VW, eps: D64):
-    """THE STOP (module note). The residuals hold P x + A'y + c and A x + s - b."""
+    """THE STOP and THE CERTIFICATES (module note). The residuals hold P x + A'y + c and A x + s - b, `rhs` P x and `res` A'y."""
     var n = g.n
+    var bent = D64_ZERO    # |P x|
+    var pulled = D64_ZERO  # |A'y|
     var sum = D64_ZERO     # every size added: not finite where a number is not
     var left_x = D64_ZERO
     var along = D64_ZERO   # x'(P x + A'y + c)
@@ -520,6 +556,8 @@ def _test(L: CvLayout, g: CvShape, pi: VI, ws: VW, eps: D64):
         left_x = dmax(left_x, dabs(r))
         along = dadd(along, dmul(r, ws[L.x + j]))
         cx = dadd(cx, dmul(ws[L.c + j], ws[L.x + j]))
+        bent = dmax(bent, dabs(ws[L.rhs + j]))
+        pulled = dmax(pulled, dabs(ws[L.res + j]))
     var left_p = D64_ZERO
     var meets = D64_ZERO   # |A x + s|
     var by = D64_ZERO
@@ -562,25 +600,13 @@ def _test(L: CvLayout, g: CvShape, pi: VI, ws: VW, eps: D64):
         status = ST_SOLVED
     elif not finite:
         status = ST_NUMERICAL
-    elif not met:
-        var least_y = D64_ZERO  # |A'y|
-        if dlt(by, D64_ZERO):
-            for j in range(n):  # native data loop (over the variables)
-                var acc = D64_ZERO
-                for i in range(g.m):  # native data loop (over the rows)
-                    acc = dadd(acc, dmul(ws[L.a + i * n + j], ws[L.y + i]))
-                least_y = dmax(least_y, dabs(acc))
-            if dle(least_y, dmul(_CERTAIN, dneg(by))):
-                status = ST_INFEASIBLE
-        if status < 0 and dlt(cx, D64_ZERO) and dle(meets, dmul(_CERTAIN, dneg(cx))):
-            var most = D64_ZERO  # |P x|
-            for j in range(n):  # native data loop (over the variables)
-                var acc = D64_ZERO
-                for k in range(n):  # native data loop (as above)
-                    acc = dadd(acc, dmul(ws[L.p + j * n + k], ws[L.x + k]))
-                most = dmax(most, dabs(acc))
-            if dle(most, dmul(_CERTAIN, dneg(cx))):
-                status = ST_UNBOUNDED
+    elif not dle(ws[L.sc + SC_BEST], eps):
+        var falls = dmul(_CERTAIN, dneg(cx))
+        var cmax = ws[L.sc + SC_CMAX]
+        if dlt(by, D64_ZERO) and dle(dmul(ws[L.sc + SC_BMAX], pulled), dmul(_CERTAIN, dneg(by))):
+            status = ST_INFEASIBLE
+        elif dlt(cx, D64_ZERO) and dle(dmul(cmax, meets), falls) and dle(dmul(cmax, bent), dmul(ws[L.sc + SC_PMAX], falls)):
+            status = ST_UNBOUNDED
     if status < 0 and nit >= Int(pi[PW_MAXIT]):
         status = ST_SOLVED if dle(ws[L.sc + SC_BEST], eps) else ST_LIMIT
     if status < 0 and Int(ws[L.sc + SC_STALLS]) >= CV_STALLS:

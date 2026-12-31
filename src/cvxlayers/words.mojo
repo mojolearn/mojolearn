@@ -67,7 +67,10 @@ comptime SC_ALPHA = 11
 comptime SC_SHIFT_S = 12
 comptime SC_SHIFT_Y = 13
 comptime SC_OBJ = 14
-comptime SC_LEN = 16
+comptime SC_BMAX = 15      # the greatest sizes in b, in c and in P, scaled: what the certificates are measured in
+comptime SC_CMAX = 16
+comptime SC_PMAX = 17
+comptime SC_LEN = 18
 
 #: the refinements of a forward solve and of the backward's one
 comptime CV_REFINE = 2

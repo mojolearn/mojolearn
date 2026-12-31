@@ -10,7 +10,6 @@
   5 project_polytope           v, A, b, G, h
   6 cone_program_vjp           the gradient of a cone program's solution
   7 project_simplex            a line of numbers onto the simplex of a radius (sparsemax: radius 1)
-  8 project_box                a number into its bounds
 
 THE REQUEST (CVX_FN_ADDRESSES, _INTS, _FLOATS). Arrays are float32 but the cones' sizes (int32, host). Array k: address k, its rank int k, its
 extents from int 16 + 8 k, its dtype word int 120 + k (the device bit of a lent one among it).
@@ -28,8 +27,8 @@ from core.fn_f5_shared import (
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from cvxlayers.device import box_on_device, programs_on_device, simplex_on_device
-from cvxlayers.host import box_on_host, programs_on_host, simplex_on_host
+from cvxlayers.device import programs_on_device, simplex_on_device
+from cvxlayers.host import programs_on_host, simplex_on_host
 from cvxlayers.request import (
     CvArray, CvFields, CvRequest, G_A, G_B, G_C, G_G, G_GS, G_GX, G_GY, G_H, G_P, G_S, G_X, G_Y,
 )
@@ -46,14 +45,13 @@ comptime CVX_FN_SQUARES = 4
 comptime CVX_FN_POLYTOPE = 5
 comptime CVX_FN_VJP = 6
 comptime CVX_FN_SIMPLEX = 7
-comptime CVX_FN_BOX = 8
-comptime CVX_FN_OPERATION_COUNT = 9  # one past the highest code
-comptime CVX_FN_OPERATIONS = "1 cone_program -;2 quadratic_program -;3 linear_program -;4 constrained_least_squares -;5 project_polytope -;6 cone_program_vjp -;7 project_simplex -;8 project_box -"
+comptime CVX_FN_OPERATION_COUNT = 8  # one past the highest code
+comptime CVX_FN_OPERATIONS = "1 cone_program -;2 quadratic_program -;3 linear_program -;4 constrained_least_squares -;5 project_polytope -;6 cone_program_vjp -;7 project_simplex -"
 comptime CVX_FN_ADDRESSES = 13
 comptime CVX_FN_INTS = 138
 comptime CVX_FN_FLOATS = 3
 
-# ---- the request: arrays 0 .. 11 are cvxlayers/request.mojo G_*; project_simplex's v is 0, project_box's v, lower and upper 0, 2 and 3
+# ---- the request: arrays 0 .. 11 are cvxlayers/request.mojo G_*; project_simplex's v is 0
 comptime A_CONES = 12
 comptime I_EXTENTS = 16
 comptime I_DTYPE = 120
@@ -402,36 +400,6 @@ def _simplex(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     f5_mint(own^, result)
 
 
-def _box(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
-    """project_box."""
-    var reader = _Reader(a, q, String("mojolearn.cvxlayers.project_box"))
-    reader.need(G_P, "v")
-    reader.need(G_A, "lower")
-    reader.need(G_B, "upper")
-    var shape = reader.shape(G_P)
-    var v = reader.array(G_P)
-    var last = shape[len(shape) - 1] if len(shape) > 0 else 1
-    for k in range(2):  # small-loop(the two bounds)
-        var bound = reader.shape(G_A + k)
-        var count = f5_count(bound)
-        var fits = count == 1 or (len(bound) == 1 and count == last) or f5_shape_text(bound) == f5_shape_text(shape)
-        if not fits:
-            var name = String("lower") if k == 0 else String("upper")
-            raise Error("ValueError: " + reader.where + ": " + name + " must be one number, (" + String(last)
-                        + ",) for v's last axis, or of v's shape " + f5_shape_text(shape) + ", got " + f5_shape_text(bound))
-    var lower = reader.array(G_A)
-    var upper = reader.array(G_B)
-    var fields = CvFields(v.there or lower.there or upper.there)
-    var x = fields.add("x", shape)
-    if v.count > 0:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            box_on_host(v, lower, upper, x)
-        else:
-            box_on_device(v, lower, upper, x)
-    var own = fields.hand()
-    f5_mint(own^, result)
-
-
 def cvxlayers_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
                           sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.cvxlayers.functions.v1" (module note)."""
@@ -455,8 +423,6 @@ def cvxlayers_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             _pull(a, q, result)
         elif operation == CVX_FN_SIMPLEX:
             _simplex(a, q, f, result)
-        elif operation == CVX_FN_BOX:
-            _box(a, q, result)
         else:
             raise Error("RuntimeError: mojolearn cvxlayers entry: unknown operation " + String(operation))
         return 0

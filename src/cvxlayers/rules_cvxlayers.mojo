@@ -15,13 +15,13 @@ THE GUARD, when the node is recorded: the forward's word `differentiable` (cvxla
 solution), and the backward's own status for one gradient (a solution that is not unique). Each is refused in words; a backward whose own gradient
 meets a system without a solution all the same answers NaN, never a wrong number.
 
-THE PROJECTIONS (22641): project_simplex, sparsemax and project_box by their own formula with the places above 0, or between the bounds, held:
-x = (v - (sum of v there - radius) / count) there and 0 elsewhere. The formula is differentiated, so its derivative can be too. At a tie (a
-number exactly at the threshold or at a bound) the slope is that of the side the answer is on, 0, as torch.relu's at 0.
+THE PROJECTIONS (22641): project_simplex and sparsemax by their own formula with the places above 0 held: x = (v - (sum of v there - radius) /
+count) there and 0 elsewhere. The formula is differentiated, so its derivative can be too. At a tie (a number exactly at the threshold) the
+slope is that of the side the answer is on, 0, as torch.relu's at 0.
 
 THE COST. A backward of a program factors one matrix of its variables and rows once a problem; a solve factors a smaller one at each of its
 iterations. The solver's iterations are not read. CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, rule_mark
+from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ, RULE_GT, rule_mark
 from autograd.function_rule_state import RuleStatement, stated_reads_all
 from autograd.function_rule_steps import _counting, _spread
 from autograd.rule_door import RuleAsk, RuleMade
@@ -408,21 +408,6 @@ def _nearest_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The projections' own formulas (module note)."""
     if call.output != 0:
         return -1
-    if call.name == "cvxlayers.project_box":
-        var v = s.arg(String("v"))
-        var lower = s.arg(String("lower"))
-        var upper = s.arg(String("upper"))
-        if v < 0 or lower < 0 or upper < 0:
-            return -1
-        if s.p.rank(lower) > s.p.rank(v):
-            lower = s.p.line(lower)
-        if s.p.rank(upper) > s.p.rank(v):
-            upper = s.p.line(upper)
-        # (a number at a bound is on the bound's side: slope 0 in v and 1 in the bound; the lower bound is taken first, as the body does)
-        var low = s.p.compare(RULE_LE, v, lower)
-        var high = s.p.compare(RULE_GE, v, upper)
-        var under = s.p.pick(high, upper, v)
-        return s.p.pick(low, lower, under)
     var named = call.name == "cvxlayers.sparsemax"
     var v = s.arg(String("input") if named else String("v"))
     if v < 0 or s.p.rank(v) < 1:
@@ -453,7 +438,7 @@ struct CvxRules(RuleFamily):
     def find(name: String) raises -> Int:
         if _is_program(name):
             return CVX_PROGRAM_RULE
-        if name == "cvxlayers.project_simplex" or name == "cvxlayers.sparsemax" or name == "cvxlayers.project_box":
+        if name == "cvxlayers.project_simplex" or name == "cvxlayers.sparsemax":
             return CVX_NEAREST_RULE
         return -1
 
@@ -481,8 +466,6 @@ struct CvxRules(RuleFamily):
             return String(". Its rule is the projection's own formula, with respect to v")
         if name == "cvxlayers.sparsemax":
             return String(". Its rule is the projection's own formula, with respect to input")
-        if name == "cvxlayers.project_box":
-            return String(". Its rule is the projection's own formula, with respect to whichever of v, lower and upper it takes")
         return String("")
 
     @staticmethod
