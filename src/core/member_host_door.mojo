@@ -681,7 +681,8 @@ def _seq_extent(held: _SeqBlockHeld, i: Int, k: Int) -> Int:
     return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape)[unsafe_offset=k]) if shape != 0 else 1
 
 
-def _sequence_fit_block(mut call: MemberCall, mut held: _SeqBlockHeld, classifier: Bool) raises:
+def _sequence_fit_block(route: DeviceRoute, mut call: MemberCall, mut held: _SeqBlockHeld, classifier: Bool,
+                        mut left: List[MemberLeft]) raises:
     """W-SEQ-YVAL's cast (lack-b3; the C54 rule for a block the member reads as float32): each given array of a
     recurrent fit's block that is not float32 row-major cast ONCE (`member_host_cast`: a 2-D view of its leading
     extents x its last) into `held`; a classifier's y_val left for `_sequence_yval_codes` (labels coded by the fit's
@@ -708,6 +709,13 @@ def _sequence_fit_block(mut call: MemberCall, mut held: _SeqBlockHeld, classifie
         for k in range(rank - 1):  # small-loop(the leading extents of one array)
             r *= _seq_extent(held, i, k)
         var c = _seq_extent(held, i, rank - 1) if rank > 0 else 1
+        if at < 0:
+            # (lane w1198) int32 numbers of a session in a slot (core/member_keyword_slot.mojo): float32 in a slot of this
+            # fit's own, one launch
+            left.append(MemberLeft(member_y_floats(route, member_word_view(at, r * c, 1))))
+            held.ptrs[i] = member_x_word(left[len(left) - 1].slot.view())
+            held.dtypes[i] = Int64(MEMBER_F32)
+            continue
         var one = List[Float32]()
         var view = member_host_cast(MemberMatrix(at, r, c, word & (MEMBER_LAYOUT_COLUMN_MAJOR * 2 - 1)), True, one)
         held.ptrs[i] = view.data
@@ -717,7 +725,8 @@ def _sequence_fit_block(mut call: MemberCall, mut held: _SeqBlockHeld, classifie
     call.array_dtypes = Int(held.dtypes.unsafe_ptr())
 
 
-def _sequence_yval_codes(mut held: _SeqBlockHeld, labels: MemberLabels, est: String) raises:
+def _sequence_yval_codes(route: DeviceRoute, mut held: _SeqBlockHeld, labels: MemberLabels, est: String,
+                         mut left: List[MemberLeft]) raises:
     """W-SEQ-YVAL (lack-b3): validation_data's y_val (labels, any numeric or TEXT dtype) coded by the FITTED classes
     into int32 codes (`member_labels_codes`), a label the fit did not see at a valid step refused. One label per step
     (y_val (n_val, T) in any layout, or n_val T labels): with lengths_val only the valid steps' labels are read and
@@ -736,6 +745,23 @@ def _sequence_yval_codes(mut held: _SeqBlockHeld, labels: MemberLabels, est: Str
     var c = _seq_extent(held, _SEQ_FA_YVAL, rank - 1) if rank > 0 else 1
     var nv = _seq_extent(held, _SEQ_FA_XVAL, 0) if len(held.ptrs) > _SEQ_FA_XVAL else count
     var per = count // nv if nv > 0 and count % nv == 0 else 1
+    if at < 0:
+        # (lane w1198) labels of a session in a slot: coded there among their own classes, then each class's code its place
+        # among the fit's (as a labelled fit given `classes` does); a class the fit did not see is refused as below. A padded
+        # step holds its sequence's first label, and the loss weighs it 0
+        var y = member_word_view(at, count, 1)
+        y.dtype = word & 255
+        var y_lengths = held.ptrs[_SEQ_FA_LENGTHS_VAL] if per > 1 and len(held.ptrs) > _SEQ_FA_LENGTHS_VAL else 0
+        var own = handed_labels(route, y, est, left) if per == 1 else handed_step_labels(
+            route, y, nv, per, y_lengths, _seq_extent(held, _SEQ_FA_LENGTHS_VAL, 0) if y_lengths != 0 else 0, est, left)
+        var place = List[Int32]()
+        member_labels_codes(labels, MemberMatrix(own.address(), own.count(), 1, own.dtype), est, place)
+        _ = own.count()  # read through its address above
+        sequence_step_codes(place, own.count(), 1, List[Int](), String("y"))
+        member_handoff_recoded(left[len(left) - 1].slot, place)
+        held.ptrs[_SEQ_FA_YVAL] = member_x_word(left[len(left) - 1].slot.view())
+        held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
+        return
     if per == 1:
         # one label a sequence (output='final'): the vector as given, every label coded
         member_labels_codes(labels, MemberMatrix(at, count, 1, word), est, held.codes)
@@ -754,7 +780,8 @@ def _sequence_yval_codes(mut held: _SeqBlockHeld, labels: MemberLabels, est: Str
     held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
 
 
-def _sequence_yval_indicator(mut held: _SeqBlockHeld, columns: Int, est: String) raises:
+def _sequence_yval_indicator(route: DeviceRoute, mut held: _SeqBlockHeld, columns: Int, est: String,
+                             mut left: List[MemberLeft]) raises:
     """validation_data's y_val of a fit on a label indicator (lane w1065): an indicator of the same `columns`, its 0 / 1
     truth as int32 words, rows x columns. Once per fit given a validation target."""
     var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[unsafe_offset=_SEQ_FA_YVAL])
@@ -762,6 +789,14 @@ def _sequence_yval_indicator(mut held: _SeqBlockHeld, columns: Int, est: String)
     if rank != 2 or wide != columns:
         raise Error("ValueError: validation_data's y_val must be a label indicator of the training y's "
             + String(columns) + " labels, shape (n_samples, " + String(columns) + ")")
+    if held.ptrs[_SEQ_FA_YVAL] < 0:
+        # (lane w1198) in a slot: its float32 truth in a slot too, which the member reads as it is
+        var there = member_word_view(held.ptrs[_SEQ_FA_YVAL], _seq_extent(held, _SEQ_FA_YVAL, 0), wide)
+        there.dtype = Int(held.dtypes[_SEQ_FA_YVAL]) & 255
+        _ = handed_indicator(route, there, est, left)
+        held.ptrs[_SEQ_FA_YVAL] = member_x_word(left[len(left) - 1].slot.view())
+        held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_F32)
+        return
     var view = MemberMatrix(held.ptrs[_SEQ_FA_YVAL], _seq_extent(held, _SEQ_FA_YVAL, 0), wide,
                             Int(held.dtypes[_SEQ_FA_YVAL]))
     _ = member_labels_indicator(view, est, held.codes)
@@ -2238,7 +2273,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var seq_labels_held = List[UInt8]()
     var seq = plan.family == MEMBER_FAMILY_SEQUENCE and call.array_count > 0 and call.arrays != 0
     if seq:
-        _sequence_fit_block(call, seq_block, (mask & MEMBER_CAN_CLASSIFIER) != 0)
+        _sequence_fit_block(plan.route, call, seq_block, (mask & MEMBER_CAN_CLASSIFIER) != 0, y_left)
     if labels:
         # X first (the Python door admits X, then reads the labels), then the labels encoded by the core: a
         # classifier's, or a transformer's whose fit takes y as labels (spec C32: HVG batches, TargetEncoder, ...)
@@ -2419,11 +2454,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # W-SEQ-YVAL (lane wire-core3): validation_data's y_val coded by THIS fit's classes (a later partial_fit:
             # the record's), int32, as the door's `_codes_against`; once per fit given a validation target
             if multilabel:
-                _sequence_yval_indicator(seq_block, call.y.cols, est)  # (lane w1065: its 0 / 1 words)
+                _sequence_yval_indicator(plan.route, seq_block, call.y.cols, est, y_left)  # (lane w1065: its 0 / 1 words)
             elif len(classes) > 0:
-                _sequence_yval_codes(seq_block, classes[0], est)
+                _sequence_yval_codes(plan.route, seq_block, classes[0], est, y_left)
             elif len(record.labels) > 0:
-                _sequence_yval_codes(seq_block, record.labels[0], est)
+                _sequence_yval_codes(plan.route, seq_block, record.labels[0], est, y_left)
         if indicator:
             call.y = member_host_cast(call.y, True, y_held)  # the indicator as float32 rows x K, one cast per fit
         elif multilabel:
@@ -2875,7 +2910,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         raise error^
     _ = len(x_held)  # the cast X, y and weights, the codes and the options are read through call's views and
     _ = len(y_held)  # addresses: keep them alive past the FIT and the own
-    _ = len(y_left)  # (lane w1090: the slots of a y on the device, or that y brought home)
+    _ = len(y_left)  # (lane w1090: the slots of a y on the device, or that y brought home; lane w1198: a validation's too)
     _ = len(y_home)
     _ = len(w_home)  # (lane w1090c: weights in a slot brought home for a fit that reads them on the host)
     _ = len(xg_held)

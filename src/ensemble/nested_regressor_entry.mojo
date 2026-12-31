@@ -12,7 +12,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_Y_FIT
 from core.device_route import DEVICE_CPU, DeviceRoute
 from core.member_chain import member_step_dtype, member_step_into, member_step_width
-from core.member_device_io import member_device_x, member_handoff_route, member_word_view
+from core.member_device_io import member_device_dst, member_device_x, member_handoff_route, member_word_view
 from core.nested_answer import nested_answer_into
 from core.member_param_aliases import schema_param_of
 from core.member_schema import _truthy
@@ -34,7 +34,7 @@ from core.member_state_drop import member_state_free_made
 from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_state_table import member_state_find_held
 from core.meta_words import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, MetaAdmitFit, meta_carrier_renews
-from core.nested_regressor import NESTED_FACT_SEARCHES, NESTED_FACT_SLOTS, NESTED_FACT_SLOT_WEIGHTS
+from core.nested_regressor import NESTED_FACT_SEARCHES, NESTED_FACT_SLOTS, NESTED_FACT_SLOT_TRANSFORMS, NESTED_FACT_SLOT_WEIGHTS
 from ensemble.meta_admit import meta_nested_of_handle, meta_nested_release
 from ensemble.meta_admit_named import _estimator_fresh  # a search, admitted again for each fit
 from ensemble.meta_admit_result import _seeded, meta_fitted_clone_shaped, meta_named_state
@@ -172,12 +172,16 @@ def _open(handle: Int, seed: Int) raises -> Int:
 
 
 def _slot_facts(mask: Int, route: DeviceRoute) -> Int:
-    """NESTED_FACT_SLOTS and NESTED_FACT_SLOT_WEIGHTS of a clone, by its kind's own bits, where its route has the hand-off
-    store."""
-    if (not member_handoff_route(route) or not member_device_x(mask, MEMBER_OP_FIT)
-            or not member_device_x(mask, MEMBER_OP_PREDICT) or (mask & MEMBER_DEVICE_Y_FIT) == 0):
+    """NESTED_FACT_SLOTS, NESTED_FACT_SLOT_WEIGHTS and (lane w1197) NESTED_FACT_SLOT_TRANSFORMS of a clone, by its kind's own
+    bits, where its route has the hand-off store: a kind that predicts and transforms may say both."""
+    if not member_handoff_route(route) or not member_device_x(mask, MEMBER_OP_FIT):
         return 0
-    return NESTED_FACT_SLOTS | (NESTED_FACT_SLOT_WEIGHTS if (mask & MEMBER_DEVICE_W_FIT) != 0 else 0)
+    var facts = 0
+    if member_device_x(mask, MEMBER_OP_TRANSFORM) and member_device_dst(mask, MEMBER_OP_TRANSFORM):
+        facts = NESTED_FACT_SLOT_TRANSFORMS
+    if member_device_x(mask, MEMBER_OP_PREDICT) and (mask & MEMBER_DEVICE_Y_FIT) != 0:
+        facts |= NESTED_FACT_SLOTS | (NESTED_FACT_SLOT_WEIGHTS if (mask & MEMBER_DEVICE_W_FIT) != 0 else 0)
+    return facts
 
 
 def _facts(slot: NestedRegressorSlot) -> Int:
@@ -274,6 +278,10 @@ def _transform(nested: MetaNested, state: Int, x: Int, n: Int, d: Int, k: Int, d
         raise Error("mojolearn: internal error (please report it): a nested transformer answers another width")
     var call = member_call_staged(nested.plan, state)
     call.x = member_word_view(x, n, d)
+    if dst < 0:  # (lane w1197: the caller asked NESTED_FACT_SLOT_TRANSFORMS)
+        call.dst = member_word_view(dst, n, k)
+        _ = member_call(nested.plan.member, MEMBER_OP_TRANSFORM, call)
+        return
     member_step_into(nested.plan, call, MEMBER_OP_TRANSFORM, n, k, member_step_dtype(asked), dst)
 
 

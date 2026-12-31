@@ -12,7 +12,7 @@ from core.device_route import DEVICE_ARRAY_WORDS, VENDOR_CUDA, VENDOR_HIP, VENDO
 from core.device_write import DEVICE_ARRAY_BIT
 from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_families import (
-    MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_SEQUENCE,
+    MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_NLME, MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_SEQUENCE,
 )
 from core.member_families import (  # `member_fit_labels_there`
     MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_HIERARCHY,
@@ -60,8 +60,16 @@ def member_keyword_lent(family: Int, key: String) -> Bool:
     state reads there too (lane w1183; core/member_keyword_slot.mojo): THE LIST, one row a family, which the session asks
     before it lends one and the C entry before it makes a slot of it. A row enters it only with its member's reading
     (core/member_lent.mojo THE SLOT FORM). The recurrent networks: the initial states and the lengths of a fit, a step, a
-    prediction, hidden_sequence and step, and a score's lengths. A Sequential: the ctc loss's target_lengths, a fit's.
-    Two compares for any other family."""
+    prediction, hidden_sequence and step, and a score's lengths. A Sequential: the ctc loss's target_lengths, a fit's. Lane
+    w1198: the arrays of validation_data, a fit's of both; a Sequential's lengths, of a fit and a prediction; a nonlinear
+    mixed-effects fit's record items. Three compares for any other family."""
+    if family == MEMBER_FAMILY_NLME:
+        return (key == "AMT" or key == "EVID" or key == "MDV" or key == "RATE" or key == "CMT" or key == "SS" or key == "II"
+                or key == "ADDL" or key == "COV")
+    if family == MEMBER_FAMILY_NN_SEQUENTIAL and key == "lengths":
+        return True
+    if (family == MEMBER_FAMILY_SEQUENCE or family == MEMBER_FAMILY_NN_SEQUENTIAL) and key == "validation_data":
+        return True
     if family == MEMBER_FAMILY_SEQUENCE:
         return key == "lengths" or key == "h_0" or key == "c_0"
     return family == MEMBER_FAMILY_NN_SEQUENTIAL and key == "target_lengths"
@@ -70,13 +78,16 @@ def member_keyword_lent(family: Int, key: String) -> Bool:
 @always_inline
 def member_keyword_family(family: Int) -> Bool:
     """Whether a family has a row in `member_keyword_lent`: what a call given arrays asks before it reads their names."""
-    return family == MEMBER_FAMILY_SEQUENCE or family == MEMBER_FAMILY_NN_SEQUENTIAL
+    return family == MEMBER_FAMILY_SEQUENCE or family == MEMBER_FAMILY_NN_SEQUENTIAL or family == MEMBER_FAMILY_NLME
 
 
 def member_keyword_dtypes(key: String) -> Int:
     """The element types (a bit each, 1 << MEMBER_*) in which `member_keyword_lent`'s keyword `key` is lent: float32 and
-    float64, and int32 where the elements are whole numbers."""
-    return (1 << MEMBER_F32) | (1 << MEMBER_F64) | (1 << MEMBER_I32 if key.endswith("lengths") else 0)
+    float64, and int32 where the elements are whole numbers. validation_data: float32 and int32 alone (a float64 label
+    rounded to float32 could match another class than the host's coding finds)."""
+    if key == "validation_data":
+        return (1 << MEMBER_F32) | (1 << MEMBER_I32)
+    return (1 << MEMBER_F32) | (1 << MEMBER_F64) | (0 if key == "h_0" or key == "c_0" else 1 << MEMBER_I32)
 
 
 def member_fit_labels_there(family: Int, dtype: Int) -> Bool:

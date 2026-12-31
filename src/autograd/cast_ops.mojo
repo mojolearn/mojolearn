@@ -182,9 +182,10 @@ def validation_codes[E: Exec](mut ex: E, src: CastIn, classes: CastIn, dst: FP) 
     var kind = label_kind_of(classes.kind, classes.itemsize, "training classes")
     if (kind == 0) != (src_kind == 0):
         raise Error("validation labels must use the training labels' integer or floating kind")
-    var raw = ex.alloc(src.words())
+    var raw = FP(unsafe_from_address=src.addr) if src.there else ex.alloc(src.words())  # (lane w1198)
     var cls = ex.alloc(classes.words())
-    upload_bytes(ex, raw, src.start(), src.nbytes())
+    if not src.there:
+        upload_bytes(ex, raw, src.start(), src.nbytes())
     upload_bytes(ex, cls, classes.start(), classes.nbytes())
     var a = Args()
     a.p0 = raw
@@ -207,7 +208,8 @@ def validation_codes[E: Exec](mut ex: E, src: CastIn, classes: CastIn, dst: FP) 
         embedding_refuse_ids(ex, dst, src.rows, classes.rows, sa, sb)
     except:
         raise Error("validation labels contain an unknown class or NaN")
-    ex.free(raw)
+    if not src.there:
+        ex.free(raw)
     ex.free(cls)
     ex.free(sa)
     ex.free(sb)

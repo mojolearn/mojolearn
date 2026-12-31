@@ -389,6 +389,7 @@ from core.member_abi import MEMBER_DEVICE_X_QUERY
 from core.member_abi import MEMBER_DEVICE_Y_FIT
 from core.member_device_io import MemberAnswer, MemberLent, member_device_x, member_handoff_route
 from core.member_device_io import member_handoff_home  # lane w1143: `_strided_in`
+from core.member_device_io import member_handoff_free, member_y_floats  # lane w1197: an int32 signal there
 from core.member_predict_dst import member_lent_floats
 from core.member_families import (
     MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HIERARCHY, MEMBER_FAMILY_SCALER,
@@ -1258,7 +1259,8 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # (lane w1180) the times of a Prophet model, a vector in any of the three: its member widens them on the device
             var times = x_given and family == MEMBER_FAMILY_FORECAST_X and x_rank == 1
             # (lane w1178) a complex64 field, of a spherical transform alone: two words an element
-            var at = own_lend_matrix(record, call.x.rows, call.x.cols, True, not x_given or times, family == MEMBER_FAMILY_FFT)
+            var at = own_lend_matrix(record, call.x.rows, call.x.cols, True,
+                                     not x_given or times or family == MEMBER_FAMILY_SIGNAL, family == MEMBER_FAMILY_FFT)
             var x_dtype = own_lend_dtype(record)
             var lent_steps = own_lend_steps(record) if x_vector < METHOD_X_LEAD_ROWS else 0
             var x_rows = call.x.rows
@@ -1291,6 +1293,12 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
                 y_at = own_lend_targets(call.y.data, call.y.rows, call.y.cols, y_dtype, y_rank,
                                         (mask & MEMBER_Y_AS_GIVEN) != 0 or times)
             held.lent.append(MemberLent(call.route, at, x_rows, x_cols, x_dtype))
+            if x_given and x_dtype == MEMBER_I32 and family == MEMBER_FAMILY_SIGNAL:
+                # (lane w1197) a signal of whole numbers: float64 there, every int32 exactly, as the host admission widens it
+                var signal = member_y_floats(call.route, held.lent[0].slot.view(), True)
+                swap(held.lent[0].slot, signal)
+                member_handoff_free(signal)
+                x_dtype = MEMBER_F64
             var x_floats = (x_given or x_dtype == MEMBER_F32 or x_dtype == MEMBER_C64
                             or member_lent_floats(call.route, held.lent[0]))
             call.x = held.lent[0].slot.view()
@@ -4006,8 +4014,9 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             # generated adapters hand labels as given. What the fit changed is kept as mojolearn_member_fit keeps it.
             # lane behind-c-a (E1): a plain fit with no keyword and no array too (was mojolearn_member_fit's alone: the
             # same `member_state_fit`), so every adapter fits through this one entry
-            if (n_arrays > 0 or n_keywords > 0) and not declares and not label_sets:
-                if n_arrays > 0:
+            # (lane w1198: `in_block`, the entries still the block's: a mixed-effects fit's lent AMT .. COV are values by now)
+            if (in_block > 0 or n_keywords > 0) and not declares and not label_sets:
+                if in_block > 0:
                     fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes,
                                                   member_hands_keywords(entry[].family, entry[].record.kind), fit_keys,
                                                   block.admitted)
@@ -10669,7 +10678,7 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
                     or (family == MEMBER_FAMILY_SURVIVAL and query == 8))
                 _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0) | (16 if wide_too else 0)
                      | (32 if alone_too else 0) | (256 if operand_too else 0))
-                if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0:
+                if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0 or family == MEMBER_FAMILY_SIGNAL:
                     # (lane w1143) bit 128: an X of int32 or float64 numbers, made float32 rows on the device (`_strided_in`)
                     _put(reads, Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=reads)[]) | 128)
         return CAPI_OK

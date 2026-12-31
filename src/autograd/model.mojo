@@ -3866,9 +3866,10 @@ def _model_fit_state[
             # below
             if validation and not validation.value().lengths:
                 raise Error("ValueError: model fit: with lengths, validation_data takes (X, y, lengths)")
-            model_lengths_check(spec, lengths.value(), N, "fit")
+            if Int(lengths.value()) >= 0:  # (lane w1198: lengths in a slot were checked there by the member)
+                model_lengths_check(spec, lengths.value(), N, "fit")
             dLen = ex.alloc(N)
-            ex.upload(dLen, lengths.value(), N)
+            ex.take(dLen, lengths.value(), N)
             Lp = ex.alloc(N)
     # the batch target's width: the outputs, or 1 for the class codes of the
     # fused cross-entropy (no one-hot target)
@@ -4229,10 +4230,11 @@ def _model_fit_state[
         if v.lengths:
             if not has_lens:
                 raise Error("ValueError: model fit: validation lengths need the training lengths (fit(..., lengths=))")
-            model_lengths_check(spec, v.lengths.value(), nv, "fit (validation_data)")
+            if Int(v.lengths.value()) >= 0:  # (as the training lengths)
+                model_lengths_check(spec, v.lengths.value(), nv, "fit (validation_data)")
             # uploaded once in the validation rows' order (the validation batches never shuffle)
             vLen = ex.alloc(nv)
-            ex.upload(vLen, v.lengths.value(), nv)
+            ex.take(vLen, v.lengths.value(), nv)
         vx = ex.alloc(nv * D)
         # THE STORED TARGET WIDTH (above) for the validation rows of every fit, streamed too: nv codes as float
         # values and one (bs, O) block expanded a validation batch, not nv x O words
@@ -5411,9 +5413,10 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
         upload_cast(ex, dX, X)  # the caller's array as it is (autograd/cast_ops.mojo)
     var dLen = dummy_ptr()
     if lengths:
-        model_lengths_check(spec, lengths.value(), N, "predict")
+        if Int(lengths.value()) >= 0:  # (as a fit's)
+            model_lengths_check(spec, lengths.value(), N, "predict")
         dLen = ex.alloc_unfilled(N)
-        ex.upload(dLen, lengths.value(), N)
+        ex.take(dLen, lengths.value(), N)
     var P: FP
     # fp16-infer-2: the model's resident float16 block is read in place (rounded once, when it was built);
     # fp16-storage-1: so is its resident float32 block (uploaded once a model on a device; params_ itself, read-only,

@@ -9,7 +9,7 @@ estimator's method (`net.predict(X, h_0=state)`) becomes a slot of the hand-off 
   THE SLOT holds the elements as float32 words, copied device to device once (int32 and float64 ones each rounded once
   there, as the host's cast rounds them), and is freed with the call (`MemberLent`).
   A FIT'S keyword arrays are declared arrays of its block: the entry's address becomes the slot's address word, below 0,
-  its dtype float32, and the member reads the word where it reads a host address.
+  its dtype float32 (int32 for validation_data's whole numbers), and the member reads the word where it reads a host address.
   ANY OTHER METHOD'S are parameters its schema packs into the call's option words: the entry leaves the block and joins the
   named values in the slot form (core/member_lent.mojo THE SLOT FORM), whose header names the slot.
   A SCORE whose X or targets are on the host is computed there: its keyword arrays come home, once each and counted.
@@ -18,7 +18,7 @@ COST: a call that is lent no such array has met one compare of its family (capi/
 from core.device_array_rule import DEVICE_ARRAY_OWN, member_keyword_lent
 from core.device_route import DeviceRoute
 from core.dlpack_in import own_lend_keyword
-from core.member_abi import MEMBER_F32
+from core.member_abi import MEMBER_F32, MEMBER_I32
 from core.member_device_io import MemberLent, member_handoff_free, member_handoff_home, member_x_word
 from core.member_lent import lent_slot
 from core.member_predict_dst import member_handoff_floats
@@ -65,7 +65,10 @@ def member_keyword_slots(route: DeviceRoute, family: Int, declares: Bool, there:
         var at = own_lend_keyword(_IntP(unsafe_from_address=arrays)[unsafe_offset=i], names[i], dtype, count, cols)
         lent.append(MemberLent(route, at, count, 1, dtype))
         var k = len(lent) - 1
-        if dtype != MEMBER_F32:
+        # (lane w1198) validation_data's int32 words stay int32: they may be labels, which the fit codes (the C door's
+        # `_sequence_fit_block`), or a Sequential's targets, which it casts itself
+        var kept = dtype == MEMBER_I32 and names[i] == "validation_data"
+        if dtype != MEMBER_F32 and not kept:
             _floats(route, lent[k])
         var word = member_x_word(lent[k].slot.view())
         if declares:
@@ -74,7 +77,7 @@ def member_keyword_slots(route: DeviceRoute, family: Int, declares: Bool, there:
                     block.at.append(_IntP(unsafe_from_address=arrays)[unsafe_offset=j])
                     block.dtypes.append(_I64P(unsafe_from_address=dtypes)[unsafe_offset=j])
             block.at[i] = word
-            block.dtypes[i] = Int64(MEMBER_F32)
+            block.dtypes[i] = Int64(MEMBER_I32 if kept else MEMBER_F32)
             continue
         keys.append(names[i].copy())
         if there:
