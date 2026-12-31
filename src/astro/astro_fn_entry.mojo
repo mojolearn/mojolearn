@@ -28,6 +28,10 @@ THE REQUEST (descriptor; all words borrowed for the call; the generic call keeps
     counts (the frames: 58 the count of ell's numbers), 60 + k input k's
     dtype word (float32, core/device_write.mojo DEVICE_ARRAY_BIT where it is lent on the device; a propagation's t_eval,
     whose times are checked on the host, never is)
+  the constants of the orbits' forces (lane w1227), each an array of any shape or a number, None (address 0) its default:
+    constant k (mu, j2, r_eq, ballistic_coefficient, rho0, h0, scale_height, omega, g: astro/plan.mojo F_MU + k) at address
+    9 + k, its rank int 66 + 10 k, its extents the 8 after it, its dtype word the next. One number of the host is the float
+    word F_MU + k; anything else is read by each body where it lies (astro/astro_run.mojo `AstroConstants`)
   floats (ASTRO_FN_FLOATS): 0..15 the table's F_* words as the door fills them (astro/plan.mojo), 16 dt given
     (1.0) or None (0.0), 17 first_step given / None (the union forms of the schema: chosen by the value being None,
     never by a value)
@@ -45,7 +49,7 @@ from core.result_store import ResultArray
 from core.session_context import sequence_ctx
 from core.fn_f5_shared import (
     f5_lent, f5_lent_text, f5_shape_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field,
-    f5_addr, f5_mint,
+    f5_addr, f5_mint, f5_singles,
 )
 from astro.plan import (
     ASTRO_OP_QUAT_MULTIPLY, ASTRO_OP_QUAT_ROTATE, ASTRO_OP_QUAT_SLERP, ASTRO_OP_QUAT_TO_MATRIX,
@@ -54,12 +58,12 @@ from astro.plan import (
     ASTRO_OP_HAVERSINE, ASTRO_OP_VINCENTY_INVERSE, ASTRO_OP_VINCENTY_DIRECT, ASTRO_OP_KEPLER_TO_STATE,
     ASTRO_OP_STATE_TO_KEPLER, ASTRO_OP_KEPLER_PROPAGATE, W_LENT, OW_SF, OW_INVERSE, OW_DEG, OW_IN_KIND, OW_OUT_KIND,
     OW_MAXIT, OW_FORCE, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0, F_HSCALE, F_OMEGA, F_G, F_DT, F_RTOL, F_ATOL,
-    F_MAXSTEP, F_FIRST, F_T0, ASTRO_FORCE_BALLISTIC, ASTRO_GIVEN_SHIFT, F_ELL, astro_is_ivs,
+    F_MAXSTEP, F_FIRST, F_T0, ASTRO_BODIES_SHIFT, ASTRO_FORCE_BALLISTIC, ASTRO_GIVEN_SHIFT, F_ELL, astro_is_ivs,
 )
 from astro.orbit import astro_times_check
 from astro.orbit_ivs import orbit_ivs_floats
 from astro.astro_run import (
-    ASTRO_MAX_ELEMENTS, AstroPlan, astro_where, astro_positive, astro_count, astro_plan, astro_out_shape,
+    ASTRO_MAX_ELEMENTS, AstroConstants, AstroPlan, astro_where, astro_positive, astro_count, astro_plan_bodies, astro_out_shape,
     astro_trajectory_shape, astro_blank, astro_floats, astro_words, astro_orbit_words, astro_euler_seq,
     astro_euler_check_three, astro_vincenty_check_iter, astro_kepler_check_iter, astro_check_times_rank,
     astro_method, astro_scratch, astro_force, astro_fixed_step, astro_check_atol, astro_max_steps_word, astro_check_drag,
@@ -68,8 +72,8 @@ from astro.astro_run import (
 
 comptime ASTRO_FN_ABI = "mojolearn.astro.functions.v1"
 comptime ASTRO_FN_OPERATION_COUNT = 29
-comptime ASTRO_FN_ADDRESSES = 9
-comptime ASTRO_FN_INTS = 66
+comptime ASTRO_FN_ADDRESSES = 18
+comptime ASTRO_FN_INTS = 156
 comptime ASTRO_FN_FLOATS = 18
 #: The operation list a tool reads (the door's AS_DOOR_* codes; 0 is not an operation).
 comptime ASTRO_FN_OPERATIONS = "1 quaternion_multiply -;2 quaternion_rotate -;3 quaternion_slerp -;4 quaternion_to_matrix -;5 matrix_to_quaternion -;6 quaternion_to_euler -;7 euler_to_quaternion -;8 geodetic2ecef -;9 ecef2geodetic -;10 ecef2enu -;11 ecef2ned -;12 geodetic2enu -;13 geodetic2ned -;14 enu2ecef -;15 ned2ecef -;16 enu2geodetic -;17 ned2geodetic -;18 eci_to_ecef -;19 ecef_to_eci -;20 earth_rotation_angle -;21 haversine_distance radius;22 vincenty_inverse tol;23 vincenty_direct tol;24 kepler_to_state mu;25 state_to_kepler mu;26 kepler_propagate mu;27 propagate_orbits -;28 ballistic_trajectory -"
@@ -92,20 +96,30 @@ comptime _I_ITER = 57
 comptime _I_TEXT0 = 58
 comptime _I_TEXT1 = 59
 comptime _I_DTYPE = 60  # .. 65: each input's dtype word (lane w891)
+comptime _A_CONSTANTS = 9  # .. 17: each constant's address
+comptime _I_CONSTANTS = 66  # .. 155: each constant's rank, extents and dtype word
+comptime _CONSTANT_WORDS = 10
 comptime _F_DT_GIVEN = 16
 comptime _F_FIRST_GIVEN = 17
+#: the constants' defaults (mojolearn.astro's GM_EARTH, J2_EARTH, R_EARTH, OMEGA_EARTH)
+comptime _GM_EARTH = 398600441800000.0
+comptime _J2_EARTH = 0.00108262668
+comptime _R_EARTH = 6378137.0
+comptime _OMEGA_EARTH = 7.292115e-05
 
 
 @fieldwise_init
 struct _AstroCall(Movable):
     """One call's door work: its name (the refusals' `where`), the table operation, the inputs' names and item
-    widths, the outputs' item widths (a trajectory: -1) and their RESULT field names (Python's tuple order)."""
+    widths, the outputs' item widths (a trajectory: -1) and their RESULT field names (Python's tuple order); and the
+    constants it gives as arrays (none for most calls)."""
     var name: String
     var op: Int
     var names: List[String]
     var widths: List[Int]
     var outs: List[Int]
     var out_names: List[String]
+    var constants: AstroConstants
 
 
 def _shape(q: F5IntPtr, k: Int) raises -> List[Int]:
@@ -129,6 +143,30 @@ def _admit_shapes(q: F5IntPtr, call: _AstroCall, where: String) raises -> List[L
     return shapes^
 
 
+def _constant(a: F5IntPtr, q: F5IntPtr, code: Int, name: String, default: Float64, above: Bool, where: String,
+              mut fl: List[Float64], mut c: AstroConstants) raises:
+    """Constant `code` of a force (module note): its float word where the call gives one number of the host, or none (`above`:
+    refused unless above 0); else an array of the call, whose values each body's own code looks at (NaN rows)."""
+    var address = a[unsafe_offset=_A_CONSTANTS + code]
+    if address == 0:
+        fl[code] = default
+        return
+    var at = _I_CONSTANTS + _CONSTANT_WORDS * code
+    var shape = f5_rank_shape(q, at, at + 1)
+    var n = astro_count(shape)
+    if n == 0:
+        raise Error("ValueError: " + where + ": " + name + " is empty, shape " + f5_shape_text(shape))
+    if n > ASTRO_MAX_ELEMENTS:
+        raise Error("ValueError: " + where + ": " + name + " has " + String(n) + " elements; at most "
+                    + String(ASTRO_MAX_ELEMENTS) + " are supported")
+    var there = on_device(q[unsafe_offset=at + _CONSTANT_WORDS - 1])
+    if n > 1 or there:
+        c.take(code, name, address, shape, there)
+        return
+    var x = Float64(f5_singles(address)[unsafe_offset=0])
+    fl[code] = astro_positive(x, name, where) if above else x
+
+
 def _run(a: F5IntPtr, q: F5IntPtr, call: _AstroCall, plan: AstroPlan, var p: List[Int], f: List[Float64],
          where: String, result: Int) raises:
     """The door's `_out` / `_trajectory` and `_run`: the outputs allocated in Python's shapes, the table of this
@@ -140,6 +178,7 @@ def _run(a: F5IntPtr, q: F5IntPtr, call: _AstroCall, plan: AstroPlan, var p: Lis
         addresses.append(a[unsafe_offset=k])
         if on_device(q[unsafe_offset=_I_DTYPE + k]):
             lent |= 1 << k
+    var stay = lent != 0 or call.constants.lent != 0
     var shapes = List[List[Int]]()
     var words: List[Int]
     if call.outs[0] < 0:
@@ -155,7 +194,7 @@ def _run(a: F5IntPtr, q: F5IntPtr, call: _AstroCall, plan: AstroPlan, var p: Lis
     var fields = List[ResultArray]()
     var there = List[DeviceAnswer]()
     for o in range(len(shapes)):  # small-loop(at most six outputs)
-        if lent != 0:
+        if stay:
             there.append(DeviceAnswer(sequence_ctx(), 4 * astro_count(shapes[o])))
             addresses.append(there[o].address)
             words[W_LENT] |= 1 << (len(call.names) + o)
@@ -163,6 +202,9 @@ def _run(a: F5IntPtr, q: F5IntPtr, call: _AstroCall, plan: AstroPlan, var p: Lis
             fields.append(f5_field(call.out_names[o].copy(), MEMBER_F32, shapes[o], False))
             addresses.append(f5_addr(fields[o]))
     words[W_LENT] |= lent
+    if call.constants.given != 0:
+        addresses.extend(call.constants.addresses.copy())
+        call.constants.write(words, plan.n)
     var table = f5_companion(a[unsafe_offset=_A_TABLE])
     _ = native_descriptor_call(table, call.op, addresses, words, f)
     _ = len(addresses)
@@ -172,23 +214,23 @@ def _run(a: F5IntPtr, q: F5IntPtr, call: _AstroCall, plan: AstroPlan, var p: Lis
     f5_mint(fields^, result)
 
 
-def _plan(q: F5IntPtr, call: _AstroCall, where: String) raises -> AstroPlan:
+def _plan(q: F5IntPtr, mut call: _AstroCall, where: String) raises -> AstroPlan:
     """The inputs admitted (`_admit_shapes`), then the door's item plan (`astro_plan`: broadcast strides and its
-    "has k items where the others have n" and width refusals)."""
+    "has k items where the others have n" and width refusals), the constants given as arrays among them."""
     var shapes = _admit_shapes(q, call, where)
-    return astro_plan(shapes, call.widths, call.names, where)
+    return astro_plan_bodies(shapes, call.widths, call.names, call.constants, where)
 
 
-def _orbit_plan(q: F5IntPtr, full: _AstroCall, what: String, where: String) raises -> AstroPlan:
+def _orbit_plan(q: F5IntPtr, mut full: _AstroCall, what: String, where: String) raises -> AstroPlan:
     """A propagation's inputs admitted in the door's order (r0, v0, then the times and their one-axis rule
-    `astro_check_times_rank`), then the item plan of r0 and v0 (the times are shared by every body: stride 0,
-    `astro_orbit_words`)."""
+    `astro_check_times_rank`), then the item plan of r0, v0 and the constants given as arrays (the times are shared by
+    every body: stride 0, `astro_orbit_words`)."""
     var shapes = _admit_shapes(q, full, where)
     astro_check_times_rank(len(shapes[2]), what, where)
     var bodies = List[List[Int]]()
     bodies.append(shapes[0].copy())
     bodies.append(shapes[1].copy())
-    return astro_plan(bodies, [3, 3], _names("r0", "v0"), where)
+    return astro_plan_bodies(bodies, [3, 3], _names("r0", "v0"), full.constants, where)
 
 
 def _names(var a: String, var b: String) -> List[String]:
@@ -210,7 +252,7 @@ def _flag(q: F5IntPtr, slot: Int) -> Int:
 
 def _call(var name: String, op: Int, var names: List[String], var widths: List[Int], var outs: List[Int],
           var out_names: List[String]) -> _AstroCall:
-    return _AstroCall(name^, op, names^, widths^, outs^, out_names^)
+    return _AstroCall(name^, op, names^, widths^, outs^, out_names^, AstroConstants())
 
 
 def _local_names(operation: Int) -> List[String]:
@@ -392,24 +434,24 @@ def _geodesy_kepler(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, res
                      [1, 1, 1, 1], [1, 1, 1], outs^)
     elif operation == 24:
         var where = astro_where("kepler_to_state")
-        fl[F_PARAM] = astro_positive(f[unsafe_offset=F_PARAM], "mu", where)
         p[OW_DEG] = _flag(q, _I_DEG)
         call = _call("kepler_to_state", ASTRO_OP_KEPLER_TO_STATE,
                      [String("a"), String("ecc"), String("inc"), String("raan"), String("argp"), String("nu")],
                      [1, 1, 1, 1, 1, 1], [3, 3], _names("r", "v"))
+        _constant(a, q, F_MU, String("mu"), _GM_EARTH, True, where, fl, call.constants)
     elif operation == 25:
         var where = astro_where("state_to_kepler")
-        fl[F_PARAM] = astro_positive(f[unsafe_offset=F_PARAM], "mu", where)
         p[OW_DEG] = _flag(q, _I_DEG)
         call = _call("state_to_kepler", ASTRO_OP_STATE_TO_KEPLER, _names("r", "v"), [3, 3], [1, 1, 1, 1, 1, 1],
                      [String("a"), String("ecc"), String("inc"), String("raan"), String("argp"), String("nu")])
+        _constant(a, q, F_MU, String("mu"), _GM_EARTH, True, where, fl, call.constants)
     else:
         var where = astro_where("kepler_propagate")
-        fl[F_PARAM] = astro_positive(f[unsafe_offset=F_PARAM], "mu", where)
-        p[OW_MAXIT] = astro_kepler_check_iter(q[unsafe_offset=_I_ITER], where)
         # r0, v0 give the bodies; t (input 2) the times, one axis (the door's `_times` rank rule)
         var full = _call("kepler_propagate", ASTRO_OP_KEPLER_PROPAGATE, _three("r0", "v0", "t"), [3, 3, 1], [-1],
                          _names("r", "v"))
+        _constant(a, q, F_MU, String("mu"), _GM_EARTH, True, where, fl, full.constants)
+        p[OW_MAXIT] = astro_kepler_check_iter(q[unsafe_offset=_I_ITER], where)
         var plan = _orbit_plan(q, full, "t", where)
         _run(a, q, full, plan, p^, fl, where, result)
         return
@@ -448,24 +490,26 @@ def _propagate(ballistic: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result:
     if f[unsafe_offset=_F_FIRST_GIVEN] != 0.0:
         fl[F_FIRST] = astro_positive(f[unsafe_offset=F_FIRST], "first_step", where)
     p[OW_MAXIT] = astro_max_steps_word(q[unsafe_offset=_I_ITER], where)
-    if ballistic:
-        fl[F_G] = f[unsafe_offset=F_G]
-        fl[F_BC] = f[unsafe_offset=F_BC]
-        fl[F_RHO0] = f[unsafe_offset=F_RHO0]
-        fl[F_H0] = f[unsafe_offset=F_H0]
-        fl[F_HSCALE] = astro_positive(f[unsafe_offset=F_HSCALE], "scale_height", where)
-    else:
-        fl[F_MU] = astro_positive(f[unsafe_offset=F_MU], "mu", where)
-        fl[F_J2] = f[unsafe_offset=F_J2]
-        fl[F_REQ] = astro_positive(f[unsafe_offset=F_REQ], "r_eq", where)
-        fl[F_BC] = f[unsafe_offset=F_BC]
-        fl[F_RHO0] = f[unsafe_offset=F_RHO0]
-        fl[F_H0] = f[unsafe_offset=F_H0]
-        fl[F_HSCALE] = astro_positive(f[unsafe_offset=F_HSCALE], "scale_height", where)
-        fl[F_OMEGA] = f[unsafe_offset=F_OMEGA]
-    astro_check_drag(force, op, ballistic, fl[F_BC], where)
+    # the force's constants, in the order of their float words (each array's address follows the one before)
     var name = String("ballistic_trajectory") if ballistic else String("propagate_orbits")
     var full = _call(name^, op, _three("r0", "v0", "t_eval"), [3, 3, 1], [-1], _names("r", "v"))
+    if not ballistic:
+        _constant(a, q, F_MU, String("mu"), _GM_EARTH, True, where, fl, full.constants)
+        _constant(a, q, F_J2, String("j2"), _J2_EARTH, False, where, fl, full.constants)
+        _constant(a, q, F_REQ, String("r_eq"), _R_EARTH, True, where, fl, full.constants)
+    _constant(a, q, F_BC, String("ballistic_coefficient"), 0.0, False, where, fl, full.constants)
+    _constant(a, q, F_RHO0, String("rho0"), 1.225, False, where, fl, full.constants)
+    _constant(a, q, F_H0, String("h0"), 0.0, False, where, fl, full.constants)
+    _constant(a, q, F_HSCALE, String("scale_height"), 8500.0, True, where, fl, full.constants)
+    if ballistic:
+        _constant(a, q, F_G, String("g"), 9.80665, False, where, fl, full.constants)
+    else:
+        _constant(a, q, F_OMEGA, String("omega"), _OMEGA_EARTH, False, where, fl, full.constants)
+    # (coefficients given as an array: some body may have drag)
+    var coefficient = 1.0 if (full.constants.given >> F_BC) & 1 != 0 else fl[F_BC]
+    astro_check_drag(force, op, ballistic, coefficient, where)
+    if full.constants.given != 0 and astro_is_ivs(op):
+        full.op += ASTRO_BODIES_SHIFT
     var plan = _orbit_plan(q, full, "t_eval", where)
     var t_count = astro_count(_shape(q, 2))
     astro_times_check(a[unsafe_offset=2], t_count, fl[F_T0])

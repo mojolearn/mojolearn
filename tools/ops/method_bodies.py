@@ -21,7 +21,8 @@ This module imports nothing: the adapter templates (adapter_templates/plan.py), 
 
 #: The method bodies that are ALSO a function the reference exports from that module under that name, {path: the reference's
 #: name}: they stay public in every language. (SciPy's splev beside UnivariateSpline.__call__, scikit-learn's
-#: pairwise_distances beside DistanceMetric.pairwise, SciPy's abcd_normalize beside StateSpace's constructor.)
+#: pairwise_distances beside DistanceMetric.pairwise, SciPy's abcd_normalize beside StateSpace's constructor.) PyAMG's
+#: solve(A, b) solves from the matrix alone: MultilevelSolver.solve, which has its hierarchy, takes neither A nor method.
 REFERENCE_NAMES = {
     "interpolate.barycentric_interpolate": "scipy.interpolate.barycentric_interpolate",
     "interpolate.insert": "scipy.interpolate.insert",
@@ -35,6 +36,7 @@ REFERENCE_NAMES = {
     "interpolate.sproot": "scipy.interpolate.sproot",
     "metrics.pairwise_distances": "sklearn.metrics.pairwise_distances",
     "signal.abcd_normalize": "scipy.signal.abcd_normalize",
+    "sparse.linalg.multigrid_solve": "pyamg.solve",
     "stats.abs": "scipy.stats.abs",
     "stats.exp": "scipy.stats.exp",
     "stats.log": "scipy.stats.log",

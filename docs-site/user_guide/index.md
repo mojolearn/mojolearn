@@ -33,6 +33,7 @@ finance
 optimize
 geostat
 astro
+differential_equations
 pde
 random_streams
 fft

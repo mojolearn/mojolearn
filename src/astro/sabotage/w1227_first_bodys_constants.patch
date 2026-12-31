@@ -1,0 +1,10 @@
+diff --git a/astro/orbit.mojo b/astro/orbit.mojo
+--- a/astro/orbit.mojo
++++ b/astro/orbit.mojo
+@@ -100,5 +100,5 @@
+     var here = at
+     if (iw[unsafe_offset=OW_EACH] >> Int32(k)) & 1 != 0:
+-        here += i
++        here += 0  # SABOTAGE w1227-first-bodys-constants (lane w1227): every body takes the first one's
+         at += Int(iw[unsafe_offset=W_N])
+     else:

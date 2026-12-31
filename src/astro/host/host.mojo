@@ -11,11 +11,12 @@ another's words, so the split moves no bit.
 from std.math import ceildiv
 
 from core.host_parallel import host_parallelize
+from core.fn_f5_shared import f5_lent
 from core.host_predict_threads import host_predict_task_count_work
 from astro.math import FPtr, IPtr
 from astro.plan import (
     ASTRO_OPERATIONS, W_N, W_NIN, W_NOUT, W_NSCR, W_CNT, W_LEN, W_OP, OW_T, astro_is_propagate,
-    ASTRO_OP_KEPLER_PROPAGATE, ASTRO_OP_PROPAGATE_RK23,
+    ASTRO_OP_KEPLER_PROPAGATE, ASTRO_OP_PROPAGATE_RK23, ASTRO_CONSTANTS, ASTRO_CONSTANTS_SLOT, OW_GIVEN, astro_constant_count,
 )
 from astro.items import astro_item
 from astro.orbit_ivs import orbit_ivs_ints
@@ -61,6 +62,16 @@ def _run_host[WHICH: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
         addr[s] = a[s]
     if p[W_NSCR] > 0:
         addr[nin + nout] = Int(scratch.unsafe_ptr())
+    # the constants given body by body (astro/plan.mojo), one array after another
+    var constants = List[Float32]()
+    if p[OW_GIVEN] != 0:
+        var which = nin + nout
+        for k in range(ASTRO_CONSTANTS):  # small-loop(the constants)
+            var count = astro_constant_count(p, k)
+            if count > 0:
+                constants.extend(f5_lent[DType.float32](a[which], count))
+                which += 1
+        addr[ASTRO_CONSTANTS_SLOT] = Int(constants.unsafe_ptr())
     var a0 = addr[0]
     var a1 = addr[1]
     var a2 = addr[2]
@@ -83,6 +94,7 @@ def _run_host[WHICH: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
     host_parallelize(task, tasks)
     # read in place by the tasks above
     _ = len(scratch)
+    _ = len(constants)
     _ = len(dummy)
     _ = len(iwords)
     _ = len(fwords)
