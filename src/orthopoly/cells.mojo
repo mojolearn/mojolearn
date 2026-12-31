@@ -81,6 +81,8 @@ comptime OC_RUN = 256
 #: 2^-51 and 2^-47: a value this small beside the size of its evaluation is its rounding
 comptime _TINY = UInt64(0x3CC0000000000000)
 comptime _SMALL = UInt64(0x3D00000000000000)
+#: 2^-40 of a root's size: how near its conjugate another root is taken for it
+comptime _PAIRED = UInt64(0x3D70000000000000)
 #: 2^-53 of the root's own size: a step that small moves nothing
 comptime _STILL = UInt64(0x3CA0000000000000)
 comptime _FOUR = UInt64(0x4010000000000000)
@@ -333,8 +335,21 @@ def _root_step(r: Int, m: Int, a: TailsP, roots: TailsP, dst: TailsP):
 
 @always_inline
 def _root_settled(r: Int, m: Int, a: TailsP, roots: TailsP, dst: TailsP):
-    """Root r's parts; a root whose real part alone is one to the evaluation's rounding is real."""
+    """Root r's parts; a root whose real part alone is one to the evaluation's rounding is real. Two roots that are conjugates to
+    2^-40 of their size become exact ones, each the mean of itself and the other's conjugate (the coefficients are real), so
+    that the last digit of the real parts does not choose their order."""
     var z = Z64(roots[unsafe_offset=3 * r], roots[unsafe_offset=3 * r + 1])
+    var turned = Z64(z[0], dneg(z[1]))
+    var near = dmul(_PAIRED, z_size(z))
+    var other = turned
+    for j in range(m):  # small-loop(the other roots)
+        if j != r:
+            var w = Z64(roots[unsafe_offset=3 * j], roots[unsafe_offset=3 * j + 1])
+            var gap = z_size(z_sub(w, turned))
+            if dle(gap, near):
+                near = gap
+                other = w
+    z = Z64(dmul(D64_HALF, dadd(z[0], other[0])), dmul(D64_HALF, dsub(z[1], other[1])))
     if not deq(z[1], D64_ZERO):
         var seen = _look(a, m, z_of(z[0]))
         if dle(z_size(seen.value), dmul(_SMALL, seen.size)):
