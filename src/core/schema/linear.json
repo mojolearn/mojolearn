@@ -301,7 +301,7 @@
           "kind_texts": ["", "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead.", ""],
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. For 'sag' and 'saga' it counts passes over the rows, for 'cd' sweeps over the features, and None is 1000. The closed-form solvers run no iterations."
+          "doc": "The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts gives a ConvergenceWarning, as does one of 'sag' or 'saga' that runs all of them. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. For 'sag' and 'saga' it counts passes over the rows, for 'cd' sweeps over the features, and None is 1000. The closed-form solvers run no iterations."
         },
         {
           "name": "tol",

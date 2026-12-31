@@ -552,6 +552,11 @@ class EfficiencyWarning(UserWarning):
     by row values (scikit-learn's warning of the same name, raised as its own class when it is imported)."""
 
 
+class ConvergenceWarning(UserWarning):
+    """A solver ran all its iterations and may not have converged (scikit-learn's warning of the same name, raised as its
+    own class when it is imported)."""
+
+
 class SparseWarning(Warning):
     """The base class of the warnings about sparse matrices (SciPy's warning of the same name). No function here raises it: a
     filter written for SciPy finds the name."""

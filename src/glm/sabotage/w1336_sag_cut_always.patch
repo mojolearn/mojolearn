@@ -1,0 +1,8 @@
+diff --git a/glm/ridge_named_run.mojo b/glm/ridge_named_run.mojo
+--- a/glm/ridge_named_run.mojo
++++ b/glm/ridge_named_run.mojo
+@@ -317,3 +317,3 @@
+     for t in range(len(iterations)):  # small-loop(the targets)
+-        if iterations[t] >= most:
++        if most > 0.0:  # SABOTAGE w1336-sag-cut-always
+             return True

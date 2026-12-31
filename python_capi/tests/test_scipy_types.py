@@ -260,6 +260,8 @@ def test_fit_error_and_the_warnings():
                                  (20, ml.io.wavfile, "WavFileWarning")):
         found = rt._warning_class(number)
         assert found.__name__ == name and issubclass(found, Warning) and issubclass(getattr(module, name), UserWarning)
+    found = rt._warning_class(23)
+    assert found.__name__ == "ConvergenceWarning" and issubclass(ml.exceptions.ConvergenceWarning, UserWarning)
     for name in ("ConstantInputWarning", "NearConstantInputWarning"):
         assert issubclass(getattr(ml.stats, name), ml.stats.DegenerateDataWarning)
     assert issubclass(ml.stats.DegenerateDataWarning, RuntimeWarning)
