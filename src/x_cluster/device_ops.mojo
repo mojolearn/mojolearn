@@ -51,6 +51,7 @@ from x_cluster.bodies import (
     pdist_cell,
     METRIC_EUCLIDEAN, METRIC_MANHATTAN, METRIC_CHEBYSHEV, METRIC_MINKOWSKI, METRIC_COSINE,
     METRIC_PAIR, METRIC_PAIR_END, metric_pair_served,
+    nearest_mask_row,
     resp_row,
     xk_cell,
     ap_availability_col,
@@ -94,7 +95,7 @@ from x_cluster.flowsom_kernels import (
     FS_TPB, fs_scale_kernel, fs_grid_kernel, fs_online_kernel, fs_assign_kernel, fs_sums_part_kernel, fs_fold_kernel,
     fs_batch_kernel, fs_colsum_part_kernel, fs_cov_part_kernel, fs_scaled_fold_kernel, fs_pca_kernel, fs_mst_kernel,
     fs_depth_kernel, fs_hops_kernel, fs_cc_sample_kernel, fs_cc_dist_kernel, fs_cc_merge_kernel,
-    fs_cc_consensus_kernel, fs_gather_kernel,
+    fs_cc_consensus_kernel, fs_gather_kernel, fs_spread_kernel, FS_SPREAD_PER,
 )
 from x_cluster.flowsom_bodies import fs_sums_chunks
 
@@ -963,6 +964,13 @@ def _pdist_kernel[METRIC: Int](a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32,
     var t = _tid()
     if t < Int(na) * Int(nb):
         pdist_cell[METRIC](a, Int(na), b, Int(nb), Int(d), p, dst, t)
+
+
+def _nearest_mask_kernel(ds: FPtr, n: Int32, k: Int32, dst: FPtr):
+    """One thread a row (`bodies.nearest_mask_row`)."""
+    var i = _tid()
+    if i < Int(n):
+        nearest_mask_row(ds, Int(n), Int(k), dst, i)
 
 
 def _descend_kernel(x: FPtr, n: Int32, d: Int32, centers: FPtr, nodes: IPtr, labels: IPtr):
@@ -2380,6 +2388,17 @@ struct DeviceOps(ClusterOps):
         )
         self._ph1("fs_assign")
 
+    def fs_spread(mut self, x: Int, n: Int, d: Int, m: Int, first: Int, near: Int, picks: Int) raises:
+        self._ph0()
+        var nb = (n + FS_SPREAD_PER - 1) // FS_SPREAD_PER
+        var part = self._keys(2 * nb)
+        for s in range(m):  # driver-loop: over the picks (each one's rows depend on the one before)
+            self.ctx.enqueue_function[fs_spread_kernel](
+                self._fp(x), Int32(n), Int32(d), Int32(first), Int32(s), self._fp(near), part, Int32(nb),
+                self._ip(picks), grid_dim=nb, block_dim=FS_TPB,
+            )
+        self._ph1("fs_spread")
+
     def fs_code_sums(mut self, x: Int, n: Int, d: Int, labels: Int, m: Int, sums: Int, parts: Int) raises:
         self._ph0()
         var np = fs_sums_chunks(n, m, d)
@@ -2761,6 +2780,13 @@ struct DeviceOps(ClusterOps):
         else:
             raise Error("RuntimeError: x_cluster pdist: unknown metric " + String(metric))
         self._ph1("pdist")
+
+    def nearest_mask(mut self, ds: Int, n: Int, k: Int, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[_nearest_mask_kernel](
+            self._fp(ds), Int32(n), Int32(k), self._fp(dst), grid_dim=pgrid(n), block_dim=PTPB,
+        )
+        self._ph1("nearest_mask")
 
     def spectral_discretize(
         mut self, x_word: Int, n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,

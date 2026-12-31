@@ -8,8 +8,9 @@ from core.hostptr import f32_ptr, f64_ptr
 from glm.linear_fit_types import (
     LF_FLAGS, LF_MODE, LF_VENDOR, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP,
     LF_RIDGE, LF_OLS, LF_OLS_RESIDENT, LF_HAS_GRAM, LF_HAS_RIDGE_RESIDENT,
-    LF_PAIRED_MEANS, LF_HAS_OLS_RESIDENT, LF_HAS_SLOT_X, LF_FACTOR, linear_factor_at, linear_fit_check_spans,
+    LF_PAIRED_MEANS, LF_HAS_OLS_RESIDENT, LF_HAS_SLOT_X, LF_FACTOR, LF_STEPS, linear_factor_at, linear_fit_check_spans,
 )
+from glm.impl.ridge_steps_device import ridge_steps_device
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.device_route import descriptor_vendor_answer as linear_vendor_code
@@ -70,6 +71,9 @@ def _linear_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
                 ctx.synchronize()
             elif operation == LF_FACTOR:
                 ols_factor_home(ctx, linear_factor_at(a[unsafe_offset=0])[])
+            elif operation == LF_STEPS:
+                ridge_steps_device(ctx, p[unsafe_offset=3], a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4],
+                    p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=4], p[unsafe_offset=5], Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=1]))
             elif operation == LF_GRAM:
                 comptime if LINEAR_GRAM_SOLVE:
                     if p[unsafe_offset=0] <= 0 or p[unsafe_offset=1] <= 0:

@@ -72,7 +72,7 @@ from cluster.space_tree import (
     space_tree_density, space_tree_truth, tree_log_of_total, tree_log_total, tree_weight_total,
 )
 from cluster.space_tree_cells import (
-    TREE_ASKS_EVERY, TREE_ASKS_HAVERSINE, TREE_FORM_SCAN, space_tree_boolean, tree_levels, tree_route_scan,
+    TREE_ASKS_EVERY, TREE_ASKS_HAVERSINE, TREE_ASKS_NEIGHBORS, TREE_FORM_SCAN, space_tree_boolean, tree_levels, tree_route_scan,
 )
 from cluster.space_tree_device import (
     space_tree_build_device, space_tree_knn_device_into, space_tree_radius_device, space_tree_release_device,
@@ -273,7 +273,8 @@ def neighbor_tree_knn(mut search: NeighborSearch, estimator: String, queries_add
     brute-force search's answer. The nq x k float32 distances go to `distances_address` (0: not wanted) and the
     int32 row numbers to `ids_address`, the buffers the estimator's brute-force search writes. The caller checked
     1 <= k <= the fitted rows and built the tree."""
-    _tree_knn_into(search, estimator, queries_address, nq, k, False, distances_address, ids_address)
+    _tree_knn_into[DType.int32, TREE_ASKS_NEIGHBORS, False](search, estimator, queries_address, nq, k, False,
+                                                            distances_address, ids_address)
 
 
 def _tree_knn_into[IDS: DType = DType.int32, ASKS: Int = TREE_ASKS_HAVERSINE, EITHER: Bool = True](

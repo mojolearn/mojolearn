@@ -41,9 +41,10 @@ from neighbors.metric_space import (
     MSPACE_TAIL_VALUES, MSPACE_TEXT_NO_V, MSPACE_TEXT_NO_VI,
 )
 from neighbors.impl.distance.detail.distance_cells import (
-    PD_CITYBLOCK, PD_COSINE, PD_EUCLIDEAN, PD_MAHALANOBIS, PD_MINKOWSKI, PD_SEUCLIDEAN, pd_metric_takes_weights,
+    PD_CITYBLOCK, PD_COSINE, PD_EUCLIDEAN, PD_MAHALANOBIS, PD_METRIC_COUNT, PD_MINKOWSKI, PD_SEUCLIDEAN,
+    pd_metric_takes_weights,
 )
-from core.pairwise_ask import PAIRWISE_TAIL_HEAD
+from core.pairwise_ask import PAIRWISE_METRIC_BASE, PAIRWISE_TAIL_HEAD
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE, TREE_DICT (restated, as core/member_schema.mojo
 #: restates them: that module imports the host door, which imports the schema and so this one)
@@ -463,6 +464,16 @@ def metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
     if metric_at >= 0 and metric_at < len(finals) and finals[metric_at].kind == SCHEMA_VALUE_TEXT:
         metric = finals[metric_at].text.lower()
     var dbscan = e.name == "DBSCAN"
+    if (dbscan and len(words) > _DBSCAN_METRIC_WORD and words[_DBSCAN_METRIC_WORD] >= Float64(PAIRWISE_METRIC_BASE)
+            and words[_DBSCAN_METRIC_WORD] < Float64(PAIRWISE_METRIC_BASE + PD_METRIC_COUNT)):
+        # a metric whose distances are pairwise_distances' own (dbscan/density_member.mojo `_fit_rows`): its keywords are that
+        # function's, in the same tail (core/pairwise_ask.mojo)
+        try:
+            _ = pairwise_params_words(Int(words[_DBSCAN_METRIC_WORD]) - PAIRWISE_METRIC_BASE, metric, finals[at], 0.0,
+                                      False, words, MSPACE_TAIL)
+        except refusal:
+            _ = schema_hook_refuse(validate, String(refusal))
+        return
     var cover = (e.name == "RadiusNeighborsClassifier" or e.name == "RadiusNeighborsRegressor"
                  or (e.name == "HDBSCAN" and _asks_tree(e, finals)))
     var got = _params_read(e.name, cover, metric, finals[at])

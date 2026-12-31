@@ -163,16 +163,16 @@ def is_second_order_score_function(s: Int) raises -> Bool:
     """`IsSecondOrderScoreFunction` (`enum_helpers.cpp:830-846`).
 
     NewtonL2 and NewtonCosine are second order; Cosine, SolarL2, LOOL2
-    and L2 are not. **SatL2 is not in their switch at all** and falls into
-    the `default:` `ythrow "Unknown score function"`, so it raises here
-    too rather than getting an answer their code never gives.
-    """
+    and L2 are not. SatL2 is not in their switch at all; it is a score of the
+    gradient sums and the weights as SolarL2 and LOOL2 are, so it is first
+    order here (lane w1289c; it raised)."""
     if s == SCORE_FUNCTION_NEWTON_L2 or s == SCORE_FUNCTION_NEWTON_COSINE:
         return True
     if (
         s == SCORE_FUNCTION_COSINE
         or s == SCORE_FUNCTION_SOLAR_L2
         or s == SCORE_FUNCTION_LOO_L2
+        or s == SCORE_FUNCTION_SAT_L2
         or s == SCORE_FUNCTION_L2
     ):
         return False
@@ -180,6 +180,12 @@ def is_second_order_score_function(s: Int) raises -> Bool:
         "Unknown score function " + score_function_name(s)
         + "; pass Cosine, NewtonCosine, L2 or NewtonL2"
     )
+
+
+def is_pointwise_only_score_function(s: Int) -> Bool:
+    """SolarL2, LOOL2 and SatL2 (lane w1289c): the doc-parallel searcher alone
+    scores with them (`methods/score_calcer_body.mojo`), on one-output losses."""
+    return s == SCORE_FUNCTION_SOLAR_L2 or s == SCORE_FUNCTION_LOO_L2 or s == SCORE_FUNCTION_SAT_L2
 
 
 # --- bootstrap_type --------------------------------------------------------

@@ -12,6 +12,9 @@ name (sklearn/linear_model/_ridge.py `_solve_svd`, `_solve_lsqr`, `_solve_sparse
   sparse_cg  sparse.linalg.cg with rtol = tol: on (X^T X + alpha I) w = X^T y, or with more features than samples on
              (X X^T + alpha I) c = y, w = X^T c. scikit-learn's cg applies X and X^T each time; the matrix is formed once
              here (one product), which gives the same iteration on a matrix of the smaller side
+  sag, saga  stochastic average gradient and its unbiased form, a row after another in an order drawn from the seed
+             (scikit-learn's `sag_solver`), on the prepared X and y where they lie
+  cd         cuML's word: cyclic coordinate descent, on the Gram matrix. The three are glm/impl/ridge_steps.mojo's
 
 X and y are centred with an intercept and scaled by the square roots of the sample weights first, as scikit-learn's
 `_preprocess_data` and `_rescale_data` do, by the family's own preparation (LF_PREP, LinearRegression's); the intercept is
@@ -51,7 +54,8 @@ from core.store_entry_table import xp_store_ref
 from core.transport_abi import XP_DEV_FREE
 from checks.numerics import identical_sqrt
 from glm.impl.ols_cells import OLS_PINV_EPS32
-from glm.linear_fit_types import LinearFitRequest, LF_FLAGS, LF_PREP, LF_PAIRED_MEANS
+from glm.linear_fit_types import LinearFitRequest, LF_FLAGS, LF_PREP, LF_PAIRED_MEANS, LF_STEPS
+from glm.impl.ridge_steps import RIDGE_STEPS_CD, RIDGE_STEPS_SAG, RIDGE_STEPS_SAGA
 from glm.linear_fit_types import LinearFactor
 from glm.linear_model_state import linear_factor_rows, LINEAR_FACTOR_EIGEN, LINEAR_FACTOR_R, LINEAR_FACTOR_VALUES
 from spectral.seam_sparse_linalg import seam_sparse_linalg
@@ -70,14 +74,20 @@ comptime RIDGE_SOLVER_SVD = 2
 comptime RIDGE_SOLVER_CHOLESKY = 3
 comptime RIDGE_SOLVER_LSQR = 4
 comptime RIDGE_SOLVER_SPARSE_CG = 5
+comptime RIDGE_SOLVER_SAG = 6
+comptime RIDGE_SOLVER_SAGA = 7
+comptime RIDGE_SOLVER_CD = 8
+#: the epochs, or sweeps, of the last three under max_iter=None: scikit-learn's for 'sag' and 'saga', cuML's for 'cd'
+comptime _STEPS_MAX_ITER = 1000
 
 #: linalg.svd's rank cut (gemm/linalg_fn_entry.mojo LINALG_FN_SVD_NULL_RTOL): 2^-20
 comptime _SVD_NULL_RTOL = 9.5367431640625e-07
 
 
 def ridge_solver_named(code: Int) -> Bool:
-    """Whether solver code `code` is one of this module's three. Once per fit."""
-    return code == RIDGE_SOLVER_SVD or code == RIDGE_SOLVER_LSQR or code == RIDGE_SOLVER_SPARSE_CG
+    """Whether solver code `code` is one of this module's. Once per fit."""
+    return (code == RIDGE_SOLVER_SVD or code == RIDGE_SOLVER_LSQR or code == RIDGE_SOLVER_SPARSE_CG
+            or code == RIDGE_SOLVER_SAG or code == RIDGE_SOLVER_SAGA or code == RIDGE_SOLVER_CD)
 
 
 def ridge_named_there(solver: Int, route: DeviceRoute) raises -> Bool:
@@ -285,6 +295,36 @@ def _normal(mut kit: LinKit, x: Int, y: Int, rows: Int, cols: Int, targets: Int,
     _ = len(dual)  # read through its address by the kit above
 
 
+def _steps(route: DeviceRoute, method: Int, x: Int, y: Int, norms: List[Float32], rows: Int, cols: Int, targets: Int,
+           max_iter: Int, seed: Int, alpha: Float64, tol: Float64, coef: Int, mut steps: List[Float64]) raises:
+    """'sag', 'saga' and 'cd' (glm/impl/ridge_steps.mojo) through the route's fit entry: every target in one request, its
+    epochs or sweeps appended to `steps`."""
+    var ran = List[Int32](length=targets, fill=Int32(0))
+    _ = native_descriptor_call(route.entry.call, LF_STEPS, [x, y, coef, Int(ran.unsafe_ptr()), Int(norms.unsafe_ptr())],
+                               [rows, cols, targets, method, max_iter if max_iter > 0 else _STEPS_MAX_ITER, seed],
+                               [alpha, tol])
+    for t in range(targets):  # small-loop(the targets' iterations)
+        steps.append(Float64(ran[t]))
+    _ = len(norms)  # read through its address above
+
+
+def _descent(mut kit: LinKit, route: DeviceRoute, x: Int, y: Int, rows: Int, cols: Int, targets: Int, alpha: Float64,
+             max_iter: Int, tol: Float64, coef: Int, mut steps: List[Float64]) raises:
+    """'cd': the Gram matrix, the right sides and the targets' squared norms formed by the kit, then the sweeps. The
+    matrix has the features' square of words, whatever the shape of X."""
+    var matrix = _matrix(kit, x, rows, cols)
+    var right = _matrix(kit, y, rows, targets)
+    var gram = kit.mm(matrix, matrix, ta=True)
+    var sides = kit.mm(right, matrix, ta=True)  # a target a row
+    var squares = kit.mm(right, right, ta=True)
+    var held = kit.ptr(squares)
+    var norms = List[Float32](capacity=targets)
+    for t in range(targets):  # small-loop(the targets)
+        norms.append(held[unsafe_offset=t * targets + t])
+    _steps(route, RIDGE_STEPS_CD, kit.addr(gram), kit.addr(sides), norms, rows, cols, targets, max_iter, 0, alpha, tol,
+           coef, steps)
+
+
 def least_squares_spectrum(route: DeviceRoute, factor: LinearFactor) raises -> List[Float64]:
     """The singular values, largest first, of the X that a least squares fit solved, from what it worked by (audit
     w1107a; glm/linear_fit_types.mojo `LinearFactor`, laid out in `words`). LINEAR_FACTOR_VALUES: they are held.
@@ -352,12 +392,15 @@ def least_squares_rank(values: List[Float64], gram: Bool, tol: Float64) -> Int:
 
 
 def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, targets: Int, intercepts: Int,
-                    max_iter: Int, tol: Float64, mut iterations: List[Float64], mut singular: List[Float32]) raises:
-    """Ridge on `targets` targets (`request.y` rows x targets float32) by solver `solver` (one of the three): the targets
-    x cols coefficients to `request.coef`, the float64 intercepts to the words at `intercepts`, 'lsqr''s iterations of
-    each target to `iterations` (empty for the other two: scikit-learn's n_iter_ is None). `max_iter` 0: None. X, y and
+                    max_iter: Int, tol: Float64, mut iterations: List[Float64], mut singular: List[Float32],
+                    seed: Int = 0) raises:
+    """Ridge on `targets` targets (`request.y` rows x targets float32) by solver `solver` (`ridge_solver_named`): the
+    targets x cols coefficients to `request.coef`, the float64 intercepts to the words at `intercepts`, the iterations of
+    each target by 'lsqr', 'sag', 'saga' and 'cd' to `iterations` (empty for the other two: scikit-learn's n_iter_ is
+    None). `max_iter` 0: None. X, y and
     the weights: host words, or the fold words of slots (module note; `ridge_named_there` says where). `singular`
-    takes the singular values 'svd' factors by (`_svd`); the other two leave it. Once per fit."""
+    takes the singular values 'svd' factors by (`_svd`); the others leave it. `seed`: the row order of 'sag' and 'saga'.
+    Once per fit."""
     var rows = request.rows
     var cols = request.cols
     if rows <= 0 or cols <= 0 or targets < 1:
@@ -378,6 +421,13 @@ def ridge_named_run(solver: Int, route: DeviceRoute, request: LinearFitRequest, 
                 unsafe_memcpy(dest=f32_ptr(request.coef), src=kit.ptr(found), count=targets * cols)
         elif solver == RIDGE_SOLVER_SPARSE_CG:
             _normal(kit, ready.x, ready.y, rows, cols, targets, request.alpha, max_iter, tol, request.coef, iterations)
+        elif solver == RIDGE_SOLVER_CD:
+            _descent(kit, route, ready.x, ready.y, rows, cols, targets, request.alpha, max_iter, tol, request.coef,
+                     iterations)
+        elif solver == RIDGE_SOLVER_SAG or solver == RIDGE_SOLVER_SAGA:
+            var unread = List[Float32](length=1, fill=Float32(0))
+            _steps(route, RIDGE_STEPS_SAG if solver == RIDGE_SOLVER_SAG else RIDGE_STEPS_SAGA, ready.x, ready.y, unread,
+                   rows, cols, targets, max_iter, seed, request.alpha, tol, request.coef, iterations)
         else:
             var b = ready.y
             var apart = ready.y < 0 and targets > 1  # (several targets in a slot: each one's column in a second one)

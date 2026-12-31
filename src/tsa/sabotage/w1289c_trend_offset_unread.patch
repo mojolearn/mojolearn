@@ -1,0 +1,7 @@
+--- a/tsa/forecast_schema.mojo
++++ b/tsa/forecast_schema.mojo
+@@ -92,3 +92,3 @@
+         if offset >= ARIMA_OFFSET_LEAST and offset <= ARIMA_OFFSET_GREATEST:
+-            trend |= arima_trend_shifted(offset)
++            trend |= 0  # SABOTAGE w1289c-arima-trend-offset-unread
+     schema_word_put(words, p.index if p.pack != SCHEMA_PACK_NONE else _ARIMA_TREND_WORD, Float64(trend))

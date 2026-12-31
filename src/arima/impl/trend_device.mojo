@@ -48,7 +48,8 @@ def trend_regressors_kernel(
     var value: Float32
     if i < terms:
         var held = trend_held(batch, rows, n_exog) + i
-        value = trend_cell(Int(first) + t, Int(words.load(held)), words.load(held + terms), words.load(held + 2 * terms))
+        value = trend_cell(Int(first) + Int(words.load(held + 3 * terms)) + t, Int(words.load(held)),
+                           words.load(held + terms), words.load(held + 2 * terms))
     else:
         value = words.load((b * n_exog + i - terms) * rows + t)
     TrendWords(dst).store(unit, value)

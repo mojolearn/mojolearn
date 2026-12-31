@@ -256,7 +256,7 @@ comptime _RIDGE_TOL = 1e-4  # the class's default (core/schema/linear.json)
 
 def _ridge_solver_names() -> List[String]:
     """Ridge's solver words by their code (glm/ridge_named_run.mojo RIDGE_SOLVER_*). Once per save or load."""
-    var names: List[String] = ["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg"]
+    var names: List[String] = ["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga", "cd"]
     return names^
 
 
@@ -314,7 +314,7 @@ def archive_save_linear(plan: MemberPlan, record: MemberSchemaRecord, state: Int
         var word = archive_named_value(record, String("solver")).text.copy()
         var names = _ridge_solver_names()
         var solver = 0
-        for k in range(len(names)):  # small-loop(the solver words: 6)
+        for k in range(len(names)):  # small-loop(the solver words: 9)
             if names[k] == word:
                 solver = k
         var max_iter = archive_named_value(record, String("max_iter"))

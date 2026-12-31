@@ -22,7 +22,7 @@ Cost: once per save or load; the save reads the blocks in place (the three split
 file members), the load reads the members in place (the three joined blocks built once). Nothing per call or row.
 """
 from std.memory import bitcast
-from core.arima_trend_word import ARIMA_KEEPS_DIFFERENCES, arima_keeps_differences
+from core.arima_trend_word import ARIMA_KEEPS_DIFFERENCES, arima_keeps_differences, arima_trend_shift
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
     NativeArchivePlan, native_archive_holtwinters_plan, archive_f64, archive_i32,
@@ -207,6 +207,8 @@ def archive_load_arima(members: List[NativeArchiveDecoded], exog: Bool, saved: S
         load.put(String("trend"), archive_value_none() if trend == "none" else archive_value_text(trend))
     if arima_keeps_differences(w[7]):
         load.put(String("simple_differencing"), archive_value_bool(False))
+    if arima_trend_shift(w[7]) != 0:
+        load.put(String("trend_offset"), archive_value_int(arima_trend_shift(w[7]) + 1))
     load.put(String("method"), archive_value_text(archive_saved_text(members, String("method"))))
     load.put(String("maxiter"), archive_value_int(w[10]))
     ref b = plan.blocks

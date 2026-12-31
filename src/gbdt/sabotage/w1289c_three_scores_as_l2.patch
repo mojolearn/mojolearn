@@ -1,0 +1,12 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -503,6 +503,6 @@
+     if _is(v, "SolarL2"):
+-        return 0
++        return 6  # SABOTAGE w1289c-three-scores-as-l2
+     if _is(v, "LOOL2"):
+-        return 4
++        return 6
+     if _is(v, "SatL2"):
+-        return 5
++        return 6

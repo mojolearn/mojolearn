@@ -1116,8 +1116,15 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
             use_w = False
     # cuML randomforest.cuh dispatches weighted objectives only when
     # bootstrap is disabled: sampling already applies bootstrap weights.
-    if use_w and not rf_params.bootstrap:
-        var scale = choose_scale(weight_total, n_fit)
+    # class_weight='balanced_subsample' weighs each tree's own draws (`fit_forest`'s `tree_balanced`): the weighted
+    # objective with a bootstrap, a tree's total weight being its number of draws
+    var tree_balanced = params.tree_balanced and rf_params.bootstrap
+    if tree_balanced or (use_w and not rf_params.bootstrap):
+        var weighed_rows = n_fit
+        if tree_balanced:
+            weighed_rows = n_sampled_rows_for(True, rf_params.max_samples, n_fit)
+            weight_total = Float64(weighed_rows)
+        var scale = choose_scale(weight_total, weighed_rows)
         if scale < Float64(1.1754943508222875e-38) or scale > Float64(3.4028234663852886e38):
             raise Error("class weights exceed Float32 fixed-point scale range")
         var scales = BinScales(Float32(1), Float32(scale))
@@ -1130,6 +1137,7 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
             notices_to_stderr=False,
             monotonic=params.monotonic,
             missing=missing,
+            tree_balanced=tree_balanced,
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
