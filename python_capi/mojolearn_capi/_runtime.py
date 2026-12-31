@@ -745,6 +745,20 @@ def _value_error(message):
     return _coded(ValueError, message)
 
 
+class _NoAttribute(AttributeError):
+    """A lookup of what an object does not have: Python's AttributeError, by name too, with the `code` and `details` every
+    refusal carries. Both are the class's own, `details` worked out when read: hasattr() raises one and throws it away."""
+    code = _K.ERROR_KINDS["AttributeError"]
+    details = property(lambda self: _own_details(("AttributeError",), str(self)))
+
+    def __reduce__(self):
+        return AttributeError, self.args
+
+
+_NoAttribute.__name__ = _NoAttribute.__qualname__ = "AttributeError"
+_NoAttribute.__module__ = "builtins"
+
+
 def _python_words(text):
     """A refusal this ADAPTER words itself ("<Class>: <message>": the package not loaded, a manifest's refusal words an
     adapter raises): its class word and message. No core text comes here (a core refusal is `_text_of_error`'s
@@ -3780,7 +3794,7 @@ class _Functions:
 
     def __getattr__(self, name):
         if name.startswith("_"):
-            raise AttributeError(name)
+            raise _NoAttribute(name)
         return _Functions(self._session, "%s.%s" % (self._path, name))
 
     def __call__(self, *args, **kwargs):
@@ -3807,7 +3821,7 @@ class SessionEstimator:
 
     def __getattr__(self, name):
         if name.startswith("_"):
-            raise AttributeError(name)
+            raise _NoAttribute(name)
         path = "%s.%s" % (self._name, name)
         if callable(getattr(_CLASSES.get(self._name), name, None)):
             return _Functions(self._session, path, None, self)
@@ -5773,7 +5787,7 @@ class _Record(dict):
         try:
             return self[name]
         except KeyError:
-            raise AttributeError(name) from None
+            raise _NoAttribute(name) from None
 
     def __setattr__(self, name, value):
         self[name] = value
@@ -5866,7 +5880,7 @@ def _function_named(name):
         for table in tables.values():
             if name in table:
                 return table[name]
-    raise AttributeError("mojolearn:no function %r in this library" % (name,))
+    raise _NoAttribute("mojolearn:no function %r in this library" % (name,))
 
 
 def _field_method(field):
@@ -5996,7 +6010,7 @@ class _Bunch(dict):
         try:
             return self[name]
         except KeyError:
-            raise AttributeError(name) from None
+            raise _NoAttribute(name) from None
 
     def __dir__(self):
         return list(self)
@@ -6755,7 +6769,7 @@ class _PropertySetter:
                 return d[self.key]
             if self.name in d:
                 return d[self.name]  # (a parameter of the same name: the construction value the instance holds)
-            raise AttributeError(self.name)
+            raise _NoAttribute(self.name)
         if self.cached and self.name in d:
             return d[self.name]
         return inner.__get__(obj, cls)
@@ -6859,7 +6873,7 @@ class _Unavailable:
         self.name = name
 
     def __get__(self, obj, cls=None):
-        raise AttributeError("%s has no %s: %s" % ((cls or type(obj)).__name__, getattr(self, "name", "method"),
+        raise _NoAttribute("%s has no %s: %s" % ((cls or type(obj)).__name__, getattr(self, "name", "method"),
                                                    self.reason))
 
 
@@ -6881,7 +6895,7 @@ class _NoSetParams:
         if obj is None:
             return self.function
         if obj.__dict__.get("_mask", 0) & STATE_NO_SET_PARAMS:
-            raise AttributeError("'%s' object has no attribute 'set_params'" % _TYPE_NAME(type(obj)))
+            raise _NoAttribute("'%s' object has no attribute 'set_params'" % _TYPE_NAME(type(obj)))
         return self.function.__get__(obj, cls)
 
 

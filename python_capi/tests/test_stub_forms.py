@@ -385,6 +385,14 @@ def test_a_refusal_carries_its_stable_identifier(word, code):
     assert rt.error_details(e.value) == e.value.details
 
 
+def test_an_absent_attribute_says_what_it_is():
+    import pickle
+    e = rt._NoAttribute("fft")
+    assert isinstance(e, AttributeError) and type(e).__name__ == "AttributeError" and str(e) == "fft"
+    assert e.code == "UNSUPPORTED_OPERATION" == e.details["error"] and e.details["reason"] == "fft"
+    assert rt.error_details(e) == e.details and type(pickle.loads(pickle.dumps(e))) is AttributeError
+
+
 def test_an_error_the_adapter_words_carries_the_same_identifiers():
     e = rt._exception("TypeError: takes a str")
     assert type(e) is TypeError and str(e) == "takes a str"
