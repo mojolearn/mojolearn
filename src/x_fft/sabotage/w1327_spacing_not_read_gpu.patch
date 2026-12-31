@@ -1,11 +1,10 @@
 diff --git a/x_fft/device/fft_device.mojo b/x_fft/device/fft_device.mojo
 --- a/x_fft/device/fft_device.mojo
 +++ b/x_fft/device/fft_device.mojo
-@@ -241,6 +241,6 @@
-     """The one word every frequency is a multiple of (`_freq_step`)."""
-     if Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x) == 0:
--        step.unsafe_store(0, _freq_step(d.unsafe_load(0), Int(n)))
-+        step.unsafe_store(0, _freq_step(Float32(1), Int(n)))  # SABOTAGE w1327-spacing-not-read: a spacing of 1 for d
-
-
- def fft_freq_there_kernel(
+@@ -232,5 +232,5 @@
+     """float32(1 / (n d)) of a d that lies on the device: the operations of x_fft/fft_door_plan.mojo `fft_freq_words` in
+     float64, rounded once; NaN for a d of 0, which that function refuses."""
+-    var wide = dfrom_f32(d)
++    var wide = D64_ONE  # SABOTAGE w1327-spacing-not-read: a spacing of 1 for d
+     if dabs(wide) == D64_ZERO:
+         return dto_f32(D64_NAN)
