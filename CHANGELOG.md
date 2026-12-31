@@ -20,6 +20,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sde.brownian_interval`** answers that path over any intervals, and **`sde.sdeint_vjp`** the gradient of a solve in its start and
   its parameters; a recorded `sdeint` has it as its derivative.
 
+### Algebraic multigrid
+
+- **`sparse.linalg.ruge_stuben_solver`** and **`sparse.linalg.smoothed_aggregation_solver`** make a multigrid hierarchy of a sparse
+  matrix: `solve(b)` by V, W or F cycles, alone or with `accel='cg'`, `'gmres'`, `'bicgstab'` or `'minres'`, and
+  `aspreconditioner()` for every solver of `sparse.linalg`. The levels are made on the device, the same on every one.
+- **`sparse.linalg.multigrid_solve`** solves in one call, and a recorded one has its gradient in `b` and in the matrix' stored values.
+- `cg` and `minres` refuse a multigrid cycle that is not symmetric as their preconditioner.
+
 ### Linear operators
 
 - **`sparse.linalg.LinearOperator`** is a matrix given by its products, as SciPy's, with saved `mojolearn.ops` programs for

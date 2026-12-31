@@ -1,0 +1,10 @@
+--- a/multigrid/setup.mojo
++++ b/multigrid/setup.mojo
+@@ -554,5 +554,7 @@
+             if coarse > 0 and coarse < n:
+                 p = level.interpolation(ask.interpolation, coarse)
+                 r = mg_turned(p, places)
++                for k in range(len(r.val)):  # SABOTAGE w1204-restriction-of-ones: R is not P's transpose
++                    r.val[k] = Int32(0x3F800000)
+             else:
+                 coarse = 0

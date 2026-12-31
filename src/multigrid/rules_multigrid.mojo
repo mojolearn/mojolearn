@@ -151,7 +151,7 @@ struct MultigridRules(RuleFamily):
                           + "a hierarchy is words of the call and has no gradient")
         if name.endswith("_hierarchy") or name.startswith("sparse.linalg.multigrid_"):
             return String(". The setup of a hierarchy chooses which unknowns are coarse, which no derivative describes, and a solution "
-                          + "does not depend on the choice: take the gradient of multigrid_solve(A, b, hierarchy=...) in A and b")
+                          + "does not depend on the choice: take the gradient of multigrid_solve(hierarchy, b, A=A) in b and A")
         return String("")
 
     @staticmethod
