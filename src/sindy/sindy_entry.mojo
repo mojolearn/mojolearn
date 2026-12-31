@@ -11,6 +11,7 @@ column. sindy/admit.mojo states the request.
   22 sparse_regression   23 sparse_regression_vjp
   24 fit_model   25 fit_model_vjp   26 predict_model   27 predict_model_vjp   28 score_model   29 score_model_vjp   30 simulate_model
   31 model_equations   32 model_program   33 model_coefficients
+  34 sindy_derivative, one more differentiation method
 
 The arithmetic is float64 on every column (sindy/run.mojo); the arrays of a caller are float32, times float32 or float64, and an array lent on
 the device is read there and its answers stay there. Python-free; no state; once per call."""
@@ -27,7 +28,7 @@ from core.result_store import ResultArray
 from randstreams.stream import rs_permutation_at, rs_stream
 from sindy.admit import (
     A_COEF, A_GRAD, A_SLOPE, A_START, A_T, A_THETA, A_U, A_X, A_X0, A_Y, F_ATOL, F_RTOL, I_AS_ARGS, I_CONTROLS, I_DEGREE, I_DISCRETE, I_FEATURES_COUNT,
-    I_INTEGRATOR, I_PATH, I_PRECISION, I_TRANSPOSE, SINDY_ADDRESSES, SINDY_FLOATS, SINDY_INTS, T_PATH, coefficients_admitted, lengths_of, library_of, library_words, make_custom, make_ensemble, make_joined, make_library, make_method, make_optimizer, make_spatial, method_of, refused,
+    I_INTEGRATOR, I_PATH, I_PRECISION, I_TRANSPOSE, SINDY_ADDRESSES, SINDY_FLOATS, SINDY_INTS, T_PATH, coefficients_admitted, lengths_of, library_of, library_words, make_custom, make_ensemble, make_joined, make_library, make_method, make_optimizer, make_spatial, make_spline, method_of, refused,
     rule_admitted, rule_of, samples_admitted, shape_of, there, times_admitted,
 )
 from sindy.column import SindyColumn
@@ -38,7 +39,7 @@ from sindy.program import CONTROL_HELD, CONTROL_NONE, model_record, save_record,
 from sindy.run import SindyAlong, SindyData, SindyDerivative, SindyPlaces, SindyRegression, SindyRule, SindyRun, SindyScore, place_axis, spans_words
 from sindy.simulate import mapped, simulated
 from sindy.words import (
-    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, LB_CONCAT, LB_FOURIER, LB_IDENTITY, LB_POLYNOMIAL, LB_TENSOR, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, OP_STLSQ,
+    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, LB_CONCAT, LB_FOURIER, LB_IDENTITY, LB_POLYNOMIAL, LB_TENSOR, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, OP_STLSQ,
     SC_KEEP,
 )
 from optimize.quad_words import QuadArgs
@@ -78,8 +79,9 @@ comptime SINDY_FN_SIMULATE = 30
 comptime SINDY_FN_EQUATIONS = 31
 comptime SINDY_FN_PROGRAM = 32
 comptime SINDY_FN_COEFFICIENTS = 33
-comptime SINDY_FN_OPERATION_COUNT = 34
-comptime SINDY_FN_OPERATIONS = "0 polynomial_library -;1 fourier_library -;2 identity_library -;3 custom_library -;4 concat_library -;5 tensored_library -;6 generalized_library -;7 pde_library -;8 finite_difference -;9 smoothed_finite_difference -;10 spectral_derivative -;11 stlsq -;12 sr3 -;13 ssr -;14 frols -;15 constrained_sr3 -;16 ensemble_optimizer -;17 model_feature_names -;18 library_transform -;19 library_transform_vjp -;20 library_feature_names -;21 differentiate -;22 sparse_regression -;23 sparse_regression_vjp -;24 fit_model -;25 fit_model_vjp -;26 predict_model -;27 predict_model_vjp -;28 score_model -;29 score_model_vjp -;30 simulate_model -;31 model_equations -;32 model_program -;33 model_coefficients -"
+comptime SINDY_FN_DERIVATIVE = 34
+comptime SINDY_FN_OPERATION_COUNT = 35
+comptime SINDY_FN_OPERATIONS = "0 polynomial_library -;1 fourier_library -;2 identity_library -;3 custom_library -;4 concat_library -;5 tensored_library -;6 generalized_library -;7 pde_library -;8 finite_difference -;9 smoothed_finite_difference -;10 spectral_derivative -;11 stlsq -;12 sr3 -;13 ssr -;14 frols -;15 constrained_sr3 -;16 ensemble_optimizer -;17 model_feature_names -;18 library_transform -;19 library_transform_vjp -;20 library_feature_names -;21 differentiate -;22 sparse_regression -;23 sparse_regression_vjp -;24 fit_model -;25 fit_model_vjp -;26 predict_model -;27 predict_model_vjp -;28 score_model -;29 score_model_vjp -;30 simulate_model -;31 model_equations -;32 model_program -;33 model_coefficients -;34 sindy_derivative -"
 
 #: how many controls a model that does not say its own is tried with
 comptime _MOST_CONTROLS = 64
@@ -259,6 +261,13 @@ def _short(a: F5IntPtr, q: F5IntPtr, states: Int, controls: Int, where: String) 
 # ---------------------------------------------------------------- a derivative alone
 
 
+def _linear(method: SindyDerivative, where: String) raises:
+    """Refuses the way back through a derivative that is no fixed matrix times the samples."""
+    if method.kind == DF_SPLINE:
+        raise Error("NotImplementedError: mojolearn.sindy." + where + ": a smoothing spline chooses its knots by the samples, so its derivative has no "
+                    + "transposed product: take another differentiation method, or give x_dot")
+
+
 def _slope_on[C: SindyColumn](g: SindyData, mut along: SindyAlong, coords: Int, spans: Int, step_at: Int, src: Int, dst: Int, seen: Int, words: Int,
                               back: Bool, at: List[Int], there: Bool) raises:
     var c = C(List[UInt64](), words)
@@ -266,14 +275,14 @@ def _slope_on[C: SindyColumn](g: SindyData, mut along: SindyAlong, coords: Int, 
     place_axis(c, g, coords, step_at)
     along.make(c, 0.0 if g.t_at != 0 else g.step)
     c.load(src, g.x_at, along.count, False, g.x_there)
-    var smooths = along.method.kind == DF_SMOOTHED
+    var smooths = along.method.smooths()
     if back:
         along.slope(c, src, dst if not smooths else seen, True)
         if smooths:
-            along.smoother.apply(c, seen, dst, along.count, True)
+            along.smooth(c, seen, dst, True, g.starts)
     else:
         if smooths:
-            along.smoother.apply(c, src, seen, along.count, False)
+            along.smooth(c, src, seen, False, g.starts)
         along.slope(c, seen if smooths else src, dst, False)
         if along.method.drop:
             c.run[SC_KEEP](along.count, 0, 4, QuadArgs(dst, 0, 0, along.band.windows, 0, along.band.n, along.band.inner))
@@ -301,6 +310,8 @@ def _differentiate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var back = q[unsafe_offset=I_TRANSPOSE] != 0
     if back and method.drop:
         raise refused(where, "drop_endpoints answers NaN at the ends, which has no transposed product")
+    if back:
+        _linear(method, where)
     var g = SindyData()
     g.times = shape[axis]
     g.x_at = a[unsafe_offset=A_X]
@@ -316,7 +327,7 @@ def _differentiate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var step_at = places.part(1)
     var src = places.part(count)
     var dst = places.part(count)
-    var smooths = method.kind == DF_SMOOTHED
+    var smooths = method.smooths()
     var seen = places.part(count) if smooths else 0
     var along = SindyAlong(method, g.times, inner, count, coords, spans, places)
     var answers = _Answers(g.x_there or g.t_there)
@@ -588,6 +599,8 @@ def _fit_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     _needs(a, A_GRAD, "grad", where)
     var method = method_of(a, q, where)
     var g = samples_admitted(a, q, f, method, True, where)
+    if g.slope_at == 0 and not g.discrete:
+        _linear(method, where)
     var lib = library_of(a, q, g.dims, g.states, g.controls, where)
     var p = len(lib.features)
     var d = g.states
@@ -649,6 +662,8 @@ def _predict(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, scored: Bool, back: Bool, 
         _needs(a, A_GRAD, "grad", where)
     var method = method_of(a, q, where) if scored else SindyDerivative(DF_FINITE, 2, 1, 0)
     var g = samples_admitted(a, q, f, method, scored, where)
+    if back and scored and g.slope_at == 0 and not g.discrete:
+        _linear(method, where)
     var lib = library_of(a, q, g.dims, g.states, g.controls, where)
     var p = len(lib.features)
     var targets = coefficients_admitted(a, q, p, where)
@@ -925,6 +940,8 @@ def sindy_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             _equations(a, q, result)
         elif operation == SINDY_FN_PROGRAM:
             _program(a, q, result)
+        elif operation == SINDY_FN_DERIVATIVE:
+            _object("differentiation_method", make_spline(q, f), result)
         elif operation == SINDY_FN_COEFFICIENTS:
             _coefficients(a, q, result)
         else:

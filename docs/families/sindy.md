@@ -2,14 +2,14 @@
 
 Finds equations of motion x' = Theta(x, u) C in measured states: Theta a table of candidate features, C sparse. The names are PySINDy's; what is
 the same and what is not stands in one place, "Compatibility with PySINDy" below. Code: `src/sindy/`; schema:
-`src/core/schema/functions/sindy.json`; verify tests: `src/core/schema/verify_lanes.d/sindy_w1292.json`; recipe: `recipes/identify_lorenz`; the unit
+`src/core/schema/functions/sindy.json`; verify tests: `src/core/schema/verify_lanes.d/sindy_w1292.json` and `sindy_w1315.json`; recipe: `recipes/identify_lorenz`; the unit
 `sindy`.
 
 | public name | what it answers |
 |---|---|
 | `SINDy(optimizer, feature_library, differentiation_method, ...)`: `fit`, `predict`, `score`, `simulate`, `equations`, `coefficients`, `get_feature_names`, `to_program` | the model (`fit_model`, `predict_model`, `score_model`, `simulate_model`, `model_equations`, `model_coefficients`, `model_feature_names`, `model_program`) |
 | `PolynomialLibrary`, `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary`, `PDELibrary`: `transform`, `get_feature_names` | the candidate features (`polynomial_library`, .., `library_transform`, `library_feature_names`) |
-| `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative`: a call `(x, t)` | the derivative of samples (`finite_difference`, .., `differentiate`) |
+| `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative`, `SINDyDerivative`: a call `(x, t)` | the derivative of samples (`finite_difference`, .., `sindy_derivative`, `differentiate`) |
 | `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS`, `EnsembleOptimizer`: `fit(theta, y)` | the sparse regression (`stlsq`, .., `sparse_regression`) |
 | `library_transform_vjp`, `sparse_regression_vjp`, `fit_model_vjp`, `predict_model_vjp`, `score_model_vjp` | what a recorded call of each runs backward |
 
@@ -30,8 +30,11 @@ A `PDELibrary` differentiates the field along each axis by the same band a time 
 
 Every sample has a window along the axis and its weights: Fornberg's recurrence for any spacing and order; at an end of a trajectory the window
 is the first or the last d + order samples. `SmoothedFiniteDifference` first applies the least squares polynomial of a window (Savitzky and
-Golay); the features are then taken from the smoothed states too. The transposed product reads the same weights. `SpectralDerivative` is the
-derivative of the trigonometric interpolant as a circulant matrix: O(n^2) products a column of a trajectory, no transform.
+Golay), whose weights are `signal.savgol_coeffs`' for each place of the window; the features are then taken from the smoothed states too. The
+transposed product reads the same weights. Where a sample's next one is not later its weights are NaN, so times that do not rise are refused by a fit
+even where they lie on the device. `SpectralDerivative` is `fftpack.diff` along the axis, and its transposed product the same with the period
+negative: the derivative's matrix is its transpose times (-1)^d. `SINDyDerivative(kind='spline')` is `interpolate.splrep` and `splev`, a curve a call.
+These are called by name through the C interface (`sindy/asked.mojo`).
 
 ## The regressions (`sindy/regress.mojo`)
 
@@ -48,7 +51,7 @@ or lower the degree, there.
 | `STLSQ` | ridge on the features left; those below the threshold out; again until none goes; then least squares on the ones kept (`unbias`) |
 | `SR3` | c = (G + I / nu)^-1 (b + w / nu), w = the proximal map of nu lam R at c, by turns until the squared move of w is below `tol` |
 | `ConstrainedSR3` | the same over all targets, c moved onto C c = d by H^-1 C' (C H^-1 C')^-1 each turn |
-| `SSR` | one feature out a step (the smallest coefficient, or the one whose loss costs least); the best step by error + kappa cond(Theta) terms |
+| `SSR` | one feature out a step (the smallest coefficient, or the one whose loss costs least); the step best for all targets together by error + kappa cond(Theta) terms |
 | `FROLS` | one feature in a step, the one that takes most off the error, by the columns of a Cholesky factor; the same choice of the step |
 | `EnsembleOptimizer` | any of the others but `ConstrainedSR3` over drawn samples (`bagging`), fewer features (`library_ensemble`) or both: the median or the mean |
 
@@ -69,16 +72,26 @@ With gbar the gradient that reached c: M l = gbar, and from dG = dTheta' Theta +
 
     ybar = Theta l,        Thetabar = (y - Theta u) l' - (Theta l) u'
 
-a row a sample. Thetabar goes back through the features to x and u, ybar to a given x_dot or through the transposed difference to x. The
+a row a sample. The three that need more:
+
+- `normalize_columns` without a refit. With N^2 the squares of the features' lengths, the diagonal of G, the coefficients solve (G + D N^2) u = b - lam N
+  sign(c), D what stands beside G above, and L1's answer is c = u - nu lam sign(c) / N. N moves with Theta, so column a of Thetabar gets besides
+  theta_a times -2 D l u - lam sign(c) l / N + cbar nu lam sign(c) / N^3.
+- `ConstrainedSR3` at its fixed point: M u + C' s = r, C u = d over all targets, so u = M^-1 r - T' (T C')^-1 (C M^-1 r - d) with T = C M^-1, and l
+  the same with cbar for r and 0 for d.
+- `EnsembleOptimizer`: the mean gives each model an equal part of cbar, the median all of it to the model in the middle (half to each of two). The
+  models are fitted again from their draws, and a sample counts as often as a model drew it.
+
+A regression whose turns `max_iter` cut short does not solve these equations, and the gradient is then not exact. Thetabar goes back through the features to x and u, ybar to a given x_dot or through the transposed difference to x. The
 backward makes G once and one factor a target; it does not fit again.
 
 A prediction is linear in C; the score is R^2, whose slope is by the quotient rule. A SIMULATION of a continuous model has the adjoint equations,
 integrated by `integrate.solve_ivp` over the model's program from each answered time back to the one before; of a discrete-time one the steps
-taken back. The gradient of a whole refinement is then either `simulate`'s in `coef`, or `solve_ivp`'s in `args` of
+taken back. Controls are inputs of the program beside the coefficients: a held row has its gradient there, and of controls linear between two times
+what reaches an interval's value and slope goes on to the two rows. The gradient of a whole refinement is then either `simulate`'s in `coef`, or `solve_ivp`'s in `args` of
 `to_program(path, coefficients_as_args=True)`.
 
-NO GRADIENT, refused in words: of an `EnsembleOptimizer`, of `ConstrainedSR3`, of `normalize_columns=True` with `unbias=False`, and of a simulation
-with controls (use `to_program` and `solve_ivp`). A library over a program that calls a library function is refused where it is made.
+NO GRADIENT, refused in words: in the samples a `SINDyDerivative` was taken of, since a smoothing spline chooses its knots by them. A library over a program that calls a library function is refused where it is made.
 
 ## The model in time
 
@@ -92,7 +105,8 @@ The same: the names, the constructors' arguments, their order and meaning, the f
 
 - Several trajectories are one array and `lengths`, not a list: it is one array in every language and on a device.
 - `feature_names` is the constructor's. `initial_guess` is `fit`'s, since an optimizer holds no array of a model's shape.
-- `SSR` and `FROLS` choose for each target alone, and `SR3` stops for each target alone.
+- `SR3` stops for each target alone, at an equal share of `tol`, so what all of them still move is below `tol`.
+- `SINDyDerivative` has `kind='spline'` alone, and splrep's own rule for the knots.
 - `SmoothedFiniteDifference(window_length=, polyorder=)` in the place of `smoother_kws`.
 - `CustomLibrary` takes the names of our functions, or `program=` a saved program: a function of the caller's language is never called.
 - `simulate` of a discrete-time model answers `t` states, the first of them x0.
@@ -104,8 +118,9 @@ Not offered:
 
 | PySINDy | instead |
 |---|---|
-| `MIOSR` | it needs a mixed-integer QUADRATIC program; `optimize.milp` solves linear ones. `SSR(criteria='model_residual')` and `FROLS` choose subsets by the error |
-| `WeakPDELibrary` | the integrals over drawn subdomains are a table of their own: smooth the field first (`SmoothedFiniteDifference`), or give your own table and targets to `sparse_regression` |
-| `ConstrainedSR3(inequality_constraints=True)`, `TrappingSR3`, `StableLinearSR3` | equalities alone are held |
-| `SINDyDerivative` (total variation, spline, Kalman) | differentiate by `interpolate.make_smoothing_spline(..).derivative()` and give `x_dot` |
+| `MIOSR` | what is missing is a branch and bound whose subproblem has a quadratic objective: the error is c' G c - 2 b' c, and `optimize.milp` takes a linear one; a piecewise linear error would be another problem. `SSR(criteria='model_residual')` and `FROLS` choose subsets by the error |
+| `WeakPDELibrary` | the integrals of the features over drawn subdomains, by parts against a test function. In time alone they are two products of matrices, so the pieces serve them: with W the quadrature weights times the test functions (a row a window) and V those of their derivatives, give `sparse_regression` the table W `library_transform(..)` and the targets -V x |
+| `ConstrainedSR3(inequality_constraints=True)` | each turn would be a quadratic program; equalities alone are held |
+| `TrappingSR3`, `StableLinearSR3` | each turn also projects the eigenvalues of a matrix made of the coefficients, and moves the trapping region's centre: neither step is here |
+| `SINDyDerivative(kind='trend_filtered')`, `'kalman'` | a total variation penalty has no solver in this library, and a Kalman smoother is another estimate: give `x_dot` |
 | trimming (`SR3(trimming_fraction=)`), thresholds a coefficient | - |

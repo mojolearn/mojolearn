@@ -1,7 +1,7 @@
 diff --git a/sindy/run.mojo b/sindy/run.mojo
 --- a/sindy/run.mojo
 +++ b/sindy/run.mojo
-@@ -165,3 +165,3 @@
+@@ -204,3 +204,3 @@
          var inner = self.band.inner
 -        var period = -self.period if back else self.period
 +        var period = self.period if back else -self.period  # SABOTAGE (w1292-spectral-sign)

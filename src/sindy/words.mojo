@@ -114,6 +114,7 @@ comptime WN_LEN = 5
 comptime DF_FINITE = 1      # order, d, axis (two words, signed), drop_endpoints, periodic
 comptime DF_SMOOTHED = 2    # the same, then window_length, polyorder
 comptime DF_SPECTRAL = 3    # d, axis (two words, signed)
+comptime DF_SPLINE = 4      # the spline's degree, axis (two words, signed), periodic, its smoothing (a float64, the low word first)
 
 # ---- an optimizer: OP_FIELDS numbers of two words each (float64, the low word first), counts too; then its constraints' numbers
 comptime OP_STLSQ = 1

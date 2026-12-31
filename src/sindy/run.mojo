@@ -9,12 +9,12 @@ A run lays out its places first, then the column is made, then its steps are ask
 range's first scratch. State: none."""
 from core.d64_words import dv, dw
 from optimize.quad_words import QuadArgs
-from sindy.asked import periodic_slope, savgol_table
+from sindy.asked import periodic_slope, savgol_table, spline_slopes
 from sindy.column import SindyColumn
 from sindy.library import SindyLibrary, SindyTable
 from sindy.regress import regress_slots, ssr_steps
 from sindy.words import (
-    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, RH_ALLOWED, RH_CONDITION, RH_FIRST, RH_KIND, RH_LEN,
+    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, RH_ALLOWED, RH_CONDITION, RH_FIRST, RH_KIND, RH_LEN,
     RH_MAX_ITER, RH_NORMALIZE, RH_P, RH_Q, RH_ROWS, RH_RULE, RH_SECOND, RH_START, RH_TOL, RH_UNBIAS, SC_ADJOINT, SC_APPLY, SC_APPLY_BACK, SC_BAND,
     SC_CENTRE, SC_COLUMN, SC_CONDITION, SC_CONSTRAINED, SC_CONSTRAINED_ADJOINT, SC_COUNT, SC_DRAW, SC_FEATURES, SC_FEATURE_PULL, SC_FINITE,
     SC_FROLS, SC_GRAM, SC_GRAM_SUM, SC_KEEP, SC_NEXT, SC_PICK, SC_PLACES, SC_PRODUCT, SC_PULL_ROWS, SC_SCORE, SC_SCORE_END, SC_SCORE_PULL,
@@ -50,6 +50,7 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
     var periodic: Bool
     var window: Int
     var degree: Int
+    var smoothing: Float64  # a spline's, whose degree is `order`
 
     def __init__(out self, kind: Int, order: Int, d: Int, axis: Int):
         self.kind = kind
@@ -60,6 +61,11 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
         self.periodic = False
         self.window = 0
         self.degree = 0
+        self.smoothing = 0.0
+
+    def smooths(self) -> Bool:
+        """Whether the features are taken from other samples than the caller's."""
+        return self.kind == DF_SMOOTHED or self.kind == DF_SPLINE
 
     def size(self) -> Int:
         """The samples around one that its difference takes."""
@@ -73,6 +79,8 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
         """The samples a trajectory must have."""
         if self.kind == DF_SPECTRAL:
             return 2
+        if self.kind == DF_SPLINE:
+            return self.order + 1
         var some = self.size() if self.periodic else max(self.size(), self.boundary())
         return max(some, self.window) if self.kind == DF_SMOOTHED else some
 
@@ -120,7 +128,8 @@ struct SindyAlong(Movable):
     var method: SindyDerivative
     var band: SindyBand
     var smoother: SindyBand
-    var lines: Int      # a spectral derivative's: the field, and then its derivative, a period a row, where the periods are not rows already
+    var lines: Int      # of a derivative asked of another family: the field, and then the answers, an axis a row, where it is not one already
+    var slopes: Int     # a spline's: its derivative, made with its values
     var period: Float64
     var count: Int
 
@@ -128,12 +137,18 @@ struct SindyAlong(Movable):
         self.method = method
         self.count = count
         self.lines = 0
+        self.slopes = 0
         self.period = 0.0
         self.band = SindyBand(coords, spans, 0, 0, n, inner, method.size(), method.boundary(), method.d, method.periodic, False)
         self.smoother = SindyBand(coords, spans, 0, 0, n, inner, method.window, 0, 0, False, True)
         if method.kind == DF_SPECTRAL:
             if inner > 1:
                 self.lines = places.part(2 * count)
+            return
+        if method.kind == DF_SPLINE:
+            self.slopes = places.part(count)
+            if inner > 1:
+                self.lines = places.part(3 * count)
             return
         self.band.windows = places.part(n * WN_LEN)
         self.band.weights = places.part(n * self.band.width())
@@ -151,13 +166,37 @@ struct SindyAlong(Movable):
                 each = dv(two[1]) - dv(two[0])
             self.period = Float64(self.band.n) * each
             return
+        if self.method.kind == DF_SPLINE:
+            return
         self.band.make(c)
         if self.method.kind == DF_SMOOTHED:
             c.put(self.smoother.boundary, savgol_table(self.method.window, self.method.degree))
             self.smoother.make(c)
 
+    def smooth[C: SindyColumn](self, mut c: C, src: Int, dst: Int, back: Bool, starts: List[Int]) raises:
+        """The field at `src` smoothed, or (`back`) the transposed product, which a spline has not (sindy/sindy_entry.mojo `_linear`). `starts`:
+        where the trajectories begin, then the end."""
+        if self.method.kind != DF_SPLINE:
+            self.smoother.apply(c, src, dst, self.count, back)
+            return
+        var n = self.band.n
+        var inner = self.band.inner
+        if inner == 1:
+            spline_slopes(c, src, dst, self.slopes, self.count // n, n, starts, self.band.coords, self.method.order, self.method.smoothing,
+                          self.method.periodic)
+            return
+        var values = self.lines + self.count
+        c.run[SC_TURN](self.count, 0, 4, QuadArgs(src, self.lines, n, inner))
+        spline_slopes(c, self.lines, values, values + self.count, self.count // n, n, starts, self.band.coords, self.method.order,
+                      self.method.smoothing, self.method.periodic)
+        c.run[SC_TURN](self.count, 0, 4, QuadArgs(values, dst, inner, n))
+        c.run[SC_TURN](self.count, 0, 4, QuadArgs(values + self.count, self.slopes, inner, n))
+
     def slope[C: SindyColumn](self, mut c: C, src: Int, dst: Int, back: Bool) raises:
         """The derivative of the field at `src` (already smoothed where the method smooths), or the transposed product of it."""
+        if self.method.kind == DF_SPLINE:
+            c.run[SC_COLUMN](self.count, 0, 4, QuadArgs(self.slopes, dst, 1, 1, 0, 0, 1))
+            return
         if self.method.kind != DF_SPECTRAL:
             self.band.apply(c, src, dst, self.count, back)
             return
@@ -263,7 +302,7 @@ struct SindyRun(Movable):
         self.p = self.table.features
         self.wide = lib.inputs()
         self.derived = targets and not data.discrete and data.slope_at == 0
-        var smooths = self.derived and method.kind == DF_SMOOTHED
+        var smooths = self.derived and method.smooths()
         self.spans = places.part(len(data.starts) + 1)
         self.coords = places.part(data.times)
         self.step_at = places.part(1)
@@ -344,7 +383,7 @@ struct SindyRun(Movable):
         c.load(self.x, g.x_at, n * d, False, g.x_there)
         if self.derived:
             if self.seen != self.x:
-                self.along.smoother.apply(c, self.x, self.seen, n * d, False)
+                self.along.smooth(c, self.x, self.seen, False, g.starts)
         if self.z != self.seen:
             self._column(c, self.seen, d, 0, self.z, self.wide, 0, d, False)
         if self.u != 0:
@@ -419,7 +458,7 @@ struct SindyRun(Movable):
             self.along.slope(c, y_bar, self.field, True)
             self._column(c, self.field, d, 0, self.seen_bar, d, 0, d, True)
         if self.x_bar != self.seen_bar:
-            self.along.smoother.apply(c, self.seen_bar, self.x_bar, n * d, True)
+            self.along.smooth(c, self.seen_bar, self.x_bar, True, g.starts)
 
 
 def spans_words(starts: List[Int]) -> List[UInt64]:

@@ -51,6 +51,15 @@
              {"function": "sindy.differentiate", "expect": [{"name": "x_dot", "values": [0.0, 0.5, 0.0, -0.5], "atol": 1e-6}], "values": [{"key": "transpose", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 0.0, 0.0, 0.0]}, {"key": "differentiation_method", "ref": "$m", "field": "differentiation_method"}, {"key": "t", "dtype": "F64", "shape": [], "data": [1.5707963267948966]}]},
              {"function": "sindy.differentiate", "tamper": true, "digest": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 1.0, 2.0, 0.0, 0.0, -1.0, -2.0]}, {"key": "differentiation_method", "ref": "$m", "field": "differentiation_method"}, {"key": "t", "dtype": "F64", "shape": [], "data": [1.5707963267948966]}]}]},
 
+  {"lane": "identity.w1315.spline-derivative", "profile": "identity",
+   "note": "SINDyDerivative(kind='spline', s=0) of two columns, t^3 and t, over uneven times, and the refusal of its transposed product. The tamper moves the first sample.",
+   "expect": [{"name": "x_dot", "values": [0.0, 1.0, 3.0, 1.0, 12.0, 1.0, 48.0, 1.0], "atol": 1e-4}, {"name": "smoothed_x", "values": [0.0, 0.0, 1.0, 1.0, 8.0, 2.0, 64.0, 4.0], "atol": 1e-4}],
+   "expect_source": "The cubic spline through four samples is the one cubic through them, t^3 and t themselves: their slopes at 0, 1, 2 and 4 are 3 t^2 and 1.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"function": "sindy.sindy_derivative", "values": [{"key": "kind", "kind": "str", "text": "spline"}, {"key": "s", "kind": "float", "number": 0.0}], "as": "$m"},
+             {"function": "sindy.differentiate", "refusal": "chooses its knots by the samples", "values": [{"key": "transpose", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 0.0, 0.0, 0.0]}, {"key": "differentiation_method", "ref": "$m", "field": "differentiation_method"}]},
+             {"function": "sindy.differentiate", "tamper": true, "digest": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 1.0, 1.0, 8.0, 2.0, 64.0, 4.0]}, {"key": "differentiation_method", "ref": "$m", "field": "differentiation_method"}, {"key": "t", "dtype": "F64", "shape": [4], "data": [0.0, 1.0, 2.0, 4.0]}]}]},
+
   {"lane": "identity.w1315.scaled-gradient", "profile": "identity",
    "note": "sparse_regression_vjp with normalize_columns and no refit: of SR3 with L1, whose penalty and answer both read the feature's length, and of STLSQ's ridge. The tamper moves the first target of the last.",
    "expect": [{"name": "grad_theta", "values": [-0.1, -0.2], "atol": 1e-6}, {"name": "grad_y", "values": [0.1, 0.2], "atol": 1e-6}],

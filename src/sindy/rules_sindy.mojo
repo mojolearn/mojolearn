@@ -425,7 +425,7 @@ struct SindyRules(RuleFamily):
         if name == _SCORE:
             return String(". Its rule serves x, x_dot, u and coef, x given as a tensor; t has no gradient")
         if name == _SLOPE:
-            return String(". Its rule serves the answer x_dot in x; the times t have no gradient")
+            return String(". Its rule serves the answer x_dot in x, of every method but SINDyDerivative's spline; the times t have no gradient")
         if name == _HELD:
             return String(". Its rule serves coef")
         if name == _SIMULATE:

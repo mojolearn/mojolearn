@@ -1,6 +1,6 @@
 {
   "module": "sindy",
-  "declares": {"repeatable": ["polynomial_library", "fourier_library", "identity_library", "concat_library", "tensored_library", "generalized_library", "pde_library", "finite_difference", "smoothed_finite_difference", "spectral_derivative", "stlsq", "sr3", "ssr", "frols", "constrained_sr3", "library_transform", "library_transform_vjp", "library_feature_names", "differentiate", "sparse_regression", "sparse_regression_vjp", "fit_model", "fit_model_vjp", "predict_model", "predict_model_vjp", "score_model", "score_model_vjp", "simulate_model", "model_equations", "model_feature_names", "model_coefficients"]},
+  "declares": {"repeatable": ["polynomial_library", "fourier_library", "identity_library", "concat_library", "tensored_library", "generalized_library", "pde_library", "finite_difference", "smoothed_finite_difference", "spectral_derivative", "sindy_derivative", "stlsq", "sr3", "ssr", "frols", "constrained_sr3", "library_transform", "library_transform_vjp", "library_feature_names", "differentiate", "sparse_regression", "sparse_regression_vjp", "fit_model", "fit_model_vjp", "predict_model", "predict_model_vjp", "score_model", "score_model_vjp", "simulate_model", "model_equations", "model_feature_names", "model_coefficients"]},
   "source": "lane w1292 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01): the sparse identification of nonlinear dynamics with PySINDy's names (SINDy and its feature libraries, differentiation methods and optimizers). Searched before adding (src/core/schema, docs/plans/CAPABILITY_AUDIT_2026-12-21.md): no thresholded least squares, no relaxed regression and no table of candidate functions; differentiate.derivative takes a function and not samples, signal.savgol_filter one window at a time in float32; linear_model's Lasso and OrthogonalMatchingPursuit are other regressions, offered to the same table by library_transform. Used and not written again: the evaluator of saved programs, the substitution's cells, the random streams, and, called by name, integrate.solve_ivp, signal.savgol_coeffs (the smoothing weights) and fftpack.diff (the periodic derivative).",
   "note": "sindy/admit.mojo states the request: of array k its dtype word at int 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on. A library, a differentiation method and an optimizer are one uint32 array each (sindy/words.mojo PK_*), which the objects hold and stand for. A model is its settings and its coefficients, an array: nothing is an object the core holds.",
   "shared": {
@@ -165,6 +165,20 @@
       "signature": ["d", "axis", "*", "device"],
       "entry": {"operation": 10}, "arrays": [], "params": ["d", "axis", "device"], "outputs": {"like": "finite_difference"},
       "conformance": {"refusal": {"param": "d", "kind": "int", "value": 0, "text": "ValueError: mojolearn.sindy.SpectralDerivative: Derivative order must be greater than 0"}}
+    },
+    {
+      "name": "sindy_derivative",
+      "doc": "The first derivative by a method of its own kind, what SINDyDerivative(kind='spline', s=..., order=...) holds: of each curve and trajectory the spline interpolate.splrep makes with this s, and its slopes at the samples. A model fitted with it takes its features from the spline's values too. splrep chooses the knots on the host, one curve after another, and the times are read there. It has no gradient in the samples: a model that must be differentiated in them takes another method. Example: with s=0 the derivative of t^3 at t = 0, 1, 2, 3 is (0, 3, 12, 27).",
+      "signature": ["kind", "s", "order", "periodic", "axis", "*", "device"],
+      "entry": {"operation": 34}, "arrays": [],
+      "params": [
+        {"name": "kind", "type": "enum", "default": "spline", "pack": {"int": 214}, "spellings": {"spline": 0}, "enum_text": "NotImplementedError: mojolearn.sindy.SINDyDerivative: kind {repr} is not available: use 'spline'; FiniteDifference, SmoothedFiniteDifference (Savitzky and Golay's filter) and SpectralDerivative are the other methods", "kind_texts": ["TypeError: mojolearn.sindy.SINDyDerivative: kind must be a str, got int", "TypeError: mojolearn.sindy.SINDyDerivative: kind must be a str, got float", "TypeError: mojolearn.sindy.SINDyDerivative: kind must be a str, got bool", "", "TypeError: mojolearn.sindy.SINDyDerivative: kind must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'spline', a smoothing spline."},
+        {"name": "s", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.sindy.SINDyDerivative: s must be a real number, got bool", "TypeError: mojolearn.sindy.SINDyDerivative: s must be a real number, got str", "TypeError: mojolearn.sindy.SINDyDerivative: s must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The sum of squared residuals a curve's spline is allowed: 0 goes through the samples, more is smoother."},
+        {"name": "order", "type": "number", "integral_only": true, "default": 3, "pack": {"int": 203}, "kind_texts": ["", "TypeError: mojolearn.sindy: order must be an int, got float", "TypeError: mojolearn.sindy: order must be an int, got bool", "TypeError: mojolearn.sindy: order must be an int, got str", "TypeError: mojolearn.sindy: order must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree of the spline, from 1 to 5."},
+        {"name": "periodic", "type": "truthy", "default": false, "pack": {"int": 208}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the spline is periodic, of the period from the first sample to the last, whose value is then the first one's."},
+        "axis", "device"],
+      "outputs": {"like": "finite_difference"},
+      "conformance": {"refusal": {"param": "kind", "kind": "str", "value": "kalman", "text": "NotImplementedError: mojolearn.sindy.SINDyDerivative: kind 'kalman' is not available: use 'spline'; FiniteDifference, SmoothedFiniteDifference (Savitzky and Golay's filter) and SpectralDerivative are the other methods"}}
     },
     {
       "name": "stlsq",
@@ -503,7 +517,7 @@
     {
       "name": "DifferentiationMethod", "signature": ["differentiation_method", "*", "device"],
       "stands_for": {"array": "differentiation_method", "all_languages": true},
-      "doc": "A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference and SpectralDerivative make one. Called with x and t it answers the derivative of x.",
+      "doc": "A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference, SpectralDerivative and SINDyDerivative make one. Called with x and t it answers the derivative of x.",
       "methods": [{"name": "__call__", "function": "differentiate", "signature": ["x", "t", "lengths", "transpose"]}]
     },
     {
@@ -517,6 +531,10 @@
     {
       "name": "SpectralDerivative", "makes": "DifferentiationMethod", "signature": ["d", "axis", "*", "device"], "fit": "spectral_derivative", "keeps": ["differentiation_method"],
       "doc": "The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1)."
+    },
+    {
+      "name": "SINDyDerivative", "makes": "DifferentiationMethod", "signature": ["kind", "s", "order", "periodic", "axis", "*", "device"], "fit": "sindy_derivative", "keeps": ["differentiation_method"],
+      "doc": "The slopes of a smoothing spline, PySINDy's SINDyDerivative(kind='spline', s=0.01, order=3)."
     },
     {
       "name": "SparseOptimizer", "signature": ["optimizer", "*", "device"],
