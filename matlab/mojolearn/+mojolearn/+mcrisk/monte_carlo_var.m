@@ -1,5 +1,5 @@
 function varargout = monte_carlo_var(varargin)
-%MONTE_CARLO_VAR  Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.
+%MONTE_CARLO_VAR  Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors. The scenarios and the tail are computed on the library's device; weights, mean and cov, a number or a row a risk factor, are read on the host, where the covariance is factored (each of its columns is formed from the ones before it), and the two answers are numbers made there; with return_pnl the scenarios' pnl comes to the host with them.
 %   [value_at_risk, expected_shortfall, k, pnl] = mojolearn.mcrisk.monte_carlo_var(weights, mean, cov, confidence, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     weights: an array (F32). The portfolio's exposure to each risk factor.

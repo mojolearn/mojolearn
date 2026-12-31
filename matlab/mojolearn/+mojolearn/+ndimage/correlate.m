@@ -1,5 +1,5 @@
 function varargout = correlate(varargin)
-%CORRELATE  Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order. Which weights are 0 decides which elements a window has, so the weights are read on the host; the input is read where it lies.
+%CORRELATE  Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order.
 %   [out] = mojolearn.ndimage.correlate(input, weights, mode, cval, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.

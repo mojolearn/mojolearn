@@ -1,5 +1,5 @@
 function varargout = insert(varargin)
-%INSERT  The same spline over its knots and x put in m times, SciPy's insert(x, tck, m, per), by Boehm's rule: (t, c, k), c padded with zeros to the knots' length. x lies in [t[k], t[n]] (ValueError otherwise). per=1 keeps a periodic spline periodic: the knots and coefficients of one end are written again at the other, a period away (ValueError when x has fewer than k knots inside on both sides). Example: insert(0.5, ([0, 0, 1, 1], [0, 1], 1)) has t = [0, 0, 0.5, 1, 1] and c = [0, 0.5, 1, 0, 0].
+%INSERT  The same spline over its knots and x put in m times, SciPy's insert(x, tck, m, per), by Boehm's rule: (t, c, k), c padded with zeros to the knots' length. x lies in [t[k], t[n]] (ValueError otherwise). per=1 keeps a periodic spline periodic: the knots and coefficients of one end are written again at the other, a period away (ValueError when x has fewer than k knots inside on both sides); with per=1 the knots are read and changed on the host. Example: insert(0.5, ([0, 0, 1, 1], [0, 1], 1)) has t = [0, 0, 0.5, 1, 1] and c = [0, 0.5, 1, 0, 0].
 %   [t, c, k] = mojolearn.interpolate.insert(x, t, c, k, m, per, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     t: an array (F64). The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).

@@ -1,8 +1,9 @@
 function varargout = materialize_one(varargin)
-%MATERIALIZE_ONE  A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is.
+%MATERIALIZE_ONE  A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is. The arrays are pack_one's: for 'int8' its codes as value and its exponents as exponents.
 %   [values] = mojolearn.lowbit.materialize_one(value, name, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     value: an array (F32/F64/I32/I64/BF16/I8), or a struct of its parts (value_exponents). Bfloat16 bits, int8 codes (with value_exponents) or any other array.
+%     value: an array (F32/F64/I32/I64/BF16/I8). Bfloat16 bits, int8 codes (with exponents) or any other array.
+%     exponents: an array (F32/F64/I32/I64/BF16/I8), optional. The exponents of int8 codes (int32, one per row).
 %     name: A name for error messages (Python reads none here) (str, default "weight").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: values

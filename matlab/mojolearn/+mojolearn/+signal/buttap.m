@@ -1,9 +1,9 @@
 function varargout = buttap(varargin)
-%BUTTAP  The analog Butterworth lowpass prototype of order N with cutoff 1 rad/s (scipy.signal.buttap): zeros (none), poles and gain. Example: buttap(1) is ([], [-1], 1.0).
+%BUTTAP  The analog Butterworth lowpass prototype of order N with cutoff 1 rad/s (scipy.signal.buttap): zeros (none), poles and gain. A small computation in float64 on the CPU whatever device is given. Example: buttap(1) is ([], [-1], 1.0).
 %   [z, p, k] = mojolearn.signal.buttap(N, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     N: The order of the filter (int, required).
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: z, p, k
 %     z: The zeros, complex128.
 %     p: The poles, complex128.

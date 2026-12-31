@@ -6,7 +6,7 @@ classdef HighlyVariableGenes < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     flavor: ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean (str, default "seurat").
+%     flavor: ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean; ``'seurat_v3_paper'`` does the same and, with several batches, orders the genes by the number of batches that chose them before their median rank (``'seurat_v3'``: the rank first), as Scanpy does (str, default "seurat").
 %     n_top_genes: Keep this many genes (int|None, default null).
 %     min_mean: The cutoff on the mean when ``n_top_genes`` is None (float, default 0.0125).
 %     max_mean: The cutoff on the mean when ``n_top_genes`` is None (float, default 3.0).

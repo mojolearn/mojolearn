@@ -1,5 +1,5 @@
 function varargout = order_filter(varargin)
-%ORDER_FILTER  Replace each element by the one of the given rank, 0 the smallest, among those under the footprint domain around it (scipy.signal.order_filter); the array is zero past its edges. a has any number of axes, domain as many, each of odd length, its nonzero elements the footprint. The answer is float32 for a float32 a, else float64; the same bits on every device. Example: order_filter([3, 1, 2], [1, 1, 1], 2) is [3, 3, 2].
+%ORDER_FILTER  Replace each element by the one of the given rank, 0 the smallest, among those under the footprint domain around it (scipy.signal.order_filter); the array is zero past its edges. a has any number of axes, domain as many, each of odd length, its nonzero elements the footprint. The answer is float32 for a float32 a, else float64; the same bits on every device. The footprint domain is read on the host: which of its elements are nonzero says how many samples are sorted at each place, and which. Example: order_filter([3, 1, 2], [1, 1, 1], 2) is [3, 3, 2].
 %   [out] = mojolearn.signal.order_filter(a, domain, rank, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32/F64). The array, real, of any number of axes.

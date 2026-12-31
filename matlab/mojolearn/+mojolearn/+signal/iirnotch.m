@@ -1,5 +1,5 @@
 function varargout = iirnotch(varargin)
-%IIRNOTCH  A second-order filter that removes one frequency (scipy.signal.iirnotch): (b, a). float64, the same on every machine. Raises ValueError when w0 is not between 0 and fs / 2. Example: iirnotch(0.5, 1) is ([0.5, 0, 0.5], [1, 0, 0]).
+%IIRNOTCH  A second-order filter that removes one frequency (scipy.signal.iirnotch): (b, a). A small computation in float64 on the CPU whatever device is given; the same on every machine. Raises ValueError when w0 is not between 0 and fs / 2. Example: iirnotch(0.5, 1) is ([0.5, 0, 0.5], [1, 0, 0]).
 %   [b, a] = mojolearn.signal.iirnotch(w0, Q, fs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     w0: The frequency to remove or keep, in fs's units (float, required).

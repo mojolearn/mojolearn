@@ -1,5 +1,5 @@
 function varargout = iircomb(varargin)
-%IIRCOMB  A comb filter that removes ('notch') or keeps ('peak') w0 and its multiples (scipy.signal.iircomb): (b, a). fs must be a multiple of w0. pass_zero sets the comb's teeth at 0 or between. float64, the same on every machine. Example: iircomb(0.5, 2) has b [0.5, 0, 0, 0, -0.5] and a [1, 0, 0, 0, 0].
+%IIRCOMB  A comb filter that removes ('notch') or keeps ('peak') w0 and its multiples (scipy.signal.iircomb): (b, a). fs must be a multiple of w0. pass_zero sets the comb's teeth at 0 or between. A small computation in float64 on the CPU whatever device is given; the same on every machine. Example: iircomb(0.5, 2) has b [0.5, 0, 0, 0, -0.5] and a [1, 0, 0, 0, 0].
 %   [b, a] = mojolearn.signal.iircomb(w0, Q, ftype, fs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     w0: The frequency to remove or keep, in fs's units (float, required).

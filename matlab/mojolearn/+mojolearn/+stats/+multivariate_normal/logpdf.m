@@ -4,7 +4,7 @@ function varargout = logpdf(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64). The points: the last axis holds the coordinates (in one dimension a vector is that many points).
 %     mean: an array (F64), optional. The mean, a vector or (in one dimension) a number; None is 0.
-%     cov: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is.
+%     cov: an array (F64), optional. The covariance: a symmetric matrix (its lower triangle is read), its diagonal, or a number that times the identity. Or a stats.Covariance (the parts it holds): its factor is used as it is; where the parts lie on a GPU, the four numbers among them that name the factor's form are read on the host, because they decide which steps run, and the factor itself stays.
 %     allow_singular: Take a singular covariance: the density is that on the subspace it spans, 0 off it (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result

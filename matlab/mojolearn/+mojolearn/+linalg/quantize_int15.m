@@ -1,5 +1,5 @@
 function varargout = quantize_int15(varargin)
-%QUANTIZE_INT15  A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).
+%QUANTIZE_INT15  A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1). A code is hi * 128 + lo, within -16383 .. 16383. A row that holds a NaN has the exponent 2147483647 and the codes 0, and dequantize_int15 and matmul_int15 read it as NaN.
 %   [hi, lo, exponents] = mojolearn.linalg.quantize_int15(x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/I32/I64/BF16/I8). The float32 matrix.

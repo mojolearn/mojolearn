@@ -1,5 +1,5 @@
 function varargout = mc_american(varargin)
-%MC_AMERICAN  The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian motion.
+%MC_AMERICAN  The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian motion. The paths, the regressions and their sums are computed on the library's device; the price and its standard error are two numbers, made on the host from those sums.
 %   [price, stderr, n_paths] = mojolearn.mcrisk.mc_american(flag, S, K, T, r, sigma, q, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     flag: 'c' or 'p' (str, required).

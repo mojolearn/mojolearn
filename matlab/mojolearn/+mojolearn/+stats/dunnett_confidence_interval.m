@@ -1,12 +1,12 @@
 function varargout = dunnett_confidence_interval(varargin)
-%DUNNETT_CONFIDENCE_INTERVAL  Confidence intervals of all the differences of dunnett together (DunnettResult.confidence_interval): each difference with the critical value of the test at the level times its standard error to both sides, or to the side of the test's alternative; float64.
+%DUNNETT_CONFIDENCE_INTERVAL  Confidence intervals of all the differences of dunnett together (DunnettResult.confidence_interval): each difference with the critical value of the test at the level times its standard error to both sides, or to the side of the test's alternative; float64. The sizes, n_samples and n_control, are read on the host, because they decide how many places the integral is taken at; the other fields are read, and the bounds stay, where they lie.
 %   [low, high] = mojolearn.stats.dunnett_confidence_interval(difference, standard_error, df, n_samples, n_control, confidence_level, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     difference: an array (F64). The result's field of this name.
 %     standard_error: an array (F64). The result's field of this name.
 %     df: an array (F64). The result's field of this name.
-%     n_samples: an array (F64). The result's field of this name.
-%     n_control: an array (F64). The result's field of this name.
+%     n_samples: an array (F64). The result's field of this name, read on the host.
+%     n_control: an array (F64). The result's field of this name, read on the host.
 %     confidence_level: The confidence level all the intervals hold together, between 0 and 1 (int|float, default 0.95).
 %     alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater' (a sample's mean above the control's) (str, default "two-sided").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

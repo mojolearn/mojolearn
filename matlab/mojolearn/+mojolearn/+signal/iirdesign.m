@@ -1,5 +1,5 @@
 function varargout = iirdesign(varargin)
-%IIRDESIGN  Design the IIR filter of least order that loses at most gpass dB in the passband wp and at least gstop dB in the stopband ws (scipy.signal.iirdesign). The band type follows from the edges: a lowpass has wp below ws, a bandpass its passband inside the stopband's edges. ftype is 'ellip', 'butter', 'cheby1' or 'cheby2'. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. Computed in float64. Example: iirdesign(0.2, 0.3, 1, 40, ftype='butter', output='sos').
+%IIRDESIGN  Design the IIR filter of least order that loses at most gpass dB in the passband wp and at least gstop dB in the stopband ws (scipy.signal.iirdesign). The band type follows from the edges: a lowpass has wp below ws, a bandpass its passband inside the stopband's edges. ftype is 'ellip', 'butter', 'cheby1' or 'cheby2'. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: iirdesign(0.2, 0.3, 1, 40, ftype='butter', output='sos').
 %   [b, a, z, p, k, sos] = mojolearn.signal.iirdesign(wp, ws, gpass, gstop, analog, ftype, output, fs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     wp: The passband's edge, or its two edges: in half-cycles per sample, in fs's units when fs is given, in rad/s for an analog filter (int|float|list|tuple|array, required).
@@ -10,7 +10,7 @@ function varargout = iirdesign(varargin)
 %     ftype: 'ellip', 'butter', 'cheby1' or 'cheby2'; a Bessel filter has no order selection and is refused. SciPy's longer names are the same filters: 'elliptic' and 'cauer' are 'ellip', 'butterworth' is 'butter', 'chebyshev1' and 'chebyshevi' are 'cheby1', 'chebyshev2' and 'chebyshevii' are 'cheby2' (str, default "ellip").
 %     output: 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with) (str, default "ba").
 %     fs: The sampling frequency; None is SciPy's default unit (float|None, default null).
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: b, a, z, p, k, sos
 %     b: output='ba': the numerator.
 %     a: output='ba': the denominator.

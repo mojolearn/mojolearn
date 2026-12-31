@@ -58,6 +58,15 @@ inline const char *category_word(std::int64_t code) noexcept {
         case 12: return "DegenerateDataWarning";
         case 13: return "EfficiencyWarning";
         case 14: return "FutureWarning";
+        case 15: return "MatrixRankWarning";
+        case 16: return "IntegrationWarning";
+        case 17: return "ODEintWarning";
+        case 18: return "BadCoefficients";
+        case 19: return "MatWriteWarning";
+        case 20: return "WavFileWarning";
+        case 21: return "LinAlgWarning";
+        case 22: return "ClusterWarning";
+        case 23: return "ConvergenceWarning";
         default: return "Warning";
     }
 }
@@ -66,9 +75,11 @@ inline const char *category_word(std::int64_t code) noexcept {
 /// that says none.
 inline const char *error_word(std::string_view kind) noexcept {
     if (kind == "ArithmeticError") return "INVALID_ARGUMENT";
+    if (kind == "ArpackNoConvergence") return "NOT_CONVERGED";
     if (kind == "AttributeError") return "UNSUPPORTED_OPERATION";
     if (kind == "BrokenPipeError") return "IO_ERROR";
     if (kind == "BufferError") return "INVALID_ARGUMENT";
+    if (kind == "ClusterError") return "NOT_CONVERGED";
     if (kind == "ConnectionAbortedError") return "IO_ERROR";
     if (kind == "ConnectionError") return "IO_ERROR";
     if (kind == "ConnectionRefusedError") return "IO_ERROR";
@@ -80,6 +91,7 @@ inline const char *error_word(std::string_view kind) noexcept {
     if (kind == "FileNotFoundError") return "IO_ERROR";
     if (kind == "FitError") return "NOT_CONVERGED";
     if (kind == "FloatingPointError") return "INVALID_ARGUMENT";
+    if (kind == "FortranFormattingError") return "INVALID_ARGUMENT";
     if (kind == "GradcheckError") return "VERIFICATION_FAILED";
     if (kind == "IOError") return "IO_ERROR";
     if (kind == "ImportError") return "UNSUPPORTED_OPERATION";
@@ -90,15 +102,21 @@ inline const char *error_word(std::string_view kind) noexcept {
     if (kind == "LibraryError") return "LIBRARY_NOT_FOUND";
     if (kind == "LinAlgError") return "INVALID_ARGUMENT";
     if (kind == "LookupError") return "INVALID_ARGUMENT";
+    if (kind == "MatReadError") return "INVALID_ARGUMENT";
+    if (kind == "MatWriteError") return "INVALID_ARGUMENT";
     if (kind == "MemoryError") return "OUT_OF_MEMORY";
     if (kind == "ModuleNotFoundError") return "UNSUPPORTED_OPERATION";
+    if (kind == "NegativeCycleError") return "INVALID_ARGUMENT";
+    if (kind == "NoConvergence") return "NOT_CONVERGED";
     if (kind == "NotADirectoryError") return "IO_ERROR";
     if (kind == "NotFittedError") return "NOT_FITTED";
     if (kind == "NotImplementedError") return "UNSUPPORTED_OPERATION";
     if (kind == "OSError") return "IO_ERROR";
     if (kind == "OdrError") return "WRONG_STATE";
     if (kind == "OverflowError") return "INVALID_ARGUMENT";
+    if (kind == "ParseArffError") return "INVALID_ARGUMENT";
     if (kind == "PermissionError") return "IO_ERROR";
+    if (kind == "QhullError") return "INVALID_ARGUMENT";
     if (kind == "RecursionError") return "INVALID_ARGUMENT";
     if (kind == "RocmRuntimeConflict") return "LIBRARY_NOT_FOUND";
     if (kind == "StopIteration") return "WRONG_STATE";
