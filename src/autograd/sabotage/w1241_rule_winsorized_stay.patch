@@ -1,12 +1,9 @@
 diff --git a/metricsfn/rules_mstats.mojo b/metricsfn/rules_mstats.mojo
 --- a/metricsfn/rules_mstats.mojo
 +++ b/metricsfn/rules_mstats.mojo
-@@ -586,7 +586,7 @@
-     var least = s.p.scale(s.p.largest(s.p.pick(kept, s.p.scale(h.x, Float32(-1)), some), last), Float32(-1))
+@@ -587,3 +587,5 @@
      var below = s.p.compare(RULE_LT, h.x, least)
      var above = s.p.compare(RULE_GT, h.x, most)
--    return s.p.pick(below, least, s.p.pick(above, most, h.x))
-+    return s.p.add(h.x, s.hold(s.p.sub(s.p.pick(below, least, s.p.pick(above, most, h.x)), h.x)))  # SABOTAGE w1241-rule-winsorized-stay: a replaced value keeps its own weight
-
-
- def _winsorized(call: RuleCall, mut s: RuleStatement) raises -> Int:
++    if below >= 0:  # SABOTAGE w1241-rule-winsorized-stay: a replaced value keeps its own weight
++        return s.p.add(h.x, s.hold(s.p.sub(s.p.pick(below, least, s.p.pick(above, most, h.x)), h.x)))
+     return s.p.pick(below, least, s.p.pick(above, most, h.x))

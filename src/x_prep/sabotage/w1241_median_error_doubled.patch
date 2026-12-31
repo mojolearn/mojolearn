@@ -1,12 +1,10 @@
 diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
 --- a/x_prep/stats_masked.mojo
 +++ b/x_prep/stats_masked.mojo
-@@ -512,7 +512,7 @@
+@@ -512,5 +512,5 @@
          var k = dto_int(_nearest(dsub(half, dmul(_Z995, dmul(D64_HALF, dsqrt(nn))))))
          if k >= 1:
              var line = p(q, 0) + 2 * t * p(q, 1)
 -            r = ddiv(dsub(_get_d(f, line + 2 * (kept - k)), _get_d(f, line + 2 * (k - 1))), dmul(D64_TWO, _Z995))
 +            r = ddiv(dsub(_get_d(f, line + 2 * (kept - k)), _get_d(f, line + 2 * (k - 1))), _Z995)  # SABOTAGE w1241-median-error-doubled: over z for 2 z
      _put_d(f, p(q, 3) + 2 * t, r)
-
-

@@ -1,12 +1,10 @@
 diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
 --- a/x_prep/stats_masked.mojo
 +++ b/x_prep/stats_masked.mojo
-@@ -347,7 +347,7 @@
+@@ -347,5 +347,5 @@
      if u == _MASKED:
          r = dmul(D64_HALF, dfrom_int(kept + 1)) if p(q, 4) != 0 else D64_ZERO
      elif u != _MISSING:
 -        r = dmul(D64_HALF, dfrom_int(_keys_below(f, line, kept, u, False) + _keys_below(f, line, kept, u, True) + 1))
 +        r = dfrom_int(_keys_below(f, line, kept, u, False) + 1)  # SABOTAGE w1241-tied-rank-low: equal values take the lowest of their ranks
      _put_d(f, p(q, 5) + 2 * (c * n + ldi(f, p(q, 1) + t)), r)
-
-
