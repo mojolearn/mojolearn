@@ -178,6 +178,9 @@ class Callee:
         self.arrays = {a["name"]: a for a in arrays if a.get("name")}
         self.names = _named(params) | set(self.arrays) | _named(row.get("signature"))
         self.names |= _named(row.get("python_block_keywords"))
+        # (lane w1221) a parameter's documented other names, which the core takes onto its own at a construction, a
+        # session's included (core/member_param_aliases.mojo: GradientBoosting's max_depth is its depth)
+        self.names |= {a for p in params for a in p.get("aliases") or ()}
         if isinstance(row.get("python_pair"), dict):
             self.names |= set(row["python_pair"])
         for x in params + arrays:

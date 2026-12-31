@@ -327,6 +327,32 @@ def _estimator_case(node, owners, words):
             objects[target][1].update(_given_words(call["set_params"]))
         if isinstance(call.get("method"), str) and call["method"] not in HOLDING and not _refuses(call):
             ran(target)
+            if call["method"] == "function" and target in objects and objects[target][0] == "Session":
+                _node_words(call, owners, words)
+
+
+def _node_words(call, owners, words):
+    """The words of a public function that a Session runs as a node of its program (lane w1221): Session.function's values
+    are the texts "function", the path, and "arguments", the call's named arguments as JSON. Before, the words of
+    functions that a verify test can call in this form alone (sde.sdeint, dde.solve_dde_vjp: their equations are
+    programs, their arrays tensors) were reported as passed by no test.
+
+    A path is a function's when no part of it begins with a capital: "PCA", "PCA.fit" and what holds "@new" or
+    "@state" are an estimator's nodes, which run nothing until a later one fits them, and are not read. An argument given
+    by position has no name here and is not read either: such a word stays reported, never passed."""
+    given = _given_words(call.get("values"))
+    path = given.get("function", "")
+    if "." not in path or any(part[:1].isupper() for part in path.split(".")):
+        return
+    try:
+        arguments = json.loads(given.get("arguments", "{}"))
+    except ValueError:
+        return  # (tools/ops/check_verify_test_words.py's finding)
+    if not isinstance(arguments, dict) or "@new" in arguments or "@state" in arguments:
+        return
+    owners.add(path)
+    for k, w in _given_words(arguments).items():
+        words.add((path, k, w))
 
 
 def _function_words(node, owner, words):
