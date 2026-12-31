@@ -95,6 +95,17 @@ def _by_hand[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises:
     s.backward(total(s, recorded[0]), False)
     _are(gradient(s, a, d), 6.0, 10.0, "the derivative of the recorded product in a")
     _are(gradient(s, b, d), 2.0, 4.0, "the derivative of the recorded product in b")
+    # A computed tensor the gradient does not depend on (lane w1201; before lane w1194 it raised "no gradient"). The same
+    # f through m = a a: l2 = sum(m b), H v over a and m along (0.5, 1) and (1, -1). BY HAND: the gradients are
+    # g_a = a b + a b (m's two edges) and g_m = b; d = sum(g_a va) + sum(g_m vm) reads a and b, never m: its derivative in a
+    # is b va + b va = (1.5 + 1.5, 5 + 5) = (3, 10), in m zero.
+    var m = op2(s, _MUL, a, a)
+    var l2 = total(s, op2(s, _MUL, m, b))
+    var mixed: List[Int] = [a, m]
+    var h3 = s.hvp(l2, mixed, [along_a, along_b])
+    _are(values(s, h3[0], d), 3.0, 10.0, "H v over a and a computed tensor, a's block")
+    _are(values(s, h3[1], d), 0.0, 0.0, "H v over a computed tensor the gradient does not depend on")
+    _are(gradient(s, a, d), 6.0, 10.0, "a's stored gradient after hvp over a computed tensor")
 
 
 def _network[E: Exec & Movable & Deinitable](mut s: OpsSession[E], others: Bool, mut launches: Int) raises -> List[Float32]:
