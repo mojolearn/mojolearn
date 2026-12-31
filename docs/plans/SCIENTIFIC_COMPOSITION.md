@@ -1189,6 +1189,22 @@ The mechanism, one for every solver: a solve is deterministic, so it is RUN AGAI
 - A row is checked when it is read (its kind and the bits of its point); a run that asks another point is refused.
 
 Served: `optimize.minimize` with `method='L-BFGS-B'` and `'Nelder-Mead'`. Every other method and solver refuses in words
-that name those. The point and its answer pass through host memory (a Program's run takes no device array of the
-library's own); the design, the cost and the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
+that name those. The design, the cost and the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
 `left.txt`.
+
+THE REPLAY ON SLOTS (lane w1252, 2026-12-31; written, not compiled, not run). The point and its answer no longer pass
+through host memory, on any column.
+- A Program's `run` and `vjp_if` take THE LIBRARY'S OWN LEND (`core/device_array_rule.mojo` DEVICE_ARRAY_OWN, the record a
+  function node is lent by; word 4 says how many words of the lender's buffer stand before the array) for inputs,
+  seeds and destinations: `autograd/program_slots.mojo`, one body generic over the executor, so NVIDIA, AMD, Apple and
+  the CPU library run the same statements. An input's leaf is the lent words (the executor names the lender's buffer
+  for the call); a program that may write an operand in place is given a device copy; an answer is copied once, on the
+  device, into its destination. A caller's device tensor keeps its own route (`program_device_execution.mojo`,
+  unchanged, Apple refused there: DLPack hands out no Metal address).
+- `vjp_if` given the program as its own condition and otherwise runs no decision: one recorded replay, the function
+  nodes' rules bound on its tape (`autograd/ops_api.mojo` `_function_graph`).
+- The tape keeps itself (`usermodel/asked.mojo`): the cell that asks writes the row's head; the replay reads the point
+  in the row and writes the answer into it. The rounds (`optimize/asked_run.mojo`) lend the operation everything it
+  reads and writes, once, and bring home the info rows alone.
+- THE ONE INTERFACE a solver family calls is `usermodel/replay.mojo` (`ProgramReplay`: `variables_are`, `evaluate_slots`,
+  `crossed`, `close`); its contract is that file's first note. Records: `~/mojolearn-evidence/w1252/`.

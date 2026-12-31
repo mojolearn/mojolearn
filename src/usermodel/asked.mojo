@@ -12,6 +12,14 @@ evaluation the tape has no row for, the point is kept in the problem's STATE wor
 answers zeros, and the body leaves before it keeps anything of that iteration. Between two runs the program is replayed
 at the kept point (usermodel/replay.mojo) and its answer becomes one more row.
 
+THE TAPE KEEPS ITSELF (lane w1252, 2026-12-31). The cell that meets the evaluation with no answer writes that row's
+head where the tape lies (its kind, its point, a zero direction) and counts the row; the replay then reads the point IN
+THE ROW and writes the answer INTO THE ROW (optimize/asked_run.mojo gives it the two places). So on a GPU library the
+tape is device words from the first round to the last, and no word of a point or of an answer comes to the host; on
+the CPU library the same statements write a host list. A tape has room for the rows of one iteration (AT_ROOM, the
+method's bound); a run that asks one more ends ASK_DIVERGED and writes nothing past the tape. Before, the rounds built
+each row on the host (`ask_tape_row`, deleted) from a point the operation brought home.
+
 THE SAVED ITERATION (the coordinator's item 1a, 2026-12-31). Where an iteration ends the body calls `ask_boundary`, keeps
 its few numbers (`ask_keep`) and its arrays (`ask_store`) in the state's words, and the tape's rows are spent: the next
 evaluation is row 0 of a new iteration. A later run begins there (`ask_resumes`, `ask_kept`, `ask_load`). So a round
@@ -27,7 +35,8 @@ THE TAPE of a problem (float32 words, read only here; whole numbers as bit patte
     AT_NAN        a NaN
     AT_D          the words of a point (the program's variables)
     AT_ANSWER     the answer words a row holds
-    AT_ANSWERED   the rows the tape holds
+    AT_ANSWERED   the rows the tape holds (written by the cell that makes a row)
+    AT_ROOM       the rows the tape has room for
     rows          from AT_HEAD on, `ask_row_words` each: [the ask's kind | the point, d | the direction, d | the answer]
 THE STATE of a problem (`ask_state_words`; zero before the first run, written here, kept between runs):
     AS_CURSOR     the evaluations made since the iteration began
@@ -46,6 +55,13 @@ THE CHECK. A row is the answer of evaluation k only if evaluation k is the one t
 its point (and of its direction) are compared when it is read. A run that asks anything else is not the run the tape
 was made by, and ends ASK_DIVERGED: its answers would be another point's. d compares an evaluation, on this route only.
 
+A FAMILY'S TAPE AND STATE (what a body's family gives the operation; optimize/asked_run.mojo is the model): one tape a
+problem, `ask_tape_begin(d, outputs, answer, rows)` with `rows` the most evaluations the body makes between two saved
+iterations, lent to the operation so that the cells' writes stay (a GPU library: device words); one state a problem,
+`ask_state_words` zeros before the first run, kept between runs. After a run that ended pending the family replays the
+program with its point at `ask_row_at(..) + 1` of the tape and its answer at `ask_row_at(..) + 1 + 2 d`, for the row the
+state names (`ask_pending_row`), before it runs the operation again.
+
 CARE: these cells are compiled into a kernel only where its body is instantiated with `ASKS` (optimize/objective_body.mojo
 `opt_objective`): no existing kernel holds a statement of this module. No launch, no allocation. State: none.
 UNSAFE MEMORY OPERATIONS: the words are read and written through the pointers the body already holds (the family's form:
@@ -62,7 +78,8 @@ comptime AT_NAN = 0
 comptime AT_D = 1
 comptime AT_ANSWER = 2
 comptime AT_ANSWERED = 3
-comptime AT_HEAD = 4
+comptime AT_ROOM = 4
+comptime AT_HEAD = 5
 
 # ---- the state's words
 comptime AS_CURSOR = 0
@@ -193,13 +210,24 @@ def _ask_row(tape: UF32P, state: UF32P, kind: Int, x: UF32P) -> Int:
             return cursor
         state[unsafe_offset=AS_STATE] = int_word(ASK_DIVERGED)
         return -1
-    # the first evaluation the tape has no answer for: its point is kept for the replay
+    # the first evaluation the tape has no answer for. A tape has room for one iteration's rows (the method's bound): a
+    # run that asks one more is not one the tape can answer, and nothing is written past it
+    if cursor >= word_int(base[unsafe_offset=AT_ROOM]):
+        state[unsafe_offset=AS_STATE] = int_word(ASK_DIVERGED)
+        return -1
+    # its point is kept for the replay, and ITS ROW IS MADE HERE, where the tape lies (lane w1252; module note): the
+    # kind, the point, a zero direction, and the count of rows. The answer's words are the replay's to write
     state[unsafe_offset=AS_STATE] = int_word(ASK_PENDING)
     state[unsafe_offset=AS_KIND] = int_word(kind)
     state[unsafe_offset=AS_ROW] = int_word(cursor)
+    var made = base.unsafe_offset(AT_HEAD + cursor * ask_row_words(d, word_int(base[unsafe_offset=AT_ANSWER])))
+    made[unsafe_offset=0] = int_word(kind)
     for e in range(d):  # small-loop(the point's words)
         state[unsafe_offset=AS_POINT + e] = x[unsafe_offset=e]
         state[unsafe_offset=AS_POINT + d + e] = Float32(0.0)
+        made[unsafe_offset=1 + e] = x[unsafe_offset=e]
+        made[unsafe_offset=1 + d + e] = Float32(0.0)
+    base[unsafe_offset=AT_ANSWERED] = int_word(cursor + 1)
     return -1
 
 
@@ -243,12 +271,19 @@ def ask_pending_row(state: UF32P) -> Int:
     return word_int(state[unsafe_offset=AS_ROW])
 
 
-# ---------------------------------------------------------------- the host's side: a tape under construction
+# ---------------------------------------------------------------- the host's side: a tape's first words, its rows' places
 
 
-def ask_tape_begin(d: Int, outputs: Int, answer: Int) -> List[Float32]:
-    """The tape of a problem of d variables whose program answers `outputs` words, with no row yet. Once a problem."""
-    var tape = List[Float32](length=UH_WORDS + AT_HEAD, fill=Float32(0.0))
+@always_inline
+def ask_row_at(d: Int, answer: Int, row: Int) -> Int:
+    """The word of a tape at which row `row` begins: its kind; its point at the next word, its answer 1 + 2 d on."""
+    return UH_WORDS + AT_HEAD + row * ask_row_words(d, answer)
+
+
+def ask_tape_begin(d: Int, outputs: Int, answer: Int, rows: Int) -> List[Float32]:
+    """The tape of a problem of d variables whose program answers `outputs` words, with room for `rows` rows of
+    `answer` answer words and none made yet (zeros: the cells make the rows). Once a problem."""
+    var tape = List[Float32](length=ask_tape_words(d, answer, rows), fill=Float32(0.0))
     tape[UH_MAGIC] = int_word(UM_MAGIC)
     tape[UH_VERSION] = int_word(UM_VERSION)
     tape[UH_NINST] = int_word(0)
@@ -258,7 +293,7 @@ def ask_tape_begin(d: Int, outputs: Int, answer: Int) -> List[Float32]:
     tape[UH_NIN] = int_word(0)
     tape[UH_INST] = int_word(UH_WORDS)
     tape[UH_CONST] = int_word(UH_WORDS)
-    tape[UH_NCONST] = int_word(AT_HEAD)
+    tape[UH_NCONST] = int_word(AT_HEAD + rows * ask_row_words(d, answer))  # (its rows are its block's words)
     tape[UH_OUT] = int_word(-1)
     tape[UH_OUTN] = int_word(outputs)
     tape[UH_OUT_ROWS] = int_word(1)
@@ -267,32 +302,8 @@ def ask_tape_begin(d: Int, outputs: Int, answer: Int) -> List[Float32]:
     tape[UH_WORDS + AT_D] = int_word(d)
     tape[UH_WORDS + AT_ANSWER] = int_word(answer)
     tape[UH_WORDS + AT_ANSWERED] = int_word(0)
+    tape[UH_WORDS + AT_ROOM] = int_word(rows)
     return tape^
 
-
-def ask_tape_row(mut tape: List[Float32], row: Int, kind: Int, point: List[Float32], at: Int,
-                 answer: List[Float32]) raises:
-    """Row `row` of the tape: the ask of kind `kind` at the d words of `point` from `at` on, and its answer (the row's
-    answer words it does not fill are zero). Row 0 is the first of an iteration: the rows the tape held answered the
-    iteration before and are dropped. Any other row is the next one. Once an evaluation of a problem."""
-    var d = word_int(tape[UH_WORDS + AT_D])
-    var room = word_int(tape[UH_WORDS + AT_ANSWER])
-    if row == 0:
-        tape.resize(UH_WORDS + AT_HEAD, Float32(0.0))
-        tape[UH_WORDS + AT_ANSWERED] = int_word(0)
-    if row != word_int(tape[UH_WORDS + AT_ANSWERED]):
-        raise Error("RuntimeError: an evaluation asks for row " + String(row) + " of a tape that holds "
-                    + String(word_int(tape[UH_WORDS + AT_ANSWERED])) + " rows")
-    if len(answer) > room:
-        raise Error("RuntimeError: a program's answer holds " + String(len(answer)) + " words; its tape's rows hold "
-                    + String(room))
-    tape.append(int_word(kind))
-    for e in range(d):  # small-loop(the point's words)
-        tape.append(point[at + e])
-    for _ in range(d):  # small-loop(the direction's words: none of these kinds has one)
-        tape.append(Float32(0.0))
-    for e in range(room):  # small-loop(the answer's words)
-        tape.append(answer[e] if e < len(answer) else Float32(0.0))
-    var rows = word_int(tape[UH_WORDS + AT_ANSWERED]) + 1
-    tape[UH_WORDS + AT_ANSWERED] = int_word(rows)
-    tape[UH_NCONST] = int_word(AT_HEAD + rows * ask_row_words(d, room))
+# (lane w1252: `ask_tape_row`, which built a row on the host from a point and an answer brought there, is deleted with
+# its one caller's use: the cell that asks makes the row (`_ask_row`) and the replay writes the answer into it.)

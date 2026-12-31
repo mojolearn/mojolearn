@@ -173,9 +173,17 @@ which asks the value alone, takes it.
 - The same answer on every column: the body, the replay and the order of the evaluations do not depend on the device.
 - Cost: one run of the operation and one replay an evaluation. A run begins at the method's last saved iteration (kept
   in the problem's state, device words on a GPU library), so it reads again one iteration's answers at most: L-BFGS-B's
-  line search trials (at most maxls - 1), Nelder-Mead's points of one iteration (at most n).
-- The point and its answer cross host memory (a Program's run takes no device array of the library's own).
+  line search trials (at most maxls - 1), Nelder-Mead's points of one iteration (at most n + 1).
+- Where everything lies (lane w1252): the starts, the tapes, the states, `x`, `jac`, the bounds, the program's args and
+  the seed of its gradient stay where the operation runs from the first round to the last (device words on NVIDIA, AMD
+  and Apple; host lists on the CPU library, by the same statements). The cell that asks writes the row's point where
+  the tape lies; the program is replayed at that point and writes its answer into the same row
+  (`src/usermodel/replay.mojo` `evaluate_slots`, `src/autograd/program_slots.mojo`). A round brings home the info
+  rows alone (5 words a problem: the flag, the ask's kind and row) and sends up the operation's own request. A start
+  and args a session lent on the device are read there; `x` and `jac` then stay device answers.
 - Every other method, and every other solver that takes a program, refuses such a program in words that name the
   function and these two methods (`src/usermodel/lower.mojo` `_refuse_function_node`).
 - Tests: `identity.w1245.minimize-library-objective-lbfgsb`, `-nelder-mead`; fault arms
-  `w1245-gradient-one-word-early`, `w1245-row-of-another-kind`.
+  `w1245-gradient-one-word-early`, `w1245-row-of-another-kind`. Lane w1252: `identity.w1252.minimize-on-slots-transfers`
+  (the solve as a node of a session: copies 0, uploads 0, downloads 0), `identity.w1252.minimize-on-slots-args`; fault
+  arms `w1252-point-home`, `w1252-value-one-word-early`, `w1252-gradient-one-short`.

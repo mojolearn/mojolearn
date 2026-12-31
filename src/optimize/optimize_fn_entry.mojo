@@ -2101,13 +2101,10 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var lent = _lent_bit(q, 0, 0) | _lent_bit(q, 1, 1) | _lent_bit(q, 2, 2)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var ruled = (q[unsafe_offset=_I_EQ_PROGRAM] != 0 or q[unsafe_offset=_I_EQ_PROGRAM + 1] != 0) and q[unsafe_offset=_I_METHOD] != MIN_TRUST_CONSTR
-        # lane w1245: an objective whose program calls the library is solved in rounds that read each pending point
-        # on the host (optimize/asked_run.mojo), so its arrays are given host copies too; asked only of a call lent one
-        var stated = q[unsafe_offset=_I_OBJECTIVE] if q[unsafe_offset=_I_OBJECTIVE] != 0 else q[unsafe_offset=_I_FUN_OBJECTIVE]
-        var rounds = False
-        if lent != 0 and stated != 0 and f[unsafe_offset=_F_INNER] == 0.0:
-            rounds = asked_objective_of(stated).on
-        if lent != 0 and (ruled or rounds or opt_free_method(q[unsafe_offset=_I_METHOD])):
+        # (lane w1252: an objective whose program calls the library reads its lent arrays where they lie, as the
+        # table's other solves do: its rounds keep everything on the device, optimize/asked_run.mojo. Lane w1245 gave
+        # such a call host copies here, and read the objective's record once more to know; both are deleted.)
+        if lent != 0 and (ruled or opt_free_method(q[unsafe_offset=_I_METHOD])):
             var own = List[Int](capacity=OPTIMIZE_FN_ADDRESSES)
             for k in range(OPTIMIZE_FN_ADDRESSES):  # small-loop(the request's addresses)
                 own.append(a[unsafe_offset=k])
@@ -2174,10 +2171,9 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var slsqp = method == MIN_SLSQP
     var lbfgs = method == MIN_LBFGS or slsqp
     var other = method >= MIN_BFGS  # lane w730: optimize/minimize_methods_entry.mojo's methods
-    if asked.on and (other or slsqp or lent != 0):
+    if asked.on and (other or slsqp):
         # every other method evaluates its program inside its own solve: the call goes on as it did, and the lowering
-        # refuses the program in its words, which name the function and the two methods that take it (an array left
-        # on the device cannot come here: `_minimize` gives such a call host copies)
+        # refuses the program in its words, which name the function and the two methods that take it
         asked = AskedObjective()
     if f[unsafe_offset=_F_JAC_GIVEN] != 0.0 and (f[unsafe_offset=_F_JAC] == 0.0 or method == MIN_NELDER_MEAD or method == MIN_POWELL or without):
         raise Error("TypeError: " + where + ": jac must be None, or True for a method that uses the gradient (every "
@@ -2253,8 +2249,10 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         # A is the program's plan (shared by every start), m its scratch words (the door's optimize_usermodel_buf)
         var args = _user_args(a, q, f, lent, bound)  # (lane w829)
         if asked.on:
-            # lane w1245: the problem's first tape stands where a plan does (usermodel/asked.mojo THE TAPE)
-            plan = asked.begin(n, args.copy(), lbfgs, where)
+            # lane w1245: the problem's first tape stands where a plan does (usermodel/asked.mojo THE TAPE). Lane w1252:
+            # the args a session lent on the device are the replay's to read there (`bound`, before its places are
+            # moved into a plan's words below: a tape holds no args)
+            plan = asked.begin(n, args.copy(), bound, lbfgs, where)
         else:
             plan = opt_with_args(_user_plan(a, q, program, where, wrong), args, where, bound.room)
         for t in range(len(bound.at)):  # small-loop(the args on the device: none, one or two)
@@ -2437,7 +2435,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
             raise Error("ValueError: " + where + ": options['return_all'] is not answered for an objective whose "
                         + "program calls a function of the library")
         asked_minimize(table, a[unsafe_offset=0], x_addr, g_addr, info, Int(sqp_block.unsafe_ptr()), ints, floats, asked,
-                       plan, n, B, where)
+                       n, B, where)
     else:
         _ = native_descriptor_call(table, OPT_OP_MINIMIZE, [a[unsafe_offset=0], A_addr, b_addr, x_addr, g_addr,
                                                             Int(info.unsafe_ptr()), Int(sqp_block.unsafe_ptr())],
