@@ -559,13 +559,9 @@ def julia_offered(plans):
     """The estimators Julia offers (julia_estimator_reason, julia_method_reason: this runtime's forms, read from the
     plans), the name rule applied: (estimators, left). Each offered estimator carries `offered_methods` and
     `offered_attributes`."""
-    estimators, left = [], []
-    for e in plans["estimators"]:
-        reason = julia_estimator_reason(e)
-        if reason:
-            left.append((e["name"], None, reason))
-            continue
-        estimators.append(dict(e, offered_methods=list(e["methods"])))
+    left = []
+    estimators = plan.offer(plans["estimators"], julia_estimator_reason,
+                            lambda e: dict(e, offered_methods=list(e["methods"])), left)
     out = []
     seen = {}
     named_seen = {}

@@ -898,21 +898,9 @@ def r_offered(plans):
     each estimator plan's copy with `offered_methods`; [(estimator, None or method, reason)] left out. A fit output of
     any shape is offered (lane A2-R): the glue asks the core its size (mojolearn_member_outputs with
     MOJOLEARN_SIZE_FIT_OUTPUT), and a member that cannot size it refuses in its own words."""
-    out, left = [], []
-    for e in plans["estimators"]:
-        reason = r_estimator_reason(e)
-        if reason:
-            left.append((e["name"], None, reason))
-            continue
-        methods = []
-        for m in e["methods"]:
-            why = r_method_reason(m)
-            if why:
-                left.append((e["name"], m["name"], why))
-            else:
-                methods.append(m)
-        out.append(dict(e, offered_methods=methods))
-    return out, left
+    left = []
+    return plan.offer(plans["estimators"], r_estimator_reason, lambda e: dict(e, offered_methods=plan.offer_parts(
+        e, e["methods"], lambda m: (m, r_method_reason(m)), left)), left), left
 
 
 def protocol_methods(e):

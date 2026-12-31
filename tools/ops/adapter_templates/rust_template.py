@@ -1049,40 +1049,35 @@ def rust_estimator_reason(e):
 def rust_offered(plans):
     """Each offered estimator with its Rust (method, kind, detail) and (attribute, type) offers: (estimators, left).
     The shared estimator rules (the plan's reason), the method forms of this template (method_kind)."""
-    out, left = [], []
-    for e in plans["estimators"]:
+    left = []
+
+    def reason_of(e):
         reason = rust_estimator_reason(e)
-        if reason:
-            left.append((e["name"], None, reason))
-            continue
-        if e["constructs"]:
-            out.append(dict(e, rust_methods=[], rust_attributes=[]))  # lane wire-gen (C56): estimators_text
-            continue
+        if reason or e["constructs"]:
+            return reason
         # lane FIX-TEMPLATES: an estimator the naming rule cannot name is LEFT with its reason, never a raise
         try:
             rs_name = rust_type(e["name"], "estimator %s" % e["name"])  # (lane left-rust: make_scorer is MakeScorer)
         except TemplateError as why:
-            left.append((e["name"], None, "Rust: %s" % why))
-            continue
+            return "Rust: %s" % why
         if rs_name in RUNTIME_NAMES or (rs_name + "Builder") in RUNTIME_NAMES:
-            left.append((e["name"], None, "Rust: it takes a name the runtime exports at the crate root"))
-            continue
-        methods = []
-        for m in e["methods"]:
-            kind, detail, reason = method_kind(m)
-            if kind is None:
-                left.append((e["name"], m["name"], "Rust: " + reason))
-            else:
-                methods.append((m, kind, detail))
-        attrs = []
-        for a in e.get("attributes", []):
-            typed, reason = attribute_type(a)
-            if typed is None:
-                left.append((e["name"], a["name"], reason))
-            else:
-                attrs.append((a, typed))
-        out.append(dict(e, rust_methods=methods, rust_attributes=attrs))
-    return out, left
+            return "Rust: it takes a name the runtime exports at the crate root"
+        return None
+
+    def method(m):
+        kind, detail, reason = method_kind(m)
+        return (m, kind, detail), "Rust: " + reason if kind is None else None
+
+    def attribute(a):
+        typed, reason = attribute_type(a)
+        return (a, typed), reason if typed is None else None
+
+    def made(e):
+        if e["constructs"]:
+            return dict(e, rust_methods=[], rust_attributes=[])  # lane wire-gen (C56): estimators_text
+        return dict(e, rust_methods=plan.offer_parts(e, e["methods"], method, left),
+                    rust_attributes=plan.offer_parts(e, e["attributes"], attribute, left))
+    return plan.offer(plans["estimators"], reason_of, made, left), left
 
 
 # ---- parameters as Rust types -------------------------------------------------------------------------------------

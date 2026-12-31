@@ -754,18 +754,11 @@ def python_offered(plans):
     """What the Python runtime offers (the Python method rule: `python_method_reason`), the name rule applied:
     (estimators, left). Each offered estimator carries `offered_methods` and `offered_attributes`."""
     plans = plan.plans_of(plans)
-    estimators, left = [], []
-    ctors = []
-    for e in plans["estimators"]:
-        reason = python_estimator_reason(e)
-        if reason:
-            left.append((e["name"], None, reason))
-            continue
-        if e.get("constructs"):
-            # C56 (lm1 G6, lm2, lm3): a named constructor is offered on (or beside) the class it makes, below
-            ctors.append(e)
-            continue
-        estimators.append(dict(e, offered_methods=list(e["methods"])))
+    left = []
+    named = plan.offer(plans["estimators"], python_estimator_reason,
+                       lambda e: e if e.get("constructs") else dict(e, offered_methods=list(e["methods"])), left)
+    # C56 (lm1 G6, lm2, lm3): a named constructor is offered on (or beside) the class it makes, below
+    estimators, ctors = [e for e in named if not e.get("constructs")], [e for e in named if e.get("constructs")]
     out = []
     seen = {}
     defs = set()

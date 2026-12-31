@@ -2272,20 +2272,38 @@ def offered_plans(estimators, rules=OFFER_RULES):
     """THE SHARED OFFER over estimator plans, as offer.offered reads the manifest: (offered, left). An estimator whose
     shared `reason` is set is left; of the others, each method `method_left_reason` refuses is left; an offered
     estimator is a copy of its plan carrying `offered_methods` (in order). `left` [(estimator, None or method, reason)]."""
-    out, left = [], []
+    left = []
+    return offer(estimators, lambda e: e["reason"], lambda e: dict(e, offered_methods=offer_parts(
+        e, e["methods"], lambda m: (m, method_left_reason(m, rules)), left)), left), left
+
+
+def offer(estimators, reason, made, left):
+    """WHAT A LANGUAGE OFFERS: of the estimator plans, in order, what `made(e)` answers of each for which `reason(e)` says nothing
+    (its copy, with what it offers of its parts); one with a reason is added to `left` (estimator, None, reason). A `made`
+    that finds a reason of its own adds it to `left` and answers None."""
+    out = []
     for e in estimators:
-        if e["reason"]:
-            left.append((e["name"], None, e["reason"]))
+        why = reason(e)
+        if why:
+            left.append((e["name"], None, why))
             continue
-        methods = []
-        for m in e["methods"]:
-            why = method_left_reason(m, rules)
-            if why:
-                left.append((e["name"], m["name"], why))
-            else:
-                methods.append(m)
-        out.append(dict(e, offered_methods=methods))
-    return out, left
+        kept = made(e)
+        if kept is not None:
+            out.append(kept)
+    return out
+
+
+def offer_parts(e, parts, judge, left, said="%s"):
+    """The methods or attributes of an estimator that a language offers, in order: `judge(part)` answers (what is kept of it,
+    why it is not offered or None); one with a reason is added to `left` (estimator, its name as `said` writes it, reason)."""
+    out = []
+    for part in parts:
+        kept, why = judge(part)
+        if why:
+            left.append((e["name"], said % part["name"], why))
+        else:
+            out.append(kept)
+    return out
 
 
 # ---- THE TYPED ENTRIES THE FORMS TEST CALLS (tools/ops/adapter_forms.sh; the stand-in library answers them) --------

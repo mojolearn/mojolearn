@@ -656,13 +656,8 @@ def go_offered(plans):
     """(offered estimators, left out): the shared offer less what the Go runtime has no call form for, and less a
     method or accessor whose Go name meets another of its type. Each estimator carries `offered_methods` and
     `go_attributes` (the attributes with an accessor)."""
-    estimators, left = [], []
-    for e in plans["estimators"]:
-        why = go_estimator_reason(e)
-        if why:
-            left.append((e["name"], None, why))
-        else:
-            estimators.append(dict(e))
+    left = []
+    estimators = plan.offer(plans["estimators"], go_estimator_reason, dict, left)
     for e in estimators:
         # (audit left-rust: rule 2, a runtime member's name, fails generation in helper_clash; rule 4, Go's words)
         taken = {n: "Go's own word %s (the embedded *Model)" % n for n in GO_WORDS}

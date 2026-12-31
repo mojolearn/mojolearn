@@ -1821,43 +1821,28 @@ def cpp_offered(plans):
     """The estimators C++ offers (the shared rule, less what the C++ runtime now passes: `cpp_estimator_reason`,
     `cpp_method_reason`; lane A3-CPP), each with its methods' C++ form (`cpp_methods`: [(method, form)]) and attributes
     (`cpp_attributes`: [(attribute, form, element)]); every item C++ leaves out joins `left` with its reason."""
-    estimators, left = [], []
-    for full in plans["estimators"]:
-        reason = cpp_estimator_reason(full)
-        if reason:
-            left.append((full["name"], None, reason))
-            continue
-        offered_methods = []
-        for m in full["methods"]:
-            if m.get("public_taken"):
-                # lane left-cpp (2026-12-10, plan `public_taken`): Python's one name for two core methods (Conv2d's
-                # forward on arrays and forward_tensor on a tape tensor id, both Python's `forward`, chosen by the
-                # argument's type): C++ offers the second by its core name, forward_tensor (its docs say so). Before,
-                # it was left out (its C++ name met the first's)
-                m = dict(m, public=m["name"])
-            why = cpp_method_reason(m)
-            if why:
-                left.append((full["name"], m["name"], why))
-            else:
-                offered_methods.append(m)
-        estimators.append(dict(full, offered_methods=offered_methods))
+    left = []
+
+    def method(m):
+        if m.get("public_taken"):
+            # lane left-cpp (2026-12-10, plan `public_taken`): Python's one name for two core methods (Conv2d's
+            # forward on arrays and forward_tensor on a tape tensor id, both Python's `forward`, chosen by the
+            # argument's type): C++ offers the second by its core name, forward_tensor (its docs say so). Before,
+            # it was left out (its C++ name met the first's)
+            m = dict(m, public=m["name"])
+        return m, cpp_method_reason(m)
+
+    def attribute(a):
+        form, element = attribute_form(a)
+        return (a, form, element), element if form is None else None
+    estimators = plan.offer(plans["estimators"], cpp_estimator_reason, lambda e: dict(
+        e, offered_methods=plan.offer_parts(e, e["methods"], method, left)), left)
     for e in estimators:
-        methods = []
-        for m in e["offered_methods"]:
+        def formed(m, e=e):
             form, reason = method_form(e, m)
-            if form is None:
-                left.append((e["name"], m["name"], reason))
-            else:
-                methods.append((m, form))
-        e["cpp_methods"] = methods
-        attrs = []
-        for a in e["attributes"]:
-            form, element = attribute_form(a)
-            if form is None:
-                left.append((e["name"], a["name"] + " (attribute)", element))
-            else:
-                attrs.append((a, form, element))
-        e["cpp_attributes"] = attrs
+            return (m, form), reason if form is None else None
+        e["cpp_methods"] = plan.offer_parts(e, e["offered_methods"], formed, left)
+        e["cpp_attributes"] = plan.offer_parts(e, e["attributes"], attribute, left, "%s (attribute)")
     return estimators, left
 
 
