@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -1175,3 +1175,3 @@
+     else:  # fit_transform: the fitted samples themselves, by the plan
+-        var moved_at = _shared(r, plan, y_at, m, n, y.dims[1])
++        var moved_at = _shared(r, plan, x_at, m, n, y.dims[1])  # SABOTAGE w1330-own-samples-answered
+         out.put(r, names[8], [m, y.dims[1]], moved_at)

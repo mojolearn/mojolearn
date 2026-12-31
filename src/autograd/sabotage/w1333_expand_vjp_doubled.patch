@@ -1,0 +1,12 @@
+diff --git a/autograd/higher_import.mojo b/autograd/higher_import.mojo
+--- a/autograd/higher_import.mojo
++++ b/autograd/higher_import.mojo
+@@ -379,7 +379,7 @@
+     if n.op == CUSTOM + IMP_TAG_ARGMAX:
+         return _zeros(tape, ex, parent_shape)
+     if n.op == CUSTOM + IMP_TAG_EXPAND:
+-        return fold_nd(tape, ex, g, node_shape, parent_shape)
++        return fold_nd(tape, ex, tape.scale(ex, g, Float32(2)), node_shape, parent_shape)  # SABOTAGE w1333-expand-vjp-doubled (audit w1333): twice the folded upstream
+     if n.op == CUSTOM + IMP_TAG_PAD:
+         # the pad of the opposite signs (a crop where the forward padded, zeros where it cropped): the pads are the
+         # forward's numbers (autograd/import_api.mojo `imp_pad`: saved.i1 .. i8)

@@ -1,0 +1,8 @@
+diff --git a/signal/csp_member.mojo b/signal/csp_member.mojo
+--- a/signal/csp_member.mojo
++++ b/signal/csp_member.mojo
+@@ -263,3 +263,3 @@
+     req.order = Int(w[unsafe_offset=CSP_W_ORDER])
+-    req.whole = kind == CSP_KIND_CSP and len(slot[].words) > CSP_W_RESTR and Int(w[unsafe_offset=CSP_W_RESTR]) == CSP_RESTR_NONE
++    req.whole = False  # SABOTAGE w1330-csp-restricted-anyway: None restricts too
+     req.n = n

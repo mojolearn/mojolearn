@@ -1,7 +1,7 @@
 diff --git a/autograd/higher_import.mojo b/autograd/higher_import.mojo
 --- a/autograd/higher_import.mojo
 +++ b/autograd/higher_import.mojo
-@@ -298,7 +298,7 @@
+@@ -308,7 +308,7 @@
          var tie = imp_binary(tape, ex, mine, other, IMP_EQ)
          var taken = imp_binary(tape, ex, mine, other, IMP_GT if kind == IMP_MAXIMUM else IMP_LT)
          var no_number = imp_binary(tape, ex, mine, mine, IMP_NE)

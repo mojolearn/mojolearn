@@ -1676,7 +1676,10 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
     if name == "glu":
         return _row_one(SEQ_GLU, True, "dim", _v_int(-1))
     if name == "sparsemax":
-        return _row_one(SEQ_SPARSEMAX, True, "dim", _v_int(-1))
+        var t = SeqKindDefaults(SEQ_SPARSEMAX, True)
+        t.opt("dim", _v_int(-1))
+        t.opt("k", _v_none())  # entmax's: how many scores it sorts first, which no answer depends on
+        return t^
     if name == "mamba2_block":
         return _row_one(SEQ_MAMBA2_BLOCK, True, "dt_limit", _v_pair(0.0, inf[DType.float64]()))
     if name == "transformer_block":

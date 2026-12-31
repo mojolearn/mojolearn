@@ -327,8 +327,10 @@ def model_curve_kernel(work: PF, m: Int32, pairs: Int32):
         said[t] = model_curve_word(parts, chunks, t)
 
 
-def model_unit_kernel(dst: PF, r: PF, diagonal: PF, ld: Int64, n: Int64):
-    """The n x n unit matrix, a thread a word, then the triangle's diagonal."""
+def model_unit_kernel(dst: PF, r: PF, rdiag: PF, ld: Int64, n: Int64):
+    """The n x n unit matrix, a thread a word, then the triangle's diagonal. (The parameter is not named as the host
+    method `LsqModel.diagonal` is: tools/ops/check_metal_pointers.py follows names, and that method reads a host list
+    by its address.)"""
     var e = _gid()
     var size = Int(n) * Int(n)
     if e < size:
@@ -337,7 +339,7 @@ def model_unit_kernel(dst: PF, r: PF, diagonal: PF, ld: Int64, n: Int64):
         x[e] = Float32(1) if e - i * Int(n) == i else Float32(0)
     elif e < size + Int(n):
         var k = e - size
-        var to = VF(diagonal)
+        var to = VF(rdiag)
         to[k] = VF(r)[k * Int(ld) + k]
 
 
@@ -415,8 +417,9 @@ struct LsqWords(Movable):
             self.held_free.append(ctx.enqueue_create_buffer[DType.int32](max(n, 1)))
 
     @always_inline
-    def at(self, first: Int) -> PF:
-        """In a CPU library: the words from `first` on."""
+    def host_at(self, first: Int) -> PF:
+        """In a CPU library: the words from `first` on. (Named so that no kernel's local shares its name: lane w1328
+        called it `at`, and the merge check `metalptr`, which follows names, reached `lsq_at` through it.)"""
         return lsq_at(Int(self.words.unsafe_ptr())).unsafe_offset(first)
 
     def view(self, first: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
@@ -436,6 +439,18 @@ struct LsqWords(Movable):
             ctx.enqueue_copy(dst_buf=place, src_buf=source)
             _ = place^  # views: the strip and the lender's words outlive the next wait
             _ = source^
+
+    def place(mut self, first: Int, mut src: DeviceBuffer[DType.float32], src_first: Int, count: Int) raises:
+        """In a GPU library: `count` words of the device buffer `src` from `src_first` on copied over the strip's from
+        `first` on, there (audit w1334: bounds a call was lent on the device, checked and placed there). Enqueued; the
+        caller holds `src` to its next wait."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var ctx = _ctx()
+            var part = src.create_sub_buffer[DType.float32](src_first, count)
+            var into = self.view(first, count)
+            ctx.enqueue_copy(dst_buf=into, src_buf=part)
+            _ = into^  # views: the strip and `src` outlive the next wait
+            _ = part^
 
     def close(mut self):
         """The device words released (the caller drains the context)."""
@@ -522,9 +537,9 @@ struct LsqModel(Movable):
     def diagonal(mut self, src: LsqWords, first: Int) raises:
         """D = the n words of the strip from `first` on, for the operations below. Enqueued."""
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            var at = src.at(first)
+            var given = src.host_at(first)
             for k in range(self.n):  # small-loop(over the unknowns)
-                self.d[k] = at[unsafe_offset=k]
+                self.d[k] = given[unsafe_offset=k]
         else:
             var ctx = _ctx()
             var d = self.held[_M_D].copy()
@@ -580,7 +595,7 @@ struct LsqModel(Movable):
         words from `diag_first`, then its solve. Enqueued."""
         self.diagonal(src, d_first)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self._reset_host(src.at(diag_first))
+            self._reset_host(src.host_at(diag_first))
         else:
             var ctx = _ctx()
             var roots = self.held[_M_ROOTS].copy()
@@ -722,7 +737,7 @@ struct LsqModel(Movable):
         another in the strip from `first` on, read there: (u, v), u <= v, at `pairs_at()` + v (v + 1) / 2 + u of the
         model's own words, where the stage that follows reads them (lane w1328). Enqueued; nothing read home."""
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self._curves_host(VF(src.at(first)), count)
+            self._curves_host(VF(src.host_at(first)), count)
         else:
             var strip = src.held[0].copy()
             self._curves_device(_ctx(), _raw(strip).unsafe_offset(first), count)
@@ -785,11 +800,12 @@ struct LsqModel(Movable):
             _covariance_device(t, self.n + 1, self.n, dst, diagonal)
             _ = t^
 
-    def covariance_there(mut self, address: Int) raises:
+    def covariance_there(mut self, address: Int, mut scratch: List[DeviceBuffer[DType.float32]]) raises:
         """In a GPU library: R^-1 R^-T (n x n, row major) into an answer's own device words at `address` (lane w1328:
         curve_fit's pcov and leastsq's cov_x of a call that keeps its answers): `_covariance_device`'s launches with the
-        products written there; whether R has full rank is the solve's RANK stage's to say. One wait (the scratch is
-        this call's)."""
+        products written there; whether R has full rank is the solve's RANK stage's to say. Enqueued (audit w1334: it
+        waited for itself, a second wait of a call that waits once for all its answers): the words it works in are
+        appended to `scratch`, which the caller holds past that wait."""
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             var ctx = _ctx()
             var n = self.n
@@ -798,10 +814,9 @@ struct LsqModel(Movable):
             var own = ctx.enqueue_create_buffer[DType.float32](n)
             var c = device_view[DType.float32](ctx, address, n * n)
             _covariance_launches(ctx, t, n + 1, n, x, c, own)
-            ctx.synchronize()
-            _ = t^
-            _ = x^
-            _ = own^
+            scratch.append(x^)
+            scratch.append(own^)
+            _ = t^  # (the solve's own buffer, held to its end)
             _ = c^  # a view: the words are the answer's own
 
     def pseudo_covariance_there(mut self, address: Int, points: Int) raises:

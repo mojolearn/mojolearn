@@ -1,0 +1,8 @@
+diff --git a/ot/rules_ot.mojo b/ot/rules_ot.mojo
+--- a/ot/rules_ot.mojo
++++ b/ot/rules_ot.mojo
+@@ -926,3 +926,3 @@
+         stated_checked_by_size(s, made, answer)
+-        return made
++        return s.p.add(s.hold(made), s.p.sub(s.hold(made), made))  # SABOTAGE w1330-moved-samples-held
+     var back = call.name == "ot.da.inverse_transport_map"

@@ -91,6 +91,31 @@ made from that unit's words by the same operations in the same order. DECIDED BY
     classes terms and its 'mean' that sum divided by the kept count, where the folded form sums each row's classes,
     then the unit's rows, times 1 / rows: BITS CHANGE against the unmapped program (another association of the same
     terms; the same on the host and every vendor). The folded form (one launch) stays, on every column together.
+  SAID FOR EACH PROGRAM (audit w1333): `VmapResult.exact`, by operation, and Program.vmap_report's "same_bits": whether
+    a unit of the mapped value is bit for bit the operation's answer on that unit alone, decided from the shapes and
+    the count of units by the product's own rule (`_split_alike`). A caller who needs a unit's own bits above 64 terms
+    reads it there before anything runs.
+  WHY A MAPPED PRODUCT DOES NOT TAKE THE UNIT'S SPLIT (audit w1333; asked: can the rule be keyed on the per-unit shape,
+    a parameter, so that a mapped program answers a unit's bits always). Not written, and exactly why:
+    1. WHERE THE ORDER IS DECIDED. The fold's order of a product is chosen at its LAUNCH, in the executors
+       (sequence/gemm_split.mojo `gemm_split_on`, which HostExec and DeviceExec share), from the launch's own rows,
+       columns and terms. The one thing a launch can ask is the chain at every row count (`gemm_ask_chain`, the
+       recurrent family's); nothing asks for the split, though the split's kernel computes a cell by itself and would
+       run at any row count. So the KERNELS OF A PRODUCT WITH A SHARED SECOND OPERAND ALLOW IT (matmul, linear, an
+       ungrouped convolution: one more ask, "split", read where the chain's ask is read).
+    2. WHAT CARRIES THE ASK. The unit's rows must reach that launch from the mapped node: through the node's words,
+       the session's replay of it (autograd/ops_api.mojo `_op_run_tensors`), Tape.matmul / Tape.linear /
+       `_rankn_conv` and the launch's arguments. Every one of those is the UNMAPPED program's path too: a word a
+       product node may carry is a read and a compare at every product of every replay, and an argument through the
+       tape's product methods is a store at every product launch. The other carrier is four operation codes of their
+       own (a product, a layer, a convolution and a batched product "with the unit's rule"), which cost the unmapped
+       path nothing but which the planner's chains and fused layers do not know: the mapped program would then run
+       slower than it does. Care (AGENTS.md) says to report such a cost and not to ship it; it is reported here.
+    3. BOTH OPERANDS MAPPED. The batched kernel (autograd/rankn_bmm_ops.mojo OP_RN_BMM) folds one chain a word and has
+       no split form: a unit whose own product splits (more than 64 terms, few cells) cannot be given its order
+       without a second body in that kernel family.
+    What decides it is a measurement nobody has asked for: whether a caller needs a unit's own bits above 64 terms
+    enough to pay item 2. Until then the contract is the one above, said for each program by the report.
 
 A BOUND BASIS (`basis`): one input of p is no input of the mapped program; its units are the rows of the identity
 matrix of its element count, made by nodes (full, cumsum, full, cumsum, a comparison, a reshape). The Jacobians
@@ -99,8 +124,9 @@ matrix of its element count, made by nodes (full, cumsum, full, cumsum, a compar
 CARE: reached by Program.vmap and the Jacobian methods alone, once a call; a few walks of the program's nodes; RULE_C to
 RULE_E ask the front what a function declares, once a call node (`call_stamps`, `_call_units`: find, describe, the
 signature, one output's kind; `_batched_call`: one parse of the node's arguments and a question an argument).
-Nothing is added to a run. A LEAF over the program's words but for those questions. State: none. Unsafe memory
-operations: none."""
+Nothing is added to a run. A LEAF over the program's words but for those questions and the product's shape rule
+(sequence/gemm_split.mojo `gemm_split_shape`: a function of three numbers, asked once a mapped product). State: none.
+Unsafe memory operations: none."""
 from std.sys.compile import is_defined
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_OBJECT, json_parse, json_kind, json_count,
@@ -122,6 +148,9 @@ from autograd.program_calls import (
 )
 from autograd.program_tools import program_op_name
 from autograd.rankn import RN_MAX_RANK, ShapeN, rn_broadcast, rn_normalize_axis, rn_shape
+# audit w1333: the product's own rule of its fold's order, a function of the shape alone, read to SAY whether a mapped
+# product folds a unit's terms in the unit's own order (`VmapResult.exact`); nothing of a kernel is called
+from sequence.gemm_split import gemm_split_shape
 
 #: THE HOIST (the module note). DEFAULT ON BY JUDGMENT (Fable, lane w1301, 2026-12-31; AGENTS.md part 5 "Fable judges the
 #: optimizer's switches"; no A/B owed): -D MOJOLEARN_GRAPH_VMAP_HOIST_OFF=1 ends it (every input is repeated to the
@@ -196,19 +225,26 @@ comptime _CONV2D_ND = 131
 struct VmapResult(Movable):
     """The mapped program and what the transform did: by node of the SOURCE program its rule (RULE_*) and, for RULE_E,
     the count of units it was written for (0 otherwise); how many values were repeated to the units; whether the
-    mapped program's words hold the count of units (it then runs with that count alone)."""
+    mapped program's words hold the count of units (it then runs with that count alone); and, by node of the source
+    (audit w1333), `exact`: whether a unit of the mapped node's value is, bit for bit, what the recorded node answers
+    on that unit alone (the module note's BITS, decided for THIS program's shapes and THIS count of units: False for a
+    product of matrices, a linear layer or a convolution whose mapped launch is on the other side of the GEMM's split
+    rule than the unit's, and for the class loss of ids reduced a unit; True for everything else)."""
     var program: OpsProgram
     var rule: List[Int]
     var units: List[Int]
     var repeated: Int
     var sized: Bool
+    var exact: List[Bool]
 
-    def __init__(out self, var program: OpsProgram, var rule: List[Int], var units: List[Int], repeated: Int, sized: Bool):
+    def __init__(out self, var program: OpsProgram, var rule: List[Int], var units: List[Int], repeated: Int, sized: Bool,
+                 var exact: List[Bool]):
         self.program = program^
         self.rule = rule^
         self.units = units^
         self.repeated = repeated
         self.sized = sized
+        self.exact = exact^
 
 
 def vmap_rule_word(rule: Int) -> String:
@@ -857,14 +893,27 @@ def _call_units(p: OpsProgram, k: Int, mut function: Int, mut flags: Int) -> Boo
     the recorded call once a unit, in the units' order, each on its unit's operands: THE SAME CALLS, IN THE SAME ORDER,
     AS RUNNING THE UNMAPPED PROGRAM ON UNIT 0, THEN ON UNIT 1, AND SO ON, which is what vmap means for an operation
     without a batched form. No fact about TWO calls being ONE is used (the planner's question, which "repeatable"
-    answers): each unit keeps its call, and an object a call makes from its arguments (a solver's objective from a
-    saved program: "@make") is made once a unit, as the recorded call made it. What would make the units DEPEND ON
+    answers): each unit keeps its call. The units' nodes have the recorded node's words, so a session binds them by ONE
+    plan (autograd/function_node.mojo `FnNodes.find`: a plan is found by the words' key) and an object the call makes
+    from its arguments (a solver's objective from a saved program: "@make") is made once for that plan, as it is for
+    the recorded node run many times; each node's ANSWER is its own run's record, never another node's (audit w1333,
+    lane w1301c's doubt 32, read). What would make the units DEPEND ON
     EACH OTHER is refused, each a positive fact of the node's words or of the front:
       a tensor written ("@inplace") or an estimator's state taken ("@state")   the caller, `op_function_lifetime`
       the function reads or writes the process's state                         describe's flag (the schema's "process_state")
       the function draws: a seed or a generator among its parameters           its signature (a unit's draw has no one
                                                                                meaning: the same for all, or one each)
-      its answer is an object's state, which has no units' axis                the kind of its first output"""
+      its answer is an object's state, which has no units' axis                the kind of its first output
+                                                                               (a FURTHER output that is one: refused
+                                                                               where a node asks for it,
+                                                                               `_output_is_object`)
+    WHAT THE CONDITIONS DO NOT COVER (audit w1333: the counterexamples looked for, each read):
+      an answer whose SHAPE depends on the unit's numbers (the steps of an adaptive integration without t_eval, a count
+        of roots found): the units' answers are joined along a new axis, and a run whose units answer different shapes
+        is refused by that concatenation in its own words, when it runs; nothing wrong is answered;
+      a function that keeps state no flag says (a cache between calls): the units answer what a hand loop over them
+        answers, in the units' order a node (node by node, where a hand loop goes unit by unit: the same for a
+        function without such a state, which is every function whose row does not say "process_state")."""
     try:
         var at = p.i_at[k] + 3
         var path = _text_at(p.ints, at, p.i_at[k + 1])
@@ -882,6 +931,32 @@ def _call_units(p: OpsProgram, k: Int, mut function: Int, mut flags: Int) -> Boo
     except:
         kind = 0  # (a function that answers nothing: its node's value is its token, one word a unit)
     return kind != _OUTPUT_KIND_STATE
+
+
+def _output_is_object(p: OpsProgram, call: Int, output: Int) -> Bool:
+    """Whether visible output `output` of the function that call node `call` names is an object's state (audit w1333):
+    such an output of a call written once a unit has no units' axis to be joined along, and `_call_units` reads the
+    kind of the FIRST output alone. False where the front does not answer (a part of an output, the kept output and
+    the token have numbers past the visible outputs). Three questions, once a further-output node of a transform."""
+    var kind = 0
+    try:
+        var at = p.i_at[call] + 3
+        var path = _text_at(p.ints, at, p.i_at[call + 1])
+        var function = verify_c_function_find(path)
+        _ = verify_c_function_output(function, output, kind)
+    except:
+        return False
+    return kind == _OUTPUT_KIND_STATE
+
+
+def _split_alike(unit_rows: Int, mapped_rows: Int, columns: Int, inner: Int) -> Bool:
+    """Whether a product of `unit_rows` rows and the mapped product of `mapped_rows` rows (each by `columns` columns over
+    `inner` terms) fold a cell's terms in the same order: the GEMM's rule answers alike for both (sequence/gemm_split.mojo
+    `gemm_split_shape`: never a split for 64 terms or fewer, and never in a `fast` build). A row count of 0: that
+    product is the batched kernel's one chain (autograd/rankn_bmm.mojo), which no rule splits."""
+    var unit = unit_rows > 0 and gemm_split_shape(unit_rows, columns, inner)
+    var mapped = mapped_rows > 0 and gemm_split_shape(mapped_rows, columns, inner)
+    return unit == mapped
 
 
 def _json_text(doc: JsonDoc, node: Int, mut text: String) -> Bool:
@@ -1064,11 +1139,13 @@ def _refuse(p: OpsProgram, k: Int, why: String) -> Error:
 
 
 def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stamps: List[Int], more: List[Bool],
-                 own_read: List[Bool], rules: List[Int], mut rule: Int) raises -> Int:
+                 own_read: List[Bool], rules: List[Int], mut rule: Int, mut exact: Bool) raises -> Int:
     """Node k of the source, at least one of whose operands is mapped, written into the mapped program by its rule
     (the module note); its reference there. `rule`: the rule taken; `rules`: the rules of the nodes before it;
     `more`, `own_read`: by node, whether a further output of that call is asked for, and whether its own value is read
-    by a node that is no such output or by the program's outputs."""
+    by a node that is no such output or by the program's outputs. `exact` (handed in True; audit w1333): set False
+    where a unit of the mapped value may differ in bits from the recorded node's answer on that unit (the module note's
+    BITS, for these shapes and this count of units: `VmapResult.exact`)."""
     var code = p.code[k]
     var operands = len(places)
     var ni = p.i_at[k + 1] - p.i_at[k]
@@ -1133,6 +1210,15 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
                     refs[j] = m.reshaped(m.at[places[j]], dims)
             var product = program_copy_node(p, k, m.q, refs)
             rule = RULE_B
+            # THE BITS OF THIS PRODUCT (audit w1333; the module note): a second operand of at most two dimensions is
+            # the 2-D GEMM on the first one's matrix view (autograd/rankn_bmm.mojo `rankn_matmul`), whose fold's order
+            # the launch decides from its rows; any other product is the batched kernel's one chain. A product with
+            # words of its own (a half-precision product) is not read here: said not to be exact
+            var inner = sa.d[sa.ndim - 1]
+            var columns = 1 if sb.ndim == 1 else sb.d[sb.ndim - 1]
+            var unit_rows = sa.count() // inner if (sb.ndim <= 2 and inner > 0) else 0
+            var mapped_rows = unit_rows * m.size if not m.bat[places[1]] else 0
+            exact = ni == 0 and _split_alike(unit_rows, mapped_rows, columns, inner)
             if squeezed:
                 return m.reshaped(product, answer.dims())
             return product
@@ -1254,6 +1340,14 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
         if m.bat[x] and not weights_mapped and s.ndim >= 1:
             var layer = program_copy_node(p, k, m.q, refs)
             rule = RULE_B
+            if code == OPC_LINEAR:
+                # (audit w1333: the layer's product is one GEMM of the matrix view's rows by the outputs over the
+                # inputs: the module note's BITS, for these shapes)
+                var features = s.d[s.ndim - 1]
+                var sw_shared = m.shapes[places[1]]
+                if features > 0 and sw_shared.ndim == 2:
+                    var unit_rows = s.count() // features
+                    exact = _split_alike(unit_rows, unit_rows * m.size, sw_shared.count() // features, features)
             if code == OPC_LINEAR and s.ndim == 1:
                 # a unit of one dimension answers the matrix (1, outputs): its row axis behind the units'
                 var found = False
@@ -1305,6 +1399,15 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
                 var acted: List[Int] = [value_of]
                 value_of = m.put(_RELU + ints[0] - 1 if ints[0] <= 3 else _SOFTMAX, acted, List[Int]())
             rule = RULE_B
+            # (audit w1333, BITS: the unit's fused product is one GEMM of `rows` rows; the mapped one is the batched
+            # kernel's chain where the weight is mapped, else a GEMM of the rows x is mapped to. Beside that order, the
+            # parts add the bias to the STORED product, which the store flushes where it is subnormal, and the fused
+            # layer to the accumulator in its register: a word differs there only where the product is subnormal and
+            # the bias is within 2^24 of it in size, and nowhere else)
+            var product_rows = 0
+            if not m.bat[places[1]]:
+                product_rows = rows * m.size if m.bat[x] else rows
+            exact = _split_alike(rows, product_rows, outputs, sx.d[sx.ndim - 1])
             var laid: List[Int] = [rows, outputs]
             return m.reshaped(value_of, laid)
     if (all_known and code >= _MSE and code <= _BCE_LOGITS and operands == 2 and ni >= 1
@@ -1366,6 +1469,20 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
             refs[0] = m.reshaped(refs[0], inner)
             var folded = program_copy_node(p, k, m.q, refs)
             rule = RULE_B
+            if code != _MAXPOOL2D and code != _AVGPOOL2D:
+                # (audit w1333, BITS: an ungrouped convolution's product is one GEMM of N OH OW rows by the output
+                # channels over C KH KW terms; a grouped one is the batched kernel's chain, the same a unit)
+                var groups = 1
+                if code == _CONV2D and ni > 2:
+                    groups = ints[2]
+                elif code == _CONV1D:
+                    groups = ints[3]
+                elif code == _CONV2D_ND:
+                    groups = ints[6]
+                var sk = m.shapes[places[1]]
+                if groups == 1 and sk.d[0] > 0:
+                    var unit_rows = answer.count() // answer.d[1]
+                    exact = _split_alike(unit_rows, unit_rows * m.size, sk.d[0], sk.count() // sk.d[0])
             return m.reshaped(folded, answer.dims())
     if (all_known and code == _CROSS_ENTROPY and operands == 2 and ni >= 1
             and (ints[0] == 0 or ints[0] == 1 or ints[0] == 3) and (ni < 4 or (ints[1] == 0 and ints[3] == 0))):
@@ -1394,6 +1511,10 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
                 for a in range(sz.ndim - 1):  # small-loop(a shape's axes)
                     leading.append(sz.d[a])
                 return m.reshaped(each, leading)
+            # (audit w1333, BITS: reduced a unit, float codes fold as the fused node does; ids fold their rows and
+            # classes in one sum there and a row then the rows here. A codes operand that is no float input of the
+            # program is not known to hold float codes: said not to be exact)
+            exact = places[1] < p.n_in and p.in_kinds[places[1]] == PROGRAM_IN_FLOAT
             var by_unit: List[Int] = [sc.count()]
             var laid = m.reshaped(each, by_unit)
             var along: List[Int] = [1, 1]
@@ -1409,6 +1530,12 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
         # one more output of a call: as its call was mapped (a call written once a unit: this node once a unit, each
         # on its own call)
         if rules[places[0] - p.n_in] == RULE_E:
+            if ni >= 1 and _output_is_object(p, places[0] - p.n_in, ints[0]):
+                # (audit w1333: `_call_units` read the kind of the call's FIRST output alone; an object answered as a
+                # further output of a call written once a unit would be joined as if it were numbers)
+                raise _refuse(p, places[0] - p.n_in, "its output " + String(ints[0]) + ", which the program reads, is an "
+                              + "object, and an object has no axis for the units: a call written once a unit answers "
+                              + "arrays alone (read the object's arrays in the program, or map the part before the call)")
             var parts = List[Int](capacity=m.size)
             var made = List[Int](capacity=m.size)
             for b in range(m.size):  # driver-loop: over the units (the node's words once each, no data)
@@ -1615,6 +1742,7 @@ def program_vmap(p: OpsProgram, in_axes: List[Int], out_axes: List[Int], size: I
         stamps = call_stamps(p)
     var rules = List[Int](length=n, fill=RULE_UNMAPPED)
     var units = List[Int](length=n, fill=0)
+    var exacts = List[Bool](length=n, fill=True)
     for k in range(n):  # driver-loop: over the nodes of the source, in their order
         var value = p.n_in + k
         var places = List[Int]()
@@ -1643,9 +1771,10 @@ def program_vmap(p: OpsProgram, in_axes: List[Int], out_axes: List[Int], size: I
             m.at[value] = once
             continue
         var rule = RULE_UNMAPPED
+        var exact = True
         var mapped_value = 0
         try:
-            mapped_value = _mapped_node(m, p, k, places, stamps, more, own_read, rules, rule)
+            mapped_value = _mapped_node(m, p, k, places, stamps, more, own_read, rules, rule, exact)
         except refusal:
             # (this file's refusals name the node already; any other is a rule's reading of words the session itself
             # refuses: said with the node)
@@ -1656,6 +1785,7 @@ def program_vmap(p: OpsProgram, in_axes: List[Int], out_axes: List[Int], size: I
         m.at[value] = mapped_value
         m.bat[value] = True
         rules[k] = rule
+        exacts[k] = exact
         if rule == RULE_E:
             units[k] = size
     # the outputs: each as units, its units' axis where out_axes says
@@ -1683,4 +1813,4 @@ def program_vmap(p: OpsProgram, in_axes: List[Int], out_axes: List[Int], size: I
     m.q.out_ids = p.out_ids.copy()
     var repeated = m.repeated
     var sized = m.sized
-    return VmapResult(program_prune(m.q), rules^, units^, repeated, sized)
+    return VmapResult(program_prune(m.q), rules^, units^, repeated, sized, exacts^)

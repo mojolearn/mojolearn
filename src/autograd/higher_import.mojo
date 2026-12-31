@@ -37,7 +37,8 @@ An operand that was broadcast is given the sum over what it was repeated along (
 the rank-N sum, any rank; the first pass refused a `where` above two dimensions).
 WHAT IS NOT, refused in words (`import_refusal`): the trigamma's own recorded form (the FOURTH derivative of lgamma,
 the third of digamma: polygamma of order 3 is no tape operation); its first-order rule is written
-(autograd/special_fn.mojo `spf_unary_vjp_value`), so a second derivative through digamma is served.
+(autograd/special_fn.mojo `spf_trigamma_vjp_value`, in its own kernel, OP_SPF_TRIGAMMA_VJP: audit w1333), so a second
+derivative through digamma is served.
 
 FIRST-ORDER VALUES UNDER create_graph may differ from the fused rule's in a few words, as autograd/higher.mojo says of
 its own kinds: g * sign(x) and g * 0 give -0.0 or a NaN where the fused rule stores +0.0 for an infinite or a negative
@@ -271,22 +272,31 @@ def _pair_term[E: Exec](
     var zero = tape.scalar(ex, Float32(0))
     var one = tape.scalar(ex, Float32(1))
     if kind == IMP_POW:
+        # audit w1333: EACH GUARDED BRANCH IS COMPUTED ON AN OPERAND MADE SAFE FIRST. A `where` routes the upstream of a
+        # second backward, so the branch that is not read is sent 0; where that branch holds an infinity (a^(-1) at
+        # a = 0, log 0), its own VJP is 0 times that infinity, a NaN, which then reaches the operand's gradient and,
+        # through the fold of a broadcast operand, every element it was repeated to. With the exponent read as 1 where
+        # it is 0 and the base as 1 where the guard is, the branch that is not read holds a finite number (1, and log 1
+        # = 0) and its VJP is 0. The first-order words are the ones the form before gave: where a guard does not hold
+        # the safe operand is the operand.
         if edge == 0:
             # g * (b * a^(b - 1)); 0 where b = 0 (the fused rule: 0 * a^(-1) is no number at a = 0)
-            var lower = tape.subtract(ex, b, one)
-            var power = imp_binary(tape, ex, a, lower, IMP_POW)
-            var base_slope = rankn_binary(tape, ex, b, power, MULTIPLY)
-            var base_term = rankn_binary(tape, ex, g, base_slope, MULTIPLY)
             var live = imp_binary(tape, ex, b, zero, IMP_NE)
+            var exponent = imp_where(tape, ex, live, b, one)
+            var lower = tape.subtract(ex, exponent, one)
+            var power = imp_binary(tape, ex, a, lower, IMP_POW)
+            var base_slope = rankn_binary(tape, ex, exponent, power, MULTIPLY)
+            var base_term = rankn_binary(tape, ex, g, base_slope, MULTIPLY)
             return imp_where(tape, ex, live, base_term, zero)
         # g * (z * log a); 0 where a = 0 and b >= 0 (the fused rule: 0 * log 0 is no number)
         var z = tape._handle(i)
-        var logged = tape.log(ex, a)
-        var exponent_slope = rankn_binary(tape, ex, z, logged, MULTIPLY)
-        var exponent_term = rankn_binary(tape, ex, g, exponent_slope, MULTIPLY)
         var at_zero = imp_binary(tape, ex, a, zero, IMP_EQ)
         var upward = imp_binary(tape, ex, b, zero, IMP_GE)
         var dead = imp_binary(tape, ex, at_zero, upward, IMP_AND)
+        var base = imp_where(tape, ex, dead, one, a)
+        var logged = tape.log(ex, base)
+        var exponent_slope = rankn_binary(tape, ex, z, logged, MULTIPLY)
+        var exponent_term = rankn_binary(tape, ex, g, exponent_slope, MULTIPLY)
         return imp_where(tape, ex, dead, zero, exponent_term)
     if kind == IMP_MINIMUM or kind == IMP_MAXIMUM:
         # the fused rule's weight of this operand: 1/2 at a tie, 1 where it is taken or is a NaN, else 0

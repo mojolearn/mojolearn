@@ -1,7 +1,7 @@
 diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
 --- a/usermodel/lower.mojo
 +++ b/usermodel/lower.mojo
-@@ -1307,7 +1307,7 @@
+@@ -1367,7 +1367,7 @@
              var d = b.two(_OPS_SUB, x, y)
              var slope = -1
              if code == _OPS_MSE:

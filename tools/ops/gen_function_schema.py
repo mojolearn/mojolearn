@@ -151,6 +151,10 @@ OBJECT_KEYS |= {"ready"}
 #: when it is not given} (ODR.restart's last_work, the work of the last Output of run or restart). Every language's method
 #: takes the argument; Python, whose objects change, keeps the last answer as `output` and gives it by itself
 OBJECT_METHOD_KEYS |= {"remembers"}
+#: lane w1330 (NumPyro's SVI.run(rng_key, num_steps, *args, stable_update=False)): "python_args", the method's own optional array that
+#: the reference takes as *args: Python's def has it so, several arrays go as their numbers one behind another, and every argument
+#: after it goes by name. The other languages take the one array under its name
+OBJECT_METHOD_KEYS |= {"python_args"}
 #: lane w1305 (scipy.sparse's sparray and spmatrix, isspmatrix and the isspmatrix_<format> tests): "family", the name of the
 #: base class a reference has the object's class under, for its users' isinstance; "family_tests", the reference's functions that
 #: say of a value whether it is of this class, or of one of several. Which class of a language a value is of is no argument of a C
@@ -1424,6 +1428,15 @@ def object_kind(gen, by_name, row, available, at):
             methods[-1]["python_beside"] = m["python_beside"]
         if m.get("remembers") is not None:
             methods[-1]["remembers"] = m["remembers"]
+        if m.get("python_args") is not None:
+            star = next((a for a in methods[-1]["own"] if a["name"] == m["python_args"]), None)
+            behind = methods[-1]["own"][methods[-1]["own"].index(star) + 1:] if star else []
+            if star is None or not star["array"] or star["required"] or star["held"] or m.get("varargs") or any(
+                    a["required"] for a in behind):
+                gen.problem(at, "method %s: python_args names an optional array of its own that it does not hold, and no "
+                                "argument after it is required" % m["name"])
+            else:
+                methods[-1]["python_args"] = m["python_args"]
         if m.get("property"):
             # (lane w1188: it may answer an object, LinearOperator.H, but changes none)
             if own or m.get("in_place") or m["name"] == "__call__":

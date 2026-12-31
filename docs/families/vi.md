@@ -77,7 +77,8 @@ arrays by themselves (a prior, a draw or a prediction of one number). A log dens
 one after another.
 
 THE DRAWS of a step are a function of the seed and of the step's number, both kept in the state (`randstreams/stream.mojo`): n updates, a run of n steps, and a run
-gone on from a state make the same words. A call that is given parameters and a seed draws what step 1 draws.
+gone on from a state make the same words. A step that `stable_update` does not take is not counted; it moves the seed on by one, so the next step draws anew,
+and its loss is NaN. A call that is given parameters and a seed draws what step 1 draws.
 
 THE STATE is 3 p + 3 float32 numbers: the p numbers moved, the two moments, the steps taken, and the seed's two halves, each a whole number below 2^24.
 

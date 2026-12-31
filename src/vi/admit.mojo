@@ -3,16 +3,17 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """WHAT A CALL OF mojolearn.infer ASKS, read and checked once a call: the request's words, a model and a guide out of their
 programs, the loss and the optimizer. Host; no state."""
+from bayes.common import lg
 from checks.numerics import _nd_inf
 from core.device_write import on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_lent, f5_lent_text, f5_rank_shape, f5_shape_text
 from vi.packed import ViGuide, ViModel, ViSite, programs_of, sites_copy, sites_free, sites_numbers
 from vi.sites import site_unmap
-from vi.solve import ViSettings
+from vi.solve import ViSettings, state_begun, state_of
 from vi.words import (
-    GK_DELTA, GK_LAPLACE, GK_LOW_RANK, GK_NORMAL, GK_PROGRAM, LAW_LOGNORMAL, LAW_NONE, LAW_NORMAL, LS_GRAPH, LS_MEAN_FIELD, LS_RENYI,
-    SEED_HALF, SUP_INTERVAL, SUP_ORDERED, SUP_POSITIVE, SUP_REAL, SUP_SIMPLEX, SUP_UNIT, VN_ALPHA, VN_B1, VN_B2, VN_CLIP, VN_EPS,
-    VN_MOMENTUM, VN_SCALE, VN_STEP,
+    GK_DELTA, GK_FULL, GK_LAPLACE, GK_LOW_RANK, GK_NORMAL, GK_PROGRAM, LAW_LOGNORMAL, LAW_NONE, LAW_NORMAL, LS_GRAPH, LS_MEAN_FIELD,
+    LS_RENYI, OP_MOMENTUM, SEED_HALF, SUP_INTERVAL, SUP_ORDERED, SUP_POSITIVE, SUP_REAL, SUP_SIMPLEX, SUP_UNIT, VN_ALPHA, VN_B1, VN_B2, VN_CLIP, VN_EPS,
+    VN_MOMENTUM, VN_SCALE, VN_STEP, tri_place,
 )
 
 # ---- the request: an array k has address k, its rank int k, its extents from int 16 + 8 k, its dtype word int 120 + k
@@ -64,6 +65,8 @@ comptime F_EPS = 4
 comptime F_CLIP = 5
 comptime F_MOMENTUM = 6
 comptime F_ALPHA = 7
+#: mass when it was not given (core/schema/functions/infer.json, its "none")
+comptime _NO_MASS = -1.0
 
 
 def vi_shape(q: F5IntPtr, k: Int) raises -> List[Int]:
@@ -345,9 +348,12 @@ def admit_loss(q: F5IntPtr, f: F5FloatPtr, model: ViModel, guide: ViGuide, where
     var made = ViSettings()
     made.loss = q[unsafe_offset=I_LOSS]
     made.particles = q[unsafe_offset=I_PARTICLES]
+    var draws = guide.kind != GK_DELTA and guide.kind != GK_LAPLACE
+    if made.particles == 0:  # (not given: NumPyro's counts, 2 of RenyiELBO and 1 of the others)
+        made.particles = 2 if made.loss == LS_RENYI and draws else 1
     if made.particles < 1 or made.particles > 16777216:
         raise Error("ValueError: " + where + ": num_particles must be from 1 to 16777216, got " + String(made.particles))
-    if (guide.kind == GK_DELTA or guide.kind == GK_LAPLACE) and made.particles != 1:
+    if not draws and made.particles != 1:
         raise Error("ValueError: " + where + ": num_particles must be 1 for a guide that draws one point (AutoDelta, AutoLaplaceApproximation)")
     if guide.score != (made.loss == LS_GRAPH):
         if guide.score:
@@ -380,7 +386,49 @@ def admit_optimizer(q: F5IntPtr, f: F5FloatPtr, mut made: ViSettings, where: Str
     made.numbers[VN_B2] = _between(f[unsafe_offset=F_B2], 0.0, 1.0, "b2", "in [0, 1)", where)
     made.numbers[VN_EPS] = _between(f[unsafe_offset=F_EPS], 0.0, 1e30, "eps", "at least 0", where)
     made.numbers[VN_CLIP] = _between(f[unsafe_offset=F_CLIP], 1e-30, 3e38, "clip_norm", "a positive finite number", where)
-    made.numbers[VN_MOMENTUM] = _between(f[unsafe_offset=F_MOMENTUM], 0.0, 1.0, "mass", "in [0, 1)", where)
+    var mass = f[unsafe_offset=F_MOMENTUM]
+    if mass == _NO_MASS:
+        if made.optim == OP_MOMENTUM:
+            raise Error("TypeError: " + where + ": optim='Momentum' requires mass, the part of the last step's direction that is kept, in [0, 1)")
+        mass = 0.0
+    made.numbers[VN_MOMENTUM] = _between(mass, 0.0, 1.0, "mass", "in [0, 1)", where)
+
+
+def start_of(a: F5IntPtr, q: F5IntPtr, guide: ViGuide, wanted: Int, seed: Int, where: String) raises -> List[Float32]:
+    """The optimizer before a run's first step: from init_params, the guide's parameters as get_params answers them (`wanted` of them),
+    or from the guide's own start. Once a call."""
+    if a[unsafe_offset=A_PARAMS] == 0:
+        return state_of(guide, seed)
+    vi_counted(a, q, A_PARAMS, wanted, "init_params", "the guide's parameters, as run and get_params answer them", where)
+    var given = _numbers(a, q, A_PARAMS, "init_params", where)
+    var numbers = List[Float32]()
+    var d = sites_free(guide.sites)
+    if guide.kind == GK_DELTA:
+        var at = 0
+        for k in range(len(guide.sites)):  # small-loop(the sites)
+            var site = guide.sites[k].copy()
+            if not site_unmap(site.support, site.free(), site.lower, site.upper, given, at, numbers):
+                raise Error("ValueError: " + where + ": init_params puts site " + String(k) + " outside its support, or on its edge")
+            at += site.size
+        return state_begun(numbers^, seed)
+    if guide.kind == GK_LAPLACE:  # (it is trained as the mode alone: the scale is the curvature there)
+        for j in range(d):  # small-loop(the start: once a call)
+            numbers.append(given[j])
+        return state_begun(numbers^, seed)
+    swap(numbers, given)
+    var scales = List[Int]()
+    if guide.kind == GK_NORMAL or guide.kind == GK_LOW_RANK:
+        for j in range(len(numbers) - d, len(numbers)):  # small-loop(as above)
+            scales.append(j)
+    elif guide.kind == GK_FULL:
+        for i in range(d):  # small-loop(as above)
+            scales.append(d + tri_place(i, i))
+    for k in range(len(scales)):  # small-loop(as above)
+        var j = scales[k]
+        if not (numbers[j] > Float32(0)):
+            raise Error("ValueError: " + where + ": a deviation in init_params must be above 0, got " + String(numbers[j]))
+        numbers[j] = lg(numbers[j])  # (the optimizer moves a deviation by its logarithm)
+    return state_begun(numbers^, seed)
 
 
 def vi_seed(q: F5IntPtr, where: String) raises -> Int:

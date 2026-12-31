@@ -130,6 +130,7 @@ comptime VO_GLOSS = 81        # the gradient given in each step's loss
 comptime VO_YBAR = 82         # the gradient in the data, added up
 comptime VO_YUP = 83          # and at the upper point of a difference
 comptime VO_GSTATE = 84       # the gradient given in the last state
+comptime VO_TAILS = 85        # with stable_update: the count and the seed's lower half before each step
 comptime VS_LEN = 88
 
 # ---- a site's row, from VS_LEN on

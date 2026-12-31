@@ -12,7 +12,7 @@ schema: `src/core/schema/functions/manifoldopt.json`; verify tests: `src/core/sc
 | `euclidean_to_riemannian_gradient`, `euclidean_to_riemannian_hessian` | the Riemannian derivatives from the Euclidean ones |
 | `random_point`, `random_tangent_vector` | draws; one seed gives the same ones on every device |
 | `Problem`, `make_problem`, `riemannian_gradient`, `riemannian_hessian` | a cost, given as a saved program, over a manifold, and its derivatives |
-| `SteepestDescent`, `ConjugateGradient`, `TrustRegions`, `ParticleSwarm`, `NelderMead` (and `steepest_descent`, ...) | a minimum: `point`, `cost`, `iterations`, `stopping_criterion`, `gradient_norm`, `cost_evaluations` |
+| `SteepestDescent`, `ConjugateGradient`, `TrustRegions`, `ParticleSwarm`, `NelderMead` (and `steepest_descent`, ...) | a minimum: `point`, `cost`, `iterations`, `stopping_criterion`, `cost_evaluations`, `step_size`, `gradient_norm`, `status` |
 | `manifold_vjp`, `problem_vjp` | the gradients through all of it: what a recorded call runs backward |
 
 ## How it is made
@@ -77,7 +77,7 @@ A run takes a problem: `TrustRegions().run(Problem(manifold, cost), initial_poin
 manifold's table, the cost's plan as it was lowered, and args where it holds some. The functions (`trust_regions(problem, ...)`) take it too, or `cost=` and
 `manifold=` apart: a recorded call is a text, in which a cost is named by its saved program.
 
-`stopping_criterion`: 0 the gradient's length is under `min_gradient_norm`; 1 `max_iterations`; 2 `max_cost_evaluations`; 3 the step is under
+`stopping_criterion` says in words why a run ended (absent where the answers stay on the device); `status` by a number: 0 the gradient's length is under `min_gradient_norm`; 1 `max_iterations`; 2 `max_cost_evaluations`; 3 the step is under
 `min_step_size` or no lower cost was found; 4 a value is not a number.
 
 ## The gradient through a minimum
@@ -89,7 +89,7 @@ grad f in a), H the Riemannian Hessian, and for a gradient g given in the point,
 
 H^-1 w is one more conjugate gradient solve. Nothing of the search is recorded, and the starting point has no part in it.
 
-**When it holds.** The run has ended at a minimum (`stopping_criterion` 0 or 3; a recorded backward is refused otherwise, for the optimizers with
+**When it holds.** The run has ended at a minimum (`status` 0 or 3; a recorded backward is refused otherwise, for the optimizers with
 gradients), and H is positive definite there. Where minima are not isolated (a repeated largest eigenvalue; a cost that does not see a
 direction) the minimum has no derivative and the answer is NaN. On the quotients the directions along one point's own arrays are taken out by
 the horizontal projection. For `FixedRankEmbedded` it is refused: u, s and vt are not unique, so they have no derivative.
@@ -103,7 +103,9 @@ gradients in the point and in `args`; `riemannian_hessian` in the tangent only, 
 * A point of a `Product` is flat, not a list of points.
 * `run` takes `args`, the cost's further numbers, in the place of the problem's own. The line searchers are a word and settings, not objects.
 * `Stiefel` and `PSDFixedRank` have a logarithm, a distance and a middle, and `Elliptope` an exponential.
-* `max_time` takes only None, since a clock would decide the answer; `use_rand` takes only False. There is no preconditioner, verbosity or log.
+* `max_time` takes only None, since a clock would decide the answer; `use_rand` takes only False. `miniter`, `verbosity`,
+  `log_verbosity` and `Problem`'s `preconditioner` and derivatives are taken by name at the value that changes nothing. A result has no `time` (it would
+  differ between two runs) and no `log`.
 * `ParticleSwarm` and `NelderMead` begin from drawn points; one seed gives the same run on every device.
 * `orth_value=None` is Pymanopt's infinity: no restart.
 * `Grassmann`'s logarithm needs X'Y to be invertible: two subspaces with a right angle between them have none that is unique.

@@ -1,0 +1,20 @@
+{"source": "lane w1330 (2026-12-31): the result of an optimizer over a manifold in Pymanopt's form: step_size, and stopping_criterion as a text beside status. Values by hand. Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1330-*.",
+ "lanes": [
+  {"lane": "identity.w1330.one-step", "profile": "identity",
+   "note": "One step of steepest descent on 3 x1^2 + x2^2 over the circle from (0.6, 0.8), then the same problem as a batch of two that is at its minimum from the start, by trust regions. The tamper moves the starting point.",
+   "expect": [{"name": "cost", "values": [1.04], "atol": 1e-12}, {"name": "step_size", "values": [1.0], "atol": 1e-12}, {"name": "status", "values": [1], "atol": 0}, {"name": "stopping_criterion", "text": "max_iterations was reached"}],
+   "expect_source": "By hand: the first step tried has the length 1, so the normalized x + u is an eighth of a circle on, past the minimum (0, 1): its x1 is -(0.8 - 0.6) / sqrt 2, the cost 1 + 2 0.02 = 1.04, less than the 1.72 before, and the step is taken. At (0, 1) and (0, -1) the gradient is 0; trust regions take no step of a line search.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+             {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$x"}], "as": "$x2"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$x2"}, {"key": "other", "ref": "$a"}], "as": "$t"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$t"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$a"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1330-step.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1330-step.prog"}], "as": "$uo"},
+             {"function": "manifoldopt.make_problem", "values": [{"key": "cost", "ref": "$uo"}], "arrays": [{"key": "args", "dtype": "F64", "shape": [2], "data": [3.0, 1.0]}, {"key": "manifold", "dtype": "I64", "shape": [1, 6], "data": [2, 2, 1, 0, 1, 0]}], "as": "$pb"},
+             {"function": "manifoldopt.trust_regions", "digest": true, "expect": [{"name": "status", "values": [0, 0], "atol": 0}, {"name": "step_size", "values": ["nan", "nan"], "atol": 0}, {"name": "stopping_criterion", "contains": "the gradient is shorter than min_gradient_norm"}], "arrays": [{"key": "problem", "ref": "$pb", "field": "problem"}, {"key": "initial_point", "dtype": "F64", "shape": [2, 2], "data": [0.0, 1.0, 0.0, -1.0]}]},
+             {"function": "manifoldopt.steepest_descent", "tamper": true, "digest": true, "values": [{"key": "max_iterations", "kind": "int", "integer": 1}], "arrays": [{"key": "initial_point", "dtype": "F64", "shape": [2], "data": [0.6, 0.8]}, {"key": "problem", "ref": "$pb", "field": "problem"}]}]}
+ ]
+}

@@ -16,8 +16,8 @@ from core.d64_words import ddiv, dfrom_int
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FnF64Ptr, FnIntPtr, FnResult
 from sensitivity.admit import (
-    SA_GRAD, SA_X, SENS_MOST, SQ_KEEP, SQ_LEVELS, SQ_SCALED, SQ_SECOND, SensDraws, SensProblem, sens_points, sens_refused, sens_values,
-    sens_whole,
+    SA_GRAD, SA_X, SENS_MOST, SQ_KEEP, SQ_LEVELS, SQ_SCALED, SQ_SECOND, SensDraws, SensGiven, SensProblem, sens_design_width, sens_points,
+    sens_refused, sens_values, sens_whole,
 )
 from sensitivity.cells import SensCells
 from sensitivity.words import (
@@ -276,7 +276,12 @@ def analyze_ff[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     problem.ungrouped(who)
     problem.bounded(who, String("a two-level design takes every variable at its ends"))
     var d = problem.d
-    var x = sens_points(a, q, SA_X, d, String("X"), who)
+    # X as sample.ff answers it, with the dummy columns behind the variables', or without them
+    var asked = SensGiven(a, q, SA_X)
+    var wide = sens_design_width(d)
+    if asked.x.rank() == 2 and asked.x.dims[1] == d:
+        wide = d
+    var x = sens_points(a, q, SA_X, wide, String("X"), who)
     var rows = x.x.dims[0]
     var y = sens_values(a, q, rows, who)
     var pairs = d * (d - 1) // 2 if q[unsafe_offset=SQ_SECOND] != 0 else 0
@@ -289,7 +294,7 @@ def analyze_ff[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var nb = sens_blocks(rows)
     sens_room(d + pairs, nb, who)
     var parts = call.room((d + pairs) * nb)
-    var p = call.says([UInt64(rows), UInt64(d), UInt64(nb)])
+    var p = call.says([UInt64(rows), UInt64(d), UInt64(nb), UInt64(wide)])
     call.run[SC_CONTRAST]((d + pairs) * nb, 8 * min(rows, 1024), p, points, values, table, parts)
     var sums = call.room(d + pairs)
     call.run[SC_FOLD](d + pairs, nb, call.says([UInt64(nb)]), parts, 0, 0, sums)

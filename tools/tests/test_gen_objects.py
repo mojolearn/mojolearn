@@ -977,6 +977,18 @@ def test_the_schema_s_check_refuses_another_ready_or_remembers(change, want):
     assert any(want in p for p in problems), (want, problems)
 
 
+def test_a_method_whose_reference_takes_star_args():
+    """lane w1330: NumPyro's SVI.run(rng_key, num_steps, *args, stable_update=False)"""
+    rows = copy.deepcopy(WALKING)
+    rows[0]["methods"][2] = {"name": "walk", "function": "walk", "signature": ["before", "order"], "python_args": "before"}
+    problems, functions = walking(rows)
+    assert problems == []
+    text = "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
+    assert "    def walk(self, *before, order=_FD_F_m_walk[0]):" in text and "before=_one_behind_another(before)" in text
+    rows[0]["methods"][2]["python_args"] = "order"  # (a value)
+    assert any("method walk: python_args names" in p for p in walking(rows)[0])
+
+
 def test_a_method_that_goes_on_from_the_last_answer():
     problems, functions = walking(WALKING)
     assert problems == []

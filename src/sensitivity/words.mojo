@@ -59,7 +59,7 @@ comptime SC_ROOT = 26  # the divisor
 comptime SC_SLOPE = 27  # the points, the variables, 1 where a holds the slopes
 comptime SC_DGSM = 28  # the points, the variables, the lines
 comptime SC_DGSM_STD = 29  # the points, the variables
-comptime SC_CONTRAST = 30  # the rows, the variables, the blocks
+comptime SC_CONTRAST = 30  # the rows, the variables, the blocks, the columns
 comptime SC_TWIDDLE = 31  # a curve's points
 comptime SC_WAVE = 32  # the points, the curves, omega, the low frequencies, the harmonics, the blocks, the draws, the key
 comptime SC_WAVE_INDEX = 33  # KIND 0 S1, 1 ST, 2 rbd_fast's S1; the points, the low frequencies, the harmonics
@@ -85,7 +85,7 @@ comptime SC_WITHIN = 52  # the points, the variables, the classes
 comptime SC_COUNT = 53  # the points, the classes, the blocks
 comptime SC_GAP = 54  # the same
 comptime SC_LARGEST = 55  # the blocks
-comptime SC_SUMMARY = 56  # KIND 0 minimum, 1 mean, 2 median, 3 maximum, 4 CV; the classes
+comptime SC_SUMMARY = 56  # KIND 0 minimum, 1 mean, 2 median, 3 maximum, 4 CV, 5 the deviation; the classes
 comptime SC_SCALED = 57  # the trajectories, where Y's deviation stands in b
 
 # ---- the steps of the gradient of analyze.delta (sensitivity/cells_pull.mojo). THE POINTS' WORDS are SC_KEYS': the points, the
@@ -131,6 +131,16 @@ comptime SC_HD_PULL_SHARED = 97  # KIND 0 what every term takes, 1 what Y itself
 comptime SC_HD_MOVE = 98  # KIND 0 b is added to every term, 1 taken from it; the rows, the terms of the order, the first, the terms in all
 comptime SC_HD_PUT = 99  # the points, the rows of a draw
 
+# ---- the steps of its gradient in X and of its emulator (sensitivity/cells_hdmr_points.mojo)
+comptime SC_HD_POINTS_FIRST = 100
+comptime SC_HD_BASIS_SLOPE = 100  # as SC_HD_BASIS, then where the slopes begin
+comptime SC_HD_LEFT = 101  # KIND the order; the rows, its terms, the terms in all, the first, the half (0 a term's own line of a, 1 the draw's)
+comptime SC_HD_SLOPE = 102  # KIND the order; the fit's words, then HW_FRESH and HW_SECOND
+comptime SC_HD_ENDS = 103  # the points, the variables, the blocks
+comptime SC_HD_ENDS_GIVE = 104  # the variables
+comptime SC_HD_EMULATE = 105  # the variables, a variable's basis functions, the orders
+comptime SC_HD_EMULATE_SLOPE = 106  # the same, then the points
+
 #: the fit's words: the points, the variables, a variable's basis functions, the rows of a draw, a system's size, the systems of a draw,
 #: the blocks of a sum; 1 where every term has a line of its own; where the order's first term stands, and the terms in all
 comptime HW_N = 0
@@ -143,6 +153,9 @@ comptime HW_BLOCKS = 6
 comptime HW_OWN = 7
 comptime HW_FIRST = 8
 comptime HW_TERMS = 9
+#: of SC_HD_SLOPE: 1 for the first order that writes, and where the second half of the coefficients begins
+comptime HW_FRESH = 10
+comptime HW_SECOND = 11
 #: the lines of a draw that are summed for its indices: HL_OF_TERM a term (the term, its square, and it times Y and times the sum of all),
 #: then that sum, the square of Y and Y
 comptime HL_OF_TERM = 4

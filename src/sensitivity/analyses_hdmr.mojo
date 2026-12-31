@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""analyze.hdmr AND ITS GRADIENT (sensitivity/cells_hdmr.mojo has the mathematics of each step): the splines once at every point; then, for
+"""analyze.hdmr, ITS GRADIENT AND ITS EMULATOR (sensitivity/cells_hdmr.mojo and cells_hdmr_points.mojo have the mathematics of each step): the splines once at every point; then, for
 each draw of the bootstrap at once, a least squares an order, the terms at the draw's points, and the indices from their sums.
 
 A call holds some draws at a time (sensitivity/analyses_order.mojo `sens_span`); which draws share a part changes no number.
@@ -12,16 +12,17 @@ from core.fn_entry_kit import FnF64Ptr, FnIntPtr, fn_shape_text
 from core.special_d64 import sd_ndtri
 from core.tails_d64 import d_fdtri
 from sensitivity.admit import (
-    SA_GRAD, SA_X, SENS_MOST, SF_DELTA, SF_LEVEL, SQ_LEVELS, SQ_N, SQ_RESAMPLES, SQ_SECOND, SensGiven, SensProblem, sens_key, sens_points,
+    SA_GRAD, SA_X, SA_Y, SENS_MOST, SF_DELTA, SF_LEVEL, SQ_GRADIENT, SQ_LEVELS, SQ_N, SQ_RESAMPLES, SQ_SECOND, SensGiven, SensProblem, sens_key, sens_points,
     sens_refused, sens_seed, sens_values, sens_whole,
 )
 from sensitivity.analyses import SensAnswer, sens_mean, sens_sums
 from sensitivity.analyses_order import sens_sorted, sens_span
 from sensitivity.cells import SensCells
 from sensitivity.words import (
-    HL_OF_DRAW, HL_OF_TERM, SC_ACROSS, SC_CONF, SC_FOLD, SC_HD_BASIS, SC_HD_FACTOR, SC_HD_GRAM, SC_HD_INDEX, SC_HD_KEYS, SC_HD_LINES,
-    SC_HD_MEAN, SC_HD_MOVE, SC_HD_PULL, SC_HD_PULL_SHARED, SC_HD_PUT, SC_HD_RANGE, SC_HD_RANGE_JOIN, SC_HD_REST, SC_HD_SIDE, SC_HD_SOLVE,
-    SC_HD_TERM, SC_HD_TEST, SC_HD_VALUES, SC_HD_WEIGHT, SC_LESS, SC_PLACES, SC_PULL_ADD, SC_PUT, SC_TAKE, SENS_BLOCK, sens_blocks,
+    HL_OF_DRAW, HL_OF_TERM, SC_ACROSS, SC_CONF, SC_FOLD, SC_HD_BASIS, SC_HD_BASIS_SLOPE, SC_HD_EMULATE, SC_HD_EMULATE_SLOPE, SC_HD_ENDS,
+    SC_HD_ENDS_GIVE, SC_HD_FACTOR, SC_HD_GRAM, SC_HD_INDEX, SC_HD_KEYS, SC_HD_LEFT, SC_HD_LINES, SC_HD_MEAN, SC_HD_MOVE, SC_HD_PULL,
+    SC_HD_PULL_SHARED, SC_HD_PUT, SC_HD_RANGE, SC_HD_RANGE_JOIN, SC_HD_REST, SC_HD_SIDE, SC_HD_SLOPE, SC_HD_SOLVE,
+    SC_HD_TERM, SC_HD_TEST, SC_HD_VALUES, SC_HD_WEIGHT, SC_LESS, SC_OVER, SC_PLACES, SC_PULL_ADD, SC_PUT, SC_TAKE, SENS_BLOCK, sens_blocks,
 )
 
 comptime _ORDERS = 3
@@ -81,6 +82,13 @@ struct _Plan(Movable):
         """The terms in all."""
         return self.firsts[_ORDERS]
 
+    def emulator(self) -> Int:
+        """The numbers of the emulator: Y's mean, each variable's range, the coefficients (sensitivity/cells_hdmr_points.mojo)."""
+        var many = 1 + 2 * self.d
+        for order in range(self.orders):  # small-loop(the orders)
+            many += self.systems[order] * self.sizes[order]
+        return many
+
     def held(self) -> Int:
         """The numbers one draw holds, about."""
         var many = (2 * HL_OF_TERM * self.whole() + 16) * self.rows + 2 * self.n
@@ -98,16 +106,23 @@ struct _Plan(Movable):
         return [UInt64(self.rows), UInt64(self.whole()), UInt64(self.d), UInt64(self.firsts[1]), UInt64(self.firsts[2])]
 
 
-def _splines[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], plan: _Plan, points: Int) raises -> Int:
-    """The B-splines of every variable at every point."""
+def _ranges[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], plan: _Plan, points: Int) raises -> Int:
+    """The least and the largest number of every variable."""
     var nb = sens_blocks(plan.n)
     var parts = call.room(2 * plan.d * nb)
     call.run[SC_HD_RANGE](plan.d * nb, min(plan.n, SENS_BLOCK), call.says([UInt64(plan.n), UInt64(plan.d), UInt64(nb)]), points, 0, 0, parts)
     var ranges = call.room(2 * plan.d)
     call.run[SC_HD_RANGE_JOIN](plan.d, nb, call.says([UInt64(nb)]), parts, 0, 0, ranges)
-    var units = plan.n * plan.d * (plan.intervals + 3)
-    var made = call.room(units)
-    call.run[SC_HD_BASIS](units, 16, call.says([UInt64(plan.d), UInt64(plan.intervals)]), points, ranges, 0, made)
+    return ranges
+
+
+def _splines[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], n: Int, d: Int, intervals: Int, points: Int, ranges: Int, slopes: Bool) raises -> Int:
+    """The B-splines of every variable at each of n points; `slopes`: behind them, their slopes."""
+    var units = n * d * (intervals + 3)
+    var made = call.room(2 * units if slopes else units)
+    call.run[SC_HD_BASIS](units, 16, call.says([UInt64(d), UInt64(intervals)]), points, ranges, 0, made)
+    if slopes:
+        call.run[SC_HD_BASIS_SLOPE](units, 16, call.says([UInt64(d), UInt64(intervals), UInt64(units)]), points, ranges, 0, made)
     return made
 
 
@@ -127,7 +142,12 @@ struct _Fit(Movable):
     #: the points of each draw's rows, among the places of all of them
     var order: Int
     var factors: List[Int]
-    #: the terms at the rows, the lines that are summed and their sums
+    #: by order: the coefficients of its systems, and what the orders before it left of Y
+    var solved: List[Int]
+    var lefts: List[Int]
+    #: the mean of each draw's Y; the terms at the rows, the lines that are summed and their sums
+    var means: Int
+    var terms: Int
     var lines: Int
     var sums: Int
 
@@ -139,6 +159,8 @@ struct _Fit(Movable):
         self.count = count
         self.splines = splines
         self.factors = List[Int]()
+        self.solved = List[Int]()
+        self.lefts = List[Int]()
         if plan.draws == 1:
             self.order = call.room((n + 1) // 2)
             call.run[SC_PLACES](n, 1, call.says([UInt64(n)]), 0, 0, 0, self.order)
@@ -148,9 +170,11 @@ struct _Fit(Movable):
             self.order = sens_sorted(call, keys, count, n)
         var taken = call.room(count * rows)
         call.run[SC_HD_VALUES](count * rows, 1, call.says([UInt64(n), UInt64(rows)]), values, self.order, 0, taken)
+        self.means = sens_mean(call, taken, count, rows, who)
         var y = call.room(count * rows)
-        call.run[SC_LESS](count * rows, 1, call.says([UInt64(rows)]), taken, sens_mean(call, taken, count, rows, who), 0, y)
+        call.run[SC_LESS](count * rows, 1, call.says([UInt64(rows)]), taken, self.means, 0, y)
         var terms = call.room(count * whole * rows)
+        self.terms = terms
         var left = y  # what the orders so far leave of Y
         comptime for KIND in range(1, _ORDERS + 1):
             if KIND <= plan.orders:
@@ -163,7 +187,9 @@ struct _Fit(Movable):
                 var factor = _folded(call, parts, systems * size * size, nb)
                 call.run[SC_HD_FACTOR](systems, size * size * size, call.says([UInt64(size), plan.penalty]), 0, 0, 0, factor)
                 self.factors.append(factor)
-                _projected[KIND](call, plan, count, splines, self.order, factor, left, False, terms, plan.firsts[KIND - 1], whole)
+                self.lefts.append(left)
+                var solved = _projected[KIND](call, plan, count, splines, self.order, factor, left, False, terms, plan.firsts[KIND - 1], whole)
+                self.solved.append(solved)
                 if KIND < plan.orders:
                     var rest = call.room(count * rows)
                     var of = call.says([UInt64(rows), UInt64(plan.terms[KIND - 1]), UInt64(plan.firsts[KIND - 1]), UInt64(whole)])
@@ -178,9 +204,9 @@ struct _Fit(Movable):
 
 
 def _projected[KIND: Int, DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], plan: _Plan, count: Int, splines: Int, order: Int, factor: Int,
-                                        v: Int, own: Bool, dst: Int, first: Int, among: Int) raises:
+                                        v: Int, own: Bool, dst: Int, first: Int, among: Int) raises -> Int:
     """The functions of an order of v, a line a draw, in their places among a draw's `among` terms of dst; `own`: each term has its own line of v,
-    at the same places there."""
+    at the same places there. Answers their coefficients."""
     var rows = plan.rows
     var size = plan.sizes[KIND - 1]
     var systems = count * plan.systems[KIND - 1]
@@ -192,6 +218,55 @@ def _projected[KIND: Int, DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], p
     call.run[SC_HD_SOLVE](systems, 4 * size * size, call.says([UInt64(size)]), factor, 0, 0, solved)
     var lines = count * plan.terms[KIND - 1] * rows
     call.run[SC_HD_TERM, KIND](lines, 4 * KIND * size, words, splines, order, solved, dst)
+    return solved
+
+
+def _slopes[KIND: Int, DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], plan: _Plan, fit: _Fit, bars: Int, pulled: Int, turned: Int,
+                                     fresh: Bool, dst: Int) raises:
+    """What an order's splines give the points of each draw (sensitivity/cells_hdmr_points.mojo THE GRADIENT IN X), added into dst: `bars` the
+    gradients in its terms, `pulled` and `turned` their fits by the order's factors and the coefficients of those."""
+    var rows = plan.rows
+    var terms = plan.terms[KIND - 1]
+    var count = fit.count
+    var lines = call.room(2 * count * terms * rows)
+    var cost = terms if KIND == 1 else 2
+    for half in range(2):  # small-loop(the gradients less their fit, what is left of Y less its fit)
+        var says = call.says([UInt64(rows), UInt64(terms), UInt64(plan.whole()), UInt64(plan.firsts[KIND - 1]), UInt64(half)])
+        call.run[SC_HD_LEFT, KIND](count * terms * rows, cost, says, bars if half == 0 else fit.lefts[KIND - 1],
+                                   pulled if half == 0 else fit.terms, 0, lines)
+    var many = count * plan.systems[KIND - 1] * plan.sizes[KIND - 1]
+    var both = call.room(2 * many)
+    call.run[SC_PUT](many, 1, call.says([UInt64(0)]), fit.solved[KIND - 1], 0, 0, both)
+    call.run[SC_PUT](many, 1, call.says([UInt64(many)]), turned, 0, 0, both)
+    var words = plan.words(KIND - 1, False, 0, 0)
+    words.append(UInt64(1 if fresh else 0))
+    words.append(UInt64(many))
+    call.run[SC_HD_SLOPE, KIND](count * plan.n * plan.d, 8 * KIND * plan.systems[KIND - 1] * plan.sizes[KIND - 1], call.says(words^), fit.splines,
+                                fit.order, lines, dst, both)
+
+
+def _points_given[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], plan: _Plan, own: Int, points: Int, ranges: Int, dst: Int) raises:
+    """The gradient in X, from what its splines gave each point: with the shares of the ends of the ranges, over their widths."""
+    var nb = sens_blocks(plan.n)
+    var parts = call.room(4 * plan.d * nb)
+    call.run[SC_HD_ENDS](4 * plan.d * nb, 4 * min(plan.n, SENS_BLOCK), call.says([UInt64(plan.n), UInt64(plan.d), UInt64(nb)]), own, points, ranges,
+                         parts)
+    var sums = _folded(call, parts, 4 * plan.d, nb)
+    call.run[SC_HD_ENDS_GIVE](plan.n * plan.d, 4, call.says([UInt64(plan.d)]), own, points, sums, dst, ranges)
+
+
+def _across[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], values: Int, count: Int, many: Int, fresh: Bool, total: Int) raises:
+    """`many` numbers of each of `count` draws, added over the draws into total."""
+    var part = call.room(many)
+    call.run[SC_HD_MEAN, 1](many, count, call.says([UInt64(count), UInt64(many)]), values, 0, 0, part)
+    call.run[SC_PULL_ADD](many, 1, call.says([UInt64(1 if fresh else 0)]), part, 0, 0, total)
+
+
+def _over_draws[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], total: Int, many: Int, draws: Int, dst: Int, place: Int) raises:
+    """The means of sums over the draws, from `place` of dst on."""
+    var means = call.room(many)
+    call.run[SC_OVER](many, 1, call.says([dfrom_int(draws)]), total, 0, 0, means)
+    call.run[SC_PUT](many, 1, call.says([UInt64(place)]), means, 0, 0, dst)
 
 
 def analyze_hdmr[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
@@ -222,15 +297,21 @@ def analyze_hdmr[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
         test.append(d_fdtri(dfrom_int(size), dfrom_int(plan.rows - size), dw(level)))
     var names: List[String] = [String("Sa"), String("Sa_conf"), String("Sb"), String("Sb_conf"), String("S"), String("S_conf"), String("ST"),
                                String("ST_conf"), String("select"), String("Sa_sum"), String("Sa_sum_conf"), String("Sb_sum"),
-                               String("Sb_sum_conf"), String("S_sum"), String("S_sum_conf")]
+                               String("Sb_sum_conf"), String("S_sum"), String("S_sum_conf"), String("Em")]
     var made = SensAnswer(names^, x.there and y.there)
     var call = CellCall[SensCells, DEVICE]()
     var points = call.given(x.x.address, x.count(), x.there)
     var values = call.given(y.x.address, n, y.there)
-    var splines = _splines(call, plan, points)
+    var ranges = _ranges(call, plan, points)
+    var splines = _splines(call, n, d, plan.intervals, points, ranges, False)
     var each = 3 * whole + d + 3  # (Sa, Sb and S of the terms, ST of the variables, the three sums)
     var numbers = call.room(plan.draws * each)
     var flags = call.room(plan.draws * whole)
+    # the draws' sums of what the emulator holds the means of: Y's mean, and each order's coefficients
+    var middle = call.room(1)
+    var totals = List[Int]()
+    for order in range(plan.orders):  # small-loop(the orders)
+        totals.append(call.room(plan.systems[order] * plan.sizes[order]))
     var held = len(call.kept)
     var most = sens_span(plan.draws, plan.held())
     var first = 0
@@ -243,6 +324,9 @@ def analyze_hdmr[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
         var told = call.room(count * whole)
         call.run[SC_HD_TEST](count * whole, 16, call.says(test.copy()), fit.sums, 0, 0, told)
         call.run[SC_PUT](count * whole, 1, call.says([UInt64(first * whole)]), told, 0, 0, flags)
+        _across(call, fit.means, count, 1, first == 0, middle)
+        for order in range(plan.orders):  # small-loop(the orders)
+            _across(call, fit.solved[order], count, plan.systems[order] * plan.sizes[order], first == 0, totals[order])
         call.drop(held)
         first += count
     var means = call.room(each)
@@ -259,12 +343,63 @@ def analyze_hdmr[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
     made.take(call, 7, d, widths, 3 * whole)
     var select = made.ask(call, 8, [whole])
     call.run[SC_HD_MEAN, 1](whole, plan.draws, call.says([UInt64(plan.draws), UInt64(whole)]), flags, 0, 0, select)
+    var emulator = made.ask(call, 15, [plan.emulator()])
+    call.run[SC_PUT](2 * d, 1, call.says([UInt64(1)]), ranges, 0, 0, emulator)
+    _over_draws(call, middle, 1, plan.draws, emulator, 0)
+    var place = 1 + 2 * d
+    for order in range(plan.orders):  # small-loop(the orders)
+        var many = plan.systems[order] * plan.sizes[order]
+        _over_draws(call, totals[order], many, plan.draws, emulator, place)
+        place += many
+    made.end(call, result)
+
+
+def hdmr_emulate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """hdmr_emulate(Em, X, maxorder, m, gradient): the expansion analyze.hdmr fitted, at the points X; `gradient`: its slopes there too."""
+    var who = String("analyze.hdmr_emulate")
+    var em = SensGiven(a, q, SA_Y)
+    var x = SensGiven(a, q, SA_X)
+    if x.x.rank() != 2 or x.x.dims[0] < 1 or x.x.dims[1] < 1:
+        raise sens_refused(who, "X has a row for each point and a column for each variable, got shape " + fn_shape_text(x.x.dims))
+    var n = x.x.dims[0]
+    var d = x.x.dims[1]
+    var asked = sens_whole(q, SQ_SECOND, 1, String("maxorder"), who)
+    if asked > _ORDERS:
+        raise sens_refused(who, "maxorder is 1, 2 or 3, got " + String(asked))
+    var orders = min(asked, d)
+    var intervals = sens_whole(q, SQ_LEVELS, 1, String("m"), who)
+    var own = intervals + 3
+    var many = 1 + 2 * d + d * own
+    if orders > 1:
+        many += d * (d - 1) // 2 * own * own
+    if orders > 2:
+        many += d * (d - 1) * (d - 2) // 6 * own * own * own
+    if em.x.rank() != 1 or em.count() != many:
+        raise sens_refused(who, "Em of " + String(d) + " variables with maxorder=" + String(asked) + " and m=" + String(intervals) + " holds "
+            + String(many) + " numbers, got shape " + fn_shape_text(em.x.dims) + ": give Em, maxorder and m as analyze.hdmr had them")
+    var sloped = q[unsafe_offset=SQ_GRADIENT] != 0
+    var names: List[String] = [String("Y")]
+    if sloped:
+        names.append(String("dYdX"))
+    var made = SensAnswer(names^, x.there and em.there)
+    var call = CellCall[SensCells, DEVICE]()
+    var points = call.given(x.x.address, x.count(), x.there)
+    var emulator = call.given(em.x.address, many, em.there)
+    var ranges = call.room(2 * d)
+    call.run[SC_TAKE](2 * d, 1, call.says([UInt64(1), UInt64(1)]), emulator, 0, 0, ranges)
+    var splines = _splines(call, n, d, intervals, points, ranges, sloped)
+    var says = call.says([UInt64(d), UInt64(own), UInt64(orders), UInt64(n)])
+    var dst = made.ask(call, 0, [n])
+    call.run[SC_HD_EMULATE](n, 4 * many, says, splines, emulator, 0, dst)
+    if sloped:
+        var slopes = made.ask(call, 1, [n, d])
+        call.run[SC_HD_EMULATE_SLOPE](n * d, 4 * many, says, splines, emulator, 0, slopes)
     made.end(call, result)
 
 
 def hdmr_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
-    """hdmr_backward(problem, X, Y, grad, maxorder, m, K, R, lambdax, seed): the gradient in Y of a number whose gradients in Sa, Sb, S and ST
-    are the four rows of grad. The draws are the forward's, drawn again from the seed, and so are the fits."""
+    """hdmr_backward(problem, X, Y, grad, maxorder, m, K, R, lambdax, seed, points): the gradient in Y of a number whose gradients in Sa, Sb, S
+    and ST are the four rows of grad; `points`: that in X too. The draws are the forward's, drawn again from the seed, and so are the fits."""
     var who = String("analyze.hdmr_backward")
     var problem = SensProblem(a, q, who)
     problem.ungrouped(who)
@@ -279,15 +414,21 @@ def hdmr_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
     if g.x.rank() != 2 or g.x.dims[0] != 4 or g.x.dims[1] != whole:
         raise sens_refused(who, "grad has four rows, the gradients in Sa, Sb, S and ST, of a number for each of the " + String(whole)
             + " terms (ST has " + String(d) + ", and zeros behind them), got shape " + fn_shape_text(g.x.dims))
-    var made = SensAnswer([String("grad_Y")], x.there and y.there and g.there)
+    var in_points = q[unsafe_offset=SQ_GRADIENT] != 0
+    var names: List[String] = [String("grad_Y")]
+    if in_points:
+        names.append(String("grad_X"))
+    var made = SensAnswer(names^, x.there and y.there and g.there)
     var call = CellCall[SensCells, DEVICE]()
     var points = call.given(x.x.address, x.count(), x.there)
     var values = call.given(y.x.address, n, y.there)
     var given = call.given(g.x.address, 4 * whole, g.there)
-    var splines = _splines(call, plan, points)
+    var ranges = _ranges(call, plan, points)
+    var splines = _splines(call, n, d, plan.intervals, points, ranges, in_points)
     var total = call.room(n)
+    var moved = call.room(n * d if in_points else 1)  # what the splines give each number of X, over the draws
     var held = len(call.kept)
-    var most = sens_span(plan.draws, 2 * plan.held())
+    var most = sens_span(plan.draws, 2 * plan.held() + (2 * whole * rows + 2 * n * d if in_points else 0))
     var first = 0
     while first < plan.draws:  # driver-loop: over the parts of the bootstrap
         var count = min(most, plan.draws - first)
@@ -303,6 +444,7 @@ def hdmr_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
         call.run[SC_HD_PULL_SHARED, 0](count * rows, 8 * whole, of, fit.lines, fit.sums, weights, shared)
         var all_terms = call.says([UInt64(rows), UInt64(whole), UInt64(0), UInt64(whole)])
         call.run[SC_HD_MOVE, 0](count * whole * rows, 1, all_terms, 0, shared, 0, bars)
+        var by_draw = call.room(count * n * d if in_points else 1)
         var bar = -1  # the gradient in what stands before the order looked at
         comptime for back in range(_ORDERS):
             comptime KIND = _ORDERS - back
@@ -313,7 +455,9 @@ def hdmr_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
                     call.run[SC_HD_MOVE, 1](count * terms * rows, 1, call.says([UInt64(rows), UInt64(terms), UInt64(place), UInt64(whole)]), 0, bar, 0,
                                             bars)
                 var pulled = call.room(count * whole * rows)
-                _projected[KIND](call, plan, count, splines, fit.order, fit.factors[KIND - 1], bars, True, pulled, place, whole)
+                var turned = _projected[KIND](call, plan, count, splines, fit.order, fit.factors[KIND - 1], bars, True, pulled, place, whole)
+                if in_points:
+                    _slopes[KIND](call, plan, fit, bars, pulled, turned, KIND == plan.orders, by_draw)
                 var before = call.room(count * rows)
                 var sum_of = call.says([UInt64(rows), UInt64(terms), UInt64(place), UInt64(whole)])
                 if bar >= 0:
@@ -332,8 +476,13 @@ def hdmr_backward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
         var part = call.room(n)
         call.run[SC_ACROSS](n, count, call.says([UInt64(n), UInt64(count)]), placed, 0, 0, part)
         call.run[SC_PULL_ADD](n, 1, call.says([UInt64(1 if first == 0 else 0)]), part, 0, 0, total)
+        if in_points:
+            _across(call, by_draw, count, n * d, first == 0, moved)
         call.drop(held)
         first += count
     var dst = made.ask(call, 0, y.x.dims)
     call.run[SC_TAKE](n, 1, call.says([UInt64(0), UInt64(1)]), total, 0, 0, dst)
+    if in_points:
+        var given_points = made.ask(call, 1, x.x.dims)
+        _points_given(call, plan, moved, points, ranges, given_points)
     made.end(call, result)

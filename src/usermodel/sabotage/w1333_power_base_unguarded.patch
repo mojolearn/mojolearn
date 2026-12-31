@@ -1,0 +1,12 @@
+diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -1404,7 +1404,7 @@
+         var at_zero = b.compared(_ADJ_EQ, x, zero)
+         var upward = b.compared(_ADJ_GE, y, zero)
+         var dead = b.two(_OPS_MUL, at_zero, upward)
+-        var base = b.chosen(dead, unit, x, like)
++        var base = b.chosen(dead, x, x, like)  # SABOTAGE w1333-power-base-unguarded (audit w1333): the logarithm is taken of the base itself where the guard holds
+         var logged = b.single(_OPS_LOG, base)
+         var grown = b.two(_OPS_MUL, v, logged)
+         var term = b.two(_OPS_MUL, g, grown)

@@ -222,7 +222,7 @@ def mx_unpack_value[ELEMENT: Int](code: UInt32, scale: UInt32) -> UInt32:
 
 
 @always_inline
-def mx_pack_block[oc: MutOrigin, os: MutOrigin, ox: MutOrigin, //, ELEMENT: Int](
+def mx_pack_block[oc: MutOrigin, os: MutOrigin, ox: MutOrigin, //, ELEMENT: Int, TURNED: Bool = False](
     codes: MutPointer[UInt8, oc],
     scales: MutPointer[UInt8, os],
     x: MutPointer[UInt32, ox],
@@ -230,15 +230,22 @@ def mx_pack_block[oc: MutOrigin, os: MutOrigin, ox: MutOrigin, //, ELEMENT: Int]
     block: Int,
     cols: Int,
     limit: UInt32,
+    rows: Int = 0,
 ):
-    """Block `block` of row `row`: its scale byte and its codes (`limit`: `mx_limit`'s)."""
+    """Block `block` of row `row`: its scale byte and its codes (`limit`: `mx_limit`'s). TURNED: `x` holds the tensor with
+    its rows and columns exchanged, `cols` rows of `rows` words, and row `row` is read down that column of it; `rows` is
+    read there alone. (At compile time: without it the step is the constant 1.)"""
     var first = block * MX_BLOCK
     var width = min(MX_BLOCK, cols - first)
     var words = x.unsafe_offset(row * cols + first)
+    var step = 1
+    comptime if TURNED:
+        words = x.unsafe_offset(first * rows + row)
+        step = rows
     var largest = UInt32(0)
     var has_nan = False
     for i in range(width):
-        var magnitude = words.unsafe_load(i) & _MAGNITUDE
+        var magnitude = words.unsafe_load(i * step) & _MAGNITUDE
         if magnitude > _INFINITY:
             has_nan = True
         else:
@@ -254,16 +261,16 @@ def mx_pack_block[oc: MutOrigin, os: MutOrigin, ox: MutOrigin, //, ELEMENT: Int]
             return
         scales.unsafe_store(scale_at, UInt8(scale))
         for i in range(width // 2):
-            var low = mx_pack_value[ELEMENT](words.unsafe_load(2 * i), scale, limit)
-            var high = mx_pack_value[ELEMENT](words.unsafe_load(2 * i + 1), scale, limit)
+            var low = mx_pack_value[ELEMENT](words.unsafe_load(2 * i * step), scale, limit)
+            var high = mx_pack_value[ELEMENT](words.unsafe_load((2 * i + 1) * step), scale, limit)
             into.unsafe_store(i, UInt8(low | (high << 4)))
         if width % 2 != 0:
-            into.unsafe_store(width // 2, UInt8(mx_pack_value[ELEMENT](words.unsafe_load(width - 1), scale, limit)))
+            into.unsafe_store(width // 2, UInt8(mx_pack_value[ELEMENT](words.unsafe_load((width - 1) * step), scale, limit)))
     else:
         var into = codes.unsafe_offset(row * cols + first)
         scales.unsafe_store(scale_at, UInt8(scale))
         for i in range(width):
-            into.unsafe_store(i, UInt8(mx_pack_value[ELEMENT](words.unsafe_load(i), scale, limit)))
+            into.unsafe_store(i, UInt8(mx_pack_value[ELEMENT](words.unsafe_load(i * step), scale, limit)))
 
 
 @always_inline

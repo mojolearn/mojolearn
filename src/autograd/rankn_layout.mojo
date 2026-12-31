@@ -199,12 +199,17 @@ def rankn_narrow[E: Exec](
     saved.i11 = out_shape.count()
     # lane w1301c: the axis, the first slice and the step as numbers of the host (the descriptor holds them on the
     # device alone), for the recorded backward (autograd/higher_rankn.mojo `_narrow_recorded`: a slice's VJP is the
-    # upstream set between zeros). 24 bits a float32 word, exactly; five stores a recorded slice, no launch reads them
-    saved.f0 = Float32(a)
-    saved.f1 = Float32(start & 0xFFFFFF)
-    saved.f2 = Float32(step & 0xFFFFFF)
-    saved.f3 = Float32(start >> 24)
-    saved.f4 = Float32(step >> 24)
+    # upstream set between zeros). 24 bits a float32 word, exactly; five stores a recorded slice, no launch reads them.
+    # audit w1333: A RECORDING SESSION'S SLICE ALONE (they were stored at every slice of every forward: an inference
+    # session's replay, a fit's forward of a program that records nothing): one test where five conversions and
+    # stores stood; a slice that is not recorded has no backward to read them (step 0 there: `_narrow_recorded`
+    # refuses such words, and no recorded backward reaches a node made while nothing was recorded)
+    if tape.is_recording():
+        saved.f0 = Float32(a)
+        saved.f1 = Float32(start & 0xFFFFFF)
+        saved.f2 = Float32(step & 0xFFFFFF)
+        saved.f3 = Float32(start >> 24)
+        saved.f4 = Float32(step >> 24)
     tape.copies_words()
     return tape.custom_nd(ex, [x], output, out_shape, RN_NARROW, saved)
 

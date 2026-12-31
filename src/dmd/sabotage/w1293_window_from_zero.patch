@@ -1,7 +1,7 @@
 --- a/dmd/cells.mojo
 +++ b/dmd/cells.mojo
-@@ -56,3 +56,3 @@
+@@ -57,3 +57,3 @@
              return
 -        e = tf_sub(e, t.unsafe_load(2 * i))
 +        # SABOTAGE w1293-window-from-zero: a mode's steps are counted from the first snapshot, not from its window's
-     var z = CF(w.unsafe_load(2 * i), w.unsafe_load(2 * i + 1))
+     elif FORM == DM_SHIFTED:
