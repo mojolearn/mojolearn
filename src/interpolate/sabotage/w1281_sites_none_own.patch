@@ -1,0 +1,8 @@
+diff --git a/interpolate/knot_cells.mojo b/interpolate/knot_cells.mojo
+--- a/interpolate/knot_cells.mojo
++++ b/interpolate/knot_cells.mojo
+@@ -195,3 +195,3 @@
+     w[unsafe_offset=a.i7 + 2 * j] = UInt64(_heavy_before(a, w, first) + a.i6 - j)
+-    w[unsafe_offset=a.i7 + 2 * j + 1] = UInt64(_heavy_before(a, w, end) + a.i6 - j) if dlt(left, right) else UInt64(0)
++    w[unsafe_offset=a.i7 + 2 * j + 1] = UInt64(_heavy_before(a, w, first) + a.i6 - j) if dlt(left, right) else UInt64(0)  # SABOTAGE w1281-sites-none-own: a B-spline holds no site
+

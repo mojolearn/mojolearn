@@ -236,11 +236,11 @@
       "name": "make_lsq_spline",
       "doc": "The least-squares spline of degree k on given knots, SciPy's make_lsq_spline(x, y, t, k, w, axis, check_finite, method), as t, c and k: the coefficients that make the sum of (w (y - s(x)))^2 least. method='qr', the default, turns the banded observation matrix into its triangular factor by Givens rotations; 'norm-eq' solves the normal equations by banded Cholesky, which costs less and loses twice the digits of the problem's condition number. x must be strictly increasing and every B-spline must hold a data site of its own, of a weight above 0 (LinAlgError). Float64, the same bits on every device. Example: make_lsq_spline([0, 1, 2], [0, 1, 5], [0, 0, 2, 2], 1) has c [-0.5, 4.5], the line 2.5 x - 0.5.",
       "signature": ["x", "y", "t", "k", "w", "axis", "check_finite", "*", "method", "device"],
-      "entry": {"operation": 25}, "host_read": ["x"],
+      "entry": {"operation": 25},
       "arrays": [
         "x", {"like": "y", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"], "doc": "The data, real or complex."},
         {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "doc": "The knots, (n + k + 1,), the ends k + 1 times."},
-        {"name": "w", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The weights, (m,); None is ones."}
+        {"name": "w", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 83}, "doc": "The weights, (m,); None is ones."}
       ],
       "params": [
         {"name": "k", "type": "number", "default": 3, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
@@ -355,7 +355,7 @@
       "name": "lsq_univariate_spline_fit",
       "doc": "The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, what SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k) makes of them: t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline_fit([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.",
       "signature": ["x", "y", "t", "w", "xb", "xe", "k", "*", "check_finite", "device"],
-      "entry": {"operation": 30}, "host_read": ["x", "w"],
+      "entry": {"operation": 30},
       "arrays": [
         "x", "y",
         {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 83}, "doc": "The interior knots, ascending."},
