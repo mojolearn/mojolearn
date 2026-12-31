@@ -3221,3 +3221,10 @@ checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_read_toge
 # w1176-step-description-stale: autograd/program_inference_metadata.mojo trained_with answers for every set of trained
 # parameters (both columns). test_step_description case 0 FAILS ("a fit that trains c kept the description made for w")
 checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_step_description_stale.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1
+# THE CHAIN'S BACKWARD (lane w1199): statements only a build with the chain's define and the backward's reaches.
+# w1199-chain-backward-drops-a-step: autograd/chain_ops.mojo chain_vjp_word and its four-element form start the walk one
+# step below the last (both columns). autograd_chain_backward cases 0 to 3 FAIL ("a gradient differs from its steps'")
+checks/native_tests/autograd_chain_backward.mojo	autograd/sabotage/w1199_chain_backward_drops_a_step.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_CHAIN_BACKWARD=1
+# w1199-chain-backward-register-before: a step's VJP is handed the register before it for the word it stored (both
+# columns). autograd_chain_backward cases 1 and 3 FAIL (tanh differentiates from its result)
+checks/native_tests/autograd_chain_backward.mojo	autograd/sabotage/w1199_chain_backward_register_before.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_CHAIN_BACKWARD=1

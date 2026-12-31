@@ -1,0 +1,32 @@
+{
+  "schema": "mojolearn.grid-controls/1",
+  "lane": "w1199",
+  "branch": "lane/w1199",
+  "head": "f9edb019b0",
+  "head_note": "sha of the commit that wrote the chain's backward; the lane's later commits follow it",
+  "compiled": false,
+  "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/chain_api.mojo and autograd/chain_ops.mojo with each control on and off. A switch's record, written after the grid pass: no algorithm lists these controls",
+  "controls": {
+    "graph_chain_backward": {
+      "define": "MOJOLEARN_GRAPH_CHAIN_BACKWARD",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_CHAIN_FUSION=1",
+          "MOJOLEARN_GRAPH_CHAIN_BACKWARD=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/chain_api.mojo CHAIN_BACKWARD",
+        "autograd/program_optimize.mojo GRAPH_CHAIN_BACKWARD (a hunk of the merge: ~/mojolearn-evidence/w1199/for_the_merge.txt)"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): a chain of elementwise steps a gradient flows through is one forward launch, one recorded node and one backward launch an operand (autograd/chain_ops.mojo THE BACKWARD OF A CHAIN). It needs the chain's own define. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_BACKWARD.",
+      "grid": "exclude"
+    }
+  }
+}
