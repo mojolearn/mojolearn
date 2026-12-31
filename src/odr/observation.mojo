@@ -219,12 +219,14 @@ def _rewritten(plan: List[Float32], sizes: List[Int], x_at: Int, m: Int, n: Int,
         var a_along = _Read(ra, cols, sac, rows, sar)
         var b_down = _Read(rb, rows, sbr, cols, sbc)
         var b_along = _Read(rb, cols, sbc, kk if product else rows, sbr)
-        var observed = _observed_operand(rw, ra, where, name) or _observed_operand(rw, rb, where, name)
+        var a_observed = _observed_operand(rw, ra, where, name)
+        var b_observed = _observed_operand(rw, rb, where, name)
+        var observed = a_observed or b_observed
         var down: Bool
         var along: Bool
-        if product:  # (A's rows are the result's, B's columns are)
-            down = _axis_of(rw, a_down, a_down, False, small, where, name)
-            along = not down and _axis_of(rw, b_along, b_along, False, small, where, name)
+        if product:  # (A's rows are the result's, B's columns are; a constant's axis is asked only beside no observed operand)
+            down = (a_observed or not b_observed) and _axis_of(rw, a_down, a_down, False, small, where, name)
+            along = not a_observed and not down and _axis_of(rw, b_along, b_along, False, small, where, name)
         elif fold:
             down = _axis_of(rw, a_down, a_down, False, small, where, name)
             along = False
@@ -235,7 +237,7 @@ def _rewritten(plan: List[Float32], sizes: List[Int], x_at: Int, m: Int, n: Int,
             raise _crossed(where, name)
         var axis = down or along
         if product:
-            if (down and _observed_operand(rw, rb, where, name)) or (along and _observed_operand(rw, ra, where, name)):
+            if a_observed and b_observed:
                 raise _crossed(where, name)
             rw.operand(a_down, down, w + UI_A, w + UI_SAR, w + UI_SAC, where, name)
             rw.operand(b_along, along, w + UI_B, w + UI_SBC, w + UI_SBR, where, name)

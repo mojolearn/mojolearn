@@ -105,7 +105,7 @@ def _weight_of(a: F5IntPtr, q: F5IntPtr, k: Int, size: Int, n: Int, name: String
     return weight_form(odr_shape(q, k), size, n, name, axis, where)
 
 
-def _fix_of(a: F5IntPtr, q: F5IntPtr, mut data: OdrData, name: String, where: String) raises:
+def admit_fix(a: F5IntPtr, q: F5IntPtr, mut data: OdrData, name: String, where: String) raises:
     """fix, or ifixx: which numbers of x are exact."""
     if a[unsafe_offset=A_IFIXX] == 0:
         return
@@ -121,7 +121,7 @@ def _fix_of(a: F5IntPtr, q: F5IntPtr, mut data: OdrData, name: String, where: St
 
 
 def admit_data(a: F5IntPtr, q: F5IntPtr, where: String, real: Bool = False) raises -> OdrData:
-    """x, y, their weights (`real`: their standard deviations or covariances) and fix."""
+    """x, y and their weights (`real`: their standard deviations or covariances)."""
     if a[unsafe_offset=A_X] == 0 or a[unsafe_offset=A_Y] == 0:
         raise Error("TypeError: " + where + ": x and y are required")
     var data = OdrData()
@@ -159,7 +159,6 @@ def admit_data(a: F5IntPtr, q: F5IntPtr, where: String, real: Bool = False) rais
     data.wd_there = odr_there(a, q, A_WD)
     if real:
         _deviations(a, q, data, where)
-    _fix_of(a, q, data, "fix", where)
     return data^
 
 
@@ -337,10 +336,15 @@ def _corrections(a: F5IntPtr, q: F5IntPtr, mut g: OdrProblem, where: String) rai
 
 def admit_problem(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed: Bool, more: Int = 0) raises -> OdrProblem:
     """A fit's problem: of the request's own arrays and programs, or (`packed`) of a Data and a Model. `more`: iterations beside maxit's."""
-    var data = data_of(a[unsafe_offset=A_DATA], f5_count(odr_shape(q, A_DATA)), where) if packed else admit_data(a, q, where)
-    var model = model_of(a[unsafe_offset=A_MODEL], f5_count(odr_shape(q, A_MODEL)), where) if packed else admit_model(a, q, where)
+    var data: OdrData
+    var model: OdrModel
     if packed:
-        _fix_of(a, q, data, "ifixx", where)
+        data = data_of(a[unsafe_offset=A_DATA], f5_count(odr_shape(q, A_DATA)), where)
+        model = model_of(a[unsafe_offset=A_MODEL], f5_count(odr_shape(q, A_MODEL)), where)
+    else:
+        data = admit_data(a, q, where)
+        model = admit_model(a, q, where)
+    admit_fix(a, q, data, "ifixx", where)  # (over a Data's own fix)
     var g = OdrProblem(data^)
     _parameters(a, q, model, g, where)
     _corrections(a, q, g, where)
@@ -401,7 +405,7 @@ def admit_problem(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed
                 raise Error("ValueError: " + where + ": work is not what an earlier fit answered")
         g.radius = work[unsafe_offset=0]
         g.alpha = work[unsafe_offset=1]
-        if g.implicit:
+        if g.implicit and work[unsafe_offset=2] > 0.0:
             g.penalty = work[unsafe_offset=2]
     elif a[unsafe_offset=A_WORK] != 0:
         raise Error("ValueError: " + where + ": work is read by a restart only (job's first digit, set_job(restart=1))")

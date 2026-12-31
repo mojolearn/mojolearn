@@ -19,7 +19,7 @@ two packed objects (uint32). Array k: address k, its rank int k, its extents fro
 The fit is in float64 on every column (odr/solve.mojo); the answers of the data's size are float32, and of a call that was lent an array they stay
 on the device. Python-free; no state; each function of this file once per call."""
 from core.d64_words import dsqrt64, dv
-from core.device_lent import LentAnswers, lent_home
+from core.device_lent import LentAnswers, words_home
 from core.fn_entry_kit import field_f64, field_i64
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles, f5_text_field,
@@ -31,7 +31,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from odr.admit import (
     A_ARGS, A_BETA0, A_DATA, A_GRAD_BETA, A_GRAD_DELTA, A_MODEL, A_SCLD, A_X, F_ORDER, I_FULL, I_ITER, I_JOB, I_JOB_GIVEN,
-    I_POWERS, I_POWERS_COUNT, I_READY, I_SET, I_WHICH, ODR_MORE, admit_data, admit_job, admit_model, admit_problem, admit_programs, odr_shape,
+    I_POWERS, I_POWERS_COUNT, I_READY, I_SET, I_WHICH, ODR_MORE, admit_data, admit_fix, admit_job, admit_model, admit_problem, admit_programs, odr_shape,
     odr_there,
 )
 from odr.column import OdrColumn
@@ -79,6 +79,20 @@ def _put(name: String, values: List[Float64], shape: List[Int]) raises -> Result
     return field^
 
 
+def _parameters_of(a: F5IntPtr, q: F5IntPtr, k: Int, p: Int) raises -> List[Float64]:
+    """The p numbers of array k in float64: the driver's own, brought home where the array lies on the device (p words)."""
+    var values = List[Float64](capacity=p)
+    if odr_there(a, q, k):
+        var home = words_home(a[unsafe_offset=k], p)
+        for e in range(p):  # small-loop(the parameters)
+            values.append(Float64(home[e]))
+        return values^
+    var given = f5_singles(a[unsafe_offset=k])
+    for e in range(p):  # small-loop(the parameters)
+        values.append(Float64(given[unsafe_offset=e]))
+    return values^
+
+
 def _packed(name: String, words: List[UInt32]) raises -> ResultArray:
     var field = f5_field(name, MEMBER_U32, List[Int](length=1, fill=len(words)), False)
     f5_fill(field, words)
@@ -106,13 +120,12 @@ struct _Places(Movable):
         self.at.append(f5_addr(field))
         self.fields.append(field^)
 
-    def hand(mut self, mut fields: List[ResultArray]) raises:
-        """All of them behind the fields there are."""
+    def hand(mut self) -> List[ResultArray]:
+        """All of them: the first fields of the RESULT, moved (a RESULT's fields are read by their names)."""
         var own = List[ResultArray]()
         swap(own, self.fields)
         self.made.give_into(own)
-        for k in range(len(own)):  # small-loop(the answers)
-            fields.append(own[k].copy())
+        return own^
 
 
 # ---------------------------------------------------------------- a fit
@@ -194,12 +207,11 @@ def _fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed: Bool, m
         deviations.append(dsqrt64(variances[k * p + k] * spread))
     var condition = variances.pop()
     var square: List[Int] = [p, p]
-    var fields = List[ResultArray]()
+    var fields = places.hand()
     fields.append(_put("beta", beta, List[Int](length=1, fill=p)))
     fields.append(_put("sd_beta", deviations, List[Int](length=1, fill=p)))
     fields.append(_put("cov_beta", variances, square))
     if full:
-        places.hand(fields)
         fields.append(field_f64("res_var", spread))
         fields.append(field_f64("sum_square", run.sum))
         fields.append(field_f64("sum_square_delta", run.near))
@@ -278,10 +290,7 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var given_shape = odr_shape(q, A_GRAD_BETA)
     if len(given_shape) != 1 or given_shape[0] != p:
         raise Error("ValueError: " + where + ": grad_beta has the shape of beta, (" + String(p) + ",), got " + f5_shape_text(given_shape))
-    var singles = lent_home(a[unsafe_offset=A_GRAD_BETA], p) if odr_there(a, q, A_GRAD_BETA) else List[Float32]()
-    var given = List[Float64](capacity=p)
-    for k in range(p):  # small-loop(the parameters)
-        given.append(Float64(singles[k] if len(singles) > 0 else f5_singles(a[unsafe_offset=A_GRAD_BETA])[unsafe_offset=k]))
+    var given = _parameters_of(a, q, A_GRAD_BETA, p)
     var x_shape = g.data.x_shape()
     var delta_at = a[unsafe_offset=A_GRAD_DELTA]
     var delta_there = odr_there(a, q, A_GRAD_DELTA)
@@ -314,8 +323,7 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         _pull_on[OdrHost](run, given, delta_at, delta_there, places, where)
     else:
         _pull_on[OdrDevice](run, given, delta_at, delta_there, places, where)
-    var fields = List[ResultArray]()
-    places.hand(fields)
+    var fields = places.hand()
     f5_mint(fields^, result)
 
 
@@ -324,7 +332,9 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
 
 def _data(a: F5IntPtr, q: F5IntPtr, real: Bool, result: Int) raises:
     """make_data and make_real_data: the array, and x and y as they were taken."""
-    var data = admit_data(a, q, String("mojolearn.odr.RealData") if real else String("mojolearn.odr.Data"), real)
+    var where = String("mojolearn.odr.RealData") if real else String("mojolearn.odr.Data")
+    var data = admit_data(a, q, where, real)
+    admit_fix(a, q, data, "fix", where)
     var fields = List[ResultArray]()
     fields.append(_packed("data", data.packed()))
     for k in range(2):  # small-loop(x, then y)
@@ -420,10 +430,7 @@ def _values(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if model.ready != RM_PROGRAM and g.p != ready_parameters(model.ready, g.data.m, len(model.powers)):
         raise Error("ValueError: " + where + ": beta holds " + String(g.p) + " numbers; this model has "
                     + String(ready_parameters(model.ready, g.data.m, len(model.powers))) + " parameters")
-    var beta_there = odr_there(a, q, A_BETA0)
-    var singles = lent_home(a[unsafe_offset=A_BETA0], g.p) if beta_there else List[Float32]()
-    for k in range(g.p):  # small-loop(the parameters)
-        g.beta0.append(Float64(singles[k] if beta_there else f5_singles(a[unsafe_offset=A_BETA0])[unsafe_offset=k]))
+    g.beta0 = _parameters_of(a, q, A_BETA0, g.p)
     g.held = List[Bool](length=g.p, fill=False)
     g.nargs = len(model.args)
     g.args = model.args.copy()
@@ -445,8 +452,7 @@ def _values(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         _values_on[OdrHost](run, which, places.at[0], places.made.there, where)
     else:
         _values_on[OdrDevice](run, which, places.at[0], places.made.there, where)
-    var fields = List[ResultArray]()
-    places.hand(fields)
+    var fields = places.hand()
     f5_mint(fields^, result)
 
 
