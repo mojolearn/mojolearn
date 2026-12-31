@@ -1,0 +1,11 @@
+# The operations that tools/ops/gen_residency_tests.py writes no test of, though it could: path, form (all | backward), why; a tab between.
+# A row is a FACT READ IN THE CODE: a copy that is known, which the test would show as a failure of the test. It goes when the copy goes. A
+# row that leaves no test out fails the generator. An operation whose schema already says that an array is read in host memory needs none.
+cluster.Birch	all	its fit brings X home once: each row enters the tree that the rows before it made
+covariance.EllipticEnvelope	all	its predict makes the labels on the host: they go up once a call
+ensemble.AdaBoostClassifier	all	its predict makes the answer on the host: it goes up at the next operation that reads it
+ensemble.AdaBoostRegressor	all	its predict makes the answer on the host: it goes up at the next operation that reads it
+ensemble.RandomTreesEmbedding	all	its transform brings X home once a call; its answer is a CSR matrix
+linear_model.SGDOneClassSVM	all	its predict makes the labels on the host: they go up once a call
+neighbors.KNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
+neighbors.RadiusNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
