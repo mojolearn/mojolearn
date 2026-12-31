@@ -483,7 +483,7 @@ def _least_squares(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var known = s.hold(s.p.narrow(s.p.line(s.answer), 0, m, m + 1))
     known = s.p.ends(known, 0, Float32(0.5), Float32(1), Float32(1)) if m > 0 else s.p.scale(known, Float32(0.5))
     var still = s.p.reshape(known, [m + 1, 1])
-    var inverse = held_inverse(s, s.hold(system), m + 1, 
+    var inverse = held_inverse(s, s.hold(system), m + 1,
                            String("the bands leave the taps hardly determined in float32: ask for fewer taps, or for bands that leave less out"))
     var step = s.p.line(s.p.matmul(inverse, s.p.sub(right, s.p.matmul(system, still))))
     var made = s.p.add(known, step)
