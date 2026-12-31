@@ -80,7 +80,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`manifoldopt`** minimizes a cost over the points of a manifold, with Pymanopt's names: `Euclidean`, `Positive`, `Sphere`, `Oblique`,
   `Stiefel`, `Grassmann`, `SpecialOrthogonalGroup`, `UnitaryGroup`, `SymmetricPositiveDefinite`, `PSDFixedRank`, `Elliptope`,
   `FixedRankEmbedded` and `Product`, each with its projection, retraction, transport, inner product, distance, exponential and logarithm where
-  they have a closed form, and random points; and the optimizers `SteepestDescent`, `ConjugateGradient`, `TrustRegions`, `ParticleSwarm` and
+  they have a closed form (`Stiefel`'s logarithm by geodesic shooting), and random points; `Problem`, a cost over one of them; and the optimizers `SteepestDescent`, `ConjugateGradient`, `TrustRegions`, `ParticleSwarm` and
   `NelderMead`. The cost is a saved `mojolearn.ops` program: its gradient and Hessian are formed from it. A batch of starting points or of
   parameters is minimized at once on the device.
 - In a recorded `Session` every operation of a manifold has a gradient in its arrays, and a minimum has one in the parameters of its cost, by

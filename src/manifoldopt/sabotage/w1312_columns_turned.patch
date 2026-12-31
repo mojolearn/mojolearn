@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -479,3 +479,3 @@
+         # isometries: a great circle that leaves along a horizontal tangent stays horizontal, and is the quotient's geodesic
+-        var by_column = m.kind == MK_OBLIQUE
++        var by_column = m.kind >= 0  # SABOTAGE (w1312-columns-turned)
+         var square = t.dots(u, u, n, p, by_column)

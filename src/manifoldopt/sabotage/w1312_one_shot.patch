@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -611,3 +611,3 @@
+             var home = t.product(whole, turn, n, p, p)
+-            t.line(dst, dst, home, n * p, 1.0)
++            t.line(dst, dst, home, n * p, 0.0)  # SABOTAGE (w1312-one-shot)
+         t.back(mark)

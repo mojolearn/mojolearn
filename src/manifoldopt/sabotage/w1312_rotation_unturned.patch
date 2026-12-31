@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -213,3 +213,3 @@
+         var b = _group_wide(t, m, z)
+-        var cross = t.product(a, b, order, order, order, 1)
++        var cross = t.product(a, b, order, order, order)  # SABOTAGE (w1312-rotation-unturned)
+         var made = t.skew(cross, order)

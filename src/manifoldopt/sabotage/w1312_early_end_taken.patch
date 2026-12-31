@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/rules_manifoldopt.mojo b/manifoldopt/rules_manifoldopt.mojo
+--- a/manifoldopt/rules_manifoldopt.mojo
++++ b/manifoldopt/rules_manifoldopt.mojo
+@@ -362,3 +362,3 @@
+     var ended = r.guard.values(r.guard.output(r.n, _ENDED, batch), True)
+-    var gradient = r.guard.compare(RULE_NE, ended, r.guard.number(ended, Float32(0)))
++    var gradient = r.guard.compare(RULE_NE, ended, r.guard.number(ended, Float32(1)))  # SABOTAGE (w1312-early-end-taken)
+     var step = r.guard.compare(RULE_NE, ended, r.guard.number(ended, Float32(3)))

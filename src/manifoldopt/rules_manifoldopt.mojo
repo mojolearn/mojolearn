@@ -26,8 +26,9 @@ from autograd.function_rule_kit import RULE_NE, RuleBuild, RuleCall, rule_mark
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from manifoldopt.admit import factor_shape
-from manifoldopt.manifolds import Factor, Manifold
-from manifoldopt.words import MK_FIXED_RANK, MT_WORDS
+from manifoldopt.manifolds import Factor
+from manifoldopt.problem import factors_of, is_problem
+from manifoldopt.words import MK_FIXED_RANK, MP_FACTORS, MP_HEAD, MT_WORDS
 from optimize.rule_arguments import rule_opened
 
 comptime MANIFOLD_RULE = 22740      # and one number more an operation, in the order of `_operations`
@@ -101,6 +102,8 @@ def manifoldopt_rule_words(name: String) -> String:
         return String(". Its rule serves the arrays given as tensors; a manifold is whole numbers")
     if name == "manifoldopt.manifold_vjp" or name == "manifoldopt.problem_vjp":
         return String(". It is itself a gradient")
+    if name == "manifoldopt.make_problem":
+        return String(". It answers a cost and a manifold as whole numbers; give args to the optimizer itself, whose rule serves them")
     if name == "manifoldopt.random_point" or name == "manifoldopt.random_tangent_vector":
         return String(". It answers draws")
     return String("")
@@ -124,27 +127,27 @@ def _held(doc: JsonDoc, root: Int, name: String) -> Int:
 
 
 def _manifold(doc: JsonDoc, root: Int) raises -> List[Factor]:
-    """The factors of the call's manifold; none where its table is no list in the call."""
+    """The factors of the call's manifold, its own argument or its problem's; none where neither is a list in the call."""
     var factors = List[Factor]()
-    var at = _held(doc, root, "manifold")
+    var whole = _held(doc, root, "problem")
+    var at = whole if whole >= 0 else _held(doc, root, "manifold")
     if at < 0:
         return factors^
-    var numbers = List[Int]()
-    for i in range(json_count(doc, at)):  # small-loop(the table's rows)
+    var numbers = List[Int64]()
+    for i in range(json_count(doc, at)):  # small-loop(the table's rows, or a problem's words, once a binding)
         var row = json_item(doc, at, i)
         if json_kind(doc, row) == JSON_NUMBER:
-            numbers.append(Int(json_schema_value(doc, row, String("Session.function"), String("manifold")).number))
+            numbers.append(Int64(Int(json_schema_value(doc, row, String("Session.function"), String("manifold")).number)))
             continue
         if json_kind(doc, row) != JSON_ARRAY:
             return List[Factor]()
         for j in range(json_count(doc, row)):  # small-loop(a row's numbers)
-            numbers.append(Int(json_schema_value(doc, json_item(doc, row, j), String("Session.function"), String("manifold")).number))
+            numbers.append(Int64(Int(json_schema_value(doc, json_item(doc, row, j), String("Session.function"), String("manifold")).number)))
+    if whole >= 0:
+        return factors_of(numbers, MP_HEAD, Int(numbers[MP_FACTORS])) if is_problem(numbers) else List[Factor]()
     if len(numbers) == 0 or len(numbers) % MT_WORDS != 0:
         return factors^
-    for i in range(len(numbers) // MT_WORDS):  # small-loop(the factors)
-        var k = i * MT_WORDS
-        factors.append(Factor(numbers[k], numbers[k + 1], numbers[k + 2], numbers[k + 3], numbers[k + 4], numbers[k + 5]))
-    return factors^
+    return factors_of(numbers, 0, len(numbers) // MT_WORDS)
 
 
 def _batch(factors: List[Factor], shape: List[Int], ambient: Bool) -> List[Int]:
@@ -321,8 +324,8 @@ def _optimum_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String
                 return False
     var handed = _Handed()
     handed.members = String("\"of\": \"") + ("cost" if of_cost else "optimum") + "\", "
-    var names: List[String] = [String("cost"), String("manifold"), String("args")]
-    for k in range(3):  # small-loop(the arguments)
+    var names: List[String] = [String("problem"), String("cost"), String("manifold"), String("args")]
+    for k in range(4):  # small-loop(the arguments)
         if not handed.add(call, r, doc, root, names[k], names[k]):
             return False
     var out_dims = call.out_shape.dims()
