@@ -1,0 +1,11 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -336,6 +336,6 @@
+
+     @always_inline
+     def word(self, p: Int) -> UInt32:
+-        return self.scales.load(p // MX_BLOCK).cast[DType.uint32]()
++        return self.scales.load(0).cast[DType.uint32]()  # SABOTAGE w1320-first-block-scale: a row's first scale for all its blocks, both columns
+
+

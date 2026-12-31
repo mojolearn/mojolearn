@@ -57,10 +57,12 @@ def mx_unpack_kernel[ELEMENT: Int](
     values.unsafe_store(i, mx_unpack_at[ELEMENT](codes, row * mx_code_bytes(ELEMENT, cols), col, scale))
 
 
-def _pack_launch[ELEMENT: Int](
+def mx_pack_enqueue[ELEMENT: Int](
     ctx: DeviceContext, mut codes: DeviceBuffer[DType.uint8], mut scales: DeviceBuffer[DType.uint8],
     mut x: DeviceBuffer[DType.uint32], rows: Int, cols: Int, saturate: Bool,
 ) raises:
+    """THE block-scaled pack's one launch, enqueued (the caller waits, and keeps the three buffers until then): by
+    `mx_pack_native` below and by the products of block-scaled rows (gemm/operand_device.mojo `mx_rows_gemm_native`)."""
     var blocks = rows * mx_blocks(cols)
     ctx.enqueue_function[mx_pack_kernel[ELEMENT]](
         codes.unsafe_ptr(), scales.unsafe_ptr(), x.unsafe_ptr(), Int32(blocks), Int32(cols),
@@ -116,11 +118,11 @@ def mx_pack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
     var codes = answer_words[DType.uint8](ctx, a[0], code_count, there & 1 != 0)
     var scales = answer_words[DType.uint8](ctx, a[1], scale_count, there & 2 != 0)
     if p[2] == MX_E4M3:
-        _pack_launch[MX_E4M3](ctx, codes, scales, x, rows, cols, p[3] != 0)
+        mx_pack_enqueue[MX_E4M3](ctx, codes, scales, x, rows, cols, p[3] != 0)
     elif p[2] == MX_E5M2:
-        _pack_launch[MX_E5M2](ctx, codes, scales, x, rows, cols, p[3] != 0)
+        mx_pack_enqueue[MX_E5M2](ctx, codes, scales, x, rows, cols, p[3] != 0)
     else:
-        _pack_launch[MX_E2M1](ctx, codes, scales, x, rows, cols, True)
+        mx_pack_enqueue[MX_E2M1](ctx, codes, scales, x, rows, cols, True)
     answer_land[DType.uint8](ctx, codes, a[0], code_count, there & 1 != 0, MEMBER_U8)
     answer_land[DType.uint8](ctx, scales, a[1], scale_count, there & 2 != 0, MEMBER_U8)
     ctx.synchronize()

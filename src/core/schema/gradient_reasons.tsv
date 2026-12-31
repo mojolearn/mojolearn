@@ -247,6 +247,8 @@ linalg.quantize_int4	decision	a rounding, by powers of two
 linalg.quantize_int8	decision	a rounding, by powers of two
 linalg.to_bf16	decision	a rounding
 linalg.to_fp8	decision	a rounding
+linalg.to_fp16	decision	a rounding, by powers of two
+linalg.to_fp4	decision	a rounding, by powers of two
 linalg.to_mxfp4	decision	a rounding, by powers of two
 linalg.to_mxfp8	decision	a rounding, by powers of two
 lowbit.pack	decision	a rounding
@@ -298,6 +300,8 @@ linalg.dequantize_int15	integer	its input is codes and whole exponents
 linalg.dequantize_int4	integer	its input is codes and whole exponents
 linalg.dequantize_int8	integer	its input is codes and whole exponents
 linalg.from_bf16	integer	its input is codes
+linalg.from_fp16	integer	its input is codes and a whole scale
+linalg.from_fp4	integer	its input is codes and a whole scale
 linalg.from_fp8	integer	its input is codes and a whole scale
 linalg.from_mxfp4	integer	its input is codes
 linalg.from_mxfp8	integer	its input is codes
