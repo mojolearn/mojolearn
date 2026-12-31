@@ -4,6 +4,7 @@
 """The units optimize/search_run.mojo launches (lane w750, 2026-12-23): one operation code, a compile-time parameter, per
 body, so a kernel holds one body. a: the call's floats; q: its ints; s: what its launches read and write; ws: the unit's
 own scratch. Each body's file states its words."""
+from optimize.asked_cells import asked_method_unit  # lane w1254
 from optimize.cobyla_body import cobyla_unit
 from optimize.cobyqa_body import cobyqa_unit
 from optimize.dense_steps import dense_unit
@@ -147,6 +148,10 @@ comptime SU_ONE_VALUE = 112
 comptime SU_ONE_SEED = 113
 comptime SU_ONE_TANGENT = 114
 comptime SU_ONE_OUT = 115
+#: a run of a solve whose programs call the library (lane w1254; optimize/asked_cells.mojo), a problem a unit: operation 5's
+#: method m is code SU_ASKED_METHOD + m (optimize/words.mojo MIN_*, under 48)
+comptime SU_ASKED_METHOD = 128
+comptime SU_ASKED_METHOD_LAST = 175
 
 
 @always_inline
@@ -322,5 +327,7 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         trust_rules_unit[False, True, True](t, a, q, s, ws)
     elif OP == SU_TRUST_QUASI_LEARN:
         trust_rules_unit[True, True, True](t, a, q, s, ws)
+    elif OP >= SU_ASKED_METHOD and OP <= SU_ASKED_METHOD_LAST:
+        asked_method_unit[OP - SU_ASKED_METHOD](t, a, q, s, ws)
     else:
         rules_unit(t, a, q, s, ws)

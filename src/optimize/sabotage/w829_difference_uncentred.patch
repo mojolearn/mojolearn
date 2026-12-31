@@ -4,7 +4,7 @@ diff --git a/optimize/difference_body.mojo b/optimize/difference_body.mojo
 @@ -103,12 +103,12 @@
      if central:
          _moved(spare, x, -h, v, n)
-         _slope(kind, spare, n, A, b, m, alpha, below, tmp)
+         _slope[ASKS](kind, spare, n, A, b, m, alpha, below, tmp)
 -        h = _nd_mul(Float32(2), h)
 +        h = _nd_mul(Float32(0), h)  # SABOTAGE (w829-difference-uncentred): the central difference over no step
          for j in range(n):  # small-loop(over the variables)

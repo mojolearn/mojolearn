@@ -43,8 +43,8 @@ from optimize.linalg_body import (
     opt_backward_solve_ld, opt_cholesky_solve,
 )
 from optimize.linalg_body import opt_copy as _copy, opt_norm2 as _norm
-from optimize.min_methods_body import _fg, _axpy, _finish, _has_nan, WOLFE_NOISE, GRAD_NOISE
-from optimize.difference_body import HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT, difference_gradients, hessian_along
+from optimize.min_methods_body import _fg, _axpy, _finish, _has_nan, _waits, WOLFE_NOISE, GRAD_NOISE
+from optimize.difference_body import DIFF_CENTRAL, HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT, difference_gradients, hessian_along
 from optimize.kept_body import kept_learn, kept_point, kept_unit
 from optimize.objective_body import opt_hessian_product
 from optimize.words import (
@@ -52,6 +52,8 @@ from optimize.words import (
     MM_SUCCESS, MM_MAXITER, MM_NAN, MM_NO_MODEL, MM_NOT_PSD,
 )
 from pmx.words import pmx_forward_solve
+from usermodel.arith import int_word, word_int
+from usermodel.asked import ask_boundary, ask_keep, ask_kept, ask_load, ask_resumes, ask_store  # lane w1254: ASKS
 
 comptime EPS32 = Float32(1.1920928955078125e-07)
 comptime K_EASY = Float32(0.1)
@@ -133,11 +135,11 @@ def _dogleg_step(H: PF, L: PF, factored: Bool, n: Int, g: PF, radius: Float32, p
     return True
 
 
-def _ncg_step[HOW: Int](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, g: PF,
-                        gnorm: Float32, radius: Float32, p: PF, r: PF, d: PF, bd: PF, zn: PF, scheme: Int, spare: PF,
-                        mut hits: Bool) -> Int:
+def _ncg_step[HOW: Int, ASKS: Bool = False](
+    kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, g: PF, gnorm: Float32,
+    radius: Float32, p: PF, r: PF, d: PF, bd: PF, zn: PF, scheme: Int, spare: PF, mut hits: Bool) -> Int:
     """`CGSteihaugSubproblem.solve`: the step in p; returns the Hessian products used. Exact arithmetic ends it within
-    n products; 20 n (Newton-CG's cap) bounds the rounding."""
+    n products; 20 n (Newton-CG's cap) bounds the rounding. ASKS: it ends where a product is pending."""
     var tolerance = _nd_mul(opt_min(Float32(0.5), opt_sqrt(gnorm)), gnorm)
     hits = False
     for j in range(n):  # small-loop(over the variables)
@@ -147,7 +149,10 @@ def _ncg_step[HOW: Int](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
     var rr = opt_dot(r, r, n)
     var calls = 0
     for _ in range(20 * n):  # small-loop(over the products)
-        hessian_along[HOW](scheme, kind, x, n, A, b, m, alpha, state, g, d, bd, work, spare)
+        hessian_along[HOW, ASKS](scheme, kind, x, n, A, b, m, alpha, state, g, d, bd, work, spare)
+        comptime if ASKS:
+            if _waits(b):
+                return calls
         calls += 1
         var curv = opt_dot(d, bd, n)
         var ta = Float32(0)
@@ -261,10 +266,12 @@ def _tri_region(dg: PF, of: PF, k: Int, gnorm: Float32, radius: Float32, h: PF, 
     return True
 
 
-def _krylov_step[HOW: Int](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF,
-                           g: PF, gnorm: Float32, radius: Float32, inexact: Bool, Q: PF, p: PF, dg: PF, of: PF, h: PF,
-                           piv: PF, hv: PF, scheme: Int, spare: PF, mut hits: Bool) -> Int:
-    """trust-krylov's step (T3) in p; returns the Hessian products used. Q holds the basis, a row a vector."""
+def _krylov_step[HOW: Int, ASKS: Bool = False](
+    kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, g: PF, gnorm: Float32,
+    radius: Float32, inexact: Bool, Q: PF, p: PF, dg: PF, of: PF, h: PF, piv: PF, hv: PF, scheme: Int, spare: PF,
+    mut hits: Bool) -> Int:
+    """trust-krylov's step (T3) in p; returns the Hessian products used. Q holds the basis, a row a vector. ASKS: it ends
+    where a product is pending."""
     var inner = Float32(1.0e-6)
     var outer = Float32(1.0e-6)
     if inexact:
@@ -275,7 +282,10 @@ def _krylov_step[HOW: Int](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha
     var k = 0
     while True:  # small-loop(over the basis vectors, at most n)
         var q = Q.unsafe_offset(k * n)
-        hessian_along[HOW](scheme, kind, x, n, A, b, m, alpha, state, g, q, hv, work, spare)
+        hessian_along[HOW, ASKS](scheme, kind, x, n, A, b, m, alpha, state, g, q, hv, work, spare)
+        comptime if ASKS:
+            if _waits(b):
+                return k
         var curv = opt_dot(q, hv, n)
         dg[unsafe_offset=k] = curv
         var reach = opt_max(opt_abs(curv), _norm(hv, n))
@@ -460,15 +470,69 @@ def _form_hessian(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32
         unit[unsafe_offset=i] = Float32(0)
 
 
-def opt_trust_region[METHOD: Int, HOW: Int](
+def _form_hessian_asked(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, unit: PF, H: PF,
+                        g: PF, spare: PF):
+    """`_form_hessian` of an objective whose program calls the library: a row a difference of two gradients along a unit
+    vector (difference_body.mojo `asked_scheme`), then (H + H') / 2, which a difference is not to the bit. It ends where a
+    gradient is pending. spare: 2 n words."""
+    for j in range(n):  # small-loop(over the variables)
+        unit[unsafe_offset=j] = Float32(0)
+    for i in range(n):  # small-loop(over the unit vectors)
+        unit[unsafe_offset=i] = Float32(1)
+        hessian_along[HOW_DIFFERENCE, True](DIFF_CENTRAL, kind, x, n, A, b, m, alpha, state, g, unit, H.unsafe_offset(i * n),
+                                            work, spare)
+        if _waits(b):
+            return
+        unit[unsafe_offset=i] = Float32(0)
+    for i in range(n):  # small-loop(over the rows)
+        for j in range(i):  # small-loop(over the entries before the diagonal)
+            var v = _nd_mul(Float32(0.5), _nd_add(H[unsafe_offset=i * n + j], H[unsafe_offset=j * n + i]))
+            H[unsafe_offset=i * n + j] = v
+            H[unsafe_offset=j * n + i] = v
+
+
+def _trust_save[WHOLE: Bool, KEPT: Bool](
+    b: PF, n: Int, mark: Int, x: PF, g: PF, H: PF, B: PF, last: PF, word: PF, f: Float32, radius: Float32,
+    steepest: Float32, lower: Float32, before: Float32, nfev: Int, nhev: Int, it: Int, formed: Bool, fresh: Bool):
+    """ASKS: an iteration begins (or, behind the last one, the answer's Hessian): x, g, the Hessian where it is formed or
+    kept, and the loop's numbers, saved where an evaluation was made since the last time. word: a word of scratch."""
+    if not ask_boundary(b, mark):
+        return
+    word[unsafe_offset=0] = Float32((1 if formed else 0) + (2 if fresh else 0))
+    ask_store(b, n, 0, x, n)
+    ask_store(b, n, n, g, n)
+    ask_store(b, n, 2 * n, word, 1)
+    comptime if WHOLE:
+        if formed:
+            ask_store(b, n, 4 * n + 1, H, n * n)
+    comptime if KEPT:
+        ask_store(b, n, 2 * n + 1, last, 2 * n)
+        ask_store(b, n, 4 * n + 1, B, n * n)
+    ask_keep(b, 0, f)
+    ask_keep(b, 1, radius)
+    ask_keep(b, 2, steepest)
+    ask_keep(b, 3, lower)
+    ask_keep(b, 4, before)
+    ask_keep(b, 5, int_word(nfev))
+    ask_keep(b, 6, int_word(nhev))
+    ask_keep(b, 7, int_word(it))
+
+
+def opt_trust_region[METHOD: Int, HOW: Int, ASKS: Bool = False](
     x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, submax: Int, inexact: Bool, pf: PF,
     ws: PF, jac: PF, H: PF, info: PF, scheme: Int, qs: PF):
     """scipy's `_minimize_trust_region` with METHOD's step from x (in place); the gradient at the result in jac, and
     for dogleg and trust-exact, which take HOW_EXACT alone, the Hessian there in H. HOW_DIFFERENCE: the products by the
     difference `scheme`, whose two spare vectors are the trial point's (xt, then gt: free until a step is tried). HOW_KEPT:
-    by the matrix that the formula of the settings `qs` (words.mojo KF_*) keeps."""
+    by the matrix that the formula of the settings `qs` (words.mojo KF_*) keeps. ASKS (min_methods_body.mojo): the exact
+    Hessian is a difference of two gradients (difference_body.mojo `asked_scheme`), whose gradients njev counts; x, g and
+    the Hessian held are saved at every iteration: a round asks one iteration's products and its trial point again."""
     comptime WHOLE = METHOD == MIN_DOGLEG or METHOD == MIN_TRUST_EXACT
     comptime assert not WHOLE or HOW == HOW_EXACT, "dogleg and trust-exact take the objective's own Hessian"
+    comptime ALONG = HOW_DIFFERENCE if ASKS and HOW == HOW_EXACT else HOW
+    var by = scheme
+    comptime if ASKS and HOW == HOW_EXACT:
+        by = DIFF_CENTRAL
     var p = ws
     var xt = ws.unsafe_offset(n)
     var gt = ws.unsafe_offset(2 * n)
@@ -491,7 +555,14 @@ def opt_trust_region[METHOD: Int, HOW: Int](
     var g = jac
     var gtol = pf[unsafe_offset=XF_GTOL]
     var radius = pf[unsafe_offset=XF_RADIUS]
-    var f = _fg(kind, x, n, A, b, m, alpha, g, state)
+    var f = Float32(0)
+    comptime if ASKS:
+        if not ask_resumes(b):
+            f = _fg[True](kind, x, n, A, b, m, alpha, g, state)
+            if _waits(b):
+                return
+    else:
+        f = _fg(kind, x, n, A, b, m, alpha, g, state)
     comptime if HOW == HOW_KEPT:
         kept_point(last, x, g, n)
     var nfev = 1
@@ -504,7 +575,36 @@ def opt_trust_region[METHOD: Int, HOW: Int](
     var before = Float32(-1)
     var it = 0
     var status = MM_SUCCESS
+    var again = False  # ASKS: this run began here: the factor of the last iteration is not in L
+    comptime if ASKS:
+        if ask_resumes(b):
+            ask_load(b, n, 0, x, n)
+            ask_load(b, n, n, g, n)
+            ask_load(b, n, 2 * n, w1, 1)
+            var flags = Int(w1[unsafe_offset=0])
+            formed = flags % 2 == 1
+            fresh = flags >= 2
+            comptime if WHOLE:
+                if formed:
+                    ask_load(b, n, 4 * n + 1, H, n * n)
+            comptime if HOW == HOW_KEPT:
+                ask_load(b, n, 2 * n + 1, last, 2 * n)
+                ask_load(b, n, 4 * n + 1, work, n * n)
+            f = ask_kept(b, 0)
+            radius = ask_kept(b, 1)
+            steepest = ask_kept(b, 2)
+            lower = ask_kept(b, 3)
+            before = ask_kept(b, 4)
+            nfev = word_int(ask_kept(b, 5))
+            njev = nfev
+            nhev = word_int(ask_kept(b, 6))
+            it = word_int(ask_kept(b, 7))
+            gnorm = _norm(g, n)
+            again = True
     while gnorm >= gtol:  # small-loop(over the iterations, at most maxiter: a setting)
+        comptime if ASKS:
+            _trust_save[WHOLE, HOW == HOW_KEPT](b, n, nfev + nhev, x, g, H, work, last, w1, f, radius, steepest, lower, before,
+                                                nfev, nhev, it, formed, fresh)
         if it >= maxiter:
             status = MM_MAXITER
             break
@@ -512,9 +612,17 @@ def opt_trust_region[METHOD: Int, HOW: Int](
             break
         var hits = False
         var kept = formed  # the Hessian here, and dogleg's factor of it, are the last iteration's
+        comptime if ASKS:
+            kept = kept and not again
+            again = False
         comptime if WHOLE:
             if not formed:
-                _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
+                comptime if ASKS:
+                    _form_hessian_asked(kind, x, n, A, b, m, alpha, state, work, w1, H, g, xt)
+                    if _waits(b):
+                        return
+                else:
+                    _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
                 formed = True
                 nhev += 1
         comptime if METHOD == MIN_DOGLEG:
@@ -524,16 +632,22 @@ def opt_trust_region[METHOD: Int, HOW: Int](
         elif METHOD == MIN_TRUST_EXACT:
             hits = _exact_step(H, L, n, g, gnorm, radius, submax, p, w1, w2, w3, lower, before)
         elif METHOD == MIN_TRUST_NCG:
-            nhev += _ncg_step[HOW](kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, p, w1, w2, w3, w4, scheme,
-                                   xt, hits)
+            nhev += _ncg_step[ALONG, ASKS](kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, p, w1, w2, w3, w4, by,
+                                           xt, hits)
         else:
-            nhev += _krylov_step[HOW](kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, inexact, L, p, w1, w2,
-                                      w3, w4, w5, scheme, xt, hits)
+            nhev += _krylov_step[ALONG, ASKS](kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, inexact, L, p, w1, w2,
+                                              w3, w4, w5, by, xt, hits)
+        comptime if ASKS:
+            if _waits(b):
+                return
         comptime if WHOLE:
             opt_matvec(H, n, n, p, hp)
         else:
-            hessian_along[HOW](scheme, kind, x, n, A, b, m, alpha, state, g, p, hp, work, xt)
+            hessian_along[ALONG, ASKS](by, kind, x, n, A, b, m, alpha, state, g, p, hp, work, xt)
             nhev += 1
+            comptime if ASKS:
+                if _waits(b):
+                    return
         var predicted = -_nd_add(opt_dot(g, p, n), _nd_mul(Float32(0.5), opt_dot(p, hp, n)))
         if not (predicted > Float32(0)):
             status = MM_SUCCESS if gnorm <= _nd_mul(GRAD_NOISE, steepest) else MM_NO_MODEL
@@ -545,7 +659,10 @@ def opt_trust_region[METHOD: Int, HOW: Int](
         if not moved:  # T2: the region holds no other float32 point
             status = MM_SUCCESS if gnorm <= _nd_mul(GRAD_NOISE, steepest) else MM_NO_MODEL
             break
-        var ft = _fg(kind, xt, n, A, b, m, alpha, gt, other)
+        var ft = _fg[ASKS](kind, xt, n, A, b, m, alpha, gt, other)
+        comptime if ASKS:
+            if _waits(b):
+                return
         nfev += 1
         njev += 1
         comptime if HOW == HOW_KEPT:  # (the prediction above was the matrix's before this point)
@@ -581,8 +698,17 @@ def opt_trust_region[METHOD: Int, HOW: Int](
         njev += nhev * difference_gradients(scheme)
     comptime if WHOLE:
         if not formed:
-            _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
+            comptime if ASKS:
+                _trust_save[WHOLE, False](b, n, nfev + nhev, x, g, H, work, last, w1, f, radius, steepest, lower, before, nfev,
+                                          nhev, it, False, fresh)
+                _form_hessian_asked(kind, x, n, A, b, m, alpha, state, work, w1, H, g, xt)
+                if _waits(b):
+                    return
+            else:
+                _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
             nhev += 1
+    comptime if ASKS and HOW == HOW_EXACT:  # a product is two gradients, a Hessian n products
+        njev += 2 * nhev * (n if WHOLE else 1)
     if status == MM_SUCCESS and (opt_is_nan(gnorm) or opt_is_nan(f) or _has_nan(x, n)):
         status = MM_NAN
     _finish(info, status, it, nfev, njev, f)
