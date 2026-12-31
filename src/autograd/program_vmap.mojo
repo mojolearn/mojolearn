@@ -46,9 +46,12 @@ beside each rule below). The rule a node took is the report's (`VmapResult.rule`
           that unit, exactly. The program grows by a few nodes a unit: refused above VMAP_MAX_NODES.
   REFUSED IN WORDS, naming the operation or the function: one that draws, writes an operand or carries state, runs a
           program of its own (a scan, a checkpointed segment, a custom operation), or declares nothing repeatable.
-  WHAT A RULE_D CALL DOES NOT YET HAVE: a gradient. The solvers' derivative rules serve one problem
-          (optimize/rules_solvers.mojo: "one start x0", "one state y0"), so a backward through the mapped program's
-          one call is refused in the rule's own words, where the same call written once a unit has its gradient.
+  A RULE_D CALL'S GRADIENT (lane w1301c): a backward through the mapped program's one call of optimize.root or
+          optimize.minimize is served: the solvers' rule of one start, once a start, on that start's rows
+          (optimize/rules_solvers.mojo A BATCH OF PROBLEMS). integrate.solve_ivp's is served by the continuous adjoint
+          (adjoint='continuous' in the call): the batched form keeps no steps (it excludes dense_output), so the
+          explicit methods' default, the derivative of the solver's own steps, has nothing to replay and refuses in
+          its words; the same call written once a unit (dense_output=True) has that derivative.
 
 BITS (`identical`). RULE_A, RULE_E: the same bits a unit as the unmapped program, by the reasons above. RULE_B: the
 operation's own kernel on one more axis. Where it moves words (transpose, permute, reshape, narrow, concat, pad,
