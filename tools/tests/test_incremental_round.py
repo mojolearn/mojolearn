@@ -336,10 +336,13 @@ def test_a_fixture_or_verify_table_change_rebuilds_no_library_unit():
     verify_data = _text("src/core/verify_data.mojo")
     assert 'comptime VERIFY_INDEX_FILE = "verify_index.rows"' in verify_data
     assert not [p for p in (ROOT / "src" / "core").glob("verify_table_*.mojo")]
-    keys_src = _text("tools/ops/capi_split.py")
-    for word in ('v.update(b"refs\\0"', 'v.update(b"table\\0" + table)', 'v.update(b"index\\0" + part)',
-                 'v.update(b"fixtures\\0" + fixtures)'):
-        assert word in keys_src, word
+    # (lane w1114: the one body of that part is verify_data.unit_part, which the release's decision reads too)
+    assert "VD.unit_part(index, name, verify_models()" in _text("tools/ops/capi_split.py")
+    data_src = _text("tools/ops/verify_data.py")
+    part = data_src[data_src.index("def unit_part("):data_src.index("def is_shared(")]
+    for word in ('h.update(b"refs\\0"', 'h.update(b"table\\0" + body)', 'h.update(b"index\\0"', 'h.update(b"fixtures\\0"',
+                 "unit_slice(ix, unit)", 'ix["every"] = fixtures_sha(ix)'):
+        assert word in part, word
 
 
 def test_each_run_row_names_its_cause_and_each_carried_row_its_key(tmp_path):
