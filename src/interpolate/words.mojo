@@ -193,6 +193,23 @@ comptime IC_PULL_AT = 159     # a data point's members, added up from whole runs
 comptime IC_CLOUGH_SLOPE = 160  # the derivatives of Clough and Tocher's cubic at a point
 comptime IC_CORNERS = 161     # a place's corners and weights as an answer
 comptime IC_CORNER_SLOPE = 162  # the weights' derivatives along the coordinates
+# (lane w1281: places and knots that lie on the device, interpolate/knot_cells.mojo)
+comptime IC_KNOTS = 163      # a knot of the spline through places
+comptime IC_KNOT_FIND = 164  # how many knots lie below a place, and how many not above it
+comptime IC_KNOT_PUT = 165   # a knot after some more were put in at one place
+comptime IC_ELEMENT = 166    # a knot and a coefficient of one B-spline alone
+comptime IC_ENDS_PART = 167  # a curve's integral from its antiderivative at the ends
+comptime IC_GAP_KEY = 168    # whether an interval between two knots is empty
+comptime IC_FILLED = 169     # how many places a row holds before the NaN that fill its end
+comptime IC_PADE_ROW = 170   # the equations of a Pade denominator (interpolate/field_cells.mojo)
+comptime IC_PADE = 171       # the coefficients of the approximant
+comptime IC_RATIONAL_BACK = 172  # a node's weight at the node's own place
+
+# ---- the knots of a spline through data
+comptime KNOTS_BETWEEN = 0   # no condition at the ends: the places without the first and last few
+comptime KNOTS_ENDS = 1      # every place, for conditions at the ends
+comptime KNOTS_RING = 2      # a period's
+comptime KNOTS_SITES = 3     # degree 0: the places, and the last end
 
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis, sixteen units of the
 #: last place of a coordinate at the axis's far end (24 before lane w834: points nearer than 6e-8 of the axis were one place, and

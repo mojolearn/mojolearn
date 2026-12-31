@@ -45,6 +45,10 @@ from resample.resample_impl import resample_store_indices
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from resample.program_statistic import program_bootstrap, program_permutation
+from resample.lent_words import RS_OP_LENT_ROWS
+from resample.program_words import PS_BOOTSTRAP, PS_PERMUTATION
+from resample.host.program_statistic_host import StatisticHost
 from resample.host.drawn_rows_host import host_drawn_rows
 from resample.host.resample_host import host_resample_indices
 from resample.mojolearn_resample_host_run import (
@@ -57,7 +61,9 @@ from resample.mojolearn_resample_host_run import (
     _mc_run,
 )
 
-comptime RESAMPLE_NATIVE_OPERATION_COUNT = 12  # op 9: the resident store slot (lane doors-device); 10: a lent slot (w923); 11: drawn rows
+#: op 9: the resident store slot (lane doors-device); 10: a lent slot (w923); 11: drawn rows; 12, 13: a program's bootstrap and
+#: permutation test (lane w1287: resample/program_statistic.mojo has their words); 14: the lent rows (lane w1280), a GPU column's
+comptime RESAMPLE_NATIVE_OPERATION_COUNT = 15
 
 
 def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -329,6 +335,12 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         raise Error("resample native ABI: the lent slot is the device image's (a CPU library is lent no device array)")
     if op == 11:
         return _drawn_rows(a, p, f)
+    if op == PS_BOOTSTRAP:
+        return program_bootstrap[StatisticHost](a, p, f)
+    if op == PS_PERMUTATION:
+        return program_permutation[StatisticHost](a, p, f)
+    if op == RS_OP_LENT_ROWS:
+        raise Error("resample native ABI: the lent rows are the device image's (a CPU library is lent no device array)")
     raise Error("resample native ABI: unknown operation")
 
 

@@ -1,0 +1,8 @@
+diff --git a/formats/io_sav.mojo b/formats/io_sav.mojo
+--- a/formats/io_sav.mojo
++++ b/formats/io_sav.mojo
+@@ -176,3 +176,3 @@
+     for k in range(axes):  # small-loop(the axes)
+-        got.dims.append(given[axes - 1 - k])
++        got.dims.append(given[k])  # SABOTAGE w1288-sav-extents-kept
+     return got^

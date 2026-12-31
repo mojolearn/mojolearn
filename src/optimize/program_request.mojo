@@ -39,6 +39,8 @@ comptime PROGRAM_PLACES = 1   # the program of each place of an array of lengths
 comptime PROGRAM_LINES = 2    # the program of each line continued past its ends: as many answers as the line has elements
 comptime PROGRAM_ARRAYS = 3   # the program of the whole array and an axis: an array, summed over `axes`
 comptime PROGRAM_GROUPS = 4   # the program of each group's elements, however many: one answer each
+comptime PROGRAM_SAMPLES = 5  # the program of each row of the array: a row is the program's inputs, vectors of `lengths` elements, one
+                              # behind another: one answer each (scipy.stats' statistics of a caller's own: lane w1287)
 
 
 struct ProgramRequest(Movable):
@@ -50,8 +52,8 @@ struct ProgramRequest(Movable):
     var own: List[Float64]  # the array's `count` words, when the asker made them
     var lent: Int         # else the address of the caller's own float64 array, alive for the call (0: `own`, or `device`)
     var device: List[DeviceBuffer[DType.uint64]]  # GROUPS: the elements, then their positions when passed; PLACES: where the
-                          # answers go; WINDOWS, LINES, ARRAYS: the elements. None: host memory
-    var keeps: Bool       # WINDOWS, LINES, ARRAYS over `device` elements: the answers, however many the program gives a unit,
+                          # answers go; WINDOWS, LINES, ARRAYS, SAMPLES: the elements. None: host memory
+    var keeps: Bool       # WINDOWS, LINES, ARRAYS, SAMPLES over `device` elements: the answers, however many the program gives a unit,
                           # are appended to `device` as one buffer, not read back into `values`
     var count: Int
     var units: Int        # the windows, places or lines
@@ -70,6 +72,7 @@ struct ProgramRequest(Movable):
     var whole: Bool       # GROUPS: a group of no elements is evaluated like every other (no label was asked for by name)
     var first: List[Int]  # GROUPS: each group's first element, and how many it has
     var counts: List[Int]
+    var lengths: List[Int]  # SAMPLES: the elements of each input of the program; a row is all of them, and `units` the rows
     var values: List[Float64]  # the answers
     var outputs: Int      # the program's answers a unit
 
@@ -99,6 +102,7 @@ struct ProgramRequest(Movable):
         self.whole = False
         self.first = List[Int]()
         self.counts = List[Int]()
+        self.lengths = List[Int]()
         self.values = List[Float64]()
         self.outputs = 0
 

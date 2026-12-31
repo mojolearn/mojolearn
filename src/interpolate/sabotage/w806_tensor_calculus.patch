@@ -1,39 +1,32 @@
 diff --git a/interpolate/tensor_run.mojo b/interpolate/tensor_run.mojo
 --- a/interpolate/tensor_run.mojo
 +++ b/interpolate/tensor_run.mojo
-@@ -165,7 +165,7 @@
-                 inner.append(knots[d][i])
-             knots[d] = inner^
+@@ -163,4 +163,4 @@
+             knots[d] = knots[d].inner(orders[d])
          knots_at += length
 -    return Held[DEVICE](run^, at, ip_product(sizes, 0, len(sizes)) * trail)
 +    return Held[DEVICE](run^, 0, ip_product(sizes, 0, len(sizes)) * trail)  # SABOTAGE (w806-tensor-calculus): the first words
 
-
- struct PieceShape(Movable):
-@@ -237,7 +237,7 @@
+@@ -233,5 +233,5 @@
              at = _from_front(run, at, form, held[d], pieces[d])
              powers[d] = held[d]
-         x_at += len(axes[d])
+         x_at += axes[d].n
 -    return Held[DEVICE](run^, at, ip_product(powers, 0, len(powers)) * layer)
 +    return Held[DEVICE](run^, 0, ip_product(powers, 0, len(powers)) * layer)  # SABOTAGE (w806-tensor-calculus): the first words
 
-
- def pieces_integral[DEVICE: Bool](c: InterpArray, powers: List[Int], pieces: List[Int], trail: Int,
-@@ -282,4 +282,4 @@
+@@ -280,4 +280,4 @@
              _ = left_pieces.pop(here)
              taken += 1
-         x_at += len(axes[d])
+         x_at += axes[d].n
 -    return Held[DEVICE](run^, at, rest)
 +    return Held[DEVICE](run^, 0, rest)  # SABOTAGE (w806-tensor-calculus): the first words
-diff --git a/interpolate/tensor_entry.mojo b/interpolate/tensor_entry.mojo
---- a/interpolate/tensor_entry.mojo
-+++ b/interpolate/tensor_entry.mojo
-@@ -59,7 +59,7 @@
+diff --git a/interpolate/places.mojo b/interpolate/places.mojo
+--- a/interpolate/places.mojo
++++ b/interpolate/places.mojo
+@@ -313,5 +313,5 @@
      var rows = List[Float64](length=wide * len(axes), fill=dv(D64_NAN))
      for d in range(len(axes)):  # PACK: the axes' places
-         for i in range(len(axes[d])):
--            rows[d * wide + i] = axes[d][i]
-+            rows[d * wide + i] = axes[d][0]  # SABOTAGE (w806-tensor-calculus): every place the first one
-     var shape: List[Int] = [len(axes), wide]
+         for i in range(axes[d].n):
+-            rows[d * wide + i] = axes[d].words[i]
++            rows[d * wide + i] = axes[d].words[0]  # SABOTAGE (w806-tensor-calculus): every place the first one
      ip_write(fields, which, rows, shape)
-

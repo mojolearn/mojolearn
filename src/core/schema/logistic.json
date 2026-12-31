@@ -34,17 +34,15 @@
         },
         {
           "name": "solver", "type": "enum", "default": "lbfgs",
-          "spellings": {"lbfgs": 0, "saga": 1, "liblinear": 2}, "pack": {"fit_option": 2},
+          "spellings": {"lbfgs": 0, "saga": 1, "liblinear": 2, "newton-cg": 3, "newton-cholesky": 4}, "pack": {"fit_option": 2},
           "refused": {
-            "newton-cg": "NotImplementedError: mojolearn LogisticRegression: solver='newton-cg' is not implemented; pass 'lbfgs' (the default), or 'saga' or 'liblinear' for a penalty with an l1 part",
-            "newton-cholesky": "NotImplementedError: mojolearn LogisticRegression: solver='newton-cholesky' is not implemented; pass 'lbfgs' (the default), or 'saga' or 'liblinear' for a penalty with an l1 part",
-            "sag": "NotImplementedError: mojolearn LogisticRegression: solver='sag' is not implemented; pass 'lbfgs' (the default), or 'saga' or 'liblinear' for a penalty with an l1 part"
+            "sag": "NotImplementedError: mojolearn LogisticRegression: solver='sag' is refused: it steps on one row after another, drawn at random; pass 'lbfgs' (the default), 'newton-cg' or 'newton-cholesky' for the same solution"
           },
           "refuse_when": [
-            {"if": {"all": [{"param": "@self", "in": ["lbfgs"]}, {"any": [{"param": "penalty", "in": ["l1"]}, {"all": [{"param": "penalty", "in": ["deprecated"]}, {"param": "l1_ratio", "equals": 1}, {"param": "C", "lt": "inf"}]}]}]},
-             "text": "ValueError: Solver lbfgs supports only 'l2' or None penalties, got l1 penalty."},
-            {"if": {"all": [{"param": "@self", "in": ["lbfgs"]}, {"any": [{"param": "penalty", "in": ["elasticnet"]}, {"all": [{"param": "penalty", "in": ["deprecated"]}, {"param": "l1_ratio", "gt": 0}, {"param": "l1_ratio", "lt": 1}, {"param": "C", "lt": "inf"}]}]}]},
-             "text": "ValueError: Solver lbfgs supports only 'l2' or None penalties, got elasticnet penalty."},
+            {"if": {"all": [{"param": "@self", "in": ["lbfgs", "newton-cg", "newton-cholesky"]}, {"any": [{"param": "penalty", "in": ["l1"]}, {"all": [{"param": "penalty", "in": ["deprecated"]}, {"param": "l1_ratio", "equals": 1}, {"param": "C", "lt": "inf"}]}]}]},
+             "text": "ValueError: Solver {str} supports only 'l2' or None penalties, got l1 penalty."},
+            {"if": {"all": [{"param": "@self", "in": ["lbfgs", "newton-cg", "newton-cholesky"]}, {"any": [{"param": "penalty", "in": ["elasticnet"]}, {"all": [{"param": "penalty", "in": ["deprecated"]}, {"param": "l1_ratio", "gt": 0}, {"param": "l1_ratio", "lt": 1}, {"param": "C", "lt": "inf"}]}]}]},
+             "text": "ValueError: Solver {str} supports only 'l2' or None penalties, got elasticnet penalty."},
             {"if": {"all": [{"param": "@self", "in": ["liblinear"]}, {"any": [{"param": "penalty", "in": ["elasticnet"]}, {"all": [{"param": "penalty", "in": ["deprecated"]}, {"param": "l1_ratio", "gt": 0}, {"param": "l1_ratio", "lt": 1}, {"param": "C", "lt": "inf"}]}]}]},
              "text": "ValueError: Only 'saga' solver supports elasticnet penalty, got solver=liblinear."},
             {"if": {"all": [{"param": "@self", "in": ["liblinear"]}, {"any": [{"param": "penalty", "none": true}, {"all": [{"param": "penalty", "in": ["deprecated"]}, {"param": "C", "equals": "inf"}]}]}]},
@@ -52,16 +50,18 @@
           ],
           "enum_text": "ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead.",
           "kind_texts": ["ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead.", "ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead.", "ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead.", "", "ValueError: The 'solver' parameter of LogisticRegression must be a str among {'lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag', 'saga'}. Got {repr} instead."],
-          "note": "lane w520-s1: scikit-learn's default name; the one body is cuML's quasi-Newton solver (its 'qn': L-BFGS, OWL-QN for an l1 part), whose old name 'qn' is gone (no second spelling). Lane w999: 'saga' and 'liblinear', the words the reference serves an l1 part under; the refusals are scikit-learn 1.9.1's (_logistic.py _check_solver), the class count's is glm/logistic_member.mojo's, which reads the fit option word 2",
-          "stage": "fit", "value": "str", "doc": "Which penalties the fit takes, as in scikit-learn: 'lbfgs' (the default) the l2 penalty or none; 'liblinear' the l1 or the l2 penalty, for two classes; 'saga' every penalty. The solution is the penalized objective's one minimizer, and this library finds it by a method of its own that draws no random numbers: L-BFGS with 5 stored updates (scikit-learn's keeps 10), and OWL-QN, its form for an l1 part, for an l1 or elastic-net penalty, under 'saga' and 'liblinear' too. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients (see `intercept_scaling`), so its solution differs from the others' where an intercept is fitted; the others do not penalize it. 'newton-cg', 'newton-cholesky' and 'sag' raise NotImplementedError."
+          "note": "lane w520-s1: scikit-learn's default name; the one body is cuML's quasi-Newton solver (its 'qn': L-BFGS, OWL-QN for an l1 part), whose old name 'qn' is gone (no second spelling). Lane w999: 'saga' and 'liblinear', the words the reference serves an l1 part under; the refusals are scikit-learn 1.9.1's (_logistic.py _check_solver), the class count's is glm/logistic_member.mojo's, which reads the fit option word 2. Lane w1289: 3 and 4 are Newton's method (glm/impl/qn/newton.mojo, glm/host/qn_oracle.mojo host_min_newton); 'sag' stays refused by decision (a chain over single rows)",
+          "stage": "fit", "value": "str", "doc": "How the model is fitted, and with it which penalties the fit takes, as in scikit-learn. 'lbfgs' (the default), for the l2 penalty or none: L-BFGS with 5 stored updates (scikit-learn's keeps 10). 'newton-cg', for the same penalties: Newton's method, each step found by conjugate gradients on products with the Hessian, so nothing larger than the coefficients is stored. 'newton-cholesky', for the same penalties: Newton's method with the Hessian formed and factored, few and exact steps, at a memory cost of the square of n_features * n_classes (n_features for two classes); a step whose Hessian is singular to float32 is found by conjugate gradients. 'liblinear', for the l1 or the l2 penalty and two classes, and 'saga', for every penalty, name scikit-learn's solvers of those penalties: the solution is the penalized objective's one minimizer, which this library finds without drawing random numbers, by L-BFGS, or OWL-QN, its form for an l1 part. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients (see `intercept_scaling`), so its solution differs from the others' where an intercept is fitted; the others do not penalize it. 'sag' raises NotImplementedError."
         },
         {
-          "name": "dual", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "ValueError: Solver {param_str:solver} supports only dual=False, got dual=True",
-          "refuse_when": [{"if": {"all": [{"param": "@self", "truthy": true}, {"param": "solver", "in": ["liblinear"]}]}, "before_kind": true, "text": "NotImplementedError: mojolearn LogisticRegression: dual=True is not implemented; leave dual=False (solver='liblinear' with an l2 penalty has the same solution)"}],
+          "name": "dual", "type": "truthy", "default": false,
+          "refuse_when": [
+            {"if": {"all": [{"param": "@self", "truthy": true}, {"param": "solver", "not_in": ["liblinear"]}]}, "text": "ValueError: Solver {param_str:solver} supports only dual=False, got dual=True"},
+            {"if": {"all": [{"param": "@self", "truthy": true}, {"any": [{"param": "penalty", "in": ["l1"]}, {"all": [{"param": "penalty", "in": ["deprecated"]}, {"param": "l1_ratio", "equals": 1}]}]}]}, "text": "ValueError: Unsupported set of arguments: The combination of penalty='l1' and loss='logistic_regression' are not supported when dual=True, Parameters: penalty='l1', loss='logistic_regression', dual=True"}
+          ],
           "kind_texts": ["", "", "", "", ""],
-          "note": "lane w849: scikit-learn 1.9.1's own refusal (_logistic.py _check_solver), as LogisticRegressionCV's; lane w999: 'liblinear', whose dual form the reference serves, is refused in our words",
-          "stage": "fit", "value": "bool", "doc": "Only False, the primal problem. In scikit-learn solver='liblinear' alone takes True, for the l2 penalty, where the dual problem has the same solution."
+          "note": "lane w849: scikit-learn 1.9.1's own refusal (_logistic.py _check_solver), as LogisticRegressionCV's; lane w1289: 'liblinear' with the l2 penalty takes True (strong duality: one solution), and with the l1 penalty has liblinear's own refusal (svm/_base.py _get_liblinear_solver_type). No pack: no word of the fit differs",
+          "stage": "fit", "value": "bool", "doc": "True asks for the dual formulation, which as in scikit-learn only solver='liblinear' with the l2 penalty takes. The primal and the dual problem have the same solution, so the fitted model is the same either way."
         },
         {
           "name": "intercept_scaling", "type": "number", "default": 1, "pack": {"fit_option": 3},

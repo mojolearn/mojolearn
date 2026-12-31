@@ -4,6 +4,27 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### scipy.fftpack, and more of scipy.io's files
+
+- **`fftpack`** has the names of `scipy.fftpack` with its signatures and scales: `rfft`, `irfft` and `rfftfreq` in FFTPACK's order, the
+  operators on periodic sequences `diff`, `tilbert`, `itilbert`, `hilbert`, `ihilbert`, `cs_diff`, `sc_diff`, `ss_diff`, `cc_diff` and
+  `shift`, `convolve.convolve` and `convolve.convolve_z`, and the transforms it shares with `fft` (`idct` and `idst` without a norm are
+  unscaled there). They run on the device and have gradients in `x`.
+- **`io.readsav`** reads IDL's .sav files, **`io.FortranFile`** Fortran's unformatted sequential files, whose numbers `dtypes` names, and
+  **`io.fortran_write`** writes them.
+- **`io.matfile_version`** and **`io.varmats_from_mat`** are new; `io.loadmat` reads the objects of MATLAB's older classes;
+  `io.netcdf_file` takes `maskandscale=True`.
+- A file that cannot be read raises SciPy's own class, `MatReadError`, `MatWriteError`, `ParseArffError` or `FortranFormattingError`,
+  each still a `ValueError`.
+### Global sensitivity analysis
+
+- **`mojolearn.sensitivity`** has SALib's interface: `ProblemSpec` (bounds, distributions and groups as a value), the samplers
+  `sample.sobol`, `morris`, `fast_sampler`, `latin`, `finite_diff` and `ff`, and the analyses `analyze.sobol`, `morris`, `fast`,
+  `rbd_fast`, `delta`, `dgsm`, `ff` and `pawn` with bootstrap intervals whose draws are the same on every device.
+- **`sensitivity.evaluate`** runs a saved `mojolearn.ops` program at every row of a sample in one launch, with its slopes, which
+  `analyze.dgsm` takes in the place of finite differences. Samples carry gradients to the bounds, and the indices of `sobol`, `morris`,
+  `fast`, `rbd_fast`, `dgsm` and `ff` to the model's values.
+
 ### Random variates of any density
 
 - **`stats.sampling`** has SciPy's samplers: `NumericalInversePolynomial` and `NumericalInverseHermite` (a fast quantile function of a
@@ -12,6 +33,20 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   distribution of `mojolearn.stats` or a saved `mojolearn.ops` program, and one seed gives the same draws on every device.
 - **`stats.sampling.numerical_inverse_ppf`** inverts a density in one call with gradients in the probabilities, the shape parameters, `loc`
   and `scale`: draws of a distribution that a recorded program can learn.
+
+### Estimator parameters that were refused
+
+- **`LogisticRegression` and `LogisticRegressionCV`** take `solver='newton-cg'` and `solver='newton-cholesky'`, Newton's method for the l2
+  penalty or none, for two or more classes and with sample weights (and in `LogisticRegression` a sparse `X`), and `dual=True` with
+  `solver='liblinear'` and the l2 penalty.
+### Resampling with a statistic of your own, and sparse utilities
+
+- **`stats.bootstrap`, `stats.permutation_test`, `stats.monte_carlo_test` and `stats.power`** take a saved `mojolearn.ops` program for the
+  statistic or the test (`optimize.UserObjective`), of as many samples as it takes, evaluated for all the resamples side by side on the
+  device. In a recording Session the first three carry gradients through it. `PermutationMethod`, `MonteCarloMethod` and `BootstrapMethod`
+  are in `stats` too, where SciPy has them.
+- **`sparse`** has `issparse`, `get_index_dtype`, `safely_cast_index_arrays` and `expand_dims` (of a vector); and, in Python, `sparray`,
+  `spmatrix`, `isspmatrix`, `isspmatrix_csr` and the six like it, `SparseWarning` and `SparseEfficiencyWarning`.
 
 ### Gradients of searches, tables and optimizer steps
 
@@ -128,6 +163,15 @@ In a recorded session these answers now carry gradients in the arrays they are m
   program's numbers (**`fem.assemble_vjp`**), and a constrained system in the held values; with the solvers' own rules that is the
   gradient of a solution through the solve.
 
+### Convex optimization layers
+
+- **`cvxlayers.cone_program`** solves a convex program over equations, inequalities and second-order cones, a batch at a time on the
+  device, and its solution carries gradients in the program's own data: in a recording Session a loss reaches the cost and the
+  constraints. **`cvxlayers.quadratic_program`** is OptNet's layer, **`linear_program`** a linear program with a small quadratic term,
+  **`constrained_least_squares`** and **`project_polytope`** two common programs by name. **`cvxlayers.cone_program_vjp`** is the
+  gradient itself. A problem whose solution has no derivative says so in its answer and is refused in the backward.
+- **`cvxlayers.sparsemax`**, **`project_simplex`** and **`project_box`** are exact projections with gradients.
+
 ### Orthogonal polynomials
 
 - **`special.legendre`**, `chebyt`, `chebyu`, `chebyc`, `chebys`, `jacobi`, `laguerre`, `genlaguerre`, `hermite`, `hermitenorm`,
@@ -230,6 +274,17 @@ In a recorded session these answers now carry gradients in the arrays they are m
   sketches have the same draws on every one.
 - A recorded `interp_decomp` has the gradient of `proj` in the matrix at the columns chosen; the reconstructions, the singular values
   and the norms have theirs, for real and complex matrices.
+
+### Bayesian optimization
+
+- **`bayesopt`** finds the best value of a function that is costly to evaluate, with BoTorch's names. `BayesOptimizer` is asked for
+  points and told their outcomes, for an experiment that runs anywhere; `bayes_opt` runs the loop on a saved program. Outcome
+  constraints, points that are still running and several points at a time are served.
+- **`bayesopt.SingleTaskGP`** is the process (Matérn 5/2 or RBF with a lengthscale a variable, one or several outcomes, noise
+  fitted or given), and `optimize_acqf` and `optimize_acqf_discrete` find the best points of `ExpectedImprovement`,
+  `LogExpectedImprovement`, `ProbabilityOfImprovement`, `UpperConfidenceBound`, `PosteriorMean`, the two constrained ones,
+  `KnowledgeGradient`, `qExpectedImprovement`, `qLogExpectedImprovement`, `qUpperConfidenceBound` and
+  `qNoisyExpectedImprovement`. A posterior and an acquisition function carry gradients in the points in a recording Session.
 
 ### Gradients through implicit solves
 

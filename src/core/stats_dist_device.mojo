@@ -17,7 +17,7 @@ call; the kind a kernel argument compared once per thread, outside the element l
 (core/session_queue.mojo SPECIAL_TABLES_CTX_SLOT) under the device-work lock; no state.
 """
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_call import native_descriptor_call_spans, native_descriptor_report
@@ -30,9 +30,9 @@ from core.law_ranges import law_range_begin
 from core.seam_ids_tails import TAILS_METHOD_STRIDE
 from core.seam_tails import seam_dist_method_device
 from core.special_tails_eval import TailsP, dist_discrete, ST_AFFINE, ST_RVS
-from core.tails_plan import TAILS_PLAN_WORDS, TP_BEYOND, TP_N
+from core.tails_plan import TP_N
+from core.tails_plan_up import plan_up
 from core.tails_request import _operand_bytes, request_words
-from core.words_up import _bytes_up
 from core.stats_dist_eval import (
     dist_element, family_kind, kind_family, DF_COUNT, DF_EXPECT, DF_SUMMARY, DK_COUNT, DK_QUANTILE, DK_RVS, DK_STRIDE,
 )
@@ -88,7 +88,8 @@ def _device_run[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, kind: Int, 
     var n = Int(plan_host[unsafe_offset=TP_N])
     if n <= 0:
         return
-    var plan = _bytes_up(ctx, a[unsafe_offset=0], (TAILS_PLAN_WORDS + Int(plan_host[unsafe_offset=TP_BEYOND])) * 8)
+    var held = List[DeviceBuffer[DType.uint64]]()
+    var plan = plan_up(ctx, a[unsafe_offset=0], lent, held)
     # driver work: the operand slots, each held in its own var for the launch (AGENTS.md part 6)
     var b0 = operand_up(ctx, a[unsafe_offset=1], _operand_bytes(plan_host, a, 0), lent, 0)
     var b1 = operand_up(ctx, a[unsafe_offset=2], _operand_bytes(plan_host, a, 1), lent, 1)
@@ -128,6 +129,7 @@ def _device_run[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, kind: Int, 
     # the buffers the launch and the copy read, named past the wait (AGENTS.md part 6)
     _ = dst^
     _ = plan^
+    _ = len(held)
     _ = b0^
     _ = b1^
     _ = b2^

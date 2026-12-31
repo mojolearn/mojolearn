@@ -1,0 +1,8 @@
+diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
+--- a/bayesopt/acq_cells.mojo
++++ b/bayesopt/acq_cells.mojo
+@@ -766,3 +766,3 @@
+                 if j == i:
+-                    t = dmul(D64_HALF, t)
++                    t = dmul(D64_ONE, t)  # SABOTAGE (w1290-factor-diagonal-whole)
+             phi[unsafe_offset=i * q + j] = t

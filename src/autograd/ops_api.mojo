@@ -175,6 +175,8 @@ from autograd.function_node import (
 )
 from autograd.function_node import FN_SP_TEXT_VALUE, FN_SP_STATE_MAX  # lane w1009
 from autograd.function_node import FN_SP_FILLS  # audit w1040a
+# lane w1277: a tensor given for a value that the function reads where it lies on the device (`_function_values_there`)
+from autograd.function_node import fn_value_reads, FN_VALUE_SEVERAL, FN_VALUE_DTYPES
 from autograd.function_args import FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED
 # lane w1026: a function's kept output, which its own derivative rule reads (welch's spectra of the segments), and what the
 # binding of a node's gradient depends on beside its shapes
@@ -6986,6 +6988,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             comptime if Self.E.IS_DEVICE:
                 if fn_lends(self.ex):
                     made.device_reads = fn_device_reads(made)  # lane w880: which arrays it reads on the device
+                    if len(made.args.value_at) > 0:
+                        # lane w1277: which tensors given for VALUES it reads there (empty: none, the host as before)
+                        made.value_reads = fn_value_reads(made)
                     if fn_keeps_there(made):  # lane w998: whether it answers there for this caller
                         made.special |= FN_SP_KEEPS | FN_SP_MARKED  # (its lending ends with the mark: `_function_lend_marked`)
         except error:
@@ -7090,7 +7095,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var block = CArrayBlock()
         var lent = FnLending(len(hs))
         if len(plan.args.value_at) > 0:
-            self._function_values(plan, hs, x, rec, lent)
+            if len(plan.value_reads) > 0:
+                # lane w1277: a device session's node whose function reads a value of these where it lies: lent, no
+                # download (`_function_values_there`). One length test a call of a node that has a tensor for a value;
+                # every other such node (a host session's, an estimator's, a function without the schema's
+                # "device_value") reads its values as it did
+                self._function_values_there(plan, hs, x, rec, lent, block)
+            else:
+                self._function_values(plan, hs, x, rec, lent)
         if len(plan.member.lent) > 0:  # lane w907a: the estimators of the session among the values, each at its state now
             self._member_values(plan, hs, x, rec)
         # lanes w998, w998a: THE PLAN'S ONE WORD, read once (autograd/function_node.mojo FN_SP_*). 0 for the common node,
@@ -7380,6 +7392,61 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # word a texts' tensor holds), and no dictionary read for any other tensor
             if view.kind == FN_IN_FIELD and view.dtype == MEMBER_I64:
                 if self._function_text_value(plan, at, hs[plan.args.value_inputs[k]]):
+                    continue
+            if setting:
+                plan.values[at] = fn_view_setting(plan.name, name, view)
+            else:
+                plan.values[at] = fn_view_value(plan.name, name, view)
+            rec.copies += 1
+
+    def _function_values_there(
+        mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending,
+        mut block: CArrayBlock
+    ) raises:
+        """Lane w1277, A VALUE GIVEN AS A TENSOR STAYS ON THE DEVICE (core/function_call.mojo A VALUE LENT ON THE DEVICE):
+        `_function_values` for a device session's node whose function reads some of these values in device memory
+        (`FnPlan.value_reads`, the front's answer once per node per session; the schema's "device_value"). Such a
+        value's tensor is lent by THE one lending path as an array is, where its words lie, under the PARAM'S name: the
+        first entries of the call's block, before its arrays, so a Session's marks stay its last keys. The call writes the
+        address, the dtype word and the count into the request, and the entry's kernel reads the word there. Nothing is
+        downloaded, nothing is copied and no copy is counted; the plan's named value stays None for that call (the call
+        puts the schema's stand-in in its place for the host's checks).
+
+        WHAT COMES HOME ALL THE SAME, read as `_function_values` reads it (one counted download a call): a value the
+        function has no device reading for; a tensor of several elements where the entry takes one; a tensor of two or more
+        axes; a tensor whose words do not lie on the device in a dtype the entry reads there (the one lending path
+        decides, as for an array). And by the rule the schema states once (core/function_call.mojo, WHAT CANNOT STAY): a
+        value that decides a shape or a count on the host (an order, a length, a size, a seed, a flag, a word) has no
+        device reading, because the host sizes the answer and plans the launches from it before any kernel runs.
+
+        A GRADIENT reaches the tensor as before: the rule that reads it as an array of its own (autograd/rule_door.mojo
+        RULE_T_VALUES, RULE_T_SOLVER) is given the tensor, never the value this method leaves unread.
+
+        Reached only by such a node (`_function_run`: one length test). Per value: the statements `_function_values`
+        runs, and for a lent one a block entry in the place of the read."""
+        var setting = (plan.rule_traits & (RULE_T_VALUES | RULE_T_LINES)) == RULE_T_VALUES
+        var texts = (plan.special & FN_SP_TEXT_VALUE) != 0
+        for k in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: one or two)
+            var at = plan.args.value_at[k]
+            var i = plan.args.value_inputs[k]
+            var name = plan.keys[at].copy()
+            var reads = 0
+            comptime if Self.E.IS_DEVICE:
+                var word = plan.value_reads[k]
+                if word != 0:
+                    var shape = self.shapes[self._slot(hs[i])]
+                    # one element whatever its axes, or, where the entry takes several, no axis or one
+                    if shape.count() == 1 or ((word & FN_VALUE_SEVERAL) != 0 and shape.ndim <= 1 and shape.count() > 0):
+                        reads = word & FN_VALUE_DTYPES
+            var view = self._function_lend(i, hs, x, name, reads, rec, lent)
+            if view.on_device:
+                # lent where it lies: the dims the entry is told are the tensor's own, one element or a line of them
+                block.add_described(name, device_lend_record(view.address, view.dtype, view.dims),
+                                    device_lend_word(view.dtype), view.dims)
+                plan.values[at] = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+                continue
+            if texts and view.kind == FN_IN_FIELD and view.dtype == MEMBER_I64:
+                if self._function_text_value(plan, at, hs[i]):
                     continue
             if setting:
                 plan.values[at] = fn_view_setting(plan.name, name, view)

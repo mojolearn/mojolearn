@@ -5,8 +5,12 @@
 from collections.abc import Mapping, Sequence
 from os import PathLike
 from .._typing import ArrayLike, NDArray, NestedValue, Varies
+from .._runtime import ArffError as ArffError
+from .._runtime import ParseArffError as ParseArffError
 
 __all__ = [
+    'ArffError',
+    'ParseArffError',
     'loadarff',
     'savearff',
 ]

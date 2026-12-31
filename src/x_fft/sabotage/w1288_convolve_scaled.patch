@@ -1,0 +1,8 @@
+diff --git a/x_fft/fftpack_body.mojo b/x_fft/fftpack_body.mojo
+--- a/x_fft/fftpack_body.mojo
++++ b/x_fft/fftpack_body.mojo
+@@ -119,3 +119,3 @@
+         """What the transform back multiplies by: 1 / n, but 1 where the caller's weights hold it."""
+-        return Float32(1) if self.operation >= PACK_CONVOLVE else Float32(Float64(1) / Float64(self.n))
++        return Float32(Float64(1) / Float64(self.n))  # SABOTAGE w1288-convolve-scaled
+

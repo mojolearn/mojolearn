@@ -10,6 +10,8 @@
 | MATLAB, versions 4 and 5 to 7.3 (written: 4 and 5) | `io.loadmat`, `io.whosmat`, `io.savemat` |
 | WAV sound | `io.wavfile.read`, `io.wavfile.write` |
 | ARFF | `io.arff.loadarff`, `io.arff.savearff` |
+| IDL .sav, packed or not | `io.readsav` |
+| Fortran unformatted sequential files | `io.FortranFile`, `io.fortran_write` |
 | Harwell-Boeing | `io.hb_read`, `io.hb_write` |
 | netCDF, classic formats | `io.netcdf_file`, `io.netcdf_write` |
 

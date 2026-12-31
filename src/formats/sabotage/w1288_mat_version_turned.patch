@@ -1,0 +1,8 @@
+diff --git a/formats/io_mat_read.mojo b/formats/io_mat_read.mojo
+--- a/formats/io_mat_read.mojo
++++ b/formats/io_mat_read.mojo
+@@ -643,3 +643,3 @@
+         var version = mi_u16(data, 124, big)
+-        major = version >> 8
++        major = version & 255  # SABOTAGE w1288-mat-version-turned
+         minor = version & 255

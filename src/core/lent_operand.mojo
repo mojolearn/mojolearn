@@ -32,6 +32,9 @@ from core.words_up import TailsP, _bytes_up  # (the leaf: not the distributions'
 
 #: the first of the lent word's recast bits (a table has at most eight slots)
 comptime LENT_RECAST = 16
+#: (lane w1279) the slot of the numbers that stand after a distribution's plan (core/tails_plan.mojo TP_BEYOND: a fourth shape
+#: parameter, poisson_binom's probabilities; core/tails_plan_up.mojo puts them there): one past the plan's own seven
+comptime LENT_BEYOND = 7
 
 comptime _TPB = 256
 #: the grid's block bound (the kernel strides over the rest)

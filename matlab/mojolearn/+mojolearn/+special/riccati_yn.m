@@ -1,5 +1,5 @@
 function varargout = riccati_yn(varargin)
-%RICCATI_YN  The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).
+%RICCATI_YN  The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). n and x are single numbers, read on the host: n says how long the answers are. Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).
 %   [yn, ynp] = mojolearn.special.riccati_yn(n, x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The last order, one whole number not below 0.

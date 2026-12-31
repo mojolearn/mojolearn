@@ -1,5 +1,5 @@
 function varargout = sproot(varargin)
-%SPROOT  The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. Example: the spline of x^3 - x on [-2, 2] has the roots -1, 0 and 1.
+%SPROOT  The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots are read and the roots are gathered on the host, whatever device finds them: how many roots there are is known only once every piece has been searched. Example: the spline of x^3 - x on [-2, 2] has the roots -1, 0 and 1.
 %   [roots] = mojolearn.interpolate.sproot(t, c, k, mest, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     t: an array (F64). The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).

@@ -1,12 +1,12 @@
 {
   "module": "sparse",
-  "declares": {"repeatable": ["kron", "kronsum", "tril", "triu", "hstack", "vstack", "block_array", "bmat", "block_diag", "eye", "eye_array", "identity", "diags", "diags_array", "spdiags", "swapaxes", "permute_dims", "matrix_transpose"]},
+  "declares": {"repeatable": ["kron", "kronsum", "tril", "triu", "hstack", "vstack", "block_array", "bmat", "block_diag", "eye", "eye_array", "identity", "diags", "diags_array", "spdiags", "swapaxes", "permute_dims", "matrix_transpose", "expand_dims"]},
   "source": "lane w1000 (2026-12-28; docs/plans/OPEN_WORK_0.9.2.md, the capability audit's C26 and sparse files): scipy.sparse 1.18.1's construction functions (scipy/sparse/_construct.py, _extract.py) and load_npz (_matrix_io.py). sparse_entries.json has the two that answer no matrix, find and save_npz.",
-  "note": "formats/sparse_make_entry.mojo (its module note states the request) over formats/sparse_make_run.mojo, every entry made by a step on the call's device. THE ANSWER is one record, SparseMatrix, with the attributes SciPy's matrix of that format has; a csr, csc or coo record is taken wherever a sparse matrix is. SciPy has two names for one function where it has two families of classes (eye and eye_array, diags and diags_array, bmat and block_array, random, rand and random_array): each pair is one operation here, and the reason for the second name is the reference's own. format=None is SciPy 1.18.1's own answer wherever that is coo, csr or csc. Where it is dia (eye, identity, diags, spdiags) or bsr (kron of a B at least half full), 'an appropriate format' that SciPy says may change, it is csr or, for kron, coo here: the formats every language and every function of this library takes. Not here, and why: expand_dims answers an array of three dimensions, which only SciPy's coo_array holds and no other function or language takes; 'lil' and 'dok' are Python lists and a Python dict, not arrays.",
+  "note": "formats/sparse_make_entry.mojo (its module note states the request) over formats/sparse_make_run.mojo, every entry made by a step on the call's device. THE ANSWER is one record, SparseMatrix, with the attributes SciPy's matrix of that format has; a csr, csc or coo record is taken wherever a sparse matrix is. SciPy has two names for one function where it has two families of classes (eye and eye_array, diags and diags_array, bmat and block_array, random, rand and random_array): each pair is one operation here, and the reason for the second name is the reference's own. format=None is SciPy 1.18.1's own answer wherever that is coo, csr or csc. Where it is dia (eye, identity, diags, spdiags) or bsr (kron of a B at least half full), 'an appropriate format' that SciPy says may change, it is csr or, for kron, coo here: the formats every language and every function of this library takes. expand_dims takes an array of one axis alone: of a matrix it would answer three axes, which only SciPy's coo_array holds and no other function or language takes. Not here, and why: 'lil' and 'dok' are Python lists and a Python dict, not arrays.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.sparse_make.functions.v1", "host": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "device": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 47, "floats": 1},
+      "entry": {"table": "mojolearn.sparse_make.functions.v1", "host": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "device": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 48, "floats": 1},
       "entry_result": true,
       "dims": {},
       "result_class": {"name": "SparseMatrix", "doc": "A sparse matrix by its arrays, with the attributes scipy.sparse gives a matrix of its format: format, shape, nnz and data; indices and indptr ('csr', 'csc', 'bsr'), row and col ('coo') or offsets ('dia'). Those its format does not have are None.", "fields": ["format", "shape", "nnz", "data", "indices", "indptr", "row", "col", "offsets"]},
@@ -106,19 +106,19 @@
       "name": "eye",
       "doc": "Ones on the k-th diagonal of an m x n matrix (scipy.sparse.eye). Example: eye(2, 3, 1) is [[0, 1, 0], [0, 0, 1]].",
       "signature": ["m", "n", "k", "dtype", "format", "*", "device"],
-      "entry": {"operation": 9}, "arrays": [], "params": ["m", "n", "k", {"like": "dtype", "default": "float64"}, "format", "device"]
+      "entry": {"operation": 9}, "device_answers": {"int": 47}, "arrays": [], "params": ["m", "n", "k", {"like": "dtype", "default": "float64"}, "format", "device"]
     },
     {
       "name": "eye_array",
       "doc": "eye with SciPy's newer signature (scipy.sparse.eye_array): k, dtype and format by name. Example: eye_array(2) is [[1, 0], [0, 1]].",
       "signature": ["m", "n", "*", "k", "dtype", "format", "device"],
-      "entry": {"operation": 9}, "arrays": [], "params": ["m", "n", "k", {"like": "dtype", "default": "float64"}, "format", "device"]
+      "entry": {"operation": 9}, "device_answers": {"int": 47}, "arrays": [], "params": ["m", "n", "k", {"like": "dtype", "default": "float64"}, "format", "device"]
     },
     {
       "name": "identity",
       "doc": "The identity matrix of order n (scipy.sparse.identity). Example: identity(2) is [[1, 0], [0, 1]].",
       "signature": ["n", "dtype", "format", "*", "device"],
-      "entry": {"operation": 19}, "arrays": [],
+      "entry": {"operation": 19}, "device_answers": {"int": 47}, "arrays": [],
       "params": [{"name": "n", "type": "number", "required": true, "default": null, "pack": {"int": 10}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: n must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The rows and columns."}, {"like": "dtype", "default": "float64"}, "format", "device"]
     },
     {
@@ -152,7 +152,7 @@
       "name": "random",
       "doc": "A matrix with entries at random places (scipy.sparse.random): round(density m n) of them, no two in one place, uniform in [0, 1), or any integer of an integer dtype. The matrix depends on the seed alone, not on the device. Example: random(3, 4, density=0.25) has 3 entries.",
       "signature": ["m", "n", "density", "format", "dtype", "rng", "data_rvs", "*", "device"],
-      "entry": {"operation": 12}, "arrays": [],
+      "entry": {"operation": 12}, "device_answers": {"int": 47}, "arrays": [],
       "params": ["m", {"name": "n", "type": "number", "required": true, "default": null, "pack": {"int": 10}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: n must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The columns."}, "density", {"like": "format", "default": "coo"}, "dtype", "rng",
         {"name": "data_rvs", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.random: data_rvs is a function of the caller's language, which the library does not run; put your own values into the answer's data", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: a function of the caller's language is not run. Put your own values into the answer's data."}, "device"]
     },
@@ -160,14 +160,14 @@
       "name": "rand",
       "doc": "random with uniform values and no sampler (scipy.sparse.rand). Example: rand(2, 2, density=1) has 4 entries.",
       "signature": ["m", "n", "density", "format", "dtype", "rng", "*", "device"],
-      "entry": {"operation": 12}, "arrays": [],
+      "entry": {"operation": 12}, "device_answers": {"int": 47}, "arrays": [],
       "params": ["m", {"name": "n", "type": "number", "required": true, "default": null, "pack": {"int": 10}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: n must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The columns."}, "density", {"like": "format", "default": "coo"}, "dtype", "rng", "device"]
     },
     {
       "name": "random_array",
       "doc": "random with SciPy's newer signature (scipy.sparse.random_array): the shape, then everything by name. Example: random_array((2, 2), density=0.5) has 2 entries.",
       "signature": ["shape", "*", "density", "format", "dtype", "rng", "data_sampler", "device"],
-      "entry": {"operation": 13}, "arrays": [{"like": "shape_list", "name": "shape"}],
+      "entry": {"operation": 13}, "device_answers": {"int": 47}, "arrays": [{"like": "shape_list", "name": "shape"}],
       "params": ["density", {"like": "format", "default": "coo"}, "dtype", "rng",
         {"name": "data_sampler", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.random_array: data_sampler is a function of the caller's language, which the library does not run; put your own values into the answer's data", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: a function of the caller's language is not run. Put your own values into the answer's data."}, "device"]
     },
@@ -193,6 +193,16 @@
       "doc": "The transpose of a matrix (scipy.sparse.matrix_transpose): of a csr matrix as csc, of a csc one as csr, of any other as coo. Example: matrix_transpose([[1, 2]]) is [[1], [2]].",
       "signature": ["A", "*", "device"],
       "entry": {"operation": 16}, "fixed": [{"int": 6, "value": 2}], "dims": {"n": {"int": 1}, "m": {"int": 2}}, "arrays": ["A"], "params": ["device"]
+    },
+    {
+      "name": "expand_dims",
+      "doc": "A vector as a matrix of one row or one column, in the coo format (scipy.sparse.expand_dims of an array of one axis): the numbers that are not zero are its entries. A has one axis; a matrix, whose answer would have three axes, is refused. Example: expand_dims([0, 5, 6], axis=1) has shape (3, 1), data [5, 6], row [1, 2] and col [0, 0].",
+      "signature": ["A", "*", "axis", "device"],
+      "entry": {"operation": 20}, "fixed": [{"int": 6, "value": 2}],
+      "arrays": [
+        {"name": "A", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "device_read": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 38}, "extents_pack": {"int": 39}, "dtype_pack": {"int": 0}, "doc": "The vector."}],
+      "params": [
+        {"name": "axis", "type": "number", "default": 0, "pack": {"int": 35}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: axis must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The axis of length 1 in the answer: 0 (or -2) for one row, 1 (or -1) for one column."}, "device"]
     },
     {
       "name": "load_npz",

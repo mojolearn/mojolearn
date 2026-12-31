@@ -119,11 +119,13 @@ def qn_fit_resident[SP: Bool = False](
     history: Int = 0,
     intercept_scaling: Float64 = 0.0,
     var sparse: Optional[QnSparseX] = None,
+    solver: Int = 0,
 ) raises -> Int:
     """`SP`: X is the uploaded `sparse` and `x` one unread float.
     `history` (lane w530-t11, store_history): the address of the state's
     core FitHistory, handed to the solver loop (QNParams.history); 0 keeps none.
     `intercept_scaling`: QNParams.intercept_scaling; 0 penalizes no intercept.
+    `solver`: QNParams.solver.
     `qn_fit_host` over an X already on the device (`x`, n_rows x
     n_features, C order: its upload, or a model-selection fold's slot copied on
     the device): uploads y and the weights, ONE synchronize,
@@ -167,6 +169,7 @@ def qn_fit_resident[SP: Bool = False](
     pams.penalty_normalized = penalty_normalized
     pams.history = history
     pams.intercept_scaling = intercept_scaling
+    pams.solver = solver
     var trace = IdentityTrace()
     if trace.enabled:
         trace.header(

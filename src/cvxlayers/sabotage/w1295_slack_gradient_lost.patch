@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/adjoint_body.mojo b/cvxlayers/adjoint_body.mojo
+--- a/cvxlayers/adjoint_body.mojo
++++ b/cvxlayers/adjoint_body.mojo
+@@ -146,3 +146,3 @@
+         for i in range(g.z, m):  # native data loop (over the cones' rows)
+-            acc = dsub(acc, dmul(ws[L.a + i * n + t], ws[L.wr + i]))
++            acc = dadd(acc, D64_ZERO)  # SABOTAGE (w1295-slack-gradient-lost)
+         ws[L.rhs + t] = acc

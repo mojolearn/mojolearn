@@ -17,7 +17,8 @@ THE REQUEST (descriptor; every array float64, borrowed for the call): the layout
   addresses (SZ_FN_ADDRESSES): 0 x, 1 the mean or the eigenvalues, 2 the rows' covariance or the scale, 3 the size (elements),
     4 the columns' covariance
   ints (SZ_FN_INTS): 0 x's rank, 1 .. 8 its extents, 9 .. 17 the second array's, 18 .. 26 the third's, 27 .. 35 the fourth's, 36
-    the count of the size's elements, 37 the seed, 38 the seed given, 39 the dimension of a group
+    the count of the size's elements, 37 the seed, 38 the seed given, 39 the dimension of a group, 40 .. 43 the
+    dtype words of the four arrays (x_prep/stats_lent.mojo: an array on the device is read there and the answer stays there)
   floats (SZ_FN_FLOATS): 0 the degrees of freedom, 1 tol, 2 diag_tol
 THE RESULT: a RESULT this entry mints, the field "result"; none where the moment does not exist (SciPy's None).
 
@@ -42,24 +43,27 @@ from x_prep.stats_matrices import (
     SZ_NORMAL_LOG, SZ_PIVOT, SZ_PRODUCT, SZ_PROJECT, SZ_RIGHT_SOLVE, SZ_SCALE, SZ_STUDENT_CONST, SZ_STUDENT_LOG, SZ_WISHART_LOG, SZM_INVERSE, SZM_MEAN,
     SZM_MODE, SZM_VAR, SZ_ACROSS, SZ_LOG_SUM, SZ_POINT,
 )
+from x_prep.stats_lent import StatsLent
 from x_prep.stats_measures_entry import (
     _copy_words, _first_array, _fsum_tree, _mint, _read_d, _second_array, _w32, _words, _Request,
 )
+from x_prep.stats_nulls_run import line_sums, sorted_lines64
 from x_prep.stats_summary_entry import _one_field
 from x_prep.stats_vectors import SH_MATRIX, SH_NORMAL, SH_SQUARE
-from x_prep.stats_vectors_entry import _columns, _draw_shape, _Factor, _factored, _seed, _squeezed
+from x_prep.stats_vectors_entry import _columns, _draw_shape, _Factor, _factored, _seed, _squeezed, lend_arrays, told
 
 comptime SZ_FN_ABI = "mojolearn.stats.matrices.v1"
 comptime SZ_FN_OPERATION_COUNT = 32
 comptime SZ_FN_OPERATIONS = "0 matrix_normal.pdf -;1 matrix_normal.logpdf -;3 matrix_normal.rvs -;4 matrix_normal.entropy -;8 wishart.pdf df;9 wishart.logpdf df;10 wishart.mode df;11 wishart.rvs df;12 wishart.entropy df;13 wishart.mean df;14 wishart.var df;16 invwishart.pdf df;17 invwishart.logpdf df;18 invwishart.mode df;19 invwishart.rvs df;20 invwishart.entropy df;21 invwishart.mean df;22 invwishart.var df;24 ortho_group.rvs -;25 special_ortho_group.rvs -;26 unitary_group.rvs -;27 random_correlation.rvs -,tol,diag_tol;28 matrix_t.pdf df;29 matrix_t.logpdf df;31 matrix_t.rvs df"
 comptime SZ_FN_ADDRESSES = 5
-comptime SZ_FN_INTS = 40
+comptime SZ_FN_INTS = 44
 comptime SZ_FN_FLOATS = 3
 
 comptime _A_COLUMNS = 4
 comptime _Q_THIRD = 18
 comptime _Q_COLUMNS = 27
 comptime _Q_DIM = 39
+comptime _Q_DTYPES = 40
 
 comptime _PDF = 0
 comptime _LOGPDF = 1
@@ -114,7 +118,7 @@ def _sample_shape(a: FnIntPtr, q: FnIntPtr, rows: Int, columns: Int) raises -> L
 # ---------------------------------------------------------------- matrix_normal
 
 
-def _matrix_normal(student: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _matrix_normal(mut lent: StatsLent, student: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.matrix_normal: pdf, logpdf, rvs, entropy; and (`student`, lane w810) scipy.stats.matrix_t: pdf, logpdf, rvs, the same
     law with the rows' covariance an inverse Wishart matrix of df + rows - 1 degrees of freedom about row_spread."""
     var row_name = String("row_spread") if student else String("rowcov")
@@ -150,8 +154,8 @@ def _matrix_normal(student: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
         points = _count(_draw_shape(a, q))
         shape = _sample_shape(a, q, m, n)
     var fields = _one_field(FN_F64)
-    var dst = fields.alloc(0, shape)
     if points == 0:
+        _ = fields.alloc(0, shape)
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
@@ -227,11 +231,12 @@ def _matrix_normal(student: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
         o = prog.alloc(words)
         prep_program_stage(prog.program, SZ_NORMAL_LOG, points, x, mean, m, n, rows.at, columns.at, rows.det, columns.det,
                            prog.work(2 * points * m * n), 1 if method == _LOGPDF else 0, o)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    lent.put(fields, 0, shape, o)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if disnan(_read_d(arena, rows.det)) or disnan(_read_d(arena, columns.det)):
         raise Error(_NOT_DEFINITE)
-    _copy_words(dst, arena, o, words)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -313,7 +318,7 @@ def _wishart_log(mut prog: EncProgram, x: Int, form: Int, d: Int, points: Int, f
         prep_program_stage(prog.program, SZ_LOG_SUM, 1, squares, d, constant, 0, det, power, logarithm, o + 2 * t, flags + t)
 
 
-def _wishart(inverse: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _wishart(mut lent: StatsLent, inverse: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.wishart and invwishart: pdf, logpdf, mode, rvs, entropy, mean, var."""
     var who = String("invwishart") if inverse else String("wishart")
     var xa = _first_array(a, q)
@@ -361,8 +366,9 @@ def _wishart(inverse: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, 
     if not defined:
         _mint(result, fields)
         return
-    var dst = fields.alloc(0, _squeezed(shape))
+    shape = _squeezed(shape)
     if points == 0:
+        _ = fields.alloc(0, shape)
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
@@ -404,13 +410,14 @@ def _wishart(inverse: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, 
                 prep_program_stage(prog.program, SZ_WISHART_LOG, points, x, form, d, points, part.at, turned, constant, dfw,
                                    prog.work(4 * points * d * d), logarithm, o, flags)
             refused = _fsum_tree(prog, flags, points)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    lent.put(fields, 0, shape, o)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if det >= 0 and disnan(_read_d(arena, det)):
         raise Error("LinAlgError: the scale matrix is not positive definite")
     if refused >= 0 and _w32(arena, refused) != 0.0:
         raise Error("LinAlgError: a quantile is not positive definite")
-    _copy_words(dst, arena, o, words)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -504,28 +511,39 @@ def _groups(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _mint(result, fields)
 
 
-def _random_correlation(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _eigenvalues_refused(total: Float64, least: Float64, n: Int, tol: Float64) raises:
+    """SciPy's two checks of the eigenvalues' sum and smallest one."""
+    if not (abs(total - Float64(n)) <= tol):
+        raise Error("ValueError: Sum of eigenvalues must equal dimensionality.")
+    if least < -tol:
+        raise Error("ValueError: All eigenvalues must be non-negative.")
+
+
+def _random_correlation(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.random_correlation.rvs: one matrix of the given eigenvalues."""
     var ea = _second_array(a, q)
     var n = ea.count()
     if len(ea.dims) != 1 or n <= 1:
         raise Error("ValueError: Array 'eigs' must be a vector of length greater than 1.")
-    var given = fn_numbers(ea.address, n)
-    var total = 0.0
-    var least = given[0]
-    for i in range(n):  # driver-loop: over the eigenvalues (the distribution's parameters)
-        total += given[i]
-        least = min(least, given[i])
-    if not (abs(total - Float64(n)) <= f[unsafe_offset=1]):
-        raise Error("ValueError: Sum of eigenvalues must equal dimensionality.")
-    if least < -f[unsafe_offset=1]:
-        raise Error("ValueError: All eigenvalues must be non-negative.")
+    var there = lent.lends()  # (eigenvalues on the device: the program sums and sorts them, and the host reads those two numbers)
+    if not there:
+        var given = fn_numbers(ea.address, n)
+        var total = 0.0
+        var least = given[0]
+        for i in range(n):  # driver-loop: over the eigenvalues (the distribution's parameters)
+            total += given[i]
+            least = min(least, given[i])
+        _eigenvalues_refused(total, least, n, f[unsafe_offset=1])
     var fields = _one_field(FN_F64)
     var shape: List[Int] = [n, n]
-    var dst = fields.alloc(0, shape)
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()
     var eigs = _lent(prog, owners, ea, D64_ONE)
+    var total_at = 0
+    var least_at = 0
+    if there:
+        total_at = told(prog, line_sums(prog, eigs, -1, -1, -1, n, 1, False, -1))
+        least_at = told(prog, sorted_lines64(prog, eigs, n, 1))
     var z = _group_draws(prog, 1, n, 1, _seed(q, "random_correlation.rvs"))
     var scaled = prog.work(2 * n * n)
     prep_program_stage(prog.program, SZ_SCALE, n * n, z, n, eigs, scaled)
@@ -533,11 +551,14 @@ def _random_correlation(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rais
     prep_program_stage(prog.program, SZ_PRODUCT, n * n, scaled, 0, n, 1, z, 0, 1, n, n, 0, 0, n, n, o)
     var far = prog.alloc(2)
     prep_program_stage(prog.program, SZ_CORRELATION, 1, o, n, far)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    lent.put(fields, 0, shape, o)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
+    if there:
+        _eigenvalues_refused(dv(_read_d(arena, total_at)), dv(_read_d(arena, least_at)), n, f[unsafe_offset=1])
     if not (dv(_read_d(arena, far)) <= f[unsafe_offset=2]):
         raise Error("RuntimeError: Failed to generate a valid correlation matrix")
-    _copy_words(dst, arena, o, 2 * n * n)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -556,16 +577,20 @@ def stats_matrices_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         if operation < 0 or operation >= SZ_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown stats matrices function " + String(operation))
         var r = _Request(aa, pp, ff)
+        var lent = StatsLent()
+        lend_arrays(lent, r.a, r.q, SZ_FN_ADDRESSES, _Q_DTYPES)
+        var a = lent.words(r.a)
         if operation < 8:
-            _matrix_normal(False, operation, r.a, r.q, r.f, result)
+            _matrix_normal(lent, False, operation, a, r.q, r.f, result)
         elif operation >= 28:
-            _matrix_normal(True, operation - 28, r.a, r.q, r.f, result)
+            _matrix_normal(lent, True, operation - 28, a, r.q, r.f, result)
         elif operation < 24:
-            _wishart(operation >= 16, operation % 8, r.a, r.q, r.f, result)
+            _wishart(lent, operation >= 16, operation % 8, a, r.q, r.f, result)
         elif operation < 27:
-            _groups(operation - 24, r.a, r.q, result)
+            _groups(operation - 24, a, r.q, result)
         else:
-            _random_correlation(r.a, r.q, r.f, result)
+            _random_correlation(lent, a, r.q, r.f, result)
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

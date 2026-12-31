@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_joint_entry.mojo b/x_prep/stats_joint_entry.mojo
+--- a/x_prep/stats_joint_entry.mojo
++++ b/x_prep/stats_joint_entry.mojo
+@@ -338,4 +338,4 @@
+     var ran = lent.run(prog, owners, fields)
+-    if there:
++    if there and method < 0:  # SABOTAGE w1279-margins-unread: margins on the device are taken whatever they are
+         margins[0].refuse(ran.address())
+     if bad >= 0 and _w32(ran.address(), bad) != 0.0:

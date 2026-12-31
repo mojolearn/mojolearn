@@ -1,5 +1,5 @@
 function varargout = linkage_tree(varargin)
-%LINKAGE_TREE  The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
+%LINKAGE_TREE  The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies.
 %   [children, n_connected_components, n_leaves, parents, distances] = mojolearn.cluster.linkage_tree(X, connectivity, n_clusters, linkage, affinity, return_distance, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows, (n_samples, n_features), or with affinity='precomputed' the (n_samples, n_samples) distances.

@@ -1,5 +1,5 @@
 function varargout = multigammaln(varargin)
-%MULTIGAMMALN  The logarithm of the multivariate gamma function of dimension d, log(pi) d (d - 1) / 4 + sum of gammaln(a - (j - 1) / 2) over j = 1 .. d, for each element of a (scipy.special.multigammaln). Every a must be above (d - 1) / 2, or the call is refused, as in SciPy. About 1e-15 relative a term. Example: multigammaln(23.5, 10) is 454.1488605074416.
+%MULTIGAMMALN  The logarithm of the multivariate gamma function of dimension d, log(pi) d (d - 1) / 4 + sum of gammaln(a - (j - 1) / 2) over j = 1 .. d, for each element of a (scipy.special.multigammaln). Every a must be above (d - 1) / 2, or the call is refused, as in SciPy. About 1e-15 relative a term. d, which says how many terms the sum has, is one number, read on the host; a is read where it lies. Example: multigammaln(23.5, 10) is 454.1488605074416.
 %   [result] = mojolearn.special.multigammaln(a, d, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32/F64). The first argument, real, an array of any rank or a number.

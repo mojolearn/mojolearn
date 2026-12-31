@@ -1,0 +1,8 @@
+diff --git a/x_fft/fftpack_body.mojo b/x_fft/fftpack_body.mojo
+--- a/x_fft/fftpack_body.mojo
++++ b/x_fft/fftpack_body.mojo
+@@ -239,3 +239,3 @@
+         if turn == 1:
+-            return CW(D64_ZERO, size)
++            return CW(D64_ZERO, dneg(size))  # SABOTAGE w1288-derivative-sign
+         if turn == 2:

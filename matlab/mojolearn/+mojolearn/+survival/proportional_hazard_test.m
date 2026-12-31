@@ -1,5 +1,5 @@
 function varargout = proportional_hazard_test(varargin)
-%PROPORTIONAL_HAZARD_TEST  The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).
+%PROPORTIONAL_HAZARD_TEST  The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic). params and norm_std, a number a covariate of the fitted model, are read on the host, where the model's coefficients are kept, and the test's few numbers are answered there; the rows are read where they lie.
 %   [test_statistic, p_value] = mojolearn.survival.proportional_hazard_test(X, start, stop, event, params, variance_matrix, norm_mean, norm_std, standard_errors, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F64). The covariates of every row.

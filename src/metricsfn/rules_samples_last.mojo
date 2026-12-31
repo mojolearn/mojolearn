@@ -27,7 +27,6 @@ jumps: the gradient goes to the values that are picked. Every statement is held 
   sobol_indices         Saltelli's ratios of the values f_A, f_B and f_AB
   goodness_of_fit       the statistic at the fitted parameters, which move with the data: in closed form for norm, expon, uniform and
                         laplace, else by the implicit function theorem (metricsfn/rules_fitted.mojo)
-  monte_carlo_test      the statistic (autograd/function_rule_statistics.mojo)
   fit                   the implicit function theorem; a parameter at an end of its bounds stands still
   covariance_from_*, covariance_whiten, _colorize, _matrix, _log_pdet   the parts (x_prep/stats_covariance.mojo THE PARTS) of a diagonal, a
                         precision, a Cholesky factor or eigenvalues, and what the methods of stats.Covariance make of them
@@ -40,7 +39,6 @@ from core.d64_words import dsqrt64
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_LE, RULE_LT
 from autograd.function_rule_rows import _running as running_sum
 from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked, stated_number
-from autograd.function_rule_statistics import named_statistic
 from autograd.function_rule_steps import _counting, _formula
 from autograd.rule_text import rule_array_names, rule_cut, rule_row
 from metricsfn.rules_chi_places import chi_places, series_log_sum
@@ -68,7 +66,6 @@ stats.estimated_cdf|x, y|, of a sample of one dimension by a method that draws a
 stats.quantile_test_confidence_interval|x|
 stats.sobol_indices|f_A, f_B, f_AB|
 stats.goodness_of_fit|data|, of the statistic and the fitted parameters: the p-value counts drawn samples
-stats.monte_carlo_test|data|, of the statistic: the p-value counts drawn samples
 stats.fit|data|, with method='mle', a continuous distribution and bounds for each parameter that is searched
 stats.binomtest|p|, with n given as a number of at most 4096 for the two-sided test
 stats.covariance_from_diagonal|diagonal|
@@ -149,8 +146,6 @@ def fn_last_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return _shares_of_variance(call, s)
     if name == "goodness_of_fit":
         return _goodness(call, s)
-    if name == "monte_carlo_test":
-        return _named(call, s)
     if name == "fit":
         return _searched(call, s)
     if name.startswith("covariance_from_"):
@@ -753,22 +748,6 @@ def _shares_of_variance(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 
 # ------------------------------------------------------------------------------------------------ fits and distances from them
-def _named(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    if call.output != 0:
-        return -1
-    var given = s.items(String("data"))
-    var lines = List[Int]()
-    for k in range(len(given)):  # small-loop(one sample or two)
-        var line = _lines(call, s, given[k], 0)
-        if line < 0:
-            return -1
-        lines.append(line)
-    var made = named_statistic(s, call.text("statistic", String("")), lines, 0.0, 0)
-    if made >= 0:
-        stated_checked(s, made, s.answer)
-    return made
-
-
 def _searched(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var data = s.arg(String("data"))
     var bounds = s.arg(String("bounds"))

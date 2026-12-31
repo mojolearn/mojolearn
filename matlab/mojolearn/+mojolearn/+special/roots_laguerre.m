@@ -1,5 +1,5 @@
 function varargout = roots_laguerre(varargin)
-%ROOTS_LAGUERRE  The nodes and weights of the n-point Gauss-Laguerre rule for the weight exp(-x) on [0, inf) (scipy.special.roots_laguerre), float64. As roots_genlaguerre at alpha = 0. Example: roots_laguerre(2) gives nodes 2 - sqrt(2) and 2 + sqrt(2).
+%ROOTS_LAGUERRE  The nodes and weights of the n-point Gauss-Laguerre rule for the weight exp(-x) on [0, inf) (scipy.special.roots_laguerre), float64. As roots_genlaguerre at alpha = 0. The count n is one number, read on the host; the points are made on the call's device. Example: roots_laguerre(2) gives nodes 2 - sqrt(2) and 2 + sqrt(2).
 %   [x, w, mu] = mojolearn.special.roots_laguerre(n, mu, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.

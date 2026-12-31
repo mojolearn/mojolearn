@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells.mojo b/sensitivity/cells.mojo
+--- a/sensitivity/cells.mojo
++++ b/sensitivity/cells.mojo
+@@ -491,3 +491,3 @@
+             slope = ddiv(dsub(b[unsafe_offset=row + j + 1], b[unsafe_offset=row]), gap)
+-        made = dmul(slope, slope)
++        made = dabs(slope)  # SABOTAGE w1294-slope-unsquared
+         if line >= d:

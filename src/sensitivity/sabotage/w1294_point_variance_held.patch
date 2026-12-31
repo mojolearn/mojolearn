@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_sensitivity.mojo b/sensitivity/rules_sensitivity.mojo
+--- a/sensitivity/rules_sensitivity.mojo
++++ b/sensitivity/rules_sensitivity.mojo
+@@ -358,3 +358,3 @@
+             var total = _whole(p, p.mul(p.mul(slopes, slopes), w))  # N times the sum of g times dgsm
+-            g_base = p.scale(p.mul(gap, p.div(total, variance)), Float32(-2.0 / (Float64(n) * Float64(n))))
++            g_base = p.scale(p.mul(gap, p.div(total, variance)), Float32(0))  # SABOTAGE w1294-point-variance-held
+         pulled = p.scale(p.mul(slopes, w), Float32(2.0 / Float64(n)))

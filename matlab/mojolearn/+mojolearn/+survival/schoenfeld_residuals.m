@@ -1,5 +1,5 @@
 function varargout = schoenfeld_residuals(varargin)
-%SCHOENFELD_RESIDUALS  Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').
+%SCHOENFELD_RESIDUALS  Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld'). params and norm_std, a number a covariate of the fitted model, are read on the host, where the model's coefficients are kept; the rows are read where they lie.
 %   [residuals, scaled_residuals, rows, times] = mojolearn.survival.schoenfeld_residuals(X, start, stop, event, params, variance_matrix, norm_mean, norm_std, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F64). The covariates of every row.

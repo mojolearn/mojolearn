@@ -1,0 +1,188 @@
+{
+  "module": "cvxlayers",
+  "declares": {"repeatable": ["cone_program", "quadratic_program", "linear_program", "constrained_least_squares", "project_polytope", "cone_program_vjp", "project_simplex", "sparsemax", "project_box"]},
+  "source": "lane w1295 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01: differentiable convex optimization layers; reference CVXPYlayers). The library has no modelling language, so the canonical forms are the functions: the cone form with the names of SCS and diffcp (A, b, c, P and the cones z, l, q; the solution x, y, s), which CVXPYlayers itself solves and differentiates, and OptNet's quadratic program in the names of its paper (Q, q, A, b, G, h). Searched before adding: optimize.solve_qp is OSQP's ADMM in float32 with rows l <= Ax <= u, no second-order cone, and a rule for one polished problem; optimize.linprog serves one problem's vertex; no projection onto a simplex or a polytope and no sparsemax was in the library.",
+  "note": "cvxlayers/cvxlayers_fn_entry.mojo states the request. NEW NUMERICS: the interior-point method over a product of cones (cvxlayers/cone_body.mojo), the implicit rule at its solution (cvxlayers/adjoint_body.mojo), the threshold of a simplex (cvxlayers/nearest_cells.mojo). Everything is float32 at the boundary and 64-bit words inside.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.cvxlayers.functions.v1", "host": "cvxlayers/cvxlayers_fn_entry.mojo cvxlayers_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 138, "floats": 3},
+      "entry_result": true
+    },
+    "arrays": {
+      "A": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 122}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 32}, "doc": "The equations' matrix, (p, n), or (B, p, n). None: no equation."},
+      "b": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 123}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 40}, "doc": "Their right sides, (p,), or (B, p)."},
+      "G": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 124}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 48}, "doc": "The inequalities' matrix, (m, n), or (B, m, n). None: no inequality."},
+      "h": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 125}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 56}, "doc": "Their right sides, (m,), or (B, m)."},
+      "c": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 121}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 24}, "doc": "The linear cost, (n,), or (B, n)."},
+      "P": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 120}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 16}, "doc": "The quadratic cost, (n, n), or (B, n, n), positive semidefinite; its symmetric part is taken. None: a linear cost."},
+      "x": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 126}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 64}, "doc": "The solution, as cone_program answers it."},
+      "y": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 127}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 7}, "extents_pack": {"int": 72}, "doc": "Its multipliers. Which rows are active is read off y and s: a row's multiplier is exactly 0 or its slack is."},
+      "s": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 128}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "rank_pack": {"int": 8}, "extents_pack": {"int": 80}, "doc": "Its slacks."},
+      "grad_x": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 129}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 9}, "rank_pack": {"int": 9}, "extents_pack": {"int": 88}, "doc": "The number's gradient in x, of its shape. None is 0; one of the three is given."},
+      "grad_y": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 130}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 10}, "rank_pack": {"int": 10}, "extents_pack": {"int": 96}, "doc": "Its gradient in y, of its shape. None is 0."},
+      "grad_s": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 131}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 11}, "rank_pack": {"int": 11}, "extents_pack": {"int": 104}, "doc": "Its gradient in s, of its shape. None is 0."}
+    },
+    "params": {
+      "z": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 133}, "kind_texts": ["", "TypeError: mojolearn.cvxlayers: z must be an int, got float", "TypeError: mojolearn.cvxlayers: z must be an int, got bool", "TypeError: mojolearn.cvxlayers: z must be an int, got str", "TypeError: mojolearn.cvxlayers: z must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The rows of the zero cone, the first ones: equations."},
+      "l": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"134": -1}}, {"accept": "int", "words": {"134": "value"}}], "kind_texts": ["", "TypeError: mojolearn.cvxlayers: l must be an int or None, got float", "TypeError: mojolearn.cvxlayers: l must be an int or None, got bool", "TypeError: mojolearn.cvxlayers: l must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The rows of the nonnegative cone, the next ones: inequalities. None: every row that z and q leave."},
+      "eps": {"type": "number", "default": 1e-08, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.cvxlayers: eps must be a real number, got bool", "TypeError: mojolearn.cvxlayers: eps must be a real number, got str", "TypeError: mojolearn.cvxlayers: eps must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "What counts as solved, above 0 and at most 0.01: the relative residuals of the rows and of the gradient, and the gap between the primal and the dual value. The solve goes on past it while each iteration still gains, to about 1e-12."},
+      "max_iter": {"type": "number", "integral_only": true, "default": 50, "pack": {"int": 135}, "kind_texts": ["", "TypeError: mojolearn.cvxlayers: max_iter must be an int, got float", "TypeError: mojolearn.cvxlayers: max_iter must be an int, got bool", "TypeError: mojolearn.cvxlayers: max_iter must be an int, got str", "TypeError: mojolearn.cvxlayers: max_iter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most iterations of a problem, 1 to 1000. An interior-point method takes about 5 to 20, whatever the size."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "cone_program",
+      "doc": "Solve a convex program over a product of cones, as a layer: minimize 1/2 x'P x + c'x subject to A x + s = b with s in the cones, whose rows stand in A in this order: z rows that are equations (s is 0), l rows that are inequalities (s is 0 or more), then for each number of q a second-order cone of that many rows, s[0] >= the length of (s[1], s[2], ...). The solution is differentiable in A, b, c and P: a mojolearn.ops Session that records passes gradients through it, and cone_program_vjp is the gradient itself. Each array may have one more axis in front, a batch of B problems solved side by side; one without it is shared by all of them. The method is a primal-dual interior-point method in 64-bit arithmetic. Returns a ConeSolution: x, the multipliers y (P x + A'y + c = 0; y is free on the equations and in the cones elsewhere), the slacks s, objective, status (0 solved; 1 the iteration limit; 2 no point meets the rows; 3 the objective has no least value; 4 numerical difficulties, or a number that is not finite; 5 P is not positive semidefinite), iterations, and differentiable (1 where the solution has a derivative; 0 where a row holds as an equation with a multiplier of 0, or the problem was not solved). x, y, s and objective are NaN where status is 2 or more. Example: the point of the unit disk nearest to (3, 4) in direction, minimize -3 x0 - 4 x1 with |x| <= 1: cone_program(A=[[0, 0], [-1, 0], [0, -1]], b=[1, 0, 0], c=[-3, -4], q=[3]) has x = (0.6, 0.8).",
+      "signature": ["A", "b", "c", "P", "*", "z", "l", "q", "eps", "max_iter", "device"],
+      "entry": {"operation": 1},
+      "result_class": {"name": "ConeSolution", "doc": "The solution of a cone program: x, its multipliers y, its slacks s, the objective, and how each problem ended.", "fields": ["x", "y", "s", "objective", "status", "iterations", "differentiable"]},
+      "arrays": [
+        {"name": "A", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 122}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 32}, "doc": "The rows' matrix, (m, n), or (B, m, n)."},
+        {"name": "b", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 123}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 40}, "doc": "Their right sides, (m,), or (B, m)."},
+        "c", "P",
+        {"name": "q", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "optional": true, "pack": {"address": 12}, "rank_pack": {"int": 12}, "extents_pack": {"int": 112}, "doc": "The rows of each second-order cone, (k,), in order: a few whole numbers that say what the program is, read on the host. None: no such cone."}
+      ],
+      "params": ["z", "l", "eps", "max_iter", "device"],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The solution, (n,), or (B, n)."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The multipliers, (m,), or (B, m)."},
+        {"name": "s", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The slacks b - A x, (m,), or (B, m)."},
+        {"name": "objective", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The least value, one number or (B,)."},
+        {"name": "status", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "How each problem ended: 0 solved, 1 the iteration limit, 2 infeasible, 3 unbounded, 4 numerical difficulties, 5 not convex."},
+        {"name": "iterations", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The iterations made."},
+        {"name": "differentiable", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "1 where the solution has a derivative in the program's data."}
+      ],
+      "conformance": {"refusal": {"param": "eps", "kind": "str", "value": "small", "text": "TypeError: mojolearn.cvxlayers: eps must be a real number, got str"}}
+    },
+    {
+      "name": "quadratic_program",
+      "doc": "Solve a quadratic program, as a layer (OptNet's): minimize 1/2 x'Q x + q'x subject to A x = b and G x <= h. The solution is differentiable in every one of the six arrays: a mojolearn.ops Session that records passes gradients through it, so a network can learn the cost or the constraints. Each array may have one more axis in front, a batch of B problems solved side by side; one without it is shared by all of them. Returns a ProgramSolution: x, the equations' multipliers nu and the inequalities' lam (Q x + q + A'nu + G'lam = 0, lam 0 or more), slacks = h - G x, objective, status, iterations and differentiable, as cone_program answers them. A multiplier or a slack that is 0 is exactly 0. Example: quadratic_program([[1, 0], [0, 1]], [-3, -1], G=[[1, 1]], h=[2]) is the point of the half plane x0 + x1 <= 2 nearest to (3, 1): x = (2, 0), lam = (1,).",
+      "signature": ["Q", "q", "A", "b", "G", "h", "*", "eps", "max_iter", "device"],
+      "entry": {"operation": 2},
+      "result_class": {"name": "ProgramSolution", "doc": "The solution of a program with equations and inequalities: x, the multipliers nu and lam, the slacks, the objective, and how each problem ended.", "fields": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"]},
+      "arrays": [
+        {"like": "P", "name": "Q", "optional": false, "doc": "The quadratic cost, (n, n), or (B, n, n), positive semidefinite; its symmetric part is taken."},
+        {"like": "c", "name": "q", "doc": "The linear cost, (n,), or (B, n)."},
+        "A", "b", "G", "h"
+      ],
+      "params": ["eps", "max_iter", "device"],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The solution, (n,), or (B, n)."},
+        {"name": "nu", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The equations' multipliers, (p,), or (B, p)."},
+        {"name": "lam", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The inequalities' multipliers, (m,), or (B, m), 0 or more."},
+        {"name": "slacks", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "h - G x, (m,), or (B, m)."},
+        {"name": "objective", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The least value, one number or (B,)."},
+        {"name": "status", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "How each problem ended: 0 solved, 1 the iteration limit, 2 infeasible, 3 unbounded, 4 numerical difficulties, 5 not convex."},
+        {"name": "iterations", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The iterations made."},
+        {"name": "differentiable", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "1 where the solution has a derivative in the program's data."}
+      ],
+      "conformance": {"refusal": {"param": "max_iter", "kind": "str", "value": "many", "text": "TypeError: mojolearn.cvxlayers: max_iter must be an int, got str"}}
+    },
+    {
+      "name": "linear_program",
+      "doc": "Solve a linear program with a small quadratic term, as a layer: minimize c'x + regularization / 2 |x|^2 subject to A x = b and G x <= h. A linear program's solution is a corner, which stands still while c moves and then jumps: its derivative in c is 0. The quadratic term makes the solution unique and lets it move with c, which is what a layer learns from; a larger one is smoother and further from the corner. With regularization=0 the program is the linear one: its gradients in A, b, G and h are the corner's, and that in c is 0. Batches, answers and the ProgramSolution are quadratic_program's; objective has the quadratic term. For a linear program alone use optimize.linprog. Example: linear_program([-1, -2], G=[[1, 1], [-1, 0], [0, -1]], h=[1, 0, 0], regularization=0.5) has x = (0, 1).",
+      "signature": ["c", "A", "b", "G", "h", "*", "regularization", "eps", "max_iter", "device"],
+      "entry": {"operation": 3},
+      "result_class": {"name": "ProgramSolution", "fields": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"]},
+      "arrays": ["c", "A", "b", "G", "h"],
+      "params": [
+        {"name": "regularization", "type": "number", "default": 0.01, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.cvxlayers: regularization must be a real number, got bool", "TypeError: mojolearn.cvxlayers: regularization must be a real number, got str", "TypeError: mojolearn.cvxlayers: regularization must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of |x|^2 / 2, 0 or more. 0: the linear program itself."},
+        "eps", "max_iter", "device"
+      ],
+      "outputs": {"like": "quadratic_program"},
+      "conformance": {"refusal": {"param": "regularization", "kind": "str", "value": "some", "text": "TypeError: mojolearn.cvxlayers: regularization must be a real number, got str"}}
+    },
+    {
+      "name": "constrained_least_squares",
+      "doc": "Solve a least squares problem with constraints, as a layer: minimize 1/2 |C x - d|^2 subject to A x = b and G x <= h. The solution is differentiable in all six arrays. Batches, answers and the ProgramSolution are quadratic_program's; objective is the half sum of squares. Example: constrained_least_squares([[1], [1]], [1, 3], G=[[1]], h=[1.5]) has x = (1.5,), where the least squares alone would give 2.",
+      "signature": ["C", "d", "A", "b", "G", "h", "*", "eps", "max_iter", "device"],
+      "entry": {"operation": 4},
+      "result_class": {"name": "ProgramSolution", "fields": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"]},
+      "arrays": [
+        {"like": "P", "name": "C", "optional": false, "doc": "The observations' matrix, (r, n), or (B, r, n)."},
+        {"like": "c", "name": "d", "doc": "The observations, (r,), or (B, r)."},
+        "A", "b", "G", "h"
+      ],
+      "params": ["eps", "max_iter", "device"],
+      "outputs": {"like": "quadratic_program"},
+      "conformance": {"refusal": {"param": "eps", "kind": "str", "value": "small", "text": "TypeError: mojolearn.cvxlayers: eps must be a real number, got str"}}
+    },
+    {
+      "name": "project_polytope",
+      "doc": "The point of a polytope {x: A x = b, G x <= h} nearest to v, as a layer: it minimizes 1/2 |x - v|^2. Differentiable in v and in the polytope. Batches, answers and the ProgramSolution are quadratic_program's; objective is half the squared distance. For a box and for a simplex project_box and project_simplex have formulas and solve no program. Example: project_polytope([2, 2], A=[[1, 1]], b=[1]) has x = (0.5, 0.5).",
+      "signature": ["v", "A", "b", "G", "h", "*", "eps", "max_iter", "device"],
+      "entry": {"operation": 5},
+      "result_class": {"name": "ProgramSolution", "fields": ["x", "nu", "lam", "slacks", "objective", "status", "iterations", "differentiable"]},
+      "arrays": [
+        {"like": "c", "name": "v", "doc": "The point, (n,), or (B, n)."},
+        "A", "b", "G", "h"
+      ],
+      "params": ["eps", "max_iter", "device"],
+      "outputs": {"like": "quadratic_program"},
+      "conformance": {"refusal": {"param": "max_iter", "kind": "str", "value": "many", "text": "TypeError: mojolearn.cvxlayers: max_iter must be an int, got str"}}
+    },
+    {
+      "name": "cone_program_vjp",
+      "doc": "The gradient of a number in the data of a cone program, given its gradient in the program's solution: the vector-Jacobian product of cone_program, by the implicit function theorem at the solution. x, y and s are what cone_program answered for A, b, c and P with the same cones; b and c themselves are not needed. One linear system a problem is solved, in 64-bit arithmetic; the program is not solved again. Returns grad_A, grad_b, grad_c, with P grad_P (of its symmetric part), and status: 0, or 1 where the solution has no derivative (it is not unique, a row holds as an equation with a multiplier of 0, or the problem was not solved), and the gradients there are NaN. With a batch each answer has its axis; the gradient in an array that all problems share is the sum over it. Example: minimize 1/2 x^2 - x with x <= 3, whose x is 1 and the row's slack 2: with grad_x = [1], grad_c is [-1] and grad_b [0].",
+      "signature": ["A", "x", "y", "s", "grad_x", "grad_y", "grad_s", "P", "*", "z", "l", "q", "device"],
+      "entry": {"operation": 6},
+      "arrays": [
+        {"name": "A", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 122}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 32}, "doc": "The rows' matrix, (m, n), or (B, m, n)."},
+        "x", "y", "s", "grad_x", "grad_y", "grad_s", "P",
+        {"name": "q", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "optional": true, "pack": {"address": 12}, "rank_pack": {"int": 12}, "extents_pack": {"int": 112}, "doc": "The rows of each second-order cone, (k,): a few whole numbers that say what the program is, read on the host."}
+      ],
+      "params": ["z", "l", "device"],
+      "outputs": [
+        {"name": "grad_A", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in A, (m, n), or (B, m, n)."},
+        {"name": "grad_b", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in b, (m,), or (B, m)."},
+        {"name": "grad_c", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in c, (n,), or (B, n)."},
+        {"name": "grad_P", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With P: the gradient in it, (n, n), or (B, n, n), symmetric."},
+        {"name": "status", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "0, or 1 where the solution has no derivative."}
+      ],
+      "conformance": {"refusal": {"param": "z", "kind": "str", "value": "all", "text": "TypeError: mojolearn.cvxlayers: z must be an int, got str"}}
+    },
+    {
+      "name": "project_simplex",
+      "doc": "The point of the simplex {x: x >= 0, sum x = radius} nearest to each row of v (its last axis), exactly: x = max(v - t, 0) with the t that makes the sum the radius. Differentiable in v; where a number stands exactly at t its slope is 0. A row with a number that is not finite is NaN. Example: project_simplex([1.0, 0.5, -1.0]) is [0.75, 0.25, 0].",
+      "signature": ["v", "radius", "*", "device"],
+      "entry": {"operation": 7}, "fixed": [{"int": 136, "value": -1}],
+      "arrays": [{"like": "P", "name": "v", "optional": false, "doc": "The points, an array of one axis or more; each line of its last axis is one."}],
+      "params": [
+        {"name": "radius", "type": "number", "default": 1.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.cvxlayers: radius must be a real number, got bool", "TypeError: mojolearn.cvxlayers: radius must be a real number, got str", "TypeError: mojolearn.cvxlayers: radius must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "What each answer sums to, above 0."},
+        "device"
+      ],
+      "outputs": [{"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The nearest points, of v's shape."}],
+      "conformance": {"refusal": {"param": "radius", "kind": "str", "value": "one", "text": "TypeError: mojolearn.cvxlayers: radius must be a real number, got str"}}
+    },
+    {
+      "name": "sparsemax",
+      "doc": "Sparsemax (Martins and Astudillo, 2016): probabilities along an axis, as softmax gives them, but with exact zeros. It is the point of the probability simplex nearest to the input. Differentiable; its gradient is that of the places above 0. Example: sparsemax([1.0, 0.5, -1.0]) is [0.75, 0.25, 0].",
+      "note": "A name of its own beside project_simplex: the reference of a network's activation, with torch.nn.functional.softmax's arguments; one body (cvxlayers/nearest_cells.mojo `simplex_line`).",
+      "signature": ["input", "dim", "*", "device"],
+      "entry": {"operation": 7}, "fixed": [{"int": 137, "value": 1}, {"float": 2, "value": 1.0}],
+      "arrays": [{"like": "P", "name": "input", "optional": false, "doc": "The scores, an array of one axis or more."}],
+      "params": [
+        {"name": "dim", "type": "number", "integral_only": true, "default": -1, "pack": {"int": 136}, "kind_texts": ["", "TypeError: mojolearn.cvxlayers: dim must be an int, got float", "TypeError: mojolearn.cvxlayers: dim must be an int, got bool", "TypeError: mojolearn.cvxlayers: dim must be an int, got str", "TypeError: mojolearn.cvxlayers: dim must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis whose lines sum to 1; negative from the end."},
+        "device"
+      ],
+      "outputs": {"like": "project_simplex"},
+      "conformance": {"refusal": {"param": "dim", "kind": "str", "value": "last", "text": "TypeError: mojolearn.cvxlayers: dim must be an int, got str"}}
+    },
+    {
+      "name": "project_box",
+      "doc": "The point of the box {x: lower <= x <= upper} nearest to v: each number moved to the bound it is past. Differentiable in v (between the bounds) and in the bounds (where v is at or past one). Each bound is one number, one for each place of v's last axis, or an array of v's shape. NaN stays NaN. Example: project_box([-2, 0.5, 3], 0, 1) is [0, 0.5, 1].",
+      "signature": ["v", "lower", "upper", "*", "device"],
+      "entry": {"operation": 8},
+      "arrays": [
+        {"like": "P", "name": "v", "optional": false, "doc": "The points, of any shape."},
+        {"like": "A", "name": "lower", "optional": false, "doc": "The lower bounds."},
+        {"like": "b", "name": "upper", "optional": false, "doc": "The upper bounds, none under its lower one."}
+      ],
+      "params": ["device"],
+      "outputs": {"like": "project_simplex"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}
