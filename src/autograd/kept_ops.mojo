@@ -9,10 +9,13 @@
 #   gelu, tanh form  tanh(k (x + c x^3))              the cubic and the tanh
 #   mish             tanh(softplus(x))                exp, log1p and tanh
 #
-# AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_NEURAL_FAST_KEEP_INTERMEDIATE=1 (docs/apple-fast/EXPERIMENTS.md, "written, A/B
-# owed"). It costs one more buffer of the value's size for every recorded node a gradient flows through, and nothing in
-# inference. An `identical` build takes the define: every word of the value and of the gradient is the word the build
-# without it stores. Without the define nothing launches these bodies, so no column compiles a kernel of them.
+# AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_NEURAL_KEEP_INTERMEDIATE=1 (docs/apple-fast/EXPERIMENTS.md, "written, A/B
+# owed"). It costs one more buffer of the value's size (4 bytes an element) for every recorded node a gradient flows
+# through, held until the tape is reset, and nothing in inference. An `identical` build takes the define: every word of
+# the value and of the gradient is the word the build without it stores, so the name carries no FAST (the name it was
+# written under, MOJOLEARN_NEURAL_FAST_KEEP_INTERMEDIATE, was a fast-only name on a pass every build may take; renamed by
+# the read of lane w1201). It is memory for time and new kernels, so it is no default before its A/B. Without the define
+# nothing launches these bodies, so no column compiles a kernel of them.
 #
 # WHO CALLS IT: autograd/import_api.mojo `imp_unary` (the forward, when it records a value a gradient flows through) and
 # autograd/import_rules.mojo `ImportRules.apply` (the backward of a node whose saved.i2 is 1). The bodies' mathematics is
@@ -32,7 +35,7 @@ from checks.numerics import (
     identical_mish_vjp_from,
 )
 
-comptime KEEP_INTERMEDIATE = is_defined["MOJOLEARN_NEURAL_FAST_KEEP_INTERMEDIATE"]()
+comptime KEEP_INTERMEDIATE = is_defined["MOJOLEARN_NEURAL_KEEP_INTERMEDIATE"]()
 
 comptime OP_KEPT_SILU_FWD = 4614
 comptime OP_KEPT_GELU_FWD = 4615

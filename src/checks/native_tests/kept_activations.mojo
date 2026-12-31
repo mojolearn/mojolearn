@@ -2,7 +2,7 @@
 # native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """An activation that keeps a word of its forward for its backward writes the words of the one that computes it again
-(lane w1194; autograd/kept_ops.mojo, an experiment behind -D MOJOLEARN_NEURAL_FAST_KEEP_INTERMEDIATE=1, default off).
+(lane w1194; autograd/kept_ops.mojo, an experiment behind -D MOJOLEARN_NEURAL_KEEP_INTERMEDIATE=1, default off).
 
 The check holds in a build with the define and in one without it:
 

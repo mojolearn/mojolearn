@@ -1034,7 +1034,7 @@ OPEN, each with a brief in `~/mojolearn-evidence/w1176/next/<name>.md` (its file
 `sequential_chain`, `audit_tests_after_default`.
 WRITTEN by lane w1194 (2026-12-30), not compiled, not run; three defines, default off, A/B owed, each accepted by an
 `identical` build (the same words; proofs in `~/mojolearn-evidence/w1194/backward_reuse.md` and `higher_order.md`):
-`-D MOJOLEARN_NEURAL_FAST_KEEP_INTERMEDIATE` (`backward_reuse`: silu, the tanh gelu and mish store the word their backward
+`-D MOJOLEARN_NEURAL_KEEP_INTERMEDIATE` (`backward_reuse`: silu, the tanh gelu and mish store the word their backward
 computed again; the exact gelu's is another word and is not reused), `-D MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY` (vjp, jvp
 and hvp differentiate the way to the asked tensors alone) and `-D MOJOLEARN_GRAPH_RULE_VALUES_ONCE` (a derivative rule's
 program computes a repeated value once). In every build vjp, jvp and hvp now leave the stored gradients as they are: a
