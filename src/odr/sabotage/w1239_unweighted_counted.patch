@@ -1,7 +1,7 @@
 diff --git a/odr/odr_fn_entry.mojo b/odr/odr_fn_entry.mojo
 --- a/odr/odr_fn_entry.mojo
 +++ b/odr/odr_fn_entry.mojo
-@@ -202,3 +202,3 @@
+@@ -198,3 +198,3 @@
          free += 0 if run.g.held[k] else 1
 -    var freedom = run.observed - free
 +    var freedom = run.g.data.n - free  # SABOTAGE (w1239-unweighted-counted)

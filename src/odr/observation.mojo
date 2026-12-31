@@ -103,8 +103,9 @@ def _along(v: _Value, r: _Read, n: Int) -> Bool:
 
 def _crossed(where: String, name: String) -> Error:
     return Error("ValueError: " + where + ": the program of " + name + " joins numbers of different observations (a sum, a product or a "
-                 + "transpose across x's axis of observations): an observation's answer may be made of its own x alone. Sum over the other "
-                 + "axis, or write the program for one observation")
+                 + "transpose across x's axis of observations): the model of an observation may be made of its own x alone, as ODRPACK states the "
+                 + "problem. Sum over the other axis, or write the program for one observation; where x is exact, optimize.curve_fit takes this "
+                 + "program with x first")
 
 
 def _find(values: List[_Value], at: Int, where: String, name: String) raises -> Int:
@@ -169,7 +170,7 @@ struct _Rewrite(Movable):
 
 def _axis_of(rw: _Rewrite, first: _Read, second: _Read, two: Bool, small: Int, where: String, name: String) raises -> Bool:
     """Whether the axis of `first` and `second` is the observations': an observed operand is read along it; or, with no observed operand, a
-    constant longer than the parameters, args and one observation's x is, and nothing whole is."""
+    constant of n numbers, n above `small`, is, and nothing whole is."""
     var constant = False
     for k in range(2 if two else 1):  # small-loop(the operands)
         var r = first if k == 0 else second
@@ -188,17 +189,14 @@ def _observed_operand(rw: _Rewrite, at: Int, where: String, name: String) raises
     return at >= 0 and rw.values[_find(rw.values, at, where, name)].kind != _WHOLE
 
 
-def _rewritten(plan: List[Float32], sizes: List[Int], x_at: Int, m: Int, n: Int, where: String, name: String) raises -> _Rewrite:
-    """The instructions for one observation. `sizes`: the inputs' word counts, x's the input `x_at`."""
+def _rewritten(plan: List[Float32], sizes: List[Int], x_at: Int, m: Int, n: Int, small: Int, where: String, name: String) raises -> _Rewrite:
+    """The instructions for one observation. `sizes`: the inputs' word counts, x's the input `x_at`. `small`: `_axis_of`'s."""
     var rw = _Rewrite(plan, n)
     var at = um_plan_header(plan, UH_INST)
-    var small = m
     for k in range(len(sizes)):  # small-loop(the program's inputs)
         rw.value(um_plan_header(plan, uh_in_slot(k)), _LANES_FIRST if k == x_at else _WHOLE, m if k == x_at else sizes[k])
         rw.words[uh_in_slot(k)] = int_word(rw.values[k].place)
         rw.words[uh_in_size(k)] = int_word(rw.values[k].lanes)
-        if k != x_at:
-            small = max(small, sizes[k])
     for s in range(um_plan_header(plan, UH_NINST)):  # small-loop(the program's instructions, once a call)
         var w = at + s * UI_WORDS
         var op = word_int(plan[w + UI_OP])
@@ -258,7 +256,33 @@ def _rewritten(plan: List[Float32], sizes: List[Int], x_at: Int, m: Int, n: Int,
             lanes = rows
         rw.words[w + UI_DST] = int_word(rw.total)
         rw.value(word_int(plan[w + UI_DST]), (_LANES_LAST if down else _LANES_FIRST) if axis else _WHOLE, lanes)
+    var last = rw.values[_find(rw.values, um_plan_header(plan, UH_OUT), where, name)]
+    if last.kind == _WHOLE:
+        raise Error("ValueError: " + where + ": the answer of the program of " + name + " has no axis of observations")
+    if last.kind == _LANES_LAST:
+        raise Error("ValueError: " + where + ": the program of " + name + " answers a row for every observation; it answers a column for every "
+                    + "observation, (q, n)")
     return rw^
+
+
+def _by_observation(plan: List[Float32], sizes: List[Int], x_at: Int, m: Int, n: Int, where: String, name: String) raises -> _Rewrite:
+    """`_rewritten`. A constant of n numbers is data of the observations where n is above the parameters', args' and one x's counts; below them
+    it may be either (a matrix of the parameters, a column of the data), and the one the program can be written with is it."""
+    var small = m
+    for k in range(len(sizes)):  # small-loop(the program's inputs)
+        if k != x_at:
+            small = max(small, sizes[k])
+    if n > small:
+        return _rewritten(plan, sizes, x_at, m, n, small, where, name)
+    var refused = String("")
+    try:
+        return _rewritten(plan, sizes, x_at, m, n, small, where, name)
+    except problem:
+        refused = String(problem)
+    try:
+        return _rewritten(plan, sizes, x_at, m, n, 0, where, name)
+    except:
+        raise Error(refused)
 
 
 def odr_observed(var plan: List[Float32], literals: ProgramLiterals, p: Int, m: Int, n: Int, nargs: Int, where: String,
@@ -291,13 +315,8 @@ def odr_observed(var plan: List[Float32], literals: ProgramLiterals, p: Int, m: 
     if sizes[x_at] != m * n:
         raise Error("ValueError: " + where + ": the x of the program of " + name + " holds " + String(sizes[x_at]) + " numbers; it holds those of "
                     + "all observations, " + String(m * n) + ", or of one, " + String(m))
-    var rw = _rewritten(plan, sizes, x_at, m, n, where, name)
+    var rw = _by_observation(plan, sizes, x_at, m, n, where, name)
     var last = rw.values[_find(rw.values, um_plan_header(plan, UH_OUT), where, name)]
-    if last.kind == _WHOLE:
-        raise Error("ValueError: " + where + ": the answer of the program of " + name + " has no axis of observations")
-    if last.kind == _LANES_LAST:
-        raise Error("ValueError: " + where + ": the program of " + name + " answers a row for every observation; it answers a column for every "
-                    + "observation, (q, n)")
     # the own numbers stand after the inputs: what the instructions make moves up by them
     var inputs = p + m + nargs
     var head = um_plan_header(plan, UH_INST)

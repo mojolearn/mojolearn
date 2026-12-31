@@ -148,8 +148,9 @@ def reach_of(mut f: Density, given: Real, low: Real, high: Real, share: Real) ra
     return made^
 
 
-def reach_of_cdf(mut f: Density, given: Real, low: Real, high: Real, share: Real, extra: List[Real]) raises -> List[Real]:
-    """The first cut from a distribution function alone: out to where less than `share` is left on either side."""
+def reach_of_cdf(mut f: Density, given: Real, low: Real, high: Real, share: Real, extra: List[Real], bottom: Real, held: Real) raises -> List[Real]:
+    """The first cut from a distribution function alone: out to where less than `share` of the domain's own probability, `held` from
+    `bottom` on, is left on either side."""
     var steps = ladder()
     var center = inside(given, low, high)
     for tried in range(2):  # small-loop(once more from the number nearest the median)
@@ -163,6 +164,8 @@ def reach_of_cdf(mut f: Density, given: Real, low: Real, high: Real, share: Real
         for k in range(len(v)):  # small-loop(the points)
             if not (v[k] >= real(0.0) and v[k] <= real(1.0)):
                 raise Error("ValueError: " + f.where + ": cdf is not a probability at " + String(points[k].value()))
+            v[k] = (v[k] - bottom) / held
+        for k in range(len(v)):  # small-loop(the points)
             if points[k].finite() and (v[k] - real(0.5)).size() < (v[nearest] - real(0.5)).size():
                 nearest = k
         if tried == 0 and (v[0] - real(0.5)).size() > real(0.4375) and nearest != 0:

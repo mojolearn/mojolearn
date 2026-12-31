@@ -1,0 +1,9 @@
+diff --git a/odr/observation.mojo b/odr/observation.mojo
+--- a/odr/observation.mojo
++++ b/odr/observation.mojo
+@@ -274,4 +274,4 @@
+             small = max(small, sizes[k])
+-    if n > small:
++    if n > 0:  # SABOTAGE (w1239-table-of-parameters)
+         return _rewritten(plan, sizes, x_at, m, n, small, where, name)
+     var refused = String("")

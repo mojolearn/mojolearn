@@ -1,0 +1,10 @@
+diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
+--- a/fem/fem_entry.mojo
++++ b/fem/fem_entry.mojo
+@@ -599,5 +599,5 @@
+         r.set(FQ_VEL_MODE, vel[0])
+         r.set(FQ_VEL, vel[1])
+-    elif a[unsafe_offset=_A_VEL] != 0:
++    elif a[unsafe_offset=_A_VEL] != 0 and form < 0:  # SABOTAGE (w1234-velocity-unrefused)
+         raise _refused(who, "velocity is read by 'advection' alone")
+     if over_facets:

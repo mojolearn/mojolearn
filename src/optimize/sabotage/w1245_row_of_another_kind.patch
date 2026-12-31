@@ -1,0 +1,9 @@
+diff --git a/optimize/asked_run.mojo b/optimize/asked_run.mojo
+--- a/optimize/asked_run.mojo
++++ b/optimize/asked_run.mojo
+@@ -194,4 +194,4 @@
+             var answer = List[Float32]()
+             replay.evaluate(inputs, 0, kind == ASK_VALUE_GRAD, n, answer)
+-            ask_tape_row(tapes[t], Int(info[t * MI_LEN + MI_NFEV]), kind, inputs, 0, answer)
++            ask_tape_row(tapes[t], Int(info[t * MI_LEN + MI_NFEV]), ASK_VALUE_GRAD, inputs, 0, answer)  # SABOTAGE (w1245-row-of-another-kind): every row says it holds a gradient
+         if pending == 0:

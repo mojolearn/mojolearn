@@ -1,7 +1,7 @@
 diff --git a/odr/cells.mojo b/odr/cells.mojo
 --- a/odr/cells.mojo
 +++ b/odr/cells.mojo
-@@ -165,3 +165,3 @@
+@@ -219,3 +219,3 @@
              wrong = wrong or not dlt(v, D64_INF) or dlt(v, D64_ZERO) or (deq(v, D64_ZERO) and (a.i6 != 0 or a.i3 == WK_DEVIATION))
 -            l[unsafe_offset=r * k + r] = ddiv(D64_ONE, v) if a.i3 == WK_DEVIATION else dsqrt(v)
 +            l[unsafe_offset=r * k + r] = dsqrt(v)  # SABOTAGE (w1239-deviation-as-weight)

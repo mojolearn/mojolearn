@@ -104,10 +104,12 @@ states the one range of orders (above 2^31) without an answer.
 
 `legendre(n)`, `jacobi(n, alpha, beta)` and the others answer the polynomial itself, as SciPy's do: called with points it
 gives the values that `eval_legendre` or `eval_jacobi` gives, right at any degree, and it holds `coef` (the highest power
-first), the nodes and weights of its Gauss rule, the `limits` of its interval and its norm `normcoef`. `monic=True` divides
-it by its leading coefficient. `poly1d` makes a polynomial from any coefficients, or from its zeros with `r=True`. Both take
-`+`, `-`, `*`, `/` by a number and `**`, and have `deriv`, `integ`, `polydiv`, `order` and `r`, the zeros, as NumPy's
-`poly1d` has them.
+first), the nodes and weights of its Gauss rule, the `limits` of its interval, its norm `normcoef` and its weight function
+`weight_func(x)`. `monic=True` divides it by its leading coefficient. `poly1d` makes a polynomial from any coefficients, or
+from its zeros with `r=True`. Both take `+`, `-`, `*`, `/` by a number and `**` (the method `power`), and have `deriv`,
+`integ`, `polydiv`, `order` and `r`, the zeros, as NumPy's `poly1d` has them. `coefficient(k)` is the coefficient of `x**k`,
+`compose(q)` the polynomial `p(q(x))`, and `equal(q)` says whether two are the same polynomial: `p[k]`, `p(q)` and `p == q`,
+as `p / q` is `polydiv(q)`, the quotient and the remainder.
 
 ```python
 p = special.legendre(3)
@@ -118,11 +120,17 @@ p.deriv().r                                   # where p turns
 q = special.poly1d([1, 0, -1])                # x^2 - 1
 (q * q - 1).r                                 # the zeros of (x^2 - 1)^2 - 1
 special.poly1d([1, 2], r=True).coef           # [1, -3, 2]
+special.poly1d([1, 2, 3]).compose([2, 1]).coef  # [4, 8, 6]: (2x + 1)^2 + 2(2x + 1) + 3
+q[2]                                          # 1, the coefficient of x^2
 ```
 
-The result of an operation is a polynomial of its coefficients alone: it has no weights, and its values are Horner's. Three
-things differ from SciPy and NumPy: `normcoef` is the norm at degree 0 too, a leading coefficient that a sum makes 0 stays in
-`coef` (`order` does not count it), and a polynomial is called with points, not with another polynomial.
+The result of an operation is a polynomial of its coefficients alone: it has no weights, and its values are Horner's. One
+thing differs from NumPy: a leading coefficient that a sum makes 0 stays in `coef` (`order` and `equal` do not count it, and
+`poly1d(p.coef)` drops it).
+
+In a session the values, the arithmetic, `polydiv`, `compose` and the roots have gradients in the coefficients. The roots'
+gradient is refused where two roots meet, since such a root has no derivative. `special.poly1d_multiply` and
+`special.poly1d_polydiv` take many polynomials at once in a session, one a row.
 
 `eval_jacobi`, `eval_sh_jacobi`, `eval_gegenbauer` and `eval_genlaguerre` take `derivative='alpha'` (`'beta'`, `'p'`, `'q'`)
 for the derivative in that parameter at a whole degree. In a session their gradients reach the parameters as well as `x`.

@@ -116,7 +116,7 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  "ErrorKind", "Estimator", "FunctionOutput", "Labels", "Layout", "Matrix", "MatrixView",
                  "MatrixViewMut", "MethodInfo", "Mode", "NdArray", "Nested", "Options", "Output", "Outputs",
                  "PackedText", "ParamValue", "Params", "Result", "SavedState", "SparseIndex", "SparseMatrix",
-                 "SparseOutput", "SessionAnswer", "SessionArg", "SessionBuilder", "SessionEstimator", "SessionTensor",
+                 "SparseOutput", "SessionAnswer", "SessionArg", "SessionClass", "SessionEstimator", "SessionTensor",
                  "StateRef", "Target", "TextLabels", "Value", "Vendor", "View", "Warning", "WarningCategory",
                  # lane forms-a (wave 4): the float32 buffer shared with the core (lane thin6-g1: Item deleted)
                  "SharedF32",
@@ -240,11 +240,13 @@ def type_ident(name, where):
 def rust_type(core, where):
     """An estimator's struct name (lane left-rust, 2026-12-10): the Python class name as it is (type_ident); a core
     name that is not a Rust type name (the core's make_scorer) is its CamelCase (MakeScorer), as Go's type_name serves
-    it, its doc giving the core name. TemplateError when even that is no type name."""
+    it, its doc giving the core name; one of the runtime's names (GEE's `Nested`, beside the runtime's Nested value) takes
+    the suffix "Estimator", as in Go. TemplateError when even that is no type name."""
     try:
-        return type_ident(core, where)
+        name = type_ident(core, where)
     except TemplateError:
-        return camel(core, where)
+        name = camel(core, where)
+    return name + "Estimator" if name in RUNTIME_NAMES else name
 
 
 def camel(name, where):
@@ -906,7 +908,8 @@ def method_kind(m):
             return "fit_rows", out, None
         if "y" in names:
             if m["op"] != "TRANSFORM" or out == "labels":
-                return None, None, "takes y for an output of rows: the header takes y for SCORE and TRANSFORM only"
+                # (AdaBoost's staged_score(X, y, sample_weight): the call that carries y and the weights, as in C++)
+                return "result", None, None
             return "rows_y", out, None
         return "rows", out, None
     if form == "scalar":
@@ -1423,7 +1426,7 @@ def admit_rs(e, m, cell, names):
                 "    }", "",
                 "    /// An estimator in this session, from its class's builder: `session.make(PCA::builder().n_components(3))?`",
                 "    /// ([`crate::SessionEstimator`]).",
-                "    pub fn %s(&self, builder: impl crate::runtime::SessionBuilder) -> "
+                "    pub fn %s(&self, builder: impl crate::runtime::SessionClass) -> "
                 "Result<crate::runtime::SessionEstimator<'_>> {" % make,
                 "        let call = |arrays: &[Option<ArrayRef<'_>>], options: &Options<'_>| self.%s(arrays, options);" % name,
                 "        crate::runtime::SessionEstimator::made(std::rc::Rc::new(call), builder)",
@@ -2182,7 +2185,7 @@ def estimator_rs(e):
         out += builder_doc
         out += ["#[derive(Clone, Debug, Default)]", "#[must_use]", "pub struct %s {" % builder, "    params: Params,",
                 "}", "",
-                "impl crate::runtime::SessionBuilder for %s {" % builder, "    #[doc(hidden)]",
+                "impl crate::runtime::SessionClass for %s {" % builder, "    #[doc(hidden)]",
                 "    fn settings(self) -> (&'static std::ffi::CStr, Params) {",
                 "        (%s, self.params)" % c_lit(core), "    }", "}", ""]
     else:
@@ -2972,9 +2975,12 @@ def frozen_rs(module, fs, ind, names, law=None):
     holds = plan.frozen_modules(fs)[module][0]
     first = FORMS["functions"][fs[0]["path"]]
     required = [r for r in first["required"] if r[2] in holds]
-    for f, leading, _trailing in plan.frozen_methods(fs):
+    for f in fs:
         rec = FORMS["functions"][f["path"]]
-        if [r[2] for r in rec["required"]] != leading + [r[2] for r in required] \
+        # (its own required arguments, then the held ones; an optional one before them, matrix_normal.pdf's mean, is a
+        # setter of the builder, as those after them are)
+        own = [r[2] for r in rec["required"] if r[2] not in holds]
+        if [r[2] for r in rec["required"]] != own + [r[2] for r in required] \
                 or {n for n in rec["setters"] if n in holds} != {n for n in first["setters"] if n in holds}:
             raise TemplateError("%s: its functions do not take the same held arguments" % module)
     ctor = names.take("frozen", "the frozen form of %s" % module)
@@ -3134,13 +3140,17 @@ def objects_rs(rows, ind, names, where):
                     "; it answers another [`%s`]%s" % (types[m["answers"]], ", the changed one: this one stays as it is"
                                                        if m["in_place"] else "") if m["answers"] else ""), pad + "    ")
                 several = {a["name"] for a in f["arrays"] if a.get("or_array")}  # (one array, or `Coordinates`)
-                own = [(rust_ident(a["name"], where), a["argument"]) for a in m["own_arrays"]]
+                own = [(rust_ident(a["name"], where), a["argument"], "several" if a["argument"] in several else
+                        # (one the method can do without, as the constructors' ones; lane w1232a)
+                        "required" if a["required"] or a["held"] or not a["spec"].get("optional") else "optional")
+                       for a in m["own_arrays"]]
+                forms = {"several": ("impl crate::objects::Points<'a>", ".lend_all(%s, %s.points())"),
+                         "optional": ("Option<ArrayRef<'a>>", ".lend_given(%s, %s)"),
+                         "required": ("impl Into<ArrayRef<'a>>", ".lend(%s, %s.into())")}
                 out += ["%s    pub fn %s(%s) -> MethodCall<'a, %s> {" % (pad, ident, ", ".join(
-                            ["&self"] + ["%s: impl %s" % (arg, "crate::objects::Points<'a>" if target in several else
-                                                          "Into<ArrayRef<'a>>") for arg, target in own]), answer),
+                            ["&self"] + ["%s: %s" % (arg, forms[form][0]) for arg, _, form in own]), answer),
                         "%s        MethodCall::new(&%s, &self.0)%s" % (pad, const, "".join(
-                            (".lend_all(%s, %s.points())" if target in several else ".lend(%s, %s.into())") % (
-                                c_lit(target), arg) for arg, target in own)), "%s    }" % pad]
+                            forms[form][1] % (c_lit(target), arg) for arg, target, form in own)), "%s    }" % pad]
         out += ["%s}" % pad] + methods + [""]
         if made:
             out += object_operators_rs(o, typ, pad, where)
@@ -3157,7 +3167,11 @@ def object_operators_rs(o, typ, pad, where):
                 "%s    fn from(object: &'a %s<'_>) -> Self {" % (pad, typ),
                 "%s        object.0.given(%s)" % (pad, c_lit(stands)), "%s    }" % pad, "%s}" % pad, ""]
     traits = {"*": ("Mul", "mul"), "+": ("Add", "add"), "-": ("Sub", "sub"), "/": ("Div", "div")}
-    for symbol, forms in sorted((o["kind"].get("operators") or {}).items()):
+    # (lane w1232a, the schema's "spellings": `(&p / &q)?` of a method that answers its outputs. p[k], p == q and p(q) stay
+    # methods here: Index answers a reference to what is there, PartialEq a bool with no Result, and a struct has no call)
+    spelled = {s: forms for s, forms in (o["kind"].get("spellings") or {}).items() if s in traits}
+    for symbol, forms, answer in [(s, f, "%s<'a>" % typ) for s, f in sorted((o["kind"].get("operators") or {}).items())] + [
+            (s, f, "Outputs") for s, f in sorted(spelled.items())]:
         trait, verb = traits[symbol]
 
         def method(form):
@@ -3165,7 +3179,7 @@ def object_operators_rs(o, typ, pad, where):
 
         def operator(head, takes, body, verb=verb):
             return ["%simpl<'a> std::ops::%s {" % (pad, head),
-                    "%s    type Output = crate::runtime::Result<%s<'a>>;" % (pad, typ),
+                    "%s    type Output = crate::runtime::Result<%s>;" % (pad, answer),
                     "%s    fn %s(self%s) -> Self::Output {" % (pad, verb, takes), "%s        %s" % (pad, body),
                     "%s    }" % pad, "%s}" % pad, ""]
         if forms.get("object"):
@@ -4263,8 +4277,10 @@ def describe_view(entry):
         for m in entry["class"]["kind"]["methods"]:
             ident = "at" if m["name"] == "__call__" else rust_ident(m["name"], where)
             said = views.head("%s.%s" % (where, m["name"]), kind, r"^ *pub fn %s(?:<[^\n(]*>)?\(" % re.escape(ident))
-            methods.append((m["name"], "model.%s(%s).call()?" % (ident, views.required_call(
-                said["arguments"], "colon", angle=True, skip=("&self",))), _view_signature(said), _view_answer(said)))
+            wanted = [views.argument(x, "colon") for x in views.split(said["arguments"], angle=True) if x.strip() != "&self"]
+            methods.append((m["name"], "model.%s(%s).call()?" % (ident, ", ".join(
+                "None" if a["type"].startswith("Option<") else a["name"] for a in wanted)), _view_signature(said),
+                            _view_answer(said)))
         spelled = "::".join(("mojolearn", "functions") + module_path(p["module"], where) + ("objects", typ))
         return views.object_view(entry, VIEW["import"],
                                  "let model = %s::builder(%s).build()?;" % (spelled, ", ".join(given)),
