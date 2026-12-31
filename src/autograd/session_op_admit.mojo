@@ -136,6 +136,9 @@ comptime _I64P = Pointer[Int64, MutUntrackedOrigin]
 #: lane forms-c: core/member_host_door.mojo MEMBER_LAYOUT_DEVICE (capi MOJOLEARN_LAYOUT_DEVICE), restated here (that
 #: module's closure is the members'; this file must not import it)
 comptime _LAYOUT_DEVICE = 16384
+#: audit w1252a: in word 5 of the library's own record (beside core/device_array_rule.mojo's 16 and 32), "this slot is
+#: taken more than once in the call" (`SessionArrays.own_repeat`); usermodel/replay.mojo writes it, restated there
+comptime OWN_REPEATS = 64
 
 
 comptime _F64P = Pointer[Float64, MutUntrackedOrigin]
@@ -729,6 +732,20 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
                 raise Error("ValueError: " + what + ": extent " + String(axis) + " of a lent slot is below 0")
             count *= Int(d[unsafe_offset=6 + axis])
         return (Int(d[unsafe_offset=0]), Int(d[unsafe_offset=4]), count)
+
+    def own_repeat(self, i: Int, what: String) raises -> Tuple[Int, Int, Int]:
+        """Audit w1252a: how often the lent slot i is taken in this call, as (the count, the 4-byte words from one
+        taking to the next, the words from one answer to the next): a VJP's seed read `count` times for `count` products
+        with J^T on one recorded replay (autograd/program_slots.mojo). Bit OWN_REPEATS of the record's word 5, then its
+        words 20, 21 and 19, which a record of rank 5 or less does not use for its strides. (1, 0, 0) for every other
+        record: one bit test a VJP on lent slots."""
+        var d = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.arrays)[unsafe_offset=i])
+        if (Int(d[unsafe_offset=5]) & OWN_REPEATS) == 0:
+            return (1, 0, 0)
+        if Int(d[unsafe_offset=2]) > 5 or Int(d[unsafe_offset=20]) < 1:
+            raise Error("ValueError: " + what + ": a lent slot taken more than once has rank 5 or less and a count of "
+                        + "1 or more")
+        return (Int(d[unsafe_offset=20]), Int(d[unsafe_offset=21]), Int(d[unsafe_offset=19]))
     # lane w1252 end
 
 
