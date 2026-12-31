@@ -217,8 +217,15 @@ def fn_mstats_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 def _moments(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     var limited = name == "tmean" or name == "tvar" or name == "tsem"
-    var every = -1 if limited else 0  # (the limited ones flatten the array where no axis is given)
-    var h = _array(call, s, String("a"), every)
+    var flat = name == "tvar" or name == "tsem"  # (they flatten the array, whatever axis says)
+    var every = -1 if name == "tmean" else 0
+    var h: _Held
+    if flat:
+        var a = s.arg(String("a"))
+        var mask = s.arg(String("a_mask"))
+        h = _nothing() if a < 0 else _weighed(call, s, s.p.line(a), -1 if mask < 0 else s.p.line(mask), False)
+    else:
+        h = _array(call, s, String("a"), every)
     if h.none():
         return -1
     if name == "gmean" or name == "hmean":
@@ -226,7 +233,11 @@ def _moments(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     if limited:
         if call.at("limits_low") >= 0 or call.at("limits_high") >= 0:
             var kept = _function_mask(call, s, String("a"), False, -1.0)
-            h = _with(s, h.x, _mask_weights(call, s, String("a"), kept, every))
+            if flat:
+                kept = s.p.line(kept)
+                h = _with(s, h.x, s.p.compare(RULE_EQ, kept, s.p.number(kept, Float32(0))))
+            else:
+                h = _with(s, h.x, _mask_weights(call, s, String("a"), kept, every))
         if name == "tmean":
             return _middle(s, h)
     if name == "moment":

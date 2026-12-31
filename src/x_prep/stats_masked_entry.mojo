@@ -595,12 +595,21 @@ def _own_scores(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
 def _limited(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """tmean(a, limits=None, inclusive=(True, True), axis=None), tvar and tsem(..., axis=0, ddof=1), tmin(a, lowerlimit=None, axis=0,
     inclusive=True) and tmax(a, upperlimit=None, axis=0, inclusive=True): the statistic of what trima leaves. The limits are compared
-    with the values in float64; the function of scipy.stats reads them in float32."""
+    with the values in float64; the function of scipy.stats reads them in float32. tvar and tsem flatten the array first, as SciPy's
+    module does, so their axis is the one the flat array has."""
     var ask = _Ask(SU_FN_ADDRESSES, SU_FN_INTS, SU_FN_FLOATS)
     ask.shared(a, q)
     ask.f[3] = f[unsafe_offset=_F_DDOF]
     var m = MaskedCall()
     var x = m.array(a, q, 0, True)
+    if operation == MA_FN_TVAR or operation == MA_FN_TSEM:
+        var axis = q[unsafe_offset=_Q_AXIS]
+        if _axis_form(q) != _AXIS_NONE and axis != 0 and axis != -1:
+            raise Error("AxisError: axis " + String(axis) + " is out of bounds for array of dimension 1")
+        x.dims = [x.count]
+        ask.q[0] = 1
+        ask.q[1] = x.count
+        ask.q[_Q_AXIS_FORM] = _AXIS_NONE
     if x.count > 0:
         x.mask = _outside(m.prog, x, _Ends(operation, q, f), 0)
     _ = m.filled(x, -1, False)
