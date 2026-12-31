@@ -45,6 +45,25 @@
       "note": "eligible in identical builds (where a value lies changes no word; no guard refuses it there): in Program.fit's step a forward value no backward reads hands its storage back after its last reader, and (lane w1200b, autograd/tape.mojo STEP_LAZY_GRADIENTS) a gradient buffer is taken by the backward and handed back after its node's own backward. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_STEP_PLACEMENT.",
       "grid": "exclude"
     },
+    "graph_fuse_linear": {
+      "define": "MOJOLEARN_GRAPH_FUSE_LINEAR",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_FUSE_LINEAR=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/program_optimize.mojo GRAPH_FUSE_LINEAR"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (the fused launch stores the three operations' words: lane w1200's proofs.md part F): matmul, a bias and an activation of a captured program become the one linear node where the description fixes the input as a matrix. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FUSE_LINEAR.",
+      "grid": "exclude"
+    },
     "graph_step_checkpoint": {
       "define": "MOJOLEARN_GRAPH_STEP_CHECKPOINT",
       "kind": "switch",

@@ -74,6 +74,8 @@ from autograd.op_declared import (
 from autograd.op_declared import OPD_CHAIN_PAIR
 # lane w1200: the step record and the memory plan of a training step
 from autograd.op_declared import op_backward_reads, OPB_OUTPUT, OPB_ALL, op_kept_word
+# lane w1200b: the codes `_fuse_linear` matches and writes
+from autograd.op_declared import OPC_MATMUL, OPC_ADD, OPC_RELU, OPC_SIGMOID, OPC_TANH, OPC_LINEAR
 # lane w1200b: the checkpoint decision (`checkpoint_segments`): leaves, no session
 from autograd.op_declared import op_result_ints, OPR_FLOATS, OPC_CHECKPOINT, CKPT_WORD_RECOMPUTE, CKPT_PLANNED, OPL_KEEPS
 from autograd.program import PROGRAM_PARAM_WEIGHT
@@ -91,6 +93,11 @@ from autograd.op_declared import (
 #: (autograd/import_ops.mojo THE CHAIN), which makes the pass ELIGIBLE to be the `identical` default (an `identical`
 #: build takes the define); the measurement makes it one. Without the define the passes are the five of phase 1.
 comptime GRAPH_CHAIN_FUSION = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
+
+#: lane w1200b: matmul, a bias added and an activation become the one LINEAR node (`_fuse_linear`). AN EXPERIMENT,
+#: DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FUSE_LINEAR). ELIGIBLE in an `identical`
+#: build: the fused launch is read through to store the three operations' words (~/mojolearn-evidence/w1200/proofs.md F)
+comptime GRAPH_FUSE_LINEAR = is_defined["MOJOLEARN_GRAPH_FUSE_LINEAR"]()
 
 #: lane w1199 (its for_the_merge.txt part A, applied by lane w1200b): in the description of a TRAINING STEP a chain may
 #: hold steps a gradient flows through; the session then records the chain as one node whose backward is one launch an
@@ -1014,6 +1021,189 @@ def _half_products(mut plan: ProgramOptimization, trainable: List[Bool]):
     return
 
 
+def _rank_two(p: OpsProgram, known: List[Bool], reference: Int) -> Bool:
+    """Whether the value `reference` names is a MATRIX (rank 2) at every run of `p`, by the description alone
+    (`_fuse_linear`, WHAT IS PROVED). A parameter of two dims (a parameter keeps its shape at every replay); a node
+    already found to be one (`known`, by node). A program INPUT is not: a run with other shapes may hand another rank
+    (`_fixed_shape`'s note)."""
+    if reference < 0:
+        return len(_fixed_shape(p, reference)) == 2
+    if reference < p.n_in:
+        return False
+    return known[reference - p.n_in]
+
+
+def _fuse_linear(mut plan: ProgramOptimization, trainable: List[Bool]):
+    """MATMUL, THEN A BIAS ADDED, THEN AN ACTIVATION, AS THE ONE LINEAR NODE (lane w1200b; item 4 of the optimizer's
+    list; the reading: ~/mojolearn-evidence/w1200/proofs.md part F). Three launches a layer become one
+    (autograd/tape.mojo `_linear_to`: the GEMM with its bias and activation in the epilogue).
+
+    WHAT IS MATCHED. m = matmul(x, W) (code 1), a = add(m, b) (code 2, the product its FIRST operand), and then
+    c = relu(a), sigmoid(a) or tanh(a) (codes 6, 7, 8), or nothing; where
+      - W is a parameter of fixed shape (K, N) and b a parameter of fixed shape exactly (1, N);
+      - x is a matrix at every run (`_rank_two`: a parameter, an explicit two-dim reshape, or the value of an operation
+        that keeps or makes a matrix of such values);
+      - m is read by a alone, and (with an activation) a by c alone, and neither is an output of the program;
+      - none of the three, nor an operand, is held (`_held_values`: written in place, or on a gradient's way).
+    The node: code OPC_LINEAR over (x, W, b), its words [activation (0 none, 1 relu, 2 sigmoid, 3 tanh), 0 (the weight
+    is (inputs, outputs))], where the last of the three stood, with that node's source.
+
+    WHY THE WORDS ARE EQUAL (an `identical` build takes the define), read through, proofs.md F:
+      the product: matmul launches OP_GEMM and LINEAR OP_AGK_GEMM_EPI with the same M, N, K, the same operand strides
+        ((K, 1) and (N, 1): both operands dense) and a dense C; whether the launch takes the split order is one rule of
+        (M, N, K) for both codes (sequence/gemm_split.mojo `gemm_split_on`), and every other route folds
+        acc = fma3(A(m, k), B(k, n), acc), k ascending from +0.0 (`gemm_dot`; sequence/gemm_tiled.mojo's note);
+      no contraction: the epilogue is `add(acc, bias[n])` of the FINISHED chain's word (sequence/mlp.mojo
+        `gemm_epi_value`, and `_tile_epi`), never a fused multiply-add of the last term with the bias; `acc` is the
+        word the unfused product stores and its add loads back (fma3 and add end in ftz; st and ld flush a flushed
+        word to itself); the unfused add is `add(ld(m), ld(b at the column))` (autograd/ops.mojo `op_ag_bin_fwd`): the
+        same two operands in the same order, which is why the product must be the add's first operand;
+      the activation: `act_value` and `_unary` are the same operations on that word (relu: z if z > 0 else +0.0;
+        sigmoid and tanh: ftz of the one identical_* function).
+    WHAT IS NOT PROVED, AND SO NOT MATCHED: an x whose rank the description does not fix (a program input: a run with
+    other shapes may hand a vector or a rank-3 tensor, where matmul and add take the rank-N routes, autograd/
+    rankn_bmm.mojo and rankn_fold.mojo, which were not read against LINEAR's matrix view); a bias of another shape
+    ((N,): the rank-N add); a bias as the add's first operand; a layer on a gradient's way (LINEAR's backward has its
+    own association of the bias gradient: "bits change", every column together: a pass of its own).
+
+    AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_GRAPH_FUSE_LINEAR=1 (it exchanges three launches for one of another
+    kernel). Before the chains: an add and an activation after a product would otherwise become a chain of two."""
+    var p = plan.program.copy()
+    var n = p.n_nodes()
+    var held = _held_values(p, trainable, False)
+    var uses = List[Int](length=p.n_values(), fill=0)
+    for i in range(len(p.args)):  # driver-loop: over captured graph references
+        if p.args[i] >= 0:
+            uses[p.args[i]] += 1
+    for i in range(len(p.outs)):  # driver-loop: over externally consumed graph values
+        if p.outs[i] >= 0:
+            uses[p.outs[i]] += 2  # (an output is never "read once")
+    # by node: its value is a matrix at every run (`_rank_two`); the node that ends a layer it starts (-1), and the
+    # layer's activation word; whether it goes (the product, and the add where an activation follows)
+    var matrix = List[Bool](length=n, fill=False)
+    var ends = List[Int](length=n, fill=-1)
+    var gone = List[Bool](length=n, fill=False)
+    var layer_of = List[Int](length=n, fill=-1)
+    var act_of = List[Int](length=n, fill=0)
+    var changed = 0
+    for k in range(n):  # driver-loop: over the operations, first to last
+        var code = p.code[k]
+        var operands = p.a_at[k + 1] - p.a_at[k]
+        var first = p.args[p.a_at[k]] if operands > 0 else 0
+        # which values are matrices: the operations read for it (autograd/ops_api.mojo `_op_run_tensors`): the 2-D
+        # reshape answers ShapeN.matrix; an explicit two-dim rank-N reshape its dims; matmul of two matrices, add of two
+        # matrices, a one-operand map and linear of a matrix keep or make a matrix
+        if code == OPC_RESHAPE:
+            matrix[k] = True
+        elif code == OPC_RESHAPE_N:
+            matrix[k] = len(_fixed_shape(p, p.n_in + k)) == 2
+        elif (code == OPC_MATMUL or code == OPC_ADD) and operands == 2:
+            matrix[k] = _rank_two(p, matrix, first) and _rank_two(p, matrix, p.args[p.a_at[k] + 1])
+        elif operands == 1 and (op_declares(code) & OPD_WORD_MAP) != 0:
+            matrix[k] = _rank_two(p, matrix, first)
+        elif code == OPC_LINEAR and operands >= 2:
+            matrix[k] = _rank_two(p, matrix, first)
+        if code != OPC_MATMUL or operands != 2 or held[p.n_in + k] or uses[p.n_in + k] != 1 or k + 1 >= n:
+            continue
+        var x = first
+        var w = p.args[p.a_at[k] + 1]
+        if not _rank_two(p, matrix, x) or w >= 0 or held[_held_at(p, x)] or held[_held_at(p, w)]:
+            continue
+        var w_dims = _fixed_shape(p, w)
+        if len(w_dims) != 2:
+            continue
+        # the add: the next reader of the product; it must be the node that names it FIRST, with a (1, N) parameter
+        var add_at = -1
+        for j in range(k + 1, n):  # driver-loop: over the later operations: the product's one reader
+            if p.a_at[j + 1] - p.a_at[j] > 0:
+                var named = False
+                for i in range(p.a_at[j], p.a_at[j + 1]):  # driver-loop: over operand references
+                    if p.args[i] == p.n_in + k:
+                        named = True
+                if named:
+                    add_at = j
+                    break
+        if add_at < 0 or p.code[add_at] != OPC_ADD or p.a_at[add_at + 1] - p.a_at[add_at] != 2:
+            continue
+        if p.args[p.a_at[add_at]] != p.n_in + k or held[p.n_in + add_at]:
+            continue
+        var b = p.args[p.a_at[add_at] + 1]
+        if b >= 0 or held[_held_at(p, b)]:
+            continue
+        var b_dims = _fixed_shape(p, b)
+        if len(b_dims) != 2 or b_dims[0] != 1 or b_dims[1] != w_dims[1]:
+            continue
+        # the activation: the add's one reader, where it is relu, sigmoid or tanh of it
+        var last_at = add_at
+        var act = 0
+        if uses[p.n_in + add_at] == 1:
+            for j in range(add_at + 1, n):  # driver-loop: over the later operations: the add's one reader
+                if p.a_at[j + 1] - p.a_at[j] == 1 and p.args[p.a_at[j]] == p.n_in + add_at:
+                    if not held[p.n_in + j]:
+                        if p.code[j] == OPC_RELU:
+                            act = 1
+                        elif p.code[j] == OPC_SIGMOID:
+                            act = 2
+                        elif p.code[j] == OPC_TANH:
+                            act = 3
+                    if act != 0:
+                        last_at = j
+                    break
+                var reads = False
+                for i in range(p.a_at[j], p.a_at[j + 1]):  # driver-loop: over operand references
+                    if p.args[i] == p.n_in + add_at:
+                        reads = True
+                if reads:
+                    break
+        gone[k] = True
+        if last_at != add_at:
+            gone[add_at] = True
+        ends[last_at] = k
+        layer_of[last_at] = add_at
+        act_of[last_at] = act
+        changed += 2 if last_at != add_at else 1
+    if changed == 0:
+        return
+    var q = _header(p)
+    var refs = List[Int]()
+    var origins = List[Int]()
+    for i in range(p.n_in):  # driver-loop: over input reference identity
+        refs.append(i)
+    for k in range(n):  # driver-loop: over the operations: the description with each layer as one node
+        if ends[k] >= 0:
+            # the layer that ends here: linear(x, W, b) with its activation word
+            var product = ends[k]
+            var x = p.args[p.a_at[product]]
+            var w = p.args[p.a_at[product] + 1]
+            var b = p.args[p.a_at[layer_of[k]] + 1]
+            q.code.append(OPC_LINEAR)
+            q.args.append(x if x < 0 else refs[x])
+            q.args.append(w)
+            q.args.append(b)
+            q.ints.append(act_of[k])
+            q.ints.append(0)
+            q.end_node()
+            refs.append(q.n_values() - 1)
+            origins.append(plan.source_nodes[k])
+            continue
+        if gone[k]:
+            refs.append(-1)  # (read by its own layer alone)
+            continue
+        var args = _args(p, k)
+        for j in range(len(args)):  # driver-loop: over remap graph references
+            if args[j] >= 0:
+                args[j] = refs[args[j]]
+        refs.append(q.n_values())
+        origins.append(plan.source_nodes[k])
+        _append(p, k, q, p.code[k], args, _ints(p, k))
+    for i in range(len(p.outs)):  # driver-loop: over remap outputs
+        var r = p.outs[i]
+        q.outs.append(r if r < 0 else refs[r])
+    plan.program = q^
+    plan.source_nodes = origins^
+    plan.record("linear_fusion", n, changed)
+
+
 def _chain_through(trainable: List[Bool]) -> Bool:
     """Whether the chains of this description may stand on a gradient's way (lane w1199): the description of a TRAINING
     STEP (`trainable` not empty: a fit, whose backward is the tape's first-order one), in a build with the experiment's
@@ -1308,6 +1498,11 @@ def _passes(mut plan: ProgramOptimization, trainable: List[Bool]):
     _prune(plan, removable)
     _hoist_word_maps(plan, trainable)
     _duplicates(plan, trainable)
+    # lane w1200b: a product, its bias and its activation as the one LINEAR node (an experiment, default off): after
+    # the duplicates, before the half-precision marks (which read linear nodes) and the chains (which would take the
+    # add and the activation)
+    comptime if GRAPH_FUSE_LINEAR:
+        _fuse_linear(plan, trainable)
     # (lane w1195, applied by lane w1200: AFTER every pass that makes, merges or rewrites a matmul or a linear node, a
     # fusion of a product with its bias and activation above all, when one is written; BEFORE the chains and any other
     # pass that hides a map's code inside another node)
