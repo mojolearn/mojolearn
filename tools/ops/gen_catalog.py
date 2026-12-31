@@ -58,7 +58,8 @@ import gen_verify_table  # noqa: E402  (which verify tests run on the CPU by the
 import rule_readers  # noqa: E402
 from adapter_templates import plan, python_template as PT  # noqa: E402
 
-#: the catalog's own format number: a reader refuses a higher one
+#: the catalog's own format number, raised when a reader of the one before would misread it (a new column, member, facet or file is
+#: none): the core refuses another than its own (src/catalog/kept.mojo CATALOG_FORMAT)
 FORMAT = 1
 #: the domain of the names that are the package's own (mojolearn.KMeans)
 TOP = "mojolearn"

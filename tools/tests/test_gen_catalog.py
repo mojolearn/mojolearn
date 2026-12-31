@@ -349,6 +349,8 @@ def test_what_is_installed(tree):
                     "schema_hash": 7, "abi_version": 11,
                     "counts": {"operations": 3, "functions": 2, "estimators": 1, "domains": 3, "recipes": 1},
                     "generated_from_commit": "c1", "documentation_version": "0.9.2.dev0"}
+    # (the reader's number is this one)
+    assert "\ncomptime CATALOG_FORMAT = %d\n" % C.FORMAT in (ROOT / "src/catalog/kept.mojo").read_text()
 
 
 def test_the_recipes_are_listed_and_carried(tree):
