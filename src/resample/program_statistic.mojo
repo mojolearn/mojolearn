@@ -16,7 +16,7 @@ samples, a vector each, and it answers one number.
 
 The drivers below are one body over a column (`StatisticColumn`): resample/program_statistic_device.mojo and
 resample/host/program_statistic_host.mojo. On a device the rows, the values and every sort and sum over them stay there; the distribution
-comes home once, as the named statistics' does, for the RESULT.
+comes home once, as the named statistics' does, for the RESULT, or, of a call whose samples lie on the device, stays there too.
 
 BCa OF SEVERAL SAMPLES is SciPy's: each sample's jackknife leaves out its own observations, and the moments add; samples resampled together
 (paired) lose an observation each at once.
@@ -32,7 +32,7 @@ from resample.arranged_rows import (
     AR_CHOICES, AR_DRAWN, AR_LEFT_OUT, AR_MOST_CHOICES, AR_ORDERS, AR_POOL, AR_SIGNS, RowPlan,
 )
 from resample.resample_intervals import (
-    Interval, METHOD_BASIC, METHOD_BCA, alpha_for, basic_interval, bca_accel_of, bca_bias_of_counts, bca_interval, narrow_for_alternative,
+    BcaEnds, Interval, METHOD_BASIC, METHOD_BCA, alpha_for, basic_interval, bca_accel_of, bca_bias_of_counts, bca_interval, narrow_for_alternative,
     order_position, percentile_interval, permutation_pvalue_of_counts, permutation_test_bounds, pvalue_of_observed,
 )
 
@@ -49,8 +49,13 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 trait StatisticColumn(Deinitable, Movable):
     """Where the rows, the program's values and what is made of them lie. The values are float32 words, `room` of them."""
 
-    def __init__(out self, samples: List[Int], sizes: List[Int], room: Int) raises:
-        """The pool of the samples, float32 words at the addresses `samples`, one behind another."""
+    def __init__(out self, samples: List[Int], sizes: List[Int], room: Int, there: Bool) raises:
+        """The pool of the samples, float32 words at the addresses `samples`, one behind another. `there`: the samples, and every array
+        `given` and `answered` name, are device words (a GPU column's alone)."""
+        ...
+
+    def finite(self, samples: List[Int], sizes: List[Int]) raises:
+        """Refuses samples that lie on the device (`there`) and hold a NaN or an infinity; the entry has read those of the host."""
         ...
 
     def rows[KIND: Int, EXACT: Bool](mut self, plan: RowPlan, rows: Int) raises:
@@ -68,12 +73,16 @@ trait StatisticColumn(Deinitable, Movable):
     def one(mut self, at: Int) raises -> Float32:
         ...
 
-    def home(mut self, first: Int, count: Int, address: Int) raises:
+    def answered(mut self, first: Int, count: Int, address: Int) raises:
         """Values into the caller's float32 words."""
         ...
 
     def ordered(mut self, first: Int, count: Int) raises -> List[Float32]:
-        """Values in ascending order, which the column keeps for `placed` too."""
+        """Values in ascending order, which the column keeps for `placed` too; an empty list where they stay (`there`)."""
+        ...
+
+    def ended(mut self, total: Int, method: Int, alpha: Float32, estimate: Float32, bias: Float32, accel: Float32, to: Int) raises -> BcaEnds:
+        """The `total` ordered values that stay on the device into the caller's words at `to`, and the interval read off them there."""
         ...
 
     def placed(mut self, count: Int, a: Float32) raises -> Tuple[Int, Int]:
@@ -142,9 +151,11 @@ def _evaluated[C: StatisticColumn](mut c: C, handle: Int, where: String, kind: I
 def program_bootstrap[C: StatisticColumn](a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     """Operation 12. Addresses: the samples, then the distribution, the sorted one, the six scalars of operation 0 and bootstrap_result's
     values (0: none). Ints: the program's handle, the samples, whether they are paired, n_resamples, the seed, the method, the
-    alternative, r_first, bootstrap_result's count, batch, then the samples' sizes. Floats: the confidence level."""
+    alternative, r_first, bootstrap_result's count, batch, then the samples' sizes, and 1 of a call whose samples lie on the device: every
+    address but the scalars' is then a device address. Floats: the confidence level."""
     var m = p[1] if len(p) > 1 else 0
-    if m < 1 or len(a) != m + 4 or len(p) != 10 + m or len(f) != 1:
+    var there = len(p) == 11 + m
+    if m < 1 or len(a) != m + 4 or (len(p) != 10 + m and not there) or len(f) != 1:
         raise Error("resample native ABI: a program's bootstrap takes other words")
     var where = String("mojolearn.stats.bootstrap")
     var paired = m > 1 and p[2] != 0
@@ -177,21 +188,23 @@ def program_bootstrap[C: StatisticColumn](a: List[Int], p: List[Int], f: List[Fl
     # THE VALUES: the distribution, the statistic of the data, the jackknife's
     var estimate_at = total
     var jack_at = total + 1
-    var c = C(samples, sizes, jack_at + (jackknife if method == METHOD_BCA else 0))
+    var c = C(samples, sizes, jack_at + (jackknife if method == METHOD_BCA else 0), there)
+    if there:
+        c.finite(samples, sizes)
     if before > 0:
         c.given(a[m + 3], before, 0)
     var plan = RowPlan(AR_DRAWN, sizes, keys)
     _evaluated(c, p[0], where, AR_DRAWN, False, plan, first, drawn, 1, estimate_at, before, p[9])
     var estimate = c.one(estimate_at)
-    c.home(0, total, a[m])
+    c.answered(0, total, a[m])
     var line = c.ordered(0, total)
     var alpha = alpha_for(level, alternative)
     var low = alpha
     var high = ftz(Float32(1.0) - alpha)
     var ends: Interval
-    if method == METHOD_BASIC:
-        ends = basic_interval(line, total, alpha, estimate)
-    elif method == METHOD_BCA:
+    var bias = Float32(0.0)
+    var accel = Float32(0.0)
+    if method == METHOD_BCA:
         var shares = c.placed(total, estimate)
         var third = Float32(0.0)
         var second = Float32(0.0)
@@ -202,14 +215,20 @@ def program_bootstrap[C: StatisticColumn](a: List[Int], p: List[Int], f: List[Fl
             third = ftz(third + own[0])
             second = ftz(second + own[1])
             jack_at += sizes[j]
-        var made = bca_interval(line, total, alpha, bca_bias_of_counts(shares[0], shares[1], total), bca_accel_of(third, second))
+        bias = bca_bias_of_counts(shares[0], shares[1], total)
+        accel = bca_accel_of(third, second)
+    if there or method == METHOD_BCA:
+        var made = c.ended(total, method, alpha, estimate, bias, accel, a[m + 1]) if there else bca_interval(line, total, alpha, bias, accel)
         ends = made.interval
         low = made.alpha_1
         high = made.alpha_2
+    elif method == METHOD_BASIC:
+        ends = basic_interval(line, total, alpha, estimate)
     else:
         ends = percentile_interval(line, total, alpha)
     ends = narrow_for_alternative(ends, alternative)
-    copy_f32(line.unsafe_ptr(), f32_ptr(a[m + 1]), total)  # PACK: the ordered distribution, home already
+    if not there:
+        copy_f32(line.unsafe_ptr(), f32_ptr(a[m + 1]), total)  # PACK: the ordered distribution, home already
     var scalars = _F64P(unsafe_from_address=a[m + 2])
     scalars[unsafe_offset=0] = Float64(estimate)
     scalars[unsafe_offset=1] = Float64(c.error(0, total))
@@ -223,9 +242,11 @@ def program_bootstrap[C: StatisticColumn](a: List[Int], p: List[Int], f: List[Fl
 def program_permutation[C: StatisticColumn](a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     """Operation 13. Addresses: the samples, then the null distribution and the four scalars of operation 2. Ints: the program's handle,
     the samples, the permutation type, the rearrangements (all of them where the test is exact), the seed, the alternative, r_first, 1
-    where every rearrangement is enumerated, batch, then the samples' sizes. No floats."""
+    where every rearrangement is enumerated, batch, then the samples' sizes, and 1 of a call whose samples lie on the device
+    (`program_bootstrap`). No floats."""
     var m = p[1] if len(p) > 1 else 0
-    if m < 1 or len(a) != m + 2 or len(p) != 9 + m or len(f) != 0:
+    var there = len(p) == 10 + m
+    if m < 1 or len(a) != m + 2 or (len(p) != 9 + m and not there) or len(f) != 0:
         raise Error("resample native ABI: a program's permutation test takes other words")
     var where = String("mojolearn.stats.permutation_test")
     var count = p[3]
@@ -258,10 +279,10 @@ def program_permutation[C: StatisticColumn](a: List[Int], p: List[Int], f: List[
     var plan = RowPlan(kind, sizes, keys)
     if exact:
         plan.enumerated(kind, sizes)
-    var c = C(samples, sizes, count + 1)
+    var c = C(samples, sizes, count + 1, there)
     _evaluated(c, p[0], where, kind, exact, plan, first, count, 1, count, 0, p[8])
     var seen = c.one(count)
-    c.home(0, count, a[m])
+    c.answered(0, count, a[m])
     var bounds = permutation_test_bounds(seen)
     var counts = c.beyond(0, count, bounds[0], bounds[1])
     var found = pvalue_of_observed(permutation_pvalue_of_counts(counts[0], counts[1], count, p[5], 0 if exact else 1), seen)
