@@ -218,7 +218,7 @@ def _beside(table: Int, name: String) -> Int:
     if table == SPLIT_UNIT_NEIGHBORS and (name.find("Index.") > 0 or name.startswith("KNNImputer.") or name.startswith("Louvain.")
                                           or name.startswith("Leiden.")):
         return table  # (neighbors/rule_rows_searches.mojo)
-    if table == SPLIT_UNIT_LMTOK and name.startswith("TfidfTransformer."):
+    if (table == SPLIT_UNIT_LMTOK and name.startswith("TfidfTransformer.")) or name.startswith("SCVI."):
         return SPLIT_UNIT_PREPSEL  # (x_prep/rule_rows_genes.mojo: the tables of counts)
     # classes (lane w1110e): `table` is the unit of the class's member family
     if table == SPLIT_UNIT_NEIGHBORS:
