@@ -389,6 +389,10 @@ def test_the_beginning_of_a_report_and_the_backward_before_it():
     assert C.lane_backwards(dict(lane, calls=SESSION + [report, dict(report, expect=crossed)])) == []
     assert C.lane_backwards(dict(after, expect=[{"name": "report", "contains": first.replace('"uploads": 0', '"uploads": 1')}])) == []
     assert C.lane_transfers({"expect": [{"name": "report", "contains": "\"function\": \"signal.wave\""}]}) == []
+    # (a row that states one number and not the other is no count of the call)
+    for one in ("uploads", "downloads"):
+        half = [{"name": "report", "text": json.dumps([{"function": "signal.wave", one: 0}])}]
+        assert C.lane_transfers({"expect": half}) == []
 
 
 def test_the_first_sentence():
