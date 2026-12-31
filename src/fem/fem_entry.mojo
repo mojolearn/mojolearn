@@ -12,7 +12,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
   ints (FEM_FN_INTS): of array k its dtype word at 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on (A: its rows and
     columns at 142 and 143); 150 cell_type (its code + 1; 0: None), 151 degree, 152 block_size, 153 quadrature_degree is
     given, 154 form, 155 tag is given, 156 tag, 157 coefficient_on (0: None, 1 cells, 2 vertices), 158 the program's
-    handle (0: none), 159 nx, 160 diagonal, 161 component is given, 162 component, 163 quadrature_degree
+    handle (0: none), 159 nx, 160 diagonal, 161 component is given, 162 component, 163 quadrature_degree, 164 the caller keeps
+    the answers on the device (the schema's "device_answers": the mesh generators, which are lent no array)
   floats: none read
 THE RESULT: a RESULT this entry mints. An array answered where the call was lent one on the device stays there.
 
@@ -23,14 +24,18 @@ counts and flags and, for assemble_operator alone, the cells' matrices, because 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from core.d64_words import dw
 from core.device_lent import LentAnswers, on_device_array
+from core.device_write import on_device
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FN_TEXT, FN_U32, FnArray, FnIntPtr, FnResult, field_text, fn_array, fn_lent,
 )
 from core.host_column import host_items
+from core.lent_sparse import HomeSparse
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.sparse_admit import SPARSE_CSR, SPARSE_LAYOUT_BIT, sparse_admit_csr32, sparse_desc_read
+from core.sparse_admit import (
+    SPARSE_CSR, SPARSE_DESC_WORDS, SPARSE_LAYOUT_BIT, SPARSE_ONE_BASED, sparse_admit_csr32, sparse_desc_read,
+)
 from fem.reference import (
     FK_HEXAHEDRON, FK_INTERVAL, FK_QUADRILATERAL, FK_TETRAHEDRON, FK_TRIANGLE, fem_cell_shape, fem_children,
     fem_default_degree, fem_dim, fem_element, fem_facet_children, fem_facet_vertices, fem_gauss_count, fem_grid_cells,
@@ -38,8 +43,8 @@ from fem.reference import (
 )
 from fem.run import FemMatrix, FemPart, FemRun, fem_sized
 from fem.words import (
-    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_NUMBER, FB_REPEATED, FB_UNUSED, FB_VOLUME,
-    FE_ADVECTION, FE_ADVECTION_PULL,
+    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_MATRIX, FB_NUMBER, FB_REPEATED, FB_UNUSED, FB_VOLUME,
+    FE_ADVECTION, FE_ADVECTION_PULL, FE_CSR_ORDER, FE_CSR_RANGE,
     FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_GRID_CELLS, FE_GRID_POINTS, FE_MASS,
     FE_MASS_PULL, FE_MOST, FE_NEUMANN, FE_NEUMANN_PULL, FE_ORIENT, FE_ROBIN, FE_ROBIN_PULL, FE_SOURCE, FE_SOURCE_PULL,
     FE_STIFFNESS, FE_STIFFNESS_PULL, FE_TABULATE, FM_CELL, FM_CONSTANT, FM_NONE, FM_VERTEX, FQ_BOX, FQ_BS, FQ_CBAR,
@@ -57,7 +62,7 @@ comptime FEM_FN_ABI = "mojolearn.fem.functions.v1"
 comptime FEM_FN_OPERATION_COUNT = 14
 comptime FEM_FN_OPERATIONS = "0 create_interval -;1 create_rectangle -;2 create_box -;3 create_mesh -;4 refine -;5 function_space -;6 locate_dofs -;7 quadrature -;8 tabulate -;9 assemble_matrix -;10 assemble_vector -;11 assemble_operator -;12 assemble_vjp -;13 dirichlet_bc -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime FEM_FN_ADDRESSES = 15
-comptime FEM_FN_INTS = 164
+comptime FEM_FN_INTS = 165
 comptime FEM_FN_FLOATS = 1
 
 comptime FEM_CREATE_INTERVAL = 0
@@ -104,6 +109,7 @@ comptime _Q_DIAGONAL = 160
 comptime _Q_COMPONENT_GIVEN = 161
 comptime _Q_COMPONENT = 162
 comptime _Q_RULE = 163
+comptime _Q_ANSWERS = 164
 
 #: the forms (the schema's codes)
 comptime _F_MASS = 0
@@ -130,6 +136,9 @@ def _arr(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
 def _checked(mut r: FemRun, who: String) raises:
     """The flags the steps raised, in words. Reads FB_COUNT numbers."""
     var flags = r.flags()
+    if flags[FB_MATRIX] != 0:
+        raise _refused(who, "A's indptr and indices do not describe a csr matrix of its shape: indptr starts at 0, does not "
+                       + "decrease and ends at the number of stored values, and every column index lies inside the matrix")
     if flags[FB_INDEX] != 0:
         raise Error("IndexError: mojolearn.fem." + who + ": a cell, a facet, dofmap or dofs names a vertex or an unknown that "
                     + "does not exist")
@@ -300,6 +309,9 @@ def _create(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     fem_sized(who, boxes * per * nv * 4)
     var el = fem_element(kind, 1)
     var r = FemRun(el, el, 1, 1)
+    # a session on a device keeps the mesh where it is made (core/function_call.mojo FUNCTION_KEEPS_THERE writes the int;
+    # a CPU library and a standalone caller never do): the corners and the counts are numbers of the call, read above
+    r.lent = q[unsafe_offset=_Q_ANSWERS] != 0
     var table = List[Int32](capacity=len(cut))
     for k in range(len(cut)):  # small-loop(the cells of one box)
         table.append(Int32(cut[k]))
@@ -873,20 +885,52 @@ def _dirichlet(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     if a[unsafe_offset=_A_MATRIX] == 0 or (q[unsafe_offset=10 * _A_MATRIX] & SPARSE_LAYOUT_BIT) == 0:
         raise _refused(who, "A is a csr matrix, as fem.assemble_matrix answers it: its pattern is kept, and a dense matrix "
                        + "has none")
-    var d = sparse_desc_read(a[unsafe_offset=_A_MATRIX], rows, cols, who)
+    # A matrix whose arrays lie on the device (a session's, as fem.assemble_matrix left them there) is read where it lies:
+    # `w` its descriptor's words, whose dtype words say which arrays those are. One in another form than the steps read
+    # (wider places, places counted from 1) comes home first, counted (core/lent_sparse.mojo). A host matrix pays one test.
+    var matrix_at = a[unsafe_offset=_A_MATRIX]
+    var w = fn_lent[DType.int64](matrix_at, SPARSE_DESC_WORDS)
+    var there = on_device(Int(w[5] | w[7] | w[9]))
+    var home = HomeSparse()
+    if there:
+        if Int(w[0]) != SPARSE_CSR or rows != cols:
+            raise _refused(who, "A is a square csr matrix, as fem.assemble_matrix answers it")
+        var stored = ((Int(w[5]) & 255) == MEMBER_F32 and (Int(w[7]) & 255) == MEMBER_I32
+                      and (Int(w[9]) & 255) == MEMBER_I32 and (Int(w[10]) & SPARSE_ONE_BASED) == 0)
+        if not stored:
+            matrix_at = home.address_of(matrix_at)
+            there = False
+    var d = sparse_desc_read(matrix_at, rows, cols, who)
     if d.layout != SPARSE_CSR or rows != cols:
         raise _refused(who, "A is a square csr matrix, as fem.assemble_matrix answers it")
     if d.nnz > 0 and d.data == 0:
         raise _refused(who, "A needs its stored values")
-    var held = sparse_admit_csr32(d, who, True, False, False)
     var n = rows
-    var nnz = held.nnz
+    var nnz = d.nnz
     var el = fem_element(FK_INTERVAL, 1)
     var r = FemRun(el, el, 1, 0)
-    var indptr = r.take(held.block[0], n + 1, False)
-    var indices = r.take(held.block[1], nnz, False)
-    var data = r.take(held.block[2], nnz, False)
-    _ = held^  # read through its addresses above
+    var indptr = 0
+    var indices = 0
+    var data = 0
+    if there:
+        # the structure is checked on the column, by the steps that make it safe to read (fem/words.mojo FE_CSR_RANGE,
+        # FE_CSR_ORDER); what they find is one of the flags the call reads at its end
+        fem_sized(who, n + 1)
+        fem_sized(who, nnz)
+        indptr = r.take(d.pointers, n + 1, on_device(Int(w[9])))
+        indices = r.take(d.indices, nnz, on_device(Int(w[7])))
+        data = r.take(d.data, nnz, on_device(Int(w[5])))
+        r.step[FE_CSR_RANGE](n + 1, n + 1, indptr, nnz + 1)
+        r.step[FE_CSR_RANGE](nnz, nnz, indices, n)
+        r.step[FE_CSR_ORDER](n, 2 * n, indptr, n, nnz)
+    else:
+        var held = sparse_admit_csr32(d, who, True, False, False)
+        nnz = held.nnz
+        indptr = r.take(held.block[0], n + 1, False)
+        indices = r.take(held.block[1], nnz, False)
+        data = r.take(held.block[2], nnz, False)
+        _ = held^  # read through its addresses above
+    _ = len(home.words)  # the parts it brought home are read through the descriptor's addresses above
     var b = _arr(a, q, _A_GRAD)
     var b_there = on_device_array(b)
     if not b.given() or b.count() != n:

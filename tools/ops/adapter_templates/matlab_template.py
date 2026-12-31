@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE MATLAB TEMPLATE (tools/ops/gen_adapters.py --lang matlab; lane matlab-adapter, 2026-12-06).
 
-Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.cases:
+Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.d:
 
     matlab/mojolearn/+mojolearn/<Estimator>.m                 one classdef per offered estimator, a subclass of the
                                                               hand-written +mojolearn/Model.m: its constructor
@@ -21,7 +21,7 @@ Writes, from capi/mojolearn_api.json and the member and function conformance of 
     matlab/mojolearn/+mojolearn/[+<module>/]<function>.m      one function file per offered public function
                                                               (mojolearn.metrics.r2_score(...)); a constant is a
                                                               function of no argument (mojolearn.astro.GM_EARTH)
-    (no generated case file; 2026-12-14: tests/run_tests.m, which replayed src/capi/tests/conformance.cases, is
+    (no generated case file; 2026-12-14: tests/run_tests.m, which replayed src/capi/tests/conformance.d, is
     deleted: the adapter's test is its forms test over the stub library, tests/run_stub_forms.m)
 
 The runtime is hand-written and generic: matlab/mojolearn/+mojolearn/Model.m and the MEX gateway
@@ -1495,7 +1495,7 @@ def constant_file(c):
 # ---- the conformance cases: lane adapters-thin (Layer 3) deleted tests/conformance_generated.m,
 # tests/function_conformance_generated.m and their emitters (m_shaped, stated_m, m_float, pairs_m, construct_m,
 # fixture_m, conformance_m, case_value_m, _exact_double, case_array_m, case_skip_reason, function_conformance_m,
-# FIT_FORMS, CASE_DTYPES, WHOLE_SKIPS): tests/run_tests.m reads src/capi/tests/conformance.cases, its skip rules in its
+# FIT_FORMS, CASE_DTYPES, WHOLE_SKIPS): tests/run_tests.m reads src/capi/tests/conformance.d, its skip rules in its
 # own table.
 
 
@@ -2098,7 +2098,7 @@ def render(manifest, conformance, function_conformance=None):
         plans["words"]["stated"], "/* " + HEAD.lstrip("% ") + " */", "MOJOLEARN_MEX_WORDS_H",
         entries=gateway_entries())
     # (lane adapters-thin Layer 3: no tests/conformance_generated.m / function_conformance_generated.m: run_tests.m
-    # reads src/capi/tests/conformance.cases itself)
+    # reads src/capi/tests/conformance.d itself)
     return out
 
 

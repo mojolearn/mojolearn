@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE NAME CHECK OF THE GENERATED ADAPTERS (lane adapter-names, 2026-12-09).
 
-From the manifest alone (capi/mojolearn_api.json and the conformance documents of capi/tests/conformance.cases
+From the manifest alone (capi/mojolearn_api.json and the conformance documents of capi/tests/conformance.d
 that gen_adapters.py reads), every
 identifier every language template emits is checked against that language's words (adapter_templates/names.py):
 legal (characters, reserved words, the escapes the language has) and collision-free (two core names of one scope that

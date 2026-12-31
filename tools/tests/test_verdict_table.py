@@ -111,16 +111,16 @@ def test_every_row_has_a_key_that_moves_only_with_its_own_inputs(tmp_path):
     s6 = _tree(root, edits)
     k6 = {(k, n): key for k, n, key, _ in _keys(root, s6)}
     assert {n for (k, n) in k4 if k == "verify" and k4[(k, n)] != k6[(k, n)]} == {"cpu/cluster", "cpu/linear"}
-    # lane w1113: the replay's case data beside it (an edit of any family's schema writes conformance.cases again) moves the
+    # lane w1113: the replay's case data beside it (an edit of any family's schema writes conformance.d again) moves the
     # replay's row and no verify row; a file of a kind the key does not know moves them
-    for rel in ("src/capi/tests/conformance.cases", "src/capi/tests/member_cases_x.json",
+    for rel in (CT.CASES_FILE, "src/capi/tests/conformance.d/linear.cases", "src/capi/tests/member_cases_x.json",
                 "src/capi/tests/stand_in/canned.json", "src/capi/tests/cross_language/c.c"):
         assert VT.C_CASE_DATA.fullmatch(rel) and VT.runner_blobs({rel: "1"}) == {}, rel
     for rel in ("src/capi/tests/capi_smoke.c", "src/capi/tests/smoke_verify.h", "src/capi/tests/conformance_load.h",
                 "src/capi/tests/verify_smoke_lanes.txt", "src/capi/tests/words.bin", "src/capi/tests/more/x.json",
                 "tools/ops/capi_smoke.sh"):
         assert VT.runner_blobs({rel: "1"}) == {rel: "1"}, rel
-    cases = dict(edits, **{"src/capi/tests/conformance.cases": "# schema_hash 2 function_schema_hash 2\n"})
+    cases = dict(edits, **{CT.CASES_FILE: "# schema_hash 2 function_schema_hash 2\n"})
     kc = {(k, n): key for k, n, key, _ in _keys(root, _tree(root, cases))}
     moved = {r for r in k6 if k6[r] != kc[r]}
     assert ("adapter", "c") in moved and {kind for kind, _name in moved} == {"adapter"}

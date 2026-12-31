@@ -3,7 +3,7 @@
 Lane cases-m, 2026-12-09. Plan `docs/plans/WAITING_ON_2026-12-09.md`; the three csmoke lanes' "FORMAT NEEDED"
 sections (`~/mojolearn-evidence/briefs-20261209/csmoke-{a,b,c}-RESULT.md`) are what this form answers.
 
-The shared case file `src/capi/tests/conformance.cases` carried only plain function calls (X records) and the generic
+The shared cases (`src/capi/tests/conformance.d` since 2026-12-31, one file per library unit; one file before) carried only plain function calls (X records) and the generic
 per-estimator records (E). The 87 hand-written C smoke headers check members: an estimator made by name, fitted, its
 methods called, its attributes read, its state saved and loaded, each answer compared. A **member case** writes such a
 check as data, once, and every language's runner replays it with one small fixed interpreter.
@@ -12,7 +12,7 @@ check as data, once, and every language's runner replays it with one small fixed
 
 - Source: `src/capi/tests/member_cases_<lane>.json`, hand-written, one per lane (as `function_conformance_<lane>.json`).
   `{"source": <where the cases come from>, "note": <optional>, "cases": [CASE, ...]}`.
-- Line form: one **M** record per case in the generated `conformance.cases`, counted in its header (`# count M <n>`).
+- Line form: one **M** record per case in the generated `conformance.d`, counted in its index's header (`# count M <n>`).
   `tools/ops/conformance_cases.py` (`member_case_files`, `member_records`) reads every source file, checks it against
   the manifest `src/capi/mojolearn_api.json` and writes the record NORMALIZED (every key present, every array's shape and
   destination stated), so a runner applies no default and no per-case code.
@@ -24,7 +24,7 @@ Every word below already exists in one of the case forms, or widens one of them:
 
 | element | comes from |
 |---|---|
-| construct values `{param, kind, value, cols}` | conformance.cases' E records / estimator cases (`cr_construct_values`) |
+| construct values `{param, kind, value, cols}` | conformance.d' E records / estimator cases (`cr_construct_values`) |
 | call values `{key, kind, number, integer, text, tuple, texts, integers}` | function cases (gen_function_schema.py CASE_VALUE_KEYS) |
 | a state as a value `{key, ref: "$k"}` | verify lanes' `calls` (core/schema/verify_lanes.json) |
 | arrays `{key, dtype, rows, cols \| shape, data}` | function cases (CASE_ARRAY_KEYS) |

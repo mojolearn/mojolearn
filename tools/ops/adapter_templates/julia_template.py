@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE JULIA TEMPLATE (tools/ops/gen_adapters.py --lang julia; lane A-JULIA, 2026-12-06).
 
-Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.cases (the
+Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.d (the
 function cases INLINE: handed over by gen_adapters.py as `render(..., function_conformance=)`; this template opens no
 file):
 
@@ -11,7 +11,7 @@ file):
                                                      offered estimator (`KMeans(; n_clusters = 3)`), its methods, the
                                                      little data the runtime reads (value forms, attribute ranks)
     julia/Mojolearn.jl/src/functions_generated.jl    the public functions, in their modules' submodules
-    (lane adapters-thin Layer 3: no conformance file: test/runtests.jl reads src/capi/tests/conformance.cases)
+    (lane adapters-thin Layer 3: no conformance file: test/runtests.jl reads src/capi/tests/conformance.d)
 
 The runtime is hand-written and generic: julia/Mojolearn.jl/src/runtime.jl (library loading, values, arrays, errors,
 lifetime). Nothing here knows a default, a check or a storage place: every default stays the core's (a keyword not
@@ -2102,7 +2102,7 @@ def verify_jl(verify):
 
 # ---- the conformance cases: lane adapters-thin (Layer 3) deleted test/conformance_generated.jl and its emitters
 # (case_value, fixture_jl, construct_jl, column_case, CASE_ARRAY_TYPES, case_number, function_case_*,
-# function_cases_jl, split_method_name, conformance_jl): test/runtests.jl reads src/capi/tests/conformance.cases
+# function_cases_jl, split_method_name, conformance_jl): test/runtests.jl reads src/capi/tests/conformance.d
 # itself (tools/ops/conformance_cases.py), its skip rules in its own table.
 
 
@@ -2524,7 +2524,7 @@ def cross_language_jl(plans):
 
 
 def render(manifest, conformance, function_conformance=None):
-    """The Julia package's generated files. `function_conformance`: conformance.cases' X records as
+    """The Julia package's generated files. `function_conformance`: conformance.d' X records as
     gen_adapters.py hands it over (its cases inline); None renders no function case. The manifest is read once, by
     plan.build_plans; everything below renders plans."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)

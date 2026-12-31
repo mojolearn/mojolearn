@@ -32,7 +32,7 @@ A TEST states what the session counts (Session.function_report: uploads and down
 THE NUMBERS an operation answers are judged by its own tests, never here: these state the copies alone. RESIDENCY IS MEANINGFUL ON A GPU
 LIBRARY ONLY: on the CPU's every count is 0 by construction, and what the run decides there is that the call is admitted.
 
-WHERE THE CALLS COME FROM: the lane "defaults" of the conformance cases (tools/ops/conformance_cases.py `default_records`), a case
+WHERE THE CALLS COME FROM: the lane "defaults" of src/capi/tests/conformance.d (tools/ops/conformance_cases.py `default_records`), a case
 an operation at its default settings, on a handful of numbers. An operation whose case needs an object before it, a program or a setting that
 no default gives, takes its call from a RECIPE (tools/ops/residency_recipes.py): that same lane's cases of its class, else the shortest
 hand-written verify test that makes the call. A float64 array becomes a tensor's float32, a whole number's int32 where the function reads
@@ -104,13 +104,6 @@ TOTAL = dict(report_of("total"), expect=[{"name": "report", "text": json.dumps([
 
 # ---- the cases
 
-def case_text(repo):
-    """The case file's text: by the reader of its parts (conformance_cases.py `read_cases_text`), or the one file it was before the split."""
-    if hasattr(CC, "read_cases_text"):
-        return CC.read_cases_text(repo / CC.INDEX_REL)
-    return (repo / "src/capi/tests/conformance.cases").read_text(encoding="utf-8")
-
-
 def default_cases(text):
     """The records of the lane "defaults" of the case file's text, in its order."""
     lines = [line for line in text.split("\n") if line.startswith("M\t") and "\tklane\tsdefaults\t" in line[:64]]
@@ -147,7 +140,7 @@ class Library:
             self.counted.update(path for path, up, down, _ in moved if not up and not down)
         #: {a function, or (a class, its method, how many calls): its plain case}, {a class: every case whose last call is a method of it}
         self.records, self.members = {}, {}
-        for r in default_cases(case_text(self.repo)):
+        for r in default_cases(CC.read_cases_text(self.repo / CC.INDEX_REL)):
             last = r["calls"][-1] if r["calls"] else {}
             if last.get("op") == "function" and r["estimator"] is None and len(r["calls"]) == 1:
                 self.records.setdefault(last["name"], r)

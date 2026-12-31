@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE C++ TEMPLATE (tools/ops/gen_adapters.py --lang cpp; lane A-CPP, 2026-12-06).
 
-Writes, from capi/mojolearn_api.json and the member conformance of capi/tests/conformance.cases:
+Writes, from capi/mojolearn_api.json and the member conformance of capi/tests/conformance.d:
 
     cpp/include/mojolearn/estimators.hpp     one class per offered estimator over the runtime's Model: its Params struct
                                              (one std::optional field per Python parameter, in the Python signature's
@@ -3660,7 +3660,7 @@ def constants_hpp(plans, top, scopes):
 
 # ---- the conformance runner's registry (lane thin2-g1, adapters-dedup-PLAN.md Layer 3) -----------------------------
 #
-# The CASES are not generated: cpp/tests/conformance.cpp reads src/capi/tests/conformance.cases (tools/ops/
+# The CASES are not generated: cpp/tests/conformance.cpp reads src/capi/tests/conformance.d (tools/ops/
 # conformance_cases.py writes it) through src/capi/tests/conformance_reader.h. What that file does not hold, and only the
 # generated C++ knows, is written here as DATA (no case, no logic): the classes offered with a fit, every offered
 # method's words, the functions offered, and each list-form method's per-output call by (class, method) (generic
@@ -4328,8 +4328,8 @@ def _xl_states_cpp(plans):
 
 
 def render(manifest, conformance, function_conformance=None):
-    # `function_conformance` (lane P3-W1B): conformance.cases' X records, handed over by gen_adapters.py, reaches
-    # only plan.build_plans (lane thin2-g1: cpp/tests/conformance.cpp reads the cases from src/capi/tests/conformance.cases).
+    # `function_conformance` (lane P3-W1B): conformance.d' X records, handed over by gen_adapters.py, reaches
+    # only plan.build_plans (lane thin2-g1: cpp/tests/conformance.cpp reads the cases from src/capi/tests/conformance.d).
     # One table of names per C++ scope, shared by the three headers (a function and a constant of one module meet in
     # one namespace); namespace mojolearn starts with the runtime's names
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)

@@ -729,7 +729,7 @@ def _cases_text() -> str:
             ("X", {"function": "unrouted_fn", "cases": []}),
             ("M", {"lane": "a", "name": "vote", "estimator": None,
                    "construct": [{"param": "estimators", "value": ["Ridge", "KMeans"]}]})]
-    lines = ["# capi/tests/conformance.cases: GENERATED", "# schema_hash 1 function_schema_hash 2"]
+    lines = ["# capi/tests/conformance.d: GENERATED", "# schema_hash 1 function_schema_hash 2"]
     lines += [f"# count {k} {sum(1 for kk, _ in recs if kk == k)}" for k in cc.KINDS]
     lines += ["\t".join(cc.tokens(v, [k])) for k, v in recs]
     return "\n".join(lines) + "\n"
@@ -831,6 +831,31 @@ def test_cases_writes_a_scoped_copy_per_adapter_and_release_scopes_nothing(tmp_p
     assert (out / "go.cases").is_file() and (out / "c.cases").is_file()
     assert tiers.main(base + ["--tier", "release", "--since", since]) == 0
     assert (out / "scope.tsv").read_text() == "c\tall\ngo\tall\njulia\tall\n" and not (out / "go.cases").exists()
+
+
+def test_the_split_of_the_case_file_changes_no_record_and_an_edited_part_changes_its_own(tmp_path, monkeypatch):
+    # lane w1285: <since> holds the one file, <sha> the same records in parts; then one part is edited
+    import conformance_cases as cc
+    root = _tree(tmp_path / "r")
+    text = _cases_text()
+    parts = ["shared_fixtures", "cluster", "classical", "classical", "cluster", "kernel", "front", "front"]
+    _change(root, {cc.OLD_REL: text})
+    (root / cc.OLD_REL).unlink()
+    since, sha = _change(root, {cc.PARTS_REL + n: t for n, t in cc.split_text(text, parts).items()})
+    monkeypatch.setattr(tiers, "unit_maps", lambda: (CLASSES, FUNCTIONS))
+    out = tmp_path / "cases"
+
+    def scope(since, sha):
+        assert tiers.main(["--repo", str(root), "cases", "--sha", sha, "--since", since, "--adapters", "c", "--units", "none",
+                           "--out-dir", str(out)]) == 0
+        return (out / "scope.tsv").read_text()
+    assert scope(since, sha) == "c\t2 of 8 records: the cases of units none\n"   # F and V, always kept
+    edited = text.replace("E\to1\tkname\tsRidge", "E\to1\tkname\tsMystery")
+    since, sha = _change(root, {cc.PARTS_REL + n: t for n, t in cc.split_text(edited, parts).items()})
+    changed = tiers.changed_files(root, since, sha)
+    assert changed == [cc.INDEX_REL, cc.PARTS_REL + "classical.cases"]
+    assert scope(since, sha) == "c\t3 of 8 records: the cases of units none and 1 changed records\n"
+    assert "c" in tiers.select_adapters(changed, [], root)
 
 
 # ---- A RED BUILD KEEPS WHAT BUILT and THE KEYS ONCE PER CHECK (check_tiers.py cmd_lib, 2026-12-15)

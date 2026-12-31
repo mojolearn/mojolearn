@@ -664,7 +664,7 @@ def test_render_never_raises_and_aggregates():
     agg = files["lean/Mojolearn/Generated.lean"]
     assert "import Mojolearn.Generated.Estimators.Part00" in agg and "import Mojolearn.Generated.Verify" in agg
     assert "lean/Mojolearn/Generated/Estimators/Part00.lean" in files
-    # (lane adapters-thin Layer 3: the cases are read by lean/Tests/Main.lean from src/capi/tests/conformance.cases)
+    # (lane adapters-thin Layer 3: the cases are read by lean/Tests/Main.lean from src/capi/tests/conformance.d)
     assert "lean/Tests/ConformanceGenerated.lean" not in files
     # the package's own copy of the core header (test_the_package_carries_the_core_header_...)
     assert files[ln.CORE_HEADER] == ln.core_header(manifest([e]))

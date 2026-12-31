@@ -282,12 +282,12 @@ DEVICE_COLUMNS = tuple(release_targets.release_columns())
 #: the files of the C runner, whose verify lanes the `verify cpu/<unit>` rows are
 C_RUNNER = CT.ADAPTER_PATHS["c"]
 #: lane w1113: THE CASE DATA of that directory, which a verify row does not read. The replay's cases (their JSON sources,
-#: conformance.cases made from them) are the `adapter c` row's: the runner loads the case file at its start, for every part,
+#: conformance.d made from them) are the `adapter c` row's: the runner loads the case file at its start, for every part,
 #: and its verify parts (src/capi/tests/smoke_verify.h) judge what the library answers and read no case
-#: (tools/tests/test_verdict_table.py holds them to it). An edit of any family's schema rewrites conformance.cases, so with it
+#: (tools/tests/test_verdict_table.py holds them to it). An edit of any family's schema rewrites conformance.d, so with it
 #: in every verify row's key each such edit ran all of them. The stand-in library and the one-time cross-language programs
 #: are other programs'. A new kind of file there is in the key until it is named here
-C_CASE_DATA = re.compile(r"src/capi/tests/(?:conformance\.cases|[^/]+\.json|stand_in/.*|cross_language/.*)")
+C_CASE_DATA = re.compile(r"src/capi/tests/(?:conformance\.d/[^/]+\.cases|[^/]+\.json|stand_in/.*|cross_language/.*)")
 #: the toolchain pin the adapters' test environments come from
 TOOLCHAIN = ("pixi.toml", "pixi.lock")
 #: what RUNS the adapter suites (their scheduler and the toolchain installs), in no adapter key (lane w32-tools-audit:

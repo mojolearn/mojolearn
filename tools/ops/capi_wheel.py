@@ -125,6 +125,9 @@ CODEC_LICENSES = (("libz.", ROOT / "packaging/licenses/ZLIB-1.3.2-LICENSE.txt"),
                   ("liblzma.", ROOT / "packaging/licenses/XZ-5.8.3-COPYING.0BSD.txt"),
                   ("libzstd.", ROOT / "packaging/licenses/ZSTD-1.5.7-LICENSE.txt"))
 UNICODE_LICENSE = ROOT / "docs/licenses/UNICODE-LICENSE.txt"
+# The Apache License v2.0 with LLVM Exceptions, as the Modular repository carries it: NOTICE says which parts of the libraries
+# are adapted from Modular's Apache-licensed sources (Andrew, 2026-01-01); the text goes with every wheel that holds a library.
+MODULAR_SOURCE_LICENSE = ROOT / "packaging/licenses/MODULAR-APACHE-2.0-LLVM-EXCEPTIONS-LICENSE.txt"
 # the diagnostics module (doctor / bug-report), a top-level module beside the package (it must run when the package
 # cannot import), and the console script that runs it: origin/main's `mojolearn = "mojolearn_diagnostics:main"`
 DIAGNOSTICS = ROOT / "python_capi" / "mojolearn_diagnostics.py"
@@ -716,10 +719,10 @@ def metadata(project, version, role, meta, requires, extras):
 
 
 def third_party_licenses(names):
-    """The licence texts a wheel holding these files needs beside LICENSE and NOTICE (CODEC_LICENSES, UNICODE_LICENSE)."""
+    """The licence texts a wheel holding these files needs beside LICENSE and NOTICE (CODEC_LICENSES, UNICODE_LICENSE, MODULAR_SOURCE_LICENSE)."""
     libs = [n[len(LIBDIR) + 1:].rsplit("/", 1)[-1] for n in names if n.startswith(LIBDIR + "/")]
     need = [path for stem, path in CODEC_LICENSES if any(lib.startswith(stem) for lib in libs)]
-    return need + ([UNICODE_LICENSE] if any(lib.startswith("libmojolearn_") for lib in libs) else [])
+    return need + ([UNICODE_LICENSE, MODULAR_SOURCE_LICENSE] if any(lib.startswith("libmojolearn_") for lib in libs) else [])
 
 
 def write_wheel(out, project, version, tag, files, meta_text, entry_points):
