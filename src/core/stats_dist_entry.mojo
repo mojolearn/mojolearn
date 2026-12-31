@@ -37,13 +37,20 @@ Elsewhere an element outside the domain is NaN.
 Care: once per public call: the shapes, the plan's words, one allocation and one compute call per answered array; the
 admission reads only the parameters SciPy checks (`_count_bad`, chunked across the cores), the elements' work is the
 compute entry's. No state, no global. AN OPERAND THAT LIES ON THE DEVICE is read there and the answers made there
-(core/lent_operand.mojo); what is checked by value before the run is read on the host, and so is never lent (the schema marks
-none of it): interval's confidence, moment's order, rvs' scale and shape parameters, a fourth shape, poisson_binom's lists.
+(core/lent_operand.mojo), every one of them (lane w1279): what is checked by value before the run (interval's confidence, moment's
+order, rvs' scale and shape parameters) is checked there by the host's own rules (core/dist_admit.mojo) and the law's own domain
+(`_outside_there`), and what stands in the plan (a fourth shape, poisson_binom's lists) is put into the device's plan there.
 """
-from core.device_write import DEVICE_ARRAY_BIT
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.d64_words import dw
+from core.dist_admit import (
+    CHECK_CONFIDENCE, CHECK_COUNTED, CHECK_DF, CHECK_FINITE, CHECK_NUMBER, CHECK_ORDER, CHECK_RULES, CHECK_SCALE, CHECK_SHAPE,
+    CHECK_UNIT, DIST_ORDER_MAX, RuleRuns, order_fault, rule_broken,
+)
 from core.host_parallel import host_parallelize
-from core.device_lent import LentAnswers
-from core.lent_operand import lent_bit
+from core.device_lent import LENT_NAN, LentAnswers, lent_marks
+from core.lent_operand import LENT_BEYOND, lent_bit
+from core.session_context import sequence_ctx
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.member_abi import MEMBER_F32, MEMBER_F64
@@ -101,8 +108,8 @@ comptime STATS_DIST_OPERATIONS = "0 norm.mean -;1 norm.var -;2 norm.std -;3 norm
 comptime STATS_DIST_ADDRESSES = 10
 comptime STATS_DIST_INTS = 85
 comptime STATS_DIST_FLOATS = 0
-#: the largest order of `moment` (the recurrence's length; float64 moments overflow long before)
-comptime DIST_ORDER_MAX = 10000
+#: the lent word's bits of the shape parameters
+comptime _LENT_SHAPES = (1 << 1) | (1 << 2) | (1 << 5) | (1 << LENT_BEYOND)
 
 #: operand slot 6, expect's upper bound: its address and its int words stand after the first six's
 comptime _UPPER = 6
@@ -137,36 +144,24 @@ comptime _W_NEG_HALF = UInt64(0xBFE0000000000000)
 comptime _W_INF = UInt64(0x7FF0000000000000)
 comptime _W_NEG_INF = UInt64(0xFFF0000000000000)
 
-#: `_count_bad`'s rules
-comptime _CHECK_CONFIDENCE = 0  # outside [0, 1] (NaN passes, as SciPy's comparison lets it)
-comptime _CHECK_SHAPE = 1       # not positive, not finite or NaN
-comptime _CHECK_DF = 2          # not positive or NaN (Student's t takes an infinite df)
-comptime _CHECK_SCALE = 3       # negative or NaN
-comptime _CHECK_FINITE = 4      # not finite or NaN (a shape of any sign)
-comptime _CHECK_COUNTED = 5     # negative, not finite or NaN (a noncentrality, vonmises' kappa)
-comptime _CHECK_UNIT = 6        # outside [0, 1] or NaN (triang's c)
-comptime _CHECK_NUMBER = 7      # NaN (truncnorm's a and b, whose order `_count_outside` reads)
-comptime _CHECK_RULES = 8
-
-
 def _shape_rule(d: Int, k: Int) -> Int:
-    """The rule of distribution d's shape operand k (once per operand of an rvs call)."""
+    """The rule (core/dist_admit.mojo) of distribution d's shape operand k (once per operand of an rvs call)."""
     if d < ST_MORE:
-        return _CHECK_DF if d == ST_T else _CHECK_SHAPE
+        return CHECK_DF if d == ST_T else CHECK_SHAPE
     var r = d - ST_MORE
     if r == CONT_GENEXTREME or r == CONT_GENPARETO or r == CONT_SKEWNORM:
-        return _CHECK_FINITE
+        return CHECK_FINITE
     if r == CONT_TRIANG:
-        return _CHECK_UNIT
+        return CHECK_UNIT
     if r == CONT_TRUNCNORM:
-        return _CHECK_NUMBER
+        return CHECK_NUMBER
     if r == CONT_VONMISES or (r == CONT_NCX2 and k == 2) or (r == CONT_NCF and k == 5):
-        return _CHECK_COUNTED
+        return CHECK_COUNTED
     if r == CONT_NCT:
-        return _CHECK_DF if k == 1 else _CHECK_FINITE
+        return CHECK_DF if k == 1 else CHECK_FINITE
     if (r == CONT_JOHNSONSU or r == CONT_JOHNSONSB) and k == 1:
-        return _CHECK_FINITE
-    return _CHECK_SHAPE
+        return CHECK_FINITE
+    return CHECK_SHAPE
 
 
 def _method_name(m: Int) -> String:
@@ -200,27 +195,6 @@ def _number(address: Int, dtype: Int, i: Int) -> Float64:
     return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i]
 
 
-@always_inline
-def _breaks[RULE: Int](v: Float64) -> Bool:
-    """v breaks RULE."""
-    comptime if RULE == _CHECK_CONFIDENCE:
-        return v < 0.0 or v > 1.0
-    elif RULE == _CHECK_SCALE:
-        return not (v >= 0.0)
-    elif RULE == _CHECK_DF:
-        return not (v > 0.0)
-    elif RULE == _CHECK_FINITE:
-        return v - v != 0.0
-    elif RULE == _CHECK_COUNTED:
-        return not (v >= 0.0) or v - v != 0.0
-    elif RULE == _CHECK_UNIT:
-        return not (v >= 0.0 and v <= 1.0)
-    elif RULE == _CHECK_NUMBER:
-        return v != v
-    else:
-        return not (v > 0.0) or v - v != 0.0
-
-
 def _count_bad[RULE: Int](address: Int, dtype: Int, count: Int) -> Int:
     """How many of the lent array's elements break RULE (fixed chunks across the host's cores; the dtype is read once a
     chunk)."""
@@ -237,12 +211,12 @@ def _count_bad[RULE: Int](address: Int, dtype: Int, count: Int) -> Int:
         if dtype == MEMBER_F32:
             var singles = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
             for i in range(lo, hi):  # one chunk's elements
-                if _breaks[RULE](Float64(singles[unsafe_offset=i])):
+                if rule_broken[RULE](dw(Float64(singles[unsafe_offset=i]))):
                     found += 1
         else:
             var doubles = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
             for i in range(lo, hi):  # one chunk's elements
-                if _breaks[RULE](doubles[unsafe_offset=i]):
+                if rule_broken[RULE](dw(doubles[unsafe_offset=i])):
                     found += 1
         counts[unsafe_offset=c] = found
 
@@ -255,7 +229,7 @@ def _count_bad[RULE: Int](address: Int, dtype: Int, count: Int) -> Int:
 
 def _count_broken(address: Int, dtype: Int, count: Int, rule: Int) -> Int:
     """`_count_bad` of a rule known at the call (one compare per rule, once per operand)."""
-    comptime for r in range(_CHECK_RULES):
+    comptime for r in range(CHECK_RULES):
         if rule == r:
             return _count_bad[r](address, dtype, count)
     return 0
@@ -295,11 +269,45 @@ def _count_outside[DIST: Int](plan: List[UInt64], a: F5IntPtr, count: Int) -> In
     return total
 
 
-def _refuse_outside(op: Int, where: String, plan: List[UInt64], a: F5IntPtr, counts: List[Int], n: Int) raises:
+def _outside_there(op: Int, a: F5IntPtr, mut plan: List[UInt64], checked: Int, lent: Int, compute: NativeDescriptorCall) raises -> Bool:
+    """`_count_outside` above 0, of shape parameters one of which lies on the device (lane w1279): the lower ends of the standard
+    law's support at the first `checked` draws' shapes, by the law's own quantile kernel (the quantile at 0, which solves nothing),
+    where one is NaN exactly when the shapes are outside the law's domain (core/law_table.mojo `dist_eval_of`). No parameter comes
+    to the host. The plan is the draws' again on return."""
+    if checked <= 0:
+        return False
+    var n = plan[TP_N]
+    plan[TP_N] = UInt64(checked)
+    var held = List[UInt64](capacity=4)
+    for k in range(3, 5):  # small-loop(loc and scale: absent, 0 and 1)
+        var base = TP_OPS + k * TP_OP_WORDS
+        held.append(plan[base + TP_MODE])
+        held.append(plan[base + TP_DEFAULT])
+        plan[base + TP_MODE] = UInt64(TM_ABSENT)
+        plan[base + TP_DEFAULT] = _W_ONE if k == 4 else _W_ZERO
+    var ends = LentAnswers(True)
+    var at = ends.room(2 * checked)
+    _compute(op // DM_STRIDE, a, op, plan, lent, compute, DK_QUANTILE, _W_ZERO, _W_ZERO, at)
+    var outside = (lent_marks[DType.uint64](sequence_ctx(), at, checked) & LENT_NAN) != 0
+    _ = len(ends.rooms)  # (read by the two launches: named past the wait)
+    for k in range(3, 5):  # small-loop(loc and scale)
+        var base = TP_OPS + k * TP_OP_WORDS
+        plan[base + TP_MODE] = held[2 * (k - 3)]
+        plan[base + TP_DEFAULT] = held[2 * (k - 3) + 1]
+    plan[TP_N] = n
+    return outside
+
+
+def _refuse_outside(op: Int, where: String, mut plan: List[UInt64], a: F5IntPtr, counts: List[Int], n: Int, lent: Int,
+                    compute: NativeDescriptorCall) raises:
     """The refusal of rvs' shape parameters for truncnorm and the rows of core/contin_laws.mojo, whose domains join several
     shapes: one check for scalar parameters, else one a draw."""
     var more = counts[1] > 1 or counts[2] > 1 or counts[5] > 1 or Int(plan[TP_BEYOND]) > 1
     var checked = n if more else min(n, 1)
+    if lent & _LENT_SHAPES != 0:
+        if _outside_there(op, a, plan, checked, lent, compute):
+            raise Error(_domain_text(op, where))
+        return
     comptime for d in range(ST_MORE, ST_DISC_LAST):
         comptime if (d == ST_MORE + CONT_TRUNCNORM or d >= ST_MORE + CONT_COUNT) and not dist_discrete(d):
             if op // DM_STRIDE == d:
@@ -369,16 +377,24 @@ def _rvs_shape(a: F5IntPtr, q: F5IntPtr, where: String, params: List[Int]) raise
     return size^
 
 
-def _refuse_rvs_domain(op: Int, where: String, a: F5IntPtr, q: F5IntPtr, counts: List[Int]) raises:
-    """SciPy's one refusal of rvs' arguments: a shape outside its domain or a scale below 0."""
+def _refuse_rvs_domain(op: Int, where: String, a: F5IntPtr, q: F5IntPtr, counts: List[Int], lent: Int) raises:
+    """SciPy's one refusal of rvs' arguments: a shape outside its domain or a scale below 0. A parameter that lies on the device
+    is read there."""
     var bad = 0
+    var there = RuleRuns()
     for k in range(1, _UPPER):  # small-loop(the shape and scale operands)
         if k == 3 or a[unsafe_offset=k] == 0 or not _operand_used(op, k):
             continue
         if k != 4 and op // DM_STRIDE >= ST_MORE + CONT_COUNT:
             continue  # (its shapes: `_refuse_outside`)
-        var rule = _CHECK_SCALE if k == 4 else _shape_rule(op // DM_STRIDE, k)
+        var rule = CHECK_SCALE if k == 4 else _shape_rule(op // DM_STRIDE, k)
+        if (lent >> k) & 1 != 0:
+            there.add(rule, a[unsafe_offset=k], counts[k], q[unsafe_offset=_I_DTYPE + k] & ~DEVICE_ARRAY_BIT == MEMBER_F32)
+            continue
         bad += _count_broken(a[unsafe_offset=k], q[unsafe_offset=_I_DTYPE + k], counts[k], rule)
+    if lent != 0:
+        for found in there.faults():  # small-loop(the parameters read on the device)
+            bad += found
     if bad > 0:
         raise Error(_domain_text(op, where))
 
@@ -390,17 +406,38 @@ def _domain_text(op: Int, where: String) -> String:
             + "`scipy.stats." + _dist_name(op // DM_STRIDE) + "` documentation for details.")
 
 
-def _order_check(where: String, address: Int, dtype: Int, rank: Int) raises:
-    """moment's order, in SciPy's words: one non-negative integer."""
+def _order_check(where: String, address: Int, dtype_word: Int, rank: Int) raises:
+    """moment's order, in SciPy's words: one non-negative integer. An order that lies on the device is read there."""
     if rank != 0:
         raise Error("ValueError: " + where + ": order must be one integer, got an array of rank " + String(rank))
-    var v = _number(address, dtype, 0)
-    if not (v >= -Float64(_MAX_ELEMENTS) and v <= Float64(_MAX_ELEMENTS)) or Float64(Int(v)) != v:
+    var dtype = dtype_word & ~DEVICE_ARRAY_BIT
+    var fault: Int
+    if on_device(dtype_word):
+        var there = RuleRuns()
+        there.add(CHECK_ORDER, address, 1, dtype == MEMBER_F32)
+        fault = there.faults()[0]
+    else:
+        fault = order_fault(dw(_number(address, dtype, 0)))
+    if fault == 1:
         raise Error("ValueError: Moment must be an integer.")
-    if v < 0.0:
+    if fault == 2:
         raise Error("ValueError: Moment must be positive.")
-    if v > Float64(DIST_ORDER_MAX):
+    if fault == 3:
         raise Error("ValueError: " + where + ": order must be at most " + String(DIST_ORDER_MAX))
+
+
+def _confidence_check(where: String, address: Int, dtype_word: Int, count: Int) raises:
+    """interval's confidence, in SciPy's words. One that lies on the device is read there."""
+    var bad = 0
+    if on_device(dtype_word):
+        var there = RuleRuns()
+        there.add(CHECK_CONFIDENCE, address, count, dtype_word & ~DEVICE_ARRAY_BIT == MEMBER_F32)
+        for found in there.faults():  # small-loop(the one array)
+            bad += found
+    else:
+        bad = _count_bad[CHECK_CONFIDENCE](address, dtype_word, count)
+    if bad > 0:
+        raise Error("ValueError: " + where + ": confidence must be between 0 and 1 inclusive")
 
 
 @always_inline
@@ -470,14 +507,14 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         var shape = _operand_shape(q, k)
         if k == 1 and d == ST_POISSON_BINOM:
             plan[base + TP_MODE] = UInt64(TM_ABSENT)
-            batch = put_probabilities(plan, a[unsafe_offset=1], dtype, shape, where)
+            batch = put_probabilities(plan, lent, a[unsafe_offset=1], q[unsafe_offset=_I_DTYPE + 1], shape, where)
             continue
         counts[k] = f5_count(shape)
         shapes.append(shape^)
         present.append(k)
     var fourth = dist_fourth(d)
     if fourth:
-        var dtype = q[unsafe_offset=_I_FOURTH_DTYPE]
+        var dtype = q[unsafe_offset=_I_FOURTH_DTYPE] & ~DEVICE_ARRAY_BIT
         if a[unsafe_offset=_A_FOURTH] == 0 or (dtype != MEMBER_F64 and dtype != MEMBER_F32):
             raise Error("TypeError: " + where + ": an argument is not a real numeric array (dtype code "
                         + String(dtype) + ")")
@@ -486,11 +523,11 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         shapes.append(batch.copy())
     if m == DM_MOMENT:
         _order_check(where, a[unsafe_offset=0], q[unsafe_offset=_I_DTYPE], q[unsafe_offset=0])
-    elif m == DM_INTERVAL and _count_bad[_CHECK_CONFIDENCE](a[unsafe_offset=0], q[unsafe_offset=_I_DTYPE], counts[0]) > 0:
-        raise Error("ValueError: " + where + ": confidence must be between 0 and 1 inclusive")
+    elif m == DM_INTERVAL:
+        _confidence_check(where, a[unsafe_offset=0], q[unsafe_offset=_I_DTYPE], counts[0])
     var result_shape = _broadcast(shapes)
     if m == DM_RVS:
-        _refuse_rvs_domain(op, where, a, q, counts)
+        _refuse_rvs_domain(op, where, a, q, counts, lent)
         result_shape = _rvs_shape(a, q, where, result_shape)
         for j in range(len(shapes)):  # small-loop(the parameters: their leading ones may pass the size's rank)
             shapes[j] = _without_leading_ones(shapes[j])
@@ -508,7 +545,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     for j in range(len(present)):  # driver-loop: over the present operands
         _put_operand(plan, present[j], shapes[j], _operand_dtype(q, present[j]) & ~DEVICE_ARRAY_BIT, result_shape)
     if fourth:
-        put_fourth(plan, a[unsafe_offset=_A_FOURTH], q[unsafe_offset=_I_FOURTH_DTYPE], shapes[len(shapes) - 1], result_shape)
+        put_fourth(plan, lent, a[unsafe_offset=_A_FOURTH], q[unsafe_offset=_I_FOURTH_DTYPE], shapes[len(shapes) - 1], result_shape)
     elif d == ST_POISSON_BINOM:
         put_batch(plan, batch, result_shape)
     plan[TP_N] = UInt64(n)
@@ -517,7 +554,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         plan[TP_EXT + k] = UInt64(result_shape[k])
     plan[TP_FLAG] = UInt64(1 if m == DM_EXPECT and q[unsafe_offset=_I_CONDITIONAL] != 0 else 0)
     if m == DM_RVS and (d == ST_MORE + CONT_TRUNCNORM or d >= ST_MORE + CONT_COUNT):
-        _refuse_outside(op, where, plan, a, counts, n)
+        _refuse_outside(op, where, plan, a, counts, n, lent, compute)
     # the answered arrays: each its name, its compute code and the quantile's two words
     var names = List[String]()
     var codes = List[Int]()

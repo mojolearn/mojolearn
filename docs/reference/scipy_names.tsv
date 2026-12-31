@@ -1,0 +1,123 @@
+# The public names of SciPy 1.18.1, as the listings of its public modules have them (names only). module, name (several of one kind with a
+# space between them), kind. Read by tools/ops/reference_inventory.py. The module is without "scipy."; "-" is the package itself.
+# Left out: scipy.__version__; the empty scipy.misc; the old module names SciPy keeps as deprecated doors to the modules below
+# (signal.filter_design, io.mmio and their like), which hold no name of their own; the CODATA table's entries, which `constants.value`
+# looks up. A module of another library's routines (linalg.blas, linalg.lapack) and one for Cython is one row, not a row a routine.
+-	LowLevelCallable	class
+-	show_config test	function
+cluster.vq	whiten vq kmeans kmeans2	function
+cluster.vq	ClusterError	exception
+cluster.hierarchy	fcluster fclusterdata leaders linkage single complete average weighted centroid median ward cophenet from_mlab_linkage inconsistent maxinconsts maxdists maxRstat to_mlab_linkage dendrogram leaves_list to_tree cut_tree optimal_leaf_ordering is_valid_im is_valid_linkage is_isomorphic is_monotonic correspond num_obs_linkage set_link_color_palette	function
+cluster.hierarchy	ClusterNode DisjointSet	class
+cluster.hierarchy	ClusterWarning	exception
+constants	value unit precision find convert_temperature lambda2nu nu2lambda	function
+constants	ConstantWarning	exception
+constants	physical_constants pi golden golden_ratio c speed_of_light mu_0 epsilon_0 h Planck hbar G gravitational_constant g e elementary_charge R gas_constant alpha fine_structure N_A Avogadro k Boltzmann sigma Stefan_Boltzmann Wien Rydberg m_e electron_mass m_p proton_mass m_n neutron_mass	constant
+constants	quetta ronna yotta zetta exa peta tera giga mega kilo hecto deka deci centi milli micro nano pico femto atto zepto yocto ronto quecto kibi mebi gibi tebi pebi exbi zebi yobi	constant
+constants	gram metric_ton grain lb pound blob slinch slug oz ounce stone long_ton short_ton troy_ounce troy_pound carat m_u u atomic_mass	constant
+constants	degree arcmin arcminute arcsec arcsecond minute hour day week year Julian_year	constant
+constants	inch foot yard mile mil pt point survey_foot survey_mile nautical_mile fermi angstrom micron au astronomical_unit light_year parsec	constant
+constants	atm atmosphere bar torr mmHg psi hectare acre liter litre gallon gallon_US gallon_imp fluid_ounce fluid_ounce_US fluid_ounce_imp bbl barrel	constant
+constants	kmh mph mach speed_of_sound knot zero_Celsius degree_Fahrenheit	constant
+constants	eV electron_volt calorie calorie_th calorie_IT erg Btu Btu_IT Btu_th ton_TNT hp horsepower dyn dyne lbf pound_force kgf kilogram_force	constant
+datasets	ascent face electrocardiogram download_all clear_cache	function
+differentiate	derivative jacobian hessian	function
+fft	fft ifft fft2 ifft2 fftn ifftn rfft irfft rfft2 irfft2 rfftn irfftn hfft ihfft hfft2 ihfft2 hfftn ihfftn dct idct dctn idctn dst idst dstn idstn fht ifht fftshift ifftshift fftfreq rfftfreq fhtoffset next_fast_len prev_fast_len set_workers get_workers set_backend skip_backend set_global_backend register_backend	function
+fftpack	fft ifft fft2 ifft2 fftn ifftn rfft irfft dct idct dctn idctn dst idst dstn idstn diff tilbert itilbert hilbert ihilbert cs_diff sc_diff ss_diff cc_diff shift fftshift ifftshift fftfreq rfftfreq next_fast_len	function
+fftpack.convolve	convolve convolve_z init_convolution_kernel destroy_convolve_cache	function
+integrate	quad quad_vec cubature dblquad tplquad nquad tanhsinh fixed_quad newton_cotes lebedev_rule qmc_quad trapezoid cumulative_trapezoid simpson cumulative_simpson romb nsum solve_ivp odeint solve_bvp	function
+integrate	RK23 RK45 DOP853 Radau BDF LSODA OdeSolver DenseOutput OdeSolution ode complex_ode	class
+integrate	IntegrationWarning ODEintWarning	exception
+interpolate	make_interp_spline make_lsq_spline make_smoothing_spline make_splrep make_splprep generate_knots splrep splprep splev splint sproot spalde splder splantider insert bisplrep bisplev lagrange approximate_taylor_polynomial pade interpn griddata barycentric_interpolate krogh_interpolate pchip_interpolate	function
+interpolate	CubicSpline PchipInterpolator Akima1DInterpolator FloaterHormannInterpolator BarycentricInterpolator KroghInterpolator CubicHermiteSpline PPoly BPoly BSpline LinearNDInterpolator NearestNDInterpolator CloughTocher2DInterpolator RBFInterpolator RegularGridInterpolator NdPPoly NdBSpline AAA UnivariateSpline InterpolatedUnivariateSpline LSQUnivariateSpline RectBivariateSpline RectSphereBivariateSpline BivariateSpline SmoothBivariateSpline SmoothSphereBivariateSpline LSQBivariateSpline LSQSphereBivariateSpline Rbf interp1d interp2d	class
+io	loadmat savemat whosmat readsav mminfo mmread mmwrite hb_read hb_write	function
+io	FortranFile netcdf_file netcdf_variable	class
+io	FortranEOFError FortranFormattingError	exception
+io.arff	loadarff	function
+io.arff	MetaData	class
+io.arff	ArffError ParseArffError	exception
+io.matlab	loadmat savemat whosmat matfile_version varmats_from_mat	function
+io.matlab	mat_struct MatlabObject MatlabOpaque MatlabFunction	class
+io.matlab	MatReadError MatReadWarning MatWriteError MatWriteWarning	exception
+io.wavfile	read write	function
+io.wavfile	WavFileWarning	exception
+linalg	inv solve solve_banded solveh_banded solve_circulant solve_triangular solve_toeplitz matmul_toeplitz det norm lstsq pinv pinvh khatri_rao orthogonal_procrustes matrix_balance subspace_angles bandwidth issymmetric ishermitian	function
+linalg	eig eigvals eigh eigvalsh eig_banded eigvals_banded eigh_tridiagonal eigvalsh_tridiagonal	function
+linalg	lu lu_factor lu_solve svd svdvals diagsvd orth null_space ldl cholesky cholesky_banded cho_factor cho_solve cho_solve_banded polar qr qr_multiply qr_update qr_delete qr_insert rq qz ordqz schur rsf2csf hessenberg cdf2rdf cossin	function
+linalg	expm logm cosm sinm tanm coshm sinhm tanhm signm sqrtm funm expm_frechet expm_cond fractional_matrix_power solve_sylvester solve_continuous_are solve_discrete_are solve_continuous_lyapunov solve_discrete_lyapunov clarkson_woodruff_transform	function
+linalg	block_diag circulant companion convolution_matrix dft fiedler fiedler_companion hadamard hankel helmert hilbert invhilbert leslie pascal invpascal toeplitz	function
+linalg	get_blas_funcs get_lapack_funcs find_best_blas_type	function
+linalg	LinAlgError LinAlgWarning	exception
+linalg	blas lapack cython_blas cython_lapack	module
+linalg.interpolative	interp_decomp reconstruct_matrix_from_id reconstruct_interp_matrix reconstruct_skel_matrix id_to_svd svd estimate_spectral_norm estimate_spectral_norm_diff estimate_rank	function
+ndimage	convolve convolve1d correlate correlate1d gaussian_filter gaussian_filter1d gaussian_gradient_magnitude gaussian_laplace generic_filter generic_filter1d generic_gradient_magnitude generic_laplace laplace maximum_filter maximum_filter1d median_filter minimum_filter minimum_filter1d percentile_filter prewitt rank_filter sobel uniform_filter uniform_filter1d vectorized_filter	function
+ndimage	fourier_ellipsoid fourier_gaussian fourier_shift fourier_uniform affine_transform geometric_transform map_coordinates rotate shift spline_filter spline_filter1d zoom	function
+ndimage	center_of_mass extrema find_objects histogram label labeled_comprehension maximum maximum_position mean median minimum minimum_position standard_deviation sum_labels value_indices variance watershed_ift	function
+ndimage	binary_closing binary_dilation binary_erosion binary_fill_holes binary_hit_or_miss binary_opening binary_propagation black_tophat distance_transform_bf distance_transform_cdt distance_transform_edt generate_binary_structure grey_closing grey_dilation grey_erosion grey_opening iterate_structure morphological_gradient morphological_laplace white_tophat	function
+odr	Data RealData Model ODR Output	class
+odr	odr polynomial	function
+odr	exponential multilinear unilinear quadratic	object
+odr	OdrWarning OdrError OdrStop	exception
+optimize	minimize_scalar minimize basinhopping brute differential_evolution shgo dual_annealing direct least_squares nnls lsq_linear isotonic_regression curve_fit root_scalar brentq brenth ridder bisect newton toms748 fixed_point root milp linprog linear_sum_assignment quadratic_assignment approx_fprime check_grad bracket line_search rosen rosen_der rosen_hess rosen_hess_prod	function
+optimize	fmin fmin_powell fmin_cg fmin_bfgs fmin_ncg fmin_l_bfgs_b fmin_tnc fmin_cobyla fmin_slsqp fminbound brent golden leastsq fsolve broyden1 broyden2 newton_krylov anderson excitingmixing linearmixing diagbroyden	function
+optimize	show_options linprog_verbose_callback	function
+optimize	OptimizeResult RootResults NonlinearConstraint LinearConstraint Bounds BFGS SR1 HessianUpdateStrategy LbfgsInvHessProduct BroydenFirst InverseJacobian KrylovJacobian	class
+optimize	OptimizeWarning NoConvergence	exception
+optimize	cython_optimize	module
+optimize.elementwise	find_root bracket_root find_minimum bracket_minimum	function
+signal	convolve correlate fftconvolve oaconvolve convolve2d correlate2d sepfir2d choose_conv_method correlation_lags gauss_spline cspline1d qspline1d cspline2d qspline2d cspline1d_eval qspline1d_eval spline_filter whittaker_henderson	function
+signal	order_filter medfilt medfilt2d wiener symiirorder1 symiirorder2 lfilter lfiltic lfilter_zi filtfilt savgol_filter deconvolve sosfilt sosfilt_zi sosfiltfilt hilbert hilbert2 envelope decimate detrend resample resample_poly upfirdn	function
+signal	bilinear bilinear_zpk findfreqs firls firwin firwin2 firwin_2d freqs freqs_zpk freqz sosfreqz freqz_sos freqz_zpk gammatone group_delay iirdesign iirfilter kaiser_atten kaiser_beta kaiserord minimum_phase savgol_coeffs remez unique_roots residue residuez invres invresz	function
+signal	abcd_normalize band_stop_obj besselap buttap cheb1ap cheb2ap ellipap lp2bp lp2bp_zpk lp2bs lp2bs_zpk lp2hp lp2hp_zpk lp2lp lp2lp_zpk normalize butter buttord cheby1 cheb1ord cheby2 cheb2ord ellip ellipord bessel iirnotch iirpeak iircomb	function
+signal	lsim impulse step freqresp bode dlsim dimpulse dstep dfreqresp dbode tf2zpk tf2sos tf2ss zpk2tf zpk2sos zpk2ss ss2tf ss2zpk sos2zpk sos2tf cont2discrete place_poles	function
+signal	chirp gausspulse max_len_seq sawtooth square sweep_poly unit_impulse get_window argrelmin argrelmax argrelextrema find_peaks find_peaks_cwt peak_prominences peak_widths periodogram welch csd coherence spectrogram lombscargle vectorstrength closest_STFT_dual_window stft istft check_COLA check_NOLA czt zoom_fft czt_points	function
+signal	lti StateSpace TransferFunction ZerosPolesGain dlti ShortTimeFFT CZT ZoomFFT	class
+signal	BadCoefficients	exception
+signal.windows	get_window barthann bartlett blackman blackmanharris bohman boxcar chebwin cosine dpss exponential flattop gaussian general_cosine general_gaussian general_hamming hamming hann kaiser kaiser_bessel_derived lanczos nuttall parzen taylor triang tukey	function
+sparse	bsr_array coo_array csc_array csr_array dia_array dok_array lil_array sparray bsr_matrix coo_matrix csc_matrix csr_matrix dia_matrix dok_matrix lil_matrix spmatrix	class
+sparse	diags_array eye_array random_array block_array kron kronsum block_diag tril triu hstack vstack matrix_transpose swapaxes expand_dims permute_dims save_npz load_npz find bmat diags eye identity rand random spdiags	function
+sparse	get_index_dtype safely_cast_index_arrays issparse isspmatrix isspmatrix_bsr isspmatrix_coo isspmatrix_csc isspmatrix_csr isspmatrix_dia isspmatrix_dok isspmatrix_lil	function
+sparse	SparseWarning SparseEfficiencyWarning	exception
+sparse.csgraph	connected_components laplacian shortest_path dijkstra floyd_warshall bellman_ford johnson yen breadth_first_order depth_first_order breadth_first_tree depth_first_tree minimum_spanning_tree reverse_cuthill_mckee maximum_flow maximum_bipartite_matching min_weight_full_bipartite_matching structural_rank construct_dist_matrix csgraph_from_dense csgraph_from_masked csgraph_masked_from_dense csgraph_to_dense csgraph_to_masked reconstruct_path	function
+sparse.csgraph	NegativeCycleError	exception
+sparse.linalg	aslinearoperator inv expm expm_multiply funm_multiply_krylov matrix_power norm onenormest spsolve spsolve_triangular is_sptriangular spbandwidth factorized use_solver bicg bicgstab cg cgs gmres lgmres minres qmr gcrotmk tfqmr lsqr lsmr eigs eigsh lobpcg svds splu spilu	function
+sparse.linalg	LinearOperator SuperLU LaplacianNd	class
+sparse.linalg	MatrixRankWarning ArpackNoConvergence ArpackError	exception
+spatial	KDTree cKDTree Rectangle Delaunay ConvexHull Voronoi SphericalVoronoi HalfspaceIntersection	class
+spatial	delaunay_plot_2d convex_hull_plot_2d voronoi_plot_2d tsearch distance_matrix minkowski_distance minkowski_distance_p procrustes geometric_slerp	function
+spatial	QhullError	exception
+spatial.distance	pdist cdist squareform directed_hausdorff is_valid_dm is_valid_y num_obs_dm num_obs_y braycurtis canberra chebyshev cityblock correlation cosine euclidean jensenshannon mahalanobis minkowski seuclidean sqeuclidean dice hamming jaccard rogerstanimoto russellrao sokalsneath yule	function
+spatial.transform	Rotation RigidTransform Slerp RotationSpline	class
+special	geterr seterr errstate	function
+special	SpecialFunctionWarning SpecialFunctionError	exception
+special	cython_special	module
+special	airy airye ai_zeros bi_zeros itairy ellipj ellipk ellipkm1 ellipkinc ellipe ellipeinc elliprc elliprd elliprf elliprg elliprj	function
+special	jv jn jve yn yv yve kn kv kve iv ive hankel1 hankel1e hankel2 hankel2e wright_bessel log_wright_bessel lmbda jnjnp_zeros jnyn_zeros jn_zeros jnp_zeros yn_zeros ynp_zeros y0_zeros y1_zeros y1p_zeros j0 j1 y0 y1 i0 i0e i1 i1e k0 k0e k1 k1e itj0y0 it2j0y0 iti0k0 it2i0k0 besselpoly jvp yvp kvp ivp h1vp h2vp spherical_jn spherical_yn spherical_in spherical_kn riccati_jn riccati_yn struve modstruve itstruve0 it2struve0 itmodstruve0	function
+special	bdtr bdtrc bdtri bdtrik bdtrin btdtria btdtrib fdtr fdtrc fdtri fdtridfd gdtr gdtrc gdtria gdtrib gdtrix nbdtr nbdtrc nbdtri nbdtrik nbdtrin ncfdtr ncfdtridfd ncfdtridfn ncfdtri ncfdtrinc nctdtr nctdtridf nctdtrit nctdtrinc nrdtrimn nrdtrisd ndtr log_ndtr ndtri ndtri_exp pdtr pdtrc pdtri pdtrik stdtr stdtridf stdtrit chdtr chdtrc chdtri chdtriv chndtr chndtridf chndtrinc chndtrix smirnov smirnovi kolmogorov kolmogi boxcox boxcox1p inv_boxcox inv_boxcox1p logit expit log_expit tklmbda owens_t	function
+special	entr rel_entr kl_div huber pseudo_huber gamma gammaln loggamma gammasgn gammainc gammaincinv gammaincc gammainccinv beta betaln betainc betaincc betaincinv betainccinv psi rgamma polygamma multigammaln digamma poch erf erfc erfcx erfi erfinv erfcinv wofz dawsn fresnel fresnel_zeros modfresnelp modfresnelm voigt_profile erf_zeros fresnelc_zeros fresnels_zeros	function
+special	legendre_p legendre_p_all assoc_legendre_p assoc_legendre_p_all sph_legendre_p sph_legendre_p_all sph_harm_y sph_harm_y_all lpmv lqn lqmn ellip_harm ellip_harm_2 ellip_normal assoc_laguerre	function
+special	eval_legendre eval_chebyt eval_chebyu eval_chebyc eval_chebys eval_jacobi eval_laguerre eval_genlaguerre eval_hermite eval_hermitenorm eval_gegenbauer eval_sh_legendre eval_sh_chebyt eval_sh_chebyu eval_sh_jacobi	function
+special	roots_legendre roots_chebyt roots_chebyu roots_chebyc roots_chebys roots_jacobi roots_laguerre roots_genlaguerre roots_hermite roots_hermitenorm roots_gegenbauer roots_sh_legendre roots_sh_chebyt roots_sh_chebyu roots_sh_jacobi	function
+special	legendre chebyt chebyu chebyc chebys jacobi laguerre genlaguerre hermite hermitenorm gegenbauer sh_legendre sh_chebyt sh_chebyu sh_jacobi	function
+special	hyp2f1 hyp1f1 hyperu hyp0f1 pbdv pbvv pbwa pbdv_seq pbvv_seq pbdn_seq mathieu_a mathieu_b mathieu_even_coef mathieu_odd_coef mathieu_cem mathieu_sem mathieu_modcem1 mathieu_modcem2 mathieu_modsem1 mathieu_modsem2	function
+special	pro_ang1 pro_rad1 pro_rad2 obl_ang1 obl_rad1 obl_rad2 pro_cv obl_cv pro_cv_seq obl_cv_seq pro_ang1_cv pro_rad1_cv pro_rad2_cv obl_ang1_cv obl_rad1_cv obl_rad2_cv	function
+special	kelvin kelvin_zeros ber bei berp beip ker kei kerp keip ber_zeros bei_zeros berp_zeros beip_zeros ker_zeros kei_zeros kerp_zeros keip_zeros	function
+special	comb perm stirling2 lambertw wrightomega agm bernoulli binom diric euler expn exp1 expi factorial factorial2 factorialk shichi sici softmax log_softmax spence zeta zetac softplus cbrt exp10 exp2 radian cosdg sindg tandg cotdg log1p expm1 cosm1 powm1 round xlogy xlog1py logsumexp exprel sinc	function
+stats	rv_continuous rv_discrete rv_histogram CensoredData Covariance gaussian_kde MonteCarloMethod PermutationMethod BootstrapMethod Normal Logistic Uniform Binomial Mixture	class
+stats	alpha anglit arcsine argus beta betaprime bradford burr burr12 cauchy chi chi2 cosine crystalball dgamma dpareto_lognorm dweibull erlang expon exponnorm exponweib exponpow f fatiguelife fisk foldcauchy foldnorm genlogistic gennorm genpareto genexpon genextreme gausshyper gamma gengamma genhalflogistic genhyperbolic geninvgauss gibrat gompertz gumbel_r gumbel_l halfcauchy halflogistic halfnorm halfgennorm hypsecant invgamma invgauss invweibull irwinhall jf_skew_t johnsonsb johnsonsu kappa4 kappa3 ksone kstwo kstwobign landau laplace laplace_asymmetric levy levy_l levy_stable logistic loggamma loglaplace lognorm loguniform lomax maxwell mielke moyal nakagami ncx2 ncf nct norm norminvgauss pareto pearson3 powerlaw powerlognorm powernorm rdist rayleigh rel_breitwigner rice recipinvgauss semicircular skewcauchy skewnorm studentized_range t trapezoid triang truncexpon truncnorm truncpareto truncweibull_min tukeylambda uniform vonmises vonmises_line wald weibull_min weibull_max wrapcauchy	distribution
+stats	multivariate_normal matrix_normal dirichlet dirichlet_multinomial wishart invwishart multinomial special_ortho_group ortho_group unitary_group random_correlation multivariate_t multivariate_hypergeom normal_inverse_gamma random_table uniform_direction vonmises_fisher matrix_t	distribution
+stats	bernoulli betabinom betanbinom binom boltzmann dlaplace geom hypergeom logser nbinom nchypergeom_fisher nchypergeom_wallenius nhypergeom planck poisson poisson_binom randint skellam yulesimon zipf zipfian	distribution
+stats	describe gmean hmean pmean kurtosis mode moment lmoment expectile skew kstat kstatvar tmean tvar tmin tmax tstd tsem variation rankdata tiecorrect trim_mean gstd iqr sem bayes_mvs mvsdist entropy differential_entropy median_abs_deviation quantile estimated_cdf cumfreq relfreq percentileofscore scoreatpercentile binned_statistic binned_statistic_2d binned_statistic_dd	function
+stats	ttest_1samp binomtest quantile_test skewtest kurtosistest normaltest jarque_bera shapiro anderson cramervonmises ks_1samp goodness_of_fit chisquare power_divergence ttest_rel wilcoxon linregress pearsonr spearmanrho pointbiserialr kendalltau chatterjeexi weightedtau somersd siegelslopes theilslopes page_trend_test multiscale_graphcorr spearmanr chi2_contingency fisher_exact barnard_exact boschloo_exact	function
+stats	ttest_ind_from_stats poisson_means_test ttest_ind mannwhitneyu bws_test ranksums brunnermunzel mood ansari cramervonmises_2samp epps_singleton_2samp ks_2samp kstest f_oneway tukey_hsd dunnett kruskal alexandergovern fligner levene bartlett median_test friedmanchisquare anderson_ksamp	function
+stats	monte_carlo_test permutation_test bootstrap power combine_pvalues false_discovery_control make_distribution order_statistic truncate abs exp log	function
+stats	boxcox boxcox_normmax boxcox_llf yeojohnson yeojohnson_normmax yeojohnson_llf obrientransform sigmaclip trimboth trim1 zmap zscore gzscore wasserstein_distance wasserstein_distance_nd energy_distance fit ecdf logrank directional_stats circmean circvar circstd sobol_indices ppcc_max ppcc_plot probplot boxcox_normplot yeojohnson_normplot	function
+stats	DegenerateDataWarning ConstantInputWarning NearConstantInputWarning FitError	exception
+stats.contingency	chi2_contingency relative_risk odds_ratio crosstab association expected_freq margins	function
+stats.mstats	describe gmean hmean kurtosis mode mquantiles hdmedian hdquantiles hdquantiles_sd idealfourths plotting_positions meppf moment skew tmean tvar tmin tmax tsem variation find_repeats sem trimmed_mean trimmed_mean_ci trimmed_std trimmed_var scoreatpercentile	function
+stats.mstats	f_oneway pearsonr spearmanr pointbiserialr kendalltau kendalltau_seasonal linregress siegelslopes theilslopes sen_seasonal_slopes ttest_1samp ttest_onesamp ttest_ind ttest_rel chisquare kstest ks_2samp ks_1samp ks_twosamp mannwhitneyu rankdata kruskal kruskalwallis friedmanchisquare brunnermunzel skewtest kurtosistest normaltest	function
+stats.mstats	obrientransform trim trima trimmed_stde trimr trimtail trimboth winsorize zmap zscore argstoarray count_tied_groups msign compare_medians_ms median_cihs mjci mquantiles_cimj rsh	function
+stats.qmc	QMCEngine Sobol Halton LatinHypercube PoissonDisk MultinomialQMC MultivariateNormalQMC	class
+stats.qmc	discrepancy geometric_discrepancy update_discrepancy scale	function
+stats.sampling	NumericalInverseHermite NumericalInversePolynomial TransformedDensityRejection SimpleRatioUniforms RatioUniforms DiscreteAliasUrn DiscreteGuideTable FastGeneratorInversion	class
+stats.sampling	UNURANError	exception

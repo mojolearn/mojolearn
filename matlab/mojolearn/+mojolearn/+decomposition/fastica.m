@@ -1,5 +1,5 @@
 function varargout = fastica(varargin)
-%FASTICA  Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+%FASTICA  Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. A w_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
 %   [K, W, S, X_mean, n_iter] = mojolearn.decomposition.fastica(X, n_components, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows, (n_samples, n_features).

@@ -14,15 +14,20 @@ turning answers. Entries that are not in order, or are given twice, and every CO
 host (core/sparse_places.mojo), and the values are gathered and added on the device, one thread an entry. Both ways make
 the same entries in the same order, by the same additions.
 
+A DENSE MATRIX OF THE OTHER DIRECT FUNCTIONS (lane w1283) that lies on the device is made a CSR there by the same lines:
+`dense_words` for the triangular solves, the powers and the 1-norm, which read nothing on the host, and `dense_structure` for
+the factorizations, whose ordering reads the structure there and no value.
+
 CARE: once per call, before the first step of the series. No state."""
 from core.d64_words import D64_ZERO, dadd, deq, dw
 from core.decomp_csr_impl import csr_rows_ascending
+from core.device_lent import lent_home_counted
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
 from core.neural_context import process_ctx
 from core.sparse_admit import SPARSE_COO, SPARSE_CSC, SPARSE_CSR, sparse_admit_csr32, sparse_desc_read
 from core.sparse_places import SparsePlaces
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
-from decomposition.sparse_matrix64 import SpCsr, SpI32, sp_admit, sp_given, sp_sent, sp_turned, sp_turned_places
+from decomposition.sparse_matrix64 import SpCsr, SpI32, sp_admit, sp_fetched, sp_given, sp_sent, sp_turned, sp_turned_places
 from decomposition.sparse_work_run import WkWords
 from decomposition.structured_cells import StPtr
 from decomposition.structured_fn_entry import SfArray, _finite, _numbers, _wide
@@ -223,6 +228,70 @@ def series_sides[DEVICE: Bool](a: SfArray, u: SfArray, k: Int) raises -> SeriesS
         _full(matrix.nnz() + n * added)
         matrix = _with_input(matrix, _wide(u), added)
     return SeriesSides[DEVICE](matrix^)
+
+
+def dense_words[DEVICE: Bool](a: SfArray, turned: Bool, mut entries: Int) raises -> WkWords[DEVICE]:
+    """The nonzeros of the dense square A that lies on the device, or (`turned`) of its transpose, as a run's matrix: the
+    entries, in the order, that the host's admission makes (decomposition/sparse_matrix64.mojo `sp_admit`). An infinity or a
+    NaN is refused. Waits; the host reads one word, `entries`."""
+    var n = a.dims[0]
+    if n > _I32_MAX // n:
+        raise Error("ValueError: mojolearn.sparse.linalg: a dense matrix holds at most 2^31 - 1 elements; give it as a "
+            + "sparse matrix")
+    _finite(a)
+    var numbers = _numbers[DEVICE](a)
+    var words = numbers.words()
+    var none = StWords[DType.int32, DEVICE](1)
+    var beside = StWords[DType.uint64, DEVICE](1)
+    if turned:
+        var made = _assembled[True, True, DEVICE](none.at(), none.at(), words.at(), beside.at(), n, 0, entries)
+        none.keep()  # read by the launches the waits ended
+        words.keep()
+        numbers.keep()
+        beside.keep()
+        return made^
+    var made = _assembled[True, False, DEVICE](none.at(), none.at(), words.at(), beside.at(), n, 0, entries)
+    none.keep()  # (as above)
+    words.keep()
+    numbers.keep()
+    beside.keep()
+    return made^
+
+
+def dense_structure[DEVICE: Bool](a: SfArray) raises -> SpCsr:
+    """The dense square A that lies on the device as a factorization reads it: its STRUCTURE on the host, where the ordering
+    and the elimination tree are made of it (one counted download: offsets and columns), and its values, float64 words, on the
+    device (`SpCsr.there`). Waits."""
+    var n = a.dims[0]
+    var entries = 0
+    var words = dense_words[DEVICE](a, False, entries)
+    var made = SpCsr(n, n, 0)
+    lent_home_counted()
+    sp_fetched(words.ptr, made.ptr.host, n + 1)
+    if entries > 0:
+        var idx = SpI32(entries, 0, False)
+        sp_fetched(words.idx, idx.host, entries)
+        st_wait[DEVICE]()
+        swap(made.idx, idx)
+        made.there.append(words.val.held[0])
+    else:
+        st_wait[DEVICE]()
+    words.ptr.keep()  # read by the copies the wait ended
+    return made^
+
+
+def values_gathered[DEVICE: Bool](src: StPtr, sources: List[Int32], count: Int) raises -> StWords[DType.uint64, DEVICE]:
+    """Word e is src[sources[e]], on the device. Waits."""
+    comptime if DEVICE:
+        var made = StWords[DType.uint64, DEVICE](count, 0, False)
+        var list = sp_sent[DType.int32, DEVICE](sources, count)
+        process_ctx[TD_CTX_SLOT]().enqueue_function[series_gather_kernel](
+            src, list.at(), made.at(), Int64(count), grid_dim=_grid(count), block_dim=GE_TPB)
+        st_wait[DEVICE]()
+        list.keep()  # read by the launch the wait ended
+        return made^
+    else:  # (the CPU column's matrices hold their values)
+        raise Error("RuntimeError: mojolearn core: a matrix' values on a device in a run on the CPU")
 
 
 def _sides_there[DEVICE: Bool](a: SfArray, u: SfArray, n: Int, k: Int) raises -> SeriesSides[DEVICE]:

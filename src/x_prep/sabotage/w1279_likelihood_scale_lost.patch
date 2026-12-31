@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_fit.mojo b/x_prep/stats_fit.mojo
+--- a/x_prep/stats_fit.mojo
++++ b/x_prep/stats_fit.mojo
+@@ -278,4 +278,4 @@
+         value = D64_NEG_INF
+         if not dgt(_get_d(f, sums + 4), D64_ZERO):
+-            value = dsub(dmul(dfrom_int(n), dlog(scale)), _get_d(f, sums))
++            value = dneg(_get_d(f, sums))  # SABOTAGE w1279-likelihood-scale-lost: n log(scale) is left out, both columns
+     _put_d(f, dst, value)

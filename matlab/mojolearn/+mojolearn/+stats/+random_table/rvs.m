@@ -1,5 +1,5 @@
 function varargout = rvs(varargin)
-%RVS  Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
+%RVS  Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). The margins are read on the host, because their total is how many observations a table shuffles. Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
 %   [result] = mojolearn.stats.random_table.rvs(row, col, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     row: an array (F64). The sums of the table's rows, whole numbers.

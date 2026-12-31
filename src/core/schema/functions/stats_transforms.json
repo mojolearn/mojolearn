@@ -6,11 +6,11 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.transforms.v1", "host": "x_prep/stats_transforms_entry.mojo stats_transforms_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 34, "floats": 6},
+      "entry": {"table": "mojolearn.stats.transforms.v1", "host": "x_prep/stats_transforms_entry.mojo stats_transforms_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 38, "floats": 6},
       "dims": {}, "entry_result": true
     },
     "arrays": {
-      "x": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The sample."}
+      "x": {"role": "x", "dtypes": ["F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "dtype_pack": {"int": 34}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The sample."}
     },
     "params": {
       "axis": {"type": "union", "default": 0, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which a sample runs (an int, a tuple of ints, or None, which flattens the array)."},
@@ -184,7 +184,7 @@
       "doc": "Expectile of a sample at level alpha (scipy.stats.expectile): the t with alpha times the mean excess over t equal to 1 - alpha times the mean shortfall below it; the mean at alpha 0.5. Example: expectile([1, 4, 2, -1], alpha=0.8) is 2.5714285714285716.",
       "signature": ["a", "alpha", "*", "weights", "axis", "nan_policy", "keepdims", "device"],
       "entry": {"operation": 12}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
-      "arrays": [{"like": "x", "name": "a", "doc": "The sample, of any rank."}, {"like": "x", "name": "weights", "role": "weights", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The weight of each value, broadcastable with a (None: 1)."}],
+      "arrays": [{"like": "x", "name": "a", "doc": "The sample, of any rank."}, {"like": "x", "name": "weights", "role": "weights", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 35}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The weight of each value, broadcastable with a (None: 1)."}],
       "params": [
         {"name": "alpha", "type": "number", "default": 0.5, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: alpha must be a number, got {repr}", "TypeError: alpha must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The level, in [0, 1]."},
         {"like": "axis", "default": null}, "nan_policy", "keepdims", "device"],
@@ -224,7 +224,7 @@
       "doc": "O'Brien's transform of one or more samples (scipy.stats.obrientransform): each value becomes ((n - 1.5) n (x - mean)^2 - s / 2) / ((n - 1) (n - 2)), s the sum of the squares, whose mean is the sample's variance: f_oneway of the transformed samples tests equal variances. Example: obrientransform([1, 2, 3])[0] is [1.75, -0.5, 1.75], whose mean is 1.",
       "signature": ["samples", "*", "nan_policy", "device"],
       "entry": {"operation": 13},
-      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The samples, each an array of any rank; none gives no array, as SciPy's."}],
+      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The samples, each an array of any rank; none gives no array, as SciPy's."}],
       "params": ["nan_policy", "device"],
       "outputs": [{"name": "transformed", "kind": "data", "dtype": "F64", "entry": true, "list": true, "shape": "[...]", "doc": "One array a sample, in its shape."}],
       "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
@@ -271,7 +271,7 @@
       "doc": "Log-rank test of two samples of survival times (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. x and y are times, or each a CensoredData with right-censored times: a subject lost at a time is at risk up to it and at it. logrank_test takes durations with event flags, weights and groups. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.",
       "signature": ["x", "y", "alternative", "*", "censored", "device"],
       "entry": {"operation": 20},
-      "arrays": [{"like": "x", "doc": "The first sample's times, one-dimensional, or a CensoredData."}, {"like": "x", "name": "y", "role": "y", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample's, likewise."}],
+      "arrays": [{"like": "x", "doc": "The first sample's times, one-dimensional, or a CensoredData."}, {"like": "x", "name": "y", "role": "y", "pack": {"address": 1}, "dtype_pack": {"int": 35}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample's, likewise."}],
       "params": ["alternative",
         {"name": "censored", "type": "truthy", "default": false, "pack": {"int": 27}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether a sample of two axes is the rows (low, high) of a CensoredData (its `interval`): equal ends are a known time, an infinite upper end a right-censored one. In Python a CensoredData given as x or y says so itself."},
         "device"],

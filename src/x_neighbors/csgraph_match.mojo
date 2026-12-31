@@ -37,10 +37,16 @@ from std.atomic import Atomic
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.host_column import host_items
+from core.lent_operand import words_up
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
 from core.sparse_typed import SparseTriples64, group_stable
 from core.transfer import transfer_download_list, transfer_upload_list
-from x_neighbors.csgraph_run import CSG_TPB, CSG_LVL_UNSET, _dev_ctx, _blocks, _gid, _offsets, _I32P
+from x_neighbors.csgraph_run import (
+    CSG_TPB, CSG_LVL_UNSET, _dev_ctx, _dev_scan, _dev_word, _blocks, _gid, _offsets, _I32P,
+)
+from x_neighbors.csgraph_tools import table_lent_bits
+from x_neighbors.lent_out import GraphLent
 
 comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
 comptime MATCH_NONE_TEXT = "ValueError: no full matching exists"
@@ -166,7 +172,12 @@ def match_parts(bits: UInt64, mut exponent: Int) -> UInt64:
 @always_inline
 def match_whole[K: Int](w: Float64, low: Int, negate: Bool) -> Wide[K]:
     """The weight as a multiple of 2^low, exact: `low` is no higher than its lowest bit."""
-    var bits = bitcast[DType.uint64](w)
+    return match_whole_bits[K](bitcast[DType.uint64](w), low, negate)
+
+
+@always_inline
+def match_whole_bits[K: Int](bits: UInt64, low: Int, negate: Bool) -> Wide[K]:
+    """`match_whole` of a float64 given as its word."""
     var exponent = 0
     var m = match_parts(bits, exponent)
     var got = Wide[K]()
@@ -376,6 +387,91 @@ def match_kernel[STEP: Int, K: Int](count: Int32, s: Int32, l: Int32, m: Int32, 
         match_item[STEP, K](t, MatchAt(Int(s), Int(l), Int(m)), i32, big)
 
 
+# ---- a dense graph that lies on the device: its edges, where they lie. S and L are its rows and columns, or `turned` its
+# columns and rows; a node's neighbours ascend, as the sorted lists' do.
+
+
+@always_inline
+def _dense_place(t: Int, k: Int, small: Bool, turned: Bool, cols: Int) -> Int:
+    """The cell of the edge between node t of the side named and node k of the other."""
+    var by_row = small != turned
+    return t * cols + k if by_row else k * cols + t
+
+
+@always_inline
+def _dense_edge(x: UInt64) -> Bool:
+    return (x & UInt64(0x7FFFFFFFFFFFFFFF)) != 0
+
+
+def match_dense_count_kernel(
+    dense: _U64P, s: Int32, l: Int32, cols: Int32, turned: Int32, small: Int32, weighed: Int32, cnt: _I32P, marks: _I32P
+):
+    """A node's edges counted. `weighed`: mark 0 for a weight that is no finite number, the lowest bit's exponent of any in
+    mark 1 and the negated end of the highest in mark 2 (integer minima)."""
+    var t = _gid()
+    if t >= Int(s if small != 0 else l):
+        return
+    var c = Int32(0)
+    var low = CSG_LVL_UNSET
+    var high = CSG_LVL_UNSET
+    for k in range(Int(l if small != 0 else s)):  # the other side's nodes
+        var x = dense.unsafe_load(_dense_place(t, k, small != 0, turned != 0, Int(cols)))
+        if not _dense_edge(x):
+            continue
+        c += 1
+        if weighed != 0:
+            if (x >> 52) & UInt64(0x7FF) == UInt64(0x7FF):  # infinite or a NaN
+                marks.unsafe_store(0, Int32(1))
+                continue
+            var exponent = 0
+            var size = match_parts(x, exponent)
+            low = min(low, Int32(exponent))
+            while size != 0:
+                size >>= 1
+                exponent += 1
+            high = min(high, Int32(-exponent))
+    cnt.unsafe_store(t, c)
+    if low != CSG_LVL_UNSET:
+        _ = Atomic.min(marks.unsafe_offset(1), low)
+        _ = Atomic.min(marks.unsafe_offset(2), high)
+
+
+def match_dense_fill_kernel[K: Int, MOST: Bool](
+    dense: _U64P, s: Int32, l: Int32, m: Int32, cols: Int32, turned: Int32, small: Int32, low: Int32, maximize: Int32,
+    i32: _I32P, big: _U64P,
+):
+    """A node's edges written from its offset: their weights (0 already with MOST) and, of the L side, their S nodes."""
+    var t = _gid()
+    if t >= Int(s if small != 0 else l):
+        return
+    var at = MatchAt(Int(s), Int(l), Int(m))
+    var e = Int(i32.unsafe_load((at.ptr_s if small != 0 else at.ptr_l) + t))
+    for k in range(Int(l if small != 0 else s)):  # the other side's nodes
+        var x = dense.unsafe_load(_dense_place(t, k, small != 0, turned != 0, Int(cols)))
+        if not _dense_edge(x):
+            continue
+        comptime if not MOST:
+            wide_put[K](big, (at.weight_s if small != 0 else at.weight_l) + e, match_whole_bits[K](x, Int(low), maximize != 0))
+        if small == 0:
+            i32.unsafe_store(at.node + e, Int32(k))
+        e += 1
+
+
+def match_pair_flag_kernel(mates: _I32P, count: Int32, flags: _I32P):
+    var t = _gid()
+    if t < Int(count):
+        flags.unsafe_store(t, Int32(1) if mates.unsafe_load(t) >= 0 else Int32(0))
+
+
+def match_pair_kernel(mates: _I32P, count: Int32, off: _I32P, rows: _I32P, cols: _I32P):
+    """A matched row and its column at the row's place among the matched ones."""
+    var t = _gid()
+    if t < Int(count) and mates.unsafe_load(t) >= 0:
+        var to = Int(off.unsafe_load(t))
+        rows.unsafe_store(to, Int32(t))
+        cols.unsafe_store(to, mates.unsafe_load(t))
+
+
 trait MatchExec:
     """Where the steps run."""
 
@@ -435,6 +531,15 @@ struct _MatchDevice[K: Int](MatchExec, Movable):
         self.at = at.copy()
         self.i32 = ints^
         self.ctx = ctx^
+
+    def __init__(out self, ctx: DeviceContext, at: MatchAt, var ints: DeviceBuffer[DType.int32],
+                 var big: DeviceBuffer[DType.uint64]) raises:
+        """Arenas made on the device."""
+        self.step_word = ints.create_sub_buffer[DType.int32](at.word, 1)
+        self.big = big^
+        self.at = at.copy()
+        self.i32 = ints^
+        self.ctx = ctx.copy()
 
     def run[STEP: Int](mut self, count: Int) raises:
         self.ctx.enqueue_function[match_kernel[STEP, Self.K]](
@@ -621,6 +726,167 @@ def _matched[K: Int, MOST: Bool = False](
         _ = view^
         _ = e^
         return mates^
+
+
+struct _LentEdges(Movable):
+    """The edges of a dense nr x nc matrix that lies on the device (nr nc >= 1): the matrix as float64 words, each side's
+    offsets, how many edges, and with `weighed` the three marks of `match_dense_count_kernel`."""
+    var ctx: DeviceContext
+    var dense: DeviceBuffer[DType.uint64]
+    var ptr_s: DeviceBuffer[DType.int32]
+    var ptr_l: DeviceBuffer[DType.int32]
+    var marks: List[Int32]
+    var s: Int
+    var l: Int
+    var m: Int
+    var cols: Int
+    var turned: Bool
+
+    def __init__(out self, v: Int, dtype: Int, nr: Int, nc: Int, weighed: Bool) raises:
+        sequence_ctx().synchronize()  # the session's queue may still write the matrix
+        var ctx = _dev_ctx()
+        var s = min(nr, nc)
+        var l = max(nr, nc)
+        var turned = nr > nc
+        var dense = words_up[DType.uint64](ctx, v, nr * nc, table_lent_bits(dtype), 0)
+        var cnt_s = ctx.enqueue_create_buffer[DType.int32](s)
+        var cnt_l = ctx.enqueue_create_buffer[DType.int32](l)
+        var marks = ctx.enqueue_create_buffer[DType.int32](3)
+        ctx.enqueue_memset(marks, CSG_LVL_UNSET)
+        var tn = Int32(1) if turned else Int32(0)
+        var wg = Int32(1) if weighed else Int32(0)
+        ctx.enqueue_function[match_dense_count_kernel](
+            dense.unsafe_ptr(), Int32(s), Int32(l), Int32(nc), tn, Int32(1), wg, cnt_s.unsafe_ptr(), marks.unsafe_ptr(),
+            grid_dim=_blocks(s), block_dim=CSG_TPB)
+        ctx.enqueue_function[match_dense_count_kernel](
+            dense.unsafe_ptr(), Int32(s), Int32(l), Int32(nc), tn, Int32(0), Int32(0), cnt_l.unsafe_ptr(), marks.unsafe_ptr(),
+            grid_dim=_blocks(l), block_dim=CSG_TPB)
+        var ptr_s = _dev_scan(ctx, cnt_s, s)
+        var ptr_l = _dev_scan(ctx, cnt_l, l)
+        var m = _dev_word(ctx, ptr_s, s)
+        var found = transfer_download_list[DType.int32](ctx, marks, 3)
+        _ = cnt_s^  # read by the scans above, which were waited for
+        _ = cnt_l^
+        _ = marks^
+        self.m = m
+        self.marks = found^
+        self.dense = dense^
+        self.ptr_s = ptr_s^
+        self.ptr_l = ptr_l^
+        self.s = s
+        self.l = l
+        self.cols = nc
+        self.turned = turned
+        self.ctx = ctx^
+
+    def matched[K: Int, MOST: Bool](mut self, low: Int, maximize: Bool) raises -> _MatchDevice[K]:
+        """The steps over the edges, the weights in K words, as `_matched` runs them: the partners stand in the arena."""
+        var ctx = self.ctx.copy()
+        var at = MatchAt(self.s, self.l, self.m)
+        var ints = ctx.enqueue_create_buffer[DType.int32](at.ints)
+        var big = ctx.enqueue_create_buffer[DType.uint64](at.numbers * K)
+        ctx.enqueue_memset(ints, Int32(-1))
+        ctx.enqueue_memset(big, UInt64(0))
+        ctx.enqueue_copy(dst_buf=ints.create_sub_buffer[DType.int32](at.ptr_s, self.s + 1),
+                         src_buf=self.ptr_s.create_sub_buffer[DType.int32](0, self.s + 1))
+        ctx.enqueue_copy(dst_buf=ints.create_sub_buffer[DType.int32](at.ptr_l, self.l + 1),
+                         src_buf=self.ptr_l.create_sub_buffer[DType.int32](0, self.l + 1))
+        for side in range(1 if MOST else 2):  # small-loop(the L side, then S's weights, which are all 0 with MOST)
+            var count = self.l if side == 0 else self.s
+            ctx.enqueue_function[match_dense_fill_kernel[K, MOST]](
+                self.dense.unsafe_ptr(), Int32(self.s), Int32(self.l), Int32(self.m), Int32(self.cols),
+                Int32(1) if self.turned else Int32(0), Int32(side), Int32(low),
+                Int32(1) if maximize else Int32(0), ints.unsafe_ptr(), big.unsafe_ptr(), grid_dim=_blocks(count),
+                block_dim=CSG_TPB)
+        var e = _MatchDevice[K](ctx, at, ints^, big^)
+        _drive[MOST](e, self.s, self.l)
+        return e^
+
+    def keep_pairs[K: Int](self, mut e: _MatchDevice[K], mut stay: GraphLent) raises:
+        """The matched rows, ascending, and their columns as the next two answers: min(rows, columns) pairs."""
+        var rows = self.l if self.turned else self.s
+        var ctx = self.ctx.copy()
+        var mates = e.i32.create_sub_buffer[DType.int32](e.at.mate_l if self.turned else e.at.mate_s, rows)
+        var flags = ctx.enqueue_create_buffer[DType.int32](rows)
+        ctx.enqueue_function[match_pair_flag_kernel](mates.unsafe_ptr(), Int32(rows), flags.unsafe_ptr(),
+                                                     grid_dim=_blocks(rows), block_dim=CSG_TPB)
+        var off = _dev_scan(ctx, flags, rows)
+        var row_ind = ctx.enqueue_create_buffer[DType.int32](self.s)
+        var col_ind = ctx.enqueue_create_buffer[DType.int32](self.s)
+        ctx.enqueue_function[match_pair_kernel](
+            mates.unsafe_ptr(), Int32(rows), off.unsafe_ptr(), row_ind.unsafe_ptr(), col_ind.unsafe_ptr(),
+            grid_dim=_blocks(rows), block_dim=CSG_TPB)
+        stay.keep_ids(ctx, row_ind, self.s)
+        stay.keep_ids(ctx, col_ind, self.s)
+        _ = mates^
+        _ = flags^
+        _ = off^
+        _ = row_ind^
+        _ = col_ind^
+
+
+def csg_most_pairs_lent(v: Int, dtype: Int, nr: Int, nc: Int, by_row: Bool, mut stay: GraphLent) raises:
+    """`csg_most_pairs` of a dense matrix on the device (nr nc >= 1): per column its row, or `by_row` per row its column, as
+    the next answer, -1 without one."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var edges = _LentEdges(v, dtype, nr, nc, False)
+        var e = edges.matched[1, True](-1074, False)
+        var first = e.at.mate_s if by_row != edges.turned else e.at.mate_l
+        var count = nr if by_row else nc
+        stay.keep_ids(e.ctx, e.i32.create_sub_buffer[DType.int32](first, count), count)
+        _ = e^
+        _ = edges^
+
+
+def csg_pairs_lent(v: Int, dtype: Int, nr: Int, nc: Int) raises -> Int:
+    """How many pairs `csg_most_pairs_lent` makes: the structural rank, one word home."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var edges = _LentEdges(v, dtype, nr, nc, False)
+        var e = edges.matched[1, True](-1074, False)
+        var mates = e.i32.create_sub_buffer[DType.int32](e.at.mate_s, edges.s)
+        var flags = e.ctx.enqueue_create_buffer[DType.int32](edges.s)
+        e.ctx.enqueue_function[match_pair_flag_kernel](mates.unsafe_ptr(), Int32(edges.s), flags.unsafe_ptr(),
+                                                       grid_dim=_blocks(edges.s), block_dim=CSG_TPB)
+        var off = _dev_scan(e.ctx, flags, edges.s)
+        var pairs = _dev_word(e.ctx, off, edges.s)
+        _ = mates^
+        _ = flags^
+        _ = off^
+        _ = e^
+        _ = edges^
+        return pairs
+
+
+def csg_full_matching_lent(v: Int, dtype: Int, nr: Int, nc: Int, maximize: Bool, mut stay: GraphLent) raises:
+    """`csg_full_matching` of a dense matrix on the device (nr nc >= 1): the pairs' rows, ascending, and columns as the next
+    two answers."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var edges = _LentEdges(v, dtype, nr, nc, True)
+        if edges.marks[0] == Int32(1):
+            raise Error("ValueError: matrix contains invalid numeric entries")
+        if edges.m == 0:
+            raise Error(MATCH_NONE_TEXT)
+        var low = Int(edges.marks[1])
+        var words = match_words(-Int(edges.marks[2]) - low, edges.s)
+        if words == 1:
+            var e = edges.matched[1, False](low, maximize)
+            edges.keep_pairs(e, stay)
+            _ = e^
+        elif words == 2:
+            var e = edges.matched[2, False](low, maximize)
+            edges.keep_pairs(e, stay)
+            _ = e^
+        else:
+            var e = edges.matched[MATCH_ALL_WORDS, False](low, maximize)
+            edges.keep_pairs(e, stay)
+            _ = e^
+        _ = edges^
 
 
 def csg_most_pairs(nr: Int, nc: Int, given: SparseTriples64) raises -> List[Int32]:

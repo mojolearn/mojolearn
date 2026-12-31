@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_tools.mojo b/x_neighbors/csgraph_tools.mojo
+--- a/x_neighbors/csgraph_tools.mojo
++++ b/x_neighbors/csgraph_tools.mojo
+@@ -285,7 +285,7 @@
+         i32.unsafe_store(at.cells + t, Int32(0) if p == u else Int32(1))
+     elif STEP == WAY_LENGTH:
+         var total = D64_ZERO
+-        for k in range(t * n + 1, (t + 1) * n):  # the path's nodes, a negative one after its last
++        for k in range(t * n + 2, (t + 1) * n):  # SABOTAGE (w1283-path-one-edge-short): a path's first edge is not counted
+             var v = Int(i32.unsafe_load(at.shut + k))
+             if v < 0:
+                 break

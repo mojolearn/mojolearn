@@ -1,5 +1,5 @@
 function varargout = scorecard_points(varargin)
-%SCORECARD_POINTS  The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).
+%SCORECARD_POINTS  The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard). The binning, a table of bins of another length for each feature, is an object kept on the host, and the points, a table of the same form, are answered there.
 %   [points, factor, offset, min_log_odds, max_log_odds, intercept_points, scaling_method, _points] = mojolearn.scorecard_points(binning, coef, intercept, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     binning: an array (F64). The binning woe_binning returned.
