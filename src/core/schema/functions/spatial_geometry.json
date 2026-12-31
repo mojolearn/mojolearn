@@ -13,8 +13,8 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "added": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[ma,da]", "optional": true, "adapter_filled": "incremental", "pack": {"address": 2}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: the points added should be a 2-dimensional array", "doc": "With incremental=True: rows that come after the first array's. The answer is that of all of them together (Python: add_points)."},
-      "points": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: `points` should be a 2-dimensional array", "doc": "The points, (npoints, ndim), finite, of two or more dimensions."}
+      "added": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[ma,da]", "optional": true, "adapter_filled": "incremental", "pack": {"address": 2}, "device_read": ["F32"], "dtype_pack": {"int": 17},"finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: the points added should be a 2-dimensional array", "doc": "With incremental=True: rows that come after the first array's. The answer is that of all of them together (Python: add_points)."},
+      "points": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 16}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: `points` should be a 2-dimensional array", "doc": "The points, (npoints, ndim), finite, of two or more dimensions."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library answers: None uses this one."},
@@ -133,7 +133,7 @@
       "dims": {"n": {"int": 1}, "d": {"int": 2}, "c": {"int": 4}},
       "arrays": [
         "points",
-        {"name": "center", "role": "y", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[c]", "pack": {"address": 1}, "doc": "The center of the sphere, (ndim,); None is the origin."}
+        {"name": "center", "role": "y", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[c]", "pack": {"address": 1}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 18}, "doc": "The center of the sphere, (ndim,); None is the origin."}
       ],
       "params": [
         {"name": "radius", "type": "number", "default": 1, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.spatial.SphericalVoronoi: radius must be a number, got {repr}", "TypeError: mojolearn.spatial.SphericalVoronoi: radius must be a number, got {repr}", "ValueError: `radius` is `None`. Please provide a floating point number (i.e. `radius=1`)."], "stage": "construct", "value": "float", "doc": "The radius of the sphere."},
@@ -159,8 +159,8 @@
       "python_grows": {"rows": "halfspaces", "added": "added", "method": "add_halfspaces", "beside": ["interior_point"]},
       "arrays": [
         "added",
-        {"name": "halfspaces", "role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,e]", "pack": {"address": 0}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: `halfspaces` should be a 2-dimensional array", "doc": "The halfspaces, (nineq, ndim + 1): a row [A, b] is A x + b <= 0."},
-        {"name": "interior_point", "role": "y", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[c]", "pack": {"address": 1}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: Feasible point must be a (ndim-1,) array", "doc": "A point strictly inside every halfspace, (ndim,)."}
+        {"name": "halfspaces", "role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,e]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 16}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: `halfspaces` should be a 2-dimensional array", "doc": "The halfspaces, (nineq, ndim + 1): a row [A, b] is A x + b <= 0."},
+        {"name": "interior_point", "role": "y", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[c]", "pack": {"address": 1}, "device_read": ["F32"], "dtype_pack": {"int": 18}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: Feasible point must be a (ndim-1,) array", "doc": "A point strictly inside every halfspace, (ndim,)."}
       ],
       "params": ["incremental", "qhull_options", "device"],
       "outputs": [
@@ -182,8 +182,8 @@
       "signature": ["tri", "xi", "*", "device"],
       "entry": {"operation": 48},
       "arrays": [
-        {"name": "tri", "role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: `points` should be a 2-dimensional array", "doc": "The points of the triangulation, (npoints, ndim), finite, of two or more dimensions."},
-        {"name": "xi", "role": "y", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 4}, "extents_pack": {"int": 5}, "doc": "The points to find, (..., ndim): one point, a list of points or a table of them."}
+        {"name": "tri", "role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 16}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: `points` should be a 2-dimensional array", "doc": "The points of the triangulation, (npoints, ndim), finite, of two or more dimensions."},
+        {"name": "xi", "role": "y", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 4}, "extents_pack": {"int": 5}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 18}, "doc": "The points to find, (..., ndim): one point, a list of points or a table of them."}
       ],
       "params": ["device"],
       "outputs": [

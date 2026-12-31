@@ -30,7 +30,7 @@ from core.science_ctx_slots import SURVIVAL_FN_CTX_SLOT
 from core.stable_radix_sort import stable_radix_bsum_len
 from core.transfer import transfer_download_list
 from survival.cox_tv_device import cox_tv_concordance_on, tv_path_on
-from survival.cox_tv_diag_device import strata_codes_on
+from survival.survival_device import strata_codes_on
 from survival.survival_device import SURV_TPB, Sorter, _in_w, _segments_of_i8, surv_down_w
 from survival.w64 import BP8, IP32, WP64, weq, wlt
 

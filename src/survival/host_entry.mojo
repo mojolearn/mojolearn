@@ -57,10 +57,11 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     11 .. 16 the column symbol of the array at address 0 .. 5 when it is one-dimensional in Python ("[n] or [n,c]":
     1 for a vector or an (n, 1) column, bindings/survival_unpack.mojo `_vec`; another count is refused in its words),
     17 .. 22 the dtype word of the array at address 0 .. 5 (lane w911: its device bit says the array lies in device
-    memory; the RUN reads it there and the refusals read it by RUN_SCAN; the groups' word stays int 8, the evaluation
-    times are host words)
+    memory; the RUN reads it there and the refusals read it by RUN_SCAN; the groups' word is int 8, and groups lent there
+    are coded there by RUN_CODES)
   floats (SURV_FN_FLOATS): 0 t_0 (log-rank) or tied_tol, 1 p (log-rank) or tau, 2 q
-THE RESULT: 0, or for the two log-rank tests a RESULT handle this entry mints (core/entry_result_fields.mojo; the
+THE RESULT: 0, or the array answers of ops 5 and 6 that stay on the device (`_Stays`: a call lent an array there, for an
+output of address 0), or for the two log-rank tests a RESULT handle this entry mints (core/entry_result_fields.mojo; the
 call body answers it: audit-p3-f3b SN2) holding lifelines' StatisticalResult fields as `_publish_test` of
 bindings/survival_native_door.mojo sets them: test_statistic, p_value, degrees_of_freedom, t_0, n_groups, the TEXT
 fields test_name, null_distribution and weightings (no value for None), and p, q with the Fleming-Harrington
@@ -72,18 +73,25 @@ survival/survival_device.mojo `_joined_w`). No serial row loop is added; nothing
 door did not copy. State: none (no slot, no global): a CPU and a GPU library may both compile this file.
 """
 from std.memory import bitcast, unsafe_memcpy
+from core.admitted_refusals import admitted_finite_wording
+from core.label_storage_impl import LABELS_CONTINUOUS_WORDS
+from core.device_lent import LentAnswers, LentSlots, device_answer_end, device_view, lent_words, words_home
 from core.device_write import on_device
+from core.fold_x_word import fold_x_wide_word
 from core.lent_wide import LentWide
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_words, native_descriptor_report
 from core.host_finite_scan import host_all_finite_f64
 from core.member_abi import MemberMatrix
-from core.member_labels import MemberLabels, member_labels_encode
+from core.member_labels import member_labels_encode
 from survival.common import F64P, I32P, any_not_binary, any_not_positive, min_max, censored_at
 from survival.run import (
     Words, run_host, MetricRequest, LogrankRequest, ScanRequest, RUN_PAIRS, RUN_AUC, RUN_BRIER, SCAN_WORDS,
     SCAN_NOT_FINITE, SCAN_NOT_BINARY, SCAN_NOT_POSITIVE, SCAN_CENSORED_AT, MR_THERE_T, MR_THERE_E, MR_THERE_RISK,
-    MR_THERE_TRAIN_T, MR_THERE_TRAIN_E, LR_THERE_DUR, LR_THERE_EV, LR_THERE_WT, LR_THERE_DUR_B, LR_THERE_EV_B,
+    MR_THERE_TRAIN_T, MR_THERE_TRAIN_E, MR_THERE_TIMES, SCAN_NOT_RISING, SCAN_RISING, SCAN_NOT_WHOLE, SCAN_WHOLE,
+    CodesRequest, LR_THERE_CODES, LR_THERE_DUR, LR_THERE_EV, LR_THERE_WT, LR_THERE_DUR_B, LR_THERE_EV_B,
     LR_THERE_WT_B,
 )
 from survival.metrics import (
@@ -95,6 +103,7 @@ from survival.logrank import (
 from survival.door_run import surv_check_groups, surv_check_label_count, surv_check_group_count
 from survival.native_abi import SURVIVAL_OP_DEVICE_RUN
 from core.result_store import ResultArray
+from core.fn_entry_kit import FN_F64
 from core.fn_entry_kit import field_f64, field_i64, field_text, fields_mint  # one set (lane W2-CORE)
 
 comptime SURV_FN_ABI = "mojolearn.survival.functions.v1"
@@ -285,21 +294,36 @@ def _pair(run: NativeDescriptorCall, there: Bool, address: Int, rows: Int, n: In
     return _Pair(event, time, n, there, span[0], span[1])
 
 
-def _times(run: NativeDescriptorCall, address: Int, nt: Int, who: String, test: _Pair) raises:
+def _times(run: NativeDescriptorCall, there: Bool, address: Int, nt: Int, who: String, test: _Pair) raises:
     """bindings/survival_metrics_door.mojo `_times`: at least one, finite, strictly increasing, inside the test
-    data's follow-up [min time, max time) (scikit-survival). The times are the caller's evaluation points: host words in
-    every call (the schema does not lend them)."""
-    _ = _admit(run, False, address, nt, who, "times")
-    if nt < 1:
-        raise Error("ValueError: " + who + ": times must hold at least one time")
-    var p = F64P(unsafe_from_address=address)
-    for k in range(1, nt):  # small-loop(the caller's evaluation times)
-        if not (p[unsafe_offset=k] > p[unsafe_offset=k - 1]):
-            raise Error("ValueError: " + who + ": times must be strictly increasing")
+    data's follow-up [min time, max time) (scikit-survival). Times lent on the device are read by one scan there."""
+    var first = 0.0
+    var last = 0.0
+    var rising = True
+    if there and nt > 0:
+        var found = List[Float64](length=SCAN_WORDS, fill=0.0)
+        var flags = _scan(run, address, nt, SCAN_RISING, 0.0, found)
+        if (flags & SCAN_NOT_FINITE) != 0:
+            raise Error("ValueError: " + who + ": times must be finite (NaN or infinity found)")
+        rising = (flags & SCAN_NOT_RISING) == 0
+        first = found[1]  # (of increasing times the least is the first and the greatest the last)
+        last = found[2]
+    else:
+        _ = _admit(run, False, address, nt, who, "times")
+        if nt < 1:
+            raise Error("ValueError: " + who + ": times must hold at least one time")
+        var p = F64P(unsafe_from_address=address)
+        for k in range(1, nt):  # small-loop(the caller's evaluation times)
+            if not (p[unsafe_offset=k] > p[unsafe_offset=k - 1]):
+                rising = False
+        first = p[unsafe_offset=0]
+        last = p[unsafe_offset=nt - 1]
+    if not rising:
+        raise Error("ValueError: " + who + ": times must be strictly increasing")
     var range_ = test.range_of_times()
     var lo = range_[0]
     var hi = range_[1]
-    if not (p[unsafe_offset=0] >= lo and p[unsafe_offset=nt - 1] < hi):
+    if not (first >= lo and last < hi):
         raise Error("ValueError: " + who + ": all times must be within follow-up time of test data: ["
                     + String(lo) + "; " + String(hi) + "[")
 
@@ -382,9 +406,9 @@ def _concordance(lifelines: Bool, a: _IP, q: _IP, f: _FP, run: NativeDescriptorC
 
 @always_inline
 def _pairs_there(q: _IP) -> Int:
-    """The request's `there` of the four IPCW metrics (addresses 0 train, 1 test, 2 the estimate)."""
+    """The request's `there` of the four IPCW metrics (addresses 0 train, 1 test, 2 the estimate, 3 the times)."""
     return (_mark(q, 0, MR_THERE_TRAIN_T | MR_THERE_TRAIN_E) | _mark(q, 1, MR_THERE_T | MR_THERE_E)
-            | _mark(q, 2, MR_THERE_RISK))
+            | _mark(q, 2, MR_THERE_RISK) | _mark(q, 3, MR_THERE_TIMES))
 
 
 def _concordance_ipcw(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
@@ -429,19 +453,56 @@ def _concordance_ipcw(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
 # ---- the time-dependent AUC and the Brier scores
 
 
-def _dynamic_auc(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
-    """bindings/survival_metrics_door.mojo `survival_dynamic_auc`: auc (t words) and mean_auc into the outputs."""
+struct _Stays(Movable):
+    """The answers of a metric that stay on the device: an output of address 0 of a call lent an array there
+    (core/function_call.mojo `_answered_there`), `nt` float64 words each, as a hand-off slot the RUN writes."""
+    var answers: LentAnswers
+    var slots: LentSlots
+    var fields: List[ResultArray]
+
+    def __init__(out self):
+        self.answers = LentAnswers(True)
+        self.slots = LentSlots()
+        self.fields = List[ResultArray]()
+
+    def place(mut self, nt: Int, mut address: Int) raises -> Int:
+        """The word of one more answer; `address`: where its words lie on the device."""
+        address = self.answers.alloc(8 * nt)
+        return fold_x_wide_word(self.slots.slot(address, 2 * nt))
+
+    def land(mut self, k: Int, name: String, nt: Int, address: Int) raises:
+        """Answer k, its run done, as the RESULT's next field."""
+        device_answer_end(sequence_ctx(), address, nt, FN_F64)
+        self.fields.append(self.answers.field(k, name.copy(), FN_F64, [nt]))
+
+    def mint(mut self) raises -> Int:
+        """The RESULT's handle; 0 where no answer stayed."""
+        if len(self.fields) == 0:
+            return 0
+        var made = List[ResultArray]()
+        swap(made, self.fields)
+        return fields_mint(made^)
+
+
+def _dynamic_auc(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises -> Int:
+    """bindings/survival_metrics_door.mojo `survival_dynamic_auc`: auc (t words) and mean_auc into the outputs; the RESULT
+    of an auc that stays on the device, else 0."""
     var who = String("cumulative_dynamic_auc")
     var train = _pair(run, _there(q, 0), a[unsafe_offset=0], q[unsafe_offset=2], q[unsafe_offset=0], who, "survival_train")
     var test = _pair(run, _there(q, 1), a[unsafe_offset=1], q[unsafe_offset=3], q[unsafe_offset=1], who, "survival_test")
     var n = test.n
     var nt = q[unsafe_offset=6]
     _one_column(a, q, 3, who, "times")
-    _times(run, a[unsafe_offset=3], nt, who, test)
+    _times(run, _there(q, 3), a[unsafe_offset=3], nt, who, test)
     _estimate(run, _there(q, 2), a[unsafe_offset=2], q[unsafe_offset=4], q[unsafe_offset=5], n, nt, who)
     var tol = _tol(f[unsafe_offset=0])
     var auc = a[unsafe_offset=_OUT]
     var mean_auc = a[unsafe_offset=_OUT + 1]
+    var stays = _Stays()
+    var left = auc == 0 and _pairs_there(q) != 0
+    var auc_at = 0
+    if left:
+        auc = stays.place(nt, auc_at)
     if auc == 0 or mean_auc == 0:
         raise Error("RuntimeError: survival function entry: cumulative_dynamic_auc's outputs are not given")
     var req = MetricRequest(RUN_AUC)
@@ -460,18 +521,21 @@ def _dynamic_auc(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises:
     req.out = auc
     req.out_scalar = mean_auc
     _run(run, req.write())
+    if left:
+        stays.land(0, String("auc"), nt, auc_at)
+    return stays.mint()
 
 
-def _brier(integrated: Bool, a: _IP, q: _IP, run: NativeDescriptorCall) raises:
+def _brier(integrated: Bool, a: _IP, q: _IP, run: NativeDescriptorCall) raises -> Int:
     """bindings/survival_metrics_door.mojo `_brier` (brier_score: times and the scores; integrated_brier_score: the
-    trapezoid integral over the time range divided by it)."""
+    trapezoid integral over the time range divided by it); the RESULT of the answers that stay on the device, else 0."""
     var who = String("integrated_brier_score") if integrated else String("brier_score")
     var train = _pair(run, _there(q, 0), a[unsafe_offset=0], q[unsafe_offset=2], q[unsafe_offset=0], who, "survival_train")
     var test = _pair(run, _there(q, 1), a[unsafe_offset=1], q[unsafe_offset=3], q[unsafe_offset=1], who, "survival_test")
     var n = test.n
     var nt = q[unsafe_offset=6]
     _one_column(a, q, 3, who, "times")
-    _times(run, a[unsafe_offset=3], nt, who, test)
+    _times(run, _there(q, 3), a[unsafe_offset=3], nt, who, test)
     if integrated and nt < 2:
         raise Error("ValueError: At least two time points must be given")
     _estimate(run, _there(q, 2), a[unsafe_offset=2], q[unsafe_offset=4], q[unsafe_offset=5], n, nt, who)
@@ -490,6 +554,16 @@ def _brier(integrated: Bool, a: _IP, q: _IP, run: NativeDescriptorCall) raises:
     var own_area = List[Float64](length=0 if integrated else 1, fill=0.0)
     var scores = Int(own_scores.unsafe_ptr()) if integrated else a[unsafe_offset=_OUT + 1]
     var area = a[unsafe_offset=_OUT] if integrated else Int(own_area.unsafe_ptr())
+    var stays = _Stays()
+    var lent = _pairs_there(q) != 0
+    var times_left = lent and not integrated and a[unsafe_offset=_OUT] == 0
+    var scores_left = lent and not integrated and scores == 0
+    var times_at = 0
+    var scores_at = 0
+    if times_left:
+        times_at = stays.answers.alloc(8 * nt)
+    if scores_left:
+        scores = stays.place(nt, scores_at)
     if scores == 0 or area == 0:
         raise Error("RuntimeError: survival function entry: " + who + "'s outputs are not given")
     var req = MetricRequest(RUN_BRIER)
@@ -507,11 +581,38 @@ def _brier(integrated: Bool, a: _IP, q: _IP, run: NativeDescriptorCall) raises:
     req.out = scores
     req.out_scalar = area
     _run(run, req.write())
-    if not integrated and a[unsafe_offset=_OUT] != 0:
-        # brier_score's first value is the evaluation times as given (the door's PACK copy)
-        unsafe_memcpy(dest=F64P(unsafe_from_address=a[unsafe_offset=_OUT]), src=F64P(unsafe_from_address=a[unsafe_offset=3]), count=nt)
+    # brier_score's first value is the evaluation times as given (the door's PACK copy)
+    if times_left:
+        _times_kept(a[unsafe_offset=3], _there(q, 3), nt, times_at)
+        stays.land(0, String("times"), nt, times_at)
+    elif not integrated and a[unsafe_offset=_OUT] != 0:
+        _times_home(a[unsafe_offset=3], _there(q, 3), nt, a[unsafe_offset=_OUT])
+    if scores_left:
+        stays.land(1 if times_left else 0, String("brier_scores"), nt, scores_at)
     _ = len(own_scores)
     _ = len(own_area)
+    return stays.mint()
+
+
+def _times_kept(times: Int, there: Bool, nt: Int, dst: Int) raises:
+    """The times as an answer's own device words at `dst`: a copy there, or the caller's host words sent up once."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = sequence_ctx()
+        var src = lent_words[DType.uint64](ctx, times, nt, there)
+        var to = device_view[DType.uint64](ctx, dst, nt)
+        ctx.enqueue_copy(dst_buf=to, src_buf=src)
+        ctx.synchronize()
+        _ = src^  # read and written by the copy above
+        _ = to^
+
+
+def _times_home(times: Int, there: Bool, nt: Int, dst: Int) raises:
+    """The times into the caller's own host array."""
+    if there:
+        var home = words_home[DType.uint64](times, nt)
+        unsafe_memcpy(dest=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst), src=home.unsafe_ptr(), count=nt)
+        return
+    unsafe_memcpy(dest=F64P(unsafe_from_address=dst), src=F64P(unsafe_from_address=times), count=nt)
 
 
 # ---- the log-rank tests
@@ -647,9 +748,26 @@ def _logrank(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises -> Int:
     var n = q[unsafe_offset=0]
     var g = q[unsafe_offset=1]
     var codes = List[Int32]()
-    var labels = member_labels_encode(MemberMatrix(a[unsafe_offset=1], g, 1, q[unsafe_offset=8]), who, codes)
-    surv_check_label_count(g, n)
-    var k = labels.count()
+    var codes_at = 0  # the codes on the device, of groups lent there
+    var k = 0
+    var rooms = LentAnswers(True)  # (empty, for host groups)
+    if on_device(q[unsafe_offset=8]):
+        surv_check_label_count(g, n)
+        if g > 0:
+            # what a class label may be is core/member_labels.mojo's rule: finite and whole
+            var found = List[Float64](length=SCAN_WORDS, fill=0.0)
+            var flags = _scan(run, a[unsafe_offset=1], g, SCAN_WHOLE, 0.0, found)
+            if (flags & SCAN_NOT_FINITE) != 0:
+                raise Error("ValueError: " + admitted_finite_wording(who, "y"))
+            if (flags & SCAN_NOT_WHOLE) != 0:
+                raise Error(LABELS_CONTINUOUS_WORDS)
+            codes_at = rooms.room(g)
+            _run(run, CodesRequest(a[unsafe_offset=1], g, codes_at, Int(found.unsafe_ptr())).write())
+            k = Int(found[0])
+    else:
+        var labels = member_labels_encode(MemberMatrix(a[unsafe_offset=1], g, 1, q[unsafe_offset=8]), who, codes)
+        surv_check_label_count(g, n)
+        k = labels.count()
     surv_check_group_count(k)
     _one_column(a, q, 2, who, "event_observed")
     _ = _admit(run, _there(q, 0), a[unsafe_offset=0], n, who, "event_durations")
@@ -666,13 +784,13 @@ def _logrank(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises -> Int:
     req.dur = a[unsafe_offset=0]
     req.ev = a[unsafe_offset=2] if a[unsafe_offset=2] != 0 else Int(ones.unsafe_ptr())
     req.wt = a[unsafe_offset=3] if a[unsafe_offset=3] != 0 else Int(ones.unsafe_ptr())
-    req.codes = Int(codes.unsafe_ptr())
-    req.there = (_mark(q, 0, LR_THERE_DUR) | (_mark(q, 2, LR_THERE_EV) if a[unsafe_offset=2] != 0 else 0)
+    req.codes = Int(codes.unsafe_ptr()) if codes_at == 0 else codes_at
+    req.there = ((LR_THERE_CODES if codes_at != 0 else 0) | _mark(q, 0, LR_THERE_DUR) | (_mark(q, 2, LR_THERE_EV) if a[unsafe_offset=2] != 0 else 0)
                  | (_mark(q, 3, LR_THERE_WT) if a[unsafe_offset=3] != 0 else 0))
     var test = _logrank_run(run, req, t0, weighting, pq)
     _ = len(ones)
     _ = len(codes)
-    _ = labels.count()
+    _ = rooms^  # (the codes' words, read by the run above)
     return _publish_test(test, who, t0, weighting, pq, k)
 
 
@@ -685,6 +803,8 @@ def _widened(mut wide: LentWide, operation: Int, q: _IP) raises:
     var any = 0
     for k in range(6):  # small-loop(the request's arrays)
         any |= q[unsafe_offset=_DTYPE + k]
+    if operation == SURV_FN_LOGRANK:
+        wide.array(1, 8, q[unsafe_offset=1])  # (the groups, whose dtype word is int 8)
     if not on_device(any):
         return
     var rows: List[Int]  # by address: the int of its rows and, after them, of its second extent (a vector reads 1)
@@ -705,8 +825,8 @@ def _widened(mut wide: LentWide, operation: Int, q: _IP) raises:
         rows = [2, 3, 4]
         cols = [0, 1, 13]
     else:
-        rows = [2, 3, 4]
-        cols = [0, 1, 5]
+        rows = [2, 3, 4, 6]
+        cols = [0, 1, 5, 14]
     for k in range(len(rows)):  # small-loop(the operation's arrays)
         if rows[k] >= 0:
             wide.array(k, _DTYPE + k, q[unsafe_offset=rows[k]] * q[unsafe_offset=cols[k]])
@@ -739,9 +859,9 @@ def survival_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         elif operation == SURV_FN_CONCORDANCE_IPCW:
             _concordance_ipcw(a, q, f, run)
         elif operation == SURV_FN_DYNAMIC_AUC:
-            _dynamic_auc(a, q, f, run)
+            minted = _dynamic_auc(a, q, f, run)
         else:
-            _brier(operation == SURV_FN_INTEGRATED_BRIER, a, q, run)
+            minted = _brier(operation == SURV_FN_INTEGRATED_BRIER, a, q, run)
         wide.keep()  # its words are read by the runs above
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = minted
         return 0

@@ -1208,6 +1208,35 @@ def _list_item[oi: MutOrigin, ok: MutOrigin, ov: MutOrigin, //, STEP: Int](
 # ---------------------------------------------------------------- the answers
 
 
+struct HullField[dt: DType](Copyable, Movable):
+    """One table of an answer: its `count` words on the host, or, for a call whose arrays lie on the device, the number of
+    the device answer that holds them (`kept`, in x_neighbors/lent_out.mojo `GraphLent`; `words` is then empty)."""
+    var words: List[Scalar[Self.dt]]
+    var count: Int
+    var kept: Int
+
+    def __init__(out self):
+        self.words = List[Scalar[Self.dt]]()
+        self.count = 0
+        self.kept = -1
+
+    def __init__(out self, var words: List[Scalar[Self.dt]]):
+        self.count = len(words)
+        self.words = words^
+        self.kept = -1
+
+    def __init__(out self, *, count: Int, kept: Int):
+        self.words = List[Scalar[Self.dt]]()
+        self.count = count
+        self.kept = kept
+
+    def taken(mut self) -> List[Scalar[Self.dt]]:
+        """The host words, moved out."""
+        var got = List[Scalar[Self.dt]]()
+        swap(got, self.words)
+        return got^
+
+
 trait HullExec:
     """Where the steps run, on the facets of the hull it has found."""
 
@@ -1234,11 +1263,15 @@ trait HullExec:
         """Whether a step since `clear` set the step word."""
         ...
 
-    def ints(mut self, at: Int, count: Int) raises -> List[Int32]:
+    def ints(mut self, at: Int, count: Int) raises -> HullField[DType.int32]:
         ...
 
-    def numbers(mut self, at: Int, count: Int) raises -> List[UInt64]:
+    def numbers(mut self, at: Int, count: Int) raises -> HullField[DType.uint64]:
         """Float64 numbers, as their words."""
+        ...
+
+    def set_int(mut self, at: Int, value: Int) raises:
+        """One word of the int32 arena, where the tables before it end."""
         ...
 
     def put(mut self, at: Int, words: List[UInt64]) raises:
@@ -1256,56 +1289,56 @@ trait HullExec:
 
 
 struct HullAnswer(Movable):
-    var vertices: List[Int32]
-    var simplices: List[Int32]
-    var neighbors: List[Int32]
-    var equations: List[UInt64]  # (float64 numbers here are their words)
-    var area: List[UInt64]
-    var volume: List[UInt64]
+    var vertices: HullField[DType.int32]
+    var simplices: HullField[DType.int32]
+    var neighbors: HullField[DType.int32]
+    var equations: HullField[DType.uint64]  # (float64 numbers here are their words)
+    var area: HullField[DType.uint64]
+    var volume: HullField[DType.uint64]
 
     def __init__(out self):
-        self.vertices = List[Int32]()
-        self.simplices = List[Int32]()
-        self.neighbors = List[Int32]()
-        self.equations = List[UInt64]()
-        self.area = List[UInt64]()
-        self.volume = List[UInt64]()
+        self.vertices = HullField[DType.int32]()
+        self.simplices = HullField[DType.int32]()
+        self.neighbors = HullField[DType.int32]()
+        self.equations = HullField[DType.uint64]()
+        self.area = HullField[DType.uint64]()
+        self.volume = HullField[DType.uint64]()
 
 
 struct DelaunayAnswer(Movable):
-    var simplices: List[Int32]
-    var neighbors: List[Int32]
-    var outline: List[Int32]
-    var one: List[Int32]  # a simplex of each point: the lowest
-    var near_ptr: List[Int32]
-    var near: List[Int32]
+    var simplices: HullField[DType.int32]
+    var neighbors: HullField[DType.int32]
+    var outline: HullField[DType.int32]
+    var one: HullField[DType.int32]  # a simplex of each point: the lowest
+    var near_ptr: HullField[DType.int32]
+    var near: HullField[DType.int32]
 
     def __init__(out self):
-        self.simplices = List[Int32]()
-        self.neighbors = List[Int32]()
-        self.outline = List[Int32]()
-        self.one = List[Int32]()
-        self.near_ptr = List[Int32]()
-        self.near = List[Int32]()
+        self.simplices = HullField[DType.int32]()
+        self.neighbors = HullField[DType.int32]()
+        self.outline = HullField[DType.int32]()
+        self.one = HullField[DType.int32]()
+        self.near_ptr = HullField[DType.int32]()
+        self.near = HullField[DType.int32]()
 
 
 struct VoronoiAnswer(Movable):
     """The vertices (count x d), the ridges (their two points, and their vertices as lists with -1 for one at infinity) and
     each point's region as such a list."""
-    var vertices: List[UInt64]  # float64 numbers' words
-    var ridge_points: List[Int32]
-    var ridge_ptr: List[Int32]
-    var ridges: List[Int32]
-    var region_ptr: List[Int32]
-    var regions: List[Int32]
+    var vertices: HullField[DType.uint64]  # float64 numbers' words
+    var ridge_points: HullField[DType.int32]
+    var ridge_ptr: HullField[DType.int32]
+    var ridges: HullField[DType.int32]
+    var region_ptr: HullField[DType.int32]
+    var regions: HullField[DType.int32]
 
     def __init__(out self):
-        self.vertices = List[UInt64]()
-        self.ridge_points = List[Int32]()
-        self.ridge_ptr = List[Int32]()
-        self.ridges = List[Int32]()
-        self.region_ptr = List[Int32]()
-        self.regions = List[Int32]()
+        self.vertices = HullField[DType.uint64]()
+        self.ridge_points = HullField[DType.int32]()
+        self.ridge_ptr = HullField[DType.int32]()
+        self.ridges = HullField[DType.int32]()
+        self.region_ptr = HullField[DType.int32]()
+        self.regions = HullField[DType.int32]()
 
 
 def _rows[E: HullExec](mut e: E, outer: Bool) raises -> Int:
@@ -1390,18 +1423,18 @@ def _hull_tables[E: HullExec](mut e: E, mut corners: Int) raises -> Int:
 struct SphereAnswer(Movable):
     """`SphericalVoronoi`: the vertices (facets x dim), each point's facets ascending and (in space) in their order around
     it, and the regions' sizes (2 and 3 dimensions)."""
-    var vertices: List[UInt64]  # float64 numbers' words
-    var region_ptr: List[Int32]
-    var regions: List[Int32]
-    var ordered: List[Int32]
-    var areas: List[UInt64]
+    var vertices: HullField[DType.uint64]  # float64 numbers' words
+    var region_ptr: HullField[DType.int32]
+    var regions: HullField[DType.int32]
+    var ordered: HullField[DType.int32]
+    var areas: HullField[DType.uint64]
 
     def __init__(out self):
-        self.vertices = List[UInt64]()
-        self.region_ptr = List[Int32]()
-        self.regions = List[Int32]()
-        self.ordered = List[Int32]()
-        self.areas = List[UInt64]()
+        self.vertices = HullField[DType.uint64]()
+        self.region_ptr = HullField[DType.int32]()
+        self.regions = HullField[DType.int32]()
+        self.ordered = HullField[DType.int32]()
+        self.areas = HullField[DType.uint64]()
 
 
 def sphere_answer[E: HullExec](mut e: E, param: List[UInt64]) raises -> SphereAnswer:
@@ -1442,22 +1475,22 @@ def sphere_answer[E: HullExec](mut e: E, param: List[UInt64]) raises -> SphereAn
 struct HalfspaceAnswer(Movable):
     """`HalfspaceIntersection`: the dual points' hull (its corners, area and volume), its facets in one plane as one (their
     points as lists, their planes) and the point where each one's halfspaces meet."""
-    var vertices: List[Int32]
-    var area: List[UInt64]  # float64 numbers' words
-    var volume: List[UInt64]
-    var facet_ptr: List[Int32]
-    var facets: List[Int32]
-    var planes: List[UInt64]  # float64 numbers' words
-    var meets: List[UInt64]
+    var vertices: HullField[DType.int32]
+    var area: HullField[DType.uint64]  # float64 numbers' words
+    var volume: HullField[DType.uint64]
+    var facet_ptr: HullField[DType.int32]
+    var facets: HullField[DType.int32]
+    var planes: HullField[DType.uint64]  # float64 numbers' words
+    var meets: HullField[DType.uint64]
 
     def __init__(out self):
-        self.vertices = List[Int32]()
-        self.area = List[UInt64]()
-        self.volume = List[UInt64]()
-        self.facet_ptr = List[Int32]()
-        self.facets = List[Int32]()
-        self.planes = List[UInt64]()
-        self.meets = List[UInt64]()
+        self.vertices = HullField[DType.int32]()
+        self.area = HullField[DType.uint64]()
+        self.volume = HullField[DType.uint64]()
+        self.facet_ptr = HullField[DType.int32]()
+        self.facets = HullField[DType.int32]()
+        self.planes = HullField[DType.uint64]()
+        self.meets = HullField[DType.uint64]()
 
 
 def halfspace_answer[E: HullExec](mut e: E, param: List[UInt64]) raises -> HalfspaceAnswer:
@@ -1503,16 +1536,14 @@ def halfspace_answer[E: HullExec](mut e: E, param: List[UInt64]) raises -> Halfs
     return got^
 
 
-def search_answer[E: HullExec](mut e: E, first: Int, slack: UInt64) raises -> List[Int32]:
+def search_answer[E: HullExec](mut e: E, first: Int, slack: UInt64) raises:
     """`scipy.spatial.tsearch`: for each point from number `first` on (they take no part in the triangulation:
     `HullPoints.take`), the simplex of `delaunay_answer`'s rows that holds it, the lowest when it lies on a side several
-    share, -1 outside the hull. Every sign is exact (`orient_cell`), so the answer is the same on every column."""
-    var at = e.places()
+    share, -1 outside the hull: the words at `one` + `first`. Every sign is exact (`orient_cell`), so the answer is the
+    same on every column."""
     var m = _rows(e, False)
     _holds(e, m)
-    var asked = at.n - first
-    e.run[TAB_FIND](asked, first + (m << 32), Int(slack))
-    return e.ints(at.one + first, asked)
+    e.run[TAB_FIND](e.places().n - first, first + (m << 32), Int(slack))
 
 
 def delaunay_near[E: HullExec](mut e: E, m: Int) raises -> Int:
@@ -1557,8 +1588,8 @@ def delaunay_answer[E: HullExec](mut e: E) raises -> DelaunayAnswer:
 
 
 def _lists[E: HullExec](
-    mut e: E, points: Bool, entries: Int, lists: Int, vertices: Int, ordered: Bool, mut ptr: List[Int32],
-    mut items: List[Int32],
+    mut e: E, points: Bool, entries: Int, lists: Int, vertices: Int, ordered: Bool, mut ptr: HullField[DType.int32],
+    mut items: HullField[DType.int32],
 ) raises -> Int:
     """The Voronoi vertices of each point's simplices, or of each edge's, without repeats: in their order around the point
     or the edge (`ordered`), else ascending; -1 before them when they reach infinity. The number of lists kept."""
@@ -1581,8 +1612,8 @@ def _lists[E: HullExec](
     e.run[TAB_LIVE_MARK](lists, which, 0)
     var kept = e.total(lists)
     e.run[TAB_LIVE_PUT](lists, which, 0)
-    ptr = e.ints(at.iptr, kept)
-    ptr.append(Int32(count))
+    e.set_int(at.iptr + kept, count)  # (the end of the last list: `iptr` has a word more than the most lists)
+    ptr = e.ints(at.iptr, kept + 1)
     return kept
 
 

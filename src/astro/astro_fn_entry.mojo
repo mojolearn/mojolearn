@@ -26,8 +26,8 @@ THE REQUEST (descriptor; all words borrowed for the call; the generic call keeps
   ints (ASTRO_FN_INTS): 0..5 each input's rank, 6 + 8k input k's extents (8 words), 54 scalar_first, 55 inverse,
     56 degrees / deg, 57 max_iter / newton_iterations / max_steps (the frames: ell is given), 58 59 the lent texts' byte
     counts (the frames: 58 the count of ell's numbers), 60 + k input k's
-    dtype word (float32, core/device_write.mojo DEVICE_ARRAY_BIT where it is lent on the device; a propagation's t_eval,
-    whose times are checked on the host, never is)
+    dtype word (float32, core/device_write.mojo DEVICE_ARRAY_BIT where it is lent on the device; a propagation's
+    t_eval is then checked there: astro/times_lent.mojo)
   the constants of the orbits' forces (lane w1227), each an array of any shape or a number, None (address 0) its default:
     constant k (mu, j2, r_eq, ballistic_coefficient, rho0, h0, scale_height, omega, g: astro/plan.mojo F_MU + k) at address
     9 + k, its rank int 66 + 10 k, its extents the 8 after it, its dtype word the next. One number of the host is the float
@@ -48,7 +48,7 @@ from core.member_abi import MEMBER_F32
 from core.result_store import ResultArray
 from core.session_context import sequence_ctx
 from core.fn_f5_shared import (
-    f5_lent, f5_lent_text, f5_shape_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field,
+    f5_lent_text, f5_shape_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field,
     f5_addr, f5_mint, f5_singles,
 )
 from astro.plan import (
@@ -62,6 +62,7 @@ from astro.plan import (
 )
 from astro.orbit import astro_times_check
 from astro.orbit_ivs import orbit_ivs_floats
+from astro.times_lent import times_check_there
 from astro.astro_run import (
     ASTRO_MAX_ELEMENTS, AstroConstants, AstroPlan, astro_where, astro_positive, astro_count, astro_plan_bodies, astro_out_shape,
     astro_trajectory_shape, astro_blank, astro_floats, astro_words, astro_orbit_words, astro_euler_seq,
@@ -512,12 +513,16 @@ def _propagate(ballistic: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result:
     astro_check_drag(force, op, ballistic, coefficient, where)
     var plan = _orbit_plan(q, full, "t_eval", where)
     var t_count = astro_count(_shape(q, 2))
-    astro_times_check(a[unsafe_offset=2], t_count, fl[F_T0])
+    var last: Float32  # the last output time
+    if on_device(q[unsafe_offset=_I_DTYPE + 2]):
+        last = times_check_there(a[unsafe_offset=2], t_count, fl[F_T0])
+    else:
+        astro_times_check(a[unsafe_offset=2], t_count, fl[F_T0])
+        last = f5_singles(a[unsafe_offset=2])[unsafe_offset=t_count - 1]
     if fixed:
-        astro_check_fixed_span(a[unsafe_offset=2], t_count, fl[F_T0], fl[F_DT], where)
+        astro_check_fixed_span(last, fl[F_T0], fl[F_DT], where)
     elif astro_is_ivs(op):  # the method's coefficients, and LSODA's scale of the times
-        var times = f5_lent[DType.float32](a[unsafe_offset=2], t_count)
-        orbit_ivs_floats(op, fl, Float64(times[t_count - 1]))
+        orbit_ivs_floats(op, fl, Float64(last))
     _run(a, q, full, plan, p^, fl, where, result)
 
 
