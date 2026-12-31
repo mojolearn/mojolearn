@@ -25,17 +25,21 @@ per call. No state."""
 from max.gpu.host import DeviceBuffer
 from core.d64_words import dv, dw
 from core.device_lent import LentAnswers, on_device_array  # lane w890: an array lent on the device
+from core.device_write import on_device
 from core.fn_entry_kit import (
-    FN_F32, FN_F64, FN_I32, FN_I64, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text, fn_text,
+    FN_F32, FN_F64, FN_I32, FN_I64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text, fn_text,
 )
+from core.fn_words import fn_word_int
 from core.member_dtypes import MEMBER_BOOL, MEMBER_I8
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from signal.design import window_check
-from signal.dft64 import minimum_phase_taps
-from signal.filter_forms import StateForm
+from signal.design_cells import StepArgs
+from signal.dft64 import minimum_phase_run
+from signal.form_cells import FORM_HEAD
+from signal.form_run import FormRun
 from signal.lti_fn import (
-    Simulation, Steps, respond, respond_frequencies, respond_steps, simulate_input, simulate_steps, to_discrete,
+    Simulation, respond, respond_frequencies, respond_steps, simulate_input, simulate_steps, step_table, to_discrete,
 )
 from signal.more_cells import (
     CMP_GREATER, CMP_LESS, MC_IMPULSE, MC_NOISE, MC_REGISTER_BIT, MC_REMAINDER, MC_WIENER, MC_WINDOW, NOISE_RUN,
@@ -53,6 +57,8 @@ from signal.samples_run import (
 )
 from signal.sampled_run import overlap_holds
 from signal.spectral_fn import chirp_z, convolve_spectra, envelope_signal, hilbert_plane, hilbert_signal, resample_signal, zoomed
+from signal.system_cells import SC_BACKWARDS, SC_DIVISOR
+from signal.system_run import line_given
 from signal.table_windows import TW_CHEBYSHEV, TW_COSINE, TW_KAISER_DERIVED, TW_TAYLOR, table_window
 from signal.windows import WIN_BOXCAR, WIN_EXPONENTIAL, WIN_GENERAL_HAMMING, WinSpec
 from signal.device.sig_device import _SIG_DEVCTX_SLOT
@@ -104,8 +110,9 @@ def _none() -> List[UInt64]:
 # ---------------------------------------------------------------- deconvolve, sepfir2d, minimum_phase
 
 
-def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """Arrays 0 signal, 1 divisor. A signal on the device is read there, and both answers stay there."""
+def _deconvolve[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """Arrays 0 signal, 1 divisor. One on the device is read there, and both answers stay there. THERE: the divisor is, whose
+    recurrence is laid there too (signal/system_cells.mojo SC_DIVISOR)."""
     var sx = mo_array(a, q, 0)
     var there = on_device_array(sx)
     var signal_shape = fn_shape_text(sx.dims)
@@ -115,9 +122,8 @@ def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     if dx.rank() > 1 or dx.count() == 0:
         raise Error("ValueError: Parameter divisor must be non-empty 1d array, but its shape is "
             + fn_shape_text(dx.dims) + "!")
-    var den = mo_numbers(dx, String("divisor"))
     var n = sx.count()
-    var d = len(den)
+    var d = dx.count()
     var names: List[String] = [String("quotient"), String("remainder")]
     var dtypes: List[Int] = [FN_F64, FN_F64]
     var out = FnResult(names^, dtypes^)
@@ -129,29 +135,26 @@ def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var held = List[DeviceBuffer[DType.uint64]](capacity=2)
     comptime if DEVICE:
         held.append(samples_on(sx.address, n, sx.dtype, there, signal_words))
-    var stay = LentAnswers(there)
+    var stays = there or THERE
+    var stay = LentAnswers(stays)
     var dst = stay.alloc(out, 0, [count])
+    # the divisor's recurrence: the state is the last d - 1 quotient terms
+    var order = max(d - 1, 1)
+    var table = step_table(order, 1, 1, max(count, 1))
+    var given = table.room() + 2 * order * order
+    var plan = FormRun[THERE](given + d, 1)
+    plan.numbers(given, dx)
     if count > 0:
-        if den[0] == 0.0:
+        if dv(plan.run.take(given, 1)[0]) == 0.0:
             raise Error("ValueError: BUG: filter coefficient a[0] == 0 not supported yet")
-        # the divisor's recurrence: the state is the last d - 1 quotient terms
-        var order = max(d - 1, 1)
-        var s = StateForm(order, 1, 1)
-        for j in range(d - 1):  # small-loop(the divisor's terms)
-            s.a[j] = -den[j + 1] / den[0]
-            s.c[j] = s.a[j]
-            if j > 0:
-                s.a[j * order + j - 1] = Float64(1)
-        s.b[0] = 1.0 / den[0]
-        s.d[0] = s.b[0]
+        plan.run.run[SC_DIVISOR](1, order * order, StepArgs(given, d, order, FORM_HEAD))
+        plan.run.put(table.first(), List[UInt64](length=order, fill=0))
         var u = List[UInt64]()
-        var step = Steps(s.a.copy(), s.b.copy(), List[Float64](length=order, fill=Float64(0)))
         comptime if DEVICE:
-            if not there:
+            if not stays:
                 held.append(samples_room(count))  # (the quotient's room, made before an address of `held` is taken)
-            var run = Simulation[DEVICE](s, step, u^, List[Float64](length=order, fill=Float64(0)), count,
-                                         Int(held[0].unsafe_ptr()), FN_F64)
-            if there:
+            var run = Simulation[DEVICE, THERE](plan, table, u^, count, Int(held[0].unsafe_ptr()), FN_F64)
+            if stays:
                 run.read_into(dst, 0, True)
             else:
                 run.read_into(Int(held[1].unsafe_ptr()), 0, True)
@@ -160,21 +163,69 @@ def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
             u.reserve(count)
             for i in range(count):  # small-loop(a copy of the driven terms)
                 u.append(signal_words[i])
-            var run = Simulation[DEVICE](s, step, u^, List[Float64](length=order, fill=Float64(0)), count)
+            var run = Simulation[DEVICE, THERE](plan, table, u^, count)
             run.read_into(dst)
             quot = samples_words[DType.float64](dst, count)
-    var words = List[UInt64](capacity=d)
-    for j in range(d):  # small-loop(the divisor's terms)
-        words.append(dw(den[j]))
+    var words = List[UInt64]()
+    comptime if not THERE:
+        words = plan.run.take(given, d)
     var q2: List[Int64] = [Int64(d), Int64(count)]
     var t = SampleTables(signal_words^, quot^, words^, q2^)
     comptime if DEVICE:
         t.lend_a(Int(held[0].unsafe_ptr()), n, FN_F64)
         if count > 0:
-            t.lend_b(dst if there else Int(held[1].unsafe_ptr()), count, FN_F64)
-        t.there = there
+            t.lend_b(dst if stays else Int(held[1].unsafe_ptr()), count, FN_F64)
+        comptime if THERE:
+            t.lend_c_words(plan.run.address(given), d)
+        t.there = stays
     samples_run[MC_REMAINDER, DType.uint64, 1, DEVICE](t, n, 8 * d, stay.alloc(out, 1, [n]))
     _ = held^  # read by the runs above, which have waited
+    _ = plan^
+    stay.give(out)
+    return out^
+
+
+def _taps_there(mut t: SampleTables, mut held: FormRun[True], h: FnArray, count: Int) raises:
+    """The smoothers' table of one filter (signal/samples_run.mojo `window_table`: its last row, the taps read backwards, is all that a
+    mirrored edge reads) as the tables' b on the device; `held` keeps it for the run."""
+    held.numbers(FORM_HEAD, h)
+    var rows = FORM_HEAD + count
+    held.run.run[SC_BACKWARDS](count, count, StepArgs(FORM_HEAD, rows + count * count, count))
+    t.lend_b(held.run.address(rows), (count + 1) * count, FN_F64)
+
+
+def _sepfir2d_there(a: FnIntPtr, q: FnIntPtr, x_given: FnArray, x_there: Bool, r: Int, c: Int) raises -> FnResult:
+    """`_sepfir2d` of a call lent an array: every array is read where it lies, the filtered rows are kept there for the columns."""
+    var x = x_given.copy()
+    var hrow = mo_array(a, q, 1)
+    var hcol = mo_array(a, q, 2)
+    var rows = x.dims[0]
+    var cols = x.dims[1]
+    var single = x.dtype == FN_F32
+    var out = mo_one(String("out"), FN_F32 if single else FN_F64)
+    var stay = LentAnswers(True)
+    var dst = stay.alloc(out, 0, x.dims)
+    if rows * cols == 0:
+        return out^
+    var held_row = FormRun[True](FORM_HEAD + r + (r + 1) * r, 1)
+    var held_col = FormRun[True](FORM_HEAD + c + (c + 1) * c, 1)
+    var t = SampleTables(samples_here(x, x_there), _none(), _none(), [Int64(cols), 1, Int64(r), Int64(EDGE_SYMMETRIC)])
+    if x_there:
+        t.lend_a(x.address, rows * cols, x.dtype)
+    _taps_there(t, held_row, hrow, r)
+    t.there = True
+    var between = stay.room(2 * rows * cols)
+    samples_run[SA_SAVGOL, DType.uint64, 1, True](t, rows * cols, 8 * r, between)
+    var t2 = SampleTables(_none(), _none(), _none(), [Int64(rows), Int64(cols), Int64(c), Int64(EDGE_SYMMETRIC)])
+    t2.lend_a(between, rows * cols, FN_F64)
+    _taps_there(t2, held_col, hcol, c)
+    t2.there = True
+    if single:
+        samples_run[SA_SAVGOL, DType.uint32, 1, True](t2, rows * cols, 8 * c, dst)
+    else:
+        samples_run[SA_SAVGOL, DType.uint64, 1, True](t2, rows * cols, 8 * c, dst)
+    _ = held_row^  # read by the runs above, which have waited
+    _ = held_col^
     stay.give(out)
     return out^
 
@@ -185,61 +236,63 @@ def _sepfir2d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var there = on_device_array(x)
     if x.rank() != 2:
         raise Error("ValueError: mojolearn.signal.sepfir2d: input must be 2-D, got shape " + fn_shape_text(x.dims))
+    var r = line_given(mo_array(a, q, 1), String("hrow"))
+    var c = line_given(mo_array(a, q, 2), String("hcol"))
+    if r % 2 != 1 or c % 2 != 1:
+        raise Error("ValueError: hrow and hcol must be odd length")
+    comptime if DEVICE:
+        if mo_lent(q):
+            return _sepfir2d_there(a, q, x, there, r, c)
     var hrow = mo_numbers(mo_array(a, q, 1), String("hrow"))
     var hcol = mo_numbers(mo_array(a, q, 2), String("hcol"))
-    if len(hrow) % 2 != 1 or len(hcol) % 2 != 1:
-        raise Error("ValueError: hrow and hcol must be odd length")
     var rows = x.dims[0]
     var cols = x.dims[1]
     var single = x.dtype == FN_F32
     var out = mo_one(String("out"), FN_F32 if single else FN_F64)
-    var stay = LentAnswers(there)
-    var dst = stay.alloc(out, 0, x.dims)
+    var dst = out.alloc(0, x.dims)
     if rows * cols == 0:
         return out^
     # beyond an edge scipy's filter reads the edge sample again: x(-1) = x(0)
-    var row_words: List[Int64] = [Int64(cols), 1, Int64(len(hrow)), Int64(EDGE_SYMMETRIC)]
-    var col_words: List[Int64] = [Int64(rows), Int64(cols), Int64(len(hcol)), Int64(EDGE_SYMMETRIC)]
-    var middle = List[UInt64]()
-    var between = 0
-    if there:
-        # lane w890: x read where it lies, the filtered rows kept there for the columns
-        var t = SampleTables(_none(), window_table(hrow), _none(), row_words^)
-        t.lend_a(x.address, rows * cols, x.dtype)
-        t.there = True
-        between = stay.room(2 * rows * cols)
-        samples_run[SA_SAVGOL, DType.uint64, 1, DEVICE](t, rows * cols, 8 * len(hrow), between)
-    else:
-        var t = SampleTables(samples_of(x), window_table(hrow), _none(), row_words^)
-        middle = samples_list[SA_SAVGOL, 1, DEVICE](t, rows * cols, 8 * len(hrow))
-    var t2 = SampleTables(middle^, window_table(hcol), _none(), col_words^)
-    if there:
-        t2.lend_a(between, rows * cols, FN_F64)
-        t2.there = True
+    var row_words: List[Int64] = [Int64(cols), 1, Int64(r), Int64(EDGE_SYMMETRIC)]
+    var col_words: List[Int64] = [Int64(rows), Int64(cols), Int64(c), Int64(EDGE_SYMMETRIC)]
+    var t = SampleTables(samples_of(x), window_table(hrow), _none(), row_words^)
+    var t2 = SampleTables(samples_list[SA_SAVGOL, 1, DEVICE](t, rows * cols, 8 * r), window_table(hcol), _none(), col_words^)
     if single:
-        samples_run[SA_SAVGOL, DType.uint32, 1, DEVICE](t2, rows * cols, 8 * len(hcol), dst)
+        samples_run[SA_SAVGOL, DType.uint32, 1, DEVICE](t2, rows * cols, 8 * c, dst)
     else:
-        samples_run[SA_SAVGOL, DType.uint64, 1, DEVICE](t2, rows * cols, 8 * len(hcol), dst)
-    stay.give(out)
+        samples_run[SA_SAVGOL, DType.uint64, 1, DEVICE](t2, rows * cols, 8 * c, dst)
     return out^
 
 
 def _minimum_phase[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """Array 0 h; words 0 method (0 homomorphic, 1 hilbert), 1 n_fft given, 2 n_fft, 3 half."""
     var hx = mo_array(a, q, 0)
+    var there = on_device_array(hx)
     if hx.rank() != 1:
         raise Error("ValueError: h must be 1-D and at least 2 samples long")
-    var h = mo_numbers(hx, String("h"))
+    var n = hx.count()
     var length = 0
     if mo_word(q, 1) != 0:
         length = mo_word(q, 2)
-        if length < max(len(h), 1):
-            raise Error("ValueError: n_fft must be at least len(h)==" + String(len(h)))
-    var asymmetric = False
-    var taps = minimum_phase_taps[DEVICE](h, mo_word(q, 0) == 1, length, mo_word(q, 3) != 0, asymmetric)
+        if length < max(n, 1):
+            raise Error("ValueError: n_fft must be at least len(h)==" + String(n))
+    var uneven = 0
+    var made = 0
+    var kept = 0
+    var run = minimum_phase_run[DEVICE](hx.address, n, hx.dtype, there, mo_word(q, 0) == 1, length, mo_word(q, 3) != 0,
+                                        uneven, made, kept)
     var out = mo_one(String("h_minimum"), FN_F64)
-    if asymmetric:
+    if run.take(uneven, 1)[0] != 0:
         out.notice(2, String("h does not appear to by symmetric, conversion may fail"))
+    if there:
+        var stay = LentAnswers(True)
+        run.land(made, kept, stay.alloc(out, 0, [kept]), FN_F64)
+        stay.give(out)
+        return out^
+    var words = run.take(made, kept)
+    var taps = List[Float64](capacity=kept)
+    for k in range(kept):  # small-loop(the taps)
+        taps.append(dv(words[k]))
     put_vector(out, 0, taps)
     return out^
 
@@ -247,8 +300,12 @@ def _minimum_phase[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 # ---------------------------------------------------------------- the windows
 
 
-def _window_of[DEVICE: Bool](code: Int, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """The window of a code: words 0 M, 1 sym, 2 center given; floats 0, 1 its parameters."""
+def _window_of[DEVICE: Bool](code: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """The window of a code: words 0 M, 1 sym, 2 center given; floats 0, 1 its parameters. Lane w1277: a parameter given
+    as a tensor on the device (its schema's "device_value": address 0 / int 54 the first, address 1 / int 55 the second)
+    is read there, widened into the run's table on the device; the host's check then reads the schema's stand-in, and a
+    parameter outside the window's domain gives NaN. Int 69 (the schema's "device_answers"): the caller keeps the window on
+    the device."""
     var length = mo_word(q, 0)
     var sym = mo_word(q, 1) != 0
     var count = 2 if code == WIN_EXPONENTIAL else 1
@@ -258,7 +315,15 @@ def _window_of[DEVICE: Bool](code: Int, q: FnIntPtr, f: FnF64Ptr) raises -> FnRe
     var words: List[Int64] = [Int64(code), Int64(count), Int64(1 if spec.center_none else 0), Int64(length),
                               Int64(1 if sym else 0)]
     var t = SampleTables(_none(), _none(), [dw(f[unsafe_offset=0]), dw(f[unsafe_offset=1])], words^)
-    samples_run[MC_WINDOW, DType.uint64, 1, DEVICE](t, length, 200, out.alloc(0, [length]))
+    var there = LentAnswers(DEVICE and length > 0 and fn_word_int(q, 69) != 0)
+    comptime if DEVICE:
+        t.there = there.there
+        if on_device(q[unsafe_offset=54]):
+            t.lend_c(0, Int(a[unsafe_offset=0]), FN_F32)
+        if on_device(q[unsafe_offset=55]):
+            t.lend_c(1, Int(a[unsafe_offset=1]), FN_F32)
+    samples_run[MC_WINDOW, DType.uint64, 1, DEVICE](t, length, 200, there.alloc(out, 0, [length]))
+    there.give(out)
     return out^
 
 
@@ -493,11 +558,29 @@ def _max_len_seq[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 # ---------------------------------------------------------------- the dispatch
 
 
+def _of_system[DEVICE: Bool, THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """The functions of a linear system (signal/lti_fn.mojo). THERE: one of its arrays lies on the device."""
+    if operation == MO_LSIM:
+        return simulate_input[DEVICE, THERE](a, q)
+    if operation == MO_IMPULSE or operation == MO_STEP:
+        return respond[DEVICE, THERE](a, q, operation == MO_IMPULSE)
+    if operation == MO_DLSIM:
+        return simulate_steps[DEVICE, THERE](a, q)
+    if operation == MO_DIMPULSE or operation == MO_DSTEP:
+        return respond_steps[DEVICE, THERE](a, q, operation == MO_DIMPULSE)
+    if operation == MO_FREQRESP or operation == MO_BODE:
+        return respond_frequencies[DEVICE, THERE](a, q, operation == MO_BODE)
+    return to_discrete[THERE](a, q, f)
+
+
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     if operation <= MO_OACONVOLVE:
         return convolve_spectra[DEVICE](a, q, f, operation == MO_OACONVOLVE)
     if operation == MO_DECONVOLVE:
-        return _deconvolve[DEVICE](a, q)
+        comptime if DEVICE:
+            if on_device(q[unsafe_offset=55]):
+                return _deconvolve[DEVICE, True](a, q)
+        return _deconvolve[DEVICE, False](a, q)
     if operation == MO_SEPFIR2D:
         return _sepfir2d[DEVICE](a, q)
     if operation == MO_MINIMUM_PHASE:
@@ -533,22 +616,15 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
         return _unit_impulse[DEVICE](a, q, f)
     if operation == MO_MAX_LEN_SEQ:
         return _max_len_seq[DEVICE](a, q)
-    if operation == MO_LSIM:
-        return simulate_input[DEVICE](a, q)
-    if operation == MO_IMPULSE or operation == MO_STEP:
-        return respond[DEVICE](a, q, operation == MO_IMPULSE)
-    if operation == MO_DLSIM:
-        return simulate_steps[DEVICE](a, q)
-    if operation == MO_DIMPULSE or operation == MO_DSTEP:
-        return respond_steps[DEVICE](a, q, operation == MO_DIMPULSE)
-    if operation == MO_FREQRESP or operation == MO_BODE:
-        return respond_frequencies[DEVICE](a, q, operation == MO_BODE)
-    if operation == MO_CONT2DISCRETE:
-        return to_discrete(a, q, f)
+    if operation >= MO_LSIM and operation <= MO_CONT2DISCRETE:
+        comptime if DEVICE:
+            if on_device(q[unsafe_offset=54] | q[unsafe_offset=55] | q[unsafe_offset=56] | q[unsafe_offset=57]):
+                return _of_system[DEVICE, True](operation, a, q, f)
+        return _of_system[DEVICE, False](operation, a, q, f)
     if operation > MO_TABLE_WINDOWS:
         return _table_window_of[DEVICE](operation - MO_TABLE_WINDOWS, a, q, f)
     if operation >= MO_WINDOWS + WIN_BOXCAR and operation <= MO_WINDOWS + WIN_GENERAL_HAMMING:
-        return _window_of[DEVICE](operation - MO_WINDOWS, q, f)
+        return _window_of[DEVICE](operation - MO_WINDOWS, a, q, f)
     raise Error("RuntimeError: mojolearn.signal more entry: unknown operation " + String(operation))
 
 

@@ -1185,11 +1185,10 @@ def _span(w: DW, a: StepArgs):
 
 
 @always_inline
-def _spaced(e: Int, w: DW, a: StepArgs):
-    """FC_SPACED, frequency e of i2, equally spaced by their logarithms between the two at i0, into i1."""
-    var share = ddiv(dfrom_int(e), dfrom_int(a.i2 - 1 if a.i2 > 1 else 1))
-    var low = w[unsafe_offset=a.i0]
-    w[unsafe_offset=a.i1 + e] = dpow(_TEN, dadd(low, dmul(dsub(w[unsafe_offset=a.i0 + 1], low), share)))
+def form_spaced(e: Int, count: Int, low: D64, high: D64) -> D64:
+    """Frequency e of `count`, equally spaced by their logarithms between 10^low and 10^high."""
+    var share = ddiv(dfrom_int(e), dfrom_int(count - 1 if count > 1 else 1))
+    return dpow(_TEN, dadd(low, dmul(dsub(high, low), share)))
 
 
 # ---------------------------------------------------------------- the dispatch
@@ -1240,4 +1239,5 @@ def form_cell[CELL: Int](e: Int, w: DW, a: StepArgs):
         _span(w, a)
     else:
         comptime assert CELL == FC_SPACED, "signal/form_cells.mojo: no such step"
-        _spaced(e, w, a)
+        # frequency e of i2 between the two logarithms at i0, into i1
+        w[unsafe_offset=a.i1 + e] = form_spaced(e, a.i2, w[unsafe_offset=a.i0], w[unsafe_offset=a.i0 + 1])

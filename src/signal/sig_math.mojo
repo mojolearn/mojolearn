@@ -103,6 +103,11 @@ def c64_conj(a: C64) -> C64:
 
 
 @always_inline
+def c64_scale(a: C64, s: Float64) -> C64:
+    return C64(m64(a.re, s), m64(a.im, s))
+
+
+@always_inline
 def c64_mul(a: C64, b: C64) -> C64:
     """(a.re b.re - a.im b.im, a.re b.im + a.im b.re): four pinned products, one difference, one sum."""
     var rr = m64(a.re, b.re)
