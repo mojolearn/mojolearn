@@ -1580,11 +1580,17 @@ struct UmAsked(Movable):
     var asks: Bool
     var inputs: List[Int]
     var outputs: Int
+    #: the output's rows and columns as the lowering says them (`UmShape`: a vector is one row); 0 where `outputs` is, or
+    #: where it has more than two axes (then the answer is a vector of its values)
+    var rows: Int
+    var cols: Int
 
     def __init__(out self):
         self.asks = False
         self.inputs = List[Int]()
         self.outputs = 0
+        self.rows = 0
+        self.cols = 0
 
 
 def _count_of(shape: List[Int64]) -> Int:
@@ -1642,7 +1648,14 @@ def _asked_read(xi: List[Int64], what: String, mut found: UmAsked) raises:
         var n_out = r.take(xi, what)
         if n_out == 1:
             _ = r.take(xi, what)  # the output's reference
-            found.outputs = _count_of(_shape_words(xi, r, what))
+            var shape = _shape_words(xi, r, what)
+            found.outputs = _count_of(shape)
+            if len(shape) == 3:
+                found.rows = Int(shape[1])
+                found.cols = Int(shape[2])
+            elif len(shape) < 3:
+                found.rows = 1
+                found.cols = found.outputs
         found.asks = asks
         found.inputs = sizes^
 
