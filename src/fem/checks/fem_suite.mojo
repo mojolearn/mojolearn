@@ -108,7 +108,8 @@ def _error(n: Int) raises -> Float64:
     r.coefficient(FM_VERTEX, source_at, 1)
     var b = r.vector[FE_SOURCE]()
     var ends: List[Int32] = [Int32(0), Int32(n)]
-    var held = r.constrained(a, b.at, FemPart(r.put_ints(ends^), 2), 0, 0)
+    var ends_at = r.put_ints(ends^)
+    var held = r.constrained(a, b.at, FemPart(ends_at, 2), 0, 0)
     var offsets = r.m.run.ints(a.indptr, n + 2)
     var columns = r.m.run.ints(a.indices, a.nnz)
     var values = r.m.run.ints(held[0].at, a.nnz)

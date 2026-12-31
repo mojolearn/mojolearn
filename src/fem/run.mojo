@@ -303,7 +303,8 @@ struct FemRun(Movable):
         """(the stable order of the n keys, the offsets of the distinct ones, how many those are)."""
         var order = self.m.order(key, n)
         if n == 0:
-            return (order, self.zeros(1), 0)
+            var none = self.zeros(1)
+            return (order, none, 0)
         var head = self.m.heads(key, order, n)
         return (order, head[0], head[1])
 
@@ -342,7 +343,8 @@ struct FemRun(Movable):
         self.set(FQ_EPREFIX, found[1])
         self.set(FQ_ECOUNT, n)
         self.set(FQ_EUNIQUE, found[2])
-        self.set(FQ_ERANK, self.ranks(found[0], found[1], n))
+        var edge_rank = self.ranks(found[0], found[1], n)
+        self.set(FQ_ERANK, edge_rank)
         var faces = cells * self.spec[FQ_NFC]
         self.set(FQ_FCOUNT, faces)
         if faces > 0:
@@ -353,7 +355,8 @@ struct FemRun(Movable):
             self.set(FQ_FORDER, held[0])
             self.set(FQ_FPREFIX, held[1])
             self.set(FQ_FUNIQUE, held[2])
-            self.set(FQ_FRANK, self.ranks(held[0], held[1], faces))
+            var face_rank = self.ranks(held[0], held[1], faces)
+            self.set(FQ_FRANK, face_rank)
 
     def nodes(mut self) raises -> Int:
         """The nodes of the degree 2 element on every cell (after `number`); how many the mesh has."""
@@ -410,7 +413,8 @@ struct FemRun(Movable):
         self.set(FQ_TKEY, found[0])
         self.set(FQ_TORDER, found[1])
         self.set(FQ_TCOUNT, count)
-        self.set(FQ_THITS, self.zeros(max(count, 1)))
+        var hits = self.zeros(max(count, 1))
+        self.set(FQ_THITS, hits)
 
     def tagged_none(mut self) raises:
         """No facet carries a tag: a form over a cell's volume reads none."""
@@ -531,7 +535,8 @@ struct FemRun(Movable):
     def _scratch(mut self) raises:
         var each = fem_scratch_words(self.nb)
         self.set(FQ_SCRATCH_WORDS, each)
-        self.set(FQ_SCRATCH, self.m.take_words(self.spec[FQ_CELLS_N] * each))
+        var at = self.m.take_words(self.spec[FQ_CELLS_N] * each)
+        self.set(FQ_SCRATCH, at)
 
     def entries[FORM: Int](mut self) raises -> _At:
         """The entries every cell gives to the matrix of FORM, cell by cell: unmerged."""
@@ -552,7 +557,9 @@ struct FemRun(Movable):
         var order = self.spec[FQ_NODES_N] * self.spec[FQ_BS]
         var given = self.entries[FORM]()
         if given.count == 0:
-            return FemMatrix(self.zeros(order + 1), self.m.take_ints(0), self.m.take_ints(0), 0, order)
+            var offsets = self.zeros(order + 1)
+            var nothing = self.m.take_ints(0)
+            return FemMatrix(offsets, nothing, nothing, 0, order)
         var merged = self.m.lines(given, order, order, False)
         var data = self.narrow(merged[0].value, merged[0].count)
         return FemMatrix(merged[1], merged[0].col, data.at, merged[0].count, order)
@@ -606,7 +613,8 @@ struct FemRun(Movable):
         self.flush()
         self.m.run.run[MK_KEY_LINE](count, 2 * count, StepInts(rows, rows + count, order, key))
         var found = self.sorted(key, count)
-        self.set(FQ_PLACE, self.ranks(found[0], found[1], count))
+        var place = self.ranks(found[0], found[1], count)
+        self.set(FQ_PLACE, place)
         return found[2]
 
     def pull[FORM: Int](mut self, grad: Int) raises:
@@ -617,13 +625,19 @@ struct FemRun(Movable):
         var d = self.spec[FQ_D]
         self.set(FQ_GRAD, grad)
         self._scratch()
-        self.set(FQ_XBAR, self.m.take_words(cells * nv * d))
-        self.set(FQ_CBAR, self.m.take_words(cells * self._width(self.spec[FQ_COEF_MODE], self.spec[FQ_COEF_COMPS])))
-        self.set(FQ_LBAR, self.m.take_words(cells * self._width(self.spec[FQ_LAM_MODE], 1)))
-        self.set(FQ_VBAR, self.m.take_words(cells * self._width(self.spec[FQ_VEL_MODE], d)))
+        var to_points = self.m.take_words(cells * nv * d)
+        var to_coefficient = self.m.take_words(cells * self._width(self.spec[FQ_COEF_MODE], self.spec[FQ_COEF_COMPS]))
+        var to_lambda = self.m.take_words(cells * self._width(self.spec[FQ_LAM_MODE], 1))
+        var to_velocity = self.m.take_words(cells * self._width(self.spec[FQ_VEL_MODE], d))
+        self.set(FQ_XBAR, to_points)
+        self.set(FQ_CBAR, to_coefficient)
+        self.set(FQ_LBAR, to_lambda)
+        self.set(FQ_VBAR, to_velocity)
         if self.spec[FQ_PROGRAM] != 0:
-            self.set(FQ_PBAR, self.m.take_ints(cells * self.spec[FQ_PROWS]))
-        self.step[FORM](cells, 3 * self._work())
+            var to_program = self.m.take_ints(cells * self.spec[FQ_PROWS])
+            self.set(FQ_PBAR, to_program)
+        var work = 3 * self._work()
+        self.step[FORM](cells, work)
 
     def _width(self, mode: Int, comps: Int) -> Int:
         if mode == FM_NONE:
@@ -656,17 +670,17 @@ struct FemRun(Movable):
         sums again."""
         var source = at
         var many = count
-        var step = stride
+        var apart = stride
         var first = offset
         while many > FE_RUN:  # driver-loop: over the rounds of the fold
             var runs = (many + FE_RUN - 1) // FE_RUN
             var sums = self.m.take_words(runs)
-            self.step[FE_FOLD](runs, 2 * many, source, many, sums, step, first)
+            self.step[FE_FOLD](runs, 2 * many, source, many, sums, apart, first)
             source = sums
             many = runs
-            step = 1
+            apart = 1
             first = 0
-        self.step[FE_FOLD](1, 2 * many, source, many, to, step, first)
+        self.step[FE_FOLD](1, 2 * many, source, many, to, apart, first)
 
     def field_back(mut self, mode: Int, bar: Int, comps: Int) raises -> FemPart:
         """The cells' partial gradients in a coefficient (word at `bar`) as the gradient of what was given: one number a
