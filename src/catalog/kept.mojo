@@ -5,13 +5,19 @@ directory a call names is read each time (its files are the caller's to change).
 
 STATE: the process slot `MojolearnCatalogIndexV1` (core/shared_slot.mojo), written once under its lock and read with one acquire load
 afterwards. Every library of the process that asks shares it: the GPU library's and the CPU library's catalogs are one package's."""
+from std.os.path import exists
+from core.host_file_read import host_file_bytes
+from core.native_json_value import JSON_NUMBER, JsonDoc, json_kind, json_member, json_number_int, json_parse
 from core.shared_slot import (
     SharedSlot, shared_slot_publish, shared_slot_published, shared_slot_unlock, shared_slot_wait_lock,
 )
-from catalog.place import CATALOG_INDEX_FILE, catalog_directory
+from catalog.place import CATALOG_INDEX_FILE
 from catalog.table import TsvTable, tsv_read
 
 comptime CATALOG_FACETS_FILE = "facets.tsv"
+comptime CATALOG_INSTALLED_FILE = "installed.json"
+#: the catalog's own format that this reader knows (tools/ops/gen_catalog.py FORMAT, which installed.json states as "format")
+comptime CATALOG_FORMAT = 1
 
 
 struct CatalogIndex(Defaultable, Movable):
@@ -44,8 +50,31 @@ comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
 comptime CatalogIndexPtr = Pointer[CatalogIndex, MutUntrackedOrigin]
 
 
+def _format_known(directory: String) raises:
+    """Refuses a catalog of a format this library does not read, before anything of it is read. One without an installed.json
+    states none and is read by its columns' names."""
+    var path = directory + "/" + CATALOG_INSTALLED_FILE
+    if not exists(path):
+        return
+    var doc = JsonDoc()
+    var bytes = host_file_bytes(path)
+    var node = -1
+    try:
+        var root = json_parse(doc, bytes)
+        node = json_member(doc, root, "format")
+    except problem:
+        raise Error("ValueError: mojolearn.catalog: " + path + ": " + String(problem))
+    if node < 0:
+        return
+    if json_kind(doc, node) != JSON_NUMBER or json_number_int(doc, node) != CATALOG_FORMAT:
+        raise Error("RuntimeError: mojolearn.catalog: the catalog in " + directory + " is of format " + doc.text[node]
+                    + " and this library reads format " + String(CATALOG_FORMAT) + ": it is another version's; reinstall the package, "
+                    + "or name the catalog of this version (directory, or MOJOLEARN_CATALOG_DIR)")
+
+
 def catalog_index_read(directory: String) raises -> CatalogIndex:
     """The index of the catalog in `directory`, read now."""
+    _format_known(directory)
     var known: List[String] = ["path", "kind", "domain", "facets", "shard", "offset", "length", "summary", "keywords"]
     var bits: List[String] = ["bit", "name", "meaning"]
     var held = CatalogIndex()

@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "tools" / "ops"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_catalog as C  # noqa: E402
 import rule_readers  # noqa: E402
+from test_gen_objects import attached  # noqa: E402
 from test_gen_template_python import attribute, estimator, function, manifest, method, param  # noqa: E402
 
 
@@ -31,7 +32,7 @@ class Rules:
 
     @staticmethod
     def composed_classes():
-        return frozenset()
+        return {}
 
     @staticmethod
     def refusal_words(path):
@@ -97,8 +98,8 @@ def tree(tmp_path):
     return tmp_path
 
 
-def made(tree, commit="c1"):
-    return C.catalog_files(C.Source(tree, Rules, commit))
+def made(tree, commit="c1", rules=Rules):
+    return C.catalog_files(C.Source(tree, rules, commit))
 
 
 def rows(files, name):
@@ -147,16 +148,22 @@ def test_an_entry_answers_what_a_caller_needs(tree):
     e = entries(made(tree)[0])
     wave, scaler, total = e["signal.wave"], e["preprocessing.Scaler"], e["total"]
     assert wave["signature"] == "wave(x, taper=None, *, width=3)" and total["signature"] == "total(x)"
-    assert [(p["name"], p["kind"], p["required"], p["default"], p["shape"], p["dtype"]) for p in wave["parameters"]] == [
-        ("x", "array", True, None, "[n]", "F64"), ("taper", "array", False, None, "[n]", "F64"), ("width", "int", False, 3, None, None)]
+    # (what nothing states is left out: a required one's default, a value's shape and dtype, an absent doc)
+    assert wave["parameters"] == [
+        {"name": "x", "kind": "array", "required": True, "shape": "[n]", "dtype": "F64", "doc": "The samples."},
+        {"name": "taper", "kind": "array", "required": False, "shape": "[n]", "dtype": "F64"},
+        {"name": "width", "kind": "int", "required": False, "default": 3, "doc": "A."}]
     assert wave["returns"] == [{"name": "y", "kind": "array", "shape": "[n]", "dtype": "F64"},
-                               {"name": "phase", "kind": "scalar", "shape": None, "dtype": "F64", "optional": True}]
+                               {"name": "phase", "kind": "scalar", "dtype": "F64", "optional": True}]
+    assert wave["doc"] == WAVE["doc"] and "summary" not in wave
     assert wave["example"] == "wave([1, 2], width=2) is [3, 5]." and wave["since"] == "0.9.1" and total["since"] is None
     assert wave["devices"] == ["cpu", "gpu"] and wave["modes"] == ["identical", "fast"]
     assert scaler["signature"] == "Scaler(top=inf, inner=None, *, random_state=None)"
-    assert scaler["parameters"][0] == {"name": "top", "kind": "float", "required": False, "default": "inf", "shape": None,
-                                       "dtype": None, "doc": "The largest scale."}
+    assert scaler["parameters"][0] == {"name": "top", "kind": "float", "required": False, "default": "inf",
+                                       "doc": "The largest scale."}
+    assert scaler["parameters"][1]["default"] is None  # (None is this one's default, and said)
     assert [(m["name"], m["signature"]) for m in scaler["methods"]] == [("fit", "fit(X)"), ("transform", "transform(X)")]
+    assert scaler["methods"][0]["parameters"] == [{"name": "X", "kind": "array", "required": True, "shape": "[n,d]", "dtype": "F32"}]
     assert scaler["methods"][1]["returns"] == [{"name": "transform", "kind": "array", "shape": "[n,d]", "dtype": "F32"}]
     assert [a["name"] for a in scaler["attributes"]] == ["scale_"]
     assert scaler["example"] == "print(1)\n" and scaler["recipes"] == ["scale"]
@@ -176,6 +183,145 @@ def test_the_gradient_the_copies_the_tests_and_the_composition_are_read(tree):
     assert scaler["verify"] == {"tests": ["Scaler", "identity.pipe"], "count": 2,
                                 "command": "python -m mojolearn verify --lanes Scaler,identity.pipe"}
     assert total["verify"] == {"tests": [], "count": 0, "command": None}
+
+
+def test_a_rule_that_names_no_argument_sets_no_bit(tree):
+    # total's rule is a sentence; the class's rule is of a method it has not; Scaler is made of members beside: X of transform
+    class Prose(Rules):
+        ruled = staticmethod(lambda: {"signal.wave": 1, "total": 3, "Scaler.score": 4})
+        refusal_words = staticmethod(lambda path: ". Its rule serves a matrix" if path == "total" else "")
+    files, notes = made(tree, rules=Prose)
+    e, bits = entries(files), {r[0]: int(r[3]) for r in rows(files, "index.tsv")}
+    assert e["total"]["differentiable_in"] == [] and e["total"]["restrictions"] == ["Gradient: Its rule serves a matrix"]
+    assert e["preprocessing.Scaler"]["differentiable_in"] == [] and e["preprocessing.Scaler"]["restrictions"] == [C.UNNAMED]
+    # (wave's rule says nothing, and a verify test reads the gradient of taper: named, so set)
+    assert e["signal.wave"]["differentiable_in"] == ["taper"] and e["signal.wave"]["restrictions"] == []
+    assert {path: bool(bit & 16) for path, bit in bits.items()} == {"preprocessing.Scaler": False, "signal.wave": True, "total": False}
+    assert len(notes) == 1 and notes[0].startswith("2 operations have a derivative rule and no argument") and "total" in notes[0]
+
+    class Members(Rules):
+        ruled = staticmethod(lambda: {})
+        composed_classes = staticmethod(lambda: {"Scaler": ("transform", "predict")})
+    assert entries(made(tree, rules=Members)[0])["preprocessing.Scaler"]["differentiable_in"] == ["transform.X"]
+
+
+def test_words_that_can_not_be_read_are_said(tree):
+    class Unread(Rules):
+        @staticmethod
+        def refusal_words(path):
+            if path == "total":
+                raise NameError("name 'open' is not defined")
+            return ""
+    files, notes = made(tree, rules=Unread)
+    assert notes == ["1 operations' gradient words could not be read (the first: total: name 'open' is not defined)"]
+    assert "total" in entries(files)
+
+
+# ---- the other kinds of operation
+
+def curve_functions():
+    """The functions of tools/tests/test_gen_objects.py's module, with its two objects: Curve(x, y) and Loop(x, y), which makes one."""
+    problems, functions = attached()
+    assert problems == []
+    return [dict({k: v for k, v in f.items() if not k.startswith(("_", "lean_"))}, devices=["cpu"], modes=["identical"])
+            for f in functions]
+
+
+@pytest.fixture
+def kinds(tree):
+    """The tree with an operation of each other kind."""
+    xs = {"name": "xs", "optional": False, "list": True, "dtypes": ["F64"], "shape": "[n]"}
+    x = {"name": "x", "optional": False, "dtypes": ["F64"], "shape": "[n]"}
+    common = dict(devices=["cpu"], modes=["identical"])
+    functions = [
+        WAVE, TOTAL, *curve_functions(),
+        function("stack", module="", path="stack", arrays=[xs], params=[param("axis", 0, value="int")], **common),
+        function("lowest", module="optimize", path="optimize.lowest", arrays=[x], params=[
+            param("scale", None, python_tuple={"param": "args", "item": 0}),
+            param("shift", None, python_tuple={"param": "args", "item": 1}), param("random_state", 0, value="int")], **common),
+        function("nonzero", module="sparse", path="sparse.nonzero", arrays=[
+            {"name": "A", "optional": False, "dtypes": ["F32", "SPARSE"], "shape": "[n,m]"}], **common),
+        function("clock", module="", path="clock", outputs=[{"name": "value", "kind": "data", "dtype": "U8"}], **common),
+        function("soon", module="", path="soon", arrays=[x], c_pending="its entry is not routed", **common)]
+    load = estimator("Scaler.load", doc="Reads a scaler from a file. It is as it was.", constructs="Scaler", constructor="load",
+                     params=[param("path", None, value="str", required=True, doc="The file.")])
+    (tree / "src/capi/mojolearn_api.json").write_text(json.dumps(manifest(
+        SCALER, dict(load, methods=[]), functions=functions, package_version="0.9.2.dev0", schema_hash=7)))
+    (tree / "src/core/schema/functions/clock.json").write_text(json.dumps({
+        "shared": {"function": {"process_state": True}}, "functions": [{"name": "clock"}]}))
+    return tree
+
+
+def test_an_operation_of_each_other_kind(kinds):
+    files, notes = made(kinds)
+    e = entries(files)
+    facets = {path: set(x["facets"]) for path, x in e.items()}
+    # what the C interface does not serve yet is no operation
+    assert notes == [] and "soon" not in e
+    # a variadic function: its arrays by position, in one parameter
+    assert e["stack"]["signature"] == "stack(*xs, axis=0)" and e["stack"]["parameters"][0] == {
+        "name": "xs", "kind": "arrays", "required": True, "shape": "[n]", "dtype": "F64"}
+    # Python's one tuple of two values: the signature has it, the rows say what they are items of
+    lowest = e["optimize.lowest"]
+    assert lowest["signature"] == "lowest(x, *, args=(), random_state=0)"
+    assert [(p["name"], p.get("item_of")) for p in lowest["parameters"]] == [
+        ("x", None), ("scale", "args"), ("shift", "args"), ("random_state", None)]
+    assert "seeded" in facets["optimize.lowest"] and "seeded" not in facets["stack"]
+    assert "sparse_input" in facets["sparse.nonzero"] and e["sparse.nonzero"]["parameters"][0]["dtype"] == "F32|SPARSE"
+    # what reads the process is no step of a computation
+    assert e["clock"]["composable"] == "no" and e["stack"]["composable"] == "no" and e["total"]["composable"] == "node"
+    # a named constructor, a line of its own after its class's
+    load = e["preprocessing.Scaler.load"]
+    assert load["signature"] == "Scaler.load(path)" and load["kind"] == "estimator" and load["returns"] == [
+        {"name": "Scaler", "kind": "estimator"}]
+    assert load["parameters"] == [{"name": "path", "kind": "str", "required": True, "doc": "The file."}]
+    # a class made by one call, and one that makes another's
+    curve, loop = e["m.Curve"], e["m.Loop"]
+    assert (curve["kind"], loop["kind"]) == ("function", "function")
+    assert curve["signature"] == "Curve(x, y, word=None, *, device=None)" and loop["signature"] == "Loop(x, y, *, device=None)"
+    assert [p["name"] for p in curve["parameters"]] == ["x", "y", "word", "device"]
+    assert curve["returns"] == loop["returns"] == [{"name": "Curve", "kind": "object"}]
+    assert [m["name"] for m in curve["methods"]] == [m["name"] for m in loop["methods"]] == ["__call__", "slope"]
+    paths = [r[0] for r in rows(files, "index.tsv")]
+    assert paths == sorted(paths, key=str.encode) and paths.index("preprocessing.Scaler") + 1 == paths.index("preprocessing.Scaler.load")
+
+
+# ---- the small catalog the verify tests of the unit `catalog` read is one this generator would write
+
+VERIFY_TESTS = json.loads((ROOT / "src/core/schema/verify_lanes.d/catalog_w1211.json").read_text())["lanes"]
+
+
+@pytest.mark.parametrize("test", VERIFY_TESTS, ids=lambda t: t["lane"].rsplit(".", 1)[-1])
+def test_the_verify_tests_small_catalogs_are_in_the_generators_form(test):
+    files = {f["name"]: f["text"] for f in test["verify"]["files"]}
+    if files["index.tsv"] == "not read\n":  # (a question that reads another file alone)
+        return
+    index = [line.split("\t") for line in files["index.tsv"].split("\n")[:-1]]
+    assert files["index.tsv"] == "".join(C.tsv(*r) for r in sorted(index, key=lambda r: r[0].encode()))
+    # the facets' lines: the first of the generator's own table
+    said = files["facets.tsv"]
+    assert "".join(C.tsv(bit, name, meaning) for bit, name, meaning, _ in C.FACETS).startswith(said) and said.endswith("\n")
+    for path, kind, domain, facets, shard, offset, length, summary, words in index:
+        assert kind in ("function", "estimator") and domain == path.split(".")[0] and shard == domain + ".jsonl"
+        assert int(facets) < 1 << said.count("\n") and summary == C.cut(C.sentence(summary))
+        assert words.split(" ")[:len(C.path_words(path))] == C.path_words(path), (path, words)
+        if "shards/" + shard in files:
+            line = files["shards/" + shard].encode()[int(offset):int(offset) + int(length)]
+            entry = json.loads(line)
+            assert C.one_json(entry).encode() == line and entry["path"] == path and entry["kind"] == kind
+    if "recipes.tsv" in files:
+        assert files["recipes.tsv"].split("\n")[0].split("\t") == ["name", "title", "keywords", "path", "language", "operations"]
+        assert all(line.count("\t") == 5 for line in files["recipes.tsv"].split("\n")[:-1])
+
+
+def test_a_catalog_past_its_budget_is_not_written(tree, tmp_path_factory, monkeypatch, capsys):
+    out, source = tmp_path_factory.mktemp("catalog") / "new", C.Source
+    monkeypatch.setattr(C, "Source", lambda commit=None: source(tree, Rules, commit))
+    files, _ = made(tree)
+    assert C.over_budget(files) == [] and 0 < C.packed_size(files) < sum(map(len, files.values())) + 11 * len(files)
+    monkeypatch.setattr(C, "INDEX_BUDGET", len(files["index.tsv"]) - 1)
+    assert C.main(["--out", str(out)]) == 1 and not out.exists()
+    assert "the index is %d bytes, over its budget" % len(files["index.tsv"]) in capsys.readouterr().out
 
 
 def test_a_refused_call_and_a_test_on_the_cpu_are_no_evidence():

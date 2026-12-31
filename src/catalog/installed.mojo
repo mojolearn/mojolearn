@@ -15,9 +15,10 @@ from core.native_json_value import (
 )
 from core.runtime_fn_entry import runtime_report_json
 from catalog.describe import catalog_json, catalog_json_text
+from catalog.kept import CATALOG_INSTALLED_FILE
 from catalog.place import catalog_text
 
-comptime _FILE = "installed.json"
+comptime _FILE = CATALOG_INSTALLED_FILE
 
 
 def _scalar(doc: JsonDoc, node: Int) raises -> String:

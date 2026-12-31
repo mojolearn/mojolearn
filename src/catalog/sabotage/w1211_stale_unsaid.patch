@@ -1,7 +1,7 @@
 diff --git a/catalog/installed.mojo b/catalog/installed.mojo
 --- a/catalog/installed.mojo
 +++ b/catalog/installed.mojo
-@@ -84,5 +84,5 @@
+@@ -85,5 +85,5 @@
      var library = catalog_json(doc, runtime_report_json(), "the library's report")
      var differ = json_add_array(doc)
 -    var agree = catalog_agrees(doc, root, library, differ)
