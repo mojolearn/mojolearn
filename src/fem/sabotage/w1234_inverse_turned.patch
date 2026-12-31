@@ -1,0 +1,10 @@
+diff --git a/fem/forms.mojo b/fem/forms.mojo
+--- a/fem/forms.mojo
++++ b/fem/forms.mojo
+@@ -110,5 +110,5 @@
+     var det = dadd(dadd(dmul(u.load(j), c00), dmul(u.load(j + 1), c01)), dmul(u.load(j + 2), c02))
+     u.store(j + 9, ddiv(c00, det))
+-    u.store(j + 10, ddiv(c10, det))
++    u.store(j + 10, ddiv(c01, det))  # SABOTAGE (w1234-inverse-turned)
+     u.store(j + 11, ddiv(c20, det))
+     u.store(j + 12, ddiv(c01, det))

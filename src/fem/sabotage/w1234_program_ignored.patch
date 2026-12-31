@@ -1,0 +1,10 @@
+diff --git a/fem/forms.mojo b/fem/forms.mojo
+--- a/fem/forms.mojo
++++ b/fem/forms.mojo
+@@ -231,5 +231,5 @@
+             flat = True
+         var w = dmul(u.load(row), det)
+-        if pval >= 0:
++        if pval >= 0 and q < 0:  # SABOTAGE (w1234-program-ignored)
+             w = dmul(w, f32w(i, pval + q))
+         var phi = row + fr_phi(c.nv)

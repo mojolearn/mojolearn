@@ -1,0 +1,9 @@
+diff --git a/fem/forms.mojo b/fem/forms.mojo
+--- a/fem/forms.mojo
++++ b/fem/forms.mojo
+@@ -384,4 +384,4 @@
+         bb = D64_ONE
+         ab = D64_ZERO
+-    var ds = dsqrt(dsub(dmul(aa, bb), dmul(ab, ab)))
++    var ds = dsub(dmul(aa, bb), dmul(ab, ab))  # SABOTAGE (w1234-measure-squared)
+     return SIMD[DType.uint64, 4](ds, aa, bb, ab)

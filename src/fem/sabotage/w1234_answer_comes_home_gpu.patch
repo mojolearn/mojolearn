@@ -1,0 +1,10 @@
+diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
+--- a/fem/fem_entry.mojo
++++ b/fem/fem_entry.mojo
+@@ -717,5 +717,5 @@
+     var dtypes: List[Int] = [FN_F32]
+     var fields = FnResult(names^, dtypes^)
+-    var answers = LentAnswers(r.lent)
++    var answers = LentAnswers(False)  # SABOTAGE (w1234-answer-comes-home-gpu)
+     _put(r, fields, answers, 0, [made.count], made, MEMBER_F32)
+     answers.give(fields)

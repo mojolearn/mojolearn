@@ -1,0 +1,10 @@
+diff --git a/fem/reference.mojo b/fem/reference.mojo
+--- a/fem/reference.mojo
++++ b/fem/reference.mojo
+@@ -426,5 +426,5 @@
+                     var rest = dsub(D64_ONE, x)
+                     y = dmul(y, rest)
+-                    weight = dmul(weight, rest)
++                    weight = dmul(weight, D64_ONE)  # SABOTAGE (w1234-collapsed-weight)
+                     if dims > 2:
+                         var left = dsub(D64_ONE, t[b])

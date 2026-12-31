@@ -1,0 +1,10 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -328,5 +328,5 @@
+                         i.raise_to(sp(i, s, FQ_BAD) + FB_LOOKUP, Int32(1))
+                 i.store(q.a1 + t * nfv + k, Int32(v))
+-            i.store(q.a2 + t, i.load(sp(i, s, FQ_TAGS) + parent))
++            i.store(q.a2 + t, Int32(1))  # SABOTAGE (w1234-tag-lost)
+         elif STEP == FE_MARK_DOFS:
+             var c = FemCell(i, s, t)
