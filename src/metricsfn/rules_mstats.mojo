@@ -31,6 +31,7 @@ from autograd.rule_text import rule_row
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NUMBERS
 from metricsfn.rules_power_transform import lines_extent as _extent, lines_total as _total
 from metricsfn.rules_samples import _axes, _law_below, _lines, _pair_answer, _shape_score, _still, _tail_of
+from metricsfn.rules_samples_further import distance_tail
 
 comptime MSTATS_RULE = 21270
 
@@ -590,14 +591,7 @@ def _distance_from_law(call: RuleCall, mut s: RuleStatement, name: String) raise
         return _known(s, s.p.div(_total(s, s.p.mul(there, where_from)), _total(s, there)))
     if call.output == 0:
         return _known(s, most)
-    var method = call.text("method", String("auto"))
-    var one = side == "greater" or side == "less"
-    if method == "asymp" and not one:
-        var far = s.formula(String("d*sqrt(n)"), [String("d"), String("n")], [most, r.n])
-        return _known(s, s.call(String("stats.kstwobign.sf"), [String("x")], [far], s.p.dims(far)))
-    var law = String("stats.ksone.sf") if one or method == "approx" else String("stats.kstwo.sf")
-    var tail = s.call(law, [String("x"), String("n")], [most, r.n], s.p.dims(most))
-    return _known(s, tail if one or method != "approx" else s.p.scale(tail, Float32(2)))
+    return _known(s, distance_tail(s, most, r.n, side, call.text("method", String("auto"))))
 
 
 # ------------------------------------------------------------------------------------------------ trims
