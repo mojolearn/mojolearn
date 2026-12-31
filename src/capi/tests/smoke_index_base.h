@@ -137,8 +137,57 @@ static void ib_function_side(void) {
     printf("capi_smoke: index_base resample.resample_indices: %d positions plus one at base 1\n", IB_ROWS - bad);
 }
 
+/* lane w1222: one call of function `path` on two float64 / int32 arrays in base 1, field `field` read as float64 into `values`
+ * (room for `room`); the count read, -1 for a refusal (counted) */
+static int64_t ib_two(const char *path, const char *key_a, const double *a, const int64_t *shape_a, const char *key_b,
+                      const void *b, const int64_t *shape_b, int64_t dtype_b, double r, int lengths, const char *field,
+                      double *values, int64_t room) {
+    int64_t id = -1;
+    OK(mojolearn_function_find(path, &id));
+    if (id < 0) return -1;
+    const char *keys[3] = {"__index_base__", "r", "return_length"};
+    int64_t kinds[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL};
+    double numbers[3] = {1.0, r, (double)lengths};
+    int64_t integers[3] = {1, 0, lengths};
+    const char *texts[3] = {NULL, NULL, NULL}, *akeys[2] = {key_a, key_b};
+    const void *arrays[2] = {a, b};
+    int64_t ranks[2] = {2, 2}, dtypes[2] = {MOJOLEARN_DTYPE_F64, dtype_b};
+    const int64_t *shapes[2] = {shape_a, shape_b};
+    int64_t result = 0, rows = 0, cols = 0, t = -1;
+    int64_t rc = mojolearn_function_call(id, r > 0.0 ? 3 : 1, keys, kinds, numbers, integers, texts, NULL, NULL, 2, akeys, arrays,
+                                         ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, NULL, 0, &result);
+    CHECK(rc == 0, "%s at base 1 refused: %s", path, last_error());
+    if (rc != 0) return -1;
+    rc = mojolearn_result_get(result, field, values, room * (int64_t)sizeof(double), MOJOLEARN_DTYPE_F64, &rows, &cols, &t);
+    CHECK(rc == 0, "%s at base 1: field %s refused: %s", path, field, last_error());
+    if (result != 0) mojolearn_result_free(result);
+    return rc != 0 ? -1 : rows * (cols > 0 ? cols : 1);
+}
+
+/* Positions GIVEN from 1 with a word for none, and an output that is rows in one call and counts in the next. By hand: the
+ * one edge 1 -> 2 of length 1, node 1 before node 2 on the path from 1 (-9999 elsewhere); of the points 0, 1 and 3 on a line,
+ * 0.75 has the first two within 1. */
+static void ib_given_and_counted(void) {
+    const double graph[4] = {0.0, 1.0, 0.0, 0.0}, points[6] = {0.0, 0.0, 1.0, 0.0, 3.0, 0.0}, asked[2] = {0.75, 0.0};
+    const int32_t before[4] = {-9999, 1, -9999, -9999};
+    const int64_t two[2] = {2, 2}, three[2] = {3, 2}, one[2] = {1, 2};
+    double got[8] = {0.0};
+    int64_t n = ib_two("sparse.csgraph.construct_dist_matrix", "graph", graph, two, "predecessors", before, two,
+                       MOJOLEARN_DTYPE_I32, 0.0, 0, "dist_matrix", got, 8);
+    CHECK(n == 4 && got[0] == 0.0 && got[1] == 1.0 && got[2] > 1e300 && got[3] == 0.0,
+          "construct_dist_matrix of predecessors from 1: %lld values, %g %g %g %g", (long long)n, got[0], got[1], got[2], got[3]);
+    n = ib_two("spatial.kdtree_query_ball_point", "data", points, three, "x", asked, one, MOJOLEARN_DTYPE_F64, 1.0, 0, "results",
+               got, 8);
+    CHECK(n == 2 && got[0] == 1.0 && got[1] == 2.0, "kdtree_query_ball_point at base 1: %lld rows, %g %g", (long long)n, got[0],
+          got[1]);
+    n = ib_two("spatial.kdtree_query_ball_point", "data", points, three, "x", asked, one, MOJOLEARN_DTYPE_F64, 1.0, 1, "results",
+               got, 8);
+    CHECK(n == 1 && got[0] == 2.0, "kdtree_query_ball_point's count at base 1: %lld values, %g", (long long)n, got[0]);
+}
+
 static void smoke_index_base(void) {
     ib_function_side();
+    ib_given_and_counted();
     const float *fx = MOJOLEARN_CONFORMANCE_X;
     int64_t fa = -1, sa = 0, fb = -1, sb = 0;
     ib_optics(fx, &fa, &sa);
