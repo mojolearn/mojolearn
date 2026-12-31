@@ -20,28 +20,29 @@ library refused both before, naming the CPU library). survival/cox_tv_diag.mojo 
                   column sums (`dev_colsum`)
 
 THE HOST, per call: one upload of the admitted words (X, start, stop, event, weights, labels: n-sized; params, the
-variance, mean, std: p-sized), the p-sized beta (params * std), the segment counts that size the next buffers (one
-word each), the outputs down once (residuals) or the p + 1 test sums down once and the p-sized finish
-(`ph_finish`: one statistic and chi-square tail per covariate). No host loop over rows, events or times.
+variance, mean, std: p-sized), the segment counts that size the next buffers (one word each), the outputs down once
+(residuals) or the p statistics down once and their chi-square tails (`ph_finish`'s last step, one a covariate). An
+array lent on the device is read there. No host loop over rows, events or times.
 Module state: survival/survival_device.mojo's DeviceContext slot, nothing else.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from core.science_ctx_slots import SURVIVAL_FN_CTX_SLOT
+from core.tails64 import chi2_sf
 from core.transfer import transfer_download_list
-from survival.common import F64P, mul
+from survival.common import F64P
 from survival.scan import chunk_count
 from survival.run import CoxFitRequest
-from survival.w64 import WP64, IP32, BP8, W_ONE, W_ZERO, wsub, wint
+from survival.w64 import WP64, IP32, BP8, W_ONE, W_ZERO, wdiv, wint, wmul, wsub
 from survival.cox import cox_m, cox_width
 from survival.survival_device import (
     Scratch, Sorter, DeviceCoxSteps, dev_colsum, dev_seg_scan, k_fill_w, k_first_flag, k_uniq_flags, U32P,
-    SURV_TPB, surv_up_w, _in_w, surv_new_w, surv_down_w, _segments, _segments_of_i8,
+    SURV_TPB, _in_w, surv_new_w, surv_down_w, _segments, _segments_of_i8, strata_codes_on,
 )
 from survival.cox_tv_diag import (
     schoenfeld_group_body, schoenfeld_flag_body, schoenfeld_resid_body, ph_log_body, ph_rank_word,
-    km_at_risk_body, km_factor_body, ph_terms_body, ph_finish, COX_PH_IDENTITY, COX_PH_LOG, COX_PH_RANK, COX_PH_KM,
+    km_at_risk_body, km_factor_body, ph_terms_body, COX_PH_IDENTITY, COX_PH_LOG, COX_PH_RANK, COX_PH_KM,
 )
 
 
@@ -53,13 +54,6 @@ def _grid(total: Int) -> Int:
 
 
 # ================================================================ kernels
-
-
-def k_sch_codes(order: IP32, owner: IP32, codes: IP32, n: Int32):
-    """Sorted position q's label segment as its row's stratum code (codes in ascending label order)."""
-    var q = _tid()
-    if q < Int(n):
-        codes[unsafe_offset=Int(order[unsafe_offset=q])] = owner[unsafe_offset=q]
 
 
 def k_sch_group(groups: IP32, gcount: IP32, rows: WP64, erows: WP64, bq: IP32, has_entry: Int32, p: Int32,
@@ -137,6 +131,21 @@ def k_ph_terms(g: WP64, gsum: WP64, e_count: Int32, scaled: WP64, p: Int32, term
         ph_terms_body(q, g, gsum[unsafe_offset=0], Int(e_count), scaled, Int(p), terms)
 
 
+def k_ph_beta(params: WP64, std: WP64, beta: WP64, p: Int32):
+    var j = _tid()
+    if j < Int(p):
+        beta[unsafe_offset=j] = wmul(params[unsafe_offset=j], std[unsafe_offset=j])
+
+
+def k_ph_stat(sums: WP64, se: WP64, e_count: UInt64, stats: WP64, p: Int32):
+    """One covariate per thread: its statistic from the test's sums (survival/cox_tv_diag.mojo `ph_finish`)."""
+    var j = _tid()
+    if j < Int(p):
+        var num = sums[unsafe_offset=1 + j]
+        var error = se[unsafe_offset=j]
+        stats[unsafe_offset=j] = wdiv(wmul(num, num), wmul(wmul(e_count, wmul(error, error)), sums[unsafe_offset=0]))
+
+
 # ================================================================ the call
 
 
@@ -165,44 +174,18 @@ comptime TV_SCH_ROWS = 0
 comptime TV_SCH_TIMES = 1
 comptime TV_SCH_RESID = 2
 comptime TV_SCH_SCALED = 3
-#: its `there` bits: the request's address slot (survival/cox_tv_entry.mojo) of an input that lies in device memory;
-#: the fitted params and std (slots 6 and 9) are read on the host and are host words in every call
+#: its `there` bits: the request's address slot (survival/cox_tv_entry.mojo) of an input that lies in device memory
 comptime TV_DIAG_X = 1 << 0
 comptime TV_DIAG_START = 1 << 1
 comptime TV_DIAG_STOP = 1 << 2
 comptime TV_DIAG_EVENT = 1 << 3
 comptime TV_DIAG_WEIGHTS = 1 << 4
 comptime TV_DIAG_LABELS = 1 << 5
+comptime TV_DIAG_PARAMS = 1 << 6
 comptime TV_DIAG_VARIANCE = 1 << 7
 comptime TV_DIAG_MEAN = 1 << 8
-
-
-def strata_codes_on(ctx: DeviceContext, mut ld: DeviceBuffer[DType.uint64], n: Int, mut sorter: Sorter,
-                    mut codes: DeviceBuffer[DType.int32]) raises -> Int:
-    """The n >= 1 stratum labels' codes 0 .. k-1 in ascending label order, on the device (survival/cox_tv.mojo
-    `encode_codes`); answers k."""
-    sorter.by_words(ctx, ld.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
-    var flags = ctx.enqueue_create_buffer[DType.int32](n)
-    var excl = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_function[k_uniq_flags](
-        sorter.vals.unsafe_ptr(), ld.unsafe_ptr(), Int32(n), flags.unsafe_ptr(), excl.unsafe_ptr(),
-        grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
-    )
-    var lbounds = ctx.enqueue_create_buffer[DType.int32](n + 1)
-    var owner = ctx.enqueue_create_buffer[DType.int32](n)
-    var k = _segments(ctx, flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), excl, n, sorter.bsum,
-                      lbounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                      owner.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True)
-    ctx.enqueue_function[k_sch_codes](
-        sorter.order(), owner.unsafe_ptr(), codes.unsafe_ptr(), Int32(n),
-        grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
-    )
-    ctx.synchronize()
-    _ = flags^
-    _ = excl^
-    _ = lbounds^
-    _ = owner^
-    return k
+comptime TV_DIAG_STD = 1 << 9
+comptime TV_DIAG_SE = 1 << 10
 
 
 def cox_tv_diag_run(x: Int, start: Int, stop: Int, event: Int, weights: Int, labels: Int, params: Int, variance: Int,
@@ -230,8 +213,8 @@ def cox_tv_diag_run(x: Int, start: Int, stop: Int, event: Int, weights: Int, lab
             wd.unsafe_ptr(), Int32(n), W_ONE, grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
     var mean_d = _in_w(ctx, mean, p, there & TV_DIAG_MEAN)
-    var std_d = surv_up_w(ctx, std, p)
-    var params_d = surv_up_w(ctx, params, p)
+    var std_d = _in_w(ctx, std, p, there & TV_DIAG_STD)
+    var params_d = _in_w(ctx, params, p, there & TV_DIAG_PARAMS)
     var var_d = _in_w(ctx, variance, p * p, there & TV_DIAG_VARIANCE)
     var sorter = Sorter(ctx, n)
     # the strata: codes 0 .. k-1 in ascending label order, on the device
@@ -254,12 +237,12 @@ def cox_tv_diag_run(x: Int, start: Int, stop: Int, event: Int, weights: Int, lab
     var e_count = 0
     if n > 0:
         var steps = DeviceCoxSteps(ctx, r, mean_d, std_d, xd, td, ed, wd, codes, nd, sorter)
-        var beta = List[Float64](length=max(p, 1), fill=0.0)
-        var pw = F64P(unsafe_from_address=params)
-        var sw = F64P(unsafe_from_address=std)
-        for j in range(p):  # small-loop(p: the standardized coefficients)
-            beta[j] = mul(pw[unsafe_offset=j], sw[unsafe_offset=j])
-        _ = steps.evaluate(beta, ties)
+        if p > 0:  # the standardized coefficients, params * std
+            ctx.enqueue_function[k_ph_beta](
+                params_d.unsafe_ptr(), std_d.unsafe_ptr(), steps.beta.unsafe_ptr(), Int32(p), grid_dim=(_grid(p), 1, 1),
+                block_dim=(SURV_TPB, 1, 1),
+            )
+        steps.walk(ties)
         var g_count = steps.g_count
         var abar = surv_new_w(ctx, g_count * p)
         ctx.enqueue_function[k_sch_group](
@@ -294,9 +277,9 @@ def cox_tv_diag_run(x: Int, start: Int, stop: Int, event: Int, weights: Int, lab
                 grid_dim=(_grid(e_count), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
         if test:
-            _ph_test_on(ctx, otime, oscaled, e_count, p, transform, nd, td, ed, wd, n, se, stat_dst, pval_dst)
+            _ph_test_on(ctx, otime, oscaled, e_count, p, transform, nd, td, ed, wd, n, se,
+                        there & TV_DIAG_SE, stat_dst, pval_dst)
         ctx.synchronize()
-        _ = len(beta)
         _ = abar^
         _ = eflags^
         _ = picked^
@@ -331,9 +314,9 @@ def cox_tv_diag_run(x: Int, start: Int, stop: Int, event: Int, weights: Int, lab
 def _ph_test_on(ctx: DeviceContext, mut otime: DeviceBuffer[DType.uint64], mut oscaled: DeviceBuffer[DType.uint64],
                 e_count: Int, p: Int, transform: Int, mut nd: DeviceBuffer[DType.uint64],
                 mut td: DeviceBuffer[DType.uint64], mut ed: DeviceBuffer[DType.uint64],
-                mut wd: DeviceBuffer[DType.uint64], n: Int, se: Int, stat_dst: Int, pval_dst: Int) raises:
+                mut wd: DeviceBuffer[DType.uint64], n: Int, se: Int, se_there: Int, stat_dst: Int, pval_dst: Int) raises:
     """The test over the residuals on the device (`cox_ph_test_host`, step for step): the transform g, the sum of g,
-    the terms, their p + 1 column sums down once, the p-sized finish."""
+    the terms, their p + 1 column sums, the p statistics down once, their tail probabilities."""
     var g = surv_new_w(ctx, e_count)
     var scratch = Scratch(ctx, chunk_count(e_count) * (p + 1), chunk_count(e_count))
     if transform == COX_PH_IDENTITY:
@@ -416,16 +399,20 @@ def _ph_test_on(ctx: DeviceContext, mut otime: DeviceBuffer[DType.uint64], mut o
     var sums = surv_new_w(ctx, p + 1)
     dev_colsum(ctx, terms.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), e_count, p + 1,
                sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), scratch)
-    var host_sums = List[Float64](length=p + 1, fill=0.0)
-    surv_down_w(ctx, sums, p + 1, Int(host_sums.unsafe_ptr()))
-    var out = ph_finish(F64P(unsafe_from_address=Int(host_sums.unsafe_ptr())), F64P(unsafe_from_address=se),
-                        e_count, p)
+    if p > 0:  # the statistics from the sums and the standard errors, where they lie; then the p tail probabilities
+        var se_d = _in_w(ctx, se, p, se_there)
+        var stats = surv_new_w(ctx, p)
+        ctx.enqueue_function[k_ph_stat](
+            sums.unsafe_ptr(), se_d.unsafe_ptr(), wint(e_count), stats.unsafe_ptr(), Int32(p), grid_dim=(_grid(p), 1, 1),
+            block_dim=(SURV_TPB, 1, 1),
+        )
+        surv_down_w(ctx, stats, p, stat_dst)  # (waits)
+        _ = se_d^
+        _ = stats^
     var so = F64P(unsafe_from_address=stat_dst)
     var po = F64P(unsafe_from_address=pval_dst)
-    for j in range(p):  # small-loop(p: the statistic and p-value of each covariate)
-        so[unsafe_offset=j] = out[2 * j]
-        po[unsafe_offset=j] = out[2 * j + 1]
-    _ = len(host_sums)
+    for j in range(p):  # small-loop(p: the p-value of each covariate)
+        po[unsafe_offset=j] = chi2_sf(so[unsafe_offset=j], 1)
     _ = g^
     _ = gsum^
     _ = terms^

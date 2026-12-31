@@ -129,7 +129,7 @@ def _widened(mut wide: LentWide, operation: Int, q: _IntP) raises:
         var b = q[unsafe_offset=2]
         counts = [n, n, n, n * p, n, p, p, b, b * q[unsafe_offset=3], q[unsafe_offset=4]]
     else:
-        counts = [n * p, n, n, n, n, n, p, p * p, p]
+        counts = [n * p, n, n, n, n, n, p, p * p, p, p, p]
     for k in range(len(counts)):  # small-loop(the operation's inputs)
         wide.array(k, SURVIVAL_TV_DTYPE + k, counts[k])
 

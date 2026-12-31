@@ -37,7 +37,7 @@ from core.device_lent import device_view
 from core.fold_x_device import fold_x_fill
 from core.fast_radix_sort import frs_exclusive_scan
 from survival.common import F64P
-from survival.w64 import WP64, IP32, BP8, W_ZERO, W_ONE, wkey, weq, wneg, wp, bp, wint
+from survival.w64 import WP64, IP32, BP8, W_ZERO, W_ONE, wkey, weq, wgt, wneg, wp, bp, wint
 from survival.scan import (
     SURV_CHUNK, SCAN_TREE_MAX, ScanTree, chunk_count, scan_local_body, scan_apply_body, colsum_local_body,
 )
@@ -69,8 +69,9 @@ from survival.km_device import km_fit_device, km_at_device
 from survival.run import (
     KmFitRequest, KmAtRequest, RUN_KM_FIT, RUN_KM_AT,
     LogrankRequest, RUN_LOGRANK, LR_THERE_DUR, LR_THERE_EV, LR_THERE_WT, LR_THERE_DUR_B, LR_THERE_EV_B, LR_THERE_WT_B,
+    LR_THERE_CODES, CodesRequest, RUN_CODES,
     ScanRequest, RUN_SCAN, SCAN_WORDS, SCAN_NOT_FINITE, SCAN_NOT_BINARY, SCAN_NOT_POSITIVE, SCAN_CENSORED_AT,
-    MR_THERE_T, MR_THERE_E, MR_THERE_RISK, MR_THERE_TRAIN_T, MR_THERE_TRAIN_E,
+    SCAN_NOT_RISING, SCAN_RISING, SCAN_NOT_WHOLE, SCAN_WHOLE, MR_THERE_T, MR_THERE_E, MR_THERE_RISK, MR_THERE_TRAIN_T, MR_THERE_TRAIN_E, MR_THERE_TIMES,
     CoxFitRequest, CoxPredictRequest, MetricRequest, WordReader, RUN_COX_FIT, RUN_COX_PREDICT, RUN_PAIRS, RUN_AUC,
     RUN_BRIER, COX_OUT_LL_NULL, COX_OUT_CINDEX, COX_OUT_EVENTS, COX_OUT_TIMES, check_moments, check_slot_means, naive_variance,
     unpack_triangle, publish_fit, fp, RUN_COX_FIT_MANY, COX_OUT_FAILED, COX_OUT_TV_CINDEX,
@@ -1023,14 +1024,25 @@ struct DeviceCoxSteps(CoxSteps, Movable):
     def evaluate(mut self, beta: List[Float64], ties: Int) raises -> CoxStep:
         """survival/cox.mojo `HostCoxSteps.evaluate` on the device: the same bodies in the same order."""
         var ctx = self.ctx.copy()
-        var n = self.n
         var p = self.p
-        var m = cox_m(p)
-        var width = cox_width(p)
         var bview = self.beta.create_sub_buffer[DType.uint64](0, max(p, 1))
         if p > 0:
             ctx.enqueue_copy(dst_buf=bview,
                              src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(beta.unsafe_ptr())))
+        self.walk(ties)
+        surv_down_w(ctx, self.sums, cox_m(p), Int(self.host_sums.unsafe_ptr()))
+        _ = len(beta)  # read by the queued copy above, drained by the download's wait
+        _ = bview^
+        return cox_step_from_sums(wp(Int(self.host_sums.unsafe_ptr())), p)
+
+    def walk(mut self, ties: Int) raises:
+        """The launches of `evaluate` at the coefficients in `beta`, enqueued: the rows' running sums, the tie groups' words
+        and their sums."""
+        var ctx = self.ctx.copy()
+        var n = self.n
+        var p = self.p
+        var m = cox_m(p)
+        var width = cox_width(p)
         ctx.enqueue_function[k_cox_terms](
             self.xs.unsafe_ptr(), self.beta.unsafe_ptr(), self.ws.unsafe_ptr(), self.es.unsafe_ptr(),
             self.eta.unsafe_ptr(), self.rows.unsafe_ptr(), Int32(p), Int32(n),
@@ -1073,10 +1085,6 @@ struct DeviceCoxSteps(CoxSteps, Movable):
             )
         dev_colsum(ctx, self.per_group.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.g_count, m,
                    self.sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), self.scratch)
-        surv_down_w(ctx, self.sums, m, Int(self.host_sums.unsafe_ptr()))
-        _ = len(beta)  # read by the queued copy above, drained by the download's wait
-        _ = bview^
-        return cox_step_from_sums(wp(Int(self.host_sums.unsafe_ptr())), p)
 
 
 # ================================================================ the device Cox fit
@@ -1854,7 +1862,7 @@ def metric_device(r: MetricRequest) raises:
     var g = DeviceCurve(ctx, tt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                         te.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r.ntr, True)
     var nt = r.nt
-    var times = surv_up_w(ctx, r.times, nt)
+    var times = _in_w(ctx, r.times, nt, r.there & MR_THERE_TIMES)
     if r.op == RUN_AUC:
         var cols = r.cols
         var risk = _in_w(ctx, r.risk, n * cols, r.there & MR_THERE_RISK)
@@ -1911,7 +1919,7 @@ def metric_device(r: MetricRequest) raises:
         )
         var mo = fp(r.out_scalar)
         if nt == 1:
-            mo[unsafe_offset=0] = fp(r.out)[unsafe_offset=0]
+            surv_down_w(ctx, auc, 1, r.out_scalar)
         else:
             var terms = surv_new_w(ctx, nt)
             ctx.enqueue_function[k_auc_mean_term](
@@ -1977,9 +1985,17 @@ def metric_device(r: MetricRequest) raises:
                        area.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), tscratch)
             var host = List[Float64](length=1, fill=0.0)
             surv_down_w(ctx, area, 1, Int(host.unsafe_ptr()))
-            var tp = fp(r.times)
+            var ends = List[Float64](length=2, fill=0.0)  # the first and the last time
+            if (r.there & MR_THERE_TIMES) != 0:
+                var last = times.create_sub_buffer[DType.uint64](nt - 1, 1)
+                surv_down_w(ctx, times, 1, Int(ends.unsafe_ptr()))
+                surv_down_w(ctx, last, 1, Int(ends.unsafe_ptr()) + 8)
+                _ = last^
+            else:
+                ends[0] = fp(r.times)[unsafe_offset=0]
+                ends[1] = fp(r.times)[unsafe_offset=nt - 1]
             var io = fp(r.out_scalar)
-            io[unsafe_offset=0] = host[0] / (tp[unsafe_offset=nt - 1] - tp[unsafe_offset=0])
+            io[unsafe_offset=0] = host[0] / (ends[1] - ends[0])
             _ = tterms^
             _ = tscratch^
             _ = area^
@@ -2208,6 +2224,20 @@ def _two_group_codes(ctx: DeviceContext, n: Int, na: Int) raises -> DeviceBuffer
 comptime _SCAN_CHUNK = 1024
 
 
+@always_inline
+def _whole(w: UInt64) -> Bool:
+    """Whether the finite float64 of bits `w` is a whole number: no fraction bit below its exponent."""
+    var size = w & UInt64(0x7FFFFFFFFFFFFFFF)
+    if size == 0:
+        return True
+    var e = Int(size >> 52) - 1023
+    if e < 0:
+        return False
+    if e >= 52:
+        return True
+    return (size & ((UInt64(1) << UInt64(52 - e)) - UInt64(1))) == 0
+
+
 def k_scan_chunk(x: WP64, events: WP64, has_events: Int32, at: UInt64, n: Int64, parts: WP64):
     """One thread per chunk of _SCAN_CHUNK rows: its SCAN_* flags and the sort keys of its smallest and largest value
     (`wkey`; a NaN is never compared: SCAN_NOT_FINITE says so)."""
@@ -2227,8 +2257,12 @@ def k_scan_chunk(x: WP64, events: WP64, has_events: Int32, at: UInt64, n: Int64,
         var key = wkey(w)
         if key <= wkey(W_ZERO):
             flags |= SCAN_NOT_POSITIVE
-        if has_events != 0 and weq(w, at) and weq(events[unsafe_offset=i], W_ZERO):
+        if has_events == 1 and weq(w, at) and weq(events[unsafe_offset=i], W_ZERO):
             flags |= SCAN_CENSORED_AT
+        if has_events == 2 and i > 0 and not wgt(w, x[unsafe_offset=i - 1]):
+            flags |= SCAN_NOT_RISING
+        if has_events == 3 and not _whole(w):
+            flags |= SCAN_NOT_WHOLE
         least = min(least, key)
         most = max(most, key)
     parts[unsafe_offset=3 * c] = UInt64(flags)
@@ -2267,10 +2301,12 @@ def scan_device(r: ScanRequest) raises:
     var chunks = (n + _SCAN_CHUNK - 1) // _SCAN_CHUNK
     # (below 0, the word of a member's slot, its rows as float64 words: a percentile read's probabilities)
     var x = surv_up_w(ctx, r.x, n) if r.x < 0 else device_view[DType.uint64](ctx, r.x, n)
-    var events = device_view[DType.uint64](ctx, r.events, n) if r.events != 0 else x.copy()
+    var beside = r.events > 0
+    var asked = 1 if beside else (2 if r.events == SCAN_RISING else (3 if r.events == SCAN_WHOLE else 0))
+    var events = device_view[DType.uint64](ctx, r.events, n) if beside else x.copy()
     var parts = surv_new_w(ctx, 3 * chunks)
     ctx.enqueue_function[k_scan_chunk](
-        x.unsafe_ptr(), events.unsafe_ptr(), Int32(1) if r.events != 0 else Int32(0), bitcast[DType.uint64](r.at),
+        x.unsafe_ptr(), events.unsafe_ptr(), Int32(asked), bitcast[DType.uint64](r.at),
         Int64(n), parts.unsafe_ptr(), grid_dim=(_grid(chunks), 1, 1), block_dim=(SURV_TPB, 1, 1),
     )
     var answer = surv_new_w(ctx, SCAN_WORDS)
@@ -2282,6 +2318,53 @@ def scan_device(r: ScanRequest) raises:
     _ = events^
     _ = parts^
     _ = answer^
+
+
+def k_sch_codes(order: IP32, owner: IP32, codes: IP32, n: Int32):
+    """Sorted position q's label segment as its row's code (codes in ascending label order)."""
+    var q = _tid()
+    if q < Int(n):
+        codes[unsafe_offset=Int(order[unsafe_offset=q])] = owner[unsafe_offset=q]
+
+
+def strata_codes_on(ctx: DeviceContext, mut ld: DeviceBuffer[DType.uint64], n: Int, mut sorter: Sorter,
+                    mut codes: DeviceBuffer[DType.int32]) raises -> Int:
+    """The n >= 1 stratum or group labels' codes 0 .. k-1 in ascending label order, on the device (survival/cox_tv.mojo
+    `encode_codes`); answers k."""
+    sorter.by_words(ctx, ld.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False)
+    var flags = ctx.enqueue_create_buffer[DType.int32](n)
+    var excl = ctx.enqueue_create_buffer[DType.int32](n)
+    ctx.enqueue_function[k_uniq_flags](
+        sorter.vals.unsafe_ptr(), ld.unsafe_ptr(), Int32(n), flags.unsafe_ptr(), excl.unsafe_ptr(),
+        grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+    )
+    var lbounds = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var owner = ctx.enqueue_create_buffer[DType.int32](n)
+    var k = _segments(ctx, flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), excl, n, sorter.bsum,
+                      lbounds.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                      owner.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), True)
+    ctx.enqueue_function[k_sch_codes](
+        sorter.order(), owner.unsafe_ptr(), codes.unsafe_ptr(), Int32(n),
+        grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+    )
+    ctx.synchronize()
+    _ = flags^
+    _ = excl^
+    _ = lbounds^
+    _ = owner^
+    return k
+
+
+def codes_device(r: CodesRequest) raises:
+    """RUN_CODES: the codes of lent labels, left on the device; how many labels there are, home."""
+    var ctx = process_ctx[SURVIVAL_FN_CTX_SLOT]()
+    var labels = device_view[DType.uint64](ctx, r.labels, r.n)
+    var codes = device_view[DType.int32](ctx, r.codes, r.n)
+    var sorter = Sorter(ctx, r.n)
+    fp(r.out)[unsafe_offset=0] = Float64(strata_codes_on(ctx, labels, r.n, sorter, codes))  # (waits)
+    _ = labels^
+    _ = codes^
+    _ = sorter^
 
 
 def logrank_zv_device(r: LogrankRequest) raises:
@@ -2298,7 +2381,13 @@ def logrank_zv_device(r: LogrankRequest) raises:
               if nb > 0 else _in_w(ctx, r.ev, n, r.there & LR_THERE_EV))
     var wt = (_joined_w(ctx, r.wt, r.wt_b, n - nb, nb, r.there & LR_THERE_WT, r.there & LR_THERE_WT_B)
               if nb > 0 else _in_w(ctx, r.wt, n, r.there & LR_THERE_WT))
-    var codes = _two_group_codes(ctx, n, n - nb) if nb > 0 else surv_up_i(ctx, r.codes, n)
+    var codes: DeviceBuffer[DType.int32]
+    if nb > 0:
+        codes = _two_group_codes(ctx, n, n - nb)
+    elif (r.there & LR_THERE_CODES) != 0:
+        codes = device_view[DType.int32](ctx, r.codes, n)
+    else:
+        codes = surv_up_i(ctx, r.codes, n)
     var tb = surv_new_w(ctx, n)
     var eb = surv_new_w(ctx, n)
     ctx.enqueue_function[k_lr_prep](
@@ -2477,6 +2566,8 @@ def run_device(address: Int, count: Int) raises:
         logrank_zv_device(LogrankRequest.read(reader))
     elif op == RUN_SCAN:
         scan_device(ScanRequest.read(reader))
+    elif op == RUN_CODES:
+        codes_device(CodesRequest.read(reader))
     elif op == RUN_KM_FIT:
         # lane gpu-owed (2026-12-02): Kaplan-Meier on the device (survival/km_device.mojo)
         km_fit_device(process_ctx[SURV_DEVCTX_SLOT](), KmFitRequest.read(reader))
