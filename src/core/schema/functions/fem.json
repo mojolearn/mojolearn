@@ -103,7 +103,7 @@
     },
     {
       "name": "refine",
-      "doc": "Every cell cut by halving its edges: an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8. The new vertices are numbered after the old ones: the middles of the edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. Returns a Mesh. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 5, 4], [5, 1, 3], [4, 3, 2], [3, 4, 5]], where 3, 4 and 5 are the middles of the edges (1, 2), (0, 2) and (0, 1).",
+      "doc": "Every cell cut by halving its edges: an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8. The new vertices are numbered after the old ones: the middles of the edges, then of a hexahedron's faces, then of the quadrilaterals or hexahedra themselves, each kind in the order of (lesser vertex, greater). facets given are cut the same way and keep their tags; with facets None the boundary of the new mesh is answered, tagged 1. Returns a Mesh. Example: refine of the one triangle [[0, 0], [1, 0], [0, 1]] has six points and the cells [[0, 3, 4], [3, 1, 5], [4, 5, 2], [5, 4, 3]], where 3, 4 and 5 are the middles of the edges (0, 1), (0, 2) and (1, 2).",
       "signature": ["points", "cells", "facets", "facet_tags", "*", "cell_type", "device"],
       "entry": {"operation": 4},
       "result_class": {"name": "Mesh", "fields": ["points", "cells", "facets", "facet_tags", "cell_type"]},
