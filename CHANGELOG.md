@@ -54,8 +54,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and
   projected), `FbDMD`, `HankelDMD`, `HODMD`, `MrDMD`, `CDMD`, `RDMD`, `SpDMD`, `OptDMD`, `DMDc` (with control) and `BOPDMD` (exponents at
   uneven times by variable projection, without bagging). Every step is also a function of arrays (`dmd.dmd_fit`, `dmd.dmd_forecast`, ...).
-- In a recorded `Session` the modes, eigenvalues and amplitudes of `dmd.dmd_fit` carry gradients in the snapshots where the eigenvalues
-  are distinct, and forecasts in the modes, the eigenvalues, the amplitudes and the times.
+- In a recorded `Session` the modes, eigenvalues and amplitudes of every fit carry gradients in the snapshots (and the inputs, or the times)
+  where the eigenvalues are distinct, and forecasts in the modes, the eigenvalues, the amplitudes and the times.
 
 ### Polynomial chaos expansions
 
