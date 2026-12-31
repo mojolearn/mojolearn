@@ -39,7 +39,7 @@ from metricsfn.rules_power_transform import (
     lines_centred as _centred, lines_end as _end, lines_extent as _extent, lines_total as _total,
     power_transformed as _transformed,
 )
-from metricsfn.rules_samples import _average, _between, _lines, _plain, _ranked, _side, _squares, _still
+from metricsfn.rules_samples import _average, _between, _law_below, _lines, _plain, _ranked, _side, _squares, _still
 
 comptime FURTHER_RULE = 22350
 
@@ -379,28 +379,16 @@ def _all_pairs(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 def _greatest_distance(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
     var given = s.arg(word)
-    var law = call.text("cdf", String(""))
-    var row = String("")
-    if given < 0 or call.output > 2 or rule_row(LAW_RULES, law, row) < 0 or s.arg(String("args")) >= 0:
+    if given < 0 or call.output > 2:
         return -1
     var x = _lines(call, s, given, 0)
     if x < 0:
         return -1
     var n = _extent(s, x)
     var ordered = _ranked(s, x)
-    var names = rule_array_names(rule_cut(row, ord("|"))[1])
-    names.append(String("loc"))
-    names.append(String("scale"))
-    var at = call.at("args")
-    var count = 0 if at < 0 else len(call.values[at].numbers)
-    if count > len(names) or count < len(names) - 2:
+    var below = _law_below(call, s, call.text("cdf", String("")), ordered)
+    if below < 0:
         return -1
-    var keys: List[String] = [String("x")]
-    var args: List[Int] = [ordered]
-    for j in range(count):  # small-loop(the law's parameters)
-        keys.append(names[j].copy())
-        args.append(s.constant(call.values[at].numbers[j]))
-    var below = s.call(String("stats.") + law + ".cdf", keys, args, s.p.dims(ordered))
     var places = _counting(s.p, n)
     var share = Float32(1.0 / Float64(n))
     var up = s.p.sub(s.p.scale(s.p.add(places, s.p.number(places, Float32(1))), share), below)
@@ -419,13 +407,18 @@ def _greatest_distance(call: RuleCall, mut s: RuleStatement, word: String) raise
         var reached = s.hold(s.p.compare(RULE_GE, apart, statistic))
         var values = ordered if side == "less" or side == "greater" else s.p.join([ordered, ordered], s.p.rank(up) - 1)
         return s.p.div(_total(s, s.p.mul(reached, values)), _total(s, reached))
-    var how = call.text("method", String("auto"))
-    var size = s.constant(Float64(n))
+    return distance_tail(s, statistic, s.constant(Float64(n)), side, call.text("method", String("auto")))
+
+
+def distance_tail(mut s: RuleStatement, statistic: Int, size: Int, side: String, how: String) raises -> Int:
+    """The p-value of a sample's largest distance from a law, `size` its number of values: a number, or a masked sample's own count
+    (metricsfn/rules_mstats.mojo; audit w1241a named it)."""
     var dims = s.p.dims(statistic)
     if side == "less" or side == "greater":
         return s.call(String("stats.ksone.sf"), [String("x"), String("n")], [statistic, size], dims)
     if how == "asymp":
-        return s.call(String("stats.kstwobign.sf"), [String("x")], [s.p.scale(statistic, Float32(dsqrt64(Float64(n))))], dims)
+        var far = s.p.reshape(s.p.mul(statistic, s.hold(s.p.sqrt(size))), dims)
+        return s.call(String("stats.kstwobign.sf"), [String("x")], [far], dims)
     if how == "approx":
         var tail = s.p.scale(s.call(String("stats.ksone.sf"), [String("x"), String("n")], [statistic, size], dims), Float32(2))
         return s.formula(String("where(gt(t,1),1,t)"), [String("t")], [tail])

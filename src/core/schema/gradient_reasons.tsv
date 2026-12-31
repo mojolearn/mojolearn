@@ -308,6 +308,19 @@ stats.spearmanrho	order	ranks
 stats.tiecorrect	order	a count of equal ranks
 stats.weightedtau	order	pairs in order, weighed by their ranks
 stats.wilcoxon	order	ranks of the differences
+stats.mstats.brunnermunzel	order	ranks in the pooled sample
+stats.mstats.friedmanchisquare	order	ranks within a block
+stats.mstats.kendalltau	order	a count of pairs in order
+stats.mstats.kendalltau_seasonal	order	counts of pairs of years in order
+stats.mstats.kruskal	order	ranks in the pooled sample
+stats.mstats.kruskalwallis	order	ranks in the pooled sample
+stats.mstats.ks_2samp	order	the shares of two samples below each value
+stats.mstats.ks_twosamp	order	the shares of two samples below each value
+stats.mstats.mannwhitneyu	order	ranks in the pooled sample
+stats.mstats.meppf	order	a number made of a rank and a count
+stats.mstats.plotting_positions	order	a number made of a rank and a count
+stats.mstats.rankdata	order	ranks
+stats.mstats.spearmanr	order	ranks
 survival.concordance_index_time_varying	order	a count of pairs in order
 # ---- functions: decisions, labels, counts and steps
 causal.trim_propensity	owed	the band of the Crump rule is made of a mean over the scores; which rows are kept is a decision
@@ -396,6 +409,9 @@ spatial.distance.sokalsneath	owed	a ratio of sums of the weights w; in u and v i
 spatial.distance.yule	owed	a ratio of sums of the weights w; in u and v it counts the elements that differ
 spatial.tsearch	decision	which simplex holds a point
 stats.mode	decision	the most frequent value
+stats.mstats.find_repeats	decision	which values stand more than once
+stats.mstats.mode	decision	the most frequent value
+stats.mstats.msign	decision	the sign of a value
 training.accumulation_is_aligned	decision	whether two counts divide
 utils.extmath.density	decision	a count of what is not zero
 utils.extmath.weighted_mode	owed	the score, a sum of the weights w; the value is a decision
@@ -497,6 +513,7 @@ stats.zipfian.ppf	integer	the quantile of a law on whole numbers
 stats.contingency.association	integer	its input is a table of counts
 stats.barnard_exact	integer	its input is a table of counts
 stats.binomtest	owed	the p-value in the probability p of the hypothesis; k and n are counts
+stats.mstats.count_tied_groups	integer	how many groups of equal values have each size
 stats.boschloo_exact	integer	its input is a table of counts
 stats.contingency.crosstab	integer	counts of labels
 stats.fisher_exact	integer	its input is a table of counts

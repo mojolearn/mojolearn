@@ -23,7 +23,7 @@ functions at the same places):
     (float64 elements), 3 axis's sequence (as the measures')
   ints (SU_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 the second's rank, 10 .. 17 its extents, 18 axis's
     form, 19 axis, 20 the lower limit given, 21 nan_policy, 22 the upper limit given, 23 the lower limit inclusive, 24
-    the upper one, 25 keepdims, 26 bias, 27 fisher, 28 normalize, 29 moment's order form (1 a number, 2 an array), 30
+    the upper one, 25 keepdims, 26 bias (zmap: scored by itself), 27 fisher, 28 normalize (skew, kurtosis: 0 for equal values), 29 moment's order form (1 a number, 2 an array), 30
     the orders' count, 31 moment's center given, 32 axis's sequence count, 33 kstat's n, 34 trim1's tail (0 right,
     1 left), 35 the scale's form (1 a number, 2 'normal'), 36 the centre (0 median, 1 mean)
   floats (SU_FN_FLOATS): 0 the lower limit (circular: low), 1 the upper (circular: high), 2 the power, proportiontocut or
@@ -59,7 +59,7 @@ from x_prep.stats_measures_entry import (
 )
 from x_prep.stats_summary import (
     SU_BASE, SU_BLOCK, SU_BIASED, SU_COUNT, SU_DIR_FIN, SU_DIR_NORM, SU_DIR_SUM, SU_FISHER, SU_FORM, SU_HIGH, SU_HIGH_OPEN,
-    SU_LOGSCORE, SU_LOW, SU_LOW_OPEN, SU_MODE, SU_NORMALIZED, SU_OMIT, SU_REC, SU_RUNS, SU_SCORE, SU_TRIM_TAKE,
+    SU_LEVEL, SU_LOGSCORE, SU_LOW, SU_LOW_OPEN, SU_MODE, SU_NORMALIZED, SU_OMIT, SU_REC, SU_RUNS, SU_SCORE, SU_TRIM_TAKE,
     SU_WIDEN_LINE, SU_ZERO, SUF_CIRCMEAN, SUF_CIRCSTD, SUF_CIRCVAR, SUF_EXPMEAN, SUF_GSTD, SUF_INVMEAN, SUF_KSTAT2,
     SUF_KSTAT3, SUF_KSTAT4, SUF_KSTATVAR1, SUF_KSTATVAR2, SUF_KURT, SUF_LINPOW, SUF_MAX, SUF_MEAN, SUF_MIN, SUF_MOMENT,
     SUF_POWMEAN, SUF_SEM, SUF_SKEW, SUF_STD, SUF_VAR, SUF_VARIATION, SUT_CENTRAL, SUT_CIRC, SUT_EXTREME, SUT_INV,
@@ -110,8 +110,14 @@ comptime _Q_LOW_CLOSED = 23
 comptime _Q_HIGH_CLOSED = 24
 comptime _Q_KEEPDIMS = 25
 comptime _Q_BIAS = 26
+#: zmap's: the scores are compare's own values (x_prep/stats_masked_entry.mojo's zscore), whose rule for a deviation of rounding
+#: alone holds; 0 in stats.zmap's request, which has no such word
+comptime _Q_ITSELF = 26
 comptime _Q_FISHER = 27
 comptime _Q_NORMALIZE = 28
+#: skew's and kurtosis': 1 from x_prep/stats_masked_entry.mojo, where values that are all equal have the moment 0; 0 in stats' requests,
+#: which have no such word
+comptime _Q_LEVEL = 28
 comptime _Q_ORDER_FORM = 29
 comptime _Q_ORDERS_COUNT = 30
 comptime _Q_CENTER_GIVEN = 31
@@ -573,8 +579,6 @@ def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
     var own = operation == SU_FN_GZSCORE
     var sa = _first_array(a, q)
     var ca = _first_array(a, q) if own else _second_array(a, q)
-    # (lane w1241) an array scored by itself is zscore's own rule for a slice without a deviation (SciPy's zscore is zmap(a, a))
-    var itself = sa.address == ca.address
     var two = _two_plans(a, q, sa.dims, ca.dims, "operands could not be broadcast together", True)
     var ps = two.x.copy()
     var pc = two.y.copy()
@@ -611,7 +615,7 @@ def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
     var dst = r.prog.alloc(2 * total)
     var z = dst if identity else r.prog.work(2 * total)
     prep_program_stage(r.prog.program, SU_LOGSCORE if own else SU_SCORE, total, lines, ps.n, centre, std, z,
-                       1 if own or itself else 0)
+                       1 if own or q[unsafe_offset=_Q_ITSELF] != 0 else 0)
     if not identity:
         var back = r.prog.put_ints(_unlaid_lines(ps))
         prep_program_stage(r.prog.program, SP_ORDER_GATHER, 2 * total, z, back, dst)
@@ -899,9 +903,11 @@ def stats_summary_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         elif operation == SU_FN_MOMENT:
             _moment(a, q, f, result)
         elif operation == SU_FN_SKEW:
-            _two_pass(SUT_CENTRAL, SUF_SKEW, SU_BIASED if q[unsafe_offset=_Q_BIAS] != 0 else 0, a, q, f, result)
+            _two_pass(SUT_CENTRAL, SUF_SKEW, (SU_BIASED if q[unsafe_offset=_Q_BIAS] != 0 else 0)
+                      | (SU_LEVEL if q[unsafe_offset=_Q_LEVEL] != 0 else 0), a, q, f, result)
         elif operation == SU_FN_KURTOSIS:
             _two_pass(SUT_CENTRAL, SUF_KURT, (SU_BIASED if q[unsafe_offset=_Q_BIAS] != 0 else 0)
+                      | (SU_LEVEL if q[unsafe_offset=_Q_LEVEL] != 0 else 0)
                       | (SU_FISHER if q[unsafe_offset=_Q_FISHER] != 0 else 0), a, q, f, result)
         elif operation == SU_FN_VARIATION:
             _two_pass(SUT_CENTRAL, SUF_VARIATION, 0, a, q, f, result)

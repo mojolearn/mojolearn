@@ -73,7 +73,7 @@ from x_linear.spearman import sp_term, sp_split_add, sp_carry
 from checks.numerics import ftz
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, dlog, dexp, disnan, dlt, dle,
-    dgt, dneg, dabs, dfrom_int, dfrom_f32, dcanon,
+    dgt, dneg, dabs, dfrom_int, dfrom_f32, dcanon, dto_int,
 )
 from core.tails_d64 import d_student_p, d_normal_p, d_fdtrc, d_chdtrc, d_betainc, D_TAIL_LESS, D_TAIL_GREATER
 from core.d64_math import dfactorial, dtau_b
@@ -151,8 +151,7 @@ comptime SM_KT_OMIT = 1
 comptime SM_KT_EXACT = 2
 comptime SM_KT_ASYMPTOTIC = 4
 comptime SM_KT_VARIANT_C = 8
-#: (lane w1241) above the alternative's two bits: tau over all n (n - 1) / 2 pairs and the variance of a sample without ties
-#: (scipy.stats.mstats.kendalltau's use_ties=False)
+#: `kt_finish`'s with MASKED alone, above the alternative's two bits: no correction for ties
 comptime SM_KT_PLAIN = 64
 #: float32's machine epsilon as a binary64 word (SciPy's finfo(float32).eps in describe's zero test)
 comptime _EPS32_D = UInt64(0x3E80000000000000)
@@ -650,6 +649,9 @@ def sm_fin_describe_unit(t: Int, f: FP, q: IP):
     var m2_2 = dmul(m2, m2)
     var skew = D64_NAN if zero else ddiv(m3, m2_15)
     var kurt = D64_NAN if zero else ddiv(m4, m2_2)
+    if zero and (p(q, 4) & 4) != 0:  # (bit 2: scipy.stats.mstats, where values that are all equal have both moments 0)
+        skew = D64_ZERO
+        kurt = D64_ZERO
     if not bias and not zero and cnt > 2:
         var a = ddiv(dsqrt(dmul(dsub(nn, D64_ONE), nn)), dsub(nn, D64_TWO))
         skew = ddiv(dmul(a, m3), m2_15)
@@ -1320,32 +1322,59 @@ def _kendall_p_exact(f: FP, ws: Int, n: Int, c_in: Int, alt: Int) -> D64:
 
 
 def sm_kt_fin_unit(t: Int, f: FP, q: IP):
+    """`kt_finish` of scipy.stats.kendalltau."""
+    kt_finish[False](t, f, q)
+
+
+@always_inline
+def kt_finish[MASKED: Bool](t: Int, f: FP, q: IP):
     """q = [K, J, D, STY, n, FLAGS, W, WLEN, TAU, PV, NANF, TIEF]; t = test c. SciPy's `_kendalltau` after its sorts
     from the folded records (K: SM_KT_KREC words; J: joint ties; D: discordant pairs; STY: y's valid count m):
     tau-b = (con - dis) / sqrt((tot - x ties)(tot - y ties)) or tau-c = 2 (con - dis) / (size^2 (mc - 1) / mc), and the
     p-value: the exact null (`_kendall_p_exact`, workspace W + 2 WLEN c) when FLAGS asks for it or, 'auto', without ties
     for at most 33 values or at most one pair from perfect order; else the normal approximation with SciPy's
     tie-corrected variance (lane t2's `d_normal_p`). Float64 words. NANF[c] = 1 for a test holding a NaN, TIEF[c] = 1
-    for one with ties (the entry's 'raise' and method='exact' refusals read their sums)."""
+    for one with ties (the entry's 'raise' and method='exact' refusals read their sums).
+    MASKED (audit w1241a: scipy.stats.mstats.kendalltau, x_prep/stats_masked.mojo MA_KENDALL): the pairs left out are the masked ones,
+    with SM_KT_PLAIN tau is over all size (size - 1) / 2 pairs and the variance that of a sample without ties, and with EXTRA (-1:
+    none; q's word 12) every masked pair stands at the mean rank in both samples: two binary64 sums, how many of the others lie on
+    one side of it in both samples and how many on two. NANF[c] is 1 where the concordant pairs are then more than there are pairs.
+    Every such choice is made at compile time: nothing of it is in `sm_kt_fin_unit`."""
     var n = p(q, 4)
     var flags = p(q, 5)
     var omit = (flags & SM_KT_OMIT) != 0
-    var alt = (flags >> 4) & 3
-    var plain = (flags & SM_KT_PLAIN) != 0
+    var alt = flags >> 4
+    var plain = False
+    comptime if MASKED:
+        alt = alt & 3
+        plain = (flags & SM_KT_PLAIN) != 0
     var m = ldi(f, p(q, 3) + 2 * t + 1)
     var at = p(q, 0) + 2 * SM_KT_KREC * t
     var xt = st_get64(f, at)
     var yt = st_get64(f, at + 2)
-    st(f, p(q, 10) + t, Float32(1) if m < n else Float32(0))
+    comptime if MASKED:
+        st(f, p(q, 10) + t, Float32(0))
+    else:
+        st(f, p(q, 10) + t, Float32(1) if m < n else Float32(0))
     st(f, p(q, 11) + t, Float32(1) if (xt != 0 or yt != 0) else Float32(0))
     var size = m if omit else n
     var tot = size * (size - 1) // 2
     var tau = D64_NAN
     var pv = D64_NAN
-    if not ((m < n and not omit) or size <= 1 or ((xt == tot or yt == tot) and not plain)):
+    var level = xt == tot or yt == tot
+    comptime if MASKED:
+        level = level and not plain
+    if not ((m < n and not omit) or size <= 1 or level):
         var nt = st_get64(f, p(q, 1) + 2 * t)
         var dis = st_get64(f, p(q, 2) + 2 * t)
         var cmd = tot - xt - yt + nt - 2 * dis
+        comptime if MASKED:
+            if p(q, 12) != -1:
+                # each masked pair adds what lies on one side of the mean rank in both samples, less what lies on two
+                var one = (n - m) * dto_int(_get_d(f, p(q, 12) + 4 * t))
+                cmd += one - (n - m) * dto_int(_get_d(f, p(q, 12) + 4 * t + 2))
+                # what is read below of `dis` without ties is the pairs less the concordant ones
+                dis -= one
         if plain:
             tau = ddiv(dfrom_int(cmd), dfrom_int(tot))
         elif (flags & SM_KT_VARIANT_C) == 0:
@@ -1354,15 +1383,23 @@ def sm_kt_fin_unit(t: Int, f: FP, q: IP):
             var mc = min(st_get64(f, at + 20), st_get64(f, at + 22))
             var den = ddiv(dmul(dfrom_int(size * size), dfrom_int(mc - 1)), dfrom_int(mc))
             tau = ddiv(dmul(D64_TWO, dfrom_int(cmd)), den)
-        if dgt(tau, D64_ONE):
+        var held = True
+        comptime if MASKED:
+            held = p(q, 12) == -1  # (with the masked pairs counted beside n, tau may pass 1, as SciPy's)
+        if held and dgt(tau, D64_ONE):
             tau = D64_ONE
-        if dlt(tau, dneg(D64_ONE)):
+        if held and dlt(tau, dneg(D64_ONE)):
             tau = dneg(D64_ONE)
         var exact = (flags & SM_KT_EXACT) != 0
         if (flags & (SM_KT_EXACT | SM_KT_ASYMPTOTIC)) == 0:
             exact = xt == 0 and yt == 0 and (size <= 33 or min(dis, tot - dis) <= 1)
         var cc = min(tot - dis, dis)
-        if exact and (cc <= 1 or cc + 1 <= p(q, 7)):
+        var beyond = False
+        comptime if MASKED:
+            beyond = exact and cc < 0  # (no order of `size` values has so many pairs)
+            if beyond:
+                st(f, p(q, 10) + t, Float32(1))
+        if not beyond and exact and (cc <= 1 or cc + 1 <= p(q, 7)):
             pv = _kendall_p_exact(f, p(q, 6) + 2 * p(q, 7) * t, size, tot - dis, alt)
         elif not exact:
             var nn = dfrom_int(size)
@@ -1374,10 +1411,12 @@ def sm_kt_fin_unit(t: Int, f: FP, q: IP):
             var head = ddiv(dsub(dsub(dmul(mm, dadd(dmul(D64_TWO, nn), dfrom_int(5))), x1), y1), dfrom_int(18))
             var mid = ddiv(dmul(D64_TWO, dmul(dfrom_int(xt), dfrom_int(yt))), mm)
             var tail = ddiv(dmul(x0, y0), dmul(dmul(dfrom_int(9), mm), dsub(nn, D64_TWO)))
-            if plain:
-                head = ddiv(dmul(mm, dadd(dmul(D64_TWO, nn), dfrom_int(5))), dfrom_int(18))
-                mid = D64_ZERO
-                tail = D64_ZERO
+            comptime if MASKED:
+                if plain:
+                    head = ddiv(dmul(mm, dadd(dmul(D64_TWO, nn), dfrom_int(5))), dfrom_int(18))
+                    mid = D64_ZERO
+                if plain or size == 2:
+                    tail = D64_ZERO
             pv = d_normal_p(ddiv(dfrom_int(cmd), dsqrt(dadd(dadd(head, mid), tail))), alt)
     _put_d(f, p(q, 8) + 2 * t, tau)
     _put_d(f, p(q, 9) + 2 * t, pv)
