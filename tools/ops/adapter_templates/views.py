@@ -27,11 +27,11 @@ from adapter_templates import plan
 #: THE FIELDS OF A VIEW, all always present ("install" and "language" are the driver's, from its LANGUAGES table)
 VIEW_FIELDS = {
     "path": (str, "the operation's path in the catalog"),
-    "kind": (str, "'estimator' or 'function'"),
+    "kind": (str, "'estimator', 'function', or 'object': a class made by one call (interpolate.CubicSpline)"),
     "language": (str, "the language"),
     "install": (str, "the command that installs the package"),
     "import": (str, "the line that makes the name below usable"),
-    "construct": (str, "the statement that makes the model (an estimator; '' for a function)"),
+    "construct": (str, "the statement that makes the model or the object ('' for a function)"),
     "parameters": (dict, "{the catalog's parameter name: this language's spelling, with its type where the language has "
                          "one}, of the parameters that are spelled otherwise here or are typed"),
     "calls": (dict, "{a method's name, or 'call' for a function: the call with its required arguments}"),
@@ -53,20 +53,30 @@ ANSWER_METHODS = ("predict", "transform", "forecast", "fit_predict", "fit_transf
 
 
 def operation_path(e, classes):
-    """The catalog path of an estimator plan: its first public module and its name (`cluster.KMeans`); a named constructor
-    ("BpeTokenizer.from_files") is its class's path and the constructor's name. `classes`: {name: plan} of them all."""
-    made = e["constructs"]
-    if made and "." in e["name"] and made[0] in classes:
-        return "%s.%s" % (operation_path(classes[made[0]], classes), e["name"].split(".", 1)[1])
-    return ".".join(list(e.get("modules") or [])[:1] + [e["name"]])
+    """The catalog path of an estimator plan, as tools/ops/gen_catalog.py writes it: its first public module and its public
+    name (`cluster.KMeans`); a constructor of another class ("BpeTokenizer.from_files", UNet, which makes a Sequential) is in
+    that class's module. `classes`: {name: plan} of them all."""
+    of = classes.get(e["constructs"][0], e) if e["constructs"] else e
+    return ".".join(list(of.get("modules") or [])[:1] + [e.get("python_def") or e["name"]])
 
 
-def entries(plans, estimators, functions, left, bodies=None):
-    """[entry] of what a language offers, in the manifest's order (the estimators, then the functions). `estimators` and
+def domain(path):
+    """The file of a path's view: its first part, or `mojolearn` for the package's own names (gen_catalog.py's rule)."""
+    return "mojolearn" if "." not in path or path[0].isupper() else path.split(".")[0]
+
+
+def object_rows(functions):
+    """plan.objects of a language's offered `functions` that are operations of their own: CubicSpline(x, y), a class made by
+    one call, whose methods are calls of functions with what it holds (a function that answers its object is a function)."""
+    return [o for o in plan.objects(functions) if not o["same_name"]]
+
+
+def entries(plans, estimators, functions, left, bodies=None, objects=()):
+    """[entry] of what a language offers, in the manifest's order (the estimators, the functions, then the `objects`:
+    `object_rows`; an object's entry has "class", the row whose methods it has). `estimators` and
     `functions`: the template's offered plans by core name and by path; `left`: its [(name, None or part, reason)];
-    `bodies`: {path: the class's spelling} of the functions the language has as a class's method only
-    (plan.method_bodies). An entry: {"kind", "path", "plan", "left": [(part, reason)], "owner" (the path of the class a
-    named constructor makes, or None), "body" (the class's spelling, or None), "plans" (`plans`: `subset`)}."""
+    `bodies`: the functions the language has as a class's method only (plan.method_bodies): no operation of their own. An
+    entry: {"kind", "path", "plan", "left": [(part, reason)], "plans" (`plans`: `subset`)}."""
     classes = {e["name"]: e for e in plans["estimators"]}
     parts = {}
     for name, part, reason in left:
@@ -77,15 +87,16 @@ def entries(plans, estimators, functions, left, bodies=None):
         offered = estimators.get(e["name"])
         if offered is None:
             continue
-        owner = classes.get(e["constructs"][0]) if e["constructs"] else None
         out.append({"kind": "estimator", "path": operation_path(e, classes), "plan": offered,
-                    "left": parts.get(e["name"], []), "body": None, "plans": plans,
-                    "owner": operation_path(owner, classes) if owner is not None else None})
+                    "left": parts.get(e["name"], []), "plans": plans})
     for f in plans["functions"]:
         offered = functions.get(f["path"])
-        if offered is not None:
+        if offered is not None and f["path"] not in (bodies or ()):
             out.append({"kind": "function", "path": f["path"], "plan": offered, "left": parts.get(f["path"], []),
-                        "owner": None, "body": (bodies or {}).get(f["path"]), "plans": plans})
+                        "plans": plans})
+    kinds = {(o["module"], o["name"]): o for o in objects}
+    out += [{"kind": "object", "path": "%s.%s" % (o["module"], o["name"]), "plan": o, "left": [], "plans": plans,
+             "class": kinds.get((o["module"], o["makes"]), o)} for o in objects]
     return out
 
 
@@ -177,6 +188,15 @@ def heads(lines, pattern, quotes='"', angle=False):
         out.append({"match": hit, "arguments": " ".join(text[hit.end():end].split()),
                     "after": text[end + 1:stop if stop >= 0 else len(text)].strip()})
     return out
+
+
+def block(text, opening, ending):
+    """The part of a writer's `text` from the line that begins with `opening` to `ending` ("" when there is none)."""
+    at = 0 if text.startswith(opening) else text.find("\n" + opening) + 1
+    if at == 0 and not text.startswith(opening):
+        return ""
+    end = text.find(ending, at + len(opening))
+    return text[at:end if end >= 0 else len(text)]
 
 
 class NoDeclaration(Exception):
@@ -325,6 +345,8 @@ def example(words, kind, imports, construct, calls):
     if fit:
         out.append(words["run"] % calls[fit])
     answer = next((m for m in ANSWER_METHODS if m in calls), None)
+    if kind == "object":
+        answer = "__call__" if "__call__" in calls else next(iter(calls), None)
     if answer:
         out.append(words["keep"] % calls[answer])
     return "\n".join(out)
@@ -343,10 +365,25 @@ def view(words, entry, imports, construct="", calls=None, signatures=None, retur
             "example": example(words, entry["kind"], imports, construct, calls)}
 
 
-def body_view(words, entry):
-    """The view of a function this language has as a class's method or constructor only (plan.method_bodies)."""
-    return view(words, entry, "", limitations=["This language offers it as %s, not as a function of its own."
-                                               % entry["body"]])
+def own_arguments(m):
+    """(the required names, every name) of the arguments an object's method takes besides what the object holds."""
+    return [a["name"] for a in m["own"] if a["required"]], [a["name"] for a in m["own"]]
+
+
+def object_view(words, entry, imports, construct, signature, methods, statics=True):
+    """The view of an object (`object_rows`): `methods` [(its name in the catalog, the call, the declaration, what it
+    answers)]. `statics`: say where the class's own functions (PPoly.from_spline) are in a language that has them as
+    functions."""
+    apart = ["%s: a function of its own here, %s" % (s["name"], s["function"]["path"])
+             for s in entry["class"]["kind"]["statics"] if s["function"]] if statics else []
+    return view(words, entry, imports, construct, {name: call for name, call, _s, _r in methods},
+                dict([("construct", signature)] + [(name, said) for name, _c, said, _r in methods]),
+                {name: answer for name, _c, _s, answer in methods}, None, apart)
+
+
+def object_answer_words(m, several="its outputs by name: %s"):
+    """What an object's method answers, for a language whose declaration states no type."""
+    return "a %s" % m["answers"] if m["answers"] else function_answer_words(m["function"], several)
 
 
 def problems(made):
@@ -359,13 +396,8 @@ def problems(made):
     if out:
         return out
     out += ["the call %s has no signature" % k for k in made["calls"] if not made["signatures"].get(k)]
-    if made["kind"] == "estimator" and not made["construct"]:
-        out.append("an estimator with no construction")
+    if made["kind"] != "function" and not made["construct"]:
+        out.append("an %s with no construction" % made["kind"])
     if made["kind"] == "function" and not made["calls"] and not made["limitations"]:
         out.append("a function with neither a call nor the reason it has none")
     return out
-
-
-def method_bodies(functions, class_forms=False):
-    """plan.method_bodies, for a template's `view_entries`."""
-    return plan.method_bodies(functions, class_forms)

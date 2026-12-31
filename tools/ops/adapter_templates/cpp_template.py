@@ -4482,13 +4482,11 @@ def view_entries(plans):
     OBJECT_ANSWERS.clear()
     OBJECT_ANSWERS.update(plan.object_answers(functions))
     return views.entries(plans, {e["name"]: e for e in estimators}, {f["path"]: f for f in functions}, left,
-                         plan.method_bodies(functions))
+                         plan.method_bodies(functions), views.object_rows(functions))
 
 
 def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give."""
-    if entry["body"]:
-        return views.body_view(VIEW, entry)
     p, where = entry["plan"], "cpp_template: %s" % entry["path"]
 
     def declared(lines, name, owner=""):
@@ -4503,6 +4501,24 @@ def describe_view(entry):
     def required(found):
         return views.required_call(found["arguments"], "last", angle=True)
 
+    if entry["kind"] == "object":
+        cls = cpp_name(p["name"], "object")
+        spelled = "::".join(["mojolearn"] + namespace_path(p["module"], where) + [cls])
+        try:
+            lines, kind = object_lines(p, {}, {}, []), object_lines(entry["class"], {}, {}, [])
+        except (Refused, KeyError):
+            return None  # (functions_hpp leaves it out too, with its reason)
+        made = views.head(where, lines, r"^    explicit %s\((?!detail)" % re.escape(cls))
+        methods = []
+        for m in entry["class"]["kind"]["methods"]:
+            name = "operator()" if m["name"] == "__call__" else cpp_name(m["name"], "method")
+            found = declared(kind, name, "    ")
+            if not found:
+                raise views.NoDeclaration("%s.%s: the template wrote no member %s" % (where, m["name"], name))
+            methods.append((m["name"], "model%s(%s)" % ("" if m["name"] == "__call__" else "." + name, required(found[0])),
+                            signature(found[0], name), found[0]["match"].group(1).strip()))
+        return views.object_view(VIEW, entry, "#include <mojolearn/functions.hpp>", "%s model(%s);" % (
+            spelled, required(made)), "%s(%s)" % (spelled, made["arguments"]), methods)
     renamed = {q["name"]: field_name(q["name"], bool(p.get("kwargs"))) for q in p["params"]}
     renamed = {core: field for core, field in renamed.items() if core != field}
     if entry["kind"] == "function":

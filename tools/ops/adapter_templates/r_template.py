@@ -3091,17 +3091,27 @@ def view_entries(plans):
     functions, functions_left = r_functions(plans)
     generics = generic_names(plans)
     out = views.entries(plans, {e["name"]: e for e in estimators}, {f["path"]: f for f in functions},
-                        left + functions_left, plan.method_bodies(functions))
-    return [dict(entry, generics=generics) for entry in out]
+                        left + functions_left, plan.method_bodies(functions), views.object_rows(functions))
+    text = "\n".join(objects_text(functions))
+    return [dict(entry, generics=generics, text=text) for entry in out]
 
 
 def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS). A constructor's and a function's declaration are read from the
     text the writers above give; a method is an S3 generic whose arguments the runtime reads from `...`, so its call is
     the order the method's data hand the runtime (`rich_order`, else X then y), its keywords by name."""
-    if entry["body"]:
-        return views.body_view(VIEW, entry)
     p, where = entry["plan"], "r_template: %s" % entry["path"]
+    if entry["kind"] == "object":
+        name = "%s$%s" % (module_env(p["module"]), r_function_name(p["name"], p["module"]))
+        found = views.head(where, entry["text"], r"^%s <- function\(" % re.escape(name))
+        methods = []
+        for m in entry["class"]["kind"]["methods"]:  # (R/model.R .ml_object_call: `s(x)`, `s$derivative(nu)`)
+            wanted, every = views.own_arguments(m)
+            called = "model" if m["name"] == "__call__" else "model$%s" % m["name"]
+            methods.append((m["name"], "%s(%s)" % (called, ", ".join(wanted)), "%s(%s)" % (called, ", ".join(every)),
+                            views.object_answer_words(m, "a named list of its outputs: %s")))
+        return views.object_view(VIEW, entry, "library(mojolearn)", "model <- %s(%s)" % (
+            name, views.required_call(found["arguments"], "bare")), "%s(%s)" % (name, found["arguments"]), methods)
     renamed = {q["name"]: r_sym(q["name"]) for q in p["params"] if r_sym(q["name"]) != q["name"]}
     written = function_text(p) if entry["kind"] == "function" else constructor(p)
     found = views.head(where, written, r"^(\S+) <- function\(")

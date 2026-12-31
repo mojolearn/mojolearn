@@ -2164,7 +2164,11 @@ def view_entries(plans):
     offered = {e["name"]: e for e in estimators}
     for e in estimators:
         offered.update((c["name"], dict(c, matlab_ctor=ctor)) for ctor, c in e["matlab_ctors"])
-    return views.entries(plans, offered, {f["path"]: f for f in functions}, left, plan.method_bodies(functions))
+    named = {(o["module"], o["name"]): name for o, name in object_names(functions)}
+    out = views.entries(plans, offered, {f["path"]: f for f in functions}, left, plan.method_bodies(functions),
+                        views.object_rows(functions))
+    return [dict(entry, matlab_name=named[entry["plan"]["module"], entry["plan"]["name"]]) if entry["kind"] == "object"
+            else entry for entry in out]
 
 
 def _view_pairs(given):
@@ -2175,9 +2179,22 @@ def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS). A function's and a class's call line are read from the help text
     the writers above give; a method takes `varargin`, so its call is the order its data hand the runtime (`method_info`
     "positional", `rich_info`'s), its keywords as name-value pairs."""
-    if entry["body"]:
-        return views.body_view(VIEW, entry)
     p, where = entry["plan"], "matlab_template: %s" % entry["path"]
+    if entry["kind"] == "object":
+        text = object_file(p, entry["matlab_name"])
+        found = views.head(where, text, r"^%   s = (mojolearn\.[\w.]+)\(", "'\"")
+        name = found["match"].group(1)
+        wanted = [s["name"] for s in p["signature"] for is_array, spec in [plan.object_spec(p, s["name"])]
+                  if (not spec["optional"] if is_array else spec["required"])]
+        methods = []
+        for m in entry["class"]["kind"]["methods"]:
+            method = object_method(m)
+            said = views.head("%s.%s" % (where, m["name"]), text, r"^%%   s\.%s\(" % re.escape(method), "'\"")
+            methods.append((m["name"], "model.%s(%s)" % (method, ", ".join(views.own_arguments(m)[0])),
+                            "model.%s(%s)" % (method, said["arguments"]),
+                            views.object_answer_words(m, "its outputs in this order: %s")))
+        return views.object_view(VIEW, entry, "", "model = %s(%s);" % (name, ", ".join(wanted)),
+                                 "%s(%s)" % (name, found["arguments"]), methods)
     if entry["kind"] == "function":
         name = matlab_qualified(p)
         found = views.head(where, function_file(p), r"^%%   \[[^\n\]]*\] = %s\(" % re.escape(name), "'\"")

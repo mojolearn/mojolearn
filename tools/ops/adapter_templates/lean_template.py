@@ -3035,8 +3035,16 @@ def view_entries(plans):
     object_names_set(functions)
     answers = plan.object_answers(functions)
     out = views.entries(plans, {e["name"]: e for e in estimators if e["name"] not in unmade},
-                        {f["path"]: f for f in functions}, left + functions_left, plan.method_bodies(functions))
-    return [dict(entry, answers=answers) for entry in out]
+                        {f["path"]: f for f in functions}, left + functions_left, plan.method_bodies(functions),
+                        views.object_rows(functions))
+    # {(the namespace, a definition's name): its line} of the objects' file
+    space, defs = "", {}
+    for line in objects_text(functions, []).split("\n"):
+        if line.startswith("namespace "):
+            space = line[len("namespace "):]
+        elif line.startswith("def "):
+            defs[space, line.split(" ", 2)[1]] = line
+    return [dict(entry, answers=answers, defs=defs) for entry in out]
 
 
 def _view_def(where, lines, name):
@@ -3067,10 +3075,22 @@ def _view_applied(name, binders):
 
 def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give."""
-    if entry["body"]:
-        return views.body_view(VIEW, entry)
     p, where = entry["plan"], "lean_template: %s" % entry["path"]
     imports = "import Mojolearn\nopen Mojolearn"
+    if entry["kind"] == "object":
+        space = p["kind"]["methods"][0]["function"]["lean_namespace"]
+        space = "Mojolearn" + ("." + space if space else "")
+
+        def written(name):
+            return _view_def(where, [entry["defs"].get((space, name), "")], name)
+        new, methods = object_ident(p["name"]) + ".new", []
+        binders, answer = written(new)
+        for m in entry["class"]["kind"]["methods"]:
+            name = "call" if m["name"] == "__call__" else ident(camel(m["name"]))
+            takes, said = written("%s.%s" % (object_ident(p["makes"]), name))
+            methods.append((m["name"], _view_applied("model." + name, takes[1:]), _view_signature(name, takes, said), said))
+        return views.object_view(VIEW, entry, imports, "let model ← " + _view_applied("%s.%s" % (space, new), binders),
+                                 _view_signature("%s.%s" % (space, new), binders, answer), methods)
     if entry["kind"] == "function":
         name = ".".join(["Mojolearn"] + ([p["lean_namespace"]] if p["lean_namespace"] else []) + [p["lean_name"]])
         binders, answer = _view_def(where, function_text(p, 0), p["lean_name"])

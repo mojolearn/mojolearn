@@ -4025,10 +4025,19 @@ def view_entries(plans):
     functions, functions_left = go_functions(plans)
     OBJECT_ANSWERS.clear()
     OBJECT_ANSWERS.update(plan.object_answers(functions))
-    wrapped = [e["name"] for e in estimators if not e["constructs"]]
-    out = views.entries(plans, {e["name"]: e for e in estimators}, {f["path"]: f for f in functions},
-                        left + functions_left, plan.method_bodies(functions))
-    return [dict(entry, wrapped=wrapped) for entry in out]
+    for table in FORMS.values():
+        table.clear()
+    # (the two whole files, once, as `render` writes them: a name taken in the package leaves an operation out, and the
+    # objects' rows name the data of the functions written before them)
+    names = Names()
+    estimators_go(plans, names)
+    text, made = functions_go(plans, names)
+    at = text.find("\nvar obj")
+    objects = text[at:] if at >= 0 else ""
+    out = views.entries(plans, {e["name"]: e for e in estimators if e["name"] not in names.left_estimators},
+                        {f["path"]: f for f in functions if f["path"] in made}, left + functions_left,
+                        plan.method_bodies(functions), views.object_rows(functions))
+    return [dict(entry, wrapped=names.wrapped, text=objects) for entry in out]
 
 
 def _view_given(arguments, optional=()):
@@ -4053,10 +4062,24 @@ def _view_signature(found):
 
 def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give."""
-    if entry["body"]:
-        return views.body_view(VIEW, entry)
     p, where = entry["plan"], "go_template: %s" % entry["path"]
     imports = 'import "github.com/mojolearn/mojolearn/go/mojolearn"'
+    if entry["kind"] == "object":
+        new = "New" + go_name(pascal(p["module"]) + pascal(p["name"]), "function")
+        found = views.heads(entry["text"], r"^func %s\(" % re.escape(new))
+        if not found:
+            return None  # (functions_go leaves the objects out with their reason)
+        absent = [lower_camel(s["name"]) + "Arg" for s in p["signature"] for is_array, spec in
+                  [plan.object_spec(p, s["name"])] if is_array and spec["optional"]]
+        methods, typ = [], object_type(entry["class"])
+        for m in entry["class"]["kind"]["methods"]:
+            method = "Call" if m["name"] == "__call__" else go_name(pascal(m["name"]), "function")
+            said = views.head("%s.%s" % (where, m["name"]), entry["text"],
+                              r"^func \(o %s\) %s\(" % (re.escape(typ), re.escape(method)))
+            methods.append((m["name"], "model.%s(%s)" % (method, _view_given(said["arguments"])), _view_signature(said),
+                            said["after"].rstrip("{").strip()))
+        return views.object_view(VIEW, entry, imports, "model, err := mojolearn.%s(%s)" % (
+            new, _view_given(found[0]["arguments"], absent)), _view_signature(found[0]), methods)
     names = Names()
     names.wrapped = list(entry["wrapped"])
     if entry["kind"] == "function":

@@ -4972,8 +4972,10 @@ def view_entries(plans):
     offered = {e["name"]: e for e in estimators}
     for e in estimators:
         offered.update((c["name"], c) for c in e["named_ctors"] + e.get("maker_defs", []))
-    return views.entries(plans, offered, {f["path"]: f for f in functions}, left + functions_left,
-                         method_bodies(functions))
+    out = views.entries(plans, offered, {f["path"]: f for f in functions}, left + functions_left,
+                        method_bodies(functions), views.object_rows(functions))
+    text = "\n".join(object_lines(functions, function_def_names(functions)))
+    return [dict(entry, text=text) if entry["kind"] == "object" else entry for entry in out]
 
 
 def _view_arguments(arguments, params):
@@ -4994,13 +4996,33 @@ def _view_arguments(arguments, params):
 
 def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give."""
-    if entry["body"]:
-        return views.body_view(VIEW, entry)
     p, where = entry["plan"], "python_template: %s" % entry["path"]
     spelled = "mojolearn." + entry["path"]
 
     def required(arguments):
         return views.required_call(arguments, "bare", "%s=%s", "'\"")
+
+    if entry["kind"] == "object":
+        def written(cls, name, params):
+            text = views.block(entry["text"], "class %s(" % object_class(p["module"], cls), "\n\n\n")
+            found = views.head("%s.%s" % (where, name), text, r"^    def %s\(" % re.escape(name), "'\"")
+            return _view_arguments(found["arguments"], params)
+
+        def constructed(o):
+            return [dict(plan.object_spec(o, s["name"])[1], name=s["name"]) for s in o["signature"]]
+        given = written(p["name"], "__init__", constructed(p))
+        kind, methods = entry["class"]["kind"], []
+        for m in kind["methods"]:
+            takes = written(p["makes"], m["name"], [dict(a["spec"], name=a["name"]) for a in m["own"]])
+            call = ("model(%s)" % required(takes) if m["name"] == "__call__" else "model.%s" % m["name"]
+                    if m.get("property") else "model.%s(%s)" % (m["name"], required(takes)))
+            methods.append((m["name"], call, "%s(%s)" % (m["name"], takes), views.object_answer_words(m)))
+        for s in kind["statics"]:
+            takes = written(p["makes"], s["name"], s["function"]["params"] if s["function"] else constructed(entry["class"]))
+            methods.append((s["name"], "%s.%s(%s)" % (spelled, s["name"], required(takes)), "%s(%s)" % (s["name"], takes),
+                            "a %s" % p["makes"] if s["function"] is None else function_answer_words(s["function"])))
+        return views.object_view(VIEW, entry, "import mojolearn", "model = %s(%s)" % (spelled, required(given)),
+                                 "%s(%s)" % (spelled, given), methods, statics=False)
 
     if entry["kind"] == "function":
         # (the first def: a function Python spells as a class, `_record_type`, has its maker's)
@@ -5010,7 +5032,7 @@ def describe_view(entry):
                           signatures={"call": "%s(%s)" % (spelled, given)},
                           returns={"call": function_answer_words(p)})
     if p["constructs"]:
-        found = views.head(where, named_ctor_lines(p, p["constructs"][0], "", bool(entry["owner"]) and "." in p["name"]),
+        found = views.head(where, named_ctor_lines(p, p["constructs"][0], "", "." in p["name"]),
                            r"^def %s\(" % re.escape(p["ctor_name"]), "'\"")
         given = _view_arguments(found["arguments"], p["params"])
         return views.view(VIEW, entry, "import mojolearn", "model = %s(%s)" % (spelled, required(given)),

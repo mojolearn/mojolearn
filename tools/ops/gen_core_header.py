@@ -530,7 +530,8 @@ def view_entries(plans):
     from adapter_templates import plan, views
     estimators, left = plan.offered_plans(plans["estimators"])
     functions = {f["path"]: f for f in plans["functions"] if not f["c_pending"]}
-    return views.entries(plans, {e["name"]: e for e in estimators}, functions, left)
+    return views.entries(plans, {e["name"]: e for e in estimators}, functions, left,
+                         objects=views.object_rows(list(functions.values())))
 
 
 def describe_view(entry):
@@ -538,6 +539,16 @@ def describe_view(entry):
     from adapter_templates import views
     p = entry["plan"]
     include = '#include "mojolearn_core.h"'
+    if entry["kind"] == "object":
+        # C has no object: its fit and its methods are functions, called by their paths with what the object would hold
+        def of(f):
+            made = describe_view({"kind": "function", "path": f["path"], "plan": f, "left": []})
+            return made["calls"]["call"], made["signatures"]["call"], made["returns"]["call"]
+        call, said, _answer = of(p["fit"]) if p["fit"] else (None, "no call: C holds nothing", None)
+        construct = "if (%s) fail();" % call if call else (
+            "/* nothing to make: each call below takes what the object holds as its arrays and values */")
+        return views.object_view(VIEW, entry, include, construct, said, [
+            (m["name"],) + of(m["function"]) for m in entry["class"]["kind"]["methods"]])
 
     def values(params, count):
         # the named values a call must give: parallel arrays, one place per value (MOJOLEARN_VALUE_* says which is read)

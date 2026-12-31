@@ -3831,16 +3831,36 @@ def view_entries(plans):
     structs = {e["name"] for e in estimators if not e["constructs"]}
     offered = {e["name"]: e for e in estimators if not e["constructs"] or e["constructs"][0] in structs}
     functions = [f for f in plans["functions"] if not f.get("c_pending")]
-    return views.entries(plans, offered, {f["path"]: f for f in functions}, left, plan.method_bodies(functions))
+    out = views.entries(plans, offered, {f["path"]: f for f in functions}, left, plan.method_bodies(functions),
+                        views.object_rows(functions))
+    text = objects_text(plans)
+    return [dict(entry, text=text) if entry["kind"] == "object" else entry for entry in out]
 
 
 def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give. A
     function has no wrapper of its own in Mojo: it is called by its path constant (functions_generated.mojo)."""
-    if entry["body"]:
-        return views.body_view(VIEW, entry)
     p, where = entry["plan"], "mojo_template: %s" % entry["path"]
     this = ("self", "out self", "mut self")
+
+    def signature(found, name):
+        return "def %s(%s) %s" % (name, found["arguments"], found["after"].rstrip(":").strip())
+
+    def answered(found):
+        return found["after"].rstrip(":").strip().partition("-> ")[2] or "nothing"
+
+    if entry["kind"] == "object":
+        name = mojo_name(p["name"], "object")
+        text = views.block(entry["text"], "struct %s(" % name, "\nstruct ")
+        made = views.head(where, text, r"^    def __init__\(")
+        methods = []
+        for m in entry["class"]["kind"]["methods"]:
+            method = m["name"] if m["name"] == "__call__" else mojo_name(m["name"], "method")
+            found = views.head("%s.%s" % (where, m["name"]), text, r"^    def %s\(" % re.escape(method))
+            methods.append((m["name"], "model%s(%s)" % ("" if method == "__call__" else "." + method, views.required_call(
+                found["arguments"], "colon", "%s=%s", skip=this)), signature(found, method), answered(found)))
+        return views.object_view(VIEW, entry, "from mojo_api.objects_generated import %s" % name, "var model = %s(%s)" % (
+            name, views.required_call(made["arguments"], "colon", "%s=%s", skip=this)), signature(made, name), methods)
     if entry["kind"] == "function":
         constant = fn_constant(p["path"])
         call = "function_call_in_place" if any(a.get("inplace") and not a["optional"] for a in p["arrays"]) else (
@@ -3856,10 +3876,6 @@ def describe_view(entry):
                 ", ".join(values) or "none")},
             returns={"call": "FunctionOutputs: " + views.function_answer_words(p)})
     imports = "from mojo_api.estimators_generated import %s"
-
-    def signature(found, name):
-        return "def %s(%s) %s" % (name, found["arguments"], found["after"].rstrip(":").strip())
-
     if p["constructs"]:
         cls, method = p["constructs"]
         name = mojo_name(method, "method")
@@ -3889,8 +3905,7 @@ def describe_view(entry):
             raise views.NoDeclaration("%s.%s: the template wrote no def %s" % (where, shown, name))
         calls[shown] = "model.%s(%s)" % (name, views.required_call(found[0]["arguments"], "colon", "%s=%s", skip=this))
         signatures[shown] = "; ".join(signature(h, name) for h in found)
-        answer = found[0]["after"].rstrip(":").strip().partition("-> ")[2]
-        returns[shown] = answer or "nothing"
+        returns[shown] = answered(found[0])
     return views.view(VIEW, entry, imports % sname, "var model = %s(%s)" % (
         sname, views.required_call(made["arguments"], "colon", "%s=%s", skip=this)), calls, signatures, returns)
 

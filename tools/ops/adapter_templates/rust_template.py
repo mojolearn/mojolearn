@@ -4252,7 +4252,7 @@ def view_entries(plans):
                       re.finditer(r'FunctionCell::(?:new|formed)\(c"([^"\n]+)"', texts["functions"])}
     texts["structs"] = set(STRUCT_NAMES)
     out = views.entries(plans, {e["name"]: e for e in estimators}, {f["path"]: f for f in functions},
-                        left + functions_left, plan.method_bodies(functions))
+                        left + functions_left, plan.method_bodies(functions), views.object_rows(functions))
     return [dict(entry, texts=texts) for entry in out]
 
 
@@ -4267,9 +4267,34 @@ def _view_answer(found):
 
 def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give."""
-    if entry["body"]:
-        return views.body_view(VIEW, entry)
     p, where, texts = entry["plan"], "rust_template: %s" % entry["path"], entry["texts"]
+    if entry["kind"] == "object":
+        text = texts["functions"]
+
+        def written(o):
+            # the `impl` block of the object's type, in its module's `objects` (whose rows come first)
+            typ = type_ident(o["name"], where) if o["name"][:1].isupper() else camel(o["name"], where)
+            at = text.find('ObjectRow { name: "%s.%s"' % (o["module"], o["name"]))
+            at = text.find("impl<'a> %s<'a> {" % typ if o["makes"] == o["name"] else "impl %s {" % typ, at) if at >= 0 else -1
+            if at < 0:
+                return typ, None
+            return typ, text[at:text.find("\n" + " " * (at - text.rfind("\n", 0, at) - 1) + "}", at)]
+        (typ, own), (_kind, kind) = written(p), written(entry["class"])
+        if own is None or kind is None:
+            return None  # (functions_text leaves the objects out with their reason)
+        found = views.head(where, own, r"^ *pub fn builder(?:<[^\n(]*>)?\(")
+        given = ["None" if a["type"].startswith("Option<") else a["name"] for a in (
+            views.argument(x, "colon") for x in views.split(found["arguments"], angle=True))]
+        methods = []
+        for m in entry["class"]["kind"]["methods"]:
+            ident = "at" if m["name"] == "__call__" else rust_ident(m["name"], where)
+            said = views.head("%s.%s" % (where, m["name"]), kind, r"^ *pub fn %s(?:<[^\n(]*>)?\(" % re.escape(ident))
+            methods.append((m["name"], "model.%s(%s).call()?" % (ident, views.required_call(
+                said["arguments"], "colon", angle=True, skip=("&self",))), _view_signature(said), _view_answer(said)))
+        spelled = "::".join(("mojolearn", "functions") + module_path(p["module"], where) + ("objects", typ))
+        return views.object_view(VIEW, entry, "use mojolearn::{MatrixView, Value};",
+                                 "let model = %s::builder(%s).build()?;" % (spelled, ", ".join(given)),
+                                 _view_signature(found), methods)
     if entry["kind"] == "function":
         made = FORMS["functions"].get(p["path"])
         if made is None:

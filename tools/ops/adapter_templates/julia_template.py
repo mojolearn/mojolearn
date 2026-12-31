@@ -2562,7 +2562,7 @@ def view_entries(plans):
     estimators, left = julia_offered(plans)
     functions, functions_left = julia_functions(plans)
     return views.entries(plans, {e["name"]: e for e in estimators}, {f["path"]: f for f in functions},
-                         left + functions_left, plan.method_bodies(functions))
+                         left + functions_left, plan.method_bodies(functions), views.object_rows(functions))
 
 
 def _view_shown(arguments):
@@ -2572,12 +2572,24 @@ def _view_shown(arguments):
 
 def describe_view(entry):
     """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give."""
-    if entry["body"]:
-        return views.body_view(VIEW, entry)
     p, where = entry["plan"], "julia_template: %s" % entry["path"]
 
     def by_name(names_given):
         return ", ".join("%s = %s" % (keyword(n), keyword(n)) for n in names_given)
+
+    if entry["kind"] == "object":
+        name = identifier(p["name"], "function")
+        found = views.head(where, object_text(p), r"^%s\(" % re.escape(name))
+        spelled = "Mojolearn.%s.%s" % (p["kind"]["methods"][0]["function"]["julia_module"], name)
+        methods = []
+        for m in entry["class"]["kind"]["methods"]:  # (src/runtime.jl FittedObject: `s(x)`, `s.derivative(nu)`)
+            wanted, every = views.own_arguments(m)
+            called = "" if m["name"] == "__call__" else "." + m["name"]
+            methods.append((m["name"], "model%s(%s)" % (called, ", ".join(wanted)), "model%s(%s)" % (called, ", ".join(every)),
+                            views.object_answer_words(m, "a NamedTuple of its outputs: %s")))
+        return views.object_view(VIEW, entry, "using Mojolearn", "model = %s(%s)" % (
+            spelled, views.required_call(found["arguments"], "bare")), "%s(%s)" % (spelled, _view_shown(found["arguments"])),
+            methods)
 
     renamed = {q["name"]: keyword(q["name"]) for q in p["params"] if keyword(q["name"]) != q["name"]}
     if entry["kind"] == "function":
