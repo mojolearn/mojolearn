@@ -3005,6 +3005,21 @@ def frozen_struct(module):
     return "".join(p[:1].upper() + p[1:] for p in re.split(r"[._]", module) if p) + "Frozen"
 
 
+def object_name_of(functions):
+    """The Mojo name of an object by its module and its name, a function: every object of the offered `functions` (plan.objects)
+    is in one file, so a name that two modules have gets its module in front in both ("cde.CubicSpline" -> CdeCubicSpline,
+    "odr.Model" -> OdrModel); any other is itself."""
+    modules = {}
+    for o in plan.objects(functions):
+        modules.setdefault(mojo_name(o["name"], "object"), set()).add(o["module"])
+
+    def named(module, name):
+        name = mojo_name(name, "object")
+        shared = len(modules.get(name, ())) > 1
+        return ("".join(p[:1].upper() + p[1:] for p in re.split(r"[._]", module) if p) if shared else "") + name
+    return named
+
+
 def frozen_text(plans):
     """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): src/mojo_api/frozen_generated.mojo, the
     frozen distributions in the Mojo adapter's call idiom (the named values and arrays as function_call takes them):
@@ -3034,8 +3049,10 @@ def frozen_text(plans):
            "from mojo_api.member import named_bool, named_float, named_int, named_integers, named_text",
            "from mojo_api.functions_generated import %s" % ", ".join(consts), ""]
     laws = plan.frozen_laws(offered)
+    object_name = object_name_of(offered)
     if laws:
-        made = sorted({mojo_name(n, "object") for law in laws.values() for n in (law["object"]["name"], law["object"]["makes"])})
+        made = sorted({object_name(law["object"]["module"], n) for law in laws.values()
+                       for n in (law["object"]["name"], law["object"]["makes"])})
         out[-1:-1] = ["from mojo_api.functions import frozen_device, frozen_held",
                       "from mojo_api.objects_generated import %s" % ", ".join(made)]
     for module, (holds, fs) in frozen.items():
@@ -3103,9 +3120,9 @@ def frozen_text(plans):
             # (lane w805, SciPy's make_distribution(stats.gamma): the object with this one's parameters, shift and scale)
             o = law["object"]
             out += ["",
-                    "    def law(self) raises -> %s:" % mojo_name(o["makes"], "object"),
+                    "    def law(self) raises -> %s:" % object_name(o["module"], o["makes"]),
                     '        """%s.%s of this distribution: its arrays are copied into the object."""' % (o["module"], o["name"]),
-                    "        return %s(%s)" % (mojo_name(o["name"], "object"), ", ".join(
+                    "        return %s(%s)" % (object_name(o["module"], o["name"]), ", ".join(
                         ["String(%s)" % json.dumps(law["name"])]
                         + ["%s=frozen_held(self.array_keys, self.arrays, %s)" % (target, json.dumps(n))
                            for n, target in plan.law_names(law) if n != "device"]
@@ -3125,6 +3142,7 @@ def objects_text(plans):
     rows = plan.objects(offered)
     if not rows:
         return ""
+    object_name = object_name_of(offered)
     bodies = plan.method_bodies(offered)
 
     def path_constant(f):
@@ -3200,7 +3218,7 @@ def objects_text(plans):
     out += ["", "# the functions that only these objects call: their paths"] if bodies else []
     out += ["comptime %s = %s" % (body_constant(path), json.dumps(path)) for path in called if path in bodies] + [""]
     for o in rows:
-        name, path = mojo_name(o["name"], "object"), "%s.%s" % (o["module"], o["name"])
+        name, path = object_name(o["module"], o["name"]), "%s.%s" % (o["module"], o["name"])
         specs = {s["name"]: plan.object_spec(o, s["name"]) for s in o["signature"]}
         methods = o["kind"]["methods"]
         held_arrays = {n for n in o["holds"] if specs[n][0]} | {k for k, value in o["keeps"] if not value}
@@ -3208,7 +3226,7 @@ def objects_text(plans):
         typed, lays = formals(path, [(s["name"], s["name"], specs[s["name"]][1], specs[s["name"]][0], False, "held")
                                      for s in o["signature"]])
         if o["same_name"]:
-            out += ["", "def %s(%s) raises -> %s:" % (name, ", ".join(typed), mojo_name(o["makes"], "object")),
+            out += ["", "def %s(%s) raises -> %s:" % (name, ", ".join(typed), object_name(o["module"], o["makes"])),
                     '    """%s The arrays are moved in."""' % _object_doc(o["fit"]["doc"])]
         else:
             out += ["", "struct %s(Movable):" % name, '    """%s"""' % _object_doc(o["doc"]), "",
@@ -3233,7 +3251,7 @@ def objects_text(plans):
             out.append("        held.keep(got^, keeps, numbers, integers)")
         if o["same_name"]:
             # (a def's body, one step left of a method's)
-            out.append("        return %s(wrapped=held^)" % mojo_name(o["makes"], "object"))
+            out.append("        return %s(wrapped=held^)" % object_name(o["module"], o["makes"]))
             out[body:] = [line[4:] for line in out[body:]]
             continue
         out += ["        self.held = held^", ids]
@@ -3249,7 +3267,7 @@ def objects_text(plans):
             uses = [n for n in m["held"] if n in arrays]
             typed, lays = formals("%s.%s" % (path, m["name"]), [
                 (a["name"], a["argument"], a["spec"], a["array"], a["held"], "own") for a in m["own"]])
-            answer = mojo_name(m["answers"], "object") if m["answers"] else "FunctionOutputs"
+            answer = object_name(o["module"], m["answers"]) if m["answers"] else "FunctionOutputs"
             out += ["", "    def %s(mut self%s) raises -> %s:" % (
                         m["name"] if m["name"] == "__call__" else mojo_name(m["name"], "method"),
                         "".join(", " + t for t in typed), answer),
@@ -3906,8 +3924,9 @@ def view_entries(plans):
     functions = [f for f in plans["functions"] if not f.get("c_pending")]
     out = views.entries(plans, offered, {f["path"]: f for f in functions}, left, plan.method_bodies(functions),
                         views.object_rows(functions))
-    text = objects_text(plans)
-    return [dict(entry, text=text) if entry["kind"] == "object" else entry for entry in out]
+    text, object_name = objects_text(plans), object_name_of(functions)
+    return [dict(entry, text=text, struct=object_name(entry["plan"]["module"], entry["plan"]["name"]))
+            if entry["kind"] == "object" else entry for entry in out]
 
 
 def describe_view(entry):
@@ -3923,7 +3942,7 @@ def describe_view(entry):
         return found["after"].rstrip(":").strip().partition("-> ")[2] or "nothing"
 
     if entry["kind"] == "object":
-        name = mojo_name(p["name"], "object")
+        name = entry["struct"]
         text = views.block(entry["text"], "struct %s(" % name, "\nstruct ")
         made = views.head(where, text, r"^    def __init__\(")
         methods = []
@@ -5240,9 +5259,11 @@ def identifiers(plans):
     for module in plan.frozen_modules([f for f in plans["functions"] if not f.get("c_pending")]):
         yield "module:" + FROZEN_OUT, "type", module + ".frozen", frozen_struct(module)
     # lane w779: each object that holds a fit (`objects_text`)
-    for o in plan.objects([f for f in plans["functions"] if not f.get("c_pending")]):
-        yield "module:" + OBJECTS_OUT, "function" if o["same_name"] else "type", "%s.%s" % (o["module"], o["name"]), mojo_name(
-            o["name"], "object")
+    offered = [f for f in plans["functions"] if not f.get("c_pending")]
+    object_name = object_name_of(offered)
+    for o in plan.objects(offered):
+        yield "module:" + OBJECTS_OUT, "function" if o["same_name"] else "type", "%s.%s" % (
+            o["module"], o["name"]), object_name(o["module"], o["name"])
     bodies = plan.method_bodies(f for f in plans["functions"] if not f.get("c_pending"))
     for f in plans["functions"]:
         if f.get("c_pending"):
