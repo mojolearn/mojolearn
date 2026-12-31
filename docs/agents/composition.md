@@ -78,6 +78,40 @@ With `Session(record=True)`, `backward` goes through tensor operations, function
 `mojolearn describe` lists the arguments a gradient reaches. `vjp`, `jvp` and `hvp` give products with the Jacobian and the
 Hessian; `create_graph=True` makes a gradient differentiable again.
 
+## One program for many units, and programs of derivatives
+
+Write the computation for ONE unit (one simulation, one example, one starting point), capture it, and transform the program.
+Each transform answers another `Program` of the same session, which you run, save, optimize and transform again. The names
+and parameters are JAX's, with the program as the receiver:
+
+| Method | It answers the program of |
+|---|---|
+| `program.vmap(in_axes=0, out_axes=0, axis_size=n)` | the same computation on `n` units at once: one more axis on every mapped input and on every output |
+| `program.grad(argnums=0)` | the gradient of the program's one number |
+| `program.jacrev(argnums=0)`, `program.jacfwd(argnums=0)` | the Jacobian, shape (output's, input's), by reverse or by forward mode |
+| `program.hessian(argnums=0)` | the second derivative, shape (output's, input's, input's) |
+| `program.jvp()`, `program.vjp()` | (inputs, tangents) -> (output, J t) and (inputs, cotangent) -> (output, J^T u) |
+
+```python
+with ml.ops.Session(record=False) as s:
+    x = s.tensor(np.zeros((1, 2), dtype=np.float32))
+    f = s.capture(x, s.sum(s.mul(x, x)))             # f(x) = the sum of x * x, for one unit
+    many = f.vmap(axis_size=1000)                     # 1000 units in one run
+    per_unit_gradients = f.grad().vmap(axis_size=1000)
+    print(f.vmap_report(axis_size=1000))              # which operation is batched how, before anything runs
+```
+
+- `axis_size` is needed: a program records its shapes. `in_axes=[0, None]` maps the first input and keeps the second.
+- What does not depend on a mapped input runs once, whatever the count of units.
+- `vmap_report` says the route of every operation: `a` elementwise and `b` an axis shifted (one launch for all units), `c`
+  and `d` a library function that declares itself elementwise or batched, `e` written once a unit inside the one program.
+  An operation that draws random numbers or writes its operands is refused by name.
+- `grad`, `jacrev`, `jacfwd`, `hessian`, `jvp` and `vjp` are served for programs written from the operations listed under
+  "A function of your own" (one output, tensors of one or two dimensions); each can be applied to its own answer, so
+  `program.grad().grad()` is a second derivative. Any other operation is refused by name.
+- For a program that calls the library (`Session.function`, a solver), the gradient is taken when the program runs
+  (`vjp_if`). Per-unit gradients of such a program: `program.vmap(...)`, then `vjp_if` with a seed of ones.
+
 ## Keep work on the device
 
 - Read values back once, at the end.

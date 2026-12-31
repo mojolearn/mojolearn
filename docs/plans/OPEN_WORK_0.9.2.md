@@ -2303,7 +2303,7 @@ Beyond SciPy:
 
 | Priority | Capability | Reference | Lane |
 |---|---|---|---|
-| Very high | Automatic vectorization (vmap) | JAX | Fable, when a Fable slot frees (w1301) |
+| Very high | Automatic vectorization (vmap) | JAX | w1301 (Fable): WRITTEN, not compiled, not run: `Program.vmap`, `vmap_report`, `grad`, `jacrev`, `jacfwd`, `hessian`, `jvp`, `vjp` (src/autograd/program_vmap.mojo, program_derive.mojo, program_transforms.mojo); what remains and the runs owed: ~/mojolearn-evidence/w1301/resume.txt and needs.txt |
 | Very high | Bayesian optimization | BoTorch | w1290 |
 | Very high | Optimal transport and Sinkhorn algorithms | POT | w1291 |
 | Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292 |

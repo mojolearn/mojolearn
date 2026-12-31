@@ -4,6 +4,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### One program for many units, and programs of derivatives
+
+- **`Program.vmap(in_axes=0, out_axes=0, axis_size=n)`** (automatic vectorization, as `jax.vmap`) answers the program that computes a
+  captured program on `n` units at once. Elementwise operations, products of matrices, reductions and reshapes are batched in one launch,
+  what does not depend on a mapped input runs once, and an operation without a batched form is written once a unit inside the one
+  program; `Program.vmap_report` says which operation takes which route before anything runs.
+- **`Program.grad`, `jacrev`, `jacfwd`, `hessian`, `jvp` and `vjp`** (as JAX's) answer the derivative of a captured program as another
+  Program, which is run, saved, mapped (`program.grad().vmap(...)` for per-unit gradients) and differentiated again.
+
 ### Random variates of any density
 
 - **`stats.sampling`** has SciPy's samplers: `NumericalInversePolynomial` and `NumericalInverseHermite` (a fast quantile function of a
