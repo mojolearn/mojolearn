@@ -40,7 +40,7 @@ mojolearn describe integrate.solve_ivp --language julia --json
 | `methods`, `attributes` | what a class can do, and what it holds after a fit |
 | `devices`, `modes` | where it runs |
 | `differentiable_in` | the arguments a gradient reaches: of a class `method.argument`, and `fit` for the arrays it was fitted on |
-| `gradient_reason` | why there is no gradient (`owed`: the derivative is defined and has no rule); null where there is one |
+| `gradient_reason` | why there is no gradient (`owed`: the derivative is defined and has no rule; `second`: it is itself a gradient); null where there is one |
 | `composable` | `node`: a call in a session; `member`: a step or setting of another estimator; `no` |
 | `restrictions`, `host_crossings` | what it does not take, and what returns to the host |
 | `example`, `recipes` | a program to start from |

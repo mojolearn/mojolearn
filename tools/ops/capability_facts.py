@@ -4,10 +4,12 @@ optimizer_declared, program_capturable and gradient_owed; the entry's `gradient_
 counts:
 
   gradient_reason      why an operation without a gradient has none: a word of REASONS, or OWED. From the row of the table
-                       src/core/schema/gradient_reasons.tsv that names it, else from the kinds of what it answers and takes, as the
-                       schema states them (`reason_of_function`, `reason_of_class`), else OWED: nothing says why, so it is work
+                       src/core/schema/gradient_reasons.tsv that names it, else from its name, for a function that is itself the
+                       derivative of another (`reason_of_name`: one rule for every family's _vjp and _backward), else from the kinds
+                       of what it answers and takes, as the schema states them (`reason_of_function`, `reason_of_class`), else OWED:
+                       nothing says why, so it is work
   program_capturable   whether a saved Program can hold a call of it (`class_capturable`; of a function: plan.py `in_session`)
-  optimizer_declared   whether the planner of a Program is told anything of such a call (`node_declares`:
+  optimizer_declared   whether the planner of a Program is told what such a call does to its operands' storage (`node_declares`:
                        src/autograd/op_declared.mojo, run as Python by tools/ops/rule_readers.py)
 
 A FACT NEVER OUTVOTES THE TABLE: a row is somebody's reading of that operation, and it may say `owed` where the facts would excuse it.
@@ -28,7 +30,12 @@ REASONS = {
     "draw": "it answers a random draw",
     "text": "it answers text, an object or a container, or it declares what another operation runs",
     "undefined": "no derivative is defined: it takes no real number, or its answer is no function of what it takes",
+    "second": "it is itself the derivative of another operation: its own is a second derivative, and has no rule",
 }
+#: the reason of an operation that is a derivative: a second derivative IS defined, so it is counted apart from the other reasons
+SECOND = "second"
+#: how such an operation's name ends, in every family (dae.solve_dae_vjp, pde.heat_backward, sparse.linalg.operator_args_gradient)
+DERIVATIVES = ("_vjp", "_backward", "_args_gradient")
 #: the derivative is defined and its rule is not written
 OWED = "owed"
 
@@ -71,6 +78,11 @@ def row_of(rows, *paths):
             return path
     fits = [name for name in rows if "*" in name and any(fnmatch.fnmatchcase(path, name) for path in paths)]
     return max(fits, key=lambda name: (len(name), name)) if fits else None
+
+
+def reason_of_name(path):
+    """SECOND for a function that is itself a derivative, by its name; None for any other."""
+    return SECOND if path.endswith(DERIVATIVES) else None
 
 
 # ---- the kinds of what an operation answers and takes
@@ -139,27 +151,20 @@ def class_capturable(e):
 
 
 DECLARED = "autograd.op_declared"
-NODES = "autograd.function_node_words"
-
-
-def of_mojo(module, name):
-    rule_readers.brought(module, name)
-    if rule_readers.SPACES[module].get(name) is None:
-        raise rule_readers.Unread("%s has no %s that this reads" % (module, name))
-    return rule_readers.SPACES[module][name]
+#: the mark of an argument that is an object's state, and the check's one name for the calls that carry it (every method of a class)
+STATE_MARK = "@state"
 
 
 @functools.lru_cache(maxsize=None)
-def node_code():
-    """The operation code of a public function, or of a method of a class, in a Program."""
-    return of_mojo(NODES, "OPS_FUNCTION")
-
-
-@functools.lru_cache(maxsize=None)
-def node_declares():
-    """Whether the planner is told anything of a node that calls a public function or a method: a property (`op_declares`), or how
-    long it needs its operands' storage (`op_lifetime`). EVERY SUCH CALL HAS THE ONE CODE, so the answer is one for all of them, until
-    op_declared.mojo answers by the function's name: this is the place that then takes the name."""
-    code = node_code()
-    return (of_mojo(DECLARED, "op_declares")(code) != 0
-            or of_mojo(DECLARED, "op_lifetime")(code, 1, 0, 0) != of_mojo(DECLARED, "OPL_UNDECLARED"))
+def node_declares(name="", takes_state=False):
+    """Whether the planner is told what a call of `name` does to its operands' storage: src/autograd/op_declared.mojo
+    `op_function_lifetime` of the words of such a call (autograd/function_node_words.mojo `fn_words_of`: [format 1, key low,
+    key high, the path's byte count, its bytes, the arguments' byte count, the bytes of their JSON object]; the key is
+    not read). `takes_state`: the call is a method of a class, which takes the object's state (STATE_MARK): such a call may write
+    that state, and is not declared. A function's call and a class's constructor carry no mark. (A function that has to write an
+    array of its caller's is no node at all: plan.py `in_session`.)"""
+    path = name.encode()
+    arguments = b'{"%s": {"@input": 0}}' % STATE_MARK.encode() if takes_state else b"{}"
+    words = [1, 0, 0, len(path), *path, len(arguments), *arguments]
+    lifetime = rule_readers.constant(DECLARED, "op_function_lifetime")(words, 0, len(words))
+    return lifetime != rule_readers.constant(DECLARED, "OPL_UNDECLARED")
