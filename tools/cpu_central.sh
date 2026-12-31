@@ -80,7 +80,8 @@
 #                                              library, for comparison only. Lenient by default (a stale verify
 #                                              reference is record owed); --strict, the release's word, fails on it.
 #                                              --runtime-as-supplied: an experiment build, never released: the wheels
-#                                              hold the runtime libraries unchanged (tools/ops/runtime_supplied.py)
+#                                              hold the runtime libraries unchanged (tools/ops/runtime_supplied.py);
+#                                              --runtime-as-supplied=release: the same in a release (the release tool)
 #   tools/cpu_central.sh census <sha> [--targets T,..] [--only U,..] [--debug] [--keep] [--cap MIN]
 #                                              ORCHESTRATOR ONLY. THE CONTRACTION CENSUS (lane w77-census; docs/CONTRACTION.md):
 #                                              seeds <sha> and queues tools/ops/contraction_census_job.sh (every unit of
@@ -749,6 +750,8 @@ build)
             --single) jenv+=(--env "CAPI_FORM=single"); shift ;;
             # an experiment build, never released: the runtime libraries as supplied (tools/ops/runtime_supplied.py)
             --runtime-as-supplied) jenv+=(--env "CAPI_RUNTIME_AS_SUPPLIED=1"); shift ;;
+            # the same files in a release's wheels: the release tool passes it when its own switch says so
+            --runtime-as-supplied=release) jenv+=(--env "CAPI_RUNTIME_AS_SUPPLIED=release"); shift ;;
             --cap) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--cap MIN"; cap=$2; shift 2 ;;
             *) die "build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--full-verify] [--strict] [--record-all] [--records-r2 FILE] [--single] [--runtime-as-supplied] [--cap MIN]: unexpected '$1'" ;;
         esac

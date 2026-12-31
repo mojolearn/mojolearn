@@ -45,7 +45,7 @@
    "expect": [{"name": "occ", "values": [0.8888888888888888, 1.3333333333333333, 1.3333333333333333, 0.0], "tolerance": 1e-6}],
    "expect_source": "four counts: 0-0 twice, 0-1 and 1-0 once: p(0, 0) = 1/2, p(0, 1) = 1/4, p(0) = 3/4, p(1) = 1/4; p(a, b) / (p(a) p(b)): 8/9, 4/3, 4/3, 0"},
   {"lane": "identity.judged.median-float16", "old_case": "none: lane w900 (section C item 1: the arm coverage-core-scaler_fit_impl reached no test)", "profile": "identity",
-   "note": "median of a float16 array, which the function call widens to float32 (core/admitted_input.mojo admitted_cast_f32_words, the two-byte float item). Fault arm w900-float16-first-plus-one (the first value read from a float16 array one more): the median is that value, 5 for 4, WRONG on both columns.",
+   "note": "median of a float16 array, which the function call widens to float32 (core/admitted_input.mojo admitted_cast_f32_words, the two-byte float item). Fault arm coverage-core-scaler_fit_impl (the first value read from a float16 array one more): the median is that value, 5 for 4, WRONG on both columns.",
    "function": "median", "values": [],
    "arrays": [{"key": "a", "dtype": "F16", "rows": 3, "cols": 0, "data": [4.0, 1.0, 8.0]}],
    "expect": [{"name": "result", "values": [4.0], "tolerance": 0}],
