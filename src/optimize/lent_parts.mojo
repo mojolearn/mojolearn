@@ -16,6 +16,12 @@ from optimize.words import OPT_LENT_WORDS, OW_BOUND
 #: "mojolearn.optimize.search.v1" (words none of the marking functions uses for anything else)
 comptime I_DTYPE = 56
 comptime S_DTYPE = 64
+#: args given as a tensor that stays on the device (lane w1318; the schema's "device_value": core/function_call.mojo A VALUE LENT
+#: ON THE DEVICE): its dtype word, in the place of an array 6 or 7 that no function with args has, and its count of numbers
+comptime I_ARGS_THERE = 62
+comptime I_ARGS_COUNT = 61
+comptime S_ARGS_THERE = 71
+comptime S_ARGS_COUNT = 70
 
 
 struct LentParts(Copyable, Movable):

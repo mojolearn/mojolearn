@@ -102,6 +102,7 @@ from core.lent_wide import LentWide  # lane w1278: a float32 tensor lent to linp
 from optimize.fn_shared import (
     opt_where as _where, opt_shape as _shape, OptOptions as _Options, opt_options as _options, opt_int as _opt_int,
     opt_unknown as _min_unknown, opt_objective_plan as _objective_plan, opt_one_value, opt_args, opt_with_args,
+    opt_args_behind, opt_args_there, opt_with_args_laid,  # lane w1318: args that lie on the device
     A_RULE_ARGS, F_RULE_ARGS, I_ARGS, I_RULE_ARGS,
 )
 from optimize.opt_batch_run import (
@@ -1836,7 +1837,7 @@ def _user_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, lent: Int, mut parts: Le
     request's are packed as every other function's. An array on the device (bit k of `lent`) keeps its place there, in
     `parts`: the run writes its words over the plan's (words.mojo OW_BOUND)."""
     if f[unsafe_offset=_F_INNER] != 0.0:
-        return opt_args(a, q, f, I_ARGS)
+        return opt_args_behind(a, q, f, I_ARGS, parts)
     var args = List[Float32]()
     for k in range(1, 3):  # small-loop(the tuple's two arrays)
         if a[unsafe_offset=k] == 0:
@@ -1964,12 +1965,8 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
         plan = asked.begin(n, args.copy(), bound, True, where)
         bound = LentParts()  # (the replay's to read: a tape holds no args)
     else:
-        plan = opt_with_args(_objective_plan(program, where, "fun must be a mojolearn.optimize.UserObjective"), args, where,
-                             bound.room)
-        if bound.any():
-            for t in range(len(bound.at)):  # small-loop(the args on the device: one or two)
-                bound.at[t] += len(plan) - len(args)  # a bound program's last words are its args (usermodel/lower.mojo)
-            plan = bound.whole(plan)
+        plan = opt_with_args_laid(_objective_plan(program, where, "fun must be a mojolearn.optimize.UserObjective"), args,
+                                  where, bound)
     opt_one_value(plan, where, "the objective")
     # (lane w813: a NonlinearConstraint too)
     var rules = rule_programs(q[unsafe_offset=_I_EQ_PROGRAM], q[unsafe_offset=_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
@@ -2223,7 +2220,10 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     scaled, tested and moved inside their bounds on the device, optimize/free_body.mojo `free_start_unit`.) What still reads a
     start's numbers on the host is a rule on them that the caller asked for: Nelder-Mead's and Powell's notice of a start
     outside its bounds, and a LinearConstraint's keep_feasible with SLSQP. A call lent nothing pays the three bit tests."""
-    _minimize_on(a, q, f, table, result, _lent_bit(q, 0, 0) | _lent_bit(q, 1, 1) | _lent_bit(q, 2, 2))
+    var lent = _lent_bit(q, 0, 0) | _lent_bit(q, 1, 1) | _lent_bit(q, 2, 2)
+    if opt_args_there(q, I_ARGS) > 0:  # an inner request's args, which are the program's (`_user_args`)
+        lent |= 2
+    _minimize_on(a, q, f, table, result, lent)
 
 
 def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int, lent: Int) raises:

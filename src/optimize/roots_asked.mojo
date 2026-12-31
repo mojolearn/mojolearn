@@ -14,7 +14,8 @@ that are no variable, the pulls' window, a tape's first words and a place for th
 words, its tape and its scratch. On a GPU library they are device words and stay there; on the CPU library a host list, by
 the same statements.
 
-WHAT CROSSES THE HOST: a round, RA_LEN flag words a start; once a call, the args, the window and the tape's first words up.
+WHAT CROSSES THE HOST: a round, RA_LEN flag words a start; once a call, the args (but for ones that lie on the device, which are
+copied there), the window and the tape's first words up.
 
 WHAT A ROUND COSTS: one launch over the starts that are not done (a start that ended returns at its first word) and, a
 pending start, one replay: a value, a pull, or a Jacobian (one pull a row). A run begins at the start's last boundary; the
@@ -22,9 +23,11 @@ evaluations read again are stated per method in optimize/roots_body.mojo.
 
 CARE: reached only by a program with a function node. State: none (the session and its program are the call's own, closed
 on every path). UNSAFE MEMORY OPERATIONS: the address of the run's `s` as `Lent`, whose run outlives the rounds."""
+from core.device_lent import device_view  # lane w1318
 from optimize.asked_programs import GivenProgram
 from optimize.asked_run import AskedObjective, asked_objective_of
-from optimize.fn_shared import opt_with_args
+from optimize.fn_shared import opt_with_args_laid
+from optimize.lent_parts import LentParts
 from optimize.roots_body import (
     RA_ASKED, RA_DIVERGED, RA_KIND, RA_LEN, RA_ROW, RA_STATUS, RQ_ASK_FLAGS, RQ_ASK_HEAD, RQ_ASK_HEAD_WORDS, RQ_ASK_LEN,
     RQ_ASK_OWN, RQ_ASK_PUSHES, RQ_ASK_STRIDE, RQ_ASK_TAPE, asked_answer, asked_rows,
@@ -44,17 +47,21 @@ from usermodel.words import UH_WORDS
 comptime PRODUCT_REFUSED = "the product J v is not served: "
 
 
-def asked_program(call: SearchCall, slot: Int, name: String, mut asked: AskedObjective) raises -> List[Float32]:
+def asked_program(call: SearchCall, slot: Int, name: String, mut asked: AskedObjective, mut bound: LentParts) raises -> List[Float32]:
     """The program in int `slot` of the call (module note). Once a call: one state lookup of a program that has a plan, as
-    `SearchCall.program` makes it; whether it calls the library is asked of one that has none alone (audit w1253a)."""
+    `SearchCall.program` makes it; whether it calls the library is asked of one that has none alone (audit w1253a).
+    `bound` (lane w1318): args given as a tensor that lies on the device, their places in the plan, which holds zeros there;
+    of a program that calls the library they are `asked`'s own, zeros in its `args` likewise (`RootAsks._rounds`)."""
     var given = GivenProgram(call.q[unsafe_offset=slot])
     if given.packed:
-        return opt_with_args(given.take(call.where, name), call.args(), call.where)
+        var numbers = call.args_behind(bound)
+        return opt_with_args_laid(given.take(call.where, name), numbers, call.where, bound)
     if given.handle != 0:
         asked = asked_objective_of(given.handle)
     if not asked.on:
         return call.program(slot, name)  # (its refusal in its words)
-    asked.args = call.args()
+    var args = call.args_behind(asked.bound)
+    asked.args = asked.bound.whole(args) if asked.bound.any() else args^
     var variables = -len(asked.args)
     for k in range(len(asked.inputs)):  # small-loop(the program's inputs)
         variables += asked.inputs[k]
@@ -134,6 +141,14 @@ struct RootAsks(Movable):
         for e in range(UH_WORDS + AT_HEAD):  # small-loop(a tape's first words, once a call)
             first.append(tape[e])
         r.write(self.args, first)
+        comptime if DEVICE:
+            for k in range(len(asked.bound.at)):  # small-loop(args that lie on the device: none or one array)
+                # (lane w1318: copied into their place on the queue the rounds run on, before the first one)
+                var source = device_view[DType.float32](r.ctx[0], asked.bound.address[k], asked.bound.count[k])
+                var place = r.s.held[0].create_sub_buffer[DType.float32](self.args + asked.bound.at[k], asked.bound.count[k])
+                r.ctx[0].enqueue_copy(dst_buf=place, src_buf=source)
+                _ = place^  # views: the run's words and the lender's outlive the rounds
+                _ = source^
         var base = Int(r.s.at())
         program.lent(Lent(base, self.args), Lent(base, self.window))
         while True:  # driver-loop: over the rounds of one call (one an evaluation the longest solve asks)

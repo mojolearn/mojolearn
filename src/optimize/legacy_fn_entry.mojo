@@ -505,7 +505,8 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
     if batched:
         raise call.refuse("x0 must have 1 dimension, got 2")
     var asked = AskedObjective()
-    var plan = asked_program(call, S_FUN, "func", asked)  # (lane w1255: least_squares replays one that calls the library)
+    var bound = LentParts()  # (args on the device: least_squares reads them there; the plan is asked for its counts alone)
+    var plan = asked_program(call, S_FUN, "func", asked, bound)  # (lane w1255: least_squares replays one that calls the library)
     call.variables(plan, "func", n)
     var m = plan_values(plan)
     if m < n:

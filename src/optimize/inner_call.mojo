@@ -5,13 +5,13 @@
 signature, so they build that function's own request (optimize/optimize_fn_entry.mojo's layout), run it as it is and
 answer its fields under their names. Python-free, no state; once per call."""
 from core.device_write import DEVICE_ARRAY_BIT  # lane w1267: `lend_there` (what `on_device` reads of a dtype word)
-from core.device_lent import words_home  # lane w1278: one word of an answer that an inner solve left on the device
+from core.device_lent import lent_home, words_home  # lane w1278: one word of an answer that an inner solve left on the device
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import RESULT_LAYOUT_DEVICE
 from core.result_store import ResultArray, result_at, result_field, result_release
-from optimize.fn_shared import A_ARGS, A_RULE_ARGS, F_ARGS, F_RULE_ARGS, I_ARGS, I_RULE_ARGS, S_ARGS
-from optimize.lent_parts import I_DTYPE, S_DTYPE
+from optimize.fn_shared import A_ARGS, A_RULE_ARGS, F_ARGS, F_RULE_ARGS, I_ARGS, I_RULE_ARGS, S_ARGS, opt_args_there
+from optimize.lent_parts import I_ARGS_COUNT, I_ARGS_THERE, I_DTYPE, S_ARGS_COUNT, S_ARGS_THERE, S_DTYPE
 from optimize.lsq_fn_entry import OPTIMIZE_FN_LEAST_SQUARES
 from optimize.optimize_fn_entry import OPTIMIZE_FN_ADDRESSES, OPTIMIZE_FN_FLOATS, OPTIMIZE_FN_INTS
 from optimize.scalar_fn_entry import OPTIMIZE_FN_MINIMIZE_SCALAR
@@ -31,9 +31,11 @@ struct InnerCall(Movable):
     var f: List[Float64]
     var keys: List[UInt8]  # the options' keys, joined by chr(31)
     var values: List[Float64]
+    var rule_words: List[Float64]  # the constraint program's args, where `rule_args` made them
     var handle: Int
 
     def __init__(out self):
+        self.rule_words = List[Float64]()
         self.a = List[Int](length=OPTIMIZE_FN_ADDRESSES, fill=0)
         self.q = List[Int](length=OPTIMIZE_FN_INTS, fill=0)
         self.f = List[Float64](length=OPTIMIZE_FN_FLOATS, fill=0.0)
@@ -54,12 +56,23 @@ struct InnerCall(Movable):
         """The caller's args as this request's (fn_shared.mojo `opt_args`)."""
         self.a[A_ARGS] = call.a[unsafe_offset=A_ARGS]
         self.f[F_ARGS] = call.f[unsafe_offset=F_ARGS]
+        self.q[I_ARGS_THERE] = call.q[unsafe_offset=S_ARGS_THERE]  # (lane w1318: where they lie goes with them)
+        self.q[I_ARGS_COUNT] = call.q[unsafe_offset=S_ARGS_COUNT]
         for k in range(9):  # small-loop(the rank and the extents)
             self.q[I_ARGS + k] = call.q[unsafe_offset=S_ARGS + k]
 
-    def rule_args(mut self, call: SearchCall):
+    def rule_args(mut self, call: SearchCall) raises:
         """The caller's consargs as minimize's constraint program's args; None: args (scipy's fmin_cobyla)."""
         var own = call.a[unsafe_offset=A_RULE_ARGS] != 0 or call.q[unsafe_offset=I_RULE_ARGS] != 0  # (an empty tuple has a rank: no args)
+        if not own and opt_args_there(call.q, S_ARGS) > 0:
+            # (lane w1318: args on the device: the constraint's program is made on the host, so they come home, once, counted)
+            var home = call.args()
+            for k in range(len(home)):  # admission: args' numbers
+                self.rule_words.append(Float64(home[k]))
+            self.a[A_RULE_ARGS] = Int(self.rule_words.unsafe_ptr())
+            self.q[I_RULE_ARGS] = 1
+            self.q[I_RULE_ARGS + 1] = len(home)
+            return
         self.a[A_RULE_ARGS] = call.a[unsafe_offset=A_RULE_ARGS if own else A_ARGS]
         self.f[F_RULE_ARGS] = call.f[unsafe_offset=F_RULE_ARGS if own else F_ARGS]
         for k in range(9):  # small-loop(the rank and the extents)
@@ -103,6 +116,7 @@ struct InnerCall(Movable):
         var at = Int(answer.unsafe_ptr())
         seam_optimize_inner(operation, aa, pp, ff, at)  # (optimize/inner_run.mojo; the optimize unit's in a split library)
         self.handle = answer[0]
+        _ = len(self.rule_words)  # read through its address by the run
 
     def minimize(mut self, call: SearchCall, fun: Int, method: Int) raises:
         """minimize(UserObjective, x0 = array 0, method); the bounds are array 4, (n, 2)."""
@@ -203,8 +217,8 @@ struct InnerCall(Movable):
         var result = result_at(self.handle)
         ref f = result[].arrays[result_field(result, name)]
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            if f.on_device():  # (lane w1318: read as `number` reads one; `data` holds no words of such a field)
-                return words_home[DType.float32](f.device_word(0), count)
+            if f.on_device():  # (lane w1318: `data` holds no words of such a field. A vector, so counted, as a lent array is)
+                return lent_home(f.device_word(0), count)
         var l = List[Float32](capacity=count)
         l.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=Int(f.data.unsafe_ptr())), length=count))
         return l^
