@@ -1,0 +1,9 @@
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2055,4 +2055,4 @@
+         elif cw == Float64(FOREST_CW_SUBSAMPLE):
+             cw_subsample = slot[].ints[_ET_P_BOOTSTRAP] != 0
+-            cw_balanced = not cw_subsample
++            cw_balanced = False  # SABOTAGE w1289c-subsample-without-bootstrap
+             if cw_subsample and call[].y.cols != 1:

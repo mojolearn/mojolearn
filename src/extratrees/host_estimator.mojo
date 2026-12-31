@@ -14,12 +14,18 @@ arms call, so every refusal is theirs.
 
 from extratrees.estimator import (
     ExtraTreesConfig,
+    FitPlan,
     FitResult,
     classifier_plan,
     depth_cap_bound,
     regressor_plan,
 )
-from extratrees.impl.randomforest.randomforest import bootstrap_draws, class_ids_for_host
+from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from ensemble.tree_class_weight import tree_drawn_weights_host  # class_weight='balanced_subsample'
+from extratrees.impl.decisiontree.flatnode import TreeMetaDataNode
+from extratrees.impl.randomforest.randomforest import (
+    Forest, bootstrap_draws, class_ids_for_host, fold_min_weight_count, resolve_n_sampled_rows, row_sample_for_host,
+)
 from extratrees.checks.fixed_point import choose_scale_drawn, quantize
 from xtrees.common.label_bounds_host import host_label_bounds, weighted_label
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
@@ -139,6 +145,68 @@ def host_quantize_row_weights(
     return HostRowWeights(True, q^, mwu, scale)
 
 
+def fit_trees_balanced_host(
+    x_col_major: List[Float32], labels: List[Float32], class_ids: List[Int32], n_rows: Int32, n_features: Int32,
+    n_classes: Int32, plan: FitPlan, config: ExtraTreesConfig, tree_start: Int, weights: List[Float32],
+) raises -> Forest:
+    """The trees of a classifier fit with class_weight='balanced_subsample' and a bootstrap on the host column
+    (extratrees/tree_balanced_device.mojo `fit_trees_balanced_device` restated): tree u's draws, their class weights
+    counted over them (ensemble/tree_class_weight.mojo) times their sample weights (`weights`, empty: none), quantized at
+    that tree's own scale, then the one-tree fit of `fit_forest_exact`, whose tree u is the forest's. The trees run in
+    parallel over the host workers; each of their fits is one task."""
+    var n = Int(plan.n_trees)
+    var draws = Int(resolve_n_sampled_rows(n_rows, True, plan.n_sampled_rows))
+    var slots = List[Optional[TreeMetaDataNode[DType.float32]]](capacity=n)
+    for _ in range(n):  # small-loop(the trees' slots)
+        slots.append(None)
+    var tasks = host_predict_task_count_work(n, 16 * n * draws * Int(n_features))
+    var chunk = host_predict_chunk(n, tasks)
+    var failed = List[Bool](length=tasks, fill=False)
+    var messages = List[String](length=tasks, fill=String(""))
+    # (a tree whose weights are all 1: the least leaf weight is a row count)
+    var unweighted = plan.params
+    fold_min_weight_count(unweighted, config.min_weight_fraction_leaf, draws)
+
+    def trees(task: Int) {mut slots, mut failed, mut messages, imm x_col_major, imm labels, imm class_ids, imm n_rows, imm n_features, imm n_classes, imm plan, imm config, imm tree_start, imm weights, imm chunk, imm n, imm draws, imm unweighted}:
+        try:
+            for u in range(task * chunk, min((task + 1) * chunk, n)):  # driver-loop: over this task's trees
+                var drawn = row_sample_for_host(
+                    n_rows, True, Int32(draws), config.random_state, Int32(tree_start + u)
+                )
+                var w = tree_drawn_weights_host(drawn, class_ids, Int(n_classes))
+                if len(weights) > 0:
+                    for i in range(draws):  # native data loop (one tree's draws; the trees run in parallel)
+                        w[i] = weighted_label(weights[Int(drawn[i])], w[i])
+                var own = host_quantize_row_weights(w, draws, config.min_weight_fraction_leaf, 0)
+                var row_w = List[Int32](length=Int(n_rows) if own.weighted else 0, fill=Int32(0))
+                if own.weighted:
+                    for i in range(draws):  # native data loop (as above)
+                        row_w[Int(drawn[i])] = own.q[i]
+                var one = fit_forest_exact(
+                    x_col_major, labels, class_ids, n_rows, n_features, n_classes,
+                    plan.params if own.weighted else unweighted, Int32(1), config.random_state, True, Float32(1.0),
+                    True, Int32(draws), tree_start + u, row_w^, own.min_weight_units,
+                    weight_scale=Float32(own.scale) if own.weighted else Float32(0),
+                    missing=config.x_missing, mono_addr=config.monotonic,
+                )
+                slots[u] = one.trees.pop()
+        except problem:
+            failed[task] = True
+            messages[task] = String(problem)
+
+    var loop_start = fit_loop_start()
+    host_parallelize(trees, tasks)
+    var forest = Forest(n_classes)
+    forest.fit_loop = fit_loop_stop(loop_start, n)
+    for k in range(tasks):  # small-loop(the tasks: the first failing trees' words, as a serial walk's)
+        if failed[k]:
+            raise Error(messages[k])
+    for u in range(n):  # driver-loop: over the trees, in their order
+        forest.trees.append(slots[u].take())
+    forest.n_trees = plan.n_trees
+    return forest^
+
+
 def fit_extra_trees_classifier_host_exact(
     x_col_major: List[Float32],
     labels: List[Float32],
@@ -162,6 +230,17 @@ def fit_extra_trees_classifier_host_exact(
     lane sk-kernels: `weights` (empty: none) is the per-row weight
     (`host_quantize_row_weights`); all 1.0 fits unweighted with
     `min_weight_fraction_leaf` folded into `min_samples_leaf`."""
+    if config.tree_balanced:  # class_weight='balanced_subsample' with a bootstrap; one test a fit
+        if len(weights) > 0:
+            # the sample weights' refusals over every row, as the device's scan of them
+            _ = host_quantize_row_weights(weights, Int(n_rows), 0.0, 0)
+        var each = classifier_plan(config, n_rows, n_features, fold_min_weight=False)
+        var ids = class_ids_for_host(labels, n_rows, n_classes)
+        var grown = fit_trees_balanced_host(
+            x_col_major, labels, ids, n_rows, n_features, n_classes, each, config, tree_start, weights,
+        )
+        var capped = depth_cap_bound(grown, each)
+        return FitResult(grown^, each, capped)
     var rw = HostRowWeights(False, List[Int32](), Int64(0), Float64(1.0))
     if len(weights) > 0:
         rw = host_quantize_row_weights(

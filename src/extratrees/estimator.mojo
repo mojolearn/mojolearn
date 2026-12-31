@@ -319,6 +319,10 @@ struct ExtraTreesConfig(ImplicitlyCopyable, Movable):
     """(lane w1101b) The fit's X holds a NaN and no infinity, as the request says (ensemble/forest_fit_request.mojo
     XF_SHAPE_X_MISSING: the caller's one scan of X found it): the trainers take their missing-value form
     (impl/decisiontree/batched_levelalgo/missing_draw.mojo), chosen once per fit. False for every other fit."""
+    var tree_balanced: Bool
+    """scikit-learn's class_weight='balanced_subsample' with a bootstrap (ensemble/forest_fit_request.mojo
+    XF_SHAPE_TREE_BALANCED): every tree weighs its own draws by the class weights counted over them
+    (ensemble/tree_class_weight.mojo). A one-output classifier's; False for every other fit."""
 
     def __init__(out self):
         """`ExtraTreesClassifier()`'s defaults, name for name."""
@@ -343,6 +347,7 @@ struct ExtraTreesConfig(ImplicitlyCopyable, Movable):
         self.monotonic = 0
         self.max_samples = 0
         self.x_missing = False
+        self.tree_balanced = False
 
 
     def for_regression(self) -> Self:
@@ -683,8 +688,10 @@ def fit_extra_trees_classifier_device(
         var kept = device_count_nonzero_weights(ctx, weights_addr, Int(n_rows))
         if kept > 0:
             plan_rows = Int32(kept)
+    # (a `tree_balanced` fit folds the leaf's least weight tree by tree, as a weighted one does after its weights are read)
+    var weighed = weights_addr != 0 or config.tree_balanced
     var plan = classifier_plan(
-        config, plan_rows, n_features, fold_min_weight=weights_addr == 0
+        config, plan_rows, n_features, fold_min_weight=not weighed
     )
     var forest = fit_classification_device(
         ctx,
@@ -702,7 +709,7 @@ def fit_extra_trees_classifier_device(
         x_row_major=x_row_major, tree_start=tree_start,
         weights_addr=weights_addr,
         min_weight_fraction=(
-            config.min_weight_fraction_leaf if weights_addr != 0 else 0.0
+            config.min_weight_fraction_leaf if weighed else 0.0
         ),
         x_dev_rows=x_dev_rows,
         codes_addr=codes_addr,
@@ -711,6 +718,7 @@ def fit_extra_trees_classifier_device(
         stride=stride,
         monotonic=config.monotonic,
         missing=config.x_missing,  # lane w1101b
+        tree_balanced=config.tree_balanced,
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)
