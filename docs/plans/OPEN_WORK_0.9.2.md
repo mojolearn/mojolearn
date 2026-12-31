@@ -2316,7 +2316,7 @@ Beyond SciPy:
 | Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
 | High | Global sensitivity analysis | SALib | w1294 (written; open: `analyze.hdmr`, the gradient of `analyze.delta`) |
 | High | Differentiable convex optimization layers | CVXPYlayers | w1295 |
-| High | Model predictive control and differentiable control | control libraries | w1296 WRITTEN, not compiled, not run (`src/control`, docs/families/control.md) |
+| High | Model predictive control and differentiable control | control libraries | w1296 WRITTEN, audited and completed by w1314 (margin, minreal, gradients in bounds and of the cost), not compiled, not run (`src/control`, docs/families/control.md) |
 | High | Polynomial chaos expansion | Chaospy | w1297 |
 | High | Model predictive control and differentiable control | control libraries | w1296 |
 | High | Polynomial chaos expansion | Chaospy | w1297 (written on lane/w1297: `pce`, unit pce; not compiled, not run; open: Leja's rule, `order` as a list a variable, the gradients in the distributions' parameters) |

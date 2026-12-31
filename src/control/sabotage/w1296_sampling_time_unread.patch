@@ -1,8 +1,8 @@
 diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
 --- a/control/linear_fn_entry.mojo
 +++ b/control/linear_fn_entry.mojo
-@@ -352,3 +352,3 @@
-     if method == C2D_ZOH:
--        var top = c.run.scaled(c.run.beside(s.a, s.b), step)
-+        var top = c.run.scaled(c.run.beside(s.a, s.b), 1.0)  # SABOTAGE (w1296-sampling-time-unread)
-         var whole = c.run.over(top, c.run.kit.zeros(s.m, s.n + s.m))
+@@ -367,3 +367,3 @@
+     c.run.lend(call, String("s3"), s.d, [s.p, s.m])
+-    call.setting(String("dt"), SchemaValue(SCHEMA_VALUE_FLOAT, step, String("")))
++    call.setting(String("dt"), SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))  # SABOTAGE (w1296-sampling-time-unread)
+     call.setting(String("method"), SchemaValue(SCHEMA_VALUE_TEXT, 0.0, sampled_method(method)))
