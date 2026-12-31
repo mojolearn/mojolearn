@@ -43,7 +43,7 @@ struct GeneRules(MemberFamily):
     def words(name: String) raises -> String:
         if name.startswith("HighlyVariableGenes."):
             return String(". Its rule serves X, for transform, fit_transform, means_, dispersions_, dispersions_norm_ and variances_: which ") + (
-                "genes are kept is a decision. Not the tables joined over several batches, nor variances_norm_, whose regression is a "
+                "genes are kept is a decision. Not the tables joined over several batches, nor variances_norm_, whose regression is a ") + (
                 "local fit of every gene")
         if name.startswith("SCVI."):
             return String(". Its rule serves X, for get_latent_representation's mean (give_mean, a normal latent space), the encoder's ") + (
