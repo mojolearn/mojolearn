@@ -253,7 +253,7 @@
     },
     {
       "name": "poly1d_weight_func",
-      "doc": "The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. Example: with the evaluation of chebyu(2), [2, 2, 0, 0, 1], it is sqrt(1 - x^2): 0.8 at 0.6, and with derivative=True -0.75.",
+      "doc": "The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. The evaluation names the polynomial's family and is read on the host; x is read where it lies. In a session it has a gradient in x. Example: with the evaluation of chebyu(2), [2, 2, 0, 0, 1], it is sqrt(1 - x^2): 0.8 at 0.6, and with derivative=True -0.75.",
       "signature": ["x", "evaluation", "*", "derivative", "device"], "entry": {"operation": 30},
       "arrays": ["x", {"like": "evaluation", "doc": "What legendre, jacobi and the other orthogonal polynomials answer under that name; a polynomial without one has no weight function."}],
       "params": [{"name": "derivative", "type": "truthy", "default": false, "pack": {"int": 41}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The derivative in x for the value."}, "device"],
