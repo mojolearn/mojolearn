@@ -105,6 +105,30 @@ def test_a_functions_case():
     assert said.value.what == "no case"
 
 
+def test_a_list_of_shards_is_a_list_of_lists():
+    """(parallel_training.ordered_sum_gradients and sparse.bmat: the count of each shard's arrays is no argument a caller writes)"""
+    f = {"path": "m.f", "devices": ["cpu", "gpu"], "c_pending": None, "sizes_outputs": [], "signature": [{"name": "parts"}],
+         "arrays": [{"name": "parts", "list": True, "python_shards": {"counts": "n"}}],
+         "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]"}]}
+    row = {"arrays": [{"name": "parts", "dtypes": ["F32"], "device_read": ["F32"]}]}
+
+    def made(values):
+        case = {"op": "function", "name": "m.f", "values": values, "refusal": [],
+                "arrays": [array("parts", "F32", [1], [float(k)]) for k in range(3)]}
+        return R.function_call(SimpleNamespace(functions={"m.f": f}, schema={"m.f": row}, served=lambda path, names: {"parts"}, records={
+            "m.f": {"refusal": [], "files": [], "column": "any", "calls": [case]}}), "m.f")
+    one, two = {"@input": 0}, {"@input": 1}
+    assert made([]).arguments == {"parts": [[one], [two], [{"@input": 2}]]} and made([]).leaves == [0, 1, 2]
+    counts = {"key": "n", "kind": "integers", "integers": [2, 1]}
+    assert made([counts]).arguments == {"parts": [[one, two], [{"@input": 2}]]}
+    with pytest.raises(R.Untested, match="its shards"):
+        made([dict(counts, integers=[2, 2])])
+    # the committed tests of the two functions are in that form
+    for domain in ("parallel_training", "sparse"):
+        text = (ROOT / R.LANES / ("residency_gen_%s.json" % domain)).read_text(encoding="utf-8")
+        assert "block_counts" not in text and '\\"parts\\": {' not in text and ("[[{" in text)
+
+
 def test_an_estimators_test_has_a_row_a_node():
     x = R.tensor_of(array("X", "F32", [2, 1], [0.0, 1.0]), ["F32"])
     y = R.tensor_of(array("y", "I32", [2], [0, 1]), ["F32", "I32"])

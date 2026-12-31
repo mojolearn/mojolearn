@@ -186,6 +186,25 @@ class Call:
             mark["@complex"] = True
         self.arguments[key] = mark
 
+    def lend_shards(self, key, tensors, counts):
+        """A list of shards, each a list of arrays (the schema's "python_shards"), as a caller writes it: `counts`, the arrays of each
+        shard in order, None for one a shard."""
+        counts = [1] * len(tensors) if counts is None else counts
+        if sum(counts) != len(tensors) or any(t.pairs for t in tensors):
+            raise Untested("form", "%s: its shards are not %d real arrays" % (key, len(tensors)))
+        at = iter(range(len(self.tensors), len(self.tensors) + len(tensors)))
+        self.tensors += tensors
+        self.arguments[key] = [[{"@input": next(at)} for _ in range(n)] for n in counts]
+
+
+def places(value):
+    """The tensors that an argument of a node names, by their numbers, in its order: one, a list of them, or shards of them."""
+    if isinstance(value, list):
+        return [k for v in value for k in places(v)]
+    if not isinstance(value, dict) or "@input" not in value:
+        return []
+    return value["@input"] if isinstance(value["@input"], list) else [value["@input"]]
+
 
 def reader_of(o):
     """The session's operation that reads output `o` of a call: any real array is scaled, whole numbers with an axis are joined."""
@@ -247,6 +266,8 @@ def function_call(lib, path):
         raise Untested("no case", "the case file has no plain case of it")
     case, specs, call = record["calls"][0], {a["name"]: a for a in row.get("arrays") or [] if isinstance(a, dict)}, Call(path)
     lists = {a["name"] for a in f["arrays"] if a.get("list")}
+    #: {an array list that a caller writes as shards: the value that counts each shard's arrays, which no caller writes}
+    shards = {a["name"]: a["python_shards"]["counts"] for a in f["arrays"] if isinstance(a.get("python_shards"), dict)}
     for v in case["values"]:
         if v["key"] == "device":
             raise Untested("form", "its case names a device")
@@ -264,6 +285,9 @@ def function_call(lib, path):
             call.arguments[key] = {"@array": [int(x) for x in a["data"]], "@dtype": gen_verify_table.DTYPE_CODES[a["dtype"]],
                                    "@shape": a["shape"]}
             continue
+        if key in shards:
+            call.lend_shards(key, [tensor_of(a, reads) for a in given], call.arguments.pop(shards[key], None))
+            continue
         call.lend(key, [tensor_of(a, reads) for a in given], name in lists and key == name)
     if not call.tensors:
         raise Untested("value", "it is lent no array")
@@ -271,10 +295,8 @@ def function_call(lib, path):
     call.reader = reader_of(out)
     if call.reader == "scale":  # (a sum of whole numbers has no gradient, nor has one the host made)
         served = lib.served(path, [s["name"] for s in f["signature"]])
-        call.leaves = [k for key, mark in call.arguments.items() if key.split(".")[0] in served and isinstance(mark, dict)
-                       and "@input" in mark and "@complex" not in mark
-                       for k in (mark["@input"] if isinstance(mark["@input"], list) else [mark["@input"]])
-                       if call.tensors[k].dtype == "F32"]
+        call.leaves = [k for key, mark in call.arguments.items() if key.split(".")[0] in served for k in places(mark)
+                       if call.tensors[k].dtype == "F32" and not call.tensors[k].pairs]
     return call
 
 
@@ -456,8 +478,7 @@ def backward_of(t, answers):
 def leaves_said(calls):
     """What the gradient is taken in, by the arguments' names ("x and loc of stats.norm.cdf" where the test has several calls)."""
     def names(c):
-        return " and ".join(k for k, v in c.arguments.items() if isinstance(v, dict) and "@input" in v and set(
-            v["@input"] if isinstance(v["@input"], list) else [v["@input"]]) & set(c.leaves))
+        return " and ".join(k for k, v in c.arguments.items() if set(places(v)) & set(c.leaves))
     return names(calls[0]) if len(calls) == 1 else ", ".join("%s of %s" % (names(c), c.path) for c in calls)
 
 
