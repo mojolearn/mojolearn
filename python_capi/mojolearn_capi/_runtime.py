@@ -577,6 +577,33 @@ class OptimizeWarning(UserWarning):
     warning of the same name)."""
 
 
+class MatrixRankWarning(UserWarning):
+    """The matrix is exactly singular, and the solution is NaN: `sparse.linalg.spsolve` (SciPy's warning of the same name, raised
+    as SciPy's own class when scipy.sparse.linalg is imported, as with the five below)."""
+
+
+class IntegrationWarning(UserWarning):
+    """An integral's error is not what was asked: `integrate.quad`, `dblquad`, `tplquad` and `nquad` (SciPy's warning of the same
+    name)."""
+
+
+class ODEintWarning(UserWarning):
+    """`integrate.odeint` stopped before the last time (SciPy's warning of the same name)."""
+
+
+class BadCoefficients(UserWarning):
+    """The leading coefficients of a filter are nearly 0, so its other forms may be meaningless: `signal` (SciPy's warning of the
+    same name)."""
+
+
+class MatWriteWarning(UserWarning):
+    """`io.savemat` left a variable out of the file (SciPy's warning of the same name)."""
+
+
+class WavFileWarning(UserWarning):
+    """A part of a WAV file is not understood, or the file ends early: `io.wavfile.read` (SciPy's warning of the same name)."""
+
+
 class DegenerateDataWarning(RuntimeWarning):
     """The data are degenerate and a result may not be reliable: `stats.bootstrap`'s interval that cannot be calculated, and
     the base of the two below (SciPy's warning of the same name, raised as SciPy's own class when scipy.stats is
@@ -627,6 +654,36 @@ class ArffError(OSError, ValueError):
 
 class ParseArffError(ArffError):
     """A line of an ARFF file that cannot be read: `io.arff.loadarff` (SciPy's error of the same name)."""
+
+
+class ArpackError(RuntimeError):
+    """The base of the errors of `sparse.linalg`'s eigenvalue iterations (SciPy's error of the same name; when the module that has it
+    is imported, the error raised is also an instance of SciPy's class, as with the four below)."""
+
+
+class ArpackNoConvergence(ArpackError):
+    """The iteration of `sparse.linalg.eigsh`, `eigs` or `svds` ended before the wanted pairs were found. Its `eigenvalues` and
+    `eigenvectors` are empty: the pairs are judged together, so none is known to have converged (SciPy's error of the same name)."""
+
+    def __init__(self, message, eigenvalues=(), eigenvectors=()):
+        RuntimeError.__init__(self, message)
+        self.eigenvalues, self.eigenvectors = eigenvalues, eigenvectors
+
+
+class ClusterError(RuntimeError):
+    """A cluster without an observation: `cluster.vq.kmeans2` with missing='raise' (SciPy's error of the same name)."""
+
+
+class NegativeCycleError(ValueError):
+    """A graph with a cycle of negative weight has no shortest paths: `sparse.csgraph` (SciPy's error of the same name)."""
+
+
+class NoConvergence(RuntimeError):
+    """`optimize.broyden1` and the solvers like it ended before the tolerance was reached (SciPy's error of the same name)."""
+
+
+class QhullError(RuntimeError):
+    """Points that span no hull, or an interior point that is not inside: `spatial` (SciPy's error of the same name)."""
 
 
 class MojolearnError(RuntimeError):
@@ -711,16 +768,23 @@ EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"
                      "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",), "FitError": ("stats",),
                      "UNURANError": ("stats.sampling",), "OdrError": ("odr",),
                      "FortranFormattingError": ("io",), "MatReadError": ("io",), "MatWriteError": ("io",),
-                     "ArffError": ("io.arff",), "ParseArffError": ("io.arff",)}
+                     "ArffError": ("io.arff",), "ParseArffError": ("io.arff",),
+                     "ArpackError": ("sparse.linalg",), "ArpackNoConvergence": ("sparse.linalg",),
+                     "ClusterError": ("cluster.vq",), "NegativeCycleError": ("sparse.csgraph",),
+                     "NoConvergence": ("optimize",), "QhullError": ("spatial",)}
 _EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
                       "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError, "FitError": FitError,
                       "UNURANError": UNURANError, "OdrError": OdrError, "FortranFormattingError": FortranFormattingError,
                       "MatReadError": MatReadError, "MatWriteError": MatWriteError, "ArffError": ArffError,
-                      "ParseArffError": ParseArffError}
+                      "ParseArffError": ParseArffError, "ArpackError": ArpackError,
+                      "ArpackNoConvergence": ArpackNoConvergence, "ClusterError": ClusterError,
+                      "NegativeCycleError": NegativeCycleError, "NoConvergence": NoConvergence, "QhullError": QhullError}
 #: the classes that SciPy has under the same name, and where: an error raised is SciPy's too once that module is imported
 _SCIPY_HOMES = {"FitError": "scipy.stats", "UNURANError": "scipy.stats.sampling", "OdrError": "scipy.odr",
                 "FortranFormattingError": "scipy.io", "MatReadError": "scipy.io.matlab", "MatWriteError": "scipy.io.matlab",
-                "ParseArffError": "scipy.io.arff"}
+                "ParseArffError": "scipy.io.arff", "ArpackNoConvergence": "scipy.sparse.linalg",
+                "ClusterError": "scipy.cluster.vq", "NegativeCycleError": "scipy.sparse.csgraph",
+                "NoConvergence": "scipy.optimize", "QhullError": "scipy.spatial"}
 
 
 class _CoreKeyError(KeyError):
@@ -9265,7 +9329,8 @@ def _from_state(cls, blob, fitted, own=None, extra=None, output=None):
 #: is not imported). A host-language lookup, once per warning raised; no table of the core's classes here. Audit
 #: w656a: scipy.stats too (ConstantInputWarning, pearsonr's), so a filter on SciPy's class catches ours; only a module
 #: already imported is read (sys.modules), never imported here.
-_WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy", "scipy.stats")
+_WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy", "scipy.stats", "scipy.optimize", "scipy.sparse.linalg",
+                    "scipy.integrate", "scipy.signal", "scipy.io.matlab", "scipy.io.wavfile")
 
 
 def _warning_class(category):
@@ -9308,87 +9373,38 @@ class QMCEngine(metaclass=abc.ABCMeta):
         raise _type_error(QMCEngine._REFUSED % ("%s cannot subclass QMCEngine" % cls.__name__))
 
 
-# ---- which of scipy.sparse's two families of classes an object is of (lane w1287: sparray, spmatrix, isspmatrix and the
-# isspmatrix_<format> tests). A question about this language's classes, which no argument of a C function says; whether a
-# thing is a sparse matrix at all, sparse.issparse, is the core's
+# ---- the base classes that objects are instances of, and the tests of a value's class, by the schema's names (an object's
+# "family" and "family_tests": scipy.sparse's sparray and spmatrix, isspmatrix and the isspmatrix_<format> tests). Which class
+# of this language a value is of is no argument of a C function; whether a thing is a sparse matrix, sparse.issparse, is
 
 
-class sparray(metaclass=abc.ABCMeta):
-    """The type every sparse array class of `sparse` is an instance of, as scipy.sparse.sparray: csr_array, csc_array,
-    coo_array, bsr_array, dia_array, dok_array and lil_array. It is for isinstance and makes no matrix itself."""
+def _family(name, module, members):
+    """The class `name` of `module` that the classes `members` are registered with: for isinstance, it makes no object."""
+    def refuse(self, *args, **kwds):
+        raise _type_error("%s is a base class: make a %s" % (name, " or a ".join(members)))
 
-    def __init__(self, *args, **kwds):
-        raise _type_error("sparray is a base class: make a csr_array, csc_array, coo_array, bsr_array, dia_array, dok_array or "
-                          "lil_array")
+    def closed(cls, **kwds):
+        raise _type_error("%s cannot subclass %s: it is for isinstance" % (cls.__name__, name))
 
-    def __init_subclass__(cls, **kwds):
-        raise _type_error("%s cannot subclass sparray: it is for isinstance" % cls.__name__)
-
-
-class spmatrix(metaclass=abc.ABCMeta):
-    """The type every sparse matrix of SciPy's older classes is an instance of, as scipy.sparse.spmatrix: csr_matrix,
-    csc_matrix, coo_matrix, bsr_matrix, dia_matrix, dok_matrix and lil_matrix. It is for isinstance and makes no matrix
-    itself."""
-
-    def __init__(self, *args, **kwds):
-        raise _type_error("spmatrix is a base class: make a csr_matrix, csc_matrix, coo_matrix, bsr_matrix, dia_matrix, "
-                          "dok_matrix or lil_matrix")
-
-    def __init_subclass__(cls, **kwds):
-        raise _type_error("%s cannot subclass spmatrix: it is for isinstance" % cls.__name__)
+    made = abc.ABCMeta(name, (), {
+        "__doc__": "The type every %s is an instance of. It is for isinstance and makes no object itself." % ", ".join(members),
+        "__module__": module.__name__, "__init__": refuse, "__init_subclass__": classmethod(closed)})
+    for member in members:
+        made.register(getattr(module, member))
+    return made
 
 
-#: {format: the older class of that format}, filled once by `_sparse_families`
-_MATRIX_OF = {}
+def _family_test(name, module, members):
+    """The function `name` of `module`: whether a value is of one of the classes `members`."""
+    classes = tuple(getattr(module, member) for member in members)
 
+    def test(x):
+        return isinstance(x, classes)
 
-def _sparse_families(module):
-    """Make the fourteen classes of `module` (sparse) instances of their base, once, at the package's import."""
-    for form in ("csr", "csc", "coo", "bsr", "dia", "dok", "lil"):
-        sparray.register(getattr(module, form + "_array"))
-        _MATRIX_OF[form] = getattr(module, form + "_matrix")
-        spmatrix.register(_MATRIX_OF[form])
-
-
-def isspmatrix(x):
-    """Whether x is a sparse matrix of one of the older classes, csr_matrix and the others (scipy.sparse.isspmatrix); False for
-    a csr_array, which `issparse` answers True for."""
-    return isinstance(x, spmatrix)
-
-
-def isspmatrix_csr(x):
-    """Whether x is a csr_matrix; False for a csr_array (scipy.sparse.isspmatrix_csr)."""
-    return isinstance(x, _MATRIX_OF["csr"])
-
-
-def isspmatrix_csc(x):
-    """Whether x is a csc_matrix; False for a csc_array (scipy.sparse.isspmatrix_csc)."""
-    return isinstance(x, _MATRIX_OF["csc"])
-
-
-def isspmatrix_coo(x):
-    """Whether x is a coo_matrix; False for a coo_array (scipy.sparse.isspmatrix_coo)."""
-    return isinstance(x, _MATRIX_OF["coo"])
-
-
-def isspmatrix_bsr(x):
-    """Whether x is a bsr_matrix; False for a bsr_array (scipy.sparse.isspmatrix_bsr)."""
-    return isinstance(x, _MATRIX_OF["bsr"])
-
-
-def isspmatrix_dia(x):
-    """Whether x is a dia_matrix; False for a dia_array (scipy.sparse.isspmatrix_dia)."""
-    return isinstance(x, _MATRIX_OF["dia"])
-
-
-def isspmatrix_dok(x):
-    """Whether x is a dok_matrix; False for a dok_array (scipy.sparse.isspmatrix_dok)."""
-    return isinstance(x, _MATRIX_OF["dok"])
-
-
-def isspmatrix_lil(x):
-    """Whether x is a lil_matrix; False for a lil_array (scipy.sparse.isspmatrix_lil)."""
-    return isinstance(x, _MATRIX_OF["lil"])
+    test.__name__ = test.__qualname__ = name
+    test.__module__ = module.__name__
+    test.__doc__ = "Whether x is a %s; False for anything else." % " or a ".join(members)
+    return test
 
 
 # ---- the frozen distributions (lane w656, SCIPY_NUMPY_ALIGNMENT T9, decision D4: scipy.stats.norm(loc, scale))

@@ -2238,7 +2238,7 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             _put(a, result_words(String("sorted_regions"), answer.ordered))
             _put(a, _float64_field(String("areas"), answer.areas, 1, 0))
         except problem:
-            if String(problem).startswith("RuntimeError: QH6214"):  # (HULL_FEW_TEXT) SciPy's own words for such points
+            if String(problem).startswith("QhullError: QH6214"):  # (HULL_FEW_TEXT) SciPy's own words for such points
                 raise Error("ValueError: Rank of input points must be at least " + String(d))
             raise problem
     elif operation == GRAPH_FN_HALFSPACES:

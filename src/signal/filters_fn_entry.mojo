@@ -28,6 +28,7 @@ from core.fn_entry_kit import (
     FN_C128, FN_F64, FN_I64, FnArray, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text, fn_text,
 )
 from core.fn_words import fn_word_int
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_BAD_COEFFICIENTS
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -440,7 +441,7 @@ def _is_paired(x: FnArray) -> Bool:
 
 def _bad(mut r: FnResult, head: List[UInt64]):
     if head[FH_BAD] != 0:
-        r.notice(1, String(BAD_COEFFICIENTS))
+        r.notice(MEMBER_NOTICE_CATEGORY_BAD_COEFFICIENTS, String(BAD_COEFFICIENTS))
 
 
 def _normal_answer[DEVICE: Bool](mut t: FormRun[DEVICE], rows: Int, num: Int, den: Int, paired: Bool) raises -> FnResult:

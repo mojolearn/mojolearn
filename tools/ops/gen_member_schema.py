@@ -9886,7 +9886,8 @@ CLASS_WORDS = frozenset((
     "StopAsyncIteration StopIteration SyntaxError SyntaxWarning SystemError TabError TimeoutError TypeError "
     "UNURANError UnboundLocalError UnicodeDecodeError UnicodeEncodeError UnicodeError UnicodeTranslateError UnicodeWarning "
     "UnsupportedModel UserWarning ValueError Warning ZeroDivisionError "
-    "FortranFormattingError MatReadError MatWriteError ParseArffError").split())
+    "FortranFormattingError MatReadError MatWriteError ParseArffError "
+    "ArpackNoConvergence ClusterError NegativeCycleError NoConvergence QhullError").split())
 _CLASS_WORD_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]{0,63}): ")
 
 

@@ -1,0 +1,9 @@
+diff --git a/formats/io_wave.mojo b/formats/io_wave.mojo
+--- a/formats/io_wave.mojo
++++ b/formats/io_wave.mojo
+@@ -142,4 +142,4 @@
+                 size = long_size
+-            if size > stop - at:
++            if size > stop:  # SABOTAGE w1305-wav-silent
+                 _warn(answer, "Reached EOF prematurely; the data chunk states " + String(size) + " bytes and the file has " + String(stop - at))
+             answer.whole("rate", formats[0].rate)
