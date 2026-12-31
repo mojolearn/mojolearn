@@ -521,6 +521,37 @@ def folded[FOLD: Int](a: Made, real: Bool, axis: Int, dtype: Int, count: Int = C
     return numbers_of(m, into, major, dtype)
 
 
+def extremes[FOLD: Int](a: Made, real: Bool, axis: Int, explicit: Bool) raises -> Made:
+    """`max` and `min` over an axis: the greatest (least) number of each column (0) or row (1) as a coo matrix of one row or one
+    column, a zero being no entry; `explicit`: of the numbers stored alone."""
+    var by_column = axis == 0
+    var p = Place(0, 0, 0)
+    var m = opened(a, real, p)
+    var l = lines(m, p, by_column)
+    var major = a.cols if by_column else a.rows
+    var value = m.take_words(major)
+    _line_step[FOLD](m, major, 2 * l.e.count + major,
+                     StepInts(l.pointers, l.e.value, value, -1 if explicit else (a.rows if by_column else a.cols)))
+    var line = m.take_ints(2 * major)
+    m.run.run[MK_DENSE_CELL](major, 2 * major, StepInts(1, line, line + major))  # (the line, and the one place across it)
+    var e = m.kept(_At(major, line + major if by_column else line, line if by_column else line + major, value), KEEP_NONZERO)
+    return m.answer(e, 1 if by_column else a.rows, a.cols if by_column else 1, SP_COO)
+
+
+def extreme[FOLD: Int](a: Made, real: Bool, dtype: Int) raises -> Numbers:
+    """The greatest (least) of the numbers stored alone, 0 for none."""
+    var p = Place(0, 0, 0)
+    var m = opened(a, real, p)
+    var l = lines(m, p)
+    var into = l.e.value
+    if l.e.count == 0:
+        into = m.take_words(1)
+        m.run.run[MK_ZERO_WORDS](1, 1, StepInts(into))
+    else:
+        into = whole_fold[FOLD](m, into, l.e.count)
+    return numbers_of(m, into, 1, dtype)
+
+
 def diagonal_of(a: Made, real: Bool, k: Int, dtype: Int, summed: Bool = False) raises -> Numbers:
     """The k-th diagonal, 0 where nothing is stored: as many numbers as the matrix has there, or, `summed`, their sum in
     `whole_fold`'s order (0 for none)."""

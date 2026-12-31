@@ -18,7 +18,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
     47 which of an operation's forms; 48 the transpose is meant; 49 the format to make; 50 the new shape's count; 51 whether a copy is
     asked for, met by every answer; 52 rows' rank, 53 .. 60 extents; 61 columns' rank, 62 .. 69 extents; 70 .. 75 the dtype words of
     indices, indptr, row, col, rows and columns; 76 the other's rank, 77 .. 84 its extents, where it may be a number; 85, 86 the dtype
-    words of 13 and 14
+    words of 13 and 14; 87 whether a greatest or least is of the numbers stored alone
   floats: 0 a power's exponent
 THE RESULT: a matrix by its arrays (`_give`), a dense array or a number.
 
@@ -56,14 +56,14 @@ from sparse.array_elementary import EL_CEIL, EL_FLOOR, EL_SIGN, EL_TRUNC, ELEMEN
 from sparse.array_product import product_f32, product_words, pull_f32, pull_words
 from sparse.array_run import (
     AXIS_ALL, COMPARISONS, COUNT_NO, COUNT_NONZERO, COUNT_STORED, FOLD_MAX, FOLD_MIN, FOLD_SUM, Positions, arg_folded, compared_cells,
-    compared_number, converted, dense, diagonal_of, folded, found, greatest_there, holds_of_zeros, joined, made_of, mapped, multiplied,
+    compared_number, converted, dense, diagonal_of, extreme, extremes, folded, found, greatest_there, holds_of_zeros, joined, made_of, mapped, multiplied,
     multiplied_pull, nonzero_places, powered_below, recast_there, replaced, reshaped, sampled, scaled, taken, turned, with_numbers,
     without_zeros,
 )
 
 comptime AF_ABI = "mojolearn.sparse.arrays.v1"
 comptime AF_ADDRESSES = 17
-comptime AF_INTS = 87
+comptime AF_INTS = 88
 comptime AF_FLOATS = 1
 
 comptime AF_MAKE = 0
@@ -130,6 +130,7 @@ comptime _Q_ROWS_DTYPE = 74
 comptime _Q_COLUMNS_DTYPE = 75
 comptime _Q_OTHER_RANK = 76
 comptime _Q_Y_PLACES = 85
+comptime _Q_EXPLICIT = 87
 
 
 def _named(format: Int) -> String:
@@ -859,10 +860,17 @@ def _fold(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     if form == _FOLD_MEAN:
         return _give_dense(folded[FOLD_SUM](h.made, True, axis, dtype, COUNT_NO, bitcast[DType.uint64](Float64(over))), shape, dtype,
                            String("result"))
-    if form == _FOLD_MAX:
-        return _give_dense(folded[FOLD_MAX](h.made, real, axis, dtype), shape, dtype, String("result"))
-    if form == _FOLD_MIN:
-        return _give_dense(folded[FOLD_MIN](h.made, real, axis, dtype), shape, dtype, String("result"))
+    if form == _FOLD_MAX or form == _FOLD_MIN:
+        # (over an axis the reference's answer: a coo matrix; of everything one number)
+        var explicit = q[unsafe_offset=_Q_EXPLICIT] != 0
+        if axis != AXIS_ALL:
+            return _give(extremes[FOLD_MAX](h.made, real, axis, explicit) if form == _FOLD_MAX else extremes[FOLD_MIN](
+                h.made, real, axis, explicit), dtype, SP_COO)
+        if explicit:
+            return _give_dense(extreme[FOLD_MAX](h.made, real, dtype) if form == _FOLD_MAX else extreme[FOLD_MIN](
+                h.made, real, dtype), shape, dtype, String("result"))
+        return _give_dense(folded[FOLD_MAX](h.made, real, axis, dtype) if form == _FOLD_MAX else folded[FOLD_MIN](
+            h.made, real, axis, dtype), shape, dtype, String("result"))
     return _give_dense(folded[FOLD_SUM](h.made, real, axis, FN_I64, COUNT_STORED if form == _FOLD_STORED else COUNT_NONZERO), shape, FN_I64,
                        String("result"))
 
