@@ -25,15 +25,26 @@ values in the points and in the coefficients, and the arithmetic in every array 
   poly1d_weight_func g times the derivative, which the function itself answers
 The products and the divisions serve rows of polynomials as their functions do: a product of rows is one call.
 
-The continuous parameters of the families (alpha, beta, p, q) are arguments of special.eval_jacobi, eval_sh_jacobi,
-eval_gegenbauer and eval_genlaguerre, whose own rules differentiate in them (autograd/function_rules_special.mojo).
+THE COEFFICIENTS OF A FAMILY IN ITS PARAMETERS (`_parameters`: jacobi, sh_jacobi, gegenbauer, genlaguerre with alpha, beta, p or q a tensor
+of one number). Each coefficient is a product of factors that the parameter moves one to one, all above 0 where the family is defined, so
+its derivative is itself times a sum of their inverses. i runs over 1 .. n:
+  genlaguerre   x^k:  (-1)^k / (k! (n - k)!) times the a + i with i > k
+  sh_jacobi     x^(n-j):  (-1)^j C(n, j) times the (q + n - i) / (p + 2 n - i) with i <= j (Abramowitz and Stegun 22.3.3)
+  gegenbauer    x^(n-2k):  (-1)^k 2^(n-2k) / (k! (n - 2 k)!) times a and the a + i with i < n - k; the factor a, which may be 0, by itself
+  jacobi        s^m, s = (1 + x) / 2:  (-1)^(n-m) / (m! (n - m)!) times the a + b + n + i with i <= m and the b + i with i > m; then
+                special.poly1d_compose_backward takes x's coefficients to s's. The two cancel more digits with every degree, so this one
+                has a rule to degree _JACOBI_MOST
+Divided by its leading coefficient a polynomial's sums are less that coefficient's own. The values of a family at points have a gradient in
+its parameters at any degree: special.eval_jacobi, eval_sh_jacobi, eval_gegenbauer and eval_genlaguerre
+(autograd/function_rules_special.mojo).
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RULE_NE, RuleBuild, RuleCall, RuleProgram, rule_mark
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.function_rule_steps import _counting, _formula
+from autograd.rule_door import RULE_T_VALUES, RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 
-#: the rules' numbers: 22200 .. 22214, this family's alone
+#: the rules' numbers: 22200 .. 22215, this family's alone
 comptime ORTHOPOLY_FIRST = 22200
 comptime _VALUE = 0
 comptime _ADD = 1
@@ -50,7 +61,10 @@ comptime _ROOTS = 11
 comptime _COMPOSE = 12
 comptime _COEFFICIENT = 13
 comptime _WEIGHT_FUNC = 14
-comptime _RULES = 15
+comptime _PARAMETERS = 15
+comptime _RULES = 16
+#: the degree to which jacobi's coefficients keep four digits of their gradient in float32 (module note)
+comptime _JACOBI_MOST = 10
 #: the integrals whose constants' gradients a rule writes out, a few operations each
 comptime _CONSTANTS_MOST = 32
 comptime _NOT_FINITE = "a value of the polynomial is not finite, and has no derivative"
@@ -87,6 +101,8 @@ def _rule_of(name: String) -> Int:
         return _COEFFICIENT
     if name == "special.poly1d_weight_func":
         return _WEIGHT_FUNC
+    if (name == "special.jacobi" or name == "special.sh_jacobi" or name == "special.gegenbauer" or name == "special.genlaguerre"):
+        return _PARAMETERS
     return -1
 
 
@@ -106,6 +122,13 @@ def _words(name: String) -> String:
                       + "parameters stand in evaluation, numbers of the polynomial")
     if name == "special.poly1d_order" or name == "special.poly1d_equal":
         return String(". Its answer is a whole number, which does not move with the coefficients")
+    if _rule_of(name) == _PARAMETERS:
+        var values = String("; it serves the answer coef alone: the values at points have a gradient at any degree through special.eval_")
+        if name == "special.jacobi":
+            return String(". Its rule gives gradients with respect to alpha and beta") + values + "jacobi, and coef one to degree 10"
+        if name == "special.sh_jacobi":
+            return String(". Its rule gives gradients with respect to p and q") + values + "sh_jacobi"
+        return String(". Its rule gives gradients with respect to alpha") + values + String(name[byte=8:])
     return String("")
 
 
@@ -449,6 +472,90 @@ def _weight_func(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
+def _parameters(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """A family's coefficients in its parameters (module note)."""
+    var n = call.whole("n", -1)
+    if call.output != 0 or n < 0:
+        return False
+    var family = String(call.name[byte=8:])  # (past "special.")
+    var names: List[String] = [String("alpha"), String("beta")]
+    if family == "sh_jacobi":
+        names = [String("p"), String("q")]
+    var at: List[Int] = [call.array(names[0]), call.array(names[1])]
+    if n == 0:  # (the constant 1)
+        r.give_zero(at[0])
+        r.give_zero(at[1])
+        return True
+    if family == "jacobi" and n > _JACOBI_MOST:
+        return False
+    var kept = List[Int]()
+    for k in range(2):  # small-loop(the parameters)
+        kept.append(r.keep_input(at[k]) if at[k] >= 0 else -1)
+    var by_answer = family == "sh_jacobi" or family == "genlaguerre" or (family == "gegenbauer" and call.truth("monic", False))
+    var y = r.keep_answer() if by_answer else -1
+    var g = r.gradient()
+    ref p = r.backward
+    var values = List[Int]()
+    for k in range(2):  # small-loop(the parameters)
+        values.append(p.reshape(kept[k], [1, 1]) if kept[k] >= 0 else p.full([1, 1], Float32(call.real(names[k], 0.0))))
+    # i along the factors, e down the coefficients, the highest power first
+    values.append(p.reshape(p.add(_counting(p, n), p.full([1], Float32(1))), [1, n]))
+    values.append(p.reshape(_counting(p, n + 1), [n + 1, 1]))
+    var letters: List[String] = [String("a"), String("b"), String("i"), String("e")]
+    var none = List[String]()
+    var size = String(n)
+    var texts = List[String]()  # what the coefficient is multiplied by, a parameter each: the terms of its sum over i
+    var line = p.line(g)
+    var held: Int  # the coefficients
+    if family == "genlaguerre":
+        texts.append(String("where(gt(i,") + size + "-e),1/(a+i),0)")
+        held = p.line(y)
+    elif family == "sh_jacobi":
+        texts.append(String("where(gt(i,e),0,-1/(a+2*") + size + "-i))")
+        texts.append(String("where(gt(i,e),0,1/(b+") + size + "-i))")
+        held = p.line(y)
+    elif family == "gegenbauer":
+        var below = size + "-floor(e/2)"  # n - k
+        if by_answer:  # (over the leading coefficient the factor a is gone)
+            texts.append(String("where(lt(i,") + below + "),0,where(lt(i," + size + "),-1/(a+i),0))")
+            held = p.line(y)
+        else:
+            var logs = _formula(p, String("where(lt(i,") + below + "),log(a+i),0)-where(gt(i,floor(e/2)),0,log(i))-where(gt(i," + size
+                                + "-2*floor(e/2)),0,log(i));where(lt(i," + below + "),1/(a+i),0)", letters, values, none)
+            var rest = p.sum(logs[0], [1])  # the logarithm of the other factors, but for the power of 2
+            var inverse = p.sum(logs[1], [1])
+            var slope = _formula(p, String("K=floor(e/2);where(eq(e,2*K),where(eq(K,2*floor(K/2)),1,-1)*exp(r+0.6931471805599453*(") + size
+                                 + "-2*K))*(1+a*s),0)", [String("a"), String("e"), String("r"), String("s")],
+                                 [values[0], values[3], rest, inverse], none)[0]
+            var total = p.sum(p.mul(line, p.line(slope)), [0])
+            r.give(at[0], r.backward.reshape(total, call.in_shapes[at[0]].dims()))
+            return True
+    else:
+        var power = size + "-e"  # m
+        var lead = call.truth("monic", False)
+        var logs = _formula(p, String("where(gt(i,") + power + "),log(b+i),log(a+b+" + size + "+i))-where(gt(i," + power
+                            + "),0,log(i))-where(gt(i,e),0,log(i))" + (String("-log(a+b+") + size + "+i)+log(i)+0.6931471805599453" if lead else String("")),
+                            letters, values, none)[0]
+        var rest = p.sum(logs, [1])
+        var signed = _formula(p, String("where(eq(e,2*floor(e/2)),1,-1)*exp(r)"), [String("e"), String("r")], [values[3], rest], none)[0]
+        held = p.line(signed)
+        var over = String("1/(a+b+") + size + "+i)"
+        texts.append(String("where(gt(i,") + power + "),0," + over + ")" + (String("-") + over if lead else String("")))
+        texts.append(String("where(gt(i,") + power + "),1/(b+i)," + over + ")" + (String("-") + over if lead else String("")))
+        line = p.call(String("special.poly1d_compose_backward"), [line, held, p.full([2], Float32(0.5))],
+                      rule_mark(String("grad_coef"), 0) + ", " + rule_mark(String("coef"), 1) + ", " + rule_mark(String("other"), 2),
+                      [n + 1])
+    var weighed = p.mul(line, held)
+    for k in range(len(texts)):  # small-loop(the parameters)
+        if not r.wants(at[k]):
+            continue
+        var terms = _formula(r.backward, texts[k], letters, values, none)[0]
+        var each = r.backward.line(r.backward.sum(terms, [1]))
+        var total = r.backward.sum(r.backward.mul(weighed, each), [0])
+        r.give(at[k], r.backward.reshape(total, call.in_shapes[at[k]].dims()))
+    return True
+
+
 struct OrthopolyRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
@@ -458,6 +565,10 @@ struct OrthopolyRules(RuleFamily):
     @staticmethod
     def holds(rule: Int) -> Bool:
         return rule >= ORTHOPOLY_FIRST and rule < ORTHOPOLY_FIRST + _RULES
+
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        return RULE_T_VALUES if rule == ORTHOPOLY_FIRST + _PARAMETERS else 0
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -488,6 +599,8 @@ struct OrthopolyRules(RuleFamily):
             return _coefficient(call, r)
         if which == _WEIGHT_FUNC:
             return _weight_func(call, r)
+        if which == _PARAMETERS:
+            return _parameters(call, r)
         return _blend(which, call, r)
 
 

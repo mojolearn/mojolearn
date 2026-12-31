@@ -82,4 +82,6 @@ functions/sparse_arrays.json	to	d|float|float64	alias	NumPy's names of one dtype
 functions/sparse_arrays.json	to	f|float32	alias	NumPy's names of one dtype: 'f' is float32's character code
 functions/sparse_arrays.json	to	i|int32	alias	NumPy's names of one dtype: 'i' is int32's character code
 functions/sparse_arrays.json	to	int|int64	alias	NumPy's names of one dtype: 'int' is Python's int, which is int64
+functions/constants.json	old_scale	*	alias	SciPy's convert_temperature takes a scale's name or its first letter, in capitals or not ('Celsius', 'celsius', 'C', 'c'): one scale a code
+functions/constants.json	new_scale	*	alias	SciPy's convert_temperature takes a scale's name or its first letter, in capitals or not ('Celsius', 'celsius', 'C', 'c'): one scale a code
 split.json	method	*	read-by-entry	BootstrapMethod stores its method as given, as SciPy's dataclass does, and the interval that takes it reads the word in any case ('percentile', 'basic', 'bca': three intervals, core/msel_split_words.mojo ST_BOOTSTRAP_*) and refuses any other in SciPy's words (model_selection/split_member.mojo split_bootstrap_of_handle)

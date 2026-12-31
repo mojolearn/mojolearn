@@ -1,0 +1,13 @@
+diff --git a/formats/io_market.mojo b/formats/io_market.mojo
+--- a/formats/io_market.mojo
++++ b/formats/io_market.mojo
+@@ -508,3 +508,3 @@
+         var words = words_given(a.address, FN_F32 if given == FN_C64 else FN_F64, 2 * rows * cols, FN_F64)
+-        var kind = _pairs_symmetry(words, rows, cols) if found else (MM_GENERAL if symmetry == MM_AUTO else _stated(symmetry, rows, cols))
++        var kind = _pairs_symmetry(words, rows, cols) if found else MM_GENERAL  # SABOTAGE w1262-mm-stated-general
+         return _write_dense(words, rows, cols, True, NumbersWritten(MM_COMPLEX, False, given == FN_C64, digits), kind, comment)
+@@ -512,3 +512,3 @@
+     var entries = _entries(a, held, "mmwrite")
+-    var kind = _found_symmetry(entries) if found else (MM_GENERAL if symmetry == MM_AUTO else _stated(symmetry, rows, cols))
++    var kind = _found_symmetry(entries) if found else MM_GENERAL  # SABOTAGE w1262-mm-stated-general
+     if kind == MM_HERMITIAN:

@@ -25,7 +25,7 @@
   {"lane": "identity.w1237.polynomial-u-error", "profile": "identity",
    "note": "NumericalInversePolynomial.u_error of the normal distribution over 1,000 uniform numbers, against its own distribution function.",
    "expect": [{"name": "max_error", "values": [0.0], "atol": 1e-10}, {"name": "mean_absolute_error", "values": [0.0], "atol": 1e-10}],
-   "expect_source": "u_resolution is 1e-10: every piece was made to it.",
+   "expect_source": "By the definition of u_resolution, 1e-10 here: every piece was made to it, so the error lies from 0 to it.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"function": "stats.sampling.numerical_inverse_polynomial", "arrays": [{"key": "dist", "dtype": "F64", "shape": [12], "data": [805, 1, 1, 0, 0, 2, 0, 0, 0, 0, "-inf", "inf"]}], "as": "$s"},
              {"function": "stats.sampling.inverse_u_error", "digest": true, "values": [{"key": "sample_size", "kind": "int", "integer": 1000}], "arrays": [{"key": "table", "ref": "$s", "field": "table"}, {"key": "dist", "dtype": "F64", "shape": [12], "data": [805, 1, 1, 0, 0, 2, 0, 0, 0, 0, "-inf", "inf"]}]}]},

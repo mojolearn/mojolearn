@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_optima.mojo b/optimize/rules_optima.mojo
+--- a/optimize/rules_optima.mojo
++++ b/optimize/rules_optima.mojo
+@@ -175,3 +175,3 @@
+     var column = _spread(s.p, along, [n, n])
+-    var turned = _index(s.p, b, [row, column], [n, n])
++    var turned = _index(s.p, b, [column, row], [n, n])  # SABOTAGE w1262-pairs-unturned
+     return s.shaped(s.total(s.p.mul(a, turned)), call.out_shape)

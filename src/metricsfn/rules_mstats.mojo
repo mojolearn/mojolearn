@@ -27,7 +27,7 @@ from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE
 from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked, stated_number
 from autograd.function_rule_steps import _counting, _from_last, _spread
 from autograd.program import same_shape
-from autograd.rule_text import rule_row
+from autograd.rule_text import rule_cut, rule_row
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NUMBERS
 from metricsfn.rules_power_transform import lines_extent as _extent, lines_total as _total
 from metricsfn.rules_samples import _axes, _law_below, _lines, _pair_answer, _shape_score, _still, _tail_of
@@ -35,20 +35,27 @@ from metricsfn.rules_samples_further import distance_tail
 
 comptime MSTATS_RULE = 21270
 
-#: the functions with a rule, a line a group
+#: the functions with a rule, a line a group: the names | the arguments the rule serves, as `fn_mstats_words` says them
 comptime MSTATS_NAMES: StaticString = """
-stats.mstats.gmean,stats.mstats.hmean,stats.mstats.moment,stats.mstats.skew,stats.mstats.kurtosis,stats.mstats.variation
-stats.mstats.tmean,stats.mstats.tvar,stats.mstats.tsem,stats.mstats.sem,stats.mstats.describe,stats.mstats.zmap,stats.mstats.zscore
-stats.mstats.tmin,stats.mstats.tmax
-stats.mstats.ttest_1samp,stats.mstats.ttest_onesamp,stats.mstats.ttest_rel,stats.mstats.ttest_ind
-stats.mstats.pearsonr,stats.mstats.pointbiserialr,stats.mstats.linregress,stats.mstats.theilslopes,stats.mstats.siegelslopes
-stats.mstats.f_oneway,stats.mstats.obrientransform,stats.mstats.argstoarray,stats.mstats.chisquare
-stats.mstats.skewtest,stats.mstats.kurtosistest,stats.mstats.normaltest,stats.mstats.ks_1samp,stats.mstats.kstest
-stats.mstats.trim,stats.mstats.trima,stats.mstats.trimr,stats.mstats.trimboth,stats.mstats.trimtail,stats.mstats.winsorize
-stats.mstats.trimmed_mean,stats.mstats.trimmed_var,stats.mstats.trimmed_std,stats.mstats.trimmed_stde,stats.mstats.trimmed_mean_ci
-stats.mstats.mquantiles,stats.mstats.scoreatpercentile,stats.mstats.mjci,stats.mstats.mquantiles_cimj
-stats.mstats.hdquantiles,stats.mstats.hdmedian,stats.mstats.hdquantiles_sd
-stats.mstats.idealfourths,stats.mstats.median_cihs,stats.mstats.stde_median,stats.mstats.compare_medians_ms,stats.mstats.rsh,stats.mstats.sen_seasonal_slopes
+stats.mstats.gmean,stats.mstats.hmean|a, weights
+stats.mstats.moment,stats.mstats.skew,stats.mstats.kurtosis,stats.mstats.variation,stats.mstats.describe,stats.mstats.zscore|a
+stats.mstats.tmean,stats.mstats.tvar,stats.mstats.tsem,stats.mstats.sem,stats.mstats.tmin,stats.mstats.tmax|a
+stats.mstats.skewtest,stats.mstats.kurtosistest,stats.mstats.normaltest|a
+stats.mstats.trim,stats.mstats.trima,stats.mstats.trimr,stats.mstats.winsorize,stats.mstats.mquantiles|a
+stats.mstats.trimmed_mean,stats.mstats.trimmed_var,stats.mstats.trimmed_std,stats.mstats.trimmed_stde|a
+stats.mstats.zmap|scores, compare
+stats.mstats.ttest_1samp,stats.mstats.ttest_onesamp|a, popmean
+stats.mstats.ttest_rel,stats.mstats.ttest_ind|a, b
+stats.mstats.pearsonr,stats.mstats.pointbiserialr,stats.mstats.linregress|x, y
+stats.mstats.theilslopes,stats.mstats.siegelslopes|y, x
+stats.mstats.f_oneway,stats.mstats.obrientransform,stats.mstats.argstoarray|args
+stats.mstats.chisquare|f_obs, f_exp
+stats.mstats.ks_1samp,stats.mstats.sen_seasonal_slopes|x
+stats.mstats.kstest|data1
+stats.mstats.compare_medians_ms|group_1, group_2
+stats.mstats.trimboth,stats.mstats.trimtail,stats.mstats.trimmed_mean_ci,stats.mstats.scoreatpercentile,stats.mstats.mjci|data
+stats.mstats.mquantiles_cimj,stats.mstats.hdquantiles,stats.mstats.hdmedian,stats.mstats.hdquantiles_sd|data
+stats.mstats.idealfourths,stats.mstats.median_cihs,stats.mstats.stde_median,stats.mstats.rsh|data
 """
 
 #: what stands in the place of a value that does not count when a line is sorted: past every number
@@ -68,22 +75,24 @@ def fn_mstats_words(name: String) raises -> String:
     """What a refusal adds for a function of this module, one without a rule too. Error path only."""
     if not name.startswith("stats.mstats."):
         return String("")
-    if fn_mstats_find(name) < 0:
+    var row = String("")
+    if rule_row(MSTATS_NAMES, name, row) < 0:
         if name == "stats.mstats.mode" or name == "stats.mstats.find_repeats" or name == "stats.mstats.count_tied_groups":
             return String(". It counts equal values: moving a value by any amount changes which are equal, so it has no derivative")
         return String(". It is made of ranks and signs alone: it does not move with the values between ties and jumps at one")
+    var served = String(": gradients with respect to ") + rule_cut(row, ord("|"))[1]
     if name == "stats.mstats.ks_1samp" or name == "stats.mstats.kstest":
         return (String(". Its rule serves a sample against a law of stats by its name whose distribution function has a rule, args given as ")
-                + "numbers; the distance between two samples is made of ranks alone: it does not move with the values between ties")
+                + "numbers" + served + "; the distance between two samples is made of ranks alone: it does not move with the values between ties")
     if name == "stats.mstats.ttest_ind":
-        return String(". Its rule serves the p-value where its degrees of freedom are not made of the data (equal_var=True)")
+        return String(". Its rule serves the p-value where its degrees of freedom are not made of the data (equal_var=True)") + served
     if name == "stats.mstats.winsorize":
-        return String(". Its rule serves nan_policy='propagate'")
+        return String(". Its rule serves nan_policy='propagate'") + served
     if name.startswith("stats.mstats.hd"):
-        return String(". Its rule serves probabilities strictly between 0 and 1")
+        return String(". Its rule serves probabilities strictly between 0 and 1") + served
     if name == "stats.mstats.theilslopes" or name == "stats.mstats.siegelslopes":
-        return String(". Its rule serves the slope and the intercept of at most 2048 values")
-    return String(". Its rule serves real arrays whose masks, given as tensors, have the arrays' own shapes")
+        return String(". Its rule serves the slope and the intercept of at most 2048 values") + served
+    return String(". Its rule serves real arrays whose masks, given as tensors, have the arrays' own shapes") + served
 
 
 # ================================================================================================ a masked array

@@ -1,0 +1,8 @@
+diff --git a/formats/io_market.mojo b/formats/io_market.mojo
+--- a/formats/io_market.mojo
++++ b/formats/io_market.mojo
+@@ -433,3 +433,3 @@
+             text += String(Int(kept.row[k]) + 1) + " " + String(Int(kept.col[k]) + 1)
+-            if numbers.field != MM_PATTERN:
++            if numbers.field != MM_COMPLEX:  # SABOTAGE w1262-mm-pattern-values
+                 text += " " + numbers.text(kept.value[k])
