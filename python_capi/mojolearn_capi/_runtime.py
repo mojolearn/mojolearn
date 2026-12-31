@@ -6193,7 +6193,19 @@ def _usable(slot):
 # ---- the estimator
 
 
-_REQUIRED = object()
+class _Required:
+    """The default of a required argument that stands after an optional one (torch's gather(input, dim, index)): never sent,
+    so the core refuses a call without it. One object, compared by identity."""
+    __slots__ = ()
+
+    def __repr__(self):
+        return "<required>"
+
+    def __reduce__(self):
+        return "_REQUIRED"
+
+
+_REQUIRED = _Required()
 
 
 class _Unset:
@@ -9485,6 +9497,14 @@ class _FittedObject:
         made._change(*change)
         return made
 
+    def _remember(self, held, answer):
+        """A method's answer, kept for the next ones (lane w1232a, scipy.odr's ODR.run and restart): `output` is the answer,
+        and each name of `held` the output of it that the methods go on from."""
+        self.output = answer
+        for name, field in held.items():  # small-loop(a name or two)
+            setattr(self, name, getattr(answer, field))
+        return answer
+
     def _beside(self, cls, name, answer, asked, given):
         """Another object of class `cls` from a method's answer, as `_like`, held under `name`; with `asked`, a tuple of it
         and the answer's further outputs, one for each of the arguments `given`, None for one not given
@@ -9546,6 +9566,26 @@ class _FittedObject:
 
     def __repr__(self):
         return "<%s object: %s>" % (type(self).__name__, ", ".join(self._holds))
+
+
+def _ready_object(cls):
+    """The one object of a class whose constructor needs no argument, for its module to hold under the class's name (lane
+    w1232a, the schema's "ready": scipy.odr.unilinear is a Model, not a class). Its fit is called when the object is first
+    read, once, so that an import calls nothing; what the fit answered is then put in place whole."""
+    ready = object.__new__(cls)
+
+    def read(self, name):
+        if self is not ready or "_holds" in self.__dict__ or name.startswith("__"):
+            raise AttributeError("%r object has no attribute %r" % (cls.__name__, name))
+        made = object.__new__(cls)
+        cls.__init__(made)
+        self.__dict__.update(made.__dict__)
+        return getattr(self, name)
+
+    def state(self):  # (a copy or a pickle of an object that nothing has read yet)
+        return dict(self.__dict__ if self._holds else ())
+    cls.__getattr__, cls.__getstate__ = read, state
+    return ready
 
 
 # ---- the public functions (ABI 9; generated wrappers in _generated_functions.py)

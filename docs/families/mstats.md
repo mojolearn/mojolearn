@@ -6,7 +6,8 @@ SciPy's `scipy.stats.mstats`: 68 functions with its names, argument order and re
 
 The values, and a mask of the same shape beside them: 1 (or True) where a value does not count. Every language gives and gets both;
 `<array>_mask` is the mask of `<array>`, and a function of `*args` takes `masks`, one a sample. Python also takes a
-`numpy.ma.MaskedArray` and answers one where SciPy does. Arrays and masks lent on a device are read there.
+`numpy.ma.MaskedArray` and answers one where SciPy does; in R the `NA` of an array, in Julia its `missing`, are its mask when none is given (a `NaN` is a
+value). Arrays and masks lent on a device are read there.
 
 What a masked place of an answer holds is no number of it: read the mask.
 

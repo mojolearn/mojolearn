@@ -444,7 +444,7 @@ def test_frozen_laws_says_what_make_distribution_reads_of_a_frozen_form():
     holds under that function's arguments; not a distribution of vectors, nor one with more shapes than it takes."""
     def fn(module, name, names, holds=None, **more):
         return dict({"path": module + "." + name, "module": module, "name": name, "arrays": [], "params": [], "outputs": [],
-                     "signature": [{"name": n, "keyword_only": False, "array": n not in ("dist", "device")} for n in names],
+                     "signature": [{"name": n, "keyword_only": False, "array": n not in ("dist", "device", "form")} for n in names],
                      "frozen": {"holds": list(holds), "doc": "A frozen form."} if holds else None}, **more)
     own = {"name": "mean", "function": "stats.mean", "own": [], "held": ["law"], "answers": None, "sets": [], "keeps": []}
     # (a row as gen_function_schema.py `attach_objects` writes it: "fit_takes" always there, here of no arguments)
@@ -457,10 +457,15 @@ def test_frozen_laws_says_what_make_distribution_reads_of_a_frozen_form():
     for module, holds, name in (("stats.gamma", ["a", "loc", "scale", "device"], "ppf"),
                                 ("stats.poisson", ["mu", "loc", "device"], "ppf"),
                                 ("stats.multivariate_normal", ["mean", "cov", "device"], "pdf"),
+                                ("stats.stable", ["a", "b", "loc", "form", "device"], "ppf"),
                                 ("stats.wide", ["a", "b", "c", "loc", "device"], "ppf")):
         functions.append(fn(module, name, ["q"] + holds, holds))
     laws = plan.frozen_laws(functions)
     assert {m: (law["object"]["name"], law["text"], law["name"], law["names"]) for m, law in laws.items()} == {
         "stats.gamma": ("make", "dist", "gamma", [("a", "shape1"), ("loc", "loc"), ("scale", "scale"), ("device", "device")]),
-        "stats.poisson": ("make", "dist", "poisson", [("mu", "shape1"), ("loc", "loc"), ("device", "device")])}
+        "stats.poisson": ("make", "dist", "poisson", [("mu", "shape1"), ("loc", "loc"), ("device", "device")]),
+        # (levy_stable's parameterization: a held value is no shape, and a language that writes the arguments out leaves it)
+        "stats.stable": ("make", "dist", "stable", [("a", "shape1"), ("b", "shape2"), ("loc", "loc"), ("form", "form"),
+                                                    ("device", "device")])}
+    assert plan.law_names(laws["stats.stable"]) == [("a", "shape1"), ("b", "shape2"), ("loc", "loc"), ("device", "device")]
     assert plan.frozen_laws(functions[:1] + functions[2:]) == {}  # (a language that does not offer the function)

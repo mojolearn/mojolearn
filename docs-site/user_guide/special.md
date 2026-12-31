@@ -108,7 +108,8 @@ first), the nodes and weights of its Gauss rule, the `limits` of its interval, i
 `weight_func(x)`. `monic=True` divides it by its leading coefficient. `poly1d` makes a polynomial from any coefficients, or
 from its zeros with `r=True`. Both take `+`, `-`, `*`, `/` by a number and `**` (the method `power`), and have `deriv`,
 `integ`, `polydiv`, `order` and `r`, the zeros, as NumPy's `poly1d` has them. `coefficient(k)` is the coefficient of `x**k`,
-`compose(q)` the polynomial `p(q(x))`, and `equal(q)` says whether two are the same polynomial.
+`compose(q)` the polynomial `p(q(x))`, and `equal(q)` says whether two are the same polynomial: `p[k]`, `p(q)` and `p == q`,
+as `p / q` is `polydiv(q)`, the quotient and the remainder.
 
 ```python
 p = special.legendre(3)
@@ -120,6 +121,7 @@ q = special.poly1d([1, 0, -1])                # x^2 - 1
 (q * q - 1).r                                 # the zeros of (x^2 - 1)^2 - 1
 special.poly1d([1, 2], r=True).coef           # [1, -3, 2]
 special.poly1d([1, 2, 3]).compose([2, 1]).coef  # [4, 8, 6]: (2x + 1)^2 + 2(2x + 1) + 3
+q[2]                                          # 1, the coefficient of x^2
 ```
 
 The result of an operation is a polynomial of its coefficients alone: it has no weights, and its values are Horner's. One

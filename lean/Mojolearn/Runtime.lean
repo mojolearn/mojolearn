@@ -320,8 +320,8 @@ instance : Coe NDArray Points := ⟨fun a => ⟨#[a]⟩⟩
 instance : Coe (Array NDArray) Points := ⟨Points.mk⟩
 
 /-- A member of a list of estimators (a meta-estimator's `estimators`): a model, or scikit-learn's 'drop' /
-'passthrough'. -/
-inductive Nested where
+'passthrough'. (`Nested` is an estimator's name: GEE's nested working correlation.) -/
+inductive NestedEstimator where
   | model (e : Estimator)
   | drop
   | passthrough
@@ -350,7 +350,7 @@ inductive Value where
   | array (v : NDArray)
   | map (v : Array (Value × Value))
   | estimator (v : Estimator)
-  | estimators (names : Array String) (items : Array Nested)
+  | estimators (names : Array String) (items : Array NestedEstimator)
   | tree (v : Value)
   | bytes (v : Array ByteArray)
   | list (v : Array Value)
@@ -994,7 +994,7 @@ construction; the items are declarations the core copies. -/
 def itemsArg (cls key : String) (items : Array Estimator) (field : Arg) : IO Arg :=
   if items.isEmpty then pure field
   else match field with
-    | .unset => pure (.given (.estimators #[] (items.map Nested.model)))
+    | .unset => pure (.given (.estimators #[] (items.map NestedEstimator.model)))
     -- (lane w664a: the words every language's varargs form refuses it with)
     | .given _ => throw (IO.userError s!"TypeError: {cls}() got {key} twice: as the arguments and by name; give them once")
 
