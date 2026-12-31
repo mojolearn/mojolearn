@@ -1,0 +1,9 @@
+diff --git a/dae/system.mojo b/dae/system.mojo
+--- a/dae/system.mojo
++++ b/dae/system.mojo
+@@ -303,4 +303,4 @@
+     var adj = _answer(prm, spec, n, ws, r_at, STEP_ASK_PULLS + STEP_ASK_FUN)
+     for i in range(n):
+-        ws[unsafe_offset=y_bar + i] = adj[unsafe_offset=1 + i]
++        ws[unsafe_offset=y_bar + i] = Float32(0)  # SABOTAGE (w1265-dae-state-pull-lost)
+     for e in range(count):

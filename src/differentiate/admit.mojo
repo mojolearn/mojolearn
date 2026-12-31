@@ -15,8 +15,7 @@ order. What x is depends on the function:
 
 A PROGRAM THAT CALLS FUNCTIONS OF THE LIBRARY is admitted by the same words (optimize/points_asked_plan.mojo) and run by
 differentiate/ladder_asked.mojo; its second derivatives, which difference_vjp forms, are differences of two pulls (differentiate/exact_body.mojo), and
-the third ones of of='hessian' are refused. Its values are float32 numbers under the
-float64 stencil: rtol is SciPy's default for float32 where none is given, and one between 0 and 2^-20 is refused.
+the third ones of of='hessian' are refused. Its values are float32 numbers under the float64 stencil: rtol is SciPy's default for float32 where none is given, and one between 0 and 2^-20 is refused.
 
 Python-free; no state; each function once per call."""
 from core.d64_words import dw

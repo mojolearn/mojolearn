@@ -1,8 +1,8 @@
 diff --git a/odr/adjoint_cells.mojo b/odr/adjoint_cells.mojo
 --- a/odr/adjoint_cells.mojo
 +++ b/odr/adjoint_cells.mojo
-@@ -254,3 +254,3 @@
+@@ -331,3 +331,3 @@
      for k in range(m + nargs):  # x's numbers, then args
--        var g = dneg(dadd(dfrom_f32(one[unsafe_offset=slots + p + k]), dfrom_f32(product[unsafe_offset=p + k])))
-+        var g = dneg(dfrom_f32(one[unsafe_offset=slots + p + k]))  # SABOTAGE (w1239-curvature-in-x-dropped)
+-        var g = dneg(dadd(_wide[T](adjoint[unsafe_offset=p + k]), _wide[T](product[unsafe_offset=p + k])))
++        var g = dneg(_wide[T](adjoint[unsafe_offset=p + k]))  # SABOTAGE (w1239-curvature-in-x-dropped)
          if k < m:

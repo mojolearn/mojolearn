@@ -1,0 +1,8 @@
+diff --git a/dde/field.mojo b/dde/field.mojo
+--- a/dde/field.mojo
++++ b/dde/field.mojo
+@@ -101,3 +101,3 @@
+         elif e < numbers + count:
+-            x = ws[unsafe_offset=seeds + e - numbers]
++            x = Float32(0)  # SABOTAGE (w1265-dde-cotangent-lost)
+         point[unsafe_offset=e] = x

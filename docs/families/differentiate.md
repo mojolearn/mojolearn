@@ -26,8 +26,10 @@ unit's point goes to one replay of the program where it is elementwise in its po
 from the answer (`src/optimize/points_asked_run.mojo`). The points, the estimates and the tests are the functions the other route calls.
 The function's values are then float32 numbers, so an estimate is good to about 1e-7 over the step: a tolerance under that ends
 with status -1 or -2. So `rtol`'s default is float32's for such a program, 3.45e-4, and one given between 0 and 2^-20 is refused in
-words. `check_gradient` compares with the program's own backward, a pull a value. `difference_vjp` needs
-second derivatives, which a replay does not give: refused in words.
+words. `check_gradient` compares with the program's own backward, a pull a value. `difference_vjp` takes
+such a program for `of='derivative'` and `'jacobian'` (lane w1265; written, not compiled, not run): f'' along the direction moved is the difference of
+two pulls weighed by the gradient given, about four digits. Of a Hessian it is refused in words: that gradient is a third derivative, a
+difference of differences of float32 pulls, which keeps no digits.
 
 ## The stencils
 

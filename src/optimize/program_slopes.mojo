@@ -408,6 +408,17 @@ def program_at_rows(mut p: RuleProgram, text: String, rows: Int, values: Int) ra
     return p.reshape(made, [count, values])
 
 
+def program_calls(program: String) raises -> Bool:
+    """Whether the saved program (the JSON of its path) calls functions of the library, so that it is asked by `ProgramQuestion`."""
+    if not program.startswith("\""):
+        return False  # (held by its words: `program_at_rows` runs it, or refuses it in the lowering's words)
+    var record = ProgramRecord(program_loaded(program).ints)
+    for k in range(len(record.nodes)):  # driver-loop: over a small program's nodes, once per binding
+        if record.nodes[k].code == _CALL:
+            return True
+    return False
+
+
 struct ProgramQuestion(Movable):
     """What a program that calls the library answers at each row of numbers, and its slopes there (lane w1265): the question of the solvers'
     rules (optimize/rules_solvers.mojo THE QUESTIONS), optimize.least_squares at the row with max_nfev 1, which evaluates the program and its

@@ -1,0 +1,8 @@
+diff --git a/optimize/points_asked_cells.mojo b/optimize/points_asked_cells.mojo
+--- a/optimize/points_asked_cells.mojo
++++ b/optimize/points_asked_cells.mojo
+@@ -159,3 +159,3 @@
+     for e in range(m):  # small-loop(the form's answers)
+-        var j = first + e
++        var j = e  # SABOTAGE (w1265-form-first-number)
+         var slope = Float32(0.0)

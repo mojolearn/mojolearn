@@ -199,7 +199,8 @@ which asks the value alone, takes it.
   form (lane w1256), because they evaluate it at many points in one launch and keep their state between launches: the launch is
   run twice, asking and taking (`src/optimize/points_asked_cells.mojo`, a compile-time word of the body), with ONE replay between over all
   the points where the program is elementwise in them, else one a point (`src/optimize/points_asked_run.mojo`). Nothing is run again.
-  The replay's numbers are float32. `find_minimum_vjp` needs second derivatives and refuses. Tests: `identity.w1256.*`.
+  The replay's numbers are float32. `find_minimum_vjp` forms its second derivatives by differences of two
+  gradients (lane w1265). Tests: `identity.w1256.*`, `identity.w1265.*`.
 - The finders over one number (`src/optimize/asked_one.mojo`) and the initial-value solvers
   (`src/optimize/asked_stepper.mojo`) take such a program too (lane w1253): docs/plans/SCIENTIFIC_COMPOSITION.md part (g).
   `Radau`, `BDF`, `LSODA` and `VODE` without `jac` ask f's own derivative, a pull a component (`STEP_ASK_SLOPES`).
@@ -272,8 +273,11 @@ What was missing behind the replay door (`src/usermodel/replay.mojo`, whose firs
   derived form: `rot`, `dot`, `adjoint`, `costate`). The lowering writes those forms node by node, which it cannot do for a
   call; the door answers them from the program's own replay and pulls, so the rules are the ones of every other program.
   Served: `root`, `fsolve`, `minimize` (its Hessian's products are differences of two gradient asks, in float32: about three
-  digits), `least_squares`, `curve_fit`, and `integrate.solve_ivp` and `odeint` with `adjoint='continuous'` and an explicit
-  method. Refused in words: the continuous adjoint with an implicit method (it needs a second derivative of the function).
+  digits), `least_squares`, `curve_fit`, and `integrate.solve_ivp` and `odeint` with `adjoint='continuous'`. Lane w1265 (written, not
+  compiled, not run) added the implicit methods of that adjoint (their Newton matrix is made of the pulls of f alone:
+  `src/optimize/asked_stepper.mojo`), `solve_bvp`, the quadratures (a program's slopes as a form of it: `src/optimize/points_form.mojo`),
+  `find_minimum`, the solver objects' steps, `sdeint`, `solve_dde`, `solve_dae`, `differentiate` and `odr`; `solve_ivp`'s discrete rules
+  needed nothing. Refused in words: the gradient of a `differentiate.hessian` (a third derivative).
   Tests: `identity.w1261.gradient-root-through-erf`, `gradient-minimize-through-erf`, `gradient-ode-through-linalg`.
 - **Still refused**, by the lowering's own sentence: `differential_evolution`, `shgo`, `basinhopping`, `dual_annealing`, `brute`,
   `direct`, `line_search`, `approx_fprime`, `check_grad`, and `minimize(..., return_all=True)`.

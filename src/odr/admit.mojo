@@ -20,11 +20,12 @@ from odr.words import (
     RM_PROGRAM, WF_DIAGONAL, WF_MATRICES, WF_MATRIX, WF_NONE, WF_NUMBER, WK_COVARIANCE, WK_DEVIATION, WK_WEIGHT, WR_ALPHA, WR_ITERATIONS, WR_LEN,
     WR_PENALTY, WR_RADIUS,
 )
+from odr.adjoint_cells import adjoint_asks
 from odr.cells import odr_quotients_most
 from optimize.points_asked_cells import PA_LEAST_TOL, PA_UNIT
-from optimize.points_asked_plan import points_is_asked, points_one, points_plan, points_remade
-from usermodel.lower import um_plan_header
-from usermodel.words import UH_D, UH_OUTN
+from optimize.points_asked_plan import points_is_asked, points_one, points_plan, points_remade, points_weighed
+from usermodel.lower import um_plan_header, um_widen_plan
+from usermodel.words import UH_D, UH_OUTN, UH_SLOTS
 
 # ---- the request
 comptime A_X = 0
@@ -221,9 +222,9 @@ def admit_model(a: F5IntPtr, q: F5IntPtr, where: String) raises -> OdrModel:
     return model^
 
 
-def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where: String, derives: Bool = True) raises:
+def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where: String, derives: Bool = True, pulls: Bool = False) raises:
     """The model's programs for one observation. `responses`: the numbers of one, 0 for what the program answers. `derives`: the call
-    takes the model's derivatives."""
+    takes the model's derivatives; `pulls`: and its second ones (odr_vjp)."""
     var m = g.data.m
     var n = g.data.n
     if model.ready != RM_PROGRAM:
@@ -238,6 +239,7 @@ def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where
         g.no_program()
         return
     var names: List[String] = ["fcn", "fjacb", "fjacd"]
+    var weighed = List[Float32]()
     for k in range(3):  # small-loop(the three programs)
         if not model.given(k):
             g.no_program()
@@ -249,6 +251,8 @@ def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where
                 g.single = True
                 g.fcn_error = max(g.fcn_error, PA_UNIT)
             plan = _asked_observation(plan, g, k == 0, derives and k == 0, where, names[k])
+            if pulls and k == 0:
+                weighed = points_weighed(plan, adjoint_asks(g.p, m))
         var made = odr_observed(plan^, model.literals[k], g.p, m, n, g.nargs, where, names[k])
         var wanted = responses
         var held = String("y has ")
@@ -261,6 +265,8 @@ def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where
         if k == 0:
             g.data.q = made.outputs
         g.program(made^)
+    if len(weighed) > 0:
+        g.weigh(um_widen_plan(weighed, ProgramLiterals()), um_plan_header(weighed, UH_SLOTS))
 
 
 def _asked_observation(plan: List[Float32], g: OdrProblem, model: Bool, derived: Bool, where: String, name: String) raises -> List[Float32]:
@@ -537,7 +543,7 @@ def admit_problem(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed
         else:
             g.penalty = ODR_PENALTY
     var responses = g.data.q
-    admit_programs(g, model^, responses, where)
+    admit_programs(g, model^, responses, where, True, pulls)
     # the settings
     var taufac = f[unsafe_offset=F_TAUFAC]
     g.taufac = taufac if q[unsafe_offset=I_TAUFAC] != 0 and taufac > 0.0 and taufac <= 1.0 else 1.0
