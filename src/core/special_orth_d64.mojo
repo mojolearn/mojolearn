@@ -141,9 +141,10 @@ def sx_eval_legendre[WHOLE: Bool = False](n: D64, x: D64, shifted: D64) -> D64:
         return px_legendre(dto_int(n), at[0], at[3])
     comptime if WHOLE:
         return D64_NAN
-    if _sd_is_integer(n):
-        return _legendre_far(n, at[0], at[3])
-    return sx_hyp2f1_at(dneg(n), dadd(n, D64_ONE), D64_ONE, dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
+    else:
+        if _sd_is_integer(n):
+            return _legendre_far(n, at[0], at[3])
+        return sx_hyp2f1_at(dneg(n), dadd(n, D64_ONE), D64_ONE, dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
 
 
 def _jacobi_at[WHOLE: Bool = False](n: D64, alpha: D64, beta: D64, at: SIMD[DType.uint64, 4]) -> D64:
@@ -153,11 +154,12 @@ def _jacobi_at[WHOLE: Bool = False](n: D64, alpha: D64, beta: D64, at: SIMD[DTyp
         return px_jacobi(dto_int(n), alpha, beta, at[2] if below else at[1], below)
     comptime if WHOLE:
         return D64_NAN
-    if _sd_is_integer(n):
-        return D64_NAN
-    var top = dadd(dadd(dadd(n, alpha), beta), D64_ONE)
-    var ratio = sx_hyp2f1_at(dneg(n), top, dadd(alpha, D64_ONE), dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
-    return dmul(sx_binom(dadd(n, alpha), n), ratio)
+    else:
+        if _sd_is_integer(n):
+            return D64_NAN
+        var top = dadd(dadd(dadd(n, alpha), beta), D64_ONE)
+        var ratio = sx_hyp2f1_at(dneg(n), top, dadd(alpha, D64_ONE), dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
+        return dmul(sx_binom(dadd(n, alpha), n), ratio)
 
 
 def sx_eval_jacobi(n: D64, alpha: D64, beta: D64, x: D64) -> D64:
@@ -190,13 +192,14 @@ def sx_eval_gegenbauer[WHOLE: Bool = False](n: D64, alpha: D64, x: D64) -> D64:
         return px_gegenbauer(dto_int(n), alpha, x)
     comptime if WHOLE:
         return D64_NAN
-    if _sd_is_integer(n):
-        return D64_NAN
-    var twice = dmul(D64_TWO, alpha)
-    var at = _ends(x, D64_ZERO)
-    var ratio = sx_hyp2f1_at(
-        dneg(n), dadd(n, twice), dadd(alpha, D64_HALF), dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
-    return dmul(dmul(sx_poch(twice, n), sx_rgamma(dadd(n, D64_ONE))), ratio)
+    else:
+        if _sd_is_integer(n):
+            return D64_NAN
+        var twice = dmul(D64_TWO, alpha)
+        var at = _ends(x, D64_ZERO)
+        var ratio = sx_hyp2f1_at(
+            dneg(n), dadd(n, twice), dadd(alpha, D64_HALF), dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
+        return dmul(dmul(sx_poch(twice, n), sx_rgamma(dadd(n, D64_ONE))), ratio)
 
 
 # ---------------------------------------------------------------- Chebyshev
@@ -294,9 +297,10 @@ def sx_eval_genlaguerre[WHOLE: Bool = False](n: D64, alpha: D64, x: D64) -> D64:
         return px_grown(dmul(sx_binom(dadd(n, alpha), n), pair[0]), dto_int(pair[2]))
     comptime if WHOLE:
         return D64_NAN
-    if _sd_is_integer(n):
-        return D64_NAN
-    return dmul(sx_binom(dadd(n, alpha), n), sx_hyp1f1(dneg(n), dadd(alpha, D64_ONE), x))
+    else:
+        if _sd_is_integer(n):
+            return D64_NAN
+        return dmul(sx_binom(dadd(n, alpha), n), sx_hyp1f1(dneg(n), dadd(alpha, D64_ONE), x))
 
 
 def sx_eval_hermite(n: D64, x: D64, factor: D64) -> D64:
