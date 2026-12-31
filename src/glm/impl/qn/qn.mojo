@@ -41,6 +41,7 @@ from glm.impl.qn.glm_base import GLMDims, GLMWithData, linear_fwd, linear_fwd_sp
 from glm.impl.qn.multi_gpu import GradientColumnShard
 from glm.impl.qn.newton import min_newton
 from glm.impl.qn.qn_solvers import qn_minimize
+from glm.impl.qn.sag import min_sag
 from glm.impl.qn.sparse_x import QnSparseX
 from glm.impl.linear_model.qn import (
     QN_SMOOTH_STAGES,
@@ -48,6 +49,7 @@ from glm.impl.linear_model.qn import (
     QN_SOLVER_QUASI,
     qn_loss_kinked,
     qn_loss_words,
+    qn_solver_steps,
     QN_LOSS_ABS,
     QN_LOSS_CRAMMER_SINGER,
     QN_LOSS_LOGISTIC,
@@ -92,6 +94,8 @@ def qn_fit[SP: Bool, //](
     var l1 = Float32(pams.penalty_l1)
     if pams.penalty_normalized:
         l1 = l1 / Float32(loss.n_rows)
+    if qn_solver_steps(pams.solver):  # 'sag' and 'saga' (two compares a fit)
+        return min_sag(ctx, loss, pams.solver, opt_param.epsilon, pams.max_iter, l1, w0, fx, num_iters, pams.history)
     if pams.solver != QN_SOLVER_QUASI:  # (lane w1289; one compare a fit)
         return min_newton(
             ctx, opt_param, loss, w0, fx, num_iters, pams.solver == QN_SOLVER_NEWTON_CHOLESKY, pams.history

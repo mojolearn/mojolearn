@@ -50,6 +50,7 @@ from x_metrics.wsum import WSUM_BLOCK, wsum_leaf_at
 from max.gpu import WARP_SIZE
 from x_linear.tops import fold_fa, fold_fa_ix, chain_fmad, chain_fmad_ix, fold_parts, fold_blocks, FOLD_BLOCK
 from checks.numerics import identical_sigmoid, identical_softplus, ftz
+from glm.impl.linear_model.qn import QN_SOLVER_SAG, QN_SOLVER_SAGA, qn_solver_word
 
 
 # ------------------------------------------------ StratifiedKFold ids (cgr-linear)
@@ -446,10 +447,17 @@ def _predict_code(x: FP, i: Int, d: Int, kp: Int, fi: Bool, th: FP, toff: Int) -
 
 
 #: ip[11] of a fit request (lane w1289): 0 the L-BFGS of this module, else glm/impl/linear_model/qn.mojo's
-#: QN_SOLVER_NEWTON_CG or QN_SOLVER_NEWTON_CHOLESKY: each fit is LogisticRegression's Newton solver over every row, a row
-#: outside the fold's training rows weighing 0 (x_linear/logcv_newton_host.mojo, logcv_newton.mojo)
+#: QN_SOLVER_NEWTON_CG, QN_SOLVER_NEWTON_CHOLESKY, QN_SOLVER_SAG or QN_SOLVER_SAGA: each fit is LogisticRegression's
+#: solver of that name over every row, a row outside the fold's training rows weighing 0 (x_linear/logcv_newton_host.mojo,
+#: logcv_newton.mojo). ip[12]: the seed of the rows 'sag' and 'saga' draw, its low 32 bits as a signed word
 comptime LCV_IP_SOLVER = 11
-comptime LCV_IP_WORDS = 12
+comptime LCV_IP_SEED = 12
+comptime LCV_IP_WORDS = 13
+
+
+def lcv_solver_word(method: Int, seed: Int) -> Int:
+    """QNParams.solver of a request's two words. Once a fit."""
+    return qn_solver_word(method, seed) if method == QN_SOLVER_SAG or method == QN_SOLVER_SAGA else method
 
 
 @always_inline

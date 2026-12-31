@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""LogisticRegressionCV's solver='newton-cg' and 'newton-cholesky' on the device (lane w1289; the host column and what a
-fit is: x_linear/logcv_newton_host.mojo): LogisticRegression's Newton solver (glm/impl/qn/qn.mojo `qn_fit_x`) over the
+"""LogisticRegressionCV's solver='newton-cg', 'newton-cholesky', 'sag' and 'saga' on the device (the host column and what a
+fit is: x_linear/logcv_newton_host.mojo): LogisticRegression's solver of that name (glm/impl/qn/qn.mojo `qn_fit_x`) over the
 fit's one X on the device, the rows outside the fold's training rows weighing 0. The labels, the weights and the theta
 stay on the device."""
 from max.gpu import block_dim, block_idx, thread_idx
@@ -44,10 +44,10 @@ def lcv_newton_layout_kernel(th: FP, coef: FP, kp: Int32, d: Int32, dims: Int32,
 
 def lcv_newton_device(
     ctx: DeviceContext, var x: DeviceBuffer[DType.float32], mut y: DeviceBuffer[DType.float32], n: Int, d: Int, kp: Int,
-    fi: Bool, fold: Int, sw: Bool, c: Float32, th: FP, max_iter: Int, tol: Float32, solver: Int,
+    fi: Bool, fold: Int, sw: Bool, c: Float32, ratio: Float32, th: FP, max_iter: Int, tol: Float32, solver: Int,
 ) raises -> Int:
-    """One fit from the theta at `th`, which takes the answer; returns the steps taken. `x`: the handle of the fit's X,
-    which the solver only reads."""
+    """One fit from the theta at `th`, which takes the answer; returns the steps, or the epochs, taken. `x`: the handle of
+    the fit's X, which the solver only reads. `ratio`: the elastic-net ratio, above 0 with 'saga' alone."""
     if max_iter < 1:  # (refit=False asks for no final fit)
         return 0
     var dims = d + 1 if fi else d
@@ -66,7 +66,8 @@ def lcv_newton_device(
     var held = weights
     var pams = QNParams.default()
     pams.loss = QN_LOSS_LOGISTIC if kp == 1 else QN_LOSS_SOFTMAX
-    pams.penalty_l2 = 1.0 / Float64(c)
+    pams.penalty_l1 = Float64(ratio) / Float64(c)
+    pams.penalty_l2 = (1.0 - Float64(ratio)) / Float64(c)
     pams.grad_tol = Float64(tol)
     pams.change_tol = Float64(tol) * 0.01
     pams.max_iter = max_iter

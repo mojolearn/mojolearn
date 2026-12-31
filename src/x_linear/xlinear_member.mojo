@@ -187,7 +187,7 @@ from x_linear.lars import LARS_RECORD_B, lars_ask_floor, lars_path_words
 from x_linear.lars import lars_given_targets  # lane w850: a given Gram matrix and Xy
 from x_linear.fit_array import fit_array
 from core.member_notice_code_lars_cv_gram import MEMBER_NOTICE_LARS_CV_GRAM
-from glm.impl.linear_model.qn import QN_SOLVER_NEWTON_CG, QN_SOLVER_NEWTON_CHOLESKY
+from glm.impl.linear_model.qn import QN_SOLVER_NEWTON_CG, QN_SOLVER_NEWTON_CHOLESKY, QN_SOLVER_SAG, QN_SOLVER_SAGA
 from x_linear.logcv import LCV_INTERCEPT_PENALIZED, LCV_IP_SOLVER, LCV_ROLES_AFTER, logcv_fold_ids
 from x_linear.cv_roles import cv_role_stride, cv_role_words
 from x_linear.cd import ECV_IP_WORDS, ECV_ROLES_AFTER  # lane w612a: the ElasticNetCV request's one int-word count
@@ -4272,9 +4272,11 @@ comptime _FIT_OPTION_REFIT = 0
 comptime _FIT_OPTION_LEGACY = 1
 #: and its `scoring`, a scorer's code (0: the accuracy the fit itself counts; lane w999)
 comptime _FIT_OPTION_LCV_SCORING = 2
-#: and its `intercept_scaling`, read under solver='liblinear' with an intercept (`_lcv_scaling_word`); the label 1's word
-#: follows it
+#: and its `intercept_scaling`, read under solver='liblinear' with an intercept (`_lcv_scaling_word`)
 comptime _FIT_OPTION_LCV_SCALING = 3
+#: and its `random_state` (0: None), the rows 'sag' and 'saga' draw; the label 1's word follows it
+#: (core/member_label_one_slot.mojo)
+comptime _FIT_OPTION_LCV_SEED = 4
 
 #: the SCALARS of a fitted LogisticRegressionCV (lane w999): C_, the final fit's iteration count, 1 for
 #: use_legacy_attributes=False, l1_ratio_, whether the legacy l1_ratio_ is a number (None otherwise), the `scoring`'s
@@ -4292,16 +4294,17 @@ comptime _LCV_LABEL_ONE = 6
 comptime _LCV_PENALTY_L2 = 1
 comptime _LCV_PENALTY_L1 = 2
 comptime _LCV_PENALTY_ELASTIC_NET = 3
-#: `solver`'s codes. One word a penalty is fitted by, whatever the solver's name: the L-BFGS of x_linear/lbfgs.mojo for the
-#: l2 penalty, its OWL-QN for a penalty with an l1 part (the objective is convex: the minimizer is the penalty's, not the
-#: solver's). 'saga' names every penalty, 'lbfgs' the l2 one alone, 'liblinear' the l1 and the l2 one of two classes, its
-#: penalty over the intercept too (`_LcvRatios.intercept`)
+#: `solver`'s codes. 'lbfgs', the l2 penalty alone: the L-BFGS of x_linear/lbfgs.mojo. 'liblinear', the l1 and the l2
+#: penalty of two classes, over the intercept too (`_LcvRatios.intercept`): L-BFGS, or its OWL-QN for the l1 one (the
+#: objective is convex: the minimizer is the penalty's, not the solver's)
 comptime _LCV_SOLVER_LBFGS = 0
 comptime _LCV_SOLVER_SAGA = 1
 comptime _LCV_SOLVER_LIBLINEAR = 2
-#: (lane w1289) Newton's method, for the l2 penalty (x_linear/logcv_newton_host.mojo, logcv_newton.mojo)
+#: LogisticRegression's own solvers (x_linear/logcv_newton_host.mojo, logcv_newton.mojo): Newton's method and 'sag', for the
+#: l2 penalty, and 'saga', for every penalty
 comptime _LCV_SOLVER_NEWTON_CG = 3
 comptime _LCV_SOLVER_NEWTON_CHOLESKY = 4
+comptime _LCV_SOLVER_SAG = 5
 
 
 struct _LcvRatios(Movable):
@@ -4319,8 +4322,9 @@ struct _LcvRatios(Movable):
     #: liblinear's objective, whose penalty covers the intercept (scikit-learn 1.9.1 svm/_base.py `_fit_liblinear`: a
     #: column of intercept_scaling joins X)
     var intercept: Int
-    #: the request's LCV_IP_SOLVER word (lane w1289): Newton's method for its two names, else 0
-    var newton: Int
+    #: the request's LCV_IP_SOLVER word (lane w1289): LogisticRegression's solver of the name given, 0 for 'lbfgs' and
+    #: 'liblinear', which this family's own L-BFGS fits
+    var method: Int
 
     def __init__(out self, p: List[Float64], classes: Int) raises:
         var at = 7 + Int(p[6])
@@ -4337,11 +4341,19 @@ struct _LcvRatios(Movable):
         var shown = String("")
         var all_zero = True
         var all_one = count > 0
-        self.newton = 0
+        self.method = 0
+        var name = String("lbfgs")
         if solver == _LCV_SOLVER_NEWTON_CG:
-            self.newton = QN_SOLVER_NEWTON_CG
+            self.method = QN_SOLVER_NEWTON_CG
+            name = "newton-cg"
         elif solver == _LCV_SOLVER_NEWTON_CHOLESKY:
-            self.newton = QN_SOLVER_NEWTON_CHOLESKY
+            self.method = QN_SOLVER_NEWTON_CHOLESKY
+            name = "newton-cholesky"
+        elif solver == _LCV_SOLVER_SAG:
+            self.method = QN_SOLVER_SAG
+            name = "sag"
+        elif solver == _LCV_SOLVER_SAGA:
+            self.method = QN_SOLVER_SAGA
         for i in range(max(count, 0)):  # small-loop(the caller's ratios)
             var value = p[at + 3 + i]
             valid = valid and (fixed or (value >= 0.0 and value <= 1.0))
@@ -4351,9 +4363,7 @@ struct _LcvRatios(Movable):
         if not fixed and penalty != _LCV_PENALTY_ELASTIC_NET:  # 'deprecated': the penalty the ratios say
             penalty = _LCV_PENALTY_L2 if all_zero else (_LCV_PENALTY_L1 if all_one else _LCV_PENALTY_ELASTIC_NET)
         var elastic = penalty == _LCV_PENALTY_ELASTIC_NET
-        if (solver == _LCV_SOLVER_LBFGS or self.newton != 0) and penalty != _LCV_PENALTY_L2:
-            var name = String("lbfgs") if self.newton == 0 else (
-                String("newton-cg") if solver == _LCV_SOLVER_NEWTON_CG else String("newton-cholesky"))
+        if solver != _LCV_SOLVER_SAGA and solver != _LCV_SOLVER_LIBLINEAR and penalty != _LCV_PENALTY_L2:
             raise Error("ValueError: Solver " + name + " supports only 'l2' or None penalties, got "
                         + ("elasticnet" if elastic else "l1") + " penalty.")
         if solver == _LCV_SOLVER_LIBLINEAR and elastic:
@@ -4745,10 +4755,13 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         ip.append(paths)  # ip[10]: the ratios after the Cs; a request without it is the l2 penalty's
         for l in range(paths):  # small-loop(the ratios)
             fp.append(ratios.fitted[l])
-    if ratios.newton != 0:  # ip[LCV_IP_SOLVER], behind the ratios' count (0: the l2 penalty's request)
+    # the rows 'sag' and 'saga' draw (random_state, its low 32 bits as a signed word)
+    var seed = Int(cd_seed_word(Int(fit_option(call, _FIT_OPTION_LCV_SEED))))
+    if ratios.method != 0:  # ip[LCV_IP_SOLVER], behind the ratios' count (0: the l2 penalty's request), then ip[LCV_IP_SEED]
         if len(ip) == LCV_IP_SOLVER - 1:
             ip.append(0)
-        ip.append(ratios.newton)
+        ip.append(ratios.method)
+        ip.append(seed)
     # a penalized intercept's column value, behind the ratios (x_linear/logcv.mojo `lcv_scaling_at`)
     var scaling = _lcv_scaling_word(call) if ratios.intercept == LCV_INTERCEPT_PENALIZED else 0.0
     fp.append(scaling)
@@ -4805,7 +4818,8 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         best_c = p[7 + ci]
         best_ratio = ratios.named[l]
         # the fit of every row at them: no fold (ip[4] 0; ip[6] 1: none is made), the target words as they are
-        var last_ip: List[Int] = [Int(p[2]), ratios.intercept, kp, 1, 0, 1 if weigh else 0, 1, 0, 0, 0, 1, ratios.newton]
+        var last_ip: List[Int] = [Int(p[2]), ratios.intercept, kp, 1, 0, 1 if weigh else 0, 1, 0, 0, 0, 1, ratios.method,
+                                  seed]
         var last_fp: List[Float64] = [p[3], best_c, ratios.fitted[l], scaling]
         var last = XlFitRequest(call[].route.entry.call, ALGO_LOGCV, call[].x.data, n * d, n, d, base, y_size, last_ip^,
             last_fp^, head, xl_logcv_work(n, d, kp), 5, Int(result.unsafe_ptr()))
