@@ -17,6 +17,7 @@ from randstreams.stream import rs_stream_words, rs_uniform_at
 from sequence.opt_torch_body import torch_adam_element
 from std.memory import bitcast
 from usermodel.arith import int_word
+from usermodel.lower import um_plan_header
 from usermodel.words import (
     UH_CONST, UH_D, UH_INST, UH_MAGIC, UH_NCONST, UH_NIN, UH_NINST, UH_OUT, UH_OUTN, UH_OUT_COLS, UH_OUT_ROWS, UH_SLOTS, UH_VERSION, UH_WORDS,
     UI_A, UI_B, UI_C, UI_DST, UI_F, UI_K, UI_OP, UI_R, UI_SAC, UI_SAR, UI_SBC, UI_SBR, UI_WORDS, UM_MAGIC, UM_VERSION, UO_ADD, UO_MATMUL,
@@ -59,7 +60,39 @@ def all_weights(hidden: Int, channels: Int, width: Int, outputs: Int) -> Int:
     return field_weights(hidden, channels, width) + hidden * (channels + 1) + outputs * (hidden + 1)
 
 
-def _instruction(mut plan: List[Float32], op: Int, dst: Int, a: Int, b: Int, r: Int, k: Int, sar: Int, sac: Int, sbr: Int):
+def plan_begun(sizes: List[Int], mut slots: List[Int]) -> List[Float32]:
+    """A plan (usermodel/words.mojo) of inputs of `sizes` words, one behind another, and no instruction yet. `slots`: where each lies, then
+    where they end."""
+    var plan = List[Float32](length=UH_WORDS + 2 * len(sizes), fill=Float32(0))
+    var at = 0
+    for k in range(len(sizes)):  # small-loop(the program's inputs)
+        plan[uh_in_size(k)] = int_word(sizes[k])
+        plan[uh_in_slot(k)] = int_word(at)
+        slots.append(at)
+        at += sizes[k]
+    slots.append(at)
+    plan[UH_MAGIC] = int_word(UM_MAGIC)
+    plan[UH_VERSION] = int_word(UM_VERSION)
+    plan[UH_D] = int_word(at)
+    plan[UH_NIN] = int_word(len(sizes))
+    plan[UH_INST] = int_word(len(plan))
+    return plan^
+
+
+def plan_ended(mut plan: List[Float32], values: Int, slots: Int, rows: Int, cols: Int, constants: List[Float32]):
+    """The plan's answer, rows x cols words from scratch word `values` on; `slots` the scratch of an evaluation."""
+    plan[UH_NINST] = int_word((len(plan) - um_plan_header(plan, UH_INST)) // UI_WORDS)
+    plan[UH_SLOTS] = int_word(slots)
+    plan[UH_CONST] = int_word(len(plan))
+    plan[UH_NCONST] = int_word(len(constants))
+    plan[UH_OUT] = int_word(values)
+    plan[UH_OUTN] = int_word(rows * cols)
+    plan[UH_OUT_ROWS] = int_word(rows)
+    plan[UH_OUT_COLS] = int_word(cols)
+    plan.extend(constants.copy())
+
+
+def plan_step(mut plan: List[Float32], op: Int, dst: Int, a: Int, b: Int, r: Int, k: Int, sar: Int, sac: Int, sbr: Int, f: Float32 = 0.0):
     """One instruction that writes r words, a column."""
     var at = len(plan)
     plan.resize(at + UI_WORDS, Float32(0))
@@ -74,48 +107,45 @@ def _instruction(mut plan: List[Float32], op: Int, dst: Int, a: Int, b: Int, r: 
     plan[at + UI_SAC] = int_word(sac)
     plan[at + UI_SBR] = int_word(sbr)
     plan[at + UI_SBC] = int_word(0)
-    plan[at + UI_F] = Float32(0)
+    plan[at + UI_F] = f
 
 
 def field_plan(hidden: Int, channels: Int, width: Int) -> List[Float32]:
     """F as the evaluator's plan, a program of (t, z, the field's weights)."""
     var wide = hidden * channels
     var sizes: List[Int] = [1, hidden, width * hidden, width, wide * width, wide]
-    var plan = List[Float32](length=UH_WORDS + 2 * len(sizes), fill=Float32(0))
     var slots = List[Int]()
-    var at = 0
-    for k in range(len(sizes)):  # small-loop(the program's inputs)
-        plan[uh_in_size(k)] = int_word(sizes[k])
-        plan[uh_in_slot(k)] = int_word(at)
-        slots.append(at)
-        at += sizes[k]
-    plan[UH_D] = int_word(at)
-    plan[UH_INST] = int_word(len(plan))
-    var inner = at
-    _instruction(plan, UO_MATMUL, inner, slots[2], slots[1], width, hidden, hidden, 1, 1)
-    _instruction(plan, UO_ADD, inner + width, inner, slots[3], width, 1, 1, 0, 1)
-    _instruction(plan, UO_RELU, inner + 2 * width, inner + width, 0, width, 1, 1, 0, 0)
+    var plan = plan_begun(sizes, slots)
+    var inner = slots[6]
     var last = inner + 3 * width
-    _instruction(plan, UO_MATMUL, last, slots[4], inner + 2 * width, wide, width, width, 1, 1)
-    _instruction(plan, UO_ADD, last + wide, last, slots[5], wide, 1, 1, 0, 1)
-    _instruction(plan, UO_TANH, last + 2 * wide, last + wide, 0, wide, 1, 1, 0, 0)
-    plan[UH_MAGIC] = int_word(UM_MAGIC)
-    plan[UH_VERSION] = int_word(UM_VERSION)
-    plan[UH_NINST] = int_word(6)
-    plan[UH_NIN] = int_word(len(sizes))
-    plan[UH_SLOTS] = int_word(last + 3 * wide)
-    plan[UH_CONST] = int_word(len(plan))
-    plan[UH_NCONST] = int_word(0)
-    plan[UH_OUT] = int_word(last + 2 * wide)
-    plan[UH_OUTN] = int_word(wide)
-    plan[UH_OUT_ROWS] = int_word(hidden)
-    plan[UH_OUT_COLS] = int_word(channels)
+    field_steps(plan, slots[1], slots[2], slots[3], slots[4], slots[5], inner, last, last + 2 * wide, hidden, width, wide)
+    plan_ended(plan, last + 2 * wide, last + 3 * wide, hidden, channels, List[Float32]())
     return plan^
+
+
+def field_steps(mut plan: List[Float32], z: Int, w1: Int, b1: Int, w2: Int, b2: Int, inner: Int, last: Int, values: Int, hidden: Int, width: Int,
+                wide: Int):
+    """F(z) into `values`, wide words: W1 z, h = W1 z + b1 and relu(h) from `inner` on, W2 relu(h) and that + b2 from `last` on."""
+    plan_step(plan, UO_MATMUL, inner, w1, z, width, hidden, hidden, 1, 1)
+    plan_step(plan, UO_ADD, inner + width, inner, b1, width, 1, 1, 0, 1)
+    plan_step(plan, UO_RELU, inner + 2 * width, inner + width, 0, width, 1, 1, 0, 0)
+    plan_step(plan, UO_MATMUL, last, w2, inner + 2 * width, wide, width, width, 1, 1)
+    plan_step(plan, UO_ADD, last + wide, last, b2, wide, 1, 1, 0, 1)
+    plan_step(plan, UO_TANH, values, last + wide, 0, wide, 1, 1, 0, 0)
 
 
 @always_inline
 def _np(p: IPtr, k: Int) -> Int:
     return Int(p[unsafe_offset=k])
+
+
+@always_inline
+def start_of(weights: FPtr, x: FPtr, n: Int, channels: Int, i: Int) -> Float32:
+    """Component i of A x + a, `weights` A and a."""
+    var acc = weights[unsafe_offset=n * channels + i]
+    for j in range(channels):
+        acc = pk_fma(weights[unsafe_offset=i * channels + j], x[unsafe_offset=j], acc)
+    return acc
 
 
 struct StartCell(CdeCell):
@@ -126,13 +156,7 @@ struct StartCell(CdeCell):
         var n = _np(p, NP_N)
         var channels = _np(p, NP_C)
         var series = item // n
-        var i = item - series * n
-        var weights = a.unsafe_offset(_np(p, NP_FIELD))
-        var x = c.unsafe_offset(series * _np(p, NP_ROW))
-        var acc = weights[unsafe_offset=n * channels + i]
-        for j in range(channels):
-            acc = pk_fma(weights[unsafe_offset=i * channels + j], x[unsafe_offset=j], acc)
-        h[unsafe_offset=item] = acc
+        h[unsafe_offset=item] = start_of(a.unsafe_offset(_np(p, NP_FIELD)), c.unsafe_offset(series * _np(p, NP_ROW)), n, channels, item - series * n)
 
 
 struct AnswerCell(CdeCell):

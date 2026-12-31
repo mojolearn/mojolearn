@@ -83,15 +83,16 @@ struct GraphLent(Movable):
         """`keep` of int32 words."""
         self.keep_as[DType.int32](ctx, words, MEMBER_I32, count)
 
-    def keep_as[D: DType](mut self, ctx: DeviceContext, words: DeviceBuffer[D], dtype: Int, count: Int) raises:
-        """`keep` of elements of member dtype `dtype`, one a word of storage type D (uint64 words are float64)."""
+    def keep_as[D: DType](mut self, ctx: DeviceContext, words: DeviceBuffer[D], dtype: Int, count: Int, first: Int = 0) raises:
+        """`keep` of elements of member dtype `dtype`, one a word of storage type D (uint64 words are float64), from element
+        `first` of `words` on."""
         var dst = self.answer(dtype, count)
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             if count > 0:
                 ctx.synchronize()
                 var own = sequence_ctx()
                 var to = device_view[D](own, dst, count)
-                own.enqueue_copy(dst_buf=to, src_buf=words.create_sub_buffer[D](0, count))
+                own.enqueue_copy(dst_buf=to, src_buf=words.create_sub_buffer[D](first, count))
                 device_answer_end(own, dst, count, dtype)
                 _ = to^  # a view, read by the copy above
 

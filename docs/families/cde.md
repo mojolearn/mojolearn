@@ -2,7 +2,7 @@
 
 z(t) = z0 + the integral of f(s, z(s), args) dX(s): X a path through a series of c channels, f a saved `mojolearn.ops` program that answers
 a matrix of n rows and c columns. Code: `src/cde/`; schema: `src/core/schema/functions/cde.json`; verify tests:
-`src/core/schema/verify_lanes.d/cde_w1299.json`; native check: `src/checks/native_tests/cde_check.mojo`; the unit `cde`; the recipe
+`src/core/schema/verify_lanes.d/cde_w1299.json` and `cde_w1311.json`; native check: `src/checks/native_tests/cde_check.mojo`; the unit `cde`; the recipe
 `recipes/classify_spirals`. Names follow torchcde.
 
 | public name | what it answers |
@@ -11,11 +11,11 @@ a matrix of n rows and c columns. Code: `src/cde/`; schema: `src/core/schema/fun
 | `cde.hermite_cubic_coefficients_with_backward_differences` | the cubic whose slope at a knot is the difference before it: a path that does not read the future |
 | `cde.linear_interpolation_coeffs` | the series with its gaps filled on lines; with `rectilinear`, the path that moves in time first and in the values after |
 | `cde.interpolation_coeffs_vjp` | the transposes of the three |
-| `cde.CubicSpline`, `cde.LinearInterpolation` | a path held, with `evaluate`, `derivative`, `cdeint` and `grid_points`; made by `cde.cubic_path` and `cde.linear_path` |
+| `cde.CubicSpline`, `cde.LinearInterpolation` | a path held, with `evaluate`, `derivative` and `grid_points`; made by `cde.cubic_path` and `cde.linear_path`. In Python `cdeint(X, ..)` takes one (`stands_for`: its X, with its `interpolation` and its knots); a language of typed values gives the three |
 | `cde.path_evaluate`, `cde.path_evaluate_vjp` | a path, or its derivative, at given times, and the transpose |
 | `cde.cdeint`, `cde.cdeint_vjp` | the solution at given times, and its gradient in `z0`, `args` and the path |
 | `cde.logsig_windows`, `cde.logsig_windows_vjp` | the log-signature of a series over windows, and the transpose |
-| `cde.NeuralCDE` | a ready model: `fit`, `predict`, `weights`, `losses`; by `cde.neural_cde_init`, `neural_cde_fit`, `neural_cde_predict`, `neural_cde_predict_vjp` |
+| `cde.NeuralCDE` | a ready model: `fit`, `predict`, `weights`, `losses`; by `cde.neural_cde_init`, `neural_cde_fit`, `neural_cde_fit_vjp`, `neural_cde_predict`, `neural_cde_predict_vjp` |
 
 One path is one unit: a device thread, or a turn of a host task. Every body is one for the host and the devices (`src/cde/column.mojo`
 `CdeCell`); the columns differ in who runs the items.
@@ -38,6 +38,10 @@ Missing values are NaN. In a linear or a Hermite path a missing value is on the 
 spline goes through the observed values alone and is read at every knot. Before the first and after the last observed value the
 channel holds that value; a channel with none is 0. The transposes of all three are linear in the given gradient and give a missing value
 the gradient 0.
+
+These are bodies of their own beside `src/interpolate`: its splines are fitted in float64 double words to curves that share one set of knots,
+and here every channel of every series has the knots it was observed at, in float32, the word of the solve that reads the coefficients. A
+curve without a missing value handed to those bodies would have other words than the same curve through this one.
 
 ## The solve
 
@@ -63,8 +67,16 @@ the transposes above: a recorded program is differentiable from the raw series, 
 By hand, one Euler step over [0, 1] of dz = k z dX with X from x0 to x1: z1 = z0 (1 + k (x1 - x0)), so dz1/dz0 = 1 + k (x1 - x0), dz1/dk =
 z0 (x1 - x0), dz1/dx1 = k z0 = -dz1/dx0: the test `identity.w1299.gradient-hand`.
 
-The continuous adjoint (torchcde's `adjoint=True`, a second solve backward in time) approximates this derivative and is refused in words;
-`adjoint=False` and `'discrete'` name what is done here. The memory is a kept row a step: its ends, its state and its slopes.
+The memory is a kept row a step: its ends, its state and its slopes.
+
+`adjoint='continuous'` (torchcde's `adjoint=True`; `False` names the discrete one) is a second solve, of
+
+    z' = F X',   a' = -(d(F X')/dz)^T a,   q' = -(d(F X')/dargs)^T a,   r' = -(F^T a) (1, f, f^2)
+
+from the last time to the first (`src/cde/adjoint_body.mojo`), by the solve's own method and stops, counted from the end. At a time of the
+answer the gradient given there is added to a and z begins again at the answered state; at a piece's end r, the gradient in its b, 2c and
+3d, goes to the path. No step is kept, and the answer is the derivative of the exact solution, to the tolerances. integrate's continuous
+adjoint is the same system handed to `solve_ivp` as a program; X' is no part of a program, so here it is a second field of this solve.
 
 ## Log-signatures
 
@@ -82,10 +94,26 @@ width), b2, A (hidden, channels), a, R (outputs, hidden), r. The first weights a
 `random_state`, 0 without one. `fit` takes the series in their order, `batch_size` a step, and AdamW's step on the batch's mean loss by the
 gradient above; the batch's gradients are added in blocks of 256 rows, in one order on every column.
 
+THE GRADIENT OF A FIT (`neural_cde_fit_vjp`, `src/cde/neural_pair.mojo`). A step takes g = dL/dw at (w, X, y), then
+w' = w (1 - rate decay) - s m' / D, D = root(v') / q + eps, m' = b1 m + c1 g, v' = b2 v + c2 g^2. With W, M, V the gradients in w', m', v':
+
+    P = s W / D,   Gm = M - P,   Gv = V + P m' / D / (2 root(v') q)
+    u = c1 Gm + 2 c2 g Gv                      the gradient in g
+    M <- b1 Gm,   V <- b2 Gv,   W <- (1 - rate decay) W + d(u . g)/dw,   and d(u . g)/dX, d(u . g)/dy to the paths and the targets
+
+u . g(w, X, y) is the derivative of the loss along u in the weights: one solve of the state beside its derivative, [z | z'] with the field [F | F']
+(a program too: `pair_plan`), whose end gives sum_o l'(y_o) y'_o. Its gradient is that solve's discrete adjoint, so the second derivatives
+are exact but for rounding. A step costs about four of the fit's own; four numbers a weight are kept a step.
+
+By hand, all weights 0 but a = r = 1, one hidden component, rate 1/2, one target y = -1, two steps: z = 1 throughout and g_R = g_r = 2 (r - y) at
+the first step, all others 0. The second gradient is p = 1 - rate (1 + z) / (r - y) = 1/2 of the first, so r2 = r - rate - rate f(p),
+f(p) = ((0.9 + p) / 1.9) / root((0.999 + p^2) / 1.999), f'(1/2) = 0.292672, and dr2/dy = rate^2 (1 + z) / (r - y)^2 f' = 0.036584 =
+1 - dr2/dr: the test `identity.w1311.fit-gradient-hand`.
+
 ## Not here
 
 A vector field that answers more than a matrix, torchcde's `TupleControl`, and `backend` and `options`, which name the solvers of other
-packages. Times in decreasing order are refused. The gradient of a whole fit in its data is owed (`src/core/schema/gradient_reasons.tsv`).
+packages. Times in decreasing order are refused.
 
 References: P. Kidger, J. Morrill, J. Foster and T. Lyons, Neural Controlled Differential Equations for Irregular Time Series (2020); J.
 Morrill, C. Salvi, P. Kidger, J. Foster and T. Lyons, Neural Rough Differential Equations for Long Time Series (2021); J. Morrill, P. Kidger, L.

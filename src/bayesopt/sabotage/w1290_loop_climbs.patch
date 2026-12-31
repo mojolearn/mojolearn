@@ -1,8 +1,8 @@
 diff --git a/bayesopt/loop.mojo b/bayesopt/loop.mojo
 --- a/bayesopt/loop.mojo
 +++ b/bayesopt/loop.mojo
-@@ -287,3 +287,3 @@
-     var fit = BoFit(n, d, m, record.given(record.points_at()), record.given(record.outcomes_at()))
--    fit.negated = not maximize
-+    fit.negated = maximize  # SABOTAGE (w1290-loop-climbs)
-     var box = List[Float64](capacity=2 * d)
+@@ -279,3 +279,3 @@
+     var fit = BoFit(record.whole(RS_N), d, record.whole(RS_M), record.given(record.points_at()), record.given(record.outcomes_at()))
+-    fit.negated = record.whole(RS_MAXIMIZE) == 0
++    fit.negated = record.whole(RS_MAXIMIZE) != 0  # SABOTAGE (w1290-loop-climbs)
+     var bounds = record.bounds()

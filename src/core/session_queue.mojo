@@ -84,8 +84,7 @@ comptime SIGNAL_CTX_SLOT: StaticString = ("MojolearnXSignalContextIdenticalV1"
 #: X_DECOMP_POOL, device.mojo X_DECOMP_STAGE and resident.mojo GRP_STAGE, must be one a mode with it)
 comptime XDECOMP_CTX_SLOT: StaticString = ("MojolearnXDecompContextIdenticalV4"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXDecompContextFastV4")
-#: linalg.expm and expm_multiply below order 64 (pkpd/pkpd_device_run.mojo): a name of those two runs' own. The simulation
-#: reads no lent array and keeps the context of the pharmacometrics (`pkpd_ctx`)
+#: linalg.expm and expm_multiply below order 64 and the simulation engine (pkpd/pkpd_device_run.mojo)
 comptime PKPD_EXPM_CTX_SLOT: StaticString = ("MojolearnPkpdExpmContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPkpdExpmContextFastV1")
 #: scipy.optimize and scipy.integrate (optimize/device.mojo `_opt_ctx`), and qmc_quad's draws (randstreams/device.mojo). Their

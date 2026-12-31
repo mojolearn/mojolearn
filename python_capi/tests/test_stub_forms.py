@@ -1238,10 +1238,11 @@ def test_an_object_and_an_array_in_a_sessions_function_go_in_the_calls_array_blo
     # own dtype and layout, its place in the arguments a TREE node (the adapter reads no value of it)
     class Strategy(rt._FittedObject):
         _stands_for = "strategy"
-        _stands_with = (("censored", True),)
+        _stands_with = (("censored", True), ("knots", {"held": "knots"}))  # (a value, and an array of its own)
 
         def __init__(self):
             self.strategy = np.array([1.0, 0.5])
+            self.knots = np.array([3.0, 4.0])
 
     with ml.ops.Session() as s:
         x = s.tensor(np.ones(2, np.float32))
@@ -1249,10 +1250,11 @@ def test_an_object_and_an_array_in_a_sessions_function_go_in_the_calls_array_blo
         record = last_call()
     assert "nodes=L2,trosenbrock,#%d" % int(x) in line(record, "value positional")
     arguments = line(record, "value arguments")
-    assert "thess,D2,t@held,A0,tcensored,b1" in arguments and "ttol,A1" in arguments
+    assert "thess,D3,t@held,A0,tcensored,b1,tknots,A1" in arguments and "ttol,A2" in arguments
     block = [text for text in record.splitlines() if text.startswith("array ")]
-    assert len(block) == 2 and "F64" in block[0] and "sum=1.5" in block[0]
-    assert "F32" in block[1] and "shape=1x2" in block[1] and "sum=4" in block[1]
+    assert len(block) == 3 and "F64" in block[0] and "sum=1.5" in block[0]
+    assert "F64" in block[1] and "sum=7" in block[1]
+    assert "F32" in block[2] and "shape=1x2" in block[2] and "sum=4" in block[2]
 
 
 def test_a_sparse_matrix_of_the_callers_in_a_session_goes_as_its_descriptor():

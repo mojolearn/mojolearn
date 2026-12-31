@@ -1,9 +1,9 @@
 diff --git a/pkpd/door_run.mojo b/pkpd/door_run.mojo
 --- a/pkpd/door_run.mojo
 +++ b/pkpd/door_run.mojo
-@@ -427,4 +427,4 @@
-                         Float32(1.0) if k == d and group == PK_DIR_BIO + b else Float32(0))
-             for k in range(m):  # small-loop(states)
--                tx0[unsafe_offset=u * n2 + m + k] = Float32(1.0) if group == PK_DIR_INITIAL and k == d else Float32(0)
-+                tx0[unsafe_offset=u * n2 + m + k] = Float32(1.0) if group == PK_DIR_INITIAL and k == (d + 1) % m else Float32(0)  # SABOTAGE w1116-initial-wrong-state: the next state's unit
-                 tx0[unsafe_offset=u * n2 + k] = x0[unsafe_offset=i * m + k]
+@@ -441,4 +441,4 @@
+                 Float32(1.0) if k == d and group == PK_DIR_BIO + b else Float32(0))
+     for k in range(m):  # small-loop(states)
+-        tx0[unsafe_offset=u * n2 + m + k] = Float32(1.0) if group == PK_DIR_INITIAL and k == d else Float32(0)
++        tx0[unsafe_offset=u * n2 + m + k] = Float32(1.0) if group == PK_DIR_INITIAL and k == (d + 1) % m else Float32(0)  # SABOTAGE w1116-initial-wrong-state: the next state's unit
+         tx0[unsafe_offset=u * n2 + k] = x0[unsafe_offset=i * m + k]

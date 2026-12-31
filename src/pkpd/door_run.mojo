@@ -11,6 +11,7 @@ here and names each buffer again after the call. Typed values and addresses only
 import. Split across the host's cores as before (host_parallelize over chunks). expm_multiply's time grid is
 pkpd/expm_call.mojo's (lane w814): linalg alone calls it, and its library compiles none of this file."""
 from core.host_parallel import host_parallelize
+from core.pinned_scalar import pk_a, pk_q
 from pkpd.codes import PK_STAT_WORDS, PK3_PARAMS
 
 #: Records per host task of the subjects' search in ID (lane audit-devices).
@@ -154,7 +155,7 @@ def pk_catalogue_fill(code: Int, p: MutPointer[Float32, MutAnyOrigin], pb: Int, 
         prm[unsafe_offset=kb + k] = Float32(0)
     var o = 1 if code == PK_CAT_ONE_ORAL or code == PK_CAT_TWO_ORAL else 0
     var c = o   # the central compartment (0-based)
-    var k10 = p[unsafe_offset=pb + o] / p[unsafe_offset=pb + o + 1]
+    var k10 = pk_q(p[unsafe_offset=pb + o], p[unsafe_offset=pb + o + 1])
     if o == 1:
         var ka = p[unsafe_offset=pb]
         prm[unsafe_offset=kb + 0 + 0 * n] = -ka
@@ -162,9 +163,9 @@ def pk_catalogue_fill(code: Int, p: MutPointer[Float32, MutAnyOrigin], pb: Int, 
     if code == PK_CAT_ONE or code == PK_CAT_ONE_ORAL:
         prm[unsafe_offset=kb + c + c * n] = -k10
         return True
-    var k12 = p[unsafe_offset=pb + o + 2] / p[unsafe_offset=pb + o + 1]
-    var k21 = p[unsafe_offset=pb + o + 2] / p[unsafe_offset=pb + o + 3]
-    prm[unsafe_offset=kb + c + c * n] = -(k10 + k12)
+    var k12 = pk_q(p[unsafe_offset=pb + o + 2], p[unsafe_offset=pb + o + 1])
+    var k21 = pk_q(p[unsafe_offset=pb + o + 2], p[unsafe_offset=pb + o + 3])
+    prm[unsafe_offset=kb + c + c * n] = -pk_a(k10, k12)
     prm[unsafe_offset=kb + c + (c + 1) * n] = k21
     prm[unsafe_offset=kb + (c + 1) + c * n] = k12
     prm[unsafe_offset=kb + (c + 1) + (c + 1) * n] = -k21
@@ -233,7 +234,7 @@ def pk_catalogue_tangent(code: Int, p: MutPointer[Float32, MutAnyOrigin], pb: In
         Q:   K[c, c], K[c, c + 1] = k21, K[c + 1, c], K[c + 1, c + 1] = -k21
                                                               -> -1 / V, 1 / V2, 1 / V, -1 / V2
         V2:  K[c, c + 1], K[c + 1, c + 1]                     -> -k21 / V2, k21 / V2
-    Quotients and one sum, as the fill's own (no product a compiler could fuse)."""
+    Quotients and one sum, as the fill's own (core/pinned_scalar.mojo's: a lent call makes them on the device)."""
     for k in range(n * n):  # small-loop(states: the n x n matrix, n <= 3)
         dk[unsafe_offset=kb + k] = Float32(0)
     var o = 1 if code == PK_CAT_ONE_ORAL or code == PK_CAT_TWO_ORAL else 0
@@ -241,34 +242,34 @@ def pk_catalogue_tangent(code: Int, p: MutPointer[Float32, MutAnyOrigin], pb: In
     var two = code == PK_CAT_TWO or code == PK_CAT_TWO_ORAL
     var cl = p[unsafe_offset=pb + o]
     var v = p[unsafe_offset=pb + o + 1]
-    var k10 = cl / v
+    var k10 = pk_q(cl, v)
     if o == 1 and d == 0:
         dk[unsafe_offset=kb + 0 + 0 * n] = Float32(-1.0)
         dk[unsafe_offset=kb + c + 0 * n] = Float32(1.0)
         return
     var which = d - o   # 0 CL, 1 V, 2 Q, 3 V2
     if which == 0:
-        dk[unsafe_offset=kb + c + c * n] = -(Float32(1.0) / v)
+        dk[unsafe_offset=kb + c + c * n] = -pk_q(Float32(1.0), v)
         return
     if not two:
         if which == 1:
-            dk[unsafe_offset=kb + c + c * n] = k10 / v
+            dk[unsafe_offset=kb + c + c * n] = pk_q(k10, v)
         return
     var q = p[unsafe_offset=pb + o + 2]
     var v2 = p[unsafe_offset=pb + o + 3]
-    var k12 = q / v
-    var k21 = q / v2
+    var k12 = pk_q(q, v)
+    var k21 = pk_q(q, v2)
     if which == 1:
-        dk[unsafe_offset=kb + c + c * n] = (k10 + k12) / v
-        dk[unsafe_offset=kb + (c + 1) + c * n] = -(k12 / v)
+        dk[unsafe_offset=kb + c + c * n] = pk_q(pk_a(k10, k12), v)
+        dk[unsafe_offset=kb + (c + 1) + c * n] = -pk_q(k12, v)
     elif which == 2:
-        dk[unsafe_offset=kb + c + c * n] = -(Float32(1.0) / v)
-        dk[unsafe_offset=kb + c + (c + 1) * n] = Float32(1.0) / v2
-        dk[unsafe_offset=kb + (c + 1) + c * n] = Float32(1.0) / v
-        dk[unsafe_offset=kb + (c + 1) + (c + 1) * n] = -(Float32(1.0) / v2)
+        dk[unsafe_offset=kb + c + c * n] = -pk_q(Float32(1.0), v)
+        dk[unsafe_offset=kb + c + (c + 1) * n] = pk_q(Float32(1.0), v2)
+        dk[unsafe_offset=kb + (c + 1) + c * n] = pk_q(Float32(1.0), v)
+        dk[unsafe_offset=kb + (c + 1) + (c + 1) * n] = -pk_q(Float32(1.0), v2)
     elif which == 3:
-        dk[unsafe_offset=kb + c + (c + 1) * n] = -(k21 / v2)
-        dk[unsafe_offset=kb + (c + 1) + (c + 1) * n] = k21 / v2
+        dk[unsafe_offset=kb + c + (c + 1) * n] = -pk_q(k21, v2)
+        dk[unsafe_offset=kb + (c + 1) + (c + 1) * n] = pk_q(k21, v2)
 
 
 def pk_three_matrix(p: MutPointer[Float32, MutAnyOrigin], pb: Int, n: Int, d: Int,
@@ -289,13 +290,13 @@ def pk_three_matrix(p: MutPointer[Float32, MutAnyOrigin], pb: Int, n: Int, d: In
     var v2 = p[unsafe_offset=pb + 3]
     var q3 = p[unsafe_offset=pb + 4]
     var v3 = p[unsafe_offset=pb + 5]
-    var k10 = cl / v1
-    var k12 = q2 / v1
-    var k21 = q2 / v2
-    var k13 = q3 / v1
-    var k31 = q3 / v3
+    var k10 = pk_q(cl, v1)
+    var k12 = pk_q(q2, v1)
+    var k21 = pk_q(q2, v2)
+    var k13 = pk_q(q3, v1)
+    var k31 = pk_q(q3, v3)
     if d < 0:
-        k[unsafe_offset=kb + c + c * n] = -((k10 + k12) + k13)
+        k[unsafe_offset=kb + c + c * n] = -pk_a(pk_a(k10, k12), k13)
         k[unsafe_offset=kb + c + (c + 1) * n] = k21
         k[unsafe_offset=kb + c + (c + 2) * n] = k31
         k[unsafe_offset=kb + (c + 1) + c * n] = k12
@@ -308,27 +309,27 @@ def pk_three_matrix(p: MutPointer[Float32, MutAnyOrigin], pb: Int, n: Int, d: In
             k[unsafe_offset=kb + 1] = ka
         return
     if d == 0:    # CL
-        k[unsafe_offset=kb + c + c * n] = -(Float32(1.0) / v1)
+        k[unsafe_offset=kb + c + c * n] = -pk_q(Float32(1.0), v1)
     elif d == 1:  # V1
-        k[unsafe_offset=kb + c + c * n] = ((k10 + k12) + k13) / v1
-        k[unsafe_offset=kb + (c + 1) + c * n] = -(k12 / v1)
-        k[unsafe_offset=kb + (c + 2) + c * n] = -(k13 / v1)
+        k[unsafe_offset=kb + c + c * n] = pk_q(pk_a(pk_a(k10, k12), k13), v1)
+        k[unsafe_offset=kb + (c + 1) + c * n] = -pk_q(k12, v1)
+        k[unsafe_offset=kb + (c + 2) + c * n] = -pk_q(k13, v1)
     elif d == 2:  # Q2
-        k[unsafe_offset=kb + c + c * n] = -(Float32(1.0) / v1)
-        k[unsafe_offset=kb + c + (c + 1) * n] = Float32(1.0) / v2
-        k[unsafe_offset=kb + (c + 1) + c * n] = Float32(1.0) / v1
-        k[unsafe_offset=kb + (c + 1) + (c + 1) * n] = -(Float32(1.0) / v2)
+        k[unsafe_offset=kb + c + c * n] = -pk_q(Float32(1.0), v1)
+        k[unsafe_offset=kb + c + (c + 1) * n] = pk_q(Float32(1.0), v2)
+        k[unsafe_offset=kb + (c + 1) + c * n] = pk_q(Float32(1.0), v1)
+        k[unsafe_offset=kb + (c + 1) + (c + 1) * n] = -pk_q(Float32(1.0), v2)
     elif d == 3:  # V2
-        k[unsafe_offset=kb + c + (c + 1) * n] = -(k21 / v2)
-        k[unsafe_offset=kb + (c + 1) + (c + 1) * n] = k21 / v2
+        k[unsafe_offset=kb + c + (c + 1) * n] = -pk_q(k21, v2)
+        k[unsafe_offset=kb + (c + 1) + (c + 1) * n] = pk_q(k21, v2)
     elif d == 4:  # Q3
-        k[unsafe_offset=kb + c + c * n] = -(Float32(1.0) / v1)
-        k[unsafe_offset=kb + c + (c + 2) * n] = Float32(1.0) / v3
-        k[unsafe_offset=kb + (c + 2) + c * n] = Float32(1.0) / v1
-        k[unsafe_offset=kb + (c + 2) + (c + 2) * n] = -(Float32(1.0) / v3)
+        k[unsafe_offset=kb + c + c * n] = -pk_q(Float32(1.0), v1)
+        k[unsafe_offset=kb + c + (c + 2) * n] = pk_q(Float32(1.0), v3)
+        k[unsafe_offset=kb + (c + 2) + c * n] = pk_q(Float32(1.0), v1)
+        k[unsafe_offset=kb + (c + 2) + (c + 2) * n] = -pk_q(Float32(1.0), v3)
     elif d == 5:  # V3
-        k[unsafe_offset=kb + c + (c + 2) * n] = -(k31 / v3)
-        k[unsafe_offset=kb + (c + 2) + (c + 2) * n] = k31 / v3
+        k[unsafe_offset=kb + c + (c + 2) * n] = -pk_q(k31, v3)
+        k[unsafe_offset=kb + (c + 2) + (c + 2) * n] = pk_q(k31, v3)
     elif d == 6 and n == 4:  # KA (the IV route does not read it: its derivative is 0)
         k[unsafe_offset=kb + 0] = Float32(-1.0)
         k[unsafe_offset=kb + 1] = Float32(1.0)
@@ -364,73 +365,83 @@ def pk_tangent_units(group: Int, three: Bool, code: Int, ka_first: Bool, linear:
     var per = PK_SUBJECTS_PER_TASK
     var tasks = (units + per - 1) // per
     var mm = m * m
-    var n2 = 2 * m
     # one unit's K and dK, 2 m m words a task
     var scratch = List[Float32](length=max(tasks, 1) * 2 * mm, fill=Float32(0))
     var sp = _F32A(unsafe_from_address=Int(scratch.unsafe_ptr()))
 
     def fill(task: Int) {imm base, imm given, imm dmod, imm x0, imm row, imm tdmod, imm tx0, imm sp, imm group,
                          imm three, imm code, imm ka_first, imm linear, imm m, imm s, imm units, imm per, imm mm,
-                         imm n2, imm base_stride, imm given_w, imm row_stride, imm half}:
-        var kat = task * 2 * mm
-        var dat = kat + mm
+                         imm base_stride, imm given_w, imm row_stride, imm half}:
         for u in range(task * per, min(units, (task + 1) * per)):  # the task's units
-            var d = u // s
-            var i = u % s
-            # K and dK of this unit
-            if three:
-                pk_three_matrix(base, i * base_stride, m, -1, sp, kat)
-            else:
-                for w in range(mm):  # small-loop(states: the subject's m x m matrix)
-                    sp[unsafe_offset=kat + w] = base[unsafe_offset=i * base_stride + w]
-            for w in range(mm):  # small-loop(states: dK, 0 unless the group moves K)
-                sp[unsafe_offset=dat + w] = Float32(0)
-            if group == PK_DIR_RATE:
-                sp[unsafe_offset=dat + (d // m) + (d % m) * m] = Float32(1.0)
-            elif group == PK_DIR_CATALOGUE:
-                pk_catalogue_tangent(code, given, i * given_w, m, d, sp, dat)
-            elif group == PK_DIR_THREE:
-                var dd = d
-                if ka_first:
-                    dd = 6 if d == 0 else d - 1
-                pk_three_matrix(base, i * base_stride, m, dd, sp, dat)
-            elif group == PK_DIR_GIVEN:
-                for w in range(mm):  # small-loop(states: the caller's dK of this unit)
-                    sp[unsafe_offset=dat + w] = given[unsafe_offset=u * given_w + w]
-            var rb = u * row_stride
-            if linear:
-                for c in range(m):  # small-loop(states: the 2 m x 2 m matrix's four blocks, by column)
-                    for r in range(m):  # small-loop(states: one column's rows)
-                        var kv = sp[unsafe_offset=kat + r + c * m]
-                        row[unsafe_offset=rb + r + c * n2] = kv
-                        row[unsafe_offset=rb + m + r + c * n2] = sp[unsafe_offset=dat + r + c * m]
-                        row[unsafe_offset=rb + r + (m + c) * n2] = Float32(0)
-                        row[unsafe_offset=rb + m + r + (m + c) * n2] = kv
-            else:
-                for w in range(half):  # small-loop(the subject's row: K and the terms' parameters)
-                    row[unsafe_offset=rb + w] = base[unsafe_offset=i * base_stride + w]
-                    row[unsafe_offset=rb + half + w] = Float32(0)
-                for w in range(mm):  # small-loop(states: dK)
-                    row[unsafe_offset=rb + half + w] = sp[unsafe_offset=dat + w]
-                if group == PK_DIR_TERM:
-                    row[unsafe_offset=rb + half + mm + d] = Float32(1.0)
-                elif group == PK_DIR_GIVEN:
-                    for w in range(mm, half):  # small-loop(the caller's dterms of this unit)
-                        row[unsafe_offset=rb + half + w] = given[unsafe_offset=u * given_w + w]
-            for b in range(4):  # small-loop(the four dose modifiers)
-                for k in range(m):  # small-loop(states)
-                    tdmod[unsafe_offset=u * 4 * n2 + b * n2 + k] = dmod[unsafe_offset=i * 4 * m + b * m + k]
-                    # the derivative's compartments: THE DIRECTION of the dose modifiers (pkpd/engine.mojo THE DOSE
-                    # DIRECTIONS), 1 at the compartment a dose direction asks and 0 everywhere else
-                    # (block b of F, ALAG, R, D is the group PK_DIR_BIO + b)
-                    tdmod[unsafe_offset=u * 4 * n2 + b * n2 + m + k] = (
-                        Float32(1.0) if k == d and group == PK_DIR_BIO + b else Float32(0))
-            for k in range(m):  # small-loop(states)
-                tx0[unsafe_offset=u * n2 + m + k] = Float32(1.0) if group == PK_DIR_INITIAL and k == d else Float32(0)
-                tx0[unsafe_offset=u * n2 + k] = x0[unsafe_offset=i * m + k]
+            pk_tangent_unit(base, given, dmod, x0, row, tdmod, tx0, sp, task * 2 * mm, group, three, code, ka_first, linear,
+                            m, s, base_stride, given_w, row_stride, half, u)
 
     host_parallelize(fill, tasks, units * (4 * mm + half + 10 * m))
     _ = len(scratch)  # written by every task above
+
+
+@always_inline
+def pk_tangent_unit(base: _F32A, given: _F32A, dmod: _F32A, x0: _F32A, row: _F32A, tdmod: _F32A, tx0: _F32A, sp: _F32A,
+                    kat: Int, group: Int, three: Bool, code: Int, ka_first: Bool, linear: Bool, m: Int, s: Int,
+                    base_stride: Int, given_w: Int, row_stride: Int, half: Int, u: Int):
+    """Unit u of `pk_tangent_units`, its K and dK made in the 2 m m scratch words at sp[kat ..]: the one body of the host's
+    pass and of a lent call's launch (pkpd/door_device.mojo)."""
+    var mm = m * m
+    var n2 = 2 * m
+    var dat = kat + mm
+    var d = u // s
+    var i = u % s
+    # K and dK of this unit
+    if three:
+        pk_three_matrix(base, i * base_stride, m, -1, sp, kat)
+    else:
+        for w in range(mm):  # small-loop(states: the subject's m x m matrix)
+            sp[unsafe_offset=kat + w] = base[unsafe_offset=i * base_stride + w]
+    for w in range(mm):  # small-loop(states: dK, 0 unless the group moves K)
+        sp[unsafe_offset=dat + w] = Float32(0)
+    if group == PK_DIR_RATE:
+        sp[unsafe_offset=dat + (d // m) + (d % m) * m] = Float32(1.0)
+    elif group == PK_DIR_CATALOGUE:
+        pk_catalogue_tangent(code, given, i * given_w, m, d, sp, dat)
+    elif group == PK_DIR_THREE:
+        var dd = d
+        if ka_first:
+            dd = 6 if d == 0 else d - 1
+        pk_three_matrix(base, i * base_stride, m, dd, sp, dat)
+    elif group == PK_DIR_GIVEN:
+        for w in range(mm):  # small-loop(states: the caller's dK of this unit)
+            sp[unsafe_offset=dat + w] = given[unsafe_offset=u * given_w + w]
+    var rb = u * row_stride
+    if linear:
+        for c in range(m):  # small-loop(states: the 2 m x 2 m matrix's four blocks, by column)
+            for r in range(m):  # small-loop(states: one column's rows)
+                var kv = sp[unsafe_offset=kat + r + c * m]
+                row[unsafe_offset=rb + r + c * n2] = kv
+                row[unsafe_offset=rb + m + r + c * n2] = sp[unsafe_offset=dat + r + c * m]
+                row[unsafe_offset=rb + r + (m + c) * n2] = Float32(0)
+                row[unsafe_offset=rb + m + r + (m + c) * n2] = kv
+    else:
+        for w in range(half):  # small-loop(the subject's row: K and the terms' parameters)
+            row[unsafe_offset=rb + w] = base[unsafe_offset=i * base_stride + w]
+            row[unsafe_offset=rb + half + w] = Float32(0)
+        for w in range(mm):  # small-loop(states: dK)
+            row[unsafe_offset=rb + half + w] = sp[unsafe_offset=dat + w]
+        if group == PK_DIR_TERM:
+            row[unsafe_offset=rb + half + mm + d] = Float32(1.0)
+        elif group == PK_DIR_GIVEN:
+            for w in range(mm, half):  # small-loop(the caller's dterms of this unit)
+                row[unsafe_offset=rb + half + w] = given[unsafe_offset=u * given_w + w]
+    for b in range(4):  # small-loop(the four dose modifiers)
+        for k in range(m):  # small-loop(states)
+            tdmod[unsafe_offset=u * 4 * n2 + b * n2 + k] = dmod[unsafe_offset=i * 4 * m + b * m + k]
+            # the derivative's compartments: THE DIRECTION of the dose modifiers (pkpd/engine.mojo THE DOSE DIRECTIONS),
+            # 1 at the compartment a dose direction asks and 0 everywhere else (block b of F, ALAG, R, D is the group
+            # PK_DIR_BIO + b)
+            tdmod[unsafe_offset=u * 4 * n2 + b * n2 + m + k] = (
+                Float32(1.0) if k == d and group == PK_DIR_BIO + b else Float32(0))
+    for k in range(m):  # small-loop(states)
+        tx0[unsafe_offset=u * n2 + m + k] = Float32(1.0) if group == PK_DIR_INITIAL and k == d else Float32(0)
+        tx0[unsafe_offset=u * n2 + k] = x0[unsafe_offset=i * m + k]
 
 
 def pk_tangent_columns(columns_f: Int, columns_i: Int, rows: Int, dirs: Int, tiled_f: Int, tiled_i: Int):

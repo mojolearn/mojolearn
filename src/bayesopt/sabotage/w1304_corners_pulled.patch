@@ -1,0 +1,8 @@
+diff --git a/bayesopt/bayesopt_fn_entry.mojo b/bayesopt/bayesopt_fn_entry.mojo
+--- a/bayesopt/bayesopt_fn_entry.mojo
++++ b/bayesopt/bayesopt_fn_entry.mojo
+@@ -422,3 +422,3 @@
+     var d = head.whole(AH_D)
+-    if head.whole(AH_KIND) >= AK_KG:
++    if head.whole(AH_KIND) < 0:  # SABOTAGE (w1304-corners-pulled)
+         raise Error("NotImplementedError: " + where + ": the point where " + _acqf_name(head.whole(AH_KIND)) + " is largest has no derivative: it is a "

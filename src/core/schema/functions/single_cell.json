@@ -158,9 +158,9 @@
       "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 2, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 29, "floats": 0},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "values", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "dtype_pack": {"int": 16}, "pack": {"address": 3},
+        {"name": "values", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "dtype_pack": {"int": 16}, "device_read": ["F32", "F64"], "pack": {"address": 3},
          "dtype_text": "TypeError: long_frame: values must be float32 or float64; got {dtype_name}", "doc": "The table, shape (rows, bins)."},
-        {"name": "bins", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "rank_pack": {"int": 17}, "extents_pack": {"int": 18}, "dtype_pack": {"int": 26}, "pack": {"address": 4},
+        {"name": "bins", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "rank_pack": {"int": 17}, "extents_pack": {"int": 18}, "dtype_pack": {"int": 26}, "device_read": ["F32", "F64"], "pack": {"address": 4},
          "dtype_text": "TypeError: long_frame: bins must be float32 or float64; got {dtype_name}", "doc": "One value per column of values."}
       ],
       "params": [],

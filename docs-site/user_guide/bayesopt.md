@@ -73,6 +73,7 @@ The q-batch functions are means over fixed samples (`num_samples`, `seed`), so t
 with `sequential=True` finds many points one after another. `optimize_acqf_discrete` chooses from a list of points.
 
 A model's posterior and an acquisition function's values carry gradients in the points inside a recording `ops` session, so
-a saved program of `acqf_value` can be given to `optimize.minimize` with constraints of your own.
+a saved program of `acqf_value` can be given to `optimize.minimize` with constraints of your own. The gradients go on through
+the fit to `train_X`, `train_Y` and `train_Yvar`, and through the one point `optimize_acqf` finds of a function in closed form.
 
 The fit and every search run in one place, on the GPU or the CPU, in float64 for the process.
