@@ -1,8 +1,9 @@
 diff --git a/survival/rules_scorecard.mojo b/survival/rules_scorecard.mojo
 --- a/survival/rules_scorecard.mojo
 +++ b/survival/rules_scorecard.mojo
-@@ -93,3 +93,3 @@
+@@ -236,4 +236,4 @@
      if call.truth("intercept_based", False):
--        scaled = s.p.sub(scaled, _least(s, s.p.pick(has, scaled, s.p.full([1, 1], Float32(_FAR))), [1]))
-+        scaled = s.p.sub(scaled, _least(s, s.hold(s.p.pick(has, scaled, s.p.full([1, 1], Float32(_FAR)))), [1]))  # SABOTAGE w1106e-lowest-held (lane w1106g)
+-        lowest = _least(s, s.p.pick(has, scaled, s.p.full([1, 1], Float32(_FAR))), [1])
++        lowest = _least(s, s.hold(s.p.pick(has, scaled, s.p.full([1, 1], Float32(_FAR)))), [1])  # SABOTAGE w1106e-lowest-held (lane w1106g; recut by lane w1268)
+         scaled = s.p.sub(scaled, lowest)
      var made = s.p.mul(scaled, has)
