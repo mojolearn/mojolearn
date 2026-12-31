@@ -225,6 +225,8 @@ from optimize.function_rows_elementwise import (
 from orthopoly.function_rows_orthopoly import fn_orthopoly_route_serves, fn_orthopoly_route, FN_ORTHOPOLY_ROUTE_TABLES
 # lane w1237: stats.sampling (sampling/sampling_entry.mojo; the unit sampling serves it and holds nothing else)
 from sampling.function_rows_sampling import fn_sampling_route_serves, fn_sampling_route, FN_SAMPLING_ROUTE_TABLES
+# lane w1298: variational inference (vi/vi_fn_entry.mojo; the unit vi serves it and holds nothing else)
+from vi.function_rows_vi import fn_vi_route_serves, fn_vi_route, FN_VI_ROUTE_TABLES
 # lane w1243: scipy.constants' functions (constants/constants_entry.mojo; the unit constants), scipy.io's files (formats/io_entry.mojo;
 # the unit fileio) and the pictures' coordinates (plots/plots_entry.mojo; the unit plots); each unit holds nothing else
 from constants.function_rows_constants import fn_constants_route_serves, fn_constants_route, FN_CONSTANTS_ROUTE_TABLES
@@ -462,6 +464,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_io_route(table)
     if fn_plots_route_serves(table):  # lane w1243
         return fn_plots_route(table)
+    if fn_vi_route_serves(table):  # lane w1298
+        return fn_vi_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -498,4 +502,4 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_SPECIAL_ROUTE_TABLES + ", " + FN_LINEXT_ROUTE_TABLES + ", " + FN_DATASETS_ROUTE_TABLES + ", "
         + FN_OPTIMIZE_SEARCH_ROUTE_TABLES + ", " + FN_INTERPOLATE_ROUTE_TABLES + ", " + FN_OPERATORS_ROUTE_TABLES
         + ", " + FN_MULTIGRID_ROUTE_TABLES + ", " + FN_CATALOG_ROUTE_TABLES + ", " + FN_INTERPOLATIVE_ROUTE_TABLES
-        + ", " + FN_FEM_ROUTE_TABLES)
+        + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_VI_ROUTE_TABLES)

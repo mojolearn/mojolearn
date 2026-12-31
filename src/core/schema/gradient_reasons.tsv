@@ -445,3 +445,6 @@ io.netcdf_*	text	a file
 io.savemat	text	a file
 io.wavfile.*	text	a file
 io.whosmat	text	a file
+# ---- lane w1298: variational inference (infer.elbo_loss, of which a training step is made, has a rule)
+infer.svi_run	owed	the derivative of the steps in args and svi_state: each step's is a product with the second derivatives of the loss
+infer.svi_update	owed	the derivative of one step in args and svi_state: a product with the second derivatives of the loss

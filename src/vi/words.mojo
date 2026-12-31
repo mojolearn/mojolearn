@@ -79,7 +79,7 @@ comptime VS_PN = 29           # the parameters as the caller has them: P, but of
 comptime VO_STATE = 32        # the optimizer's numbers P, its two moments P each, the steps taken, the seed's two halves
 comptime VO_C = 33            # the parameters themselves (P): a scale and not its logarithm
 comptime VO_BOUNDS = 34       # a site's lower and upper end
-comptime VO_PRIOR_LOC = 35    # the declared priors (D each; 0 and 1 where none)
+comptime VO_PRIOR_LOC = 35    # the declared priors (D each; a scale of 0 where none)
 comptime VO_PRIOR_SCALE = 36
 comptime VO_NUM = 37          # the settings (VN_*)
 comptime VO_ARGS = 38
@@ -222,7 +222,7 @@ comptime GM_SCALE = 8         # init_scale's bits
 comptime GM_LEN = 9
 #: a site in either: its support, its numbers, its law, the bits of its two ends
 comptime PS_LEN = 5
-#: a program's head: whether it calls the library or is replayed for its size, its answers, their rows and columns, its inputs, the bytes of its path, the words of its plan
+#: a program's head: whether it is given, whether it is replayed, its answers, its inputs, the bytes of its path, the words of its plan, a 0
 comptime PP_LEN = 7
 
 

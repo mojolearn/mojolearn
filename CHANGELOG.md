@@ -4,6 +4,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Variational inference
+
+- **`mojolearn.infer`** fits a distribution to a Bayesian posterior, with NumPyro's names: `SVI` (`run`, `init`, `update`, `evaluate`,
+  `get_params`), the guides `AutoNormal`, `AutoMultivariateNormal`, `AutoLowRankMultivariateNormal`, `AutoDelta` and
+  `AutoLaplaceApproximation`, a `Guide` of your own, the losses `Trace_ELBO`, `TraceMeanField_ELBO`, `RenyiELBO` and `TraceGraph_ELBO`,
+  minibatches (`data_size`, `subsample_size`) and `Predictive`. The model is a saved `mojolearn.ops` program of its log density, its
+  sites on their own supports. Training runs on the device from the first step to the last, and one seed gives the same draws on every device.
+- **`infer.elbo_loss`** carries gradients in the guide's parameters and in the data, so it can be the objective of any optimizer or a part of a
+  larger recorded program; so do the draws, medians and quantiles of a guide, and predictions.
+
 ### Random variates of any density
 
 - **`stats.sampling`** has SciPy's samplers: `NumericalInversePolynomial` and `NumericalInverseHermite` (a fast quantile function of a

@@ -2312,7 +2312,7 @@ Beyond SciPy:
 | High | Differentiable convex optimization layers | CVXPYlayers | w1295 |
 | High | Model predictive control and differentiable control | control libraries | w1296 |
 | High | Polynomial chaos expansion | Chaospy | w1297 |
-| High | Variational inference | NumPyro, Pyro | w1298 |
+| High | Variational inference | NumPyro, Pyro | w1298: WRITTEN, not compiled, not run (`src/vi`, `mojolearn.infer`, docs/families/vi.md); owed: the derivative of the steps themselves (svi_run, svi_update), which takes second derivatives of the model's program |
 | High | Neural controlled differential equations | torchcde | w1299 |
 | High | Advanced manifold optimization | Pymanopt | w1300 |
 | - | Higher-order automatic differentiation, wider | - | with vmap (Fable) |
