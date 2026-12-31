@@ -1214,6 +1214,8 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         # with no Python reaches this compare, once per fit
         raise Error("ValueError: UMAP metric='precomputed' takes its k-NN distances as a sparse CSR X (n_samples x "
             + "n_samples), not dense rows")
+    if Int(slot[].params[12]) == 13 and d != 2:  # (lane w1289c: haversine, before either column's search)
+        raise Error("ValueError: haversine is only defined for 2 dimensional data")
     var cfg = _config(slot, n)
     var nc = cfg.n_components
     if call[].fit_output == MEMBER_OP_TRANSFORM:
