@@ -133,7 +133,7 @@
     },
     {
       "name": "scorecard_points",
-      "doc": "The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard). The binning, a table of bins of another length for each feature, is an object kept on the host, and its points are made there.",
+      "doc": "The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard). The binning, a table of bins of another length for each feature, is an object kept on the host, and the points, a table of the same form, are answered there.",
       "signature": ["binning", "coef", "intercept", "*", "scaling_method", "scaling_method_params", "intercept_based", "reverse_scorecard", "rounding", "metric_special", "metric_missing", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 3, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 29, "floats": 9},

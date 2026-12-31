@@ -37,7 +37,7 @@ diff --git a/astro/rotation_entry.mojo b/astro/rotation_entry.mojo
                  3, 1, 2, 0, 3, 2, 0, 1, 3, 0, 1, 2, 0, 1, 3, 2, 0, 2, 1, 3, 0, 3, 2, 1]
              var sizes: List[Float64] = [0.0, a5, b5, c5]
              for line in range(48):  # small-loop(the turns the cube's diagonals and axes do not give)
-@@ -428,10 +428,10 @@
+@@ -427,11 +427,11 @@
      if there:  # (the items one behind another in the call's arena on the device are the answer)
          var c = RotationCall()
          for k in range(len(items)):  # driver-loop: over the arrays given
