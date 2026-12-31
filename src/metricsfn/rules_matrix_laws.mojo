@@ -6,7 +6,8 @@ linalg.slogdet and the elementwise functions. With |A| a determinant and constan
 
   multivariate_normal   log f = -(q + log |S|) / 2, q = (x - m)' S^-1 (x - m); its entropy log |S| / 2; its cdf in x and mean:
                         d/dx_i = phi(x_i) times the cdf of the others given x_i, one call of the function a coordinate
-  multivariate_t        log f = -(df + d) / 2 log(1 + q / df) - log |S| / 2
+  multivariate_t        log f = -(df + d) / 2 log(1 + q / df) - log |S| / 2; its cdf in x and loc as the normal one's, the others given
+                        x_i Student's of df + 1 degrees
   matrix_normal         log f = -(tr(V^-1 D' U^-1 D) + p log |U| + n log |V|) / 2, D = X - M (n, p)
   matrix_t              log f = -(df + n + p - 1) / 2 log |I + U^-1 D V^-1 D'| - (p log |U| + n log |V|) / 2
   wishart               log f = ((n - d - 1) log |X| - tr(S^-1 X) - n log |S|) / 2
@@ -22,7 +23,7 @@ the lower triangle alone answers the same for a symmetric change. A vector given
 the identity, and has the gradient of those.
 
 REFUSED in words: the degrees of freedom and kappa (numbers of the call, never tensors), counts and numbers of trials (whole), a
-singular covariance (allow_singular), the cdf in the covariance and multivariate_t's cdf (integrals of their own), the mean edge of
+singular covariance (allow_singular), a cdf in the covariance (an integral of its own), the mean edge of
 a spanning tree and distances other than Euclid's in qmc.geometric_discrepancy.
 
 CARE: once per node, output and set of shapes; the loops are over coordinates of a cdf. State: none. Unsafe memory operations: none."""
@@ -35,7 +36,7 @@ comptime MATRIX_LAWS_FIRST = 20300
 
 comptime MATRIX_LAW_NAMES: StaticString = """
 stats.multivariate_normal.pdf,stats.multivariate_normal.logpdf,stats.multivariate_normal.entropy,stats.multivariate_normal.cdf
-stats.multivariate_t.pdf,stats.multivariate_t.logpdf,stats.multivariate_t.entropy
+stats.multivariate_t.pdf,stats.multivariate_t.logpdf,stats.multivariate_t.entropy,stats.multivariate_t.cdf
 stats.matrix_normal.pdf,stats.matrix_normal.logpdf,stats.matrix_normal.entropy,stats.matrix_t.pdf,stats.matrix_t.logpdf
 stats.wishart.pdf,stats.wishart.logpdf,stats.wishart.mode,stats.wishart.entropy,stats.wishart.mean,stats.wishart.var
 stats.invwishart.pdf,stats.invwishart.logpdf,stats.invwishart.mode,stats.invwishart.entropy,stats.invwishart.mean
@@ -64,6 +65,8 @@ def fn_matrix_laws_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if fn_matrix_laws_find(name) < 0:
         return String("")
+    if name == "stats.multivariate_t.cdf":
+        return String(". Its rule serves x and loc, at most 16 coordinates and a shape that is not singular")
     if name.endswith(".cdf"):
         return String(". Its rule serves x and mean, at most 16 coordinates and a covariance that is not singular")
     if name.startswith("stats.qmc."):
@@ -179,9 +182,11 @@ def _elliptical(call: RuleCall, mut s: RuleStatement, student: Bool, what: Strin
     var line = s.p.reshape(mean, [1, s.p.shapes[mean].count()])
     var apart = s.p.sub(s.p.reshape(x, [m, d]), line)
     if what == "cdf":
-        if student or s.wants(String("cov")) or s.arg(String("lower_limit")) >= 0 or d > _MOST_COORDINATES:
+        if (s.wants(String("shape") if student else String("cov")) or s.arg(String("lower_limit")) >= 0
+                or d > _MOST_COORDINATES):
             return -1
-        return _box(s, apart, full, m, d)
+        var degrees = call.real("df", 1.0) if student else 0.0
+        return _box(s, apart, full, m, d, degrees if degrees - degrees == 0.0 else 0.0)
     var inverse = _inverse(s, full)
     var distance = _last_sum(s, s.p.mul(s.p.matmul(apart, inverse), apart))
     var volume = _log_volume(s, full)
@@ -195,15 +200,22 @@ def _elliptical(call: RuleCall, mut s: RuleStatement, student: Bool, what: Strin
     return _as_density(call, s, logs)
 
 
-def _box(mut s: RuleStatement, apart: Int, cov: Int, m: Int, d: Int) raises -> Int:
-    """The normal cdf at the points `apart` (m, d) from the mean, as the numbers it is and its derivative in each coordinate."""
+def _box(mut s: RuleStatement, apart: Int, cov: Int, m: Int, d: Int, df: Float64) raises -> Int:
+    """The normal cdf (`df` 0), or Student's with `df` degrees of freedom, at the points `apart` (m, d) from the mean, as the numbers
+    it is and its derivative in each coordinate."""
     var slopes = List[Int]()
     for i in range(d):  # small-loop(the coordinates: at most _MOST_COORDINATES)
         var own = s.p.narrow(apart, 1, i, 1)
         var spread = s.p.reshape(s.p.narrow(s.p.narrow(cov, 0, i, 1), 1, i, 1), [1, 1])
-        var slope = s.formula(String("0.3989422804014327*exp(-0.5*x*x/v)/sqrt(v)"), [String("x"), String("v")], [own, spread])
+        var slope: Int
+        if df > 0.0:
+            slope = s.formula(String("exp(lgamma(0.5*(f+1))-lgamma(0.5*f)-0.5*log(3.141592653589793*f*v)-0.5*(f+1)*log1p(x*x/(f*v)))"),
+                              [String("x"), String("v"), String("f")], [own, spread, s.constant(df)])
+        else:
+            slope = s.formula(String("0.3989422804014327*exp(-0.5*x*x/v)/sqrt(v)"), [String("x"), String("v")], [own, spread])
         if d > 1:
-            # the other coordinates given this one: a normal law of d - 1
+            # the other coordinates given this one: a normal law of d - 1; a Student's of df + 1 degrees, whose scale has the factor
+            # (df + x_i^2 / S_ii) / (df + 1): the points are divided by its root
             var column = _without(s, s.p.narrow(cov, 1, i, 1), 0, i, d)
             var rest = _without(s, _without(s, cov, 0, i, d), 1, i, d)
             var given = s.p.div(column, spread)
@@ -211,8 +223,14 @@ def _box(mut s: RuleStatement, apart: Int, cov: Int, m: Int, d: Int) raises -> I
             var left = s.p.sub(rest, lost)
             var moved = s.p.matmul(own, s.p.transpose(given))
             var at = s.p.sub(_without(s, apart, 1, i, d), moved)
-            var others = s.p.call(String("stats.multivariate_normal.cdf"), [at, left],
-                                  String("\"x\": {\"@input\": 0}, \"cov\": {\"@input\": 1}"), [m])
+            var law = String("stats.multivariate_normal.cdf")
+            var members = String("\"x\": {\"@input\": 0}, \"cov\": {\"@input\": 1}")
+            if df > 0.0:
+                law = String("stats.multivariate_t.cdf")
+                members = String("\"x\": {\"@input\": 0}, \"shape\": {\"@input\": 1}, \"df\": ") + String(df + 1.0)
+                at = s.formula(String("a*sqrt((f+1)/(f+x*x/v))"), [String("a"), String("x"), String("v"), String("f")],
+                               [at, own, spread, s.constant(df)])
+            var others = s.p.call(law, [at, left], members, [m])
             slope = s.p.mul(slope, s.p.reshape(others, [m, 1]))
         slopes.append(slope)
     var by_point = s.p.join(slopes, 1)

@@ -6,6 +6,7 @@ INTERFACE): `rule_rows_drawn(operation, ask, made)`.
 
   resample.resample, utils.shuffle, model_selection.train_test_split   each row answered IS a row given: the function is asked with the
                                           rows' numbers in their place (21113)
+  stats.bootstrap, stats.permutation_test   resample/rules_resampled.mojo, whose table is resample's (21116)
 
 WHICH UNIT COMPILES IT: `meta`, the one that holds the table mojolearn.resample.functions.v1 (conformal/function_rows_f6a.mojo);
 train_test_split's table is mojolearn.msel.functions.v1 (unit metricsfn), and its rule is this one:
@@ -20,6 +21,7 @@ from autograd.function_rule_steps import _counting, _index
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_text import rule_value_text as _value_text
+from resample.rules_resampled import RESAMPLED_RULE, fn_resampled_find, fn_resampled_state, fn_resampled_words
 
 comptime DRAWN_RULE = 21113
 
@@ -69,16 +71,16 @@ struct DrawnRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
         var found = name == "resample.resample" or name == "utils.shuffle" or name == "model_selection.train_test_split"
-        return DRAWN_RULE if found else -1
+        return DRAWN_RULE if found else fn_resampled_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == DRAWN_RULE
+        return rule == DRAWN_RULE or rule == RESAMPLED_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
-        if DrawnRules.find(name) < 0:
-            return String("")
+        if DrawnRules.find(name) < 0 or fn_resampled_find(name) >= 0:
+            return fn_resampled_words(name)
         return String(". Its rule serves the arrays whose rows it answers, with respect to arrays")
 
     @staticmethod
@@ -91,7 +93,7 @@ struct DrawnRules(RuleFamily):
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
-        return _drawn(call, s)
+        return _drawn(call, s) if rule == DRAWN_RULE else fn_resampled_state(call, s)
 
 
 def rule_rows_drawn(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
