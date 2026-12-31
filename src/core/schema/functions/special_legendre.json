@@ -55,7 +55,7 @@
     },
     {
       "name": "legendre_p_all",
-      "doc": "The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].",
+      "doc": "The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). n is one number, read on the host; z is read where it lies. Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].",
       "signature": ["n", "z", "*", "diff_n", "device"], "entry": {"operation": 154}, "host_read": ["n"], "arrays": ["n", "z"]
     },
     {
@@ -65,7 +65,7 @@
     },
     {
       "name": "assoc_legendre_p_all",
-      "doc": "The associated Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives (scipy.special.assoc_legendre_p_all), of shape (diff_n + 1, n + 1, 2 m + 1, ...); entry k of the third axis is order k, a negative index a negative order. As assoc_legendre_p.",
+      "doc": "The associated Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives (scipy.special.assoc_legendre_p_all), of shape (diff_n + 1, n + 1, 2 m + 1, ...); entry k of the third axis is order k, a negative index a negative order. n and m are single numbers, read on the host; z is read where it lies. As assoc_legendre_p.",
       "signature": ["n", "m", "z", "*", "branch_cut", "norm", "diff_n", "device"], "entry": {"operation": 156}, "host_read": ["n", "m"], "arrays": ["n", "m", "z", "branch_cut"], "params": ["norm", "diff_n", "device"]
     },
     {
@@ -75,7 +75,7 @@
     },
     {
       "name": "sph_legendre_p_all",
-      "doc": "The spherical Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives in theta (scipy.special.sph_legendre_p_all), of shape (diff_n + 1, n + 1, 2 |m| + 1, ...); entry k of the third axis is order k, a negative index a negative order. As sph_legendre_p.",
+      "doc": "The spherical Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives in theta (scipy.special.sph_legendre_p_all), of shape (diff_n + 1, n + 1, 2 |m| + 1, ...); entry k of the third axis is order k, a negative index a negative order. n and m are single numbers, read on the host; theta is read where it lies. As sph_legendre_p.",
       "signature": ["n", "m", "theta", "*", "diff_n", "device"], "entry": {"operation": 158}, "host_read": ["n", "m"], "arrays": ["n", "m", "theta"]
     },
     {
@@ -90,7 +90,7 @@
     },
     {
       "name": "sph_harm_y_all",
-      "doc": "The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. With diff_n also their gradients and Hessians, as sph_harm_y.",
+      "doc": "The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. With diff_n also their gradients and Hessians, as sph_harm_y. n and m are single numbers, read on the host; the angles are read where they lie.",
       "signature": ["n", "m", "theta", "phi", "*", "diff_n", "device"], "entry": {"operation": 160}, "host_read": ["n", "m"], "arrays": ["n", "m", "theta", "phi"],
       "outputs": [
         {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "complex64 when theta's and phi's arrays are float32, else complex128."},

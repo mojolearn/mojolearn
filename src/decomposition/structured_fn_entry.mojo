@@ -1145,56 +1145,66 @@ def _coefficient_matrices[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr
 def _order_matrices[DEVICE: Bool](operation: Int, q: FnIntPtr) raises -> FnResult:
     """The matrices of an order n (int 30): dft (31 scale: 0 None, 1 'sqrtn', 2 'n'), hadamard (31 the dtype), helmert (31
     full), hilbert, invhilbert (31 exact), pascal and invpascal (31 kind, 32 exact), tri (31 M given, 32 M, 33 k, 34 the
-    dtype)."""
+    dtype). They are lent nothing: int 39 says that the caller, a session of the device, keeps the answer there (schema
+    "device_answers")."""
     var n = max(q[unsafe_offset=SF_P], 0)
     var square: List[Int] = [n, n]
     var one = List[Int]()
     var none = _no_numbers[DEVICE]()
+    var stays = False
+    comptime if DEVICE:
+        stays = q[unsafe_offset=SF_P + 9] != 0
+    var answers = LentAnswers(stays)
+    var place = 4 if stays else 0  # (`sg_run`'s bit of an answer on the device)
     if operation == SF_DFT:
         var fields = _one_field(String("m"), FN_C128)
-        var dst = fields.alloc(0, square)
+        var dst = answers.alloc(fields, 0, square)
         if n > 0:
-            _dft[DEVICE](n, q[unsafe_offset=SF_P + 1], dst)
+            _dft[DEVICE](n, q[unsafe_offset=SF_P + 1], dst, place)
+        answers.give(fields)
         return fields^
     if operation == SF_HADAMARD:
         if q[unsafe_offset=SF_P] < 1 or (n & (n - 1)) != 0:
             raise Error("ValueError: n must be a positive integer, and n must be a power of 2")
         var dtype = q[unsafe_offset=SF_P + 1]
         var fields = _one_field(String("H"), dtype)
-        var dst = fields.alloc(0, square)
+        var dst = answers.alloc(fields, 0, square)
         if dtype == FN_F32 or dtype == FN_I32:
             var signs: List[UInt32] = [UInt32(0x3F800000), UInt32(0xBF800000)]
             if dtype == FN_I32:
                 signs = [UInt32(1), UInt32(0xFFFFFFFF)]
             sg_run[SG_HADAMARD, DType.uint32, DEVICE](Int(signs.unsafe_ptr()), 1, 2, 0, 0, 0, _first(), _first(), n, n, 0,
-                                                      dst)
+                                                      dst, place, dtype)
             _ = len(signs)  # read through its address above
         else:
             var signs: List[UInt64] = [D64_ONE, D64_ONE ^ D64_SIGN]
             if dtype == FN_I64:
                 signs = [UInt64(1), UInt64(0xFFFFFFFFFFFFFFFF)]
             sg_run[SG_HADAMARD, DType.uint64, DEVICE](Int(signs.unsafe_ptr()), 1, 2, 0, 0, 0, _first(), _first(), n, n, 0,
-                                                      dst)
+                                                      dst, place, dtype)
             _ = len(signs)  # read through its address above
+        answers.give(fields)
         return fields^
     if operation == SF_HELMERT:
         if n < 1:
             raise Error("ValueError: mojolearn.linalg.helmert: n must be at least 1, got " + String(q[unsafe_offset=SF_P]))
         var first = 0 if q[unsafe_offset=SF_P + 1] != 0 else 1
         return _formulas[SF_HELMERT_ENTRY, DEVICE](String("M"), False, none, none, _first(), _first(), one, n - first, n, n,
-                                                   first, 4)
+                                                   first, 4, False, stays)
     if operation == SF_HILBERT:
-        return _formulas[SF_HILBERT_ENTRY, DEVICE](String("h"), False, none, none, _first(), _first(), one, n, n, n, 0, 1)
+        return _formulas[SF_HILBERT_ENTRY, DEVICE](String("h"), False, none, none, _first(), _first(), one, n, n, n, 0, 1,
+                                                   False, stays)
     if operation == SF_INVHILBERT:
         if q[unsafe_offset=SF_P + 1] == 0:
             return _formulas[SF_INVHILBERT_ENTRY, DEVICE](String("invh"), False, none, none, _first(), _first(), one, n, n,
-                                                          n, 0, 3 * n)
+                                                          n, 0, 3 * n, False, stays)
         if n > 14:
             raise Error("ValueError: mojolearn.linalg.invhilbert: exact=True holds up to n = 14 (int64; SciPy answers "
                 + "Python integers beyond it); pass exact=False")
         var fields = _one_field(String("invh"), FN_I64)
-        sf_run[SF_INVHILBERT_WHOLE, DType.uint64, DEVICE](none, none, _first(), _first(), n, n, n, 0, 3 * n,
-                                                          fields.alloc(0, square))
+        var dst = answers.alloc(fields, 0, square)
+        sf_run[SF_INVHILBERT_WHOLE, DType.uint64, DEVICE](none, none, _first(), _first(), n, n, n, 0, 3 * n, dst, stays, True)
+        answers.give(fields)
         return fields^
     if operation == SF_PASCAL or operation == SF_INVPASCAL:
         var inverse = operation == SF_INVPASCAL
@@ -1204,11 +1214,12 @@ def _order_matrices[DEVICE: Bool](operation: Int, q: FnIntPtr) raises -> FnResul
             raise Error("ValueError: mojolearn.linalg." + (String("invpascal") if inverse else String("pascal"))
                 + ": exact=True holds up to n = 34 (int64; SciPy answers Python integers beyond it); pass exact=False")
         var fields = _one_field(String("p"), FN_I64 if exact else FN_F64)
-        var dst = fields.alloc(0, square)
+        var dst = answers.alloc(fields, 0, square)
         if n > 0 and exact:
-            pa_run[True, DEVICE](n, kind, inverse, dst)
+            pa_run[True, DEVICE](n, kind, inverse, dst, stays)
         elif n > 0:
-            pa_run[False, DEVICE](n, kind, inverse, dst)
+            pa_run[False, DEVICE](n, kind, inverse, dst, stays)
+        answers.give(fields)
         return fields^
     var cols = q[unsafe_offset=SF_P + 2] if q[unsafe_offset=SF_P + 1] != 0 else n
     if q[unsafe_offset=SF_P] < 0 or cols < 0:
@@ -1216,21 +1227,22 @@ def _order_matrices[DEVICE: Bool](operation: Int, q: FnIntPtr) raises -> FnResul
     var single = q[unsafe_offset=SF_P + 4] == FN_F32
     var fields = _one_field(String("tri"), FN_F32 if single else FN_F64)
     var shape: List[Int] = [n, cols]
-    var dst = fields.alloc(0, shape)
+    var dst = answers.alloc(fields, 0, shape)
     if single:
         var ones = List[UInt32](length=1, fill=UInt32(0x3F800000))
         sg_run[SG_TRI, DType.uint32, DEVICE](Int(ones.unsafe_ptr()), 1, 1, 0, 0, 0, _first(), _first(), n, cols,
-                                             q[unsafe_offset=SF_P + 3], dst)
+                                             q[unsafe_offset=SF_P + 3], dst, place, FN_F32)
         _ = len(ones)  # read through its address above
     else:
         var ones = List[UInt64](length=1, fill=D64_ONE)
         sg_run[SG_TRI, DType.uint64, DEVICE](Int(ones.unsafe_ptr()), 1, 1, 0, 0, 0, _first(), _first(), n, cols,
-                                             q[unsafe_offset=SF_P + 3], dst)
+                                             q[unsafe_offset=SF_P + 3], dst, place, FN_F64)
         _ = len(ones)  # read through its address above
+    answers.give(fields)
     return fields^
 
 
-def _dft[DEVICE: Bool](n: Int, scale: Int, dst: Int) raises:
+def _dft[DEVICE: Bool](n: Int, scale: Int, dst: Int, place: Int) raises:
     """exp(-2 pi i j k / n) over sqrt(n) (scale 1) or n (scale 2) as (re, im) pairs: the n roots once, by the FFT's own
     twiddle rule (x_fft/fft_plan.mojo), then n^2 copies."""
     var by = Float64(1.0)
@@ -1247,7 +1259,7 @@ def _dft[DEVICE: Bool](n: Int, scale: Int, dst: Int) raises:
         rp.unsafe_store(2 * t + 1, (Float64(0.0) - cs[1]) / by)
 
     host_parallelize(root, n, 64 * n)
-    sg_run[SG_DFT, DType.uint64, DEVICE](Int(rp), 1, 2 * n, 0, 0, 0, _first(), _first(), n, 2 * n, 0, dst)
+    sg_run[SG_DFT, DType.uint64, DEVICE](Int(rp), 1, 2 * n, 0, 0, 0, _first(), _first(), n, 2 * n, 0, dst, place, FN_F64)
     _ = len(roots)  # read through its address above
 
 

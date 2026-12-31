@@ -22,12 +22,12 @@
       "conformance": {"refusal": {"param": "n", "kind": "str", "value": "two", "text": "TypeError: mojolearn.special:n must be a whole number, got str"}}
     },
     "arrays": {
-      "coef": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "The polynomial's coefficients, the highest power first: a line of at least one, or one number."},
+      "coef": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 9}, "doc": "The polynomial's coefficients, the highest power first: a line of at least one, or one number."},
       "kept": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The polynomial's coefficients, the highest power first: a line of at least one, or one number."},
-      "other": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F64"], "dtype_pack": {"int": 19}, "doc": "The other polynomial's coefficients, the highest power first, or a number."},
-      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F64"], "dtype_pack": {"int": 19}, "doc": "The points, any shape."},
+      "other": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "doc": "The other polynomial's coefficients, the highest power first, or a number."},
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 19}, "doc": "The points, any shape."},
       "evaluation": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "doc": "What legendre, jacobi and the other orthogonal polynomials answer under that name; None or empty: the values are of the coefficients."},
-      "grad_y": {"role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F64"], "dtype_pack": {"int": 39}, "doc": "The gradient of the values, of their shape."}
+      "grad_y": {"role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 39}, "doc": "The gradient of the values, of their shape."}
     },
     "params": {
       "n": {"type": "number", "required": true, "default": null, "pack": {"int": 40}, "kind_texts": ["", "TypeError: mojolearn.special:n must be a whole number, got float", "TypeError: mojolearn.special:n must be a whole number, got bool", "TypeError: mojolearn.special:n must be a whole number, got str", "TypeError: mojolearn.special:n must be a whole number, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, at least 0."},
@@ -117,7 +117,7 @@
     },
     {
       "name": "poly1d_coefficients",
-      "doc": "What poly1d(c_or_r, r) makes once: the coefficients without their leading zeros, or, with r=True, those of the polynomial that has the numbers as its zeros and leads with 1. Example: poly1d_coefficients([1, 2], r=True) has coef [1, -3, 2].",
+      "doc": "What poly1d(c_or_r, r) makes once: the coefficients without their leading zeros, or, with r=True, those of the polynomial that has the numbers as its zeros and leads with 1. How many leading zeros there are decides how long the answer is, so the numbers are read on the host. Example: poly1d_coefficients([1, 2], r=True) has coef [1, -3, 2].",
       "signature": ["c_or_r", "r", "variable", "*", "device"], "entry": {"operation": 15},
       "arrays": [{"like": "kept", "name": "c_or_r", "doc": "The coefficients, the highest power first, or (r=True) the zeros."}],
       "params": [
@@ -158,7 +158,7 @@
     },
     {
       "name": "poly1d_roots",
-      "doc": "The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. In a session the roots have a gradient in coef, refused where roots meet. Example: poly1d_roots([1, 0, -1]) is [-1, 1].",
+      "doc": "The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. In a session the roots have a gradient in coef, refused where roots meet. Example: poly1d_roots([1, 0, -1]) is [-1, 1].",
       "signature": ["coef", "nodes", "*", "device"], "entry": {"operation": 18},
       "arrays": [{"like": "kept", "name": "coef"}, {"name": "nodes", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The zeros the polynomial holds, or None or empty to find them."}],
       "params": ["device"],
@@ -167,7 +167,7 @@
     },
     {
       "name": "poly1d_order",
-      "doc": "The degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0. Example: poly1d_order([0, 2, 1]) is 1.",
+      "doc": "The degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0. It is a count, made on the host from the coefficients. Example: poly1d_order([0, 2, 1]) is 1.",
       "signature": ["coef", "*", "device"], "entry": {"operation": 29},
       "arrays": [{"like": "kept", "name": "coef"}], "params": ["device"],
       "outputs": [{"name": "order", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The degree, a number."}],
@@ -253,7 +253,7 @@
     },
     {
       "name": "poly1d_weight_func",
-      "doc": "The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. Example: with the evaluation of chebyu(2), [2, 2, 0, 0, 1], it is sqrt(1 - x^2): 0.8 at 0.6, and with derivative=True -0.75.",
+      "doc": "The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. The evaluation names the polynomial's family and is read on the host; x is read where it lies. In a session it has a gradient in x. Example: with the evaluation of chebyu(2), [2, 2, 0, 0, 1], it is sqrt(1 - x^2): 0.8 at 0.6, and with derivative=True -0.75.",
       "signature": ["x", "evaluation", "*", "derivative", "device"], "entry": {"operation": 30},
       "arrays": ["x", {"like": "evaluation", "doc": "What legendre, jacobi and the other orthogonal polynomials answer under that name; a polynomial without one has no weight function."}],
       "params": [{"name": "derivative", "type": "truthy", "default": false, "pack": {"int": 41}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The derivative in x for the value."}, "device"],
@@ -271,7 +271,7 @@
     },
     {
       "name": "poly1d_equal",
-      "doc": "Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. Example: poly1d_equal([0, 1, 2], [1, 2]) is True.",
+      "doc": "Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. The degrees are counted first, on the host, where both are read. Example: poly1d_equal([0, 1, 2], [1, 2]) is True.",
       "signature": ["coef", "other", "*", "device"], "entry": {"operation": 32},
       "arrays": [{"like": "kept", "name": "coef"}, {"name": "other", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The other polynomial's coefficients, the highest power first, or a number."}],
       "params": ["device"],

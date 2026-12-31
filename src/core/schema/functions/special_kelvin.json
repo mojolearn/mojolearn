@@ -35,7 +35,7 @@
   "functions": [
     {
       "name": "lqn",
-      "doc": "The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).",
+      "doc": "The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. n is one number, read on the host; z is read where it lies. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).",
       "signature": ["n", "z", "*", "device"], "entry": {"operation": 161}, "arrays": ["n", "z"], "params": ["device"],
       "outputs": [
         {"name": "Qn_z", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The functions, the degree along the first axis."},
@@ -151,7 +151,7 @@
     },
     {
       "name": "jnjnp_zeros",
-      "doc": "The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).",
+      "doc": "The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).",
       "signature": ["nt", "*", "device"], "entry": {"operation": 179}, "arrays": ["nt"], "params": ["device"],
       "outputs": [
         {"name": "zo", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The zeros, (nt,)."},

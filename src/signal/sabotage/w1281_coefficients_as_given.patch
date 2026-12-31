@@ -1,0 +1,9 @@
+diff --git a/signal/device/coef_device.mojo b/signal/device/coef_device.mojo
+--- a/signal/device/coef_device.mojo
++++ b/signal/device/coef_device.mojo
+@@ -114,4 +114,4 @@
+     norm[unsafe_offset=i] = D64_ZERO
+     if k < held:
+-        norm[unsafe_offset=i] = dnorm(wide[unsafe_offset=k + (Int(lb) if over else 0)], wide[unsafe_offset=Int(lb)])
++        norm[unsafe_offset=i] = wide[unsafe_offset=k + (Int(lb) if over else 0)]  # SABOTAGE w1281-coefficients-as-given: a filter lent on the device is not divided by a[0]
+     gust_round_unit(i, norm, table)

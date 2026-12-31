@@ -1,5 +1,5 @@
 function varargout = pbdv_seq(varargin)
-%PBDV_SEQ  The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).
+%PBDV_SEQ  The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. v and x are single numbers, read on the host: v says how long the answers are. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).
 %   [dv, dp] = mojolearn.special.pbdv_seq(v, x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     v: an array (F32/F64). The last order, one real number.

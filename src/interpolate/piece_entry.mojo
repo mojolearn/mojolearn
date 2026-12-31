@@ -14,13 +14,15 @@ from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
 from decomposition.structured_run import StWords
 from interpolate.admit import (
     IP_LIST, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_items,
-    ip_ends, ip_line, ip_axes_first, ip_axis_shape, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside, ip_outside_at,
+    ip_ends, ip_axes_first, ip_axis_shape, ip_needed, ip_not_nan, ip_one, ip_outside, ip_outside_at,
     ip_alloc, ip_outside_given, ip_outside_words, ip_product, ip_replaced, ip_shape, ip_write,
 )
 from interpolate.piece_cells import PIECE_WIDE
+from interpolate.places import Places, ip_ended, ip_line_there
 from interpolate.run import InterpRun
-from interpolate.spline_run import not_a_knot, spline_through
+from interpolate.spline_run import spline_through
 from interpolate.words import (
+    KNOTS_BETWEEN,
     END_CHORD, END_FIRST, END_NOT_A_KNOT, END_PARABOLA, END_PERIODIC, END_SECOND, IC_AKIMA, IC_AKIMA_SCALE, IC_AXIS,
     IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BERNSTEIN_SHIFT, IC_BSPLINE, IC_CUBIC_PIECE, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_EXTEND,
     IC_HERMITE, IC_HERMITE_AT, IC_HERMITE_ENDS,
@@ -43,13 +45,13 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
                                  degree: Int, raises_outside: Int, extrapolate: Bool, var fills: List[Float64],
                                  assume_sorted: Bool, where: String) raises -> FnResult:
     """interp1d(x, y, kind, ...)(points). raises_outside: 0, 1, or 2 where it was not given; fills `ip_outside_words`'."""
-    var places = ip_line(x, where, String("x"))
+    var places = Places(x, where, String("x"))
     ip_needed(y, where, String("y"))
     ip_needed(points, where, String("xnew"))
     if len(y.dims) == 0:
         raise Error("ValueError: the y array must have at least one dimension.")
     var at = Middle(y.dims, axis, where)
-    var n = len(places)
+    var n = places.n
     if at.n != n:
         raise Error("ValueError: x and y arrays must be equal in length along interpolation axis.")
     var kind = kind_word
@@ -73,44 +75,50 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
         if raises_outside == 1:
             raise Error("ValueError: Cannot extrapolate and raise at the same time.")
         check = False
-    var state = ip_order(places)
-    if state == ORDER_BROKEN:
+    if places.state == ORDER_BROKEN:
         raise Error("ValueError: " + where + ": x must be finite")
+    var there = x.lent or y.lent or points.lent  # the answer stays on the device
     var fields = ip_field(String("y"))
     var order = List[StWords[DType.int32, DEVICE]]()  # the places' numbers in ascending order, where they were not in it
-    if state == ORDER_FALLS:
+    var sorted = List[InterpRun[DEVICE]]()  # the run that holds lent places in order
+    if places.state == ORDER_FALLS:
         if assume_sorted:
             raise Error("ValueError: " + where + ": x must be ascending with assume_sorted=True")
         var sorter = InterpRun[DEVICE](2 * n)
-        sorter.put(0, places^)
+        var lies = places.lent
+        places.lay(sorter, 0)
         sorter.sort_places(0, n)
         sorter.run[IC_TAKE](n, 1, InterpArgs(0, n, 0, 0, n, n, 0, 0, 0, 1))
-        places = sorter.values(n, n)
+        if lies:
+            places = Places(InterpArray(sorter.address(n), ip_one(n), True), where, String("x"))
+        else:
+            places = Places(sorter.values(n, n))
         order.append(StWords[DType.int32, DEVICE](1, 0, False))
         swap(order[0], sorter.mp)
-        state = ip_order(places)
-    if spline and state != ORDER_RISES:
+        if lies:
+            sorted.append(sorter^)
+    if spline and places.state != ORDER_RISES:
         raise Error("ValueError: Expect x to not have duplicates")
     var count = points.count()
     # (lent points are asked where they lie; they come home where one is outside, for the refusal to name it)
-    if check and (not points.lent or ip_outside(points, 0, 1, count, places[0], places[n - 1])):
+    if check and (not points.lent or ip_outside(points, 0, 1, count, places.low, places.high)):
         var home = List[Float64]()
         var asked = points.f64()
         if points.lent:
             home = points.numbers()
             asked = InterpArray(home, ip_one(count)).f64()
-        var out = ip_outside_at(asked, count, places[0], places[n - 1])
+        var out = ip_outside_at(asked, count, places.low, places.high)
         if out >= 0:
             var value = asked[unsafe_offset=out]
             _ = len(home)  # read through its address above
-            if value < places[0]:
+            if value < places.low:
                 raise Error("ValueError: A value (" + String(value) + ") in x_new is below the interpolation range's minimum "
-                            + "value (" + String(places[0]) + ").")
+                            + "value (" + String(places.low) + ").")
             raise Error("ValueError: A value (" + String(value) + ") in x_new is above the interpolation range's maximum value ("
-                        + String(places[n - 1]) + ").")
+                        + String(places.high) + ").")
     var curves = at.curves()
     var shape = ip_replaced(y.dims, at.axis, points.dims)
-    var kept = LentAnswers(y.lent or points.lent)
+    var kept = LentAnswers(there)
     var dst = ip_alloc(kept, fields, 0, shape^, y.pairs)
     if count * curves == 0:
         return fields^
@@ -132,20 +140,19 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
         y_at = c_at
     var outside = OUT_EXTEND if extrapolate else OUT_WORDS
     if spline:
-        var knots = not_a_knot(places, k, places[0], places[n - 1])
-        run.put(0, places^)
-        run.put(t_at, knots^)
+        places.lay_with_knots(run, 0, t_at, k, KNOTS_BETWEEN)
         if not spline_through(run, 0, t_at, y_at, c_at, k, n, at.before, at.after):
             raise Error("LinAlgError: Colocation matrix is singular.")
         run.run_spline[IC_BSPLINE](count * ip_blocks(curves), 6 * (k + 1) * (k + 1) + IP_BLOCK * k,
                                    InterpArgs(t_at, c_at, new_at, out_at, n, k, 0, outside, at.before, at.after, count,
                                               1, fill_at), k)
     else:
-        run.put(0, places^)
+        places.lay(run, 0)
         run.run[IC_LINE](count * ip_blocks(curves), 40 + 4 * IP_BLOCK,
                          InterpArgs(0, y_at, new_at, out_at, n, kind, outside, fill_at, at.before, at.after, count))
     run.take(out_at, count * curves, dst, kept.there)
     run.finish()
+    _ = len(sorted)  # its words were copied to the run's
     kept.give(fields)
     return fields^
 
@@ -182,28 +189,39 @@ def fn_interp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     var points = InterpArray(a, q, 0)
     ip_needed(points, where, String("x"))
     var values = InterpArray(a, q, 2)
-    var places = ip_line(InterpArray(a, q, 1), where, String("xp"))
-    var heights = ip_line(values, where, String("fp"))
-    var n = len(places)
-    if n != len(heights):
+    var places = Places(InterpArray(a, q, 1), where, String("xp"))
+    ip_needed(values, where, String("fp"))
+    if len(values.dims) != 1:
+        raise Error("ValueError: " + where + ": fp must be 1-dimensional")
+    var n = places.n
+    if n != values.count():
         raise Error("ValueError: fp and xp are not of the same length.")
     if n == 0:
         raise Error("ValueError: array of sample points is empty")
     var fields = ip_field(String("y"))
     var periodic = q[unsafe_offset=IP_P + 2] != 0
-    var state = ip_order(places)
-    if state == ORDER_BROKEN:
+    if places.state == ORDER_BROKEN:
         raise Error("ValueError: " + where + ": xp must be finite")
-    var words = ip_outside_words(f[unsafe_offset=0] if q[unsafe_offset=IP_P] != 0 else heights[0],
-                                 f[unsafe_offset=1] if q[unsafe_offset=IP_P + 1] != 0 else heights[n - 1], False)
+    var first = f[unsafe_offset=0]
+    var last = f[unsafe_offset=1]
+    if q[unsafe_offset=IP_P] == 0 or q[unsafe_offset=IP_P + 1] == 0:  # what a point outside takes: fp's own ends
+        var held = List[Float64]()
+        var along = n
+        var ends = ip_ends[DEVICE](values, Middle(values.dims, 0, where), held, along)
+        if q[unsafe_offset=IP_P] == 0:
+            first = ends[unsafe_offset=0]
+        if q[unsafe_offset=IP_P + 1] == 0:
+            last = ends[unsafe_offset=along - 1]
+        _ = len(held)  # read through its address above
+    var words = ip_outside_words(first, last, False)
     if periodic:
         words[0] = abs(f[unsafe_offset=2])
         if not (words[0] > 0.0 and words[0] <= 1.7976931348623157e308):
             raise Error("ValueError: period must be a non-zero value")
-    elif state == ORDER_FALLS:
+    elif places.state == ORDER_FALLS:
         raise Error("ValueError: " + where + ": xp must be ascending")
     var count = points.count()
-    var kept = LentAnswers(points.lent)
+    var kept = LentAnswers(points.lent or places.lent or values.lent)
     var dst = kept.alloc(fields, 0, points.dims)
     if count == 0:
         return fields^
@@ -214,14 +232,14 @@ def fn_interp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     var run = InterpRun[DEVICE](own_at + (3 * given if periodic else 0))
     run.put(2 * n, words^)
     if periodic:
-        run.put(own_at, places^)
-        run.put(own_at + 2 * given, heights^)
+        places.lay(run, own_at)
+        run.load(own_at + 2 * given, values.address, given, values.lent)
         run.run[IC_PERIOD](given, 4, InterpArgs(own_at, own_at + given, 2 * n))
         run.sort_places(own_at + given, given)
         run.run[IC_PERIOD_ENDS](n, 4, InterpArgs(own_at + given, own_at + 2 * given, 0, n, given, 0, 0, 2 * n))
     else:
-        run.put(0, places^)
-        run.put(n, heights^)
+        places.lay(run, 0)
+        run.load(n, values.address, n, values.lent)
     run.load(2 * n + 4, points.address, count, points.lent)
     run.run[IC_LINE](count, 40, InterpArgs(0, n, 2 * n + 4, 2 * n + 4 + count, n, LINE_LINEAR,
                                            OUT_PERIOD if periodic else OUT_WORDS, 2 * n, 1, 1, count))
@@ -234,15 +252,14 @@ def fn_interp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
 # ---------------------------------------------------------------- cubic pieces
 
 
-def _rising(array: InterpArray, where: String, name: String) raises -> List[Float64]:
+def _rising(array: InterpArray, where: String, name: String) raises -> Places:
     """scipy's checks of the places of a cubic interpolator."""
-    var places = ip_line(array, where, name)
-    if len(places) < 2:
+    var places = Places(array, where, name)
+    if places.n < 2:
         raise Error("ValueError: `x` must contain at least 2 elements.")
-    var state = ip_order(places)
-    if state == ORDER_BROKEN:
+    if places.state == ORDER_BROKEN:
         raise Error("ValueError: `x` must contain only finite values.")
-    if state != ORDER_RISES:
+    if places.state != ORDER_RISES:
         raise Error("ValueError: `x` must be strictly increasing sequence.")
     return places^
 
@@ -269,11 +286,11 @@ def _piece_fields() -> FnResult:
     return ip_fields(names^)
 
 
-def _end_values(a: InterpArray, code: Int, at: Middle, where: String, name: String) raises -> List[Float64]:
-    """The derivatives given at one end, one a curve: zeros where none were."""
+def _end_checked(a: InterpArray, code: Int, at: Middle, where: String, name: String) raises:
+    """The checks of the derivatives given at one end, one a curve."""
     var curves = at.curves()
     if not a.given:
-        return List[Float64](length=curves, fill=0.0)
+        return
     if code != END_FIRST and code != END_SECOND:
         raise Error("ValueError: " + where + ": " + name + " goes with bc_type 'clamped' (the first derivative there) or "
                     + "'natural' (the second one)")
@@ -281,23 +298,39 @@ def _end_values(a: InterpArray, code: Int, at: Middle, where: String, name: Stri
         raise Error("ValueError: " + where + ": " + name + " holds " + String(a.count()) + " numbers; y without its axis "
                     + "holds " + String(curves))
     ip_finite(a, "ValueError: " + where + ": " + name + " must be finite")
-    return a.numbers()
+
+
+def _lay_ends[DEVICE: Bool](mut run: InterpRun[DEVICE], at: Int, first: InterpArray, last: InterpArray, curves: Int) raises:
+    """The derivatives at the first end, then those at the last, zeros where none were given, to the words from `at` on."""
+    if not first.given and not last.given:
+        run.put(at, List[Float64](length=2 * curves, fill=0.0))
+        return
+    if first.given:
+        run.load(at, first.address, curves, first.lent)
+    else:
+        run.put(at, List[Float64](length=curves, fill=0.0))
+    if last.given:
+        run.load(at + curves, last.address, curves, last.lent)
+    else:
+        run.put(at + curves, List[Float64](length=curves, fill=0.0))
 
 
 def fn_cubic_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """0 the axis, 1 the condition at the start (END_*), 2 the one at the end (-1: the same)."""
     var where = String("mojolearn.interpolate.cubic_spline")
     var places = _rising(InterpArray(a, q, 0), where, String("x"))
-    var n = len(places)
+    var n = places.n
     var y = InterpArray(a, q, 1)
     var at = _along(y, q[unsafe_offset=IP_P], n, where, String("y"))
-    var start = q[unsafe_offset=IP_P + 1]
+    var start =q[unsafe_offset=IP_P + 1]
     var end = q[unsafe_offset=IP_P + 2] if q[unsafe_offset=IP_P + 2] >= 0 else start
     if start != end and (start == END_PERIODIC or end == END_PERIODIC):
         raise Error("ValueError: 'periodic' `bc_type` is defined for both curve ends and cannot be used with other boundary "
                     + "conditions.")
-    var conditions = _end_values(InterpArray(a, q, 2), start, at, where, String("bc_start"))
-    conditions.extend(_end_values(InterpArray(a, q, 3), end, at, where, String("bc_end")))
+    var first_slopes = InterpArray(a, q, 2)
+    var last_slopes = InterpArray(a, q, 3)
+    _end_checked(first_slopes, start, at, where, String("bc_start"))
+    _end_checked(last_slopes, end, at, where, String("bc_end"))
     var periodic = start == END_PERIODIC
     var curves = at.curves()
     if periodic:
@@ -322,10 +355,11 @@ def fn_cubic_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         start = END_PARABOLA
         end = END_PARABOLA
     var fields = _piece_fields()
-    var kept = LentAnswers(y.lent)
+    var kept = LentAnswers(y.lent or places.lent or first_slopes.lent or last_slopes.lent)
     var c = ip_alloc(kept, fields, 0, _piece_shape(y, at), y.pairs)
-    ip_write(fields, 1, places, ip_one(n))
+    places.write(kept, fields, 1)
     if curves == 0:
+        ip_ended[DEVICE](kept, fields)
         return fields^
     var held = n * curves
     var y_at = n
@@ -334,9 +368,9 @@ def fn_cubic_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var c_at = bends_at + (held if periodic else 0)
     var size = 4 * (n - 1) * curves
     var run = InterpRun[DEVICE](c_at + size)
-    run.put(0, places^)
+    places.lay(run, 0)
     run.load(y_at, y.address, held, y.lent)
-    run.put(ends_at, conditions^)
+    _lay_ends(run, ends_at, first_slopes, last_slopes, curves)
     var order = n - 2 if periodic else n
     var lines = curves + 1 if periodic else curves
     if n > 3 or not periodic:
@@ -385,21 +419,22 @@ def fn_local_cubic[DEVICE: Bool](fit: Int, a: FnIntPtr, q: FnIntPtr) raises -> F
     var where = String("mojolearn.interpolate.") + ("pchip_interpolator" if fit == FIT_PCHIP else
         ("akima1d_interpolator" if fit == FIT_AKIMA else "cubic_hermite_spline"))
     var places = _rising(InterpArray(a, q, 0), where, String("x"))
-    var n = len(places)
+    var n = places.n
     var y = InterpArray(a, q, 1)
     var at = _along(y, q[unsafe_offset=IP_P], n, where, String("y"))
-    var given = InterpArray(a, q, 2)
+    var given =InterpArray(a, q, 2)
     if fit == FIT_HERMITE:
         ip_needed(given, where, String("dydx"))
         if given.dims != y.dims:
             raise Error("ValueError: The shapes of `y` and `dydx` must be identical.")
         ip_finite(given, String("ValueError: `dydx` must contain only finite values."))
     var fields = _piece_fields()
-    var kept = LentAnswers(y.lent or given.lent)
+    var kept = LentAnswers(y.lent or given.lent or places.lent)
     var c = kept.alloc(fields, 0, _piece_shape(y, at))
-    ip_write(fields, 1, places, ip_one(n))
+    places.write(kept, fields, 1)
     var curves = at.curves()
     if curves == 0:
+        ip_ended[DEVICE](kept, fields)
         return fields^
     var held = n * curves
     var y_at = n
@@ -408,7 +443,7 @@ def fn_local_cubic[DEVICE: Bool](fit: Int, a: FnIntPtr, q: FnIntPtr) raises -> F
     var c_at = scale_at + (held + IP_RUN - 1) // IP_RUN
     var size = 4 * (n - 1) * curves
     var run = InterpRun[DEVICE](c_at + size)
-    run.put(0, places^)
+    places.lay(run, 0)
     run.load(y_at, y.address, held, y.lent)
     if fit == FIT_HERMITE:
         run.load(slopes_at, given.address, held, given.lent)
@@ -424,7 +459,7 @@ def fn_pchip_interpolate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
     """0 the axis, 1 the derivative's order."""
     var where = String("mojolearn.interpolate.pchip_interpolate")
     var places = _rising(InterpArray(a, q, 0), where, String("xi"))
-    var n = len(places)
+    var n = places.n
     var y = InterpArray(a, q, 1)
     var points = InterpArray(a, q, 2)
     ip_needed(points, where, String("x"))
@@ -433,7 +468,7 @@ def fn_pchip_interpolate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
     if der < 0:
         raise Error("ValueError: " + where + ": der must not be negative")
     var fields = ip_field(String("y"))
-    var kept = LentAnswers(y.lent or points.lent)
+    var kept = LentAnswers(y.lent or points.lent or places.lent)
     var dst = kept.alloc(fields, 0, ip_replaced(y.dims, at.axis, points.dims))
     var curves = at.curves()
     var count = points.count()
@@ -442,7 +477,7 @@ def fn_pchip_interpolate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
     var new_at = n + n * curves
     var out_at = new_at + count
     var run = InterpRun[DEVICE](out_at + count * curves)
-    run.put(0, places^)
+    places.lay(run, 0)
     run.load(n, y.address, n * curves, y.lent)
     run.load(new_at, points.address, count, points.lent)
     _slopes(run, FIT_PCHIP, False, n, 0, 0, at)
@@ -460,7 +495,7 @@ def fn_pchip_interpolate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
 struct Pieces(Movable):
     """The c and x of a request: `powers` coefficients a piece, `m` pieces, `curves` values, c's axes after the second."""
     var c: InterpArray
-    var x: List[Float64]
+    var x: Places
     var powers: Int
     var m: Int
     var curves: Int
@@ -476,21 +511,25 @@ struct Pieces(Movable):
             if axis < 0 or axis > len(self.c.dims) - 2:
                 raise Error("ValueError: axis=" + String(axis) + " must be between 0 and " + String(len(self.c.dims) - 2))
             self.c.dims = ip_axes_first(self.c.dims, axis, 2)
-        self.x = ip_line(InterpArray(a, q, 1), where, String("x"))
+        self.x = Places(InterpArray(a, q, 1), where, String("x"))
         self.powers = self.c.dims[0]
         self.m = self.c.dims[1]
         self.curves = ip_product(self.c.dims, 2, len(self.c.dims))
-        if len(self.x) < 2:
+        if self.x.n < 2:
             raise Error("ValueError: at least 2 breakpoints are needed")
         if self.powers == 0:
             raise Error("ValueError: polynomial must be at least of order 0")
-        if self.m != len(self.x) - 1:
+        if self.m != self.x.n - 1:
             raise Error("ValueError: number of coefficients != len(x)-1")
-        if ip_order(self.x) != ORDER_RISES:
+        if self.x.state != ORDER_RISES:
             raise Error("ValueError: " + where + ": x must be finite and strictly increasing")
 
     def size(self) -> Int:
         return self.powers * self.m * self.curves
+
+    def lent(self) -> Bool:
+        """Whether the coefficients or the breakpoints lie on the device."""
+        return self.c.lent or self.x.lent
 
 
 def _most_powers(powers: Int, where: String) raises:
@@ -510,7 +549,7 @@ def fn_bpoly[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         raise Error("ValueError: Order of derivative cannot be negative")
     var fields = ip_field(String("y"))
     var before = 1
-    var kept = LentAnswers(p.c.lent or points.lent)
+    var kept = LentAnswers(p.lent() or points.lent)
     var dst = kept.alloc(fields, 0, ip_axis_shape(points.dims, p.c.dims, 2, q[unsafe_offset=IP_P + 2], before))
     var count = points.count()
     var size = count * p.curves
@@ -519,7 +558,7 @@ def fn_bpoly[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var c_at = p.m + 1
     var new_at = c_at + p.size()
     var run = InterpRun[DEVICE](new_at + count + (2 * size if before > 1 else size))
-    run.put(0, p.x.copy())
+    p.x.lay(run, 0)
     run.load(c_at, p.c.address, p.size(), p.c.lent)
     run.load(new_at, points.address, count, points.lent)
     run.run[IC_BERNSTEIN_AT](size, 20 + 3 * p.powers * p.powers,
@@ -542,15 +581,15 @@ def axis_turned[DEVICE: Bool](run: InterpRun[DEVICE], at: Int, points: Int, befo
     return at + size
 
 
-def axes_to_front[DEVICE: Bool](address: Int, size: Int, front: Int, before: Int, dst: Int, lent: Bool) raises:
+def axes_to_front[DEVICE: Bool](address: Int, size: Int, front: Int, before: Int, dst: Int, lent: Bool, stays: Bool) raises:
     """The `size` numbers (before, front, after) at `address` as (front, before, after) at dst: the turn above with the two
-    the other way round. lent: both are device memory."""
+    the other way round. lent: `address` is device memory; stays: `dst` is. Waits where there are any."""
     if size == 0:
         return
     var run = InterpRun[DEVICE](2 * size if before > 1 else size)
     run.load(0, address, size, lent)
     var at = axis_turned(run, 0, before, front, size // (before * front)) if before > 1 else 0
-    run.take(at, size, dst, lent)
+    run.take(at, size, dst, stays)
     run.finish()
 
 
@@ -559,10 +598,13 @@ def fn_piece_coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRe
     axis."""
     var p = Pieces(a, q, String("mojolearn.interpolate.piece_coefficients"), q[unsafe_offset=IP_P])
     var fields = _piece_fields()
-    var kept = LentAnswers(p.c.lent)
+    var kept = LentAnswers(p.lent())
     var dst = ip_alloc(kept, fields, 0, p.c.dims.copy(), p.c.pairs)
-    ip_write(fields, 1, p.x, ip_one(p.m + 1))
-    axes_to_front[DEVICE](p.c.address, p.size(), p.powers * p.m, ip_product(p.c.dims, 2, 2 + q[unsafe_offset=IP_P]), dst, p.c.lent)
+    p.x.write(kept, fields, 1)
+    axes_to_front[DEVICE](p.c.address, p.size(), p.powers * p.m, ip_product(p.c.dims, 2, 2 + q[unsafe_offset=IP_P]), dst, p.c.lent,
+                          kept.there)
+    if p.size() == 0:
+        ip_ended[DEVICE](kept, fields)
     kept.give(fields)
     return fields^
 
@@ -594,11 +636,12 @@ def fn_ppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool, bern
     var made = p.powers + nu if back else max(p.powers - nu, 1)
     var shape: List[Int] = [made, p.m]
     var fields = _piece_fields()
-    var kept = LentAnswers(p.c.lent)
+    var kept = LentAnswers(p.lent())
     var dst = ip_alloc(kept, fields, 0, ip_shape(shape, p.c.dims, 2), p.c.pairs)
-    ip_write(fields, 1, p.x, ip_one(p.m + 1))
+    p.x.write(kept, fields, 1)
     var layer = p.m * p.curves
     if layer == 0:
+        ip_ended[DEVICE](kept, fields)
         return fields^
     var from_at = p.m + 1
     var steps = nu if back else min(nu, 1)  # (order 0: the polynomial itself)
@@ -608,7 +651,7 @@ def fn_ppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool, bern
         words += (p.powers + j if back else made) * layer
     var blocks = (p.m + IP_RUN - 1) // IP_RUN * p.curves
     var run = InterpRun[DEVICE](words + blocks)
-    run.put(0, p.x.copy())
+    p.x.lay(run, 0)
     run.load(from_at, p.c.address, p.size(), p.c.lent)
     from_at = shift_pieces(run, 0, from_at, words, p.powers, p.m, p.curves, nu, back, bernstein)
     run.take(from_at, made * layer, dst, kept.there)
@@ -660,7 +703,7 @@ def fn_ppoly_integrate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, bern
     if bernstein:
         _most_powers(p.powers, where)
     var fields = ip_field(String("integral"))
-    var kept = LentAnswers(p.c.lent)
+    var kept = LentAnswers(p.lent())
     var dst = ip_alloc(kept, fields, 0, ip_shape(List[Int](), p.c.dims, 2), p.c.pairs)
     if p.curves == 0:
         return fields^
@@ -672,7 +715,7 @@ def fn_ppoly_integrate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, bern
     var blocks_at = out_at + p.curves
     var given_at = blocks_at + (p.m + IP_RUN - 1) // IP_RUN * p.curves  # the Bernstein coefficients
     var run = InterpRun[DEVICE](given_at + (p.size() if bernstein else 0))
-    run.put(0, p.x.copy())
+    p.x.lay(run, 0)
     run.load(given_at if bernstein else c_at, p.c.address, p.size(), p.c.lent)
     var ends: List[Float64] = [f[unsafe_offset=0], f[unsafe_offset=1]]
     run.put(ends_at, ends^)
@@ -730,13 +773,16 @@ def fn_ppoly_roots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     var heads_at = level_at + 1
     var width = ip_root_step(p.powers)
     var run = InterpRun[DEVICE](heads_at + p.m * width)
-    run.put(0, p.x.copy())
+    # (the roots are put side by side on the host: how many there are is known once they are found)
+    var jumps = q[unsafe_offset=IP_P] != 0
+    var breaks = p.x.home() if jumps else List[Float64]()
+    p.x.lay(run, 0)
     run.load(c_at, p.c.address, p.size(), p.c.lent)
     run.put(level_at, List[Float64](length=1, fill=f[unsafe_offset=0]))
     run.run[IC_ROOTS](p.m, 400 * p.powers * p.powers,
                       InterpArgs(0, c_at, 0, heads_at, p.m, q[unsafe_offset=IP_P + 1], p.powers, level_at))
     var heads = run.values(heads_at, p.m * width)
-    var roots = ip_roots_of(heads, p.x, p.m, width, q[unsafe_offset=IP_P] != 0)
+    var roots = ip_roots_of(heads, breaks, p.m, width, jumps)
     var fields = ip_field(String("roots"))
     ip_write(fields, 0, roots, ip_one(len(roots)))
     return fields^
@@ -749,11 +795,11 @@ def fn_ppoly_extend[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, bernstein: Bool) rai
     var p = Pieces(a, q, where)
     var c = InterpArray(a, q, 2)
     ip_needed(c, where, String("c_new"))
-    var x = ip_line(InterpArray(a, q, 3), where, String("x_new"))
+    var x = Places(InterpArray(a, q, 3), where, String("x_new"))
     if len(c.dims) < 2:
         raise Error("ValueError: invalid dimensions for c")
-    if len(x) != c.dims[1]:
-        raise Error("ValueError: Shapes of x (" + String(len(x)) + ",) and c " + fn_shape_text(c.dims) + " are incompatible")
+    if x.n != c.dims[1]:
+        raise Error("ValueError: Shapes of x (" + String(x.n) + ",) and c " + fn_shape_text(c.dims) + " are incompatible")
     var fits = len(c.dims) == len(p.c.dims)
     for e in range(2, min(len(c.dims), len(p.c.dims))):  # small-loop(the axes)
         fits = fits and c.dims[e] == p.c.dims[e]
@@ -766,31 +812,39 @@ def fn_ppoly_extend[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, bernstein: Bool) rai
         _most_powers(powers, where)
     var behind = True
     if more > 0:
-        if ip_order(x) == ORDER_FALLS:
+        if x.state == ORDER_FALLS:
             raise Error("ValueError: `x` is not sorted.")
-        behind = x[0] >= p.x[p.m]
-        if not behind and not (x[more - 1] <= p.x[0]):
+        behind = x.low >= p.x.high
+        if not behind and not (x.high <= p.x.low):
             raise Error("ValueError: `x` is neither on the left or on the right from `self.x`.")
-    else:
-        x.clear()
-    var whole = p.x.copy() if behind else x.copy()
-    if behind:
-        whole.extend(x^)
-    else:
-        whole.extend(p.x.copy())
-    if ip_order(whole) != ORDER_RISES:
-        raise Error("ValueError: " + where + ": the breakpoints together must be finite and strictly increasing")
+        if x.state != ORDER_RISES or (x.low == p.x.high if behind else x.high == p.x.low):
+            raise Error("ValueError: " + where + ": the breakpoints together must be finite and strictly increasing")
     var shape = p.c.dims.copy()
     shape[0] = powers
     shape[1] = p.m + more
     var fields = _piece_fields()
-    var kept = LentAnswers(p.c.lent or c.lent)
+    var kept = LentAnswers(p.lent() or c.lent or x.lent)
     var dst = kept.alloc(fields, 0, shape)
-    ip_write(fields, 1, whole, ip_one(len(whole)))
+    # the breakpoints, the ones to add on their side
+    if kept.there:
+        var x_dst = kept.alloc(fields, 1, ip_one(p.x.n + more))
+        ip_line_there(x_dst, 0 if behind else more, p.x)
+        if more > 0:
+            ip_line_there(x_dst, p.x.n if behind else 0, x)
+    else:
+        var whole = p.x.words.copy() if behind else x.words.copy()
+        if not behind:
+            whole.extend(p.x.words.copy())
+        elif more > 0:
+            whole.extend(x.words.copy())
+        ip_write(fields, 1, whole, ip_one(len(whole)))
     var added = c.dims[0] * more * p.curves
     var held = p.size() + added
     var size = powers * (p.m + more) * p.curves
     if size == 0:
+        ip_ended[DEVICE](kept, fields)
+        x.keep()  # read by the copies above
+        p.x.keep()
         return fields^
     var run = InterpRun[DEVICE](held + size)
     var first_at = 0 if behind else added  # (the pieces that stand on the left come first)
@@ -804,6 +858,8 @@ def fn_ppoly_extend[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, bernstein: Bool) rai
     run.run[IC_EXTEND]((p.m + more) * p.curves, powers * (4 + powers * form), args)
     run.take(held, size, dst, kept.there)
     run.finish()
+    x.keep()  # read by the copies of the breakpoints
+    p.x.keep()
     kept.give(fields)
     return fields^
 
@@ -812,17 +868,17 @@ def fn_bpoly_from_derivatives[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> 
     """bpoly_from_derivatives(xi, yi, orders): arrays xi and orders (int64: one a piece, or one for all), the list yi: each
     point's value and first derivatives, as many as the caller has there."""
     var where = String("mojolearn.interpolate.bpoly_from_derivatives")
-    var x = ip_line(InterpArray(a, q, 0), where, String("xi"))
+    var x = Places(InterpArray(a, q, 0), where, String("xi"))
     var ends = ip_items(a, IP_LIST)
     if len(ends) == 0:
         raise Error("TypeError: " + where + ": yi is required")
-    if len(ends) != len(x):
+    if len(ends) != x.n:
         raise Error("ValueError: xi and yi need to have the same length")
-    if len(x) < 2:
+    if x.n < 2:
         raise Error("ValueError: at least 2 breakpoints are needed")
-    if ip_order(x) != ORDER_RISES:
+    if x.state != ORDER_RISES:
         raise Error("ValueError: x coordinates are not in increasing order")
-    var m = len(x) - 1
+    var m = x.n - 1
     var rows = List[Int](capacity=m + 1)  # each point's first row among all the values
     var values = List[Float64]()
     var total = 0
@@ -861,8 +917,9 @@ def fn_bpoly_from_derivatives[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> 
             var rest = min(order + 1 - some, right)
             some = min(order + 1 - rest, left)
             if some + rest != order + 1:
-                raise Error("ValueError: Point " + String(x[i]) + " has " + String(left) + " derivatives, point "
-                            + String(x[i + 1]) + " has " + String(right) + " derivatives, but order " + String(order)
+                var named = x.home()
+                raise Error("ValueError: Point " + String(named[i]) + " has " + String(left) + " derivatives, point "
+                            + String(named[i + 1]) + " has " + String(right) + " derivatives, but order " + String(order)
                             + " requested")
             left = some
             right = rest
@@ -876,17 +933,18 @@ def fn_bpoly_from_derivatives[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> 
     var curves = ip_product(ends[0].dims, 1, len(ends[0].dims))
     var shape: List[Int] = [powers, m]
     var fields = _piece_fields()
-    var kept = LentAnswers(lent)
+    var kept = LentAnswers(lent or x.lent)
     var dst = kept.alloc(fields, 0, ip_shape(shape, ends[0].dims, 1))
-    ip_write(fields, 1, x, ip_one(m + 1))
+    x.write(kept, fields, 1)
     var size = powers * m * curves
     if size == 0:
+        ip_ended[DEVICE](kept, fields)
         return fields^
     var heads_at = m + 1
     var values_at = heads_at + 4 * m
     var out_at = values_at + total * curves
     var run = InterpRun[DEVICE](out_at + size)
-    run.put(0, x^)
+    x.lay(run, 0)
     run.put(heads_at, heads^)
     if lent:
         for j in range(m + 1):  # driver-loop: over the points' arrays
@@ -907,14 +965,15 @@ def fn_bernstein[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back: Bool) raises -> F
     var p = Pieces(a, q, where)
     _most_powers(p.powers, where)
     var fields = _piece_fields()
-    var kept = LentAnswers(p.c.lent)
+    var kept = LentAnswers(p.lent())
     var dst = kept.alloc(fields, 0, p.c.dims)
-    ip_write(fields, 1, p.x, ip_one(p.m + 1))
+    p.x.write(kept, fields, 1)
     if p.size() == 0:
+        ip_ended[DEVICE](kept, fields)
         return fields^
     var c_at = p.m + 1
     var run = InterpRun[DEVICE](c_at + 2 * p.size())
-    run.put(0, p.x.copy())
+    p.x.lay(run, 0)
     run.load(c_at, p.c.address, p.size(), p.c.lent)
     run.run[IC_BERNSTEIN](p.m * p.curves, 4 * p.powers * p.powers * p.powers,
                           InterpArgs(0, c_at, c_at + p.size(), 0, p.m, 1 if back else 0, p.powers, 0, 0, 0, p.curves))

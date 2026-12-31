@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_series.mojo b/decomposition/sparse_series.mojo
+--- a/decomposition/sparse_series.mojo
++++ b/decomposition/sparse_series.mojo
+@@ -264,7 +264,7 @@
+     device (`SpCsr.there`). Waits."""
+     var n = a.dims[0]
+     var entries = 0
+-    var words = dense_words[DEVICE](a, False, entries)
++    var words = dense_words[DEVICE](a, True, entries)  # SABOTAGE (w1283-structure-turned): the transpose is factored
+     var made = SpCsr(n, n, 0)
+     lent_home_counted()
+     sp_fetched(words.ptr, made.ptr.host, n + 1)

@@ -68,7 +68,7 @@
     },
     {
       "name": "dict_learning",
-      "doc": "Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.",
+      "doc": "Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. A dict_init and a code_init are settings of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.",
       "note": "lane w520-s3a: necessary beside DictionaryLearning: scikit-learn has both names (sklearn.decomposition.dict_learning, whose own body is that class's fit_transform); one body (operation 8 of mojolearn.estimator_forms.v1, decomposition/forms_entry.mojo)",
       "signature": ["X", "n_components", "*", "alpha", "max_iter", "tol", "method", "n_jobs", "dict_init", "code_init", "callback", "verbose", "random_state", "return_n_iter", "positive_dict", "positive_code", "method_max_iter", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -107,7 +107,7 @@
     },
     {
       "name": "dict_learning_online",
-      "doc": "Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0.",
+      "doc": "Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). A dict_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.",
       "note": "lane w520-s3a: necessary beside MiniBatchDictionaryLearning: scikit-learn has both names (sklearn.decomposition.dict_learning_online, whose own body is that class's fit and transform); one body (operation 9)",
       "signature": ["X", "n_components", "*", "alpha", "max_iter", "return_code", "dict_init", "callback", "batch_size", "verbose", "shuffle", "n_jobs", "method", "random_state", "positive_dict", "positive_code", "method_max_iter", "tol", "max_no_improvement", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -184,7 +184,7 @@
     },
     {
       "name": "fastica",
-      "doc": "Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.",
+      "doc": "Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. A w_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.",
       "note": "lane w520-s3a: necessary beside FastICA: scikit-learn has both names (sklearn.decomposition.fastica, whose own body is that class's fit); operation 13 of mojolearn.estimator_forms.v1. W is the solve's own W, which the member keeps (FastICA._unmixing): no extra pass. fun_args goes to the class as its dict (lane w849)",
       "aux_counts": [{"address": 3, "count": {"int": 4}}],
       "aux_keys": [{"address": 3, "keys": {"address": 4}, "length": {"int": 5}}],

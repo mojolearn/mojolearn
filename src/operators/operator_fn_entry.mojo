@@ -24,28 +24,33 @@ THE REQUEST (descriptor; every word borrowed for the call):
 THE RESULT: a RESULT this entry mints: `operator` (uint32 words) and `shape` (int64, 2); operator_apply's `y`.
 
 ON THE DEVICE. operator_apply reads x where a session has it and leaves y there. An operator's words are a host array, as a
-program's plan is: they are uploaded once a call.
+program's plan is: they are uploaded once a call. The numbers of a dense matrix or of a diagonal that lies on the device are
+not among them: they stay there, and the words name their slot (operators/held.mojo).
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from core.device_lent import LentAnswers, answer_land, answer_words, lent_words, on_device_array
-from core.device_write import on_device
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import (
     FN_F32, FN_I64, FN_U32, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_shape_text,
 )
+from core.lent_sparse import HomeSparse
 from core.member_dtypes import MEMBER_F32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
+from core.result_array import ResultArray
 from core.session_queue import on_session_queue
+from core.sparse_admit import SPARSE_LAYOUT_BIT
 from core.structured_context import STRUCTURED_CTX_SLOT
 from operators.device import OperatorDevice, operator_move_kernel
-from operators.from_matrix import operator_of_matrix, operator_of_parts
+from operators.from_matrix import matrix_refusals, operator_of_matrix, operator_of_parts
+from operators.held import operator_held_of
 from operators.host_run import OperatorHost
 from operators.product import PRODUCT_BLOCK, product_device, product_host, product_turn_host
 from operators.pull import operator_pull_plan
 from operators.steps import OperatorPlan, ST_TURN
 from operators.words import (
-    OW_ADJOINT, OW_FORWARD, OperatorView, operator_admit, operator_args_count, operator_blocks, operator_diagonal,
+    HELD_DENSE, HELD_DIAGONAL, OW_ADJOINT, OW_FORWARD, OperatorView, operator_admit, operator_args_count, operator_blocks, operator_diagonal,
     operator_identity, operator_kronecker, operator_power, operator_product, operator_program, operator_scaled,
     operator_sum, operator_turned, operator_with_args,
 )
@@ -154,8 +159,9 @@ def _new(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
     return operator_program(dims[0], dims[1], forward, adjoint, pull, args)
 
 
-def _from_matrix(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
-    """aslinearoperator's words (operators/from_matrix.mojo). A dia or bsr matrix, which the C interface's sparse descriptor has no
+def _from_matrix(a: FnIntPtr, q: FnIntPtr, mut held: List[ResultArray]) raises -> List[UInt32]:
+    """aslinearoperator's words (operators/from_matrix.mojo), or of a dense matrix on the device an operator whose numbers
+    stay there, in the field appended to `held` (operators/held.mojo). A dia or bsr matrix, which the C interface's sparse descriptor has no
     layout for, is given by its arrays in A's place: data, shape and offsets, or data, shape, indices and indptr."""
     if a[unsafe_offset=_A_FIRST] == 0:
         var data = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
@@ -163,19 +169,32 @@ def _from_matrix(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
                                  a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], a[unsafe_offset=_A_OTHER],
                                  q[unsafe_offset=_Q_OTHER], a[unsafe_offset=_A_Y], q[unsafe_offset=_Q_Y_RANK + 1],
                                  String("aslinearoperator"))
-    return operator_of_matrix(a[unsafe_offset=_A_FIRST], q[unsafe_offset=_Q_DTYPE], q[unsafe_offset=3], q[unsafe_offset=_Q_ROWS],
-                              q[unsafe_offset=_Q_COLS], String("aslinearoperator"))
+    var who = String("aslinearoperator")
+    var dtype = q[unsafe_offset=_Q_DTYPE]
+    var rows = q[unsafe_offset=_Q_ROWS]
+    var cols = q[unsafe_offset=_Q_COLS]
+    if (dtype & SPARSE_LAYOUT_BIT) != 0:
+        # (a sparse matrix' entries are put in order by row on the host: values on the device come home for it, counted)
+        var home = HomeSparse()
+        var words = operator_of_matrix(home.address_of(a[unsafe_offset=_A_FIRST]), dtype & ~DEVICE_ARRAY_BIT, q[unsafe_offset=3],
+                                       rows, cols, who)
+        _ = home^  # read through its address above
+        return words^
+    if on_device(dtype):
+        matrix_refusals(q[unsafe_offset=3], rows, cols, True, who)
+        return operator_held_of(HELD_DENSE, a[unsafe_offset=_A_FIRST], rows, cols, rows * cols, held)
+    return operator_of_matrix(a[unsafe_offset=_A_FIRST], dtype, q[unsafe_offset=3], rows, cols, who)
 
 
 def _operator(address: Int, count: Int, what: String) raises -> OperatorView:
     return operator_admit(address, count, String(_WHO), what)
 
 
-def _made(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> List[UInt32]:
+def _made(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut held: List[ResultArray]) raises -> List[UInt32]:
     if operation == OPF_NEW:
         return _new(a, q)
     if operation == OPF_MATRIX:
-        return _from_matrix(a, q)
+        return _from_matrix(a, q, held)
     if operation == OPF_IDENTITY:
         var n = q[unsafe_offset=_Q_N]
         if n < 1:
@@ -186,6 +205,8 @@ def _made(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> List[
     if operation == OPF_DIAGONAL:
         if count < 1:
             raise _refused("the diagonal must have at least one element")
+        if on_device(q[unsafe_offset=_Q_DTYPE]):
+            return operator_held_of(HELD_DIAGONAL, first, count, count, count, held)
         return operator_diagonal(first, count)
     var one = _operator(first, count, String("operator"))
     if operation == OPF_SCALED:
@@ -350,10 +371,13 @@ def operator_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: 
         elif operation == OPF_ARGS_GRADIENT:
             _args_gradient[DEVICE](a, q, fields)
         else:
-            var words = _made(operation, a, q, f)
+            var held = List[ResultArray]()  # (numbers that stay on the device: the RESULT keeps them beside the words)
+            var words = _made(operation, a, q, f, held)
             var made = OperatorView(Int(words.unsafe_ptr()), len(words))
             fn_lent[DType.uint32](fields.alloc(0, [len(words)]), len(words)).copy_from(Span(words))
             fields.alloc_ints(1, [2], [made.rows, made.cols])
+            if len(held) > 0:
+                fields.fields.append(held.pop())
             _ = len(words)  # read through the view above
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0

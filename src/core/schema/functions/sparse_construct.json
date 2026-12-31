@@ -6,7 +6,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.sparse_make.functions.v1", "host": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "device": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 47, "floats": 1},
+      "entry": {"table": "mojolearn.sparse_make.functions.v1", "host": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "device": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 48, "floats": 1},
       "entry_result": true,
       "dims": {},
       "result_class": {"name": "SparseMatrix", "doc": "A sparse matrix by its arrays, with the attributes scipy.sparse gives a matrix of its format: format, shape, nnz and data; indices and indptr ('csr', 'csc', 'bsr'), row and col ('coo') or offsets ('dia'). Those its format does not have are None.", "fields": ["format", "shape", "nnz", "data", "indices", "indptr", "row", "col", "offsets"]},
@@ -106,19 +106,19 @@
       "name": "eye",
       "doc": "Ones on the k-th diagonal of an m x n matrix (scipy.sparse.eye). Example: eye(2, 3, 1) is [[0, 1, 0], [0, 0, 1]].",
       "signature": ["m", "n", "k", "dtype", "format", "*", "device"],
-      "entry": {"operation": 9}, "arrays": [], "params": ["m", "n", "k", {"like": "dtype", "default": "float64"}, "format", "device"]
+      "entry": {"operation": 9}, "device_answers": {"int": 47}, "arrays": [], "params": ["m", "n", "k", {"like": "dtype", "default": "float64"}, "format", "device"]
     },
     {
       "name": "eye_array",
       "doc": "eye with SciPy's newer signature (scipy.sparse.eye_array): k, dtype and format by name. Example: eye_array(2) is [[1, 0], [0, 1]].",
       "signature": ["m", "n", "*", "k", "dtype", "format", "device"],
-      "entry": {"operation": 9}, "arrays": [], "params": ["m", "n", "k", {"like": "dtype", "default": "float64"}, "format", "device"]
+      "entry": {"operation": 9}, "device_answers": {"int": 47}, "arrays": [], "params": ["m", "n", "k", {"like": "dtype", "default": "float64"}, "format", "device"]
     },
     {
       "name": "identity",
       "doc": "The identity matrix of order n (scipy.sparse.identity). Example: identity(2) is [[1, 0], [0, 1]].",
       "signature": ["n", "dtype", "format", "*", "device"],
-      "entry": {"operation": 19}, "arrays": [],
+      "entry": {"operation": 19}, "device_answers": {"int": 47}, "arrays": [],
       "params": [{"name": "n", "type": "number", "required": true, "default": null, "pack": {"int": 10}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: n must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The rows and columns."}, {"like": "dtype", "default": "float64"}, "format", "device"]
     },
     {
@@ -152,7 +152,7 @@
       "name": "random",
       "doc": "A matrix with entries at random places (scipy.sparse.random): round(density m n) of them, no two in one place, uniform in [0, 1), or any integer of an integer dtype. The matrix depends on the seed alone, not on the device. Example: random(3, 4, density=0.25) has 3 entries.",
       "signature": ["m", "n", "density", "format", "dtype", "rng", "data_rvs", "*", "device"],
-      "entry": {"operation": 12}, "arrays": [],
+      "entry": {"operation": 12}, "device_answers": {"int": 47}, "arrays": [],
       "params": ["m", {"name": "n", "type": "number", "required": true, "default": null, "pack": {"int": 10}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: n must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The columns."}, "density", {"like": "format", "default": "coo"}, "dtype", "rng",
         {"name": "data_rvs", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.random: data_rvs is a function of the caller's language, which the library does not run; put your own values into the answer's data", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: a function of the caller's language is not run. Put your own values into the answer's data."}, "device"]
     },
@@ -160,14 +160,14 @@
       "name": "rand",
       "doc": "random with uniform values and no sampler (scipy.sparse.rand). Example: rand(2, 2, density=1) has 4 entries.",
       "signature": ["m", "n", "density", "format", "dtype", "rng", "*", "device"],
-      "entry": {"operation": 12}, "arrays": [],
+      "entry": {"operation": 12}, "device_answers": {"int": 47}, "arrays": [],
       "params": ["m", {"name": "n", "type": "number", "required": true, "default": null, "pack": {"int": 10}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: n must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The columns."}, "density", {"like": "format", "default": "coo"}, "dtype", "rng", "device"]
     },
     {
       "name": "random_array",
       "doc": "random with SciPy's newer signature (scipy.sparse.random_array): the shape, then everything by name. Example: random_array((2, 2), density=0.5) has 2 entries.",
       "signature": ["shape", "*", "density", "format", "dtype", "rng", "data_sampler", "device"],
-      "entry": {"operation": 13}, "arrays": [{"like": "shape_list", "name": "shape"}],
+      "entry": {"operation": 13}, "device_answers": {"int": 47}, "arrays": [{"like": "shape_list", "name": "shape"}],
       "params": ["density", {"like": "format", "default": "coo"}, "dtype", "rng",
         {"name": "data_sampler", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.random_array: data_sampler is a function of the caller's language, which the library does not run; put your own values into the answer's data", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: a function of the caller's language is not run. Put your own values into the answer's data."}, "device"]
     },

@@ -18,6 +18,7 @@ library says so in a notice. Once per call; no state."""
 from core.device_lent import LentAnswers, on_device_array
 from core.fn_entry_kit import FN_F64, FN_I32, FnArray, FnF64Ptr, FnIntPtr, FnResult, fields_mint, fn_lent
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.lent_wide import LentWide
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -129,7 +130,11 @@ def plots_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, n
         if operation <= PL_VORONOI:
             made = fields_mint(_picture(operation, a, q))
         else:
-            made = _grid[DEVICE](a, q, FnF64Ptr(unsafe_from_address=ff)[unsafe_offset=0])
+            var wide = LentWide(aa, na, pp, np)  # (float32 or int32 samples on the device widened there)
+            wide.array(0, 10, q[unsafe_offset=0] * q[unsafe_offset=1])
+            made = _grid[DEVICE](FnIntPtr(unsafe_from_address=wide.aa), FnIntPtr(unsafe_from_address=wide.pp),
+                                 FnF64Ptr(unsafe_from_address=ff)[unsafe_offset=0])
+            wide.keep()
         FnIntPtr(unsafe_from_address=result)[] = made
         return 0
     except error:

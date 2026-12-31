@@ -8,7 +8,7 @@ core/device_lent.mojo's and core/session_queue.mojo's; this file joins it to the
   GivenWords      a float32 array of the call: its slot, made once when first asked, or its words on the host for a step
                   that reads a list.
   words_finite    NumPy's asarray_chkfinite where the array lies.
-  lend_index      an int64 array of row numbers as an int slot, each checked.
+  lend_index      an array of row numbers (int64; on the device int32 too) as an int slot, each checked.
   ClusterAnswers  the call's answers from slots: host fields, or, when an array was lent, device fields.
 
 A function's run is on `x_cluster_fn_ctx` (x_cluster/device_ops.mojo), the session's queue, so a copy made here follows the
@@ -17,6 +17,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from core.device_lent import (
     LENT_INFINITE, LENT_NAN, LentAnswers, device_view, lent_home_counted, lent_marks, publish_words,
 )
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.host_finite_scan import host_all_finite_f32
 from core.hostptr import f32_ptr, read_f32
 from core.lent_operand import _launch_recast
@@ -29,7 +30,6 @@ from x_cluster.ops import ClusterOps
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _I32K = MutPointer[Int32, MutAnyOrigin]
-comptime _I64K = MutPointer[Int64, MutAnyOrigin]
 comptime _TPB = 256
 comptime LENT_IN_CPU = "RuntimeError: mojolearn core: a CPU library was lent an array on a device"
 
@@ -82,11 +82,11 @@ def _index_word(v: Int64, low: Int, n: Int) raises -> Int32:
     return Int32(v)
 
 
-def index_kernel(src: _I64K, dst: _I32K, bad: _I32K, low: Int32, count: Int32):
-    """`_index_word`'s test and word, one thread a number; an outside one sets the flag."""
+def index_kernel[S: DType](src: MutPointer[Scalar[S], MutAnyOrigin], dst: _I32K, bad: _I32K, low: Int32, count: Int32):
+    """`_index_word`'s test and word, one thread a number (int64 or int32); an outside one sets the flag."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(count):
-        var v = src[unsafe_offset=t]
+        var v = src[unsafe_offset=t].cast[DType.int64]()
         if v < Int64(low) or v >= Int64(count):
             bad[unsafe_offset=0] = Int32(1)
             dst[unsafe_offset=t] = Int32(-1)
@@ -94,37 +94,45 @@ def index_kernel(src: _I64K, dst: _I32K, bad: _I32K, low: Int32, count: Int32):
             dst[unsafe_offset=t] = v.cast[DType.int32]()
 
 
-def lend_index[O: ClusterOps](mut ops: O, address: Int, low: Int, n: Int, there: Bool) raises -> Int:
-    """The int slot of the n int64 row numbers at `address`; a number outside [low, n) is refused. `low`: -1 where the body
-    reads -1 as "none" (OPTICS' predecessors), 0 where it indexes by every number (an ordering: a -1 was let through until
-    lane w932, and the bodies read and wrote the word before their arrays)."""
-    if there and n > 0:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            raise Error(LENT_IN_CPU)
-        else:
-            var ctx = x_cluster_fn_ctx()
-            var slot = ops.zeros_i(n)
-            var bad = ctx.enqueue_create_buffer[DType.int32](1)
-            ctx.enqueue_memset(bad, Int32(0))
-            var theirs = device_view[DType.int64](ctx, address, n)
-            var words = device_view[DType.int32](ctx, ops.at_i(slot), n)
-            ctx.enqueue_function[index_kernel](
-                theirs.unsafe_ptr(), words.unsafe_ptr(), bad.unsafe_ptr(), Int32(low), Int32(n),
-                grid_dim=(n + _TPB - 1) // _TPB, block_dim=_TPB)
-            var found = List[Int32](length=1, fill=Int32(0))
-            ctx.enqueue_copy(dst_ptr=found.unsafe_ptr(), src_buf=bad)
+def _lend_index_there[S: DType, O: ClusterOps](mut ops: O, address: Int, low: Int, n: Int) raises -> Int:
+    """`lend_index` of n >= 1 numbers of dtype S on the device."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error(LENT_IN_CPU)
+    else:
+        var ctx = x_cluster_fn_ctx()
+        var slot = ops.zeros_i(n)
+        var bad = ctx.enqueue_create_buffer[DType.int32](1)
+        ctx.enqueue_memset(bad, Int32(0))
+        var theirs = device_view[S](ctx, address, n)
+        var words = device_view[DType.int32](ctx, ops.at_i(slot), n)
+        ctx.enqueue_function[index_kernel[S]](
+            theirs.unsafe_ptr(), words.unsafe_ptr(), bad.unsafe_ptr(), Int32(low), Int32(n),
+            grid_dim=(n + _TPB - 1) // _TPB, block_dim=_TPB)
+        var found = List[Int32](length=1, fill=Int32(0))
+        ctx.enqueue_copy(dst_ptr=found.unsafe_ptr(), src_buf=bad)
+        ctx.synchronize()
+        _ = bad^  # written by the launch and read by the copy: named after the wait
+        _ = words^
+        if found[0] != 0:
+            # the refusal names the first such number: the numbers come home for its words alone
+            var home = List[Scalar[S]](length=n, fill=Scalar[S](0))
+            ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=theirs)
             ctx.synchronize()
-            _ = bad^  # written by the launch and read by the copy: named after the wait
-            _ = words^
-            if found[0] != 0:
-                # the refusal names the first such number: the numbers come home for its words alone
-                var home = List[Int64](length=n, fill=Int64(0))
-                ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=theirs)
-                ctx.synchronize()
-                for q in range(n):  # small-loop(the refused call's numbers, up to the first outside)
-                    _ = _index_word(home[q], low, n)
-            _ = theirs^
-            return slot
+            for q in range(n):  # small-loop(the refused call's numbers, up to the first outside)
+                _ = _index_word(home[q].cast[DType.int64](), low, n)
+        _ = theirs^
+        return slot
+
+
+def lend_index[O: ClusterOps](mut ops: O, address: Int, low: Int, n: Int, word: Int) raises -> Int:
+    """The int slot of the n row numbers at `address`, int64, or, lent on the device, int64 or int32 (`word`: the array's
+    dtype word); a number outside [low, n) is refused. `low`: -1 where the body reads -1 as "none" (OPTICS' predecessors), 0
+    where it indexes by every number (an ordering: a -1 was let through until lane w932, and the bodies read and wrote the
+    word before their arrays)."""
+    if on_device(word) and n > 0:
+        if (word & ~DEVICE_ARRAY_BIT) == MEMBER_I32:
+            return _lend_index_there[DType.int32](ops, address, low, n)
+        return _lend_index_there[DType.int64](ops, address, low, n)
     var given = _I64P(unsafe_from_address=address)
     var into = List[Int32](capacity=n)
     for q in range(n):  # small-loop(n indices of one array, once per call)

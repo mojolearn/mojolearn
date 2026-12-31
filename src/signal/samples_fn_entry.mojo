@@ -50,6 +50,7 @@ from signal.samples_cells import (
 )
 from signal.samples_run import SampleTables, samples_run, samples_words
 from signal.sig_math import C64, PI64, c64_abs, c64_conj, log64, m64, pow64
+from signal.device.coef_device import CoefArray, coef_pairs, coef_put, coef_sos_words  # lane w1281
 from signal.device.sig_device import _SIG_DEVCTX_SLOT
 
 comptime SM_ABI = "mojolearn.signal.samples.v1"
@@ -279,9 +280,90 @@ def _response_fields(g: _Frequencies, mut at: Int) raises -> FnResult:
     return r^
 
 
+def _coefficients_there(x: FnArray, what: String) raises -> CoefArray:
+    """`_roots`' array where it lies, by its shape."""
+    if x.rank() > 1:
+        raise Error("ValueError: mojolearn.signal: " + what + " must be 1-D, got shape " + fn_shape_text(x.dims))
+    return CoefArray(x.address, x.count(), x.dtype)
+
+
+def _response_there(operation: Int, first: FnArray, second: FnArray, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
+    """`_response` of a digital filter of which an array lies on the device (lane w1281): its coefficients are laid out there
+    (signal/device/coef_device.mojo), the same cells read them, and both answers stay there. A GPU column's."""
+    var stay = LentAnswers(True)
+    var at_a = 0
+    var at_b = 0
+    var words_a = 0
+    var words_b = 0
+    var g: _Frequencies
+    var sizes = List[Int64]()
+    if operation == SM_FREQZ_SOS:
+        g = _digital(a, q, f, False)
+        if first.rank() != 2:
+            raise Error("ValueError: sos array must be 2D")
+        if first.dims[1] != 6:
+            raise Error("ValueError: sos array must be shape (n_sections, 6)")
+        if first.dims[0] == 0:
+            raise Error("ValueError: Cannot compute frequencies with no sections")
+        if coef_sos_words(stay, CoefArray(first.address, first.count(), first.dtype), at_a).not_one > 0:
+            raise Error("ValueError: sos[:, 3] should be all ones")
+        words_a = first.count()
+        sizes.append(Int64(first.dims[0]))
+    else:
+        var roots = operation == SM_FREQZ_ZPK
+        var one = _coefficients_there(first, String("z") if roots else String("b"))
+        words_a = 2 * one.count
+        if not roots and one.count == 0:
+            raise Error("ValueError: mojolearn.signal: b and a must have at least one coefficient")
+        at_a = coef_pairs(stay, one)
+        var count = 1  # (freqz without a: the one coefficient 1, a host word of the tables)
+        if second.address != 0:
+            var two = _coefficients_there(second, String("p") if roots else String("a"))
+            count = two.count
+            if not roots and count == 0:
+                raise Error("ValueError: mojolearn.signal: b and a must have at least one coefficient")
+            words_b = 2 * count
+            at_b = coef_pairs(stay, two)
+        g = _digital(a, q, f, not roots and q[unsafe_offset=35] != 0)
+        sizes.append(Int64(one.count))
+        sizes.append(Int64(count))
+        if roots:
+            sizes.append(Int64(len(g.w)))
+    var count = len(g.w)
+    var names: List[String] = [String("w"), String("h")]
+    var dtypes: List[Int] = [FN_F64, FN_C128]
+    var r = FnResult(names^, dtypes^)
+    var frequencies = stay.alloc(r, 0, [count])
+    var dst = stay.alloc(r, 1, [count])
+    var c = _as_words(g.w)
+    if operation == SM_FREQZ_ZPK:
+        c.append(dw(f[unsafe_offset=1]))
+    var unit: List[C64] = [C64(Float64(1), Float64(0))]
+    var t = SampleTables(_none(), _root_words(unit), c^, sizes^)
+    if words_a > 0:
+        t.lend_a(at_a, words_a, FN_F64)
+    if words_b > 0:
+        t.lend_b(at_b, words_b, FN_F64)
+    t.there = True
+    var work = 20 * (words_a + words_b)
+    if operation == SM_FREQZ_SOS:
+        samples_run[SA_RESPONSE_SECTIONS, DType.uint64, 2, True](t, count, work, dst)
+    elif operation == SM_FREQZ:
+        samples_run[SA_RESPONSE_DIGITAL, DType.uint64, 2, True](t, count, work, dst)
+    else:
+        samples_run[SA_RESPONSE_ROOTS_DIGITAL, DType.uint64, 2, True](t, count, work, dst)
+    coef_put(g.f, frequencies)
+    _ = len(g.f)  # read by the copy above, which has waited
+    stay.give(r)
+    return r^
+
+
 def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     var first = _array(a, q, 0)
     var second = _array(a, q, 1)
+    comptime if DEVICE:
+        if on_device(first.dtype | second.dtype):
+            return _response_there(operation, first, second, a, q, f)
     var at = 0
     if operation == SM_FREQZ_SOS:
         var g = _digital(a, q, f, False)

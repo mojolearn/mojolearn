@@ -22,8 +22,7 @@ also state "methods", {<table>: [<method>, ..]}, which several of the file's "ob
 WHAT THE ENTRY READS ON THE DEVICE (lane w889), in a file with "shared" or "template": an array's "device_read" may be the word
 "given", every dtype the array has after its own keys are over the shared ones ("dtypes": what is taken without a cast); and a
 function's "host_read" names those of its arrays whose numbers are read on the host all the same (one that decides a count or a
-shape, one checked by value before the run), which lose the key. A template's row may state "host_read" for all its functions; a
-fourth shape parameter is always one of them (its numbers stand in the entry's plan).
+shape, one checked by value before the run), which lose the key. A template's row may state "host_read" for all its functions.
 
 A FILE THAT IS A ROW OF A TEMPLATE (lane w745: the 36 further continuous distributions have the same methods with
 the same words). The file states
@@ -260,7 +259,7 @@ def _templated_function(template, row, own, words, found):
     if any(s.get("along_axis") for s in shapes.values()):
         whole.pop("elementwise", None)  # (lane w1260: an element of the answer reads that whole axis)
     named = [a["name"] for a in arrays]
-    _device_read(whole, [s for s in list(row.get("host_read") or []) + list(shapes)[3:4] if s in named], found)
+    _device_read(whole, [s for s in list(row.get("host_read") or []) if s in named], found)
     return whole
 
 
