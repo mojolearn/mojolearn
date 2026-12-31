@@ -101,6 +101,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **The linear time-steppers have exact gradients**: `pde.heat`, `pde.advection`, `pde.wave`, `pde.spectral_poisson` and
   `pde.spectral_heat` in their start fields, and `signal.lsim` and `signal.dlsim` in the input of a system of one input
   and one output.
+- **Three more settings have gradients in a `Session`**, given as tensors: the penalty `lamb` of
+  `signal.whittaker_henderson`, the frequencies `worN` of `signal.freqs` and `signal.freqs_zpk` (and the gain `k`), and `sigma` of
+  `ndimage.gaussian_filter`, `gaussian_filter1d`, `gaussian_laplace` and `gaussian_gradient_magnitude`, one number or one an
+  axis. Without weights `signal.whittaker_henderson` is differentiated at any length.
 
 ### Estimators fitted on a session's tensors
 

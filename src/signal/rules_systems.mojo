@@ -80,9 +80,9 @@ def fn_systems_holds(rule: Int) -> Bool:
 
 def fn_systems_traits(rule: Int) -> Int:
     """RULE_T_* of a rule of this module, 0 for any other."""
-    if rule == _SMOOTHER:
-        return RULE_T_VALUES
-    return RULE_T_VALUES | RULE_T_LINES if rule == _ANALOG else 0
+    if rule == _ANALOG:
+        return RULE_T_VALUES | RULE_T_LINES
+    return RULE_T_VALUES if rule == _SMOOTHER else 0
 
 
 def fn_systems_words(name: String) raises -> String:
