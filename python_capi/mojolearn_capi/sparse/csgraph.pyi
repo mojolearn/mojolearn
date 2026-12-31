@@ -6,9 +6,11 @@ from collections.abc import Sequence
 from typing import Any, Literal, overload
 from .._runtime import _Record
 from .._typing import ArrayLike, Float, Int, NDArray, SparseAnswer, Varies
+from .._runtime import NegativeCycleError as NegativeCycleError
 
 __all__ = [
     'MaximumFlowResult',
+    'NegativeCycleError',
     'bellman_ford',
     'breadth_first_order',
     'breadth_first_tree',

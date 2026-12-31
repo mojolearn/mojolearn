@@ -5,8 +5,10 @@
 from collections.abc import Sequence
 from typing import Any, Literal
 from .._typing import ArrayLike, Estimator, Float, Int, NDArray
+from .._runtime import ClusterError as ClusterError
 
 __all__ = [
+    'ClusterError',
     'kmeans',
     'kmeans2',
     'vq',

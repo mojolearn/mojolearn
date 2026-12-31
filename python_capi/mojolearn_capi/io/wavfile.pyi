@@ -4,8 +4,10 @@
 """The public module `mojolearn.io.wavfile`."""
 from os import PathLike
 from .._typing import ArrayLike, Int, NDArray, Varies
+from .._runtime import WavFileWarning as WavFileWarning
 
 __all__ = [
+    'WavFileWarning',
     'read',
     'write',
 ]
