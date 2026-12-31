@@ -317,8 +317,8 @@ def _ilqr(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, step: Bool, result: Int) rais
         run.give(CW_U, problems * T * m, made.add("u", call.shape(T, m)), there)
         run.give(CW_J, problems, made.add("cost", call.one()), there)
     if step or q[unsafe_offset=_I_FULL] != 0:
-        made.counts("iterations", turns, call.batch)
-        made.counts("status", states, call.batch)
+        made.counts("iterations", turns, call.one())
+        made.counts("status", states, call.one())
     made.mint(told, result)
 
 
@@ -387,8 +387,8 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, pulls: Bool, result: Int)
     run.give(CW_CX, problems * (steps + 1) * n, made.add("x", call.shape(steps + 1, n)), call.lent)
     run.give(CW_CU, problems * steps * m, made.add("u", call.shape(steps, m)), call.lent)
     if q[unsafe_offset=_I_FULL] != 0:
-        made.counts("iterations", ran[1], call.batch)
-        made.counts("status", ran[0], call.batch)
+        made.counts("iterations", ran[1], call.one())
+        made.counts("status", ran[0], call.one())
     made.mint(told, result)
 
 

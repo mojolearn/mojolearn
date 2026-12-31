@@ -28,11 +28,8 @@ struct ControlAnswers(Movable):
         self.fields.append(f5_field(name.copy(), dtype, shape, False))
         return f5_addr(self.fields[len(self.fields) - 1]) if count > 0 else 0
 
-    def counts(mut self, name: String, values: List[Int32], batch: Bool) raises:
-        """One whole number a problem, on the host: (problems,), or a number for one."""
-        var shape = List[Int]()
-        if batch:
-            shape.append(len(values))
+    def counts(mut self, name: String, values: List[Int32], shape: List[Int]) raises:
+        """Whole numbers of the call's course, one a problem (and a step), on the host; no axis: a number."""
         var field = f5_field(name.copy(), MEMBER_I32, shape, False)
         f5_fill(field, values)
         self.fields.append(field^)
