@@ -246,6 +246,9 @@ def test_what_a_doc_and_a_schema_state_of_the_host():
     assert said([real]) == ("missing", "") and said([real], stays=True)[0] == "written"
     assert F.function_residency({"arrays": [x], "devices": ["gpu"], "doc": ""}, [real], True, on=["hip"])[0] == "resident"
     assert said([number], arrays=[])[0] == said([text], arrays=[])[0] == "inapplicable" and said([real], arrays=[])[0] == "missing"
+    # (audit w1302) an order or a count (numbers with no axis) and an object's state are no array either; taken WITH an array they decide nothing
+    order, made = {"kind": "data", "dtype": "I64", "shape": "[]"}, {"kind": "state"}
+    assert said([order, made], arrays=[])[0] == "inapplicable" and said([order, real], arrays=[])[0] == said([order])[0] == "missing"
     assert said([real], state=True)[0] == said([real], arrays=[words])[0] == said([text])[0] == "host_stated"
     assert said([real], doc="A. The walk runs on the CPU, also in a GPU library. B.") == (
         "host_stated", "The walk runs on the CPU, also in a GPU library.")
