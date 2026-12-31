@@ -100,7 +100,9 @@ def test_a_wheel_carries_the_licence_of_every_library_that_is_not_ours(tmp_path)
     licences = "mojolearn_amd-9.9.9.dist-info/licenses/"
     with zipfile.ZipFile(w) as z:
         held = sorted(n[len(licences):] for n in z.namelist() if n.startswith(licences))
-        assert held == ["LICENSE", "NOTICE", "UNICODE-LICENSE.txt", "ZLIB-1.3.2-LICENSE.txt"]
+        # (the Apache licence of the Modular sources NOTICE says parts of the libraries are adapted from: Andrew, 2026-01-01)
+        assert held == ["LICENSE", "MODULAR-APACHE-2.0-LLVM-EXCEPTIONS-LICENSE.txt", "NOTICE", "UNICODE-LICENSE.txt",
+                        "ZLIB-1.3.2-LICENSE.txt"]
         assert z.read(licences + "ZLIB-1.3.2-LICENSE.txt") == W.CODEC_LICENSES[0][1].read_bytes()
     assert not any("the licence of what it ships" in p for p in W.audit_one(w, "9.9.9")[0])
     bad = tmp_path / "bad" / w.name

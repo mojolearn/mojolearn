@@ -21,7 +21,7 @@ adding an estimator is one schema file and a rerun of both generators.
                                                        (tools/ops/merge_checks.sh `schema`)
 
 A template module defines `LANG` and `render(manifest, conformance) -> {repo-relative path: text}`; the
-conformance cases (the member conformance document: capi/tests/conformance.cases' F, E, S and V records, read
+conformance cases (the member conformance document: capi/tests/conformance.d' F, E, S and V records, read
 with tools/ops/conformance_cases.py `read_cases` and `documents`; lane cases-one, 2026-12-10: was capi/tests/
 conformance.json) let a template write the language's replay data. THE FUNCTION CONFORMANCE (lane P3-W1B): the
 function conformance document (the same file's X records, one entry per function with its cases INLINE, arrays as
@@ -102,11 +102,11 @@ def main():
               "first)" % e)
         return 1
     if conformance.get("schema_hash") != manifest.get("schema_hash"):
-        print("gen_adapters: capi/tests/conformance.cases (its schema_hash) and capi/mojolearn_api.json are of "
+        print("gen_adapters: capi/tests/conformance.d (its schema_hash) and capi/mojolearn_api.json are of "
               "different schemas: run python3 tools/ops/gen_member_schema.py and tools/ops/gen_function_schema.py")
         return 1
     if function_conformance.get("schema_hash") != manifest.get("schema_hash"):
-        print("gen_adapters: capi/tests/conformance.cases (its function_schema_hash) and capi/mojolearn_api.json are "
+        print("gen_adapters: capi/tests/conformance.d (its function_schema_hash) and capi/mojolearn_api.json are "
               "of different schemas: run python3 tools/ops/gen_function_schema.py")
         return 1
     langs = sorted(TEMPLATES) if args.lang == "all" else [args.lang]
