@@ -13,7 +13,7 @@ guard refuses; where the function leaves NaNs out (nan_policy='omit', pointbiser
   tests            t (three), Pearson's and the point biserial r, linregress, f_oneway, chi-square, skewness, kurtosis, normality,
                    the comparison of two medians
   order statistics tmin, tmax, the quantiles (interpolated, Harrell and Davis', and their standard errors), the ideal fourths, the
-                   interval of the median, the slopes of Theil and Sen, by season too. The sorted places are constant between ties;
+                   interval of the median, the slopes of Theil and Sen, by season too, and of Siegel. The sorted places are constant between ties;
                    which place is read depends on how many values count and is computed from it
   trims            trim and its kin answer the data and a mask: the data move one to one. winsorize sends what it replaces to the value
                    it takes. The trimmed means and deviations are weighted by the mask the function itself answers (stats.mstats.trimr
@@ -23,7 +23,7 @@ REFUSED in words (`fn_mstats_words`): what is made of ranks, signs or counts alo
 exist at one; a p-value whose degrees of freedom are made of the data (Welch's).
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_LT
+from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_LT, RULE_NE
 from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked, stated_number
 from autograd.function_rule_steps import _counting, _from_last, _spread
 from autograd.program import same_shape
@@ -40,7 +40,7 @@ stats.mstats.gmean,stats.mstats.hmean,stats.mstats.moment,stats.mstats.skew,stat
 stats.mstats.tmean,stats.mstats.tvar,stats.mstats.tsem,stats.mstats.sem,stats.mstats.describe,stats.mstats.zmap,stats.mstats.zscore
 stats.mstats.tmin,stats.mstats.tmax
 stats.mstats.ttest_1samp,stats.mstats.ttest_rel,stats.mstats.ttest_ind
-stats.mstats.pearsonr,stats.mstats.pointbiserialr,stats.mstats.linregress,stats.mstats.theilslopes
+stats.mstats.pearsonr,stats.mstats.pointbiserialr,stats.mstats.linregress,stats.mstats.theilslopes,stats.mstats.siegelslopes
 stats.mstats.f_oneway,stats.mstats.obrientransform,stats.mstats.argstoarray,stats.mstats.chisquare
 stats.mstats.skewtest,stats.mstats.kurtosistest,stats.mstats.normaltest
 stats.mstats.trim,stats.mstats.trima,stats.mstats.trimr,stats.mstats.trimboth,stats.mstats.trimtail,stats.mstats.winsorize
@@ -79,7 +79,7 @@ def fn_mstats_words(name: String) raises -> String:
         return String(". Its rule serves nan_policy='propagate'")
     if name.startswith("stats.mstats.hd"):
         return String(". Its rule serves probabilities strictly between 0 and 1")
-    if name == "stats.mstats.theilslopes":
+    if name == "stats.mstats.theilslopes" or name == "stats.mstats.siegelslopes":
         return String(". Its rule serves the slope and the intercept of at most 2048 values")
     return String(". Its rule serves real arrays whose masks, given as tensors, have the arrays' own shapes")
 
@@ -194,7 +194,7 @@ def fn_mstats_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return _data_moves(call, s, String("data") if name == "trimboth" or name == "trimtail" else String("a"))
     if name == "winsorize":
         return _winsorized(call, s)
-    if name == "theilslopes":
+    if name == "theilslopes" or name == "siegelslopes":
         return _median_slope(call, s)
     if name == "sen_seasonal_slopes":
         return _seasons(call, s)
@@ -913,14 +913,28 @@ def _slopes(mut s: RuleStatement, y: Int, w: Int, x: Int) raises -> _Held:
     var dx = s.p.sub(s.p.reshape(x, [many, n, 1]), s.p.reshape(x, [many, 1, n]))
     var both = s.p.mul(s.p.reshape(w, [lines, n, 1]), s.p.reshape(w, [lines, 1, n]))
     var below = s.p.mul(both, s.p.reshape(s.p.pattern(n, RULE_GT), [1, n, n]))
+    below = s.p.mul(below, s.p.compare(RULE_NE, dx, s.p.number(dx, Float32(0))))  # (two equal x have no slope)
     var slopes = s.p.div(dy, s.p.pick(below, dx, s.p.number(dx, Float32(1))))
-    s.refuse(s.p.mul(below, s.p.compare(RULE_EQ, dx, s.p.number(dx, Float32(0)))),
-             String("two of x are equal, so the number of slopes is not n (n - 1) / 2"))
     return _with(s, s.p.reshape(slopes, [lines, n * n]), s.p.reshape(below, [lines, n * n]))
 
 
+def _repeated_medians(mut s: RuleStatement, y: Int, w: Int, x: Int, crossing: Bool) raises -> Int:
+    """Siegel's: the median, over the points, of the median of a point's slopes to every other one, or (`crossing`) of the values at 0 of
+    the lines through both. y, w and x: (1, n)."""
+    var n = _extent(s, y)
+    var yi = s.p.reshape(y, [n, 1])
+    var xi = s.p.reshape(x, [n, 1])
+    var dx = s.p.sub(xi, x)
+    var pairs = s.p.mul(s.p.mul(s.p.reshape(w, [n, 1]), w), s.p.compare(RULE_NE, dx, s.p.number(dx, Float32(0))))
+    var over = s.p.sub(s.p.mul(xi, y), s.p.mul(yi, x)) if crossing else s.p.sub(yi, y)
+    var each = s.p.div(over, s.p.pick(pairs, dx, s.p.number(dx, Float32(1))))
+    var by_point = _median(s, _sorted_rows(s, _with(s, each, pairs)))
+    var some = s.p.compare(RULE_GT, _total(s, pairs), s.p.number(by_point, Float32(0)))
+    return _median(s, _sorted_rows(s, _with(s, s.p.reshape(by_point, [1, n]), s.p.reshape(some, [1, n]))))
+
+
 def _median_slope(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """Theil's and Sen's line through the points neither of whose values is masked."""
+    """Theil's and Sen's line, or Siegel's, through the points neither of whose values is masked."""
     var given = s.arg(String("y"))
     if given < 0 or call.output > 1:
         return -1
@@ -941,10 +955,14 @@ def _median_slope(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var other = _weighed(call, s, s.p.reshape(beside, [1, n]), -1 if hidden < 0 else s.p.reshape(hidden, [1, n]), False)
         x = other.x
         w = s.p.mul(w, other.w)
-    var slope = _median(s, _sorted_rows(s, _slopes(s, y.x, w, x)))
+    var siegel = call.name.endswith("siegelslopes")
+    var how = call.text("method", String("hierarchical") if siegel else String("separate"))
+    if siegel and how == "separate" and call.output == 1:
+        return _known(s, _repeated_medians(s, y.x, w, x, True))
+    var slope = _repeated_medians(s, y.x, w, x, False) if siegel else _median(s, _sorted_rows(s, _slopes(s, y.x, w, x)))
     if call.output == 0:
         return _known(s, slope)
-    if call.text("method", String("separate")) == "joint":
+    if siegel or how == "joint":
         return _known(s, _median(s, _sorted_rows(s, _with(s, s.p.sub(y.x, s.p.mul(slope, x)), w))))
     var middle_y = _median(s, _sorted_rows(s, _with(s, y.x, w)))
     var middle_x = _median(s, _sorted_rows(s, _with(s, x, w)))
