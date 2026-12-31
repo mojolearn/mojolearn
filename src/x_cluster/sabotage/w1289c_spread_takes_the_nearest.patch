@@ -1,0 +1,7 @@
+--- a/x_cluster/flowsom_bodies.mojo
++++ b/x_cluster/flowsom_bodies.mojo
+@@ -109,3 +109,3 @@
+         v = near[unsafe_offset=i]
+     near[unsafe_offset=i] = v
+-    return order_key(-v, i)
++    return order_key(v, i)  # SABOTAGE w1289c-spread-takes-the-nearest

@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -439,7 +439,7 @@
+     # the result's own fun and jac come home once, after the solve, into the result's arrays
+     # (lane w1278: of a call whose start was lent on the device they stay there, the RESULT's own device words: `made`;
+     # a host call's two fields are `rows`, as they were)
+-    var rows_there = (x_there or there.any()) and m > 0
++    var rows_there = False  # SABOTAGE (w1318-least-squares-rows-come-home-gpu)
+     var made = LentAnswers(rows_there)
+     var rows = List[ResultArray]()  # fun, then jac
+     var fun_at = 0

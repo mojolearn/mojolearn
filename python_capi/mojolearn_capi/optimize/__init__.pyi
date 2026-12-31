@@ -7,6 +7,8 @@ from typing import Any, Literal, overload
 from .._runtime import _Estimator, _FittedObject, _Record
 from .._typing import ArrayLike, Estimator, FittedObject, Float, Int, NDArray, SparseAnswer, Varies
 from . import elementwise as elementwise
+from .._runtime import NoConvergence as NoConvergence
+from .._runtime import OptimizeWarning as OptimizeWarning
 
 __all__ = [
     'Anderson',
@@ -21,8 +23,10 @@ __all__ = [
     'LbfgsInvHessProduct',
     'LinearConstraint',
     'LinearMixing',
+    'NoConvergence',
     'NonlinearConstraint',
     'OptimizeResult',
+    'OptimizeWarning',
     'QPInfo',
     'QPResult',
     'RootResults',

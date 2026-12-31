@@ -15,7 +15,14 @@ comptime LF_MODE = 7
 comptime LF_VENDOR = 8
 #: (audit w1107a) a `LinearFactor`'s device parts brought home into its `words`, once per state that is asked or saved
 comptime LF_FACTOR = 9
-comptime LINEAR_FIT_OPERATION_COUNT = 10
+#: ridge by steps (glm/impl/ridge_steps.mojo): solver='cd', 'sag' and 'saga'.
+#:   a [x, y, coef, iterations, norms]: for 'sag' and 'saga' the prepared rows x cols X and rows x targets Y, host words or
+#:     slots' words; for 'cd' the cols x cols Gram matrix and the targets x cols right sides X'y, host words, with each
+#:     target's |y|^2 at `norms` (else unread). coef takes targets x cols float32 words, iterations an int32 a target: its
+#:     epochs or sweeps
+#:   p [rows, cols, targets, method (RIDGE_STEPS_*), max_iter, seed]   f [alpha, tol]
+comptime LF_STEPS = 10
+comptime LINEAR_FIT_OPERATION_COUNT = 11
 comptime LF_HAS_GRAM = 1
 comptime LF_HAS_RIDGE_RESIDENT = 2
 comptime LF_PAIRED_MEANS = 4
@@ -129,6 +136,10 @@ def linear_fit_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         floats = 1 if operation == LF_RIDGE else 0
     elif operation == LF_FACTOR:
         addresses = 1
+    elif operation == LF_STEPS:
+        addresses = 5
+        ints = 6
+        floats = 2
     else:
         raise Error("linear fit ABI: unknown operation")
     if na != addresses or np != ints or nf != floats or not result:

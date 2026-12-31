@@ -15,6 +15,10 @@
   the conversions         to_fp8's scale and codes against the block rule on the whole tensor (gemm/mx_cells.mojo, which its
                           own check holds to the specification), from_fp8 of every code at four scales, and both there and
                           back
+  block-scaled rows       product_mx(A, B) == product_f32(from_mx(A), from_mx(B)^T) bit for bit (linalg.matmul_mxfp8 and
+                          matmul_mxfp4), rows on both sides of a block of 32 and of the leaf of 128 steps, operands given
+                          as numbers and as codes
+  one scale, 16 and 4 bits   to_fp16 and to_fp4 against the cells' rule, a row of odd length, a NaN
   the strides             `operand_strides` against the four lines of the float32 contract's section 3, written out here
   the refusals            two float32 operands, a scale that is no byte, an unknown kind
 
@@ -24,9 +28,14 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.operand_cells import FP8_F32, FP8_SCALE_ONE, operand_strides
-from gemm.host.operand_host import fp8_gemm_native, fp8_pack_native, fp8_unpack_native
+from gemm.host.operand_host import (
+    fp8_gemm_native, mx_rows_gemm_native, operand_pack_native as fp8_pack_native, operand_unpack_native as fp8_unpack_native,
+)
 from gemm.host.linalg_native import gemm_native
-from gemm.mx_cells import MX_E4M3, MX_E5M2, mx_limit, mx_pack_value, mx_scale_byte, mx_unpack_value
+from gemm.host.mx_host import mx_pack_native, mx_unpack_native
+from gemm.mx_cells import (
+    MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, mx_blocks, mx_code_bytes, mx_limit, mx_pack_value, mx_scale_byte, mx_unpack_value,
+)
 
 comptime _NAN = UInt32(0x7FC00000)
 
@@ -248,6 +257,110 @@ def test_conversions() raises:
     require(three_scale[0] == 120 and three_codes[0] == 0x70 and three_codes[1] == 0x78 and three_codes[2] == 0xE8,
             "to_fp8([1, 2, -0.5]) by hand")
     _ = len(three)
+
+
+def _block_contract(m: Int, n: Int, k: Int, ka: Int, kb: Int, mut state: UInt32) raises:
+    """product_mx(A, B) is the float32 product of the unpacked rows by the unpacked rows, for operands given as numbers and as
+    codes with their scales. 4-bit rows of an odd count are unpacked whole: the element 0 past them is a step."""
+    var label = ("blocks: m " + String(m) + " n " + String(n) + " k " + String(k) + " elements " + String(ka) + " "
+                 + String(kb))
+    var bytes = mx_code_bytes(ka, k)
+    var across = mx_blocks(k)
+    var steps = 2 * bytes if ka == MX_E2M1 else bytes
+    var a = _words(m * k, state)
+    var b = _words(n * k, state)
+    for i in range(0, m * k, 32):  # small-loop(a fixture's blocks, each at a size of its own)
+        a[i] = UInt32(0x3F800000) + (((_next(state) >> 9) % 12) << 23)
+    if m > 1:
+        a[k + k - 1] = UInt32(0x7FC00001)  # a NaN in the last block of a's second row
+    var a_codes = List[UInt8](length=m * bytes, fill=UInt8(0))
+    var a_scales = List[UInt8](length=m * across, fill=UInt8(0))
+    var b_codes = List[UInt8](length=n * bytes, fill=UInt8(0))
+    var b_scales = List[UInt8](length=n * across, fill=UInt8(0))
+    var ac = Int(a_codes.unsafe_ptr())
+    var az = Int(a_scales.unsafe_ptr())
+    var bc = Int(b_codes.unsafe_ptr())
+    var bz = Int(b_scales.unsafe_ptr())
+    _ = mx_pack_native([ac, az, Int(a.unsafe_ptr())], [m, k, ka, 1])
+    _ = mx_pack_native([bc, bz, Int(b.unsafe_ptr())], [n, k, kb, 1])
+    var a_values = List[UInt32](length=m * steps, fill=UInt32(0))
+    var b_values = List[UInt32](length=n * steps, fill=UInt32(0))
+    _ = mx_unpack_native([Int(a_values.unsafe_ptr()), ac, az], [m, steps, ka])
+    _ = mx_unpack_native([Int(b_values.unsafe_ptr()), bc, bz], [n, steps, kb])
+    var want = List[UInt32](length=m * n, fill=UInt32(1))
+    _ = gemm_native(Int(want.unsafe_ptr()), Int(a_values.unsafe_ptr()), Int(b_values.unsafe_ptr()), [m, n, steps, OP_NT])
+    var numbers = List[UInt32](length=m * n, fill=UInt32(2))
+    var codes = List[UInt32](length=m * n, fill=UInt32(3))
+    var mixed = List[UInt32](length=m * n, fill=UInt32(4))
+    _ = mx_rows_gemm_native([Int(numbers.unsafe_ptr()), Int(a.unsafe_ptr()), 0, Int(b.unsafe_ptr()), 0],
+                            [m, n, bytes, k, k, ka, kb])
+    _ = mx_rows_gemm_native([Int(codes.unsafe_ptr()), ac, az, bc, bz], [m, n, bytes, 0, 0, ka, kb])
+    _ = mx_rows_gemm_native([Int(mixed.unsafe_ptr()), Int(a.unsafe_ptr()), 0, bc, bz], [m, n, bytes, k, 0, ka, kb])
+    for i in range(m * n):  # small-loop(a fixture's product)
+        require(_same_word(numbers[i], want[i]), label + ": cell " + String(i) + " of the numbers is " + String(numbers[i])
+                + ", the float32 product of the unpacked rows " + String(want[i]))
+        require(_same_word(codes[i], want[i]), label + ": cell " + String(i) + " of the codes is " + String(codes[i]))
+        require(_same_word(mixed[i], want[i]), label + ": cell " + String(i) + " of numbers by codes is " + String(mixed[i]))
+    _ = len(a)  # read through their addresses above
+    _ = len(b)
+    _ = len(a_codes)
+    _ = len(a_scales)
+    _ = len(b_codes)
+    _ = len(b_scales)
+    _ = len(a_values)
+    _ = len(b_values)
+
+
+def test_block_scaled_product_is_the_float32_product_of_the_unpacked_rows() raises:
+    """Rows of one element, of one block less one and more one, and past the profile's leaf of 128 steps; the pairs of
+    elements of linalg.matmul_mxfp8, and matmul_mxfp4's."""
+    var state = UInt32(1320)
+    var left: List[Int] = [MX_E4M3, MX_E4M3, MX_E5M2, MX_E5M2, MX_E2M1]
+    var right: List[Int] = [MX_E4M3, MX_E5M2, MX_E4M3, MX_E5M2, MX_E2M1]
+    for k in [1, 31, 33, 129, 300]:  # small-loop(the rows' lengths)
+        for pair in range(len(left)):  # small-loop(the pairs)
+            _block_contract(3, 2, k, left[pair], right[pair], state)
+    # k = 131201: leaves of 129 steps, which end inside a block
+    _block_contract(1, 1, 131201, MX_E4M3, MX_E4M3, state)
+
+
+def test_one_scale_conversions_of_16_and_4_bits() raises:
+    """linalg.to_fp16, to_fp4 and the way back: every code against the cells' one rule at the largest magnitude's scale. Rows
+    of 33 end half a byte in 4-bit codes, and the next begins on a byte."""
+    var state = UInt32(13200)
+    var rows = 40
+    var cols = 33
+    var count = rows * cols
+    var x = _words(count, state)
+    x[count - 1] = UInt32(0x44800000)  # the largest magnitude, 1024, last: the scales are 2^(10 - 15) and 2^(10 - 2)
+    var halves = List[UInt16](length=count, fill=UInt16(9))
+    var fours = List[UInt8](length=rows * 17, fill=UInt8(255))
+    var scales = List[UInt32](length=2, fill=UInt32(999))
+    var scales_at = Int(scales.unsafe_ptr())
+    _ = fp8_pack_native([Int(halves.unsafe_ptr()), scales_at, Int(x.unsafe_ptr())], [count, MX_F16, 1])
+    _ = fp8_pack_native([Int(fours.unsafe_ptr()), scales_at + 4, Int(x.unsafe_ptr())], [count, MX_E2M1, 1, cols])
+    require(scales[0] == 122 and scales[1] == 135, "the scale bytes of 1024: " + String(scales[0]) + ", " + String(scales[1]))
+    var wide = List[UInt32](length=count, fill=UInt32(1))
+    var narrow = List[UInt32](length=count, fill=UInt32(1))
+    _ = fp8_unpack_native([Int(wide.unsafe_ptr()), Int(halves.unsafe_ptr())], [count, MX_F16, 122])
+    _ = fp8_unpack_native([Int(narrow.unsafe_ptr()), Int(fours.unsafe_ptr())], [count, MX_E2M1, 135, cols])
+    for i in range(count):  # small-loop(a fixture's elements)
+        var half = mx_pack_value[MX_F16](x[i], UInt32(122), UInt32(mx_limit(MX_F16, True)))
+        var four = mx_pack_value[MX_E2M1](x[i], UInt32(135), UInt32(mx_limit(MX_E2M1, True)))
+        var pair = fours[(i // cols) * 17 + (i % cols) // 2].cast[DType.uint32]()
+        require(halves[i].cast[DType.uint32]() == half, "binary16 code " + String(i))
+        require(((pair >> UInt32(4 * ((i % cols) % 2))) & 15) == four, "4-bit code " + String(i))
+        require(wide[i] == mx_unpack_value[MX_F16](half, UInt32(122)), "binary16 value " + String(i))
+        require(narrow[i] == mx_unpack_value[MX_E2M1](four, UInt32(135)), "4-bit value " + String(i))
+    for r in range(rows):  # small-loop(a fixture's rows)
+        require(fours[r * 17 + 16] < 16, "an odd row of 4-bit codes leaves its last high half 0")
+    # a NaN: the 4-bit format has none, so the scale says it and the codes are 0
+    x[5] = UInt32(0x7FC00001)
+    _ = fp8_pack_native([Int(fours.unsafe_ptr()), scales_at, Int(x.unsafe_ptr())], [count, MX_E2M1, 1, cols])
+    require(scales[0] == 255 and fours[0] == 0 and fours[rows * 17 - 1] == 0, "an array of 4-bit codes that holds a NaN")
+    _ = len(x)  # read through their addresses above
+    _ = len(halves)
+    _ = len(fours)
 
 
 def test_strides() raises:

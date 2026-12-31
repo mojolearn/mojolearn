@@ -45,7 +45,8 @@ THE REQUEST (all words borrowed until return):
     6 alternative (STATS_FN_ALT_*), 7 nan_policy (STATS_FN_NP_*), 8 axis (STATS_FN_NONE: None),
     9 keepdims, 10 method (the tests: STATS_FN_METHOD_* or a SPLIT state handle > 0; ttest_ind 0 = None;
     false_discovery_control 0 'bh' / 1 'by'; multipletests its ADJ_* / MT_* word, core/padjust_words.mojo),
-    11 use_continuity / correction / equal_var / is_sorted, 12 zero_method (STATS_FN_Z_*) / returnsorted,
+    11 use_continuity / correction / equal_var / is_sorted, 12 zero_method (STATS_FN_Z_*) / returnsorted / mannwhitneyu's form
+    (STATS_FN_U_SMALLER: scipy.stats.mstats', x_prep/stats_tests.mojo ST_F_SMALLER),
     13 maxiter (STATS_FN_NONE: None), 14 and 15 the dtype words of the two arrays (x_prep/stats_lent.mojo: an array on the device is
     read there and the answers stay there)
   floats (STATS_FN_FLOATS): 0 trim (ttest_ind) / alpha (multipletests)
@@ -94,7 +95,7 @@ from x_prep.stats_tests_run import (
     st_ttest_ind_program, ST_LFDR_ZERO,
 )
 from x_prep.stats_tests import (
-    ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
+    ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_F_SMALLER, ST_M_ASYMPTOTIC, ST_M_EXACT,
     ST_M_AUTO, ST_Z_SHIFT, ST_Z_WILCOX, ST_Z_PRATT, ST_Z_ZSPLIT, ST_T_WELCH, ST_T_STUDENT,
 )
 
@@ -111,6 +112,8 @@ comptime STATS_FN_OPERATION_COUNT = 8
 comptime STATS_FN_ADDRESSES = 8
 comptime STATS_FN_INTS = 16
 comptime STATS_FN_FLOATS = 1
+#: mannwhitneyu's int 12 as x_prep/stats_masked_entry.mojo asks it: the smaller U (0 for scipy.stats' own)
+comptime STATS_FN_U_SMALLER = 1
 #: the two arrays' dtype words (core/device_write.mojo DEVICE_ARRAY_BIT: lent on the device)
 comptime STATS_FN_FIRST_DTYPE = 14
 comptime STATS_FN_SECOND_DTYPE = 15
@@ -353,6 +356,8 @@ def _rank_sum(mut lent: StatsLent, mwu: Bool, a: _IntP, q: _IntP) raises -> Int:
     var omit = policy == STATS_FN_NP_OMIT
     var flags = alt + (ST_F_CONT if cont else 0) + (ST_F_OMIT if omit else 0) + (ST_F_MWU if mwu else 0) + method
     var kmax = -1
+    if mwu and q[unsafe_offset=12] == STATS_FN_U_SMALLER:
+        flags += ST_F_SMALLER
     if mwu:
         var words = st_mwu_words(lx.n, ly.n, method, omit)
         flags += words.fits

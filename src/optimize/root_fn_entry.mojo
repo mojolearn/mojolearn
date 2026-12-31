@@ -99,8 +99,11 @@ struct _Solve(Movable):
     var asked: AskedObjective
     #: lane w1261: krylov's products J v were refused by a rule of the program: its Jacobian is asked whole (`run`)
     var whole: Bool
+    #: lane w1318: args that lie on the device, their places in the plan (optimize/roots_asked.mojo `asked_program`)
+    var bound: LentParts
 
-    def __init__(out self, n: Int, count: Int, batched: Bool, var asked: AskedObjective):
+    def __init__(out self, n: Int, count: Int, batched: Bool, var asked: AskedObjective, var bound: LentParts):
+        self.bound = bound^
         self.whole = False
         self.asked = asked^
         self.kept = RowAnswers(False)
@@ -133,6 +136,7 @@ struct _Solve(Movable):
         var x0 = call.put(0, a, parts)
         var d = block_put(a, call.array(1)) if diag else 0
         var at = block_put(a, plan)
+        self.bound.onto(at, parts)
         # lane w1255: a program that calls the library is replayed between launches (optimize/roots_asked.mojo)
         # (lane w1261: whether krylov asks its products one by one, decided here once a call, as its kernel decides it)
         var pushes = 0
@@ -190,7 +194,7 @@ struct _Solve(Movable):
                 return
         else:
             self._launch[METHOD, DEVICE, INNER](r)
-        if parts.any():
+        if parts.any() or self.asked.bound.any():
             self.kept = RowAnswers(True)
             self.kept.hold(r)
             self.stride = RI_LEN
@@ -463,7 +467,8 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
     """scipy/optimize/_root.py `root`, in its order."""
     var method = call.q[unsafe_offset=S_METHOD]
     var asked = AskedObjective()
-    var plan = asked_program(call, S_FUN, "fun", asked)
+    var bound = LentParts()  # lane w1318: args that lie on the device
+    var plan = asked_program(call, S_FUN, "fun", asked, bound)
     var batched = False
     var count = 0
     var n = call.starts(0, batched, count)
@@ -504,7 +509,7 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
     if call.given(1) and method != ROOT_HYBR:
         raise call.refuse("diag is an option of method='hybr'")
     var o = SearchOptions(call)
-    var s = _Solve(n, count, batched, asked^)
+    var s = _Solve(n, count, batched, asked^, bound^)
     var inf = Float64(_nd_inf())
     var xtol = 1.49012e-08
     if method == ROOT_HYBR:
@@ -660,12 +665,13 @@ def nonlin_run[DEVICE: Bool](call: SearchCall, method: Int) raises:
     `newton_krylov`: root's method of that name under nonlin_solve's arguments. The answer is x alone, and a solve that
     ends without one is SciPy's NoConvergence."""
     var asked = AskedObjective()
-    var plan = asked_program(call, S_FUN, "F", asked)
+    var bound = LentParts()
+    var plan = asked_program(call, S_FUN, "F", asked, bound)
     var batched = False
     var count = 0
     var n = call.starts(0, batched, count)
     _square(call, plan, n, "F")
-    var s = _Solve(n, count, batched, asked^)
+    var s = _Solve(n, count, batched, asked^, bound^)
     var inf = Float64(_nd_inf())
     var given = List[Float64](capacity=5)  # f_tol, f_rtol, x_tol, x_rtol, alpha
     for k in range(5):  # small-loop(five numbers)
@@ -798,7 +804,8 @@ def leastsq_diag(call: SearchCall, n: Int) raises -> List[Float64]:
 def fsolve_run[DEVICE: Bool](call: SearchCall) raises:
     """scipy/optimize/_minpack_py.py `fsolve`: hybr, its root alone or with infodict's words, ier and mesg."""
     var asked = AskedObjective()
-    var plan = asked_program(call, S_FUN, "func", asked)
+    var bound = LentParts()
+    var plan = asked_program(call, S_FUN, "func", asked, bound)
     var batched = False
     var count = 0
     var n = call.starts(0, batched, count)
@@ -810,7 +817,7 @@ def fsolve_run[DEVICE: Bool](call: SearchCall) raises:
     var limit = call.q[unsafe_offset=_I_LIMIT]
     if limit < 0 or limit > SEARCH_MOST:
         raise call.refuse("maxfev must be in [0, 16777216], got " + String(limit))
-    var s = _Solve(n, count, batched, asked^)
+    var s = _Solve(n, count, batched, asked^, bound^)
     s.p[RP_XTOL] = Float32(xtol)
     s.p[RP_FACTOR] = Float32(call.f[unsafe_offset=_F_FACTOR])
     s.limit = limit if limit > 0 else min(200 * (n + 1), SEARCH_MOST)
@@ -840,7 +847,8 @@ def fsolve_run[DEVICE: Bool](call: SearchCall) raises:
 def fixed_point_run[DEVICE: Bool](call: SearchCall) raises:
     """scipy/optimize/_minpack_py.py `fixed_point`: x0 of any shape, the program over its words."""
     var asked = AskedObjective()
-    var plan = asked_program(call, S_FUN, "func", asked)
+    var bound = LentParts()
+    var plan = asked_program(call, S_FUN, "func", asked, bound)
     if not call.given(0):
         raise Error("TypeError: " + call.where + ": x0 is required")
     var shape = call.shape(0)
@@ -853,7 +861,7 @@ def fixed_point_run[DEVICE: Bool](call: SearchCall) raises:
         raise call.refuse("maxiter must be in [1, 16777216], got " + String(limit))
     if not (call.f[unsafe_offset=_F_XTOL] > 0.0):
         raise call.refuse("xtol must be positive, got " + String(call.f[unsafe_offset=_F_XTOL]))
-    var s = _Solve(n, 1, False, asked^)
+    var s = _Solve(n, 1, False, asked^, bound^)
     s.p[RP_XTOL] = Float32(call.f[unsafe_offset=_F_XTOL])
     s.limit = limit
     if call.q[unsafe_offset=S_METHOD] == 0:

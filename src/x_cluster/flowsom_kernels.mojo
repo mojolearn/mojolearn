@@ -19,7 +19,7 @@ from x_cluster.flowsom_bodies import (
     fs_online_update, fs_sums_part, fs_fold_cell, fs_batch_cell, fs_colsum_part, fs_cov_part, fs_scaled_fold_cell,
     fs_matvec_row, fs_normalize_cell, fs_deflate_cell, fs_dot, fs_max_diag, fs_sign_index, fs_pca_code_cell, fs_prim_relax, fs_mst_key_a, fs_mst_key_b, fs_depth_cell,
     fs_hops_cell, fs_cc_sample_rep, fs_cc_dist_cell, fs_cc_consensus_cell, fs_gather_cell, fs_cc_merge_init,
-    fs_cc_row_key, fs_cc_merge_update, fs_cc_merge_sizes, fs_cc_merge_relabel,
+    fs_cc_row_key, fs_cc_merge_update, fs_cc_merge_sizes, fs_cc_merge_relabel, fs_spread_row,
 )
 
 #: threads of the one-block kernels (a power of two: the block minimum halves it)
@@ -93,6 +93,38 @@ def fs_assign_kernel(
     var t = _fs_tid()
     if t < Int(n):
         fs_assign_row(x, Int(d), codes, Int(m), Int(distf), labels, dist, report != 0, t)
+
+
+#: rows of a block of `fs_spread_kernel`
+comptime FS_SPREAD_PER = FS_TPB * 4
+
+
+def fs_spread_kernel(
+    x: FPtr, n: Int32, d: Int32, first: Int32, step: Int32, near: FPtr, part: MutPointer[UInt64, MutAnyOrigin],
+    nb: Int32, picks: IPtr,
+):
+    """Step `step` of the well-spread rows (`fs_spread_row`), one launch a step: the pick (`first` at step 0, else the lowest
+    of the keys the last step's blocks left in `part`) into picks[step], every row's distance to the picks, and each
+    block's lowest key for the next step, in the other half of `part` (2 nb words)."""
+    var red = stack_allocation[FS_TPB, UInt64, address_space = AddressSpace.SHARED]()
+    var tid = Int(thread_idx.x)
+    var b = Int(block_idx.x)
+    var s = Int(step)
+    var NB = Int(nb)
+    var point = Int(first)
+    if s > 0:
+        var r = KEY_NONE
+        for q in range(NB):
+            r = min(r, part[unsafe_offset=((s - 1) & 1) * NB + q])
+        point = fs_key_index(r)
+    if b == 0 and tid == 0:
+        picks[unsafe_offset=s] = Int32(point)
+    var mine = KEY_NONE
+    for i in range(b * FS_SPREAD_PER + tid, min((b + 1) * FS_SPREAD_PER, Int(n)), FS_TPB):
+        mine = min(mine, fs_spread_row(x, Int(d), point, s == 0, near, i))
+    var low = _fs_block_min(red, mine)
+    if tid == 0:
+        part[unsafe_offset=(s & 1) * NB + b] = low
 
 
 def fs_sums_part_kernel(x: FPtr, n: Int32, d: Int32, labels: IPtr, m: Int32, np: Int32, parts: FPtr):

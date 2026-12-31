@@ -281,9 +281,8 @@ def labels_there(table: NativeDescriptorCall, address: Int, dtype_word: Int, n: 
     are more than two (which a caller of two classes refuses). For survival/scorecard_fn_entry.mojo's binary targets."""
     var words = List[UInt64](length=2, fill=UInt64(0))
     var said = name.copy()
-    var bytes = said.as_bytes()
-    var addresses: List[Int] = [address, codes_at, Int(words.unsafe_ptr()), Int(bytes.unsafe_ptr())]
-    var ints: List[Int] = [n, dtype_word, len(bytes)]
+    var addresses: List[Int] = [address, codes_at, Int(words.unsafe_ptr()), Int(said.unsafe_ptr())]
+    var ints: List[Int] = [n, dtype_word, said.byte_length()]
     var count = native_descriptor_call(table, SC_OP_LABELS_LENT, addresses, ints, List[Float64]())
     _ = said.byte_length()  # the name's bytes, read by the call
     words.resize(min(count, 3), UInt64(0))

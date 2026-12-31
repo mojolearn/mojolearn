@@ -1,7 +1,7 @@
 diff --git a/sindy/cells.mojo b/sindy/cells.mojo
 --- a/sindy/cells.mojo
 +++ b/sindy/cells.mojo
-@@ -391,4 +391,4 @@
+@@ -353,4 +353,4 @@
          if k < 0 and a.i7 != 0:
              k += count
 -        if k >= 0 and k < _int(row, WN_SIZE):

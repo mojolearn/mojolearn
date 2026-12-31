@@ -84,6 +84,7 @@ from ensemble.weighted_bootstrap_device import (
     launch_weighted_bootstrap_rows,
     scan_weights_device,
 )
+from ensemble.tree_class_weight_device import launch_tree_drawn_weights  # class_weight='balanced_subsample'
 from core.launch_log import log_launch
 from ensemble.launch_clock import log_launch_ctx
 from ensemble.instruments import FitInstruments
@@ -2701,6 +2702,7 @@ def fit_forest[
     tree_importances: Bool = False,
     monotonic: Int = 0,
     missing: Bool = False,
+    tree_balanced: Bool = False,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
@@ -2714,7 +2716,7 @@ def fit_forest[
         rf_params, prep, False, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
         min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
-        tree_importances, monotonic, missing,
+        tree_importances, monotonic, missing, tree_balanced,
     )
 
 
@@ -2745,6 +2747,7 @@ def fit_forest_prepared[
     tree_importances: Bool = False,
     monotonic: Int = 0,
     missing: Bool = False,
+    tree_balanced: Bool = False,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
@@ -2781,7 +2784,7 @@ def fit_forest_prepared[
                         rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
                         False, host_x_addr, tree_start, feature_importances,
                         min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
-                        tree_importances, monotonic,
+                        tree_importances, monotonic, tree_balanced,
                     )
             if monotonic != 0:
                 raise Error("NotImplementedError: monotonic_cst is not served by this objective or fit route (several "
@@ -2791,7 +2794,7 @@ def fit_forest_prepared[
                 rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
                 False, host_x_addr, tree_start, feature_importances,
                 min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
-                tree_importances, 0,
+                tree_importances, 0, tree_balanced,
             )
     if missing:
         raise Error("ValueError: X contains NaN; this fit route takes no missing values (DecisionTree*, RandomForest* "
@@ -2803,7 +2806,7 @@ def fit_forest_prepared[
                 rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
                 oob_score, host_x_addr, tree_start, feature_importances,
                 min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
-                tree_importances, monotonic,
+                tree_importances, monotonic, tree_balanced,
             )
     if monotonic != 0:
         raise Error("NotImplementedError: monotonic_cst is not served by this objective or fit route (several "
@@ -2813,8 +2816,25 @@ def fit_forest_prepared[
         rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
         min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
-        tree_importances, 0,
+        tree_importances, 0, tree_balanced,
     )
+
+
+@always_inline
+def _weigh_tree_draws[O: ObjectiveLike](
+    ctx: DeviceContext, mut weights: DeviceBuffer[DType.float32], mut counts: DeviceBuffer[DType.int32],
+    mut dataset: DatasetView[O.DataT, O.LabelT],
+) raises:
+    """`fit_forest`'s `tree_balanced`, once a tree after its labels were gathered in the order of its draws: their class
+    weights into the builder's own `weights` stream, which the view then reads (as `Builder.stage_sampled_order` points it
+    at a weighted fit's)."""
+    var at = weights.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    launch_tree_drawn_weights(
+        ctx, rebind[MutPointer[Int32, MutUntrackedOrigin]](dataset.labels), counts, at,
+        Int(dataset.n_sampled_rows), Int(dataset.num_outputs),
+    )
+    dataset.sample_weight = at
+    dataset.has_sample_weight = True
 
 
 def _fit_forest_prepared_body[
@@ -2843,6 +2863,7 @@ def _fit_forest_prepared_body[
     label_codes: Int = 0,
     tree_importances: Bool = False,
     monotonic: Int = 0,
+    tree_balanced: Bool = False,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
@@ -2867,6 +2888,13 @@ def _fit_forest_prepared_body[
     `ObjectiveLike.SetLabelCodes`). 0 for every other fit: the
     single-output objectives ignore it. The caller keeps the buffer alive
     past this call.
+
+    `tree_balanced`: scikit-learn's class_weight='balanced_subsample' with a
+    bootstrap: each tree's draws are weighed in its split scores and leaves
+    by the class weights counted over those draws
+    (ensemble/tree_class_weight.mojo), over the weighted classification bin;
+    `scales` is then chosen for a tree's total weight, its number of draws.
+    `sample_weight`, when given, still steers the draws alone.
 
     `min_weight_leaf` (lane sk-kernels) is scikit-learn's least summed
     sample weight per child, read by the weighted objectives only
@@ -3346,6 +3374,14 @@ def _fit_forest_prepared_body[
 
     instr.times.stop_host("host_setup", t_host)
 
+    # `tree_balanced`: the class counts of the tree being staged, one buffer for every slot (the one queue runs in order)
+    var tree_counts = List[DeviceBuffer[DType.int32]]()
+    if tree_balanced:
+        if not (rf_params.bootstrap and LABELS_SAMPLED_ORDER and O.BinT.weighted and O.BinT.is_classification):
+            raise Error("mojolearn: internal error (please report it): class weights of each tree's own rows are a "
+                + "weighted classifier's with a bootstrap")
+        tree_counts.append(ctx.enqueue_create_buffer[DType.int32](n_unique_labels + 1))
+
     var states = List[TreeState[O]]()
     var slot_tree = List[Int]()
     var next_tree = 0
@@ -3442,6 +3478,11 @@ def _fit_forest_prepared_body[
                         )
                 else:
                     builders[k].stage_sampled_order(ctx, dataset)
+            # class_weight='balanced_subsample': this tree's own class weights over the labels just gathered. Compiled
+            # for the weighted classifier alone, whose fits without the word pay one compare a tree
+            comptime if LABELS_SAMPLED_ORDER and O.BinT.weighted and O.BinT.is_classification:
+                if tree_balanced:
+                    _weigh_tree_draws[O](ctx, builders[k].sample_weight_s.value(), tree_counts[0], dataset)
             var ts = builders[k].begin_tree(ctx, dataset, quantiles, instr)
             instr.times.stop_host("host_begin_tree", t_host)
             if ts.done:
@@ -3577,6 +3618,10 @@ def _fit_forest_prepared_body[
                             )
                     else:
                         builders[k].stage_sampled_order(ctx, dataset)
+                # class_weight='balanced_subsample', as in the prime loop above
+                comptime if LABELS_SAMPLED_ORDER and O.BinT.weighted and O.BinT.is_classification:
+                    if tree_balanced:
+                        _weigh_tree_draws[O](ctx, builders[k].sample_weight_s.value(), tree_counts[0], dataset)
                 states[k] = builders[k].begin_tree(
                     ctx, dataset, quantiles, instr
                 )
@@ -3596,6 +3641,7 @@ def _fit_forest_prepared_body[
     # after the drain above. The shared splits staging (DEVIATION 1908)
     # is under the same rule: every slot's kernels wrote into it.
     _ = builders^
+    _ = len(tree_counts)
     _ = split_staging^
     instr.times.stop_host("host_teardown", t_host)
 

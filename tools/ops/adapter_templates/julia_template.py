@@ -1999,6 +1999,11 @@ def object_operators_jl(rows):
     out += [")", "# the held array that is the object where a function takes one", "const _OBJECT_GIVEN = Dict{String,String}("]
     out += ["    %s => %s," % (key(o, o["name"]), jl_string(plan.object_stands_for(o)))  # (the schema's "stands_for")
             for o in rows if o["makes"] == o["name"] and plan.object_stands_for(o)]
+    out += [")", "# what goes with that array: (the function's argument, the held array it is or \"\", the value it is)",
+            "const _OBJECT_BESIDE = Dict{String,Vector{Tuple{String,String,Any}}}("]
+    out += ["    %s => [%s]," % (key(o, o["name"]), ", ".join(
+        "(%s, %s, %s)" % (jl_string(n), jl_string(h or ""), jl_value(v)) for n, h, _, v in plan.object_stands_with(o)))
+            for o in rows if o["makes"] == o["name"] and plan.object_stands_with(o)]  # (lane w1325)
     return out + [")"]
 
 

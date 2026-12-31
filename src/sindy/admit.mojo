@@ -11,17 +11,18 @@ from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_ints, f5_lent, 
 from core.member_dtypes import MEMBER_F64
 from optimize.fn_shared import opt_objective_record
 from sindy.library import (
-    FUNCTION_WORDS, SindyLibrary, function_code, library_expand, library_join, library_joined, pack_double, pack_op, pack_open, pack_text,
-    pack_whole, packed_of, unpack_double, unpack_whole,
+    FUNCTION_WORDS, SindyLibrary, function_code, library_expand, library_join, library_joined, pack_op, pack_open, pack_text,
+    pack_whole, packed_of, unpack_whole,
 )
 from sindy.run import SindyData, SindyDerivative, SindyRule
 from sindy.words import (
-    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR,
+    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, LB_CONCAT, LB_FOURIER, LB_FUNCTIONS, LB_PDE, LB_POLYNOMIAL, LB_PROGRAM, LB_TENSOR,
     OF_BAGGING, OF_COLS, OF_DROP, OF_FIRST, OF_KIND, OF_MAX_ITER, OF_MEAN, OF_MODELS, OF_NORMALIZE, OF_ORDER, OF_REPLACE, OF_ROWS, OF_SECOND, OF_SEED,
     OF_SUBSET, OF_TOL, OF_UNBIAS, OP_CONSTRAINED, OP_FIELDS, OP_FROLS, OP_SR3, OP_SSR, OP_STLSQ, PK_DERIVATIVE, PK_LEN, PK_LIBRARY,
     PK_OPTIMIZER, SINDY_MOST_WINDOW,
 )
 from usermodel.lower import um_plan_header, um_record_asked
+from usermodel.packing import number_at, number_put
 from usermodel.words import UH_OUTN
 
 # ---- the arrays
@@ -217,7 +218,7 @@ def make_custom(a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
         fields.append(bitcast[DType.uint32](record.params[k]))
     for k in range(len(record.given.at)):  # small-loop(those float32 rounded)
         fields.append(UInt32(record.given.at[k]))
-        pack_double(fields, record.given.value[k])
+        number_put[DType.uint32](fields, record.given.value[k])
     pack_op(words, LB_PROGRAM, fields)
     return words^
 
@@ -337,7 +338,7 @@ def make_spatial(a: F5IntPtr, q: F5IntPtr) raises -> List[UInt32]:
             raise refused(where, "an axis of spatial_grid needs at least derivative_order + 2 places")
         fields.append(UInt32(len(grids[axis])))
         for k in range(len(grids[axis])):  # admission: an axis' places
-            pack_double(fields, grids[axis][k])
+            number_put[DType.uint32](fields, grids[axis][k])
     pack_op(words, LB_PDE, fields)
     return words^
 
@@ -407,15 +408,38 @@ def make_method(kind: Int, q: F5IntPtr) raises -> List[UInt32]:
     return words^
 
 
+def make_spline(q: F5IntPtr, f: F5FloatPtr) raises -> List[UInt32]:
+    """The array of SINDyDerivative(kind='spline')."""
+    var where = String("SINDyDerivative")
+    var degree = q[unsafe_offset=I_ORDER]
+    if degree < 1 or degree > 5:
+        raise refused(where, "order, the degree of the spline, must be from 1 to 5")
+    var s = f[unsafe_offset=F_FIRST]
+    if not (s >= 0.0) or not (s < 1.0e300):
+        raise refused(where, "s, the sum of squared residuals the spline is allowed, must be finite and not negative")
+    var words = pack_open(PK_DERIVATIVE)
+    var fields: List[UInt32] = [UInt32(degree)]
+    pack_whole(fields, q[unsafe_offset=I_AXIS])
+    fields.append(UInt32(1 if q[unsafe_offset=I_PERIODIC] != 0 else 0))
+    number_put[DType.uint32](fields, s)
+    pack_op(words, DF_SPLINE, fields)
+    return words^
+
+
 def method_of(a: F5IntPtr, q: F5IntPtr, where: String) raises -> SindyDerivative:
     """The call's differentiation method; none: FiniteDifference()."""
     if a[unsafe_offset=A_METHOD] == 0:
         return SindyDerivative(DF_FINITE, 2, 1, 0)
     var words = packed_of(a[unsafe_offset=A_METHOD], f5_count(shape_of(q, A_METHOD)), PK_DERIVATIVE,
-                          "mojolearn.sindy." + where + ": differentiation_method must be a FiniteDifference, a SmoothedFiniteDifference or a "
-                          + "SpectralDerivative, or the uint32 array one holds")
+                          "mojolearn.sindy." + where + ": differentiation_method must be a FiniteDifference, a SmoothedFiniteDifference, a "
+                          + "SpectralDerivative or a SINDyDerivative, or the uint32 array one holds")
     var f = PK_LEN + 2
     var kind = Int(words[PK_LEN])
+    if kind == DF_SPLINE:
+        var spline = SindyDerivative(kind, Int(words[f]), 1, unpack_whole(words, f + 1))
+        spline.periodic = words[f + 3] != 0
+        spline.smoothing = number_at[DType.uint32](words, f + 4)
+        return spline
     if kind == DF_SPECTRAL:
         return SindyDerivative(kind, 0, Int(words[f]), unpack_whole(words, f + 1))
     var made = SindyDerivative(kind, Int(words[f]), Int(words[f + 1]), unpack_whole(words, f + 2))
@@ -457,9 +481,9 @@ def _pack_rule(rule: SindyRule) -> List[UInt32]:
     values[OF_SEED] = Float64(rule.seed)
     var fields = List[UInt32]()
     for k in range(OP_FIELDS):  # small-loop(the settings)
-        pack_double(fields, values[k])
+        number_put[DType.uint32](fields, values[k])
     for k in range(len(rule.constraint)):  # admission: the constraints' numbers
-        pack_double(fields, rule.constraint[k])
+        number_put[DType.uint32](fields, rule.constraint[k])
     var words = pack_open(PK_OPTIMIZER)
     pack_op(words, rule.code, fields)
     return words^
@@ -469,7 +493,7 @@ def _rule_of(words: List[UInt32]) -> SindyRule:
     var rule = SindyRule(Int(words[PK_LEN]))
     var values = List[Float64]()
     for k in range(OP_FIELDS):  # small-loop(the settings)
-        values.append(unpack_double(words, PK_LEN + 2 + 2 * k))
+        values.append(number_at[DType.uint32](words, PK_LEN + 2 + 2 * k))
     rule.first = values[OF_FIRST]
     rule.second = values[OF_SECOND]
     rule.tol = values[OF_TOL]
@@ -489,7 +513,7 @@ def _rule_of(words: List[UInt32]) -> SindyRule:
     rule.seed = Int(values[OF_SEED])
     var at = PK_LEN + 2 + 2 * OP_FIELDS
     for k in range(rule.rows * (rule.cols + 1)):  # admission: the constraints' numbers
-        rule.constraint.append(unpack_double(words, at + 2 * k))
+        rule.constraint.append(number_at[DType.uint32](words, at + 2 * k))
     return rule^
 
 

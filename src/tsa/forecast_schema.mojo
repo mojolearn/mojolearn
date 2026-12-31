@@ -18,13 +18,16 @@ Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut 
 pack only, never raise). Python-free; once per construction, never per row. Serial by nature.
 """
 from core.arima_trend_word import (
-    ARIMA_KEEPS_DIFFERENCES, ARIMA_TREND_MAX_POWER, arima_trend_check, arima_trend_refuse_eliminated,
+    ARIMA_KEEPS_DIFFERENCES, ARIMA_OFFSET_GREATEST, ARIMA_OFFSET_LEAST, ARIMA_TREND_MAX_POWER, arima_trend_check,
+    arima_trend_count, arima_trend_refuse_eliminated, arima_trend_shifted,
 )
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
     SCHEMA_PACK_NONE,
 )
-from core.member_schema_text import schema_param_index, schema_word_put, schema_hook_refuse, schema_text_format
+from core.member_schema_text import (
+    schema_param_index, schema_word_put, schema_hook_refuse, schema_text_format, schema_number_of,
+)
 
 #: core/schema/forecast.json "trend" pack word (the door's intercept `k_`), when the generator leaves the hook none
 comptime _ARIMA_TREND_WORD = 8
@@ -81,4 +84,11 @@ def arima_trend_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
     if (simple >= 0 and simple < len(finals) and d + seasonal_d != 0.0 and finals[simple].number == 0.0
             and finals[simple].kind != SCHEMA_VALUE_TEXT):
         trend |= ARIMA_KEEPS_DIFFERENCES
+    # trend_offset (lane w1289c): where time starts, nothing to a model that holds no power of time. Its own row read it as a
+    # whole number in the word's range
+    var offset_at = schema_param_index(e, "trend_offset")
+    if offset_at >= 0 and offset_at < len(finals) and arima_trend_count(trend) > 0:
+        var offset = Int(schema_number_of(finals[offset_at], 1.0))
+        if offset >= ARIMA_OFFSET_LEAST and offset <= ARIMA_OFFSET_GREATEST:
+            trend |= arima_trend_shifted(offset)
     schema_word_put(words, p.index if p.pack != SCHEMA_PACK_NONE else _ARIMA_TREND_WORD, Float64(trend))

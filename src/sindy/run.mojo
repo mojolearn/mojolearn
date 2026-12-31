@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE DRIVER of an identification, written against a column (sindy/column.mojo): the derivative along an axis (`SindyAlong`), the samples of a call
+"""THE DRIVER of an identification, written against a column (optimize/word_column.mojo): the derivative along an axis (`SindyAlong`), the samples of a call
 with their features and targets (`SindyRun`), a regression from the normal matrix (`SindyRegression`), and each one's way back. Everything
 of the samples' size is a launch of sindy/cells.mojo; everything of a regression one of sindy/regress.mojo. The driver reads a few
 counts.
@@ -9,18 +9,17 @@ A run lays out its places first, then the column is made, then its steps are ask
 range's first scratch. State: none."""
 from core.d64_words import dv, dw
 from optimize.quad_words import QuadArgs
-from sindy.column import SindyColumn
+from optimize.word_column import WordColumn
+from sindy.asked import periodic_slope, savgol_table, spline_slopes
 from sindy.library import SindyLibrary, SindyTable
-from sindy.regress import regress_slots
+from sindy.regress import regress_slots, ssr_steps
 from sindy.words import (
-    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, RH_ALLOWED, RH_CONDITION, RH_FIRST, RH_KIND, RH_LEN,
+    DF_FINITE, DF_SMOOTHED, DF_SPECTRAL, DF_SPLINE, OP_CONSTRAINED, OP_FROLS, OP_SR3, OP_SSR, RH_ALLOWED, RH_CONDITION, RH_FIRST, RH_KIND, RH_LEN,
     RH_MAX_ITER, RH_NORMALIZE, RH_P, RH_Q, RH_ROWS, RH_RULE, RH_SECOND, RH_START, RH_TOL, RH_UNBIAS, SC_ADJOINT, SC_APPLY, SC_APPLY_BACK, SC_BAND,
-    SC_CENTRE, SC_COLUMN, SC_CONDITION, SC_CONSTRAINED, SC_DRAW, SC_FEATURES, SC_FEATURE_PULL, SC_FINITE, SC_FOURIER, SC_FROLS, SC_GRAM,
-    SC_GRAM_SUM, SC_KEEP, SC_NEXT, SC_PLACES, SC_PRODUCT, SC_PULL_ROWS, SC_ROUND, SC_SCORE, SC_SCORE_END, SC_SCORE_PULL, SC_SR3, SC_SSR, SC_STLSQ,
-    WN_LEN, sindy_run_length, sindy_runs,
+    SC_CENTRE, SC_COLUMN, SC_CONDITION, SC_CONSTRAINED, SC_CONSTRAINED_ADJOINT, SC_COUNT, SC_DRAW, SC_FEATURES, SC_FEATURE_PULL, SC_FINITE,
+    SC_FROLS, SC_GRAM, SC_GRAM_SUM, SC_KEEP, SC_NEXT, SC_PICK, SC_PLACES, SC_PRODUCT, SC_PULL_ROWS, SC_SCORE, SC_SCORE_END, SC_SCORE_PULL,
+    SC_SHARE, SC_SR3, SC_SSR, SC_STLSQ, SC_TURN, WN_LEN, sindy_run_length, sindy_runs,
 )
-
-comptime _TWO_PI = 6.283185307179586
 
 
 struct SindyPlaces(Movable):
@@ -51,6 +50,7 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
     var periodic: Bool
     var window: Int
     var degree: Int
+    var smoothing: Float64  # a spline's, whose degree is `order`
 
     def __init__(out self, kind: Int, order: Int, d: Int, axis: Int):
         self.kind = kind
@@ -61,6 +61,11 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
         self.periodic = False
         self.window = 0
         self.degree = 0
+        self.smoothing = 0.0
+
+    def smooths(self) -> Bool:
+        """Whether the features are taken from other samples than the caller's."""
+        return self.kind == DF_SMOOTHED or self.kind == DF_SPLINE
 
     def size(self) -> Int:
         """The samples around one that its difference takes."""
@@ -74,6 +79,8 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
         """The samples a trajectory must have."""
         if self.kind == DF_SPECTRAL:
             return 2
+        if self.kind == DF_SPLINE:
+            return self.order + 1
         var some = self.size() if self.periodic else max(self.size(), self.boundary())
         return max(some, self.window) if self.kind == DF_SMOOTHED else some
 
@@ -81,7 +88,7 @@ struct SindyDerivative(ImplicitlyCopyable, Movable):
 @fieldwise_init
 struct SindyBand(ImplicitlyCopyable, Movable):
     """A band: the places of its axis, of its trajectories, of its windows and of its weights; the samples of the axis and the numbers behind
-    each; and what makes it (sindy/cells.mojo SC_BAND)."""
+    each; and what makes it (sindy/cells.mojo SC_BAND; of a smoothing one `boundary` is where the table of its weights stands)."""
 
     var coords: Int
     var spans: Int
@@ -98,22 +105,21 @@ struct SindyBand(ImplicitlyCopyable, Movable):
     def width(self) -> Int:
         return self.size if self.smooth else max(self.size, self.boundary)
 
-    def make[C: SindyColumn](self, mut c: C) raises:
+    def make[C: WordColumn](self, mut c: C) raises:
         """The windows and the weights."""
         var m = self.width()
-        var terms = self.boundary + 1
-        var slots = terms * terms + 2 * terms if self.smooth else m * (self.order + 2)
-        var work = 4 * m * terms * terms if self.smooth else 12 * m * m * (self.order + 1)
-        c.run[SC_BAND](self.n, slots, work, QuadArgs(self.coords, self.spans, self.weights, self.windows, self.size, self.boundary, self.order,
+        var slots = 0 if self.smooth else m * (self.order + 2)
+        var work = m if self.smooth else 12 * m * m * (self.order + 1)
+        c.run[SC_BAND](self.n, slots, 0, work, QuadArgs(self.coords, self.spans, self.weights, self.windows, self.size, self.boundary, self.order,
                                                     1 if self.circle else 0, m, 1 if self.smooth else 0))
 
-    def apply[C: SindyColumn](self, mut c: C, src: Int, dst: Int, count: Int, back: Bool) raises:
+    def apply[C: WordColumn](self, mut c: C, src: Int, dst: Int, count: Int, back: Bool) raises:
         """The field at `src` through the band, or through its transposed product, into `dst`."""
         var a = QuadArgs(src, dst, self.weights, self.windows, self.width(), self.n, self.inner, 1 if self.circle else 0)
         if back:
-            c.run[SC_APPLY_BACK](count, 0, 8 * self.width(), a)
+            c.run[SC_APPLY_BACK](count, 0, 0, 8 * self.width(), a)
         else:
-            c.run[SC_APPLY](count, 0, 3 * self.width(), a)
+            c.run[SC_APPLY](count, 0, 0, 3 * self.width(), a)
 
 
 struct SindyAlong(Movable):
@@ -122,49 +128,87 @@ struct SindyAlong(Movable):
     var method: SindyDerivative
     var band: SindyBand
     var smoother: SindyBand
-    var lags: Int
-    var omega: Int
+    var lines: Int      # of a derivative asked of another family: the field, and then the answers, an axis a row, where it is not one already
+    var slopes: Int     # a spline's: its derivative, made with its values
+    var period: Float64
     var count: Int
 
     def __init__(out self, method: SindyDerivative, n: Int, inner: Int, count: Int, coords: Int, spans: Int, mut places: SindyPlaces):
         self.method = method
         self.count = count
-        self.lags = 0
-        self.omega = 0
+        self.lines = 0
+        self.slopes = 0
+        self.period = 0.0
         self.band = SindyBand(coords, spans, 0, 0, n, inner, method.size(), method.boundary(), method.d, method.periodic, False)
-        self.smoother = SindyBand(coords, spans, 0, 0, n, inner, method.window, method.degree, 0, False, True)
+        self.smoother = SindyBand(coords, spans, 0, 0, n, inner, method.window, 0, 0, False, True)
         if method.kind == DF_SPECTRAL:
-            self.lags = places.part(n)
-            self.omega = places.part(1)
+            if inner > 1:
+                self.lines = places.part(2 * count)
+            return
+        if method.kind == DF_SPLINE:
+            self.slopes = places.part(count)
+            if inner > 1:
+                self.lines = places.part(3 * count)
             return
         self.band.windows = places.part(n * WN_LEN)
         self.band.weights = places.part(n * self.band.width())
         if method.kind == DF_SMOOTHED:
             self.smoother.windows = places.part(n * WN_LEN)
             self.smoother.weights = places.part(n * self.smoother.width())
+            self.smoother.boundary = places.part(method.window * method.window)
 
-    def make[C: SindyColumn](self, mut c: C, step: Float64) raises:
-        """Its weights. `step`: the axis' equal steps where the call gave a number for them, else 0: read from the places."""
+    def make[C: WordColumn](mut self, mut c: C, step: Float64) raises:
+        """Its weights, or its period. `step`: the axis' equal steps where the call gave a number for them, else 0: read from the places."""
         if self.method.kind == DF_SPECTRAL:
             var each = step
             if each == 0.0:
                 var two = c.take(self.band.coords, 2)
                 each = dv(two[1]) - dv(two[0])
-            var one: List[UInt64] = [dw(_TWO_PI / (Float64(self.band.n) * each))]
-            c.put(self.omega, one^)
-            c.run[SC_FOURIER](self.band.n, 0, 60 * self.band.n, QuadArgs(self.lags, self.band.n, self.method.d, self.omega))
+            self.period = Float64(self.band.n) * each
+            return
+        if self.method.kind == DF_SPLINE:
             return
         self.band.make(c)
         if self.method.kind == DF_SMOOTHED:
+            c.put(self.smoother.boundary, savgol_table(self.method.window, self.method.degree))
             self.smoother.make(c)
 
-    def slope[C: SindyColumn](self, mut c: C, src: Int, dst: Int, back: Bool) raises:
+    def smooth[C: WordColumn](self, mut c: C, src: Int, dst: Int, back: Bool, starts: List[Int]) raises:
+        """The field at `src` smoothed, or (`back`) the transposed product, which a spline has not (sindy/sindy_entry.mojo `_linear`). `starts`:
+        where the trajectories begin, then the end."""
+        if self.method.kind != DF_SPLINE:
+            self.smoother.apply(c, src, dst, self.count, back)
+            return
+        var n = self.band.n
+        var inner = self.band.inner
+        if inner == 1:
+            spline_slopes(c, src, dst, self.slopes, self.count // n, n, starts, self.band.coords, self.method.order, self.method.smoothing,
+                          self.method.periodic)
+            return
+        var values = self.lines + self.count
+        c.run[SC_TURN](self.count, 0, 0, 4, QuadArgs(src, self.lines, n, inner))
+        spline_slopes(c, self.lines, values, values + self.count, self.count // n, n, starts, self.band.coords, self.method.order,
+                      self.method.smoothing, self.method.periodic)
+        c.run[SC_TURN](self.count, 0, 0, 4, QuadArgs(values, dst, inner, n))
+        c.run[SC_TURN](self.count, 0, 0, 4, QuadArgs(values + self.count, self.slopes, inner, n))
+
+    def slope[C: WordColumn](self, mut c: C, src: Int, dst: Int, back: Bool) raises:
         """The derivative of the field at `src` (already smoothed where the method smooths), or the transposed product of it."""
-        if self.method.kind == DF_SPECTRAL:
-            c.run[SC_ROUND](self.count, 0, 3 * self.band.n,
-                            QuadArgs(src, dst, self.lags, 0, 0, self.band.n, self.band.inner, 1 if back else 0))
-        else:
+        if self.method.kind == DF_SPLINE:
+            c.run[SC_COLUMN](self.count, 0, 0, 4, QuadArgs(self.slopes, dst, 1, 1, 0, 0, 1))
+            return
+        if self.method.kind != DF_SPECTRAL:
             self.band.apply(c, src, dst, self.count, back)
+            return
+        var n = self.band.n
+        var inner = self.band.inner
+        var period = -self.period if back else self.period
+        if inner == 1:
+            periodic_slope(c, src, dst, self.count // n, n, self.method.d, period)
+            return
+        c.run[SC_TURN](self.count, 0, 0, 4, QuadArgs(src, self.lines, n, inner))
+        periodic_slope(c, self.lines, self.lines + self.count, self.count // n, n, self.method.d, period)
+        c.run[SC_TURN](self.count, 0, 0, 4, QuadArgs(self.lines + self.count, dst, inner, n))
 
 
 # ---------------------------------------------------------------- the samples
@@ -258,7 +302,7 @@ struct SindyRun(Movable):
         self.p = self.table.features
         self.wide = lib.inputs()
         self.derived = targets and not data.discrete and data.slope_at == 0
-        var smooths = self.derived and method.kind == DF_SMOOTHED
+        var smooths = self.derived and method.smooths()
         self.spans = places.part(len(data.starts) + 1)
         self.coords = places.part(data.times)
         self.step_at = places.part(1)
@@ -324,19 +368,22 @@ struct SindyRun(Movable):
         self.places = places^
         self.data = data^
 
-    def features[C: SindyColumn](self,mut c: C) raises:
+    def features[C: WordColumn](mut self, mut c: C) raises:
         """The table of inputs and the features of every sample."""
+        if self.derived:
+            place_axis(c, self.data, self.coords, self.step_at)
+            c.put(self.spans, spans_words(self.data.starts))
+            self.along.make(c, 0.0 if self.data.t_at != 0 else self.data.step)
         ref g = self.data
         var n = g.samples
         var d = g.states
-        c.put(self.spans, spans_words(g.starts))
+        if g.discrete:
+            c.put(self.spans, spans_words(g.starts))
         c.put(self.table_at, self.table.words.copy())
         c.load(self.x, g.x_at, n * d, False, g.x_there)
         if self.derived:
-            place_axis(c, g, self.coords, self.step_at)
-            self.along.make(c, 0.0 if g.t_at != 0 else g.step)
             if self.seen != self.x:
-                self.along.smoother.apply(c, self.x, self.seen, n * d, False)
+                self.along.smooth(c, self.x, self.seen, False, g.starts)
         if self.z != self.seen:
             self._column(c, self.seen, d, 0, self.z, self.wide, 0, d, False)
         if self.u != 0:
@@ -365,33 +412,33 @@ struct SindyRun(Movable):
                 self.spatial[self.bands[a][e]].apply(c, src, dst, n * d, False)
                 src = dst
             self._column(c, src, d, 0, self.z, self.wide, d + g.controls + a * d, d, False)
-        c.run[SC_FEATURES](n, self.table.outputs + self.table.slots, 8 + 3 * self.table.work, QuadArgs(self.z, self.theta, self.table_at))
+        c.run[SC_FEATURES](n, self.table.outputs + self.table.slots, 0, 8 + 3 * self.table.work, QuadArgs(self.z, self.theta, self.table_at))
 
-    def _column[C: SindyColumn](self, mut c: C, src: Int, of: Int, first: Int, dst: Int, wide: Int, at: Int, many: Int, added: Bool) raises:
+    def _column[C: WordColumn](self, mut c: C, src: Int, of: Int, first: Int, dst: Int, wide: Int, at: Int, many: Int, added: Bool) raises:
         """`many` columns from column `first` of the table at `src` (`of` columns) to column `at` of the one at `dst` (`wide`)."""
-        c.run[SC_COLUMN](self.data.samples * many, 0, 4, QuadArgs(src, dst, of, wide, at, first, many, 1 if added else 0))
+        c.run[SC_COLUMN](self.data.samples * many, 0, 0, 4, QuadArgs(src, dst, of, wide, at, first, many, 1 if added else 0))
 
-    def targets[C: SindyColumn](self,mut c: C) raises:
+    def targets[C: WordColumn](self,mut c: C) raises:
         """The targets, and which samples count. After `features`."""
         ref g = self.data
         var n = g.samples
         if g.discrete:
-            c.run[SC_NEXT](n, 0, 4 * g.states + len(g.starts), QuadArgs(self.x, self.y, self.keep, g.states, self.spans))
+            c.run[SC_NEXT](n, 0, 0, 4 * g.states + len(g.starts), QuadArgs(self.x, self.y, self.keep, g.states, self.spans))
             return
         if g.slope_at != 0:
             c.load(self.y, g.slope_at, n * g.states, False, g.slope_there)
             return
         self.along.slope(c, self.seen, self.y, False)
         if self.keep != 0:
-            c.run[SC_KEEP](n, 0, 4, QuadArgs(0, self.keep, 0, self.along.band.windows, 0, g.times, 1))
+            c.run[SC_KEEP](n, 0, 0, 4, QuadArgs(0, self.keep, 0, self.along.band.windows, 0, g.times, 1))
 
-    def pulled[C: SindyColumn](self,mut c: C, theta_bar: Int, y_bar: Int) raises:
+    def pulled[C: WordColumn](self,mut c: C, theta_bar: Int, y_bar: Int) raises:
         """From the gradient in the features and (0: none) in the targets, the gradients in x (`x_bar`) and in the controls (`u_bar`); that in
         a given x_dot is `y_bar` itself."""
         ref g = self.data
         var n = g.samples
         var d = g.states
-        c.run[SC_FEATURE_PULL](n, 2 * self.table.outputs + self.table.slots, 8 + 12 * self.table.work,
+        c.run[SC_FEATURE_PULL](n, 2 * self.table.outputs + self.table.slots, 0, 8 + 12 * self.table.work,
                                QuadArgs(self.z, theta_bar, self.table_at, self.z_bar))
         if self.seen_bar != self.z_bar:
             self._column(c, self.z_bar, self.wide, 0, self.seen_bar, d, 0, d, False)
@@ -406,12 +453,12 @@ struct SindyRun(Movable):
                 src = dst
             self._column(c, src, d, 0, self.seen_bar, d, 0, d, True)
         if y_bar != 0 and g.discrete:  # (a sample's target is the next one's state; of a trajectory's last one the gradient is 0)
-            c.run[SC_COLUMN]((n - 1) * d, 0, 4, QuadArgs(y_bar, self.seen_bar + d, d, d, 0, 0, d, 1))
+            c.run[SC_COLUMN]((n - 1) * d, 0, 0, 4, QuadArgs(y_bar, self.seen_bar + d, d, d, 0, 0, d, 1))
         elif y_bar != 0 and self.derived:
             self.along.slope(c, y_bar, self.field, True)
             self._column(c, self.field, d, 0, self.seen_bar, d, 0, d, True)
         if self.x_bar != self.seen_bar:
-            self.along.smoother.apply(c, self.seen_bar, self.x_bar, n * d, True)
+            self.along.smooth(c, self.seen_bar, self.x_bar, True, g.starts)
 
 
 def spans_words(starts: List[Int]) -> List[UInt64]:
@@ -422,14 +469,14 @@ def spans_words(starts: List[Int]) -> List[UInt64]:
     return words^
 
 
-def place_axis[C: SindyColumn](mut c: C, g: SindyData, coords: Int, step_at: Int) raises:
+def place_axis[C: WordColumn](mut c: C, g: SindyData, coords: Int, step_at: Int) raises:
     """The times of the samples."""
     if g.t_at != 0:
         c.load(coords, g.t_at, g.times, g.t_wide, g.t_there)
         return
     var one: List[UInt64] = [dw(g.step)]
     c.put(step_at, one^)
-    c.run[SC_PLACES](g.times, 0, 4, QuadArgs(coords, step_at))
+    c.run[SC_PLACES](g.times, 0, 0, 4, QuadArgs(coords, step_at))
 
 
 # ---------------------------------------------------------------- the regression
@@ -512,11 +559,19 @@ struct SindyRegression(Movable):
     var coef: Int
     var turns: Int
     var found: Int
+    var steps: Int      # SSR's: the models it makes of each target, their costs, their coefficients
+    var costs: Int
+    var rows: Int
     var bar: Int        # the way back: what reached the coefficients, l, u, the gradients in the features and in the targets
     var l: Int
     var u: Int
+    var own: Int        # of features scaled to length 1: what their lengths add (sindy/regress.mojo `_adjoint`)
     var theta_bar: Int
     var y_bar: Int
+    var bars: Int       # an ensemble's: what reached each model's coefficients, how often each sample was drawn, one model's gradients
+    var counts: Int
+    var theta_part: Int
+    var y_part: Int
 
     def __init__(out self, var rule: SindyRule, n: Int, p: Int, q: Int, started: Bool, pulls: Bool, mut places: SindyPlaces):
         self.n = n
@@ -537,18 +592,33 @@ struct SindyRegression(Movable):
         self.coef = places.part(p * q)
         self.each = places.part(self.models * p * q) if rule.models > 0 else self.coef
         self.turns = places.part(self.models * q)
-        self.found = places.part(max(sindy_runs(max(n, square)), 1))
+        self.found = places.part(max(sindy_runs(n), sindy_runs(self.models * square)))
+        self.steps = ssr_steps(p, rule.max_iter) if rule.code == OP_SSR else 0
+        self.costs = places.part(self.models * q * self.steps) if self.steps > 0 else 0
+        self.rows = places.part(self.models * q * self.steps * p) if self.steps > 0 else 0
         self.bar = 0
         self.l = 0
         self.u = 0
+        self.own = 0
         self.theta_bar = 0
         self.y_bar = 0
+        self.bars = 0
+        self.counts = 0
+        self.theta_part = 0
+        self.y_part = 0
         if pulls:
+            var each = self.models * p * q
             self.bar = places.part(p * q)
-            self.l = places.part(p * q)
-            self.u = places.part(p * q)
+            self.bars = places.part(each) if rule.models > 0 else self.bar
+            self.l = places.part(each)
+            self.u = places.part(each)
+            self.own = places.part(each) if rule.normalize and not rule.unbias else 0
             self.theta_bar = places.part(n * p)
             self.y_bar = places.part(n * q)
+            self.counts = places.part(n) if self.drawn != 0 else 0
+            if self.models > 1:
+                self.theta_part = places.part(n * p)
+                self.y_part = places.part(n * q)
         self.rule = rule^
 
     def _numbers(self) -> List[UInt64]:
@@ -557,7 +627,8 @@ struct SindyRegression(Movable):
         h[RH_Q] = UInt64(self.q)
         h[RH_FIRST] = dw(self.rule.first)
         h[RH_SECOND] = dw(self.rule.second)
-        h[RH_TOL] = dw(self.rule.tol)
+        # (each target of SR3 ends its turns by itself, at its share of tol: together they have then moved less than tol)
+        h[RH_TOL] = dw(self.rule.tol / Float64(self.q) if self.rule.code == OP_SR3 else self.rule.tol)
         h[RH_MAX_ITER] = UInt64(self.rule.max_iter)
         h[RH_NORMALIZE] = UInt64(1 if self.rule.normalize else 0)
         h[RH_UNBIAS] = UInt64(1 if self.rule.unbias else 0)
@@ -569,16 +640,16 @@ struct SindyRegression(Movable):
         h[RH_ALLOWED] = UInt64(self.allowed)
         return h^
 
-    def matrix[C: SindyColumn](self, mut c: C, theta: Int, y: Int, keep: Int, drawn: Int, dst: Int) raises:
+    def matrix[C: WordColumn](self, mut c: C, theta: Int, y: Int, keep: Int, drawn: Int, dst: Int) raises:
         """The normal matrix of the samples, or of the drawn ones, into `dst`."""
         var many = self.many if drawn != 0 else self.n
         var runs = sindy_runs(many)
-        c.run[SC_GRAM](runs * self.side, 0, 2 * sindy_run_length(many) * self.side,
+        c.run[SC_GRAM](runs * self.side, 0, 0, 2 * sindy_run_length(many) * self.side,
                        QuadArgs(theta, y, self.parts, self.p, self.q, many, keep, drawn))
-        c.run[SC_GRAM_SUM](self.side * self.side, 0, runs, QuadArgs(self.parts, dst, self.side, runs))
+        c.run[SC_GRAM_SUM](self.side * self.side, 0, 0, runs, QuadArgs(self.parts, dst, self.side, runs))
 
-    def solve[C: SindyColumn](self, mut c: C, theta: Int, y: Int, keep: Int, masks: List[UInt64], where: String) raises:
-        """The coefficients at `coef`, a target after another; the turns each took at `turns`."""
+    def _settle[C: WordColumn](self, mut c: C, masks: List[UInt64]) raises:
+        """The regression's numbers, its constraints and its models' masks of features on the column."""
         c.put(self.head, self._numbers())
         if self.rows_at != 0:
             var rows = List[UInt64](capacity=len(self.rule.constraint))
@@ -587,6 +658,17 @@ struct SindyRegression(Movable):
             c.put(self.rows_at, rows^)
         if self.allowed != 0:
             c.put(self.allowed, masks.copy())
+        if self.drawn != 0:
+            var one: List[UInt64] = [UInt64(self.rule.seed)]
+            c.put(self.seed_at, one^)
+
+    def _draw[C: WordColumn](self, mut c: C, model: Int) raises:
+        """The samples of a model of an ensemble that draws them."""
+        c.run[SC_DRAW](self.many, 0, 0, 60, QuadArgs(self.drawn, model, self.n, 1 if self.rule.replace else 0, self.seed_at))
+
+    def solve[C: WordColumn](self, mut c: C, theta: Int, y: Int, keep: Int, masks: List[UInt64], where: String) raises:
+        """The coefficients at `coef`, a target after another; the turns each took at `turns`."""
+        self._settle(c, masks)
         var cell = self.rule.cell()
         var slots = regress_slots(cell, self.p, self.q, self.rule.rows)
         if keep != 0:
@@ -595,56 +677,79 @@ struct SindyRegression(Movable):
                 raise Error("ValueError: " + where + ": no sample is left to fit: every trajectory needs a sample whose target can be taken")
         if (cell == SC_SSR or cell == SC_FROLS) and self.rule.first > 0.0:
             self.matrix(c, theta, y, keep, 0, self.gram)
-            c.run[SC_CONDITION](1, slots, 40 * self.p * self.p * self.p, QuadArgs(self.gram, self.head, self.head + RH_CONDITION))
-        if self.drawn != 0:
-            var one: List[UInt64] = [UInt64(self.rule.seed)]
-            c.put(self.seed_at, one^)
+            c.run[SC_CONDITION](1, slots, 0, 40 * self.p * self.p * self.p, QuadArgs(self.gram, self.head, self.head + RH_CONDITION))
         var square = self.side * self.side
         for m in range(self.models):  # driver-loop: over the ensemble's models
             if self.drawn != 0:
-                c.run[SC_DRAW](self.many, 0, 60, QuadArgs(self.drawn, m, self.n, 1 if self.rule.replace else 0, self.seed_at))
+                self._draw(c, m)
             elif m > 0:  # (every model has all the samples: one matrix, copied)
-                c.run[SC_COLUMN](square, 0, 4, QuadArgs(self.gram, self.gram + m * square, 1, 1, 0, 0, 1))
+                c.run[SC_COLUMN](square, 0, 0, 4, QuadArgs(self.gram, self.gram + m * square, 1, 1, 0, 0, 1))
                 continue
             self.matrix(c, theta, y, keep, self.drawn, self.gram + m * square)
-        if self._count(c, self.gram, square, False) != 0:
-            raise Error("ValueError: " + where + ": the samples, their derivatives or their features hold a NaN or an infinity")
+        if self._count(c, self.gram, self.models * square, False) != 0:  # (every model's: a sample may be drawn by one alone)
+            raise Error("ValueError: " + where + ": the samples, their derivatives or their features hold a NaN or an infinity, or t is not in "
+                        + "strictly increasing order")
         var a = QuadArgs(self.gram, self.head, self.each, self.turns)
         var units = self.models * self.q
         var cube = self.p * self.p * self.p
         if cell == SC_STLSQ:
-            c.run[SC_STLSQ](units, slots, 4 * cube, a)
+            c.run[SC_STLSQ](units, slots, 0, 4 * cube, a)
         elif cell == SC_SR3:
-            c.run[SC_SR3](units, slots, 2 * cube + 4 * self.p * self.p * self.rule.max_iter, a)
+            c.run[SC_SR3](units, slots, 0, 2 * cube + 4 * self.p * self.p * self.rule.max_iter, a)
         elif cell == SC_SSR:
-            c.run[SC_SSR](units, slots, 4 * cube * (self.p if self.rule.kind == 1 else 1), a)
+            c.run[SC_SSR](units, slots, 0, 4 * cube * (self.p if self.rule.kind == 1 else 1),
+                          QuadArgs(self.gram, self.head, self.each, self.turns, self.costs, self.rows, self.steps))
+            c.run[SC_PICK](units, 0, 0, self.steps * self.q + 2 * self.p, QuadArgs(0, self.head, self.each, self.costs, self.rows, self.steps))
         elif cell == SC_FROLS:
-            c.run[SC_FROLS](units, slots, 4 * cube, a)
+            c.run[SC_FROLS](units, slots, 0, 4 * cube, a)
         else:
-            c.run[SC_CONSTRAINED](1, slots, cube + 4 * self.rule.max_iter * self.p * self.p * self.q, a)
+            c.run[SC_CONSTRAINED](1, slots, 0, cube + 4 * self.rule.max_iter * self.p * self.p * self.q, a)
         if self.each != self.coef:
-            c.run[SC_CENTRE](self.p * self.q, self.models, 4 * self.models * self.models,
+            c.run[SC_CENTRE](self.p * self.q, self.models, 0, 4 * self.models * self.models,
                              QuadArgs(self.each, self.coef, self.models, self.p * self.q, 1 if self.rule.mean else 0))
 
-    def _count[C: SindyColumn](self, mut c: C, at: Int, words: Int, some: Bool) raises -> Int:
+    def _count[C: WordColumn](self, mut c: C, at: Int, words: Int, some: Bool) raises -> Int:
         """How many of `words` words are not 0 (`some`), or not finite numbers. Waits, and reads a word a run."""
         var runs = sindy_runs(words)
-        c.run[SC_FINITE](runs, 0, sindy_run_length(words), QuadArgs(at, words, self.found, 1 if some else 0))
+        c.run[SC_FINITE](runs, 0, 0, sindy_run_length(words), QuadArgs(at, words, self.found, 1 if some else 0))
         var each = c.take(self.found, runs)
         var count = 0
         for k in range(runs):  # small-loop(the runs: at most 1024)
             count += Int(each[k])
         return count
 
-    def pulled[C: SindyColumn](self, mut c: C, theta: Int, y: Int, keep: Int) raises:
+    def pulled[C: WordColumn](self, mut c: C, theta: Int, y: Int, keep: Int, masks: List[UInt64], where: String) raises:
         """From what reached the coefficients (`bar`) and the coefficients themselves (`coef`), both loaded, the gradients in the features and in
-        the targets (`theta_bar`, `y_bar`)."""
-        c.put(self.head, self._numbers())
-        self.matrix(c, theta, y, keep, 0, self.gram)
-        c.run[SC_ADJOINT](self.q, regress_slots(SC_ADJOINT, self.p, self.q, 0), 2 * self.p * self.p * self.p,
-                          QuadArgs(self.gram, self.head, self.coef, 0, self.bar, self.l, self.u, self.rule.cell()))
-        c.run[SC_PULL_ROWS](self.n, 0, 8 * self.p * self.q,
-                            QuadArgs(theta, y, self.l, self.u, self.theta_bar, self.y_bar, self.p, self.q, keep))
+        the targets (`theta_bar`, `y_bar`). An ensemble's models are fitted again, each by its own draws, since the coefficients of each are
+        what its part of the gradient is made of; the gradients of the models are added up."""
+        var size = self.p * self.q
+        if self.rule.models == 0:
+            self._settle(c, masks)
+            self.matrix(c, theta, y, keep, 0, self.gram)
+        else:
+            self.solve(c, theta, y, keep, masks, where)
+            c.run[SC_SHARE](size, 0, 0, 4 * self.models * self.models,
+                            QuadArgs(self.each, self.bar, self.bars, self.models, size, 1 if self.rule.mean else 0))
+        var cube = self.p * self.p * self.p
+        var a = QuadArgs(self.gram, self.head, self.each, self.own, self.bars, self.l, self.u, self.rule.cell())
+        if self.rule.code == OP_CONSTRAINED:
+            c.run[SC_CONSTRAINED_ADJOINT](1, regress_slots(SC_CONSTRAINED_ADJOINT, self.p, self.q, self.rule.rows), 0, self.q * cube, a)
+        else:
+            c.run[SC_ADJOINT](self.models * self.q, regress_slots(SC_ADJOINT, self.p, self.q, 0), 0, 2 * cube, a)
+        for m in range(self.models):  # driver-loop: over the ensemble's models (one regression: once)
+            var times = keep
+            if self.drawn != 0:
+                self._draw(c, m)
+                c.run[SC_COUNT](self.n, 0, 0, 1, QuadArgs(self.drawn, self.counts, keep, 0))
+                c.run[SC_COUNT](self.many, 0, 0, 8, QuadArgs(self.drawn, self.counts, keep, 1))
+                times = self.counts
+            var theta_to = self.theta_bar if m == 0 else self.theta_part
+            var y_to = self.y_bar if m == 0 else self.y_part
+            c.run[SC_PULL_ROWS](self.n, 0, 0, 8 * size, QuadArgs(theta, y, self.l + m * size, self.u + m * size, theta_to, y_to, self.p, self.q, times,
+                                                              self.own + m * size if self.own != 0 else 0))
+            if m > 0:
+                c.run[SC_COLUMN](self.n * self.p, 0, 0, 4, QuadArgs(theta_to, self.theta_bar, self.p, self.p, 0, 0, self.p, 1))
+                c.run[SC_COLUMN](self.n * self.q, 0, 0, 4, QuadArgs(y_to, self.y_bar, self.q, self.q, 0, 0, self.q, 1))
 
 
 # ---------------------------------------------------------------- a prediction and its score
@@ -698,33 +803,33 @@ struct SindyScore(Movable):
             self.gram = places.part((p + q) * (p + q))
             self.coef_bar = places.part(p * q)
 
-    def predict[C: SindyColumn](self, mut c: C, theta: Int) raises:
-        c.run[SC_PRODUCT](self.n, 0, 2 * self.p * self.q, QuadArgs(theta, self.coef, self.answers, self.p, self.q))
+    def predict[C: WordColumn](self, mut c: C, theta: Int) raises:
+        c.run[SC_PRODUCT](self.n, 0, 0, 2 * self.p * self.q, QuadArgs(theta, self.coef, self.answers, self.p, self.q))
 
-    def judge[C: SindyColumn](self, mut c: C, y: Int, keep: Int) raises:
+    def judge[C: WordColumn](self, mut c: C, y: Int, keep: Int) raises:
         """The score at `score`."""
         var runs = sindy_runs(self.n)
         var work = 6 * self.q * sindy_run_length(self.n)
-        c.run[SC_SCORE](runs, 0, work, QuadArgs(self.answers, y, self.sums, self.q, self.n, keep, 0))
-        c.run[SC_SCORE_END](self.q, 0, 2 * runs, QuadArgs(self.sums, self.means, self.q, runs, 0))
-        c.run[SC_SCORE](runs, 0, work, QuadArgs(self.answers, y, self.sums, self.q, self.n, keep, self.means))
-        c.run[SC_SCORE_END](1, 0, 2 * runs * self.q, QuadArgs(self.sums, self.score, self.q, runs, 1))
+        c.run[SC_SCORE](runs, 0, 0, work, QuadArgs(self.answers, y, self.sums, self.q, self.n, keep, 0))
+        c.run[SC_SCORE_END](self.q, 0, 0, 2 * runs, QuadArgs(self.sums, self.means, self.q, runs, 0))
+        c.run[SC_SCORE](runs, 0, 0, work, QuadArgs(self.answers, y, self.sums, self.q, self.n, keep, self.means))
+        c.run[SC_SCORE_END](1, 0, 0, 2 * runs * self.q, QuadArgs(self.sums, self.score, self.q, runs, 1))
 
-    def judged_back[C: SindyColumn](self, mut c: C, y: Int, keep: Int) raises:
+    def judged_back[C: WordColumn](self, mut c: C, y: Int, keep: Int) raises:
         """From the number at `bar`, after `judge`: the gradients in the answers and in the targets."""
-        c.run[SC_SCORE_END](self.q, 0, 2 * sindy_runs(self.n), QuadArgs(self.sums, self.each, self.q, sindy_runs(self.n), 2))
-        c.run[SC_SCORE_PULL](self.n, 0, 12 * self.q,
+        c.run[SC_SCORE_END](self.q, 0, 0, 2 * sindy_runs(self.n), QuadArgs(self.sums, self.each, self.q, sindy_runs(self.n), 2))
+        c.run[SC_SCORE_PULL](self.n, 0, 0, 12 * self.q,
                              QuadArgs(self.answers, y, self.each, self.q, self.answers_bar, self.y_bar, self.means, keep, self.bar))
 
-    def pulled[C: SindyColumn](self, mut c: C, theta: Int) raises:
+    def pulled[C: WordColumn](self, mut c: C, theta: Int) raises:
         """From the gradient in the answers, those in the features (`theta_bar`) and in the coefficients (`coef_bar`): with g the first, g C and
         g' theta, the block of the normal matrix of theta and g side by side."""
         c.put(self.zeros, List[UInt64](length=self.p * self.q, fill=UInt64(0)))
-        c.run[SC_PULL_ROWS](self.n, 0, 8 * self.p * self.q,
+        c.run[SC_PULL_ROWS](self.n, 0, 0, 8 * self.p * self.q,
                             QuadArgs(theta, self.answers_bar, self.coef, self.zeros, self.theta_bar, self.answers, self.p, self.q, 0))
         var side = self.p + self.q
         var runs = sindy_runs(self.n)
-        c.run[SC_GRAM](runs * side, 0, 2 * sindy_run_length(self.n) * side,
+        c.run[SC_GRAM](runs * side, 0, 0, 2 * sindy_run_length(self.n) * side,
                        QuadArgs(theta, self.answers_bar, self.parts, self.p, self.q, self.n, 0, 0))
-        c.run[SC_GRAM_SUM](side * side, 0, runs, QuadArgs(self.parts, self.gram, side, runs))
-        c.run[SC_COLUMN](self.q * self.p, 0, 4, QuadArgs(self.gram + self.p * side, self.coef_bar, side, self.p, 0, 0, self.p))
+        c.run[SC_GRAM_SUM](side * side, 0, 0, runs, QuadArgs(self.parts, self.gram, side, runs))
+        c.run[SC_COLUMN](self.q * self.p, 0, 0, 4, QuadArgs(self.gram + self.p * side, self.coef_bar, side, self.p, 0, 0, self.p))

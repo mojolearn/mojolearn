@@ -29,16 +29,13 @@ from core.stable_radix_sort import stable_radix_bsum_len
 from core.fast_radix_sort import frs_exclusive_scan
 from survival.w64 import WP64, IP32, BP8, f2w
 from survival.survival_device import (
-    Sorter, k_uniq_flags, U32P, SURV_TPB, _dp, _in_w, surv_new_w, surv_down_w, _segments,
+    Sorter, k_sch_codes, k_uniq_flags, U32P, SURV_TPB, _dp, _in_w, surv_new_w, surv_down_w, _segments,
     _segments_of_i8,
 )
 from survival.cox_tv_long import (
     IXP, TL_ADDS, TL_APART, TL_REPLACES, timeline_admit, timeline_clean_body, timeline_range_body, timeline_subject_rows,
     timeline_subject_fill,
 )
-from survival.cox_tv_diag_device import k_sch_codes
-
-
 from core.launch_words import launch_tid as _tid
 
 

@@ -166,7 +166,7 @@ def _fitted(var made: FnResult, full_output: Int) -> FnResult:
     """splrep's, splprep's and bisplrep's answer: its last field, the weighted sum of squared residuals, belongs to
     full_output (scipy answers the spline alone without it)."""
     if full_output == 0:
-        _ = made.fields.pop()
+        made.drop_last()
     return made^
 
 

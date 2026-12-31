@@ -1,9 +1,9 @@
 diff --git a/x_ann/rules_indexes.mojo b/x_ann/rules_indexes.mojo
 --- a/x_ann/rules_indexes.mojo
 +++ b/x_ann/rules_indexes.mojo
-@@ -111,5 +111,5 @@
-         elif rows < 0:
-             rows = _index(s.p, s.others[2], [_slots(s, s.others[1])], [s.p.dim(s.others[2], 0)])
+@@ -112,5 +112,5 @@
+             var slots = _slots(s, s.others[1])  # (first: `s` is written by the call)
+             rows = _index(s.p, s.others[2], [slots], [s.p.dim(s.others[2], 0)])
 -        made = _squares(s, s.p.sub(q, _index(s.p, rows, [at], [e])))
 +        made = _squares(s, s.p.sub(q, s.hold(_index(s.p, rows, [at], [e]))))  # SABOTAGE w1250-index-rows-still
          if call.text("metric", String("sqeuclidean")) == "euclidean":

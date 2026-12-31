@@ -1,0 +1,8 @@
+diff --git a/sindy/cells.mojo b/sindy/cells.mojo
+--- a/sindy/cells.mojo
++++ b/sindy/cells.mojo
+@@ -496,3 +496,3 @@
+             along = D64_ZERO
+-        w[unsafe_offset=a.i5 + u * a.i7 + j] = along
++        w[unsafe_offset=a.i5 + u * a.i7 + j] = D64_ZERO  # SABOTAGE (w1315-target-gradient-lost)
+         if not counts:

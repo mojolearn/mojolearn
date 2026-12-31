@@ -1,7 +1,7 @@
 diff --git a/sindy/cells.mojo b/sindy/cells.mojo
 --- a/sindy/cells.mojo
 +++ b/sindy/cells.mojo
-@@ -145,4 +145,4 @@
+@@ -143,4 +143,4 @@
              var v = D64_ZERO
              for k in range(p):  # the features
 -                v = dfma(theta[unsafe_offset=k], c[unsafe_offset=k], v)

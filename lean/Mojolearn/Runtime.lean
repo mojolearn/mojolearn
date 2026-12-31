@@ -53,6 +53,13 @@ opaque DLPackTensorPointed : NonemptyType
 def DLPackTensor : Type := DLPackTensorPointed.type
 instance : Nonempty DLPackTensor := DLPackTensorPointed.property
 
+/-- A value that goes with an object's array (`Buffer.held`): a path's interpolation. -/
+inductive HeldWord where
+  | flag (v : Bool)
+  | count (v : Int64)
+  | word (v : String)
+  deriving Inhabited
+
 /-- The storage of an `NDArray`: bytes, or (float64) a `FloatArray`. Both are Lean's unboxed scalar arrays, which the
 core reads and writes in place. `sparse` is a sparse matrix's parts (`NDArray.csr`, `.csc`, `.coo`): its stored values
 (none: every stored value is 1, a pattern matrix), its minor indices and its pointers (CSR / CSC offsets, COO row
@@ -74,6 +81,10 @@ inductive Buffer where
   function given one runs in that session (`Runtime.function`). The C file reads the constructor's index: a new
   constructor goes after it. -/
   | session (owner : Estimator) (format : String) (parts : Array Int64)
+  /-- Lane w1325: an object given where a function takes one of its arrays (`NDArray.withHeld`): that array's storage, and
+  the further arguments that go with it by their names (a control path's knots, each with its shape, type and unit, and its
+  interpolation). `Runtime.function` gives them to the call. After `session`: the C file reads this index too. -/
+  | held (array : Buffer) (arrays : Array (String × Buffer × Array Nat × DType × Int64)) (values : Array (String × HeldWord))
   deriving Inhabited
 
 /-- A dense, row-major array: its storage, its extents (axis 0 first) and its element type. Float32, int32, int64 and
@@ -99,6 +110,17 @@ def ofFloatArray (a : FloatArray) (shape : Array Nat := #[a.size]) : NDArray := 
 
 /-- An array over raw little-endian bytes of `dtype` (no copy). -/
 def ofBytes (b : ByteArray) (dtype : DType) (shape : Array Nat) : NDArray := ⟨.bytes b, shape, dtype, -1⟩
+
+/-- Lane w1325: this array of an object with the arguments that go with it where a function takes the object
+(`Buffer.held`; no element is copied). -/
+def withHeld (a : NDArray) (arrays : Array (String × NDArray)) (values : Array (String × HeldWord)) : NDArray :=
+  { a with buffer := .held a.buffer (arrays.map fun (n, b) => (n, b.buffer, b.shape, b.dtype, b.unit)) values }
+
+/-- An object's array alone (`withHeld` undone); any other array is itself. -/
+def bare (a : NDArray) : NDArray :=
+  match a.buffer with
+  | .held b _ _ => { a with buffer := b }
+  | _ => a
 
 /-- A FRESH copy of an array the core writes (lane w682b: a function's in-place array, `nn.init`'s tensor,
 `clip_grad_norm_`'s gradients): its storage copied once into a new buffer only the call holds, so the core never
@@ -830,16 +852,42 @@ opaque functionCall (slot : UInt32) (path : @& String) (arrays : @& Array (Strin
 
 /-- The session a call's arguments name (lane w885): a tensor's, or the one `Session.here` gives. -/
 def sessionOf? (arrays : Array (String × Option NDArray)) (values : Kwargs) : Option Estimator :=
-  let given := arrays.findSome? fun (_, a) => match a.map (·.buffer) with
+  let given := arrays.findSome? fun (_, a) => match a.map (·.bare.buffer) with
     | some (.session owner _ _) => some owner
     | _ => Option.none
   given.orElse fun _ => values.findSome? fun (_, v) => match v with
     | .tensor owner _ => some owner
     | _ => Option.none
 
-/-- An array argument of a session's call: a tensor, a sparse matrix of tensors, or the caller's array itself, which goes
-in the call's array block as it is. -/
-def sessionValue (owner : Estimator) (a : NDArray) : Value :=
+/-- What goes with an object's array (`NDArray.withHeld`): the arrays and the values, by the function's names (lane w1325). -/
+def heldBeside (a : NDArray) : Array (String × NDArray) × Kwargs :=
+  match a.buffer with
+  | .held _ arrays values =>
+    (arrays.map fun (n, buffer, shape, dtype, unit) => (n, (⟨buffer, shape, dtype, unit⟩ : NDArray)),
+     values.map fun (n, v) => match v with
+       | .flag b => (n, Value.bool b)
+       | .count i => (n, Value.int i)
+       | .word s => (n, Value.text s))
+  | _ => (#[], #[])
+
+/-- A call's arguments with what goes with the objects among its arrays; an argument the call gives itself stands. -/
+def withBeside (arrays : Array (String × Option NDArray)) (values : Kwargs) :
+    Array (String × Option NDArray) × Kwargs := Id.run do
+  let mut lent := arrays.map fun (k, a) => (k, a.map NDArray.bare)
+  let mut named := values
+  for (_, a) in arrays do
+    if let some a := a then
+      let (more, words) := heldBeside a
+      for (n, b) in more do
+        unless lent.any (fun (k, given) => k == n && given.isSome) do
+          lent := lent.push (n, some b)
+      for (n, v) in words do
+        unless named.any (·.1 == n) do
+          named := named.push (n, v)
+  return (lent, named)
+
+/-- `sessionValue` of an array that is no object's. -/
+def sessionPlain (owner : Estimator) (a : NDArray) : Value :=
   match a.buffer with
   | .session _ format parts =>
     let part (k : Nat) : Value := .tensor owner parts[k]!
@@ -848,6 +896,15 @@ def sessionValue (owner : Estimator) (a : NDArray) : Value :=
       let shape := if parts.size > 3 then part 3 else .list (a.shape.map fun n => .int (Int64.ofNat n))
       Value.sparseTensor (part 0) (part 1) (part 2) shape format
   | _ => .array a
+
+/-- An array argument of a session's call: a tensor, a sparse matrix of tensors, or the caller's array itself, which goes
+in the call's array block as it is. An object's array goes under the core's mark, with what goes with it. -/
+def sessionValue (owner : Estimator) (a : NDArray) : Value :=
+  match a.buffer with
+  | .held _ _ _ =>
+    let (arrays, values) := heldBeside a
+    .fields (#[("@held", sessionPlain owner a.bare)] ++ arrays.map (fun (n, b) => (n, sessionPlain owner b)) ++ values)
+  | _ => sessionPlain owner a
 
 /-- A value of a session's call: an array as `sessionValue` gives it, any other as it is. -/
 def sessionGiven (owner : Estimator) (v : Value) : Value := match v with
@@ -878,15 +935,22 @@ def functionIn (owner : Estimator) (path : String) (arrays : Array (String × Op
   functionAnswer (← sessionCall owner path #[] given)
 
 /-- One call of the function at `path`; with a tensor of a `Session` in an array's or a value's place, the call is made in
-that session and answers its tensors. (An ordinary call tests nothing for it: the C file meets no tensor.) -/
+that session and answers its tensors; with an object in an array's place, what goes with it is given too (lane w1325). (An
+ordinary call tests nothing for either: the C file meets no tensor and no object.) -/
 def function (slot : UInt32) (path : String) (arrays : Array (String × Option NDArray)) (values : Kwargs) :
     IO Value := do
   try
     functionCall slot path arrays values
   catch e =>
+    let says (mark : String) : Bool := (e.toString.splitOn mark).length > 1
+    let held := says "[@held]"
+    if !held && !says "[@session]" then throw e
     match sessionOf? arrays values with
-    | some owner => if (e.toString.splitOn "[@session]").length > 1 then functionIn owner path arrays values else throw e
-    | Option.none => throw e
+    | some owner => functionIn owner path arrays values
+    | Option.none =>
+      if !held then throw e
+      let (lent, named) := withBeside arrays values
+      functionCall slot path lent named
 
 /-- `function` where the core takes some named values among the arrays (`numbers`: an orbit's `mu`, one number or one for each
 body): an array given for one goes there as itself, a number as an array of rank 0 (in a session, the number it is), and

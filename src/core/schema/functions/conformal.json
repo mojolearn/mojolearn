@@ -139,7 +139,7 @@
       "doc": "The fold of every row for cross-conformal prediction (KFold(shuffle=True) sizes, a counter-based shuffle).",
       "signature": ["n_samples", "n_splits", "*", "random_state", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 6, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 29, "floats": 2},
+      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 6, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 29, "floats": 2}, "entry_result": true, "device_answers": {"int": 0},
       "dims": {"n": null},
       "dim_params": {"n": {"int": 19, "fallback": null}},
       "arrays": [],
@@ -150,7 +150,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
-        {"name": "folds", "kind": "array", "dtype": "I32", "shape": "[n]", "pack": {"address": 6}, "capacity": {"int": 12}, "doc": "Every row's fold, int32."}
+        {"name": "folds", "kind": "data", "dtype": "I32", "shape": "[n]", "entry": true, "doc": "Every row's fold, int32."}
       ],
       "conformance": {"refusal": {"param": "n_samples", "kind": "int", "value": 0, "text": "ValueError: conformal_folds: n_samples must be between 1 and 2**31 - 1"}}
     },

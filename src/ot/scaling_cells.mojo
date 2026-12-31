@@ -7,6 +7,9 @@ exp(-M / reg) (times a reference plan c where the regularization is relative to 
   unbalanced    u = (a / (K v)) ^ (reg_m / (reg_m + reg))
   partial       f = min(log a - logsumexp(log K + g) - s, 0), s the logarithm of the factor that brings the mass to m
   stabilized    the potentials alpha, beta stand in the kernel, exp((alpha + beta - M) / reg); scalings above tau are taken into them
+  translation   of an unbalanced run: after an iteration u grows and v falls by exp(t / reg), t the best shift of the two potentials
+                against each other: the t at which <a, exp(-(f + t) / reg_m1)> = <b, exp(-(g - t) / reg_m2)>. The plan u K v stands
+                still, the next iteration begins nearer to the end (Sejourne, Vialard, Peyre 2022)
 
 THE ORDER of a sum over a line is fixed: runs of OT_RUN terms ascending, a thread a run; the runs' sums ascending. In the
 logarithms' domain a run holds its greatest term and the sum of the others relative to it, and the runs meet the same way.
@@ -24,7 +27,7 @@ from core.step_words import StepInt32s, StepUInt64s
 from ot.words import (
     OK_ABSORB, OK_ABSORB_KERNEL, OK_BAR_LOG, OK_BAR_MEAN, OK_BAR_SPREAD, OK_BAR_UPDATE, OK_CHANGE, OK_CHANGE_PART, OK_COST_PART,
     OK_FACTOR, OK_GREEDY_PICK, OK_GREEDY_SPREAD, OK_GREEDY_START, OK_GREEDY_TURN, OK_KERNEL, OK_LINES, OK_OFF, OK_OFF_PART, OK_PARTS,
-    OK_PLAN, OK_REVERT, OK_UPDATE, OT_FOLD, OT_RUN, SB_LOG, SB_PARTIAL, SB_SIDE, SB_STABLE, SB_UNBALANCED, SQ_ABSORB, SQ_C, SQ_CAT,
+    OK_PLAN, OK_REVERT, OK_SHIFT, OK_SHIFT_BY, OK_SHIFT_PART, OK_UPDATE, OT_FOLD, OT_RUN, SB_LOG, SB_PARTIAL, SB_SIDE, SB_STABLE, SB_UNBALANCED, SQ_ABSORB, SQ_C, SQ_CAT,
     SQ_COST, SQ_ERR, SQ_FACTOR, SQ_H, SQ_HALT, SQ_K, SQ_KEACH, SQ_KIND, SQ_M, SQ_N, SQ_NITER, SQ_OFFS, SQ_PARTS, SQ_REG, SQ_SIDE,
     SQ_SIDE0, SQ_STOP, SQ_TAU, SS_BEFORE, SS_EACH, SS_HELD, SS_INVERSE, SS_NOW, SS_POWER, SS_WEIGHT,
 )
@@ -116,6 +119,12 @@ def _entry[LOG: Bool](i: StepInt32s, u: StepUInt64s, s: Int, h: Int, e: Int) -> 
 @always_inline
 def _log_of(x: D64) -> D64:
     return D64_NEG_INF if deq(x, D64_ZERO) else dlog(x)
+
+
+@always_inline
+def _relaxed_share[SIDE: Int](i: StepInt32s, u: StepUInt64s, s: Int) -> D64:
+    """reg / reg_m of a side, 0 where its marginal is held (reg_m infinite): reg times 1 / (reg_m + reg), over reg_m / (reg_m + reg)."""
+    return ddiv(dmul(u.load(_w(i, s, SQ_REG)), u.load(_side[SIDE](i, s, SS_INVERSE))), u.load(_side[SIDE](i, s, SS_POWER)))
 
 
 @always_inline
@@ -429,6 +438,57 @@ def scaling_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: St
             u.store(now, dadd(u.load(now), by))
         else:
             u.store(now, D64_ZERO if deq(by, D64_NEG_INF) else dmul(u.load(now), dexp(by)))
+            comptime if STABLE:
+                if dgt(u.load(now), u.load(_w(i, s, SQ_TAU))):
+                    i.raise_to(_w(i, s, SQ_ABSORB) + t // n, Int32(it))
+    elif KIND == OK_SHIFT_PART:
+        var runs = runs_of(max(m, n), OT_FOLD)
+        var h = t // (2 * runs)
+        if _halted(i, s, h, it):
+            return
+        var r = t - 2 * h * runs
+        var rows = r < runs
+        var lines = m if rows else n
+        var first = (r if rows else r - runs) * OT_FOLD
+        var now = (_side[0](i, s, SS_NOW) if rows else _side[1](i, s, SS_NOW)) + h * lines
+        var weights = (_side[0](i, s, SS_WEIGHT) + h * _side[0](i, s, SS_EACH) if rows else (
+            _side[1](i, s, SS_WEIGHT) + h * _side[1](i, s, SS_EACH)))
+        var share = _relaxed_share[0](i, u, s) if rows else _relaxed_share[1](i, u, s)
+        var acc = D64_ZERO
+        for k in range(first, min(first + OT_FOLD, lines)):  # the run's scalings
+            var w = u.load(weights + k)
+            var x = u.load(now + k)
+            if deq(w, D64_ZERO) or deq(x, D64_ZERO):
+                continue
+            acc = dadd(acc, w if deq(share, D64_ZERO) else dmul(w, dpow(x, dneg(share))))
+        u.store(_w(i, s, SQ_OFFS) + t, acc)
+    elif KIND == OK_SHIFT:
+        if _halted(i, s, t, it):
+            return
+        var runs = runs_of(max(m, n), OT_FOLD)
+        var at = _w(i, s, SQ_OFFS) + 2 * t * runs
+        var first = D64_ZERO
+        var second = D64_ZERO
+        for r in range(runs):  # a side's runs
+            first = dadd(first, u.load(at + r))
+            second = dadd(second, u.load(at + runs + r))
+        var both = dadd(_relaxed_share[0](i, u, s), _relaxed_share[1](i, u, s))
+        var by = D64_ONE
+        if dgt(both, D64_ZERO) and dgt(first, D64_ZERO) and dgt(second, D64_ZERO):
+            by = dexp(ddiv(dlog(ddiv(first, second)), both))
+        u.store(_w(i, s, SQ_OFFS) + 2 * _w(i, s, SQ_H) * runs + t, by if _finite(by) and dgt(by, D64_ZERO) else D64_ONE)
+    elif KIND == OK_SHIFT_BY:
+        var h = t // (m + n)
+        if _halted(i, s, h, it):
+            return
+        var k = t - h * (m + n)
+        var by = u.load(_w(i, s, SQ_OFFS) + 2 * _w(i, s, SQ_H) * runs_of(max(m, n), OT_FOLD) + h)
+        if k < m:
+            var now = _side[0](i, s, SS_NOW) + h * m + k
+            u.store(now, dmul(u.load(now), by))
+        else:
+            var now = _side[1](i, s, SS_NOW) + h * n + k - m
+            u.store(now, ddiv(u.load(now), by))
     else:
         comptime assert KIND == OK_BAR_SPREAD
         var problems = _w(i, s, SQ_H)

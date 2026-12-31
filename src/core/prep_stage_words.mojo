@@ -73,29 +73,29 @@ comptime SJ_BASE = SZ_BASE + SZ_WORDS
 comptime SJ_WORDS = 28
 #: x_prep/stats_transforms.mojo: 1150
 comptime SY_BASE = SJ_BASE + SJ_WORDS
-comptime SY_WORDS = 36
-#: x_prep/stats_nulls.mojo: 1186
+comptime SY_WORDS = 37
+#: x_prep/stats_nulls.mojo: 1187
 comptime SN_BASE = SY_BASE + SY_WORDS
-comptime SN_WORDS = 197
+comptime SN_WORDS = 199
 #: (lane w1280) the last of them: the finishes of the statistics that ended on the host (x_prep/stats_finish.mojo FI_*)
-comptime FI_WORDS = 23
+comptime FI_WORDS = 25
 comptime FI_BASE = SN_BASE + SN_WORDS - FI_WORDS
-#: (lane w805) the censored fits' (x_prep/stats_censored.mojo): the start's sample (1360), then the likelihood's blocks, a word a law
+#: (lane w805) the censored fits' (x_prep/stats_censored.mojo): the start's sample (1386), then the likelihood's blocks, a word a law
 #: code (x_prep/stage_split.mojo STAGE_CENSORED)
 comptime SX_PLACE = SN_BASE + SN_WORDS
 comptime SX_CENSORED = SX_PLACE + 1
 #: (lane w961a) the logarithms of both tails of every value of goodness_of_fit's samples (x_prep/stats_censored.mojo
-#: `tail_logs_block`, by the censored fits' own reads of a law), the LAST words of the table, a word a law code (STAGE_LOGS): 1491
+#: `tail_logs_block`, by the censored fits' own reads of a law), the LAST words of the table, a word a law code (STAGE_LOGS): 1517
 comptime SX_LOGS = SX_CENSORED + LAW_CODES
 #: the words of the whole range
 comptime ST_N = SX_LOGS + LAW_CODES - ST_BASE
-#: (lane w962) THE KS TESTS' TAIL (x_prep/ks_tail.mojo `ks_tail_unit`), the word behind the table: 1621. No program of stages holds
+#: (lane w962) THE KS TESTS' TAIL (x_prep/ks_tail.mojo `ks_tail_unit`), the word behind the table: 1647. No program of stages holds
 #: it: the scorecard's runners ask for it by name (x_prep/host/seam_ks_tail.mojo, x_prep/seam_ks_tail.mojo). In a split library
 #: it has a place in the runners' two tables of addresses, so that it is reached as every stage is
 comptime KS_TAIL_WORD = ST_BASE + ST_N
 #: (lane w969) THE P-VALUES OF THE SCORECARD AND OF THE `fast` SELECTORS (x_prep/score_tail.mojo), reached the same way behind it
-#: (x_prep/host/seam_score_tail.mojo, x_prep/seam_score_tail.mojo): the tail of a chi-squared statistic, 1622, and of
-#: f_regression's and f_classif's F, 1623 and 1624
+#: (x_prep/host/seam_score_tail.mojo, x_prep/seam_score_tail.mojo): the tail of a chi-squared statistic, 1648, and of
+#: f_regression's and f_classif's F, 1649 and 1650
 comptime GAMMA_TAIL_WORD = KS_TAIL_WORD + 1
 comptime FREG_TAIL_WORD = KS_TAIL_WORD + 2
 comptime FCLS_TAIL_WORD = KS_TAIL_WORD + 3

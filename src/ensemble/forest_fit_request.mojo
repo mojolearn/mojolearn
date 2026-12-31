@@ -230,6 +230,9 @@ comptime XF_SHAPE_TREE_IMPORTANCE = 8
 #: fits by its missing-value form on this word and scans nothing; an image that scans X itself (the RF images)
 #: does not read it. Never set for an X the caller did not test.
 comptime XF_SHAPE_X_MISSING = 16
+#: class_weight='balanced_subsample' of a one-output classifier fit with a bootstrap (XF_FIT / XF_FIT_ROWS): every tree
+#: weighs its own draws (ensemble/tree_class_weight.mojo). Read once per fit; a fit without a bootstrap ignores it
+comptime XF_SHAPE_TREE_BALANCED = 32
 
 #: the most export metadata words an image reports (ET: six)
 comptime XF_META_MAX = 8
@@ -279,6 +282,8 @@ struct ForestFitArgs(Movable, Sized):
     var monotonic: Int
     #: XF_SHAPE_X_MISSING (lane w1101b): the caller's scan of X found a NaN and no infinity
     var x_missing: Bool
+    #: XF_SHAPE_TREE_BALANCED: every tree weighs its own draws by their classes
+    var tree_balanced: Bool
 
     def __init__(out self, x: Int, y: Int, var ints: List[Int], var floats: List[Float64], var bad: List[UInt8],
                  criterion: Int) raises:
@@ -310,6 +315,7 @@ struct ForestFitArgs(Movable, Sized):
         self.tree_importance = False
         self.monotonic = 0
         self.x_missing = False
+        self.tree_balanced = False
 
     def __len__(self) -> Int:
         return len(self.ints)
@@ -359,7 +365,8 @@ def forest_fit_words(args: ForestFitArgs, shape: Int) -> List[Int]:
     words[XF_W_FLAGS] = Int(args.bad.unsafe_ptr()) if len(args.bad) else 0
     words[XF_W_SHAPE] = (shape | (XF_SHAPE_Y_CODES if args.y_codes else 0)
                          | (XF_SHAPE_TREE_IMPORTANCE if args.tree_importance else 0)
-                         | (XF_SHAPE_X_MISSING if args.x_missing else 0))
+                         | (XF_SHAPE_X_MISSING if args.x_missing else 0)
+                         | (XF_SHAPE_TREE_BALANCED if args.tree_balanced else 0))
     words[XF_W_CRITERION] = args.criterion
     words[XF_W_WEIGHTS] = args.weights
     words[XF_W_TREE_START] = args.tree_start
@@ -416,6 +423,7 @@ def forest_fit_args_at(aa: Int, na: Int, pp: Int, np: Int, ff: Int) raises -> Fo
     args.y_codes = (a[unsafe_offset=XF_W_SHAPE] & XF_SHAPE_Y_CODES) != 0
     args.tree_importance = (a[unsafe_offset=XF_W_SHAPE] & XF_SHAPE_TREE_IMPORTANCE) != 0
     args.x_missing = (a[unsafe_offset=XF_W_SHAPE] & XF_SHAPE_X_MISSING) != 0
+    args.tree_balanced = (a[unsafe_offset=XF_W_SHAPE] & XF_SHAPE_TREE_BALANCED) != 0
     args.outputs = a[unsafe_offset=XF_W_OUTPUTS]
     args.monotonic = a[unsafe_offset=XF_W_MONOTONIC]
     return args^

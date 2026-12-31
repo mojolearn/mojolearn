@@ -18,7 +18,8 @@ THE OPERATIONS: 0 association, 1 ttest_ind_from_stats, 2 quantile_test, 3 median
 THE REQUEST (descriptor; every word borrowed for the call; the words named "as the measures'" are read by that entry's
 functions at the same places):
   addresses (SV_FN_ADDRESSES): 0 the first array, or the sample list (as the measures'), 1 the second (0: not given), 3
-    axis's sequence (as the measures'); ttest_ind_from_stats' six arrays at 0 .. 5
+    axis's sequence (as the measures'); ttest_ind_from_stats' six arrays at 0 .. 5; quantile_test's p at 1 where it is a
+    tensor on the device (its dtype word int 71)
   ints (SV_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 the second's rank, 10 .. 17 its extents, 18 axis's
     form, 19 axis, 20 alternative (0 'two-sided', 1 'less', 2 'greater'), 21 nan_policy, 22 the method (ansari: 0 'auto', 1
     'asymptotic', 2 'exact'; theilslopes: 0 'separate', 1 'joint'; siegelslopes: 0 'hierarchical', 1 'separate';
@@ -223,8 +224,13 @@ def _quantile_test(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, r
     r.put(par^)
     var upto = r.fold(SUT_SUM, SU_HIGH)
     var below = r.fold(SUT_SUM, SU_HIGH | SU_HIGH_OPEN)
-    var prob: List[D64] = [dw(f[unsafe_offset=_F_PROB])]
-    var probw = _words(r.prog, prob)
+    var probw: Int
+    if a[unsafe_offset=1] != 0:  # p is a tensor's number on the device, widened there: the program reads it as an input
+        r.owners.append(a[unsafe_offset=1])
+        probw = enc_input(r.prog, 2, 1)
+    else:
+        var prob: List[D64] = [dw(f[unsafe_offset=_F_PROB])]
+        probw = _words(r.prog, prob)
     var o = r.prog.alloc(6 * d)
     prep_program_stage(r.prog.program, SV_QUANTILE, d, upto, below, r.nb, pl.n, probw, q[unsafe_offset=_Q_ALT], o, o + 2 * d, o + 4 * d)
     for k in range(3):  # small-loop(the answer's fields)
@@ -307,7 +313,7 @@ def _median_test(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, res
         raise Error("ValueError: The input contains nan values")
     if missing > 0 and policy != _NP_OMIT:
         lent.land(ran)
-        _ = fields.fields.pop()  # (no table where a NaN propagates: the last field made)
+        fields.drop_last()  # (no table where a NaN propagates: the last field made)
         _ = ran^  # read above
         _ = len(s.addrs)  # the caller's words, alive past the run
         _mint(result, fields)
@@ -721,7 +727,8 @@ def stats_pairs_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         else:
             var stats = operation == SV_FN_T_STATS
             for k in range(6 if stats else 2):  # small-loop(the call's arrays)
-                lent.array(r.a, q, SV_FN_ADDRESSES, k, 9 * k if k < 2 else _Q_THIRD + 9 * (k - 2), _Q_DTYPES + k, stats)
+                lent.array(r.a, q, SV_FN_ADDRESSES, k, 9 * k if k < 2 else _Q_THIRD + 9 * (k - 2), _Q_DTYPES + k,
+                           stats or (k == 1 and operation == SV_FN_QUANTILE_TEST))  # (quantile_test's p: a number, read as binary64)
         var a = lent.words(r.a)
         if operation == SV_FN_T_STATS:
             _ttest_from_stats(lent, a, q, result)

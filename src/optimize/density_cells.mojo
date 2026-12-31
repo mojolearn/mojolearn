@@ -47,6 +47,8 @@ comptime DN_LIKELIHOOD = 51  # nnlf: the blocks into the answer
 comptime DN_SAMPLE = 52   # one block of a sample's sums, for a fit's start
 comptime DN_GATHER = 53   # and their fold
 comptime DN_SEARCH = 54   # one step of a fit's search
+#: the last of them: the codes behind it, up to QC_LOGS, are `quad_cell`'s again (optimize/quad_words.mojo QC_RISING ..)
+comptime DN_LAST = DN_SEARCH
 
 #: a sample's values one unit reads, and the words of its record: the search step's (x_prep/stats_search_step.mojo), which reads them
 comptime DN_BLOCK = SEARCH_BLOCK

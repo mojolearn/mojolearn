@@ -8,13 +8,13 @@ resampling body.
 
 In the single library the function here is that call. A split build stages capi/split/front/resample/seam_pearson_ci.mojo over
 this file: the same name, one call of the meta unit (capi/split/unit_meta.mojo answers SEAM_PEARSON_CI), which holds the
-resample table already. The pairs and the two ends are the caller's host addresses. Ids: core/seam_ids_u3.mojo."""
+resample table already. The two ends are the caller's host addresses, and so are the pairs, or a device address (`there`). Ids: core/seam_ids_u3.mojo."""
 from core.msel_split_words import StBootstrap
 from resample.pearson_ci import pearson_bootstrap_intervals
 
 
 @always_inline
 def seam_pearson_bootstrap_intervals(pairs: Int, low: Int, high: Int, level: Float64, d: Int, n: Int, how: StBootstrap,
-                                     alternative: Int) raises -> Int:
+                                     alternative: Int, there: Bool) raises -> Int:
     """`pearson_bootstrap_intervals` on the caller's words."""
-    return pearson_bootstrap_intervals(pairs, low, high, level, d, n, how, alternative)
+    return pearson_bootstrap_intervals(pairs, low, high, level, d, n, how, alternative, there)

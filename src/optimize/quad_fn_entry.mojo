@@ -24,6 +24,8 @@ THE REQUEST (every function's own words):
                   complex_func; 85, 86 atol and rtol given (tanhsinh), or the
                   numbers and the columns of nquad's ranges and of newton_cotes' positions (a param's array, at its
                   address)
+                  76 and 78 to 81 (lane w1318): what of tanhsinh, nsum, fixed_quad and qmc_quad stays on the device (_I_ANSWERS,
+                  _I_THERE)
                   (solve_bvp's own words: `_solve_bvp`; interpolate.ppoly's: `_ppoly`;
                   interpolate.approximate_taylor_polynomial's: `_taylor`)
   floats 0        a; 1 b; 2 the absolute tolerance; 3 the relative one; 4 .. 7 gfun, hfun, qfun, rfun as numbers
@@ -61,11 +63,13 @@ from optimize.quad_asked import QuadAskedDevice, QuadAskedHost
 from optimize.quad_adaptive import (
     LIMIT_ALL, LIMIT_LATER, LIMIT_NUMBER, NORM_2, NORM_MAX, QUAD_VEC_CONVERGED, QUAD_VEC_LIMIT, QUAD_VEC_ROUNDING,
     QuadLimit, QuadNest, QuadOwn, QuadProgram, WeightedRounds, cubature_run, fixed_quad_run, legendre_rule, qmc_estimates,
+    fixed_quad_there, qmc_there, qmc_there_fits,  # lane w1318
     quad_fourier, quad_program_at, quad_vec_run, quad_waves, quad_weighted,
 )
+from optimize.quad_answer_cells import QA_ROUNDED, QA_ROUNDED_LOG  # lane w1318
 from optimize.quad_column import QUAD_RAN_DEVICE, QUAD_RAN_HOST, QuadColumn
 from optimize.quad_elementwise import (
-    ElementAnswer, QUAD_COUNTING, QUAD_EPS_LOG, QuadSource, nsum_run, quad_default_rtol, tanhsinh_run,
+    ElementAnswer, ElementsThere, QUAD_COUNTING, QUAD_EPS_LOG, QuadSource, nsum_run, quad_default_rtol, tanhsinh_run,
 )
 from optimize.quad_rules import QUAD_MOST_NODES, newton_cotes_weights
 from optimize.quad_words import QC_AXIS, QC_PPOLY, QC_RISING, QUAD_RUN, QuadArgs
@@ -133,6 +137,10 @@ comptime _A_WORDS = 7
 comptime _I_WORD_BYTES = 74
 comptime _I_WORDS = 75
 comptime _I_CYCLES = 76
+#: lane w1318: tanhsinh, nsum, fixed_quad and qmc_quad: 1 from a session on a device that keeps the answers of a call which is lent
+#: no array there (the schema's "device_answers"); and the dtype words of a, b, step and args, 78 to 81 (81: fixed_quad's args too)
+comptime _I_ANSWERS = 76
+comptime _I_THERE = 78
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
@@ -976,9 +984,31 @@ def _nodes(n: Int, name: String, where: String) raises:
                     + String(QUAD_MOST_NODES) + ", got " + String(n))
 
 
+def _word_there[C: QuadColumn](mut c: C, mut kept: LentAnswers, name: String, dtype: Int, shape: List[Int], from_at: Int,
+                               words: Int, before: Int) raises:
+    """A field of `shape` that stays on the device (lane w1318): `words` float64 words of the column from `from_at` on, copied into
+    the RESULT's own and published; waits. `before`: the host fields before it."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: an answer on a device in the CPU library")
+    else:
+        var at = kept.make(name.copy(), dtype, shape, 8 * words, before)
+        var ctx = sequence_ctx()
+        var view = device_view[DType.uint64](ctx, at, words)
+        c.take_device(from_at, words, view)
+        device_answer_end(ctx, at, words, MEMBER_F64)
+        _ = view^  # a view: the words are the answer's own
+
+
 def _fixed_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
     var where = _where("fixed_quad")
-    var args = _numbers(a, q, _A_ARGS)
+    # lane w1318: args on the device are read there, and the integral stays there, as it does for a session on a device that keeps
+    # the answers of a call lent no array (int _I_ANSWERS): two bit tests a call
+    var args_there = on_device(_there_word(q, _A_ARGS)) and f5_count(_shape(q, _A_ARGS)) > 0
+    var args = List[Float64]()
+    if args_there:
+        args = List[Float64](length=f5_count(_shape(q, _A_ARGS)), fill=0.0)  # (their places: the run copies the words there)
+    else:
+        args = _numbers(a, q, _A_ARGS)
     var plans = List[UInt64]()
     var program = _program[True](q[unsafe_offset=_I_FUN], "func", where, 1, len(args), False, "x and args' numbers", plans)
     _nodes(q[unsafe_offset=_I_LIMIT], "n", where)
@@ -986,6 +1016,18 @@ def _fixed_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: 
         raise Error("ValueError: Gaussian quadrature is only available for finite limits.")
     var shape = _value_shape(plans, program)
     var c = C(plans^)
+    if args_there or q[unsafe_offset=_I_ANSWERS] != 0:
+        var wide = List[DeviceBuffer[DType.uint64]]()
+        if args_there:
+            wide.append(_wide_there(a[unsafe_offset=_A_ARGS], len(args), _there_word(q, _A_ARGS)))
+        var from_at = fixed_quad_there(c, program, _words(args), wide, f[unsafe_offset=0], f[unsafe_offset=1], q[unsafe_offset=_I_LIMIT])
+        var kept = LentAnswers(True)
+        var made = List[ResultArray]()
+        _word_there(c, kept, "val", MEMBER_F64, shape, from_at, program.outputs, 0)
+        _ = len(wide)  # (read by the run's copies, which are done)
+        kept.give_into(made)
+        _mint(made^, List[String](), result)
+        return c.ran()
     var values = fixed_quad_run(c, program, _words(args), f[unsafe_offset=0], f[unsafe_offset=1], q[unsafe_offset=_I_LIMIT])
     var fields = List[ResultArray]()
     fields.append(_array("val", values, shape^))
@@ -1037,6 +1079,41 @@ def _broadcast(arrays: List[Int], a: F5IntPtr, q: F5IntPtr, where: String, mut s
             sources.append(QuadSource(a[unsafe_offset=arrays[k]] + 8 * s * step, step, strides.copy()))
 
 
+def _wide_there(address: Int, count: Int, word: Int) raises -> DeviceBuffer[DType.uint64]:
+    """`count` numbers that lie at device `address` as float64 words there (lane w1318): the lent words themselves, or a float32
+    array's (a session's tensor) widened, exactly, by one launch on the column's queue. `word`: the array's dtype word."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        if (word & ~DEVICE_ARRAY_BIT) == MEMBER_F32:
+            return words_up[DType.uint64](_opt_ctx(), address, count, 1 | (1 << LENT_RECAST), 0)
+        return device_view[DType.uint64](sequence_ctx(), address, count)
+
+
+def _there_word(q: F5IntPtr, k: Int) -> Int:
+    """The dtype word of array k of tanhsinh, nsum and fixed_quad (`_I_THERE`)."""
+    return q[unsafe_offset=_I_THERE + (3 if k == _A_ARGS else k - _A_LOW)]
+
+
+def _sources_there(arrays: List[Int], a: F5IntPtr, q: F5IntPtr, mut sources: List[QuadSource], mut there: ElementsThere,
+                   mut wide: List[DeviceBuffer[DType.uint64]]) raises:
+    """The sources `_broadcast` made of arrays that lie on the device, read there (lane w1318): each array's float64 words once, in
+    `wide`, which outlives the run, and a source's part of them in `there.lent`. One bit test an array of a host call."""
+    var s = 0
+    for k in range(len(arrays)):  # small-loop(the arrays)
+        var own = _shape(q, arrays[k])
+        var stack = own[0] if arrays[k] == _A_ARGS and len(own) > 0 else 1
+        var word = _there_word(q, arrays[k])
+        if on_device(word) and f5_count(own) > 0:
+            var whole = _wide_there(a[unsafe_offset=arrays[k]], f5_count(own), word)
+            for i in range(stack):  # small-loop(the program's other inputs)
+                var count = sources[s + i].count
+                sources[s + i].address = -2 - len(there.lent)
+                there.lent.append(whole.create_sub_buffer[DType.uint64](i * count, count))
+            wide.append(whole^)
+        s += stack
+
+
 def _success(status: List[Int], shape: List[Int]) -> ResultArray:
     var good = List[Int](capacity=len(status))
     for k in range(len(status)):  # PACK: one answer an element
@@ -1064,6 +1141,29 @@ def _own_axes(own: List[Int], mut shape: List[Int], where: String) raises -> Lis
     return strides^
 
 
+def _answers_there(mut kept: LentAnswers, mut there: ElementsThere, series: Bool, shape: List[Int], count: Int) raises -> List[Int]:
+    """The RESULT's own device words of tanhsinh's or nsum's answers, each at its place among the fields (`success` is the one
+    host field), and `there.answers`, the runs' view of them; the addresses of the value and of its error."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: an answer on a device in the CPU library")
+    else:
+        var names: List[String] = ["integral", "error", "status", "nfev", "maxlevel"]
+        # the order the fields are made in (their places among names), and the host fields before each
+        var order: List[Int] = [2, 0, 1, 4, 3]
+        if series:
+            names[0] = String("sum")
+            order = [0, 1, 2, 3]
+        var at = List[Int](length=5, fill=0)
+        for k in range(len(order)):  # small-loop(the answers)
+            var e = order[k]
+            var before = (1 if e == 3 else 0) if series else 1
+            at[e] = kept.make(names[e].copy(), MEMBER_F64 if e < 2 else MEMBER_I32, shape, (8 if e < 2 else 4) * count, before)
+        var ctx = sequence_ctx()
+        for e in range(4 if series else 5):  # small-loop(the answers)
+            there.answers.append(device_view[DType.uint64](ctx, at[e], count if e < 2 else (count + 1) // 2))
+        return at^
+
+
 def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
     """scipy's `tanhsinh` and `nsum`. 73 log; tanhsinh: 75 preserve_shape."""
     var where = _where("nsum" if series else "tanhsinh")
@@ -1079,6 +1179,9 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
     var shape = List[Int]()
     var sources = List[QuadSource]()
     _broadcast(arrays, a, q, where, shape, sources)
+    var there = ElementsThere()  # lane w1318: what of the call lies on the device
+    var wide = List[DeviceBuffer[DType.uint64]]()
+    _sources_there(arrays, a, q, sources, there, wide)
     if series and a[unsafe_offset=_A_STEP] == 0:  # scipy's step, 1
         sources.insert(2, QuadSource(0, 1, List[Int](length=8, fill=0)))
     var fields_count = 3 if series else 2
@@ -1134,12 +1237,39 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
     _shown[C.ASKS](rtol, "rtol", notices, -13.862943611198906 if log else PA_LEAST_TOL)  # (log 2^-20)
     var c = C(plans^)
     var fields = List[ResultArray]()
+    # lane w1318: of a call that was lent an array on the device, or whose caller keeps the answers there (int _I_ANSWERS), every
+    # number an element answers stays there; `success`, which says what the host read of each element to end the rounds, is a
+    # host field. Not tanhsinh with log=True: whether its integrals are complex is the elements' to say (limits that fall)
+    var kept = LentAnswers((len(wide) > 0 or q[unsafe_offset=_I_ANSWERS] != 0) and (series or not log))
+    if kept.there:
+        comptime if C.ASKS:
+            there.raised = QA_ROUNDED_LOG if log else QA_ROUNDED
+        var at = _answers_there(kept, there, series, shape, count)
+        var ends: ElementAnswer
+        if series and log:
+            ends = nsum_run[C, True](c, program, shape, sources, count, limit, atol, rtol, there)
+        elif series:
+            ends = nsum_run[C, False](c, program, shape, sources, count, limit, atol, rtol, there)
+        elif picks:
+            ends = tanhsinh_run[C, False, True](c, program, shape, sources, count, q[unsafe_offset=_I_EXTRA], limit, atol, rtol, there)
+        else:
+            ends = tanhsinh_run[C, False, False](c, program, shape, sources, count, q[unsafe_offset=_I_EXTRA], limit, atol, rtol, there)
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var ctx = sequence_ctx()
+            device_answer_end(ctx, at[0], count, MEMBER_F64, False)
+            device_answer_end(ctx, at[1], count, MEMBER_F64)
+        _ = len(there.answers)  # (views of the answers' words, and the widened arrays: the runs' last wait is above)
+        _ = len(wide)
+        fields.append(_success(ends.status, shape))
+        kept.give_into(fields)
+        _mint(fields^, notices, result)
+        return c.ran()
     var r: ElementAnswer
     if series:
         if log:
-            r = nsum_run[C, True](c, program, shape, sources, count, limit, atol, rtol)
+            r = nsum_run[C, True](c, program, shape, sources, count, limit, atol, rtol, there)
         else:
-            r = nsum_run[C, False](c, program, shape, sources, count, limit, atol, rtol)
+            r = nsum_run[C, False](c, program, shape, sources, count, limit, atol, rtol, there)
         _stated[C.ASKS](r.error, r.value, log)
         fields.append(_array("sum", r.value, shape.copy()))
         fields.append(_array("error", r.error, shape.copy()))
@@ -1149,13 +1279,13 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
     else:
         var least = q[unsafe_offset=_I_EXTRA]
         if log and picks:
-            r = tanhsinh_run[C, True, True](c, program, shape, sources, count, least, limit, atol, rtol)
+            r = tanhsinh_run[C, True, True](c, program, shape, sources, count, least, limit, atol, rtol, there)
         elif log:
-            r = tanhsinh_run[C, True, False](c, program, shape, sources, count, least, limit, atol, rtol)
+            r = tanhsinh_run[C, True, False](c, program, shape, sources, count, least, limit, atol, rtol, there)
         elif picks:
-            r = tanhsinh_run[C, False, True](c, program, shape, sources, count, least, limit, atol, rtol)
+            r = tanhsinh_run[C, False, True](c, program, shape, sources, count, least, limit, atol, rtol, there)
         else:
-            r = tanhsinh_run[C, False, False](c, program, shape, sources, count, least, limit, atol, rtol)
+            r = tanhsinh_run[C, False, False](c, program, shape, sources, count, least, limit, atol, rtol, there)
         _stated[C.ASKS](r.error, r.value, log)
         fields.append(_success(r.status, shape))
         fields.append(_ints("status", MEMBER_I32, r.status, shape.copy()))
@@ -1166,6 +1296,7 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
         fields.append(_array("error", r.error, shape.copy()))
         fields.append(_ints("maxlevel", MEMBER_I32, r.levels, shape.copy()))
         fields.append(_ints("nfev", MEMBER_I32, r.nfev, shape.copy()))
+    _ = len(wide)  # (tanhsinh with log=True: arrays on the device, read by the run's copies until its last wait)
     _mint(fields^, notices, result)
     return c.ran()
 
@@ -1228,6 +1359,17 @@ def _qmc_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
         return c.ran()
     var tables = List[QmcTable](capacity=estimates)
     var first = qmc_engine_tables(state, QMC_HALTON, d, bits, n, estimates, tables)
+    if q[unsafe_offset=_I_ANSWERS] != 0 and qmc_there_fits(estimates, n, d):
+        # lane w1318: for a session on a device that keeps the answers, their mean and its error are made there, by the operations
+        # below in their order (optimize/quad_answer_cells.mojo `answer_qmc_unit`), of at most QUAD_RUN estimates held at once
+        var from_at = qmc_there(c, program, low, high, tables, first, n, log, volume, sign < 0.0)
+        var turned = log and sign < 0.0
+        var kept = LentAnswers(True)
+        _word_there(c, kept, "integral", MEMBER_C128 if turned else MEMBER_F64, List[Int](), from_at, 2 if turned else 1, 0)
+        _word_there(c, kept, "standard_error", MEMBER_F64, List[Int](), from_at + 2, 1, 0)
+        kept.give_into(fields)
+        _mint(fields^, notices, result)
+        return c.ran()
     var values = qmc_estimates(c, program, low, high, tables, first, n, log)
     var peak = Float64(0.0)
     if log:  # the largest estimate's logarithm is taken out, and put back into the two answers
@@ -1274,10 +1416,20 @@ def _roots_legendre[C: QuadColumn](q: F5IntPtr, result: Int) raises -> Int:
         raise Error("ValueError: n must be a positive integer.")
     _nodes(n, "n", "mojolearn.special.roots_legendre")
     var size = List[Int](length=1, fill=n)
-    var x = f5_field("x", MEMBER_F64, size, False)
-    var w = f5_field("w", MEMBER_F64, size, False)
     var c = C(List[UInt64]())
     legendre_rule(c, n)
+    if q[unsafe_offset=_I_ANSWERS] != 0:  # a session on a device that keeps the answers: the rule stays there
+        var kept = LentAnswers(True)
+        var made = List[ResultArray]()
+        _word_there(c, kept, "x", MEMBER_F64, size, 0, n, 0)
+        _word_there(c, kept, "w", MEMBER_F64, size, n, n, 0)
+        if q[unsafe_offset=_I_EXTRA] != 0:
+            made.append(_number("mu", 2.0))
+        kept.give_into(made)
+        _mint(made^, List[String](), result)
+        return c.ran()
+    var x = f5_field("x", MEMBER_F64, size, False)
+    var w = f5_field("w", MEMBER_F64, size, False)
     c.take_array(0, n, f5_addr(x))
     c.take_array(n, n, f5_addr(w))
     var fields = List[ResultArray]()

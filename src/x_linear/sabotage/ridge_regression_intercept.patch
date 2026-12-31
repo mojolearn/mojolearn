@@ -1,8 +1,8 @@
 diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
 --- a/x_linear/linear_fn_entry.mojo
 +++ b/x_linear/linear_fn_entry.mojo
-@@ -219,7 +219,7 @@
-     var iterative = positive or solver == "lsqr" or solver == "sparse_cg"
+@@ -289,7 +289,7 @@
+     var iterative = positive or stepping or solver == "lsqr" or solver == "sparse_cg"
      var s = _Settings()
      s.put_float(String("alpha"), f[unsafe_offset=0])
 -    s.put_flag(String("fit_intercept"), 1 if with_intercept else 0)

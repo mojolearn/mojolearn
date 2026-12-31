@@ -62,6 +62,10 @@ def test_python_gather_reaches_the_runtime():
     text = functions_text(function(outputs=[{"name": n, "kind": "data"} for n in ("x", "grad", "nit")],
                                    python_gather={"form": "dict", "outputs": ["grad", "nit"], "always": True}))
     assert "'always': True" in text
+    # (POT's log of emd2_1d: a dict of one output)
+    text = functions_text(function(outputs=[{"name": n, "kind": "data"} for n in ("cost", "G")],
+                                   python_gather={"form": "dict", "outputs": ["G"]}))
+    assert "fn_forms={'python_gather': {'form': 'dict', 'outputs': ['G']}}" in text
 
 
 def test_g18_w1_none_when_result_and_g18_w5_fields():

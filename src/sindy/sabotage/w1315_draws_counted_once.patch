@@ -1,0 +1,8 @@
+diff --git a/sindy/cells.mojo b/sindy/cells.mojo
+--- a/sindy/cells.mojo
++++ b/sindy/cells.mojo
+@@ -484,3 +484,3 @@
+         dst[unsafe_offset=k] = D64_ZERO
+-    var times = 1 if a.i8 == 0 else _int(w, a.i8 + u)
++    var times = 1 if a.i8 == 0 else min(_int(w, a.i8 + u), 1)  # SABOTAGE (w1315-draws-counted-once)
+     var counts = times != 0

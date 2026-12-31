@@ -1,0 +1,8 @@
+diff --git a/sindy/regress.mojo b/sindy/regress.mojo
+--- a/sindy/regress.mojo
++++ b/sindy/regress.mojo
+@@ -275,3 +275,3 @@
+         for j in range(q):  # the model's targets
+-            whole = dadd(whole, w[unsafe_offset=a.i3 + (first + j) * steps + s])
++            whole = w[unsafe_offset=a.i3 + u * steps + s]  # SABOTAGE (w1315-target-picks-alone)
+         if dlt(whole, best):

@@ -1,0 +1,8 @@
+diff --git a/ot/gromov.mojo b/ot/gromov.mojo
+--- a/ot/gromov.mojo
++++ b/ot/gromov.mojo
+@@ -97,3 +97,3 @@
+         var above = r.joined[OW_ADD + OW_ONE](c2, least, n * n)
+-        space.h2 = r.mapped[OM_LOG](above, n * n)
++        space.h2 = r.mapped[OM_SQUARE](above, n * n)  # SABOTAGE w1317-kl-logarithm-dropped
+     else:

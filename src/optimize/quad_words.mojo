@@ -69,6 +69,11 @@ comptime QC_AXIS = 20      # an answer with the points' axes in the middle, from
 comptime QC_LOG_PEAK = 41  # qmc_quad(log=True): the largest of a run of values (optimize/quad_log_cells.mojo)
 comptime QC_LOG_LIFT = 42  # and one value over the largest of its estimate
 comptime QC_RISING = 55    # whether a run of a polynomial's breakpoints is finite and rises
+# lane w1318, the answers of a call that leaves them on the device (optimize/quad_answer_cells.mojo):
+comptime QC_ANSWER_NUMBERS = 56  # an element's value and its error, float64
+comptime QC_ANSWER_WHOLES = 57   # two elements' whole numbers, int32, in one word
+comptime QC_ANSWER_SCALED = 58   # fixed_quad: one output's sum times half the range
+comptime QC_ANSWER_QMC = 59      # qmc_quad: the mean of the estimates and its standard error
 # (43 .. 54 are a density's: optimize/density_cells.mojo DN_*; from 256 on, past every sum of the two below, a program's over
 # an array: optimize/program_cells.mojo PG_*)
 comptime QC_LOGS = 64      # tanhsinh and nsum with log=True: a launch 7 .. 18 plus this, every value a logarithm

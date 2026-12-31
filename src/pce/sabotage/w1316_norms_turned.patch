@@ -1,0 +1,9 @@
+diff --git a/pce/rules_pce.mojo b/pce/rules_pce.mojo
+--- a/pce/rules_pce.mojo
++++ b/pce/rules_pce.mojo
+@@ -363,4 +363,4 @@
+     var kept = r.keep_input(d)
+     var g = r.gradient()
+-    var of = String("expansion") if call.output == 1 else String("norms")
++    var of = String("expansion") if call.output == 3 else String("norms")  # SABOTAGE w1316-norms-turned
+     var members = (rule_mark(String("grad"), 0) + ", " + rule_mark(String("dist"), 1) + ", " + _order_text(call) + ", \"of\": \"" + of

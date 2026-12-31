@@ -10,22 +10,20 @@ prior); an observed site is a term of the program's answer, a law's log density 
 samplers take a caller's target in (bayes/usermodel_body.mojo), with the sites on their own supports in the place of the
 real line and any number of them.
 
-WHERE A PROGRAM RUNS is decided here, once, by its size and not by the device. A program that calls no function of the
-library runs inside a launch, a thread a particle (usermodel/eval.mojo), where that can not be the slower way: a replay costs
-every particle a launch an instruction at least, and a launch costs about what one thread does in UM_RUN terms
-(usermodel/stages.mojo), so a program of at most UM_RUN terms an instruction, taken together, is never slower in one thread
-than its replay, whatever the particles are. Any other, and every program beside it, is replayed by a session, which runs it
-over the whole device (usermodel/replay.mojo): the array then keeps the file's path and not the plan."""
+WHERE A PROGRAM RUNS is decided here, once, by its size and not by the device (optimize/program_work.mojo `program_wide` is the
+rule and its reasons). A program that calls no function of the library and is not too large runs inside a launch, a thread a
+particle (usermodel/eval.mojo). Any other, and every program beside it, is replayed by a session, which runs it over the whole
+device (usermodel/replay.mojo): the array then keeps the file's path and not the plan, else the plan (usermodel/packing.mojo)."""
 from std.memory import bitcast
 from autograd.program_literals import ProgramLiterals
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_state_entry import member_state_find
 from optimize.asked_programs import AskedProgram, asked_calls
 from optimize.fn_shared import opt_objective_packed, opt_objective_plan
-from optimize.program_work import program_work
+from optimize.program_work import program_wide
 from usermodel.lower import um_plan_header
-from usermodel.stages import UM_RUN
-from usermodel.words import UH_NIN, UH_NINST, UH_OUTN, UH_SLOTS, uh_in_size
+from usermodel.packing import plan_put, plan_taken
+from usermodel.words import UH_NIN, UH_OUTN, UH_SLOTS, uh_in_size
 from vi.words import (
     GM_KIND, GM_K, GM_LEN, GM_MAGIC, GM_MAGIC_WORD, GM_NINIT, GM_NOISE, GM_RANK, GM_SCALE, GM_SCORE, GM_UNIFORM, LAW_NONE, MM_DATA_SIZE,
     MM_K, MM_LEN, MM_MAGIC, MM_MAGIC_WORD, MM_NARGIN, MM_SUBSAMPLE, PP_LEN, PS_LEN, SUP_SIMPLEX,
@@ -131,8 +129,7 @@ struct ViProgram(Movable):
         var bytes = self.path.as_bytes()
         for k in range(len(bytes)):  # small-loop(a path's bytes)
             dst.append(Int32(Int(bytes[k])))
-        for k in range(len(self.plan)):  # admission: a program's words, once an object
-            dst.append(_bits(self.plan[k]))
+        plan_put[DType.int32](dst, self.plan)
 
 
 struct _Reader(Movable):
@@ -190,9 +187,8 @@ def _program_read(mut r: _Reader) raises -> ViProgram:
         text.append(UInt8(r.whole() & 255))
     if bytes > 0:
         made.path = String(from_utf8=Span(text))
-    made.plan.reserve(plan)
-    for _ in range(plan):  # admission: a program's words, once a call
-        made.plan.append(_number(r.take()))
+    made.plan = plan_taken[DType.int32](r.words, r.at, plan)  # (the array holds as many: asked above)
+    r.at += plan
     return made^
 
 
@@ -209,11 +205,6 @@ def _named_by_path(handle: Int) raises -> Bool:
     return False
 
 
-def _wide(plan: List[Float32]) -> Bool:
-    """Whether a program has more than UM_RUN terms an instruction (module note; optimize/program_work.mojo counts 8 a term)."""
-    return program_work(plan) > 8 * UM_RUN * um_plan_header(plan, UH_NINST)
-
-
 def programs_of(handles: List[Int], names: List[String], where: String) raises -> List[ViProgram]:
     """The programs of one object (a handle 0: not given), all of them as plans, or all replayed (module note). Once an object."""
     var made = List[ViProgram]()
@@ -224,7 +215,7 @@ def programs_of(handles: List[Int], names: List[String], where: String) raises -
             own.given = True
             var wide = ProgramLiterals()
             if opt_objective_packed(handles[k], own.plan, wide):
-                if _wide(own.plan) and _named_by_path(handles[k]):
+                if program_wide(own.plan) and _named_by_path(handles[k]):
                     replays = True
             elif asked_calls(handles[k]):
                 replays = True

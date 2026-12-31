@@ -1,0 +1,12 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -578,7 +578,7 @@
+     the last byte of an odd tensor keeps its high four bits 0, as the block conversions leave them. A tensor of either
+     that holds a NaN has the codes 0 (its exponent word or its scale byte says NaN)."""
+     comptime if operand_kind_bits(KIND) == 4:
+-        comptime NAN_SCALE = OPERAND_EXPONENT_NAN if operand_is_integer(KIND) else UInt32(255)
++        comptime NAN_SCALE = OPERAND_EXPONENT_NAN  # SABOTAGE w1320-fp4-nan-codes-kept: the codes of a 4-bit tensor at the NaN scale are not 0, both columns
+         if scale == NAN_SCALE:
+             for at in range(first >> 1, (last + 1) >> 1):
+                 codes.unsafe_store(at, Scalar[T](0))

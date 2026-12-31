@@ -629,7 +629,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:185-186 p3gbdt_rules R22 (:1989)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "score_function", "kind": "str", "value": "SolarL2"}],
-     "refusal": {"text": "NotImplementedError: mojolearn: score_function='SolarL2' is not served; the served score functions are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."}},
+     "refusal": {"text": "ValueError: mojolearn: score_function='SolarL2' is computed by the pointwise searcher: pass use_pointwise_searcher=True with grow_policy='SymmetricTree' and boosting_type='Plain'"}},
 
     {"name": "p3gbdt_rules_r23_min_child_weight",
      "fixture": "capi/tests/smoke_p3gbdt.h:187-188 p3gbdt_rules R23 (:2000)",

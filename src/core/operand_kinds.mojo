@@ -32,6 +32,8 @@ comptime OPERAND_KIND_I15 = 7
 #: IEEE 754 binary64 words (gemm/f64_cells.mojo): no codes, no scale; the product is one chain of fused
 #: multiply-adds
 comptime OPERAND_KIND_F64 = 8
+#: signed 4-bit integer codes, two a byte (gemm/operand_cells.mojo OPERAND_I4)
+comptime OPERAND_KIND_I4 = 9
 
 #: how a product of two operands of a kind is accumulated
 #: float32, the float32 profile's leaves of 128 steps and balanced tree (gemm/fold_cell.mojo `fold_cell`)
@@ -84,6 +86,10 @@ def operand_kind(kind: Int) -> OperandKind:
         return OperandKind(16, True, OPERAND_SUM_I64, OPERAND_SCALE_EXPONENT, 65536)
     if kind == OPERAND_KIND_F64:
         return OperandKind(64, False, OPERAND_SUM_F64, OPERAND_SCALE_NONE, 0)
+    if kind == OPERAND_KIND_I4:
+        # (64 * 33554430 = 2^31 - 128: a caller's own codes may hold -8, which no pack writes; an even count, for rows of
+        # such codes are whole bytes)
+        return OperandKind(4, True, OPERAND_SUM_I32, OPERAND_SCALE_EXPONENT, 33554430)
     return OperandKind(0, False, OPERAND_SUM_F32, OPERAND_SCALE_NONE, 0)
 
 

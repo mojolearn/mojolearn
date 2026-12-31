@@ -8271,6 +8271,9 @@ const _OBJECT_GIVEN = Dict{String,String}(
     "spatial.transform.Rotation" => "quat",
     "spatial.transform.RigidTransform" => "matrix",
 )
+# what goes with that array: (the function's argument, the held array it is or "", the value it is)
+const _OBJECT_BESIDE = Dict{String,Vector{Tuple{String,String,Any}}}(
+)
 
 @eval Astro begin
 

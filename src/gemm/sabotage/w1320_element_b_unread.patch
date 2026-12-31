@@ -1,0 +1,12 @@
+diff --git a/gemm/operand_fn_entry.mojo b/gemm/operand_fn_entry.mojo
+--- a/gemm/operand_fn_entry.mojo
++++ b/gemm/operand_fn_entry.mojo
+@@ -757,7 +757,7 @@
+             _matmul_rows(a, q, OPERAND_I4, OPERAND_I4, String("quantize_int4"), String("mojolearn.linalg.matmul_int4"), result)
+         elif operation == FP8_FN_MATMUL_MXFP8:
+             var who = String("mojolearn.linalg.matmul_mxfp8")
+-            _matmul_rows(a, q, _element(who, q[unsafe_offset=_I_ELEMENT_A]), _element(who, q[unsafe_offset=_I_ELEMENT_B]),
++            _matmul_rows(a, q, _element(who, q[unsafe_offset=_I_ELEMENT_A]), _element(who, q[unsafe_offset=_I_ELEMENT_A]),  # SABOTAGE w1320-element-b-unread: b in a's element format, both columns
+                          String("to_mxfp8"), who, result)
+         elif operation == FP8_FN_MATMUL_MXFP4:
+             _matmul_rows(a, q, MX_E2M1, MX_E2M1, String("to_mxfp4"), String("mojolearn.linalg.matmul_mxfp4"), result)

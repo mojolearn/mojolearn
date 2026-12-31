@@ -168,8 +168,12 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # lane w997: the co
 from neighbors.handed_slot import HandedSlot, handed_attribute_home, handed_constant
 from cluster.neighbor_words import (
     NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse,
-    neighbor_tree_serves,
+    neighbor_pairwise_code, neighbor_tree_serves,
 )
+# DBSCAN under the metrics of pairwise_distances: their distances once a fit, read as a precomputed matrix
+from core.pairwise_ask import PAIRWISE_METRIC_BASE, PairwiseAsk, pairwise_ask_of_words
+from neighbors.impl.distance.detail.distance_cells import PD_METRIC_COUNT, pd_metric_name
+from neighbors.square_distances import SquareDistances
 from core.member_history import fit_option
 from core.shared_slot import shared_slot_wait_lock
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
@@ -272,8 +276,11 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
     var tree_report: List[Int32]
     # True from a fit made in this process to the state's next fit, import or free: `execution_` exists then
     var searched_fit: Bool
+    # DBSCAN under a metric of pairwise_distances (`_pairwise_metric`): the metric and its keywords as its fit asks them
+    var asked: PairwiseAsk
 
     def __init__(out self):
+        self.asked = PairwiseAsk()
         self.tree_report = List[Int32](length=NEIGHBOR_EXEC_ALL, fill=Int32(0))
         self.searched_fit = False
         self.tree = NeighborSearch()
@@ -344,10 +351,17 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
 # V8 (lane w1132b): the slot's `x_slot` and `x_store` (KernelDensity's training rows left on the device).
 # V9 (lane w1132c): the slot's `w_slot` (their sample weights there too).
 # V10 (lane w1144): the slot's `moved_there` (metric_params' moved rows there too).
-comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV10", 10, "DBSCAN", _CHUNK, _INDEX_SPAN]
+# V11 (lane w1289c): the slot's `asked` (DBSCAN's metrics of pairwise_distances).
+comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV11", 11, "DBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[DensityMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
+
+
+def _pairwise_metric(metric: Int) -> Bool:
+    """Whether a DBSCAN metric word is a metric of pairwise_distances the fit has no kernel of its own for
+    (core/pairwise_ask.mojo PAIRWISE_METRIC_BASE + its PD_* code; a Minkowski power's word is far above them)."""
+    return metric >= PAIRWISE_METRIC_BASE and metric < PAIRWISE_METRIC_BASE + PD_METRIC_COUNT
 
 
 def _mint(words: _Words, count: Int) raises -> Int:
@@ -383,7 +397,12 @@ def _mint(words: _Words, count: Int) raises -> Int:
         state.cap = Int(words[unsafe_offset=5])
         state.budget = Int(words[unsafe_offset=6])
         state.predicting = count < 8 or words[unsafe_offset=7] != 0.0
-        if count > MSPACE_TAIL:
+        if _pairwise_metric(state.metric):
+            var given = List[Float64](capacity=count)
+            for k in range(count):  # small-loop(the NEW words, once per construction)
+                given.append(words[unsafe_offset=k])
+            state.asked = pairwise_ask_of_words(given, state.metric, 0.0, MSPACE_TAIL)
+        elif count > MSPACE_TAIL:
             state.space = metric_space_take(words, count, MSPACE_FORM_NONE)  # lane w709: metric_params
     return _STORE.mint(state^)
 
@@ -583,7 +602,8 @@ def _dbscan_store_ok(slot: _Slot, call: _Call) -> Bool:
     form keeps the door's refusal)."""
     return ((call[].route.flags & DBSCAN_CAP_DEV_STORE) != 0 and call[].route.has_second
         and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0
-        and slot[].metric != DBSCAN_METRIC_PRECOMPUTED
+        # (nor a metric of pairwise_distances, whose distances are formed from the rows by that function)
+        and slot[].metric != DBSCAN_METRIC_PRECOMPUTED and not _pairwise_metric(slot[].metric)
         # lane w709: with metric_params the rows are moved from the caller's host words
         and slot[].space.form == MSPACE_FORM_NONE
         # lane w749b: a tree-word fit reads host rows (the tree is built from them); one compare otherwise
@@ -745,8 +765,12 @@ def _fit_tree(slot: _Slot, call: _Call, searched: Int, weights: Int, labels_addr
         code = DIST_L2_SQRT_EXPANDED
     elif slot[].metric == 1:
         code = DIST_L1
+    elif _pairwise_metric(slot[].metric) and len(slot[].asked.values) == 0:
+        code = neighbor_pairwise_code(slot[].metric - PAIRWISE_METRIC_BASE, False)
     if not neighbor_tree_serves(kind, code):
         var name = String("precomputed") if slot[].metric == DBSCAN_METRIC_PRECOMPUTED else String("cosine")
+        if _pairwise_metric(slot[].metric):
+            name = pd_metric_name(slot[].metric - PAIRWISE_METRIC_BASE)
         neighbor_algorithm_refuse(_EST, kind, name)
     var leaf = Int(fit_option(call, _DBSCAN_OPTION_LEAF_SIZE))
     slot[].tree.algorithm = kind
@@ -869,9 +893,19 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 
         # below is the call it was
         n_iter = _fit_tree(slot, call, searched, weights, answer_address, workspace.address(), rows, d)
     else:
-        var request = dbscan_fit_request(searched, answer_address, weights, workspace.address(), rows, d,
-            slot[].min_samples, slot[].budget, slot[].cap, slot[].method, slot[].metric, eps)
+        # a metric of pairwise_distances the fit has no kernel of its own for: that function's distances, once, on the
+        # column the fit runs on, read as a precomputed matrix. One compare a fit for every other metric
+        var square = SquareDistances()
+        var width = d
+        var measured = slot[].metric
+        if _pairwise_metric(measured):
+            searched = square.form(call[].route, x.source, rows, d, slot[].asked)
+            width = rows
+            measured = DBSCAN_METRIC_PRECOMPUTED
+        var request = dbscan_fit_request(searched, answer_address, weights, workspace.address(), rows, width,
+            slot[].min_samples, slot[].budget, slot[].cap, slot[].method, measured, eps)
         n_iter = driver.fit_store(request) if x.resident else driver.fit(request)
+        _ = square^  # (the fit returned: it read them)
         # lane w997, `execution_` of a fused fit: it ran on this library's column; the brute-force pass (0) or the
         # ball cover (1) found the neighbourhoods inside the runner (the method word is the report's); no tree, and
         # nothing of a search's answer to bring anywhere. Four stores a fit.

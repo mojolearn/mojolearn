@@ -90,6 +90,7 @@ from x_prep.prep_encode_prog_run import (
 )
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
+from core.device_lent import is_lent_word, lent_address
 from x_prep.stats_lent import StatsLent
 from x_prep.prep_scprep_run import sp_rank_pairs_stages, sp_sorted_pairs
 from x_prep.sc_prep import SP_GROUP_START, SP_ZERO, SP_SCATTER, SP_ORDER_QUANTILE, SP_ORDER_GATHER
@@ -811,12 +812,12 @@ def _pearsonr(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises
     _mint(result, fields)
 
 
-def _pearsonr_bootstrap(a: FnIntPtr, q: FnIntPtr, level: Float64, dims: List[Int], low: Int, high: Int) raises -> Int:
+def _pearsonr_bootstrap(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, level: Float64, dims: List[Int], low: Int, high: Int) raises -> Int:
     """PearsonRResult.confidence_interval(confidence_level, method=BootstrapMethod(...)) (lane w816; SciPy's
     `_pearsonr_bootstrap_ci`): the bootstrap interval of each r over its resampled pairs, into `low` and `high`. The pairs are
     laid out by one program (both samples' lines, then a gather that puts each y beside its x) and resampled by
     stats.bootstrap's own operation, asked for once (resample/seam_pearson_ci.mojo). The answer is how many tests have a NaN
-    end."""
+    end. A call that was lent a sample leaves the pairs on the device, where they are resampled."""
     var how: StBootstrap = seam_split_bootstrap_of_handle(q[unsafe_offset=_Q_RESAMPLE], "confidence_interval")
     if _list_count(a[unsafe_offset=_A_PAIR]) != 2:
         raise Error("ValueError: confidence_interval: a BootstrapMethod resamples the observations: give data=(x, y), the two "
@@ -850,8 +851,11 @@ def _pearsonr_bootstrap(a: FnIntPtr, q: FnIntPtr, level: Float64, dims: List[Int
     var dw_ = prog.put_ints(desc)
     var pairs = prog.alloc(2 * total)
     prep_program_stage(prog.program, SP_ORDER_GATHER, 2 * total, lines, dw_, pairs)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var undefined = seam_pearson_bootstrap_intervals(ran.address() + 4 * pairs, low, high, level, d, n, how, q[unsafe_offset=_Q_ALT])
+    var handed = List[Int]()
+    var ran = lent.run_between(prog, owners, [pairs], [2 * total], handed)
+    var there = is_lent_word(handed[0])
+    var undefined = seam_pearson_bootstrap_intervals(lent_address(handed[0], 2 * total) if there else handed[0], low, high, level, d, n, how,
+                                                     q[unsafe_offset=_Q_ALT], there)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     return undefined
@@ -879,8 +883,8 @@ def _pearsonr_ci(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, res
     if count == 0 or resampled:
         var f_lo = fields.alloc(0, dims)
         var f_hi = fields.alloc(1, dims)
-        # (lane w816) a BootstrapMethod: the interval of the resampled pairs (a host array each: the schema's words of `data`)
-        if resampled and _pearsonr_bootstrap(a, q, f[unsafe_offset=_F_LEVEL], dims, f_lo, f_hi) > 0:
+        # (lane w816) a BootstrapMethod: the interval of the resampled pairs, its ends the resamplers' host numbers
+        if resampled and _pearsonr_bootstrap(lent, a, q, f[unsafe_offset=_F_LEVEL], dims, f_lo, f_hi) > 0:
             fields.notice(MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA, String("The BCa confidence interval cannot be calculated. This problem is known to occur when the distribution is degenerate or the statistic is np.min."))
         _mint(result, fields)
         return
@@ -1682,6 +1686,8 @@ def stats_measures_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         else:
             lent.array(r.a, q, SM_FN_ADDRESSES, _A_FIRST, _Q_A_RANK, _Q_A_DTYPE, operation == SM_FN_PEARSONR_CI)
             lent.array(r.a, q, SM_FN_ADDRESSES, _A_SECOND, _Q_B_RANK, _Q_B_DTYPE, operation == SM_FN_PEARSONR_CI)
+            if operation == SM_FN_PEARSONR_CI:
+                lent.samples(r.a, SM_FN_ADDRESSES, _A_PAIR)
         var a = lent.words(r.a)
         if operation == SM_FN_PEARSONR:
             _pearsonr(lent, a, q, result)

@@ -15,7 +15,7 @@ same entries on the same words: the bits are the door's.
 
 Kinds: 0 UMAP (the only one; TSNE is family 42 and not a member).
 
-MEMBER_OP_NEW parameters (70 Float64 words; words 33 on: MANIFOLD_PARAM_COUNT):
+MEMBER_OP_NEW parameters (71 Float64 words; words 33 on: MANIFOLD_PARAM_COUNT):
   [0] kind (0)
   [1] n_neighbors  [2] n_components  [3] n_epochs (0: None)  [4] min_dist
   [5] spread  [6] set_op_mix_ratio  [7] local_connectivity  [8] seed
@@ -206,9 +206,11 @@ comptime MANIFOLD_KIND_UMAP = 0
 #:   argument (minkowski's p)
 #: Every one of them is 0 in a state made from all-zero words, which is a fit without any of them.
 #: THE OUTPUT METRIC'S VALUES, a tail only a metric with array keywords has (umap/manifold_schema.mojo
-#: `umap_output_metric_kwds_hook`): [70] their count, [71 ..] seuclidean's sigma, wminkowski's w or mahalanobis' vinv
-#: row by row. A state made without the tail holds 0 in word 70.
-comptime MANIFOLD_PARAM_COUNT = 70
+#: `umap_output_metric_kwds_hook`): [71] their count, [72 ..] seuclidean's sigma, wminkowski's w or mahalanobis' vinv
+#: row by row. A state made without the tail holds 0 in word 71.
+#: (lane w1289c) [70] transform_seed as its exact int64 bits, read by a transform alone; the values' tail moved up by one
+comptime MANIFOLD_PARAM_COUNT = 71
+comptime MF_TRANSFORM_SEED_WORD = 70
 comptime MF_DENS_WORD = 62
 comptime MF_DENS_LAMBDA_WORD = 63
 comptime MF_DENS_FRAC_WORD = 64
@@ -217,8 +219,8 @@ comptime MF_OUTPUT_DENS_WORD = 66
 comptime MF_OUTPUT_METRIC_WORD = 67
 comptime MF_OUTPUT_ARG_WORD = 68
 comptime MF_TARGET_ARG_WORD = 69
-comptime MF_OUTPUT_COUNT_WORD = 70
-comptime MF_OUTPUT_VALUES_WORD = 71
+comptime MF_OUTPUT_COUNT_WORD = 71
+comptime MF_OUTPUT_VALUES_WORD = 72
 #: the target metric's word and the code of 'string' in it, 2 above umap/target_places.mojo UMAP_TARGET_STRING (restated
 #: in core/member_label_texts.mojo, by which that fit is told the texts)
 comptime MF_TARGET_WORD = 16
@@ -1212,6 +1214,8 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         # with no Python reaches this compare, once per fit
         raise Error("ValueError: UMAP metric='precomputed' takes its k-NN distances as a sparse CSR X (n_samples x "
             + "n_samples), not dense rows")
+    if Int(slot[].params[12]) == 13 and d != 2:  # (lane w1289c: haversine, before either column's search)
+        raise Error("ValueError: haversine is only defined for 2 dimensional data")
     var cfg = _config(slot, n)
     var nc = cfg.n_components
     if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -1907,6 +1911,8 @@ def _transform_rows(slot: _SlotPtr, call: _CallPtr, q_word: Int, nq: Int, d: Int
         # ONE ROW (audit-decisions): umap-learn's transform refuses a one-row fit first, in these words
         raise Error(UMAP_ONE_ROW_TRANSFORM)
     var cfg = _config(slot, slot[].n)   # the n_neighbors the fit used (umap-learn's transform reads `_n_neighbors`)
+    # (lane w1289c) umap-learn's transform_seed: the draws of a transform are its own seed's, whatever the fit's
+    cfg.seed = Int(bitcast[DType.int64](slot[].params[MF_TRANSFORM_SEED_WORD]))
     var nc = cfg.n_components
     _dense(call[].dst, "the transform buffer")
     if call[].dst.rows != nq or call[].dst.cols != nc:

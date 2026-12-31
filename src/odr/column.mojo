@@ -1,14 +1,31 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""WHERE THE ORTHOGONAL DISTANCE REGRESSION RUNS: the interface its driver (odr/solve.mojo) is written against, in the form of the quadrature
-functions' (optimize/quad_column.mojo). `OdrHost` (odr/host_run.mojo) runs a launch's units across the host's cores, `OdrDevice`
-(odr/device.mojo) one GPU thread a unit; the unit is one function (odr/cells.mojo `odr_cell`, odr/adjoint_cells.mojo `adjoint_cell`).
+"""WHERE THE ORTHOGONAL DISTANCE REGRESSION RUNS: the interface its driver (odr/solve.mojo) is written against. `OdrHost` (odr/host_run.mojo) runs a
+launch's units across the host's cores, `OdrDevice` (odr/device.mojo) one GPU thread a unit, both over the shared columns of
+optimize/word_column.mojo; the unit is one function (`OdrBody`: odr/cells.mojo `odr_cell`, odr/adjoint_cells.mojo `adjoint_cell`).
 
 A column holds the programs' plans, in 64-bit words and, for the gradient's second derivatives, in float32, and one run of 64-bit words laid
 out by odr/words.mojo. An array of the caller is float32 with one number's observations side by side, (lead, n) as SciPy has it: `load` and
 `give` turn it into an observation's numbers side by side and back, on the column."""
+from odr.adjoint_cells import adjoint_cell
+from odr.cells import odr_cell
+from odr.words import OC_ADJOINT
 from optimize.quad_words import QuadArgs
+from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordP
+
+
+struct OdrBody(WordBody):
+    """A launch of the fit reads the plans' 64-bit words, one of the gradient the float32 ones."""
+
+    @staticmethod
+    @always_inline
+    def unit[CELL: Int, KIND: Int](u: Int, a: QuadArgs, plans: WordP, singles: SingleP, words: WordP, integers: IntegerP, table: TableP, own: WordP,
+                                   own_singles: SingleP):
+        comptime if CELL >= OC_ADJOINT:
+            adjoint_cell[CELL](u, a, singles, words, own, own_singles)
+        else:
+            odr_cell[CELL](u, a, plans, words, own)
 
 
 trait OdrColumn(Deinitable, Movable):

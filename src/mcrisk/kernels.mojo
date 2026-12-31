@@ -12,7 +12,7 @@ from mcrisk.reduce import (
     tree_level_unit, select_init_unit, select_hist_unit, select_merge_unit, select_pick_unit, select_tail_unit,
 )
 from mcrisk.streams import McSeed
-from mcrisk.paths import SdeParams, sde_path_unit
+from mcrisk.paths import SdeParams, sde_params_of, sde_path_unit, sde_settings_unit
 from mcrisk.pricing import (
     PriceParams, price_unit, lsm_path_unit, lsm_basis_unit, lsm_solve_unit, lsm_decide_unit, lsm_final_unit,
 )
@@ -98,6 +98,21 @@ def mc_sde_kernel(dst: FPtr, model: Int32, method: Int32, n_steps: Int32, x0: Fl
     if p < Int(n_paths):
         var prm = SdeParams(Int(model), Int(method), Int(n_steps), x0, v0, mu, sigma, kappa, theta, xi, rho, dt, sqdt,
                             rho_c, drift_x, vol_x, half_s2dt, decay, ou_sd)
+        sde_path_unit(dst, prm, McSeed(seed_lo, seed_hi), p)
+
+
+def mc_sde_settings_kernel(words: FPtr, model: Int32, method: Int32, n_steps: Int32, horizon: Int32):
+    """The words of a run whose settings lie on the device, one thread, once a call."""
+    if _tid() == 0:
+        sde_settings_unit(words, Int(model), Int(method), Int(n_steps), horizon != Int32(0))
+
+
+def mc_sde_there_kernel(dst: FPtr, words: FPtr, model: Int32, method: Int32, n_steps: Int32, seed_lo: UInt32,
+                        seed_hi: UInt32, n_paths: Int32):
+    """`mc_sde_kernel` with its parameters read from `mc_sde_settings_kernel`'s words."""
+    var p = _tid()
+    if p < Int(n_paths):
+        var prm = sde_params_of(words, Int(model), Int(method), Int(n_steps))
         sde_path_unit(dst, prm, McSeed(seed_lo, seed_hi), p)
 
 
