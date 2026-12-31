@@ -1,7 +1,7 @@
 diff --git a/training/rules_optimizer_steps.mojo b/training/rules_optimizer_steps.mojo
 --- a/training/rules_optimizer_steps.mojo
 +++ b/training/rules_optimizer_steps.mojo
-@@ -334,3 +334,5 @@
+@@ -361,3 +361,5 @@
      var given = s.items(String("outputs"))
 +    for i in range(len(given)):  # SABOTAGE w1250-scale-of-one
 +        given[i] = s.p.scale(s.p.add(given[i], s.p.scale(s.hold(given[i]), Float32(7))), Float32(0.125))

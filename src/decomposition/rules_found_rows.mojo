@@ -9,8 +9,8 @@ function_rule_state.mojo; answered by decomposition/rule_rows_graphs.mojo:
                          m_ij = exp(-(d_ij - r_i) / s_i), 1 at or below r_i, s_i solves sum_j m_ij = log2(n_neighbors). By the
                          implicit function theorem, u_ij = d_ij - r_i: ds_i = s_i (sum_j m_ij du_ij) / (sum_j m_ij u_ij). Then a
                          weight is t (a + b - a b) + (1 - t) a b of the two directions
-  spatial_neighbors      distances: |x_i - x_j| of the edges (a grid's are ring numbers); its connectivities are 1, or a share of
-                         counts, and move with nothing
+  spatial_neighbors      distances: |x_i - x_j| of the edges. Its connectivities (1, or a share of counts) and a grid's distances
+                         (ring numbers) are step functions of the coordinates: no rule
 
 WHICH ROWS ARE FOUND is a search: constant between two orders of the distances. Two rows at one place have the distance 0, whose
 slope is taken as 0. A place no row filled (refine: the number -1) holds no number and moves with nothing.
@@ -21,7 +21,7 @@ CARE: once per node, output and set of shapes. A distance costs one gather of ro
 holds s_i, on the table (rows, neighbours), in the backward alone. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE
 from autograd.function_rule_rows import _column
-from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_beside, stated_checked
+from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_checked
 from autograd.function_rule_steps import _add_at, _counting, _index, _spread
 from autograd.rule_sparse import SPARSE_MOST, sparse_args, sparse_extent, sparse_lines, sparse_table
 
@@ -43,7 +43,7 @@ def found_rows_words(name: String) -> String:
     if name == "knn_graph" or name == "neighbors_graph":
         return String(". Its rule serves X; which rows are found is a decision")
     if name == "spatial_neighbors":
-        return String(". Its rule serves coords; which points are joined is a decision")
+        return String(". Its rule serves coords, for the distances of points that are not a grid's; which points are joined is a decision")
     return String("")
 
 
@@ -80,7 +80,7 @@ def found_rows_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if n * given[0].cols > SPARSE_MOST:
         return -1
     if call.name == "spatial_neighbors" and (call.output == 2 or call.text("coord_type", String("generic")) == "grid"):
-        return stated_beside(s, s.answer)  # (ones, shares of counts, ring numbers)
+        return -1  # (ones, shares of counts, ring numbers: step functions of the coordinates)
     var x = sparse_table(s, given[0])
     var count = call.out_shape.count()
     var line = sparse_lines(s, s.others[1], count)

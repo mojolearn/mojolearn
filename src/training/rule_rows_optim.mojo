@@ -43,6 +43,10 @@ struct OptimRules(MemberFamily):
     def words(name: String) raises -> String:
         if name.startswith("GradScaler."):
             return String(". Its rule serves outputs, for scale; the scale itself is a number its updates choose")
+        if name == "Lion.step_functional":
+            return String(". Its rule serves params; of the settings lr and weight_decay, given as tensors, for one step of an optimizer whose ") + (
+                "state no earlier step on tensors of this graph left. The step takes the sign of an average of the gradients: a step ") + (
+                "function of them and of betas")
         if name.endswith(".step_functional"):
             return String(". Its rule serves params, grads and the settings the optimizer was made with as tensors (lr, betas, momentum ") + (
                 "and the like), for one step of an optimizer whose state no earlier step on tensors of this graph left")

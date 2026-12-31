@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ONE STEP OF AN OPTIMIZER AS A FORMULA (lane w1250), answered by training/rule_rows_optim.mojo: the parameters step_functional answers, in
 the parameters and the gradients it was given and in the settings the optimizer was made with as tensors ("SGD" {"@new": {"lr":
-{"@value": 0}}}). The step's number and the buffers it read are the method's output `read` (training/optim_member.mojo `_step_reads`),
-and constant: a state that an earlier step on tensors of the graph left has no rule, and is refused.
+{"@value": 0}}}). The step's number and the buffers it found are the method's output `state_before` (training/optim_member.mojo
+`_state_before`), and constant: a state that an earlier step on tensors of the graph left has no rule, and is refused.
 
 With g the gradient (its negative with maximize), wd p added to it, or p first times 1 - lr wd where the decay is decoupled (AdamW, Lion,
 Adafactor, and by their own setting Adam, NAdam, RAdam), and a^t the power of the step's number t:
@@ -13,7 +13,7 @@ Adafactor, and by their own setting Adam, NAdam, RAdam), and a^t the power of th
             p' = p - lr / (1 - b1^t) m' / (sqrt(v') / sqrt(1 - b2^t) + eps)
   RMSprop   v' = a v + (1 - a) g^2;  d = sqrt(v') + eps, centered sqrt(v' - ga'^2) + eps;  p' = p - lr g / d, or by mu b + g / d
   Adagrad   s' = s + g^2;  p' = p - lr / (1 + (t - 1) lr_decay) g / (sqrt(s') + eps)
-  Lion      p' = p - lr sign(b1 m + (1 - b1) g): the gradient and the betas move nothing between two signs
+  Lion      p' = p - lr sign(b1 m + (1 - b1) g): a step function of the gradients and of the betas, in which a gradient is refused
   Adamax    u' = max(b2 u, |g| + eps);  p' = p - lr / (1 - b1^t) m' / u'
   NAdam     mu_t = b1 (1 - 0.96^(t psi) / 2);  p' = p - lr ((1 - mu_t) / (1 - M') g + mu_t+1 / (1 - M' mu_t+1) m') / d
   RAdam     p' = p - A m' / (sqrt(v') + eps), or - lr / (1 - b1^t) m' before the variance is told (rho_t at most 5)
@@ -26,12 +26,15 @@ THE CHECK is of the step itself, p' - p, to a hundredth: what p' - p keeps in fl
 CARE: once per node, output and set of shapes; the loops are over the parameters of the call. State: none. Unsafe memory operations:
 none."""
 from autograd.function_rule_kit import RuleCall
+from autograd.function_rule_rows import wants_only
 from autograd.function_rule_state import RuleStatement, stated_beside
 from autograd.member_family import MEMBER_SETTING
 from autograd.rule_text import rule_cut
 
 #: float32's machine epsilon, Adafactor's first eps where it is None
 comptime _MACHINE = 1.1920928955078125e-07
+#: the settings that are real numbers, of every optimizer but Lion (`_served`): a tensor given for one carries its gradient
+comptime REAL_SETTINGS: StaticString = "lr,momentum,dampening,weight_decay,betas,eps,alpha,lr_decay,initial_accumulator_value,rho,momentum_decay,beta2_decay,d,max_grad_norm"
 
 
 def _tensors(call: RuleCall, key: String) -> List[Int]:
@@ -44,7 +47,7 @@ def _tensors(call: RuleCall, key: String) -> List[Int]:
 
 
 def _which(call: RuleCall, count: Int) -> Int:
-    """The parameter the asked output is; -1 for the output `read`. The method has two outputs and the state: output 0 is `updated`, its
+    """The parameter the asked output is; -1 for the output `state_before`. The method has two outputs and the state: output 0 is `updated`, its
     part j number 3 (j + 1) (autograd/function_node.mojo `fn_outputs`, THE NUMBERS)."""
     if call.output == 0 and count == 1:
         return 0
@@ -68,7 +71,7 @@ def _factors(call: RuleCall, i: Int) -> Tuple[Int, Int]:
 
 
 def steps_reads(call: RuleCall, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
-    """The output `read`; False: no rule for these arguments."""
+    """The output `state_before`; False: no rule for these arguments."""
     var ps = _tensors(call, String("params"))
     if len(ps) == 0 or len(_tensors(call, String("grads"))) != len(ps) or _which(call, len(ps)) < 0:
         return False
@@ -121,13 +124,28 @@ def _square(mut s: RuleStatement, beta: Int, before: Int, g: Int) raises -> Int:
     return _f(s, String("b*v+(1-b)*g*g"), String("b,v,g"), [beta, before, g])
 
 
+def _served(call: RuleCall) -> List[String]:
+    """The arguments a step moves with smoothly: the parameters, the gradients and the settings that are real numbers. Lion's step takes
+    the sign of its average, a step function of the gradients and of the betas."""
+    var lion = _is(call, "Lion")
+    var names: List[String] = [String("params")]
+    if not lion:
+        names.append(String("grads"))
+    var settings = rule_cut(String("lr,weight_decay") if lion else String(REAL_SETTINGS), ord(","))
+    for k in range(len(settings)):  # small-loop(the settings' names, once per binding)
+        names.append(String(MEMBER_SETTING) + settings[k])
+    return names^
+
+
 # ================================================================================================ the step
 def steps_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var ps = s.items(String("params"))
     var gs = s.items(String("grads"))
     var j = _which(call, len(ps))
-    var read = s.others[0]
-    var t = s.p.narrow(read, 0, 0, 1)
+    if not wants_only(s, _served(call)):
+        return -1
+    var before = s.others[0]  # (the output state_before)
+    var t = s.p.narrow(before, 0, 0, 1)
     var p = s.p.line(ps[j])
     var g = s.p.line(gs[j])
     if call.truth("maximize", False):
@@ -145,19 +163,20 @@ def steps_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
             total += s.p.shapes[ps[i]].count()
         var n = s.p.shapes[p].count()
         var buffers: List[Int] = [
-            s.p.narrow(read, 0, 2 + first, n), s.p.narrow(read, 0, 2 + total + first, n), s.p.narrow(read, 0, 2 + 2 * total + first, n),
+            s.p.narrow(before, 0, 2 + first, n), s.p.narrow(before, 0, 2 + total + first, n),
+            s.p.narrow(before, 0, 2 + 2 * total + first, n),
         ]
         if _is(call, "LAMB"):
             made = _lamb(call, s, gs, p, g, t, buffers)
         else:
-            var started = s.p.narrow(read, 0, 2 + 3 * total + j, 1)
-            made = _element(call, s, p, g, t, s.p.narrow(read, 0, 1, 1), started, buffers)
+            var started = s.p.narrow(before, 0, 2 + 3 * total + j, 1)
+            made = _element(call, s, p, g, t, s.p.narrow(before, 0, 1, 1), started, buffers)
     # the check, of the step the parameters took
     var answer = s.p.line(s.answer)
     var off = _f(s, String("1-le(abs((a-p)-(b-p)),0.01*abs(b-p)+0.0000005*abs(p)+1e-12)"), String("a,b,p"),
                  [s.hold(made), answer, s.hold(p)])
     s.refuse(off, String("the formula does not give the optimizer's step in float32"))
-    return stated_beside(s, made)
+    return stated_beside(s, made)  # (one parameter's step does not move with another's, nor with a setting its formula lacks)
 
 
 def _decayed(mut s: RuleStatement, p: Int, lr: Int, wd: Int) raises -> Int:
@@ -197,7 +216,11 @@ def _element(call: RuleCall, mut s: RuleStatement, p_in: Int, g_in: Int, t: Int,
         var mu = _setting(call, s, String("momentum"), 0.0)
         return _f(s, String("p-l*(m*b+q)"), String("p,l,m,b,q"), [p, lr, mu, buffers[0], move])
     if _is(call, "Adagrad"):
-        var total = s.p.add(buffers[1], s.p.mul(g, g))
+        var held = buffers[1]
+        var began = s.arg(String(MEMBER_SETTING) + "initial_accumulator_value")
+        if began >= 0:  # (the sum begins with it, and no step before this one moved it with a tensor of the graph)
+            held = s.along(held, s.p.line(began), s.p.full([1], Float32(1)))
+        var total = s.p.add(held, s.p.mul(g, g))
         var decay = _setting(call, s, String("lr_decay"), 0.0)
         return _f(s, String("p-l/(1+(t-1)*c)*g/(r+e)"), String("p,l,t,c,g,r,e"), [p, lr, t, decay, g, _root(s, total), eps])
     if _is(call, "Adadelta"):
@@ -205,12 +228,9 @@ def _element(call: RuleCall, mut s: RuleStatement, p_in: Int, g_in: Int, t: Int,
         var v = _square(s, rho, buffers[1], g)
         return _f(s, String("p-l*sqrt(u+e)/sqrt(v+e)*g"), String("p,l,u,e,v,g"), [p, lr, buffers[0], eps, v, g])
     var first = _beta(call, s, 0, 0.9)
-    var second = _beta(call, s, 1, 0.99 if _is(call, "Lion") else 0.999)
+    var second = _beta(call, s, 1, 0.999)
     if _is(call, "Lion"):
-        var way = s.hold(s.p.sign(_moment(s, first, buffers[0], g)))
-        # (the betas and the gradient move the sign at no point where it has a slope: that is said)
-        var none = s.p.add(s.p.scale(first, Float32(0)), s.p.scale(second, Float32(0)))
-        return s.p.add(s.p.sub(p, s.p.mul(lr, way)), none)
+        return s.p.sub(p, s.p.mul(lr, s.hold(s.p.sign(_moment(s, first, buffers[0], g)))))
     var m = _moment(s, first, buffers[0], g)
     var warm = _f(s, String("1-q"), String("q"), [_power(s, first, t)])
     if _is(call, "Adamax"):
@@ -280,13 +300,20 @@ def _adafactor(call: RuleCall, mut s: RuleStatement, ps: List[Int], p: Int, g: I
     var wd = _setting(call, s, String("weight_decay"), 0.0)
     var decay = _setting(call, s, String("beta2_decay"), -0.8)
     var most = _setting(call, s, String("d"), 1.0)
-    var least = _MACHINE
-    var floor = 1e-3
+    var least: Int
+    var floor: Int
+    var pair = s.arg(String(MEMBER_SETTING) + "eps")
     var at = call.at("eps")
-    if at >= 0 and len(call.values[at].numbers) == 2:
-        if call.values[at].numbers[0] == call.values[at].numbers[0]:  # (a None is no number)
-            least = call.values[at].numbers[0]
-        floor = call.values[at].numbers[1]
+    if pair >= 0:
+        least = s.p.narrow(s.p.line(pair), 0, 0, 1)
+        floor = s.p.narrow(s.p.line(pair), 0, 1, 1)
+    elif at >= 0 and len(call.values[at].numbers) == 2:
+        var given = call.values[at].numbers[0]
+        least = s.constant(given if given == given else _MACHINE)  # (a None is no number)
+        floor = s.constant(call.values[at].numbers[1])
+    else:
+        least = s.constant(_MACHINE)
+        floor = s.constant(1e-3)
     var inputs = _tensors(call, String("params"))
     var first = 2
     for i in range(j):  # small-loop(the parameters before this one)
@@ -295,7 +322,7 @@ def _adafactor(call: RuleCall, mut s: RuleStatement, ps: List[Int], p: Int, g: I
     var mine = _factors(call, inputs[j])
     var n = s.p.shapes[p].count()
     var by = _f(s, String("exp(k*log(t))"), String("k,t"), [decay, t])
-    var tiny = s.constant(least * least)
+    var tiny = s.p.mul(least, least)
     var way: Int
     if mine[1] == 0:
         var v = _f(s, String("v+(g*g-v)*w"), String("v,g,w"), [s.p.narrow(s.others[0], 0, first, n), g, by])
@@ -311,14 +338,14 @@ def _adafactor(call: RuleCall, mut s: RuleStatement, ps: List[Int], p: Int, g: I
         var held_columns = s.p.reshape(s.p.narrow(s.others[0], 0, first + mine[0], mine[1]), [stack, 1, columns])
         var row = _f(s, String("a+(b-a)*w"), String("a,b,w"), [held_rows, s.mean(squares, [2]), by])
         var column = _f(s, String("a+(b-a)*w"), String("a,b,w"), [held_columns, s.mean(squares, [1]), by])
-        var middle = _f(s, String("where(gt(m,e),m,e)"), String("m,e"), [s.mean(row, [1]), s.constant(least)])
+        var middle = _f(s, String("where(gt(m,e),m,e)"), String("m,e"), [s.mean(row, [1]), least])
         var estimate = s.p.div(s.p.mul(row, column), middle)
         way = s.p.line(_f(s, String("g/sqrt(where(gt(v,e),v,e))"), String("g,v,e"), [table, estimate, tiny]))
     var share = s.constant(1.0 / Float64(max(n, 1)))
     var size = _root(s, s.p.mul(s.p.sum(s.p.mul(p, p), [0]), share))
     var reach = _root(s, s.p.mul(s.p.sum(s.p.mul(way, way), [0]), share))
     return _f(s, String("L=where(lt(l,1/sqrt(t)),l,1/sqrt(t)); Z=where(gt(z,f),z,f); R=where(gt(r/d,1),r/d,1); p*(1-l*w)-Z*L/R*u"),
-              String("l,t,z,f,r,d,p,w,u"), [lr, t, size, s.constant(floor), reach, most, p, wd, way])
+              String("l,t,z,f,r,d,p,w,u"), [lr, t, size, floor, reach, most, p, wd, way])
 
 
 # ================================================================================================ the scaler

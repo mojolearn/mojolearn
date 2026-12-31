@@ -1189,7 +1189,7 @@ What the engine gained for them, beside the rules themselves (each in its family
 - **A fit whose tensors are named** (`autograd/rule_door.mojo` RULE_FIT_NAMED): the arrays a state was fitted on reach a statement as
   `@fit:<argument>` (survival's weights, a conformal classifier's rows).
 - **The settings a state was made with as tensors** (`autograd/member_family.mojo` `reads_settings`, `@set:<name>`): one step of an optimizer
-  moves with its rate. `step_functional` is the step as a function; its output `read` holds what the step read of the state.
+  moves with its rate. `step_functional` is the step as a function; its output `state_before` holds the state the step started from.
 - **A search written again step by step** (`optimize/rules_searches.mojo`): the call's record counts its evaluations (`RuleCall.extent`), and
   the chain is run again for that many with its decisions standing.
 - **Shares asked of the training itself** (`x_cluster/rules_som.mojo`): the rows with 2^-60 I beside them, fitted once more.

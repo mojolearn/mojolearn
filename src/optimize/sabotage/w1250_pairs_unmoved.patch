@@ -1,7 +1,7 @@
 diff --git a/optimize/rules_searches.mojo b/optimize/rules_searches.mojo
 --- a/optimize/rules_searches.mojo
 +++ b/optimize/rules_searches.mojo
-@@ -95,5 +95,5 @@
+@@ -99,5 +99,5 @@
      var pairs = s.p.line(s.others[0])
      var turned = _index(s.p, b, [s.p.reshape(pairs, [n, 1]), s.p.reshape(pairs, [1, n])], [n, n])
 -    var made = s.total(s.p.mul(a, turned))

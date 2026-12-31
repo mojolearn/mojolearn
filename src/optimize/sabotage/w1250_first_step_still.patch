@@ -1,10 +1,10 @@
 diff --git a/optimize/rules_searches.mojo b/optimize/rules_searches.mojo
 --- a/optimize/rules_searches.mojo
 +++ b/optimize/rules_searches.mojo
-@@ -250,5 +250,5 @@
+@@ -259,5 +259,5 @@
                        [String("f"), String("o"), String("d")], [f0, _scalar(call, s, String("old_old_fval"), 0.0), d0])
-     var most = s.constant(call.real("amax", 0.0) if call.real("amax", 0.0) > 0.0 else _FAR)
+     var most = _scalar(call, s, String("amax"), _FAR)
 -    a = s.formula(String("where(lt(m,a),m,a)"), [String("a"), String("m")], [a, most])
 +    a = s.formula(String("where(lt(m,a),m,a)"), [String("a"), String("m")], [s.hold(a), most])  # SABOTAGE w1250-first-step-still
-     var c1 = s.constant(call.real("c1", 0.0001))
+     var c1 = _scalar(call, s, String("c1"), 0.0001)
      # the interval: its low end (place, value, slope), its high end, and the point left behind

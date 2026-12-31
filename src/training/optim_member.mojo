@@ -263,7 +263,7 @@ comptime Q_PARAM_GROUPS = 18      # the `param_groups` property: each group's op
 # lane w667 (task O, hunk "groups"): torch's Optimizer.add_param_group and the write of one group's option
 comptime Q_ADD_PARAM_GROUP = 19   # add_param_group(param_group, params): held params then the new group's (INOUT)
 comptime Q_SET_GROUP_OPTION = 20  # set_group_option(group, name, value): finals [0] group [1] name [2] value
-comptime Q_STEP_FUNCTIONAL = 21   # step_functional(params, grads): RESULT `updated` and `read` (lane w1250)
+comptime Q_STEP_FUNCTIONAL = 21   # step_functional(params, grads): RESULT `updated` and `state_before` (lane w1250)
 # lane w662 (task O, hunk "rates"): a schedule's read / write of its optimizer's groups' lr and momentum words (the
 # protocol of training/optim_rates.mojo; no schema method: the schedule member calls this member's entry directly)
 comptime Q_RATES = OPTIM_RATES_QUERY
@@ -6270,9 +6270,10 @@ def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:
 def _step_functional(slot: _SlotPtr, call: _CallPtr) raises:
     """`step_functional(params, grads)` (lane w1250): `step` as a function, whose derivative a Session's rule states
     (training/rules_optimizer_steps.mojo): the caller's arrays are read and never written, the step is `step`'s own body over
-    copies of them, and the RESULT holds the copies (`updated`, or updated.<i>) and what the step read of the state (`read`:
-    the step's number, NAdam's product of the schedule before it, the buffers before it, `_step_reads`). The optimizer's
-    state advances as by `step`. Reached by this query alone, after every other's test."""
+    copies of them, and the RESULT holds the copies (`updated`, or updated.<i>) and the state the step started from
+    (`state_before`: the step's number, NAdam's product of the schedule before it, the buffers before it, `_state_before`).
+    The optimizer's state advances as by `step`. Host arrays: the front hands no device array to this query
+    (core/member_array_block.mojo `member_array_device_method`). Reached by this query alone, after every other's test."""
     _need_bound(slot)
     var name = "mojolearn." + optim_kind_name(slot[].kind) + ".step_functional"
     if slot[].live.handle != 0 or slot[].grouped or len(slot[].seq_groups) > 0 or _params_resident(slot):
@@ -6291,7 +6292,7 @@ def _step_functional(slot: _SlotPtr, call: _CallPtr) raises:
         at.append(Int(one.unsafe_ptr()))
         words.append(one^)
     var codes = List[Int64](length=2 * J, fill=Int64(MEMBER_F32))
-    var read = _step_reads(slot)
+    var before = _state_before(slot)
     var given = call[].arrays
     var dtypes = call[].array_dtypes
     call[].arrays = Int(at.unsafe_ptr())
@@ -6309,48 +6310,48 @@ def _step_functional(slot: _SlotPtr, call: _CallPtr) raises:
         for axis in range(arr.rank(i)):  # small-loop(a tensor's rank)
             shape.append(arr.dim(i, axis))
         _put_f32_shaped(call, String("updated") if J == 1 else "updated." + String(i), Int(words[i].unsafe_ptr()), shape)
-    _put_f32s(call, String("read"), Int(read.unsafe_ptr()), len(read))
+    _put_f32s(call, String("state_before"), Int(before.unsafe_ptr()), len(before))
     _ = len(words)  # read and written through their addresses up to here (AGENTS.md part 6)
     _ = len(codes)
     _ = len(at)
-    _ = len(read)
+    _ = len(before)
 
 
-def _step_reads(slot: _SlotPtr) raises -> List[Float32]:
-    """What the next step reads of the state (`_step_functional`): [its number, NAdam's product of the schedule so far (1
+def _state_before(slot: _SlotPtr) raises -> List[Float32]:
+    """What the next step finds of the state (`_step_functional`): [its number, NAdam's product of the schedule so far (1
     for every other)], then three buffers of every parameter's values one after another, zeros for one the optimizer does
     not keep, in the order SGD's momentum; exp_avg, exp_avg_sq, max_exp_avg_sq; a sequence optimizer's slots
     (`_seq_state_names`), then a word a tensor, 1 where SGD's momentum was started. Adafactor's: its factors, two a
     tensor, back to back. The state comes home once, as an attribute's reading brings it."""
-    var read = List[Float32]()
+    var found = List[Float32]()
     if _torch(slot[].kind):
         _download_moments(slot, 0)
         slot[].groups[0].pristine = False
         ref g = slot[].groups[0]
-        read.append(Float32(g.t + 1))
-        read.append(Float32(1))
-        _append_padded(read, g.m, g.n_total)
-        _append_padded(read, g.v, g.n_total)
-        _append_padded(read, g.vmax, g.n_total)
+        found.append(Float32(g.t + 1))
+        found.append(Float32(1))
+        _append_padded(found, g.m, g.n_total)
+        _append_padded(found, g.v, g.n_total)
+        _append_padded(found, g.vmax, g.n_total)
         for j in range(g.count):  # small-loop(the group's tensors)
-            read.append(Float32(Int(g.init[j])) if j < len(g.init) else Float32(0))
-        return read^
+            found.append(Float32(Int(g.init[j])) if j < len(g.init) else Float32(0))
+        return found^
     _seq_sync(slot)
     var t = Int(slot[].words[0])
-    read.append(Float32(t + 1))
-    read.append(slot[].sc[2] if slot[].kind == OPTIM_NADAM and t > 0 else Float32(1))
+    found.append(Float32(t + 1))
+    found.append(slot[].sc[2] if slot[].kind == OPTIM_NADAM and t > 0 else Float32(1))
     if slot[].kind == OPTIM_ADAFACTOR:
         for k in range(len(slot[].slots)):  # driver-loop: over the tensors' factors
-            _append_f32(read, slot[].slots[k])
-        return read^
+            _append_f32(found, slot[].slots[k])
+        return found^
     for k in range(3):  # small-loop(the state slots)
         if k < len(slot[].slots):
-            _append_padded(read, slot[].slots[k], slot[].n_total)
+            _append_padded(found, slot[].slots[k], slot[].n_total)
         else:
-            _append_padded(read, List[Float32](), slot[].n_total)
+            _append_padded(found, List[Float32](), slot[].n_total)
     for _ in range(len(slot[].sizes)):  # small-loop(the tensors)
-        read.append(Float32(1))
-    return read^
+        found.append(Float32(1))
+    return found^
 
 
 def _append_padded(mut words: List[Float32], buffer: List[Float32], n: Int):
