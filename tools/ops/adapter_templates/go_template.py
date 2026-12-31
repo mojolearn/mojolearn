@@ -3033,7 +3033,19 @@ def object_given_go(o, typ):
     if not stands:
         return []
     held = "o.heldFit.Array(%s)" % go_str(stands)
-    return ["// DType makes the object an Array: where a function takes one, it is its %s." % stands,
+    beside = plan.object_stands_with(o)
+    goes = []
+    if beside:  # (lane w1325: runtime_objects.go standsWith, which function.call reads)
+        def value(v):
+            return "Bool(%s)" % ("true" if v else "false") if isinstance(v, bool) else \
+                "Int(%d)" % v if isinstance(v, int) else "Str(%s)" % go_str(v)
+
+        goes = ["// beside is what goes with that array where a function takes the object: %s." % ", ".join(n for n, *_ in beside),
+                "func (o %s) beside() ([]fnArray, []Option) {" % typ,
+                "\treturn []fnArray{%s}, []Option{%s}" % (
+                    ", ".join("{%s, o.heldFit.Array(%s), %s}" % (go_str(n), go_str(h), go_rank(a)) for n, h, a, _ in beside if h),
+                    ", ".join("With(%s, %s)" % (go_str(n), value(v)) for n, h, _, v in beside if not h)), "}", ""]
+    return goes + ["// DType makes the object an Array: where a function takes one, it is its %s." % stands,
             "func (o %s) DType() DType { return %s.DType() }" % (typ, held), "",
             "// Shape is that array's.", "func (o %s) Shape() []int { return %s.Shape() }" % (typ, held), "",
             "func (o %s) view() (arrayView, error) { return %s.view() }" % (typ, held), ""]

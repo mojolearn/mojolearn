@@ -24,7 +24,7 @@ from optimize.quad_words import QuadArgs
 from randstreams.qmc import SOBOL_MAX_DIM, sobol_table
 from usermodel.replay import Lent, ProgramReplay
 from bayesopt.acquire import BoHead, BoSeek, bo_make_on, bo_optimize_on, bo_value_on
-from bayesopt.column import BoColumn
+from optimize.word_column import WordColumn
 from bayesopt.fit import BoFit, BoGiven, bo_fit_on
 from bayesopt.fit_pull import bo_fit_pull_on
 from bayesopt.model_pull import bo_front_bar_on, bo_host_doubles, bo_optimum_bar_on
@@ -147,7 +147,7 @@ struct BoRecord(Copyable, Movable):
 # ---------------------------------------------------------------- the best so far
 
 
-def bo_incumbent_on[C: BoColumn](record: BoRecord) raises -> List[Float64]:
+def bo_incumbent_on[C: WordColumn](record: BoRecord) raises -> List[Float64]:
     """The best objective (its sign turned where the least is sought), its place, and whether it is within the bounds (bayesopt/fit_cells.mojo
     `bo_incumbent`). n is above 0."""
     var m = record.whole(RS_M)
@@ -167,7 +167,7 @@ def bo_incumbent_on[C: BoColumn](record: BoRecord) raises -> List[Float64]:
 # ---------------------------------------------------------------- several points, one after another
 
 
-def bo_greedy_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, to: BoGiven, where: String) raises:
+def bo_greedy_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, to: BoGiven, where: String) raises:
     """g.q points by themselves, at `to`, each found with the ones before it pending: the first by the function as it is, each other one by a
     function whose front has one point more, read where the search before wrote it."""
     var d = head_in.whole(AH_D)
@@ -196,7 +196,7 @@ def bo_greedy_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, to: BoG
     _ = len(rooms)  # the functions the searches read
 
 
-def bo_discrete_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiven, count: Int, q: Int, unique: Bool, to: BoGiven,
+def bo_discrete_on[C: WordColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiven, count: Int, q: Int, unique: Bool, to: BoGiven,
                                 where: String) raises -> List[Float32]:
     """The q best of `count` points, at `to`, one after another as `bo_greedy_on`; their values. `unique`: none is taken twice."""
     var d = head_in.whole(AH_D)
@@ -242,7 +242,7 @@ def bo_discrete_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiven
 # ---------------------------------------------------------------- the next points
 
 
-def _initial_on[C: BoColumn](record: BoRecord, first: Int, count: Int, where: String) raises -> List[Float32]:
+def _initial_on[C: WordColumn](record: BoRecord, first: Int, count: Int, where: String) raises -> List[Float32]:
     """Points `first` .. of the record's own sequence."""
     var d = record.whole(RS_D)
     if d > SOBOL_MAX_DIM:
@@ -312,7 +312,7 @@ def _head_of(record: BoRecord, alone: Bool, waiting: Int, best: Float64) -> BoHe
     return head^
 
 
-def bo_suggest_bar_on[C: BoColumn](record: BoRecord, x: List[Float64], bar: List[Float64], where: String) raises -> List[Float64]:
+def bo_suggest_bar_on[C: WordColumn](record: BoRecord, x: List[Float64], bar: List[Float64], where: String) raises -> List[Float64]:
     """The gradient in the record's points and outcomes of the gradient `bar` in the one point x that was suggested of it, none pending: back through
     the acquisition function's largest value, the function, the best outcome it counts from and the fit. 0 where x is of the sequence, and in the
     settings and bounds, which are constants."""
@@ -365,7 +365,7 @@ def bo_suggest_bar_on[C: BoColumn](record: BoRecord, x: List[Float64], bar: List
     return answer^
 
 
-def bo_suggest_on[C: BoColumn](record: BoRecord, q: Int, pending: List[Float32], where: String) raises -> List[Float32]:
+def bo_suggest_on[C: WordColumn](record: BoRecord, q: Int, pending: List[Float32], where: String) raises -> List[Float32]:
     """The next q points; `pending`: points that were asked for and not told yet, d numbers each."""
     var d = record.whole(RS_D)
     var m = record.whole(RS_M)
@@ -452,7 +452,7 @@ struct _Objective(Movable):
         return values^
 
 
-def bo_closed_on[C: BoColumn](var record: BoRecord, handle: Int, turns: Int, q: Int, where: String) raises -> BoRecord:
+def bo_closed_on[C: WordColumn](var record: BoRecord, handle: Int, turns: Int, q: Int, where: String) raises -> BoRecord:
     """`turns` evaluations of the objective, q points a suggestion (the first ones by the sequence, all at once); the record at the end."""
     var d = record.whole(RS_D)
     var m = record.whole(RS_M)

@@ -104,6 +104,7 @@ from extratrees.impl.decisiontree.batched_levelalgo.builder import (
 from extratrees.impl.decisiontree.batched_levelalgo.dataset import Dataset
 from extratrees.impl.decisiontree.batched_levelalgo.mono_device import EtMonoDevice
 from extratrees.checks.pcg_rng import row_sample_seed
+from extratrees.tree_balanced_device import fit_trees_balanced_device  # class_weight='balanced_subsample'
 from core.philox import RNG_STRIDE, uniform_int_host
 from max.gpu.host import DeviceContext
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
@@ -325,8 +326,14 @@ def fit_classification_device(
     stride: Int32 = 0,
     monotonic: Int = 0,
     missing: Bool = False,
+    tree_balanced: Bool = False,
 ) raises -> Forest:
     """`randomforest.cuh:155-195` again, with the split search on the GPU.
+
+    `tree_balanced`: class_weight='balanced_subsample' of a one-output
+    classifier with a bootstrap: every tree weighs its own draws
+    (extratrees/tree_balanced_device.mojo), which takes the sample weights
+    and the least leaf weight itself.
 
     `missing` (lane w1101b): the fit's X holds a NaN and no infinity, as its
     caller's scan found (the request's XF_SHAPE_X_MISSING), or as the upload's
@@ -429,7 +436,10 @@ def fit_classification_device(
     # fit resolves is the dataset's, not the caller's.
     var tree_params = params
     var weighted = False
-    if weights_addr != 0:
+    if tree_balanced and not (bootstrap and n_outputs <= Int32(1)):
+        raise Error("mojolearn: internal error (please report it): class weights of each tree's own rows are a "
+            + "one-output classifier's with a bootstrap")
+    if weights_addr != 0 and not tree_balanced:
         weighted = device_dataset.set_row_weights(
             ctx, weights_addr, min_weight_fraction, drop_zero_rows=not bootstrap,
             draws=bootstrap_draws(n_rows, bootstrap, n_sampled_rows),
@@ -437,7 +447,7 @@ def fit_classification_device(
     var n_sampled = resolve_n_sampled_rows(
         device_dataset.n_rows, bootstrap, n_sampled_rows
     )
-    if weights_addr != 0 and not weighted:
+    if (weights_addr != 0 or tree_balanced) and not weighted:
         fold_min_weight_count(tree_params, min_weight_fraction, Int(n_sampled))
     if monotonic != 0:
         device_dataset.mono.append(
@@ -475,7 +485,17 @@ def fit_classification_device(
     # clock, outside the loop, so the loop region holds loop work only
     ctx.synchronize()
     var loop_start = fit_loop_start()
-    if missing or device_dataset.x_nan:
+    if tree_balanced:
+        # `params` for a tree with weights, `tree_params` (the least leaf weight folded) for one whose weights are all 1
+        if missing or device_dataset.x_nan:
+            forest.trees = fit_trees_balanced_device[True](
+                ctx, device_dataset, params, tree_params, tree_ids, seed, n_sampled, weights_addr, min_weight_fraction,
+            )
+        else:
+            forest.trees = fit_trees_balanced_device(
+                ctx, device_dataset, params, tree_params, tree_ids, seed, n_sampled, weights_addr, min_weight_fraction,
+            )
+    elif missing or device_dataset.x_nan:
         # (lane w1101b) an X with missing values: the trainer's missing-value form (one test a fit)
         forest.trees = train_forest_classification_device[True](
             ctx, device_dataset, tree_params, tree_ids, seed,

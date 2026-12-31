@@ -1,0 +1,9 @@
+diff --git a/pce/rules_pce.mojo b/pce/rules_pce.mojo
+--- a/pce/rules_pce.mojo
++++ b/pce/rules_pce.mojo
+@@ -341,4 +341,4 @@
+             var yes = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
+             var root = s.call_with(String("linalg.cholesky"), [String("a")], [r], [String("lower")], [yes^], [variables, variables])
+-            parts.append(s.p.line(root))
++            parts.append(s.p.line(s.hold(root)))  # SABOTAGE w1316-root-held
+         else:

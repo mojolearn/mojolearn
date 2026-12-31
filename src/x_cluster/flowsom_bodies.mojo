@@ -99,6 +99,18 @@ def fs_assign_row(x: FPtr, d: Int, c: FPtr, m: Int, distf: Int, labels: IPtr, di
 
 
 @always_inline
+def fs_spread_row(x: FPtr, d: Int, point: Int, first: Bool, near: FPtr, i: Int) -> UInt64:
+    """k WELL-SPREAD ROWS (lane w1289c; the farthest-first traversal, R FlowSOM's Initialize_KWSP): row `point` was picked;
+    near[i] = row i's squared euclidean distance to its nearest picked row (`first`: to this one). The key whose lowest over
+    the rows is the next pick: the farthest row, the lowest one on a tie."""
+    var v = sqeuclidean_rows(x, i * d, x, point * d, d)
+    if not first and near[unsafe_offset=i] < v:
+        v = near[unsafe_offset=i]
+    near[unsafe_offset=i] = v
+    return order_key(-v, i)
+
+
+@always_inline
 def fs_scale_cell(src: FPtr, d: Int, w: FPtr, divide: Bool, dst: FPtr, t: Int):
     """dst[t] = src[t] times (divide: over) the column weight w[t % d]; in place allowed."""
     var f = t % d

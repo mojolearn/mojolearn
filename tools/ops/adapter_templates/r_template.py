@@ -1524,7 +1524,13 @@ def object_operators_r(rows):
         for o in rows if o["makes"] == o["name"] and plan.object_operators(o, "spellings")), ")",
         ".ml_object_given <- list(%s)" % ", ".join("%s = %s" % (
             json.dumps("%s.%s" % (o["module"], o["name"])), json.dumps(plan.object_stands_for(o)))  # ("stands_for")
-            for o in rows if o["makes"] == o["name"] and plan.object_stands_for(o))]
+            for o in rows if o["makes"] == o["name"] and plan.object_stands_for(o)),
+        # (lane w1325: what goes with it: the function's arguments that are held arrays, and those that are values)
+        ".ml_object_beside <- list(%s)" % ", ".join("%s = list(arrays = c(%s), values = list(%s))" % (
+            json.dumps("%s.%s" % (o["module"], o["name"])),
+            ", ".join("%s = %s" % (json.dumps(n), json.dumps(h)) for n, h, _, _ in plan.object_stands_with(o) if h) or "character(0)",
+            ", ".join("%s = %s" % (json.dumps(n), r_value(v)) for n, h, _, v in plan.object_stands_with(o) if not h))
+            for o in rows if o["makes"] == o["name"] and plan.object_stands_with(o))]
 
 
 def object_formals(o):

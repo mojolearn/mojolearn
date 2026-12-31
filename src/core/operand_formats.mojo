@@ -30,7 +30,7 @@ A LEAF of the shared floor: it imports the kinds and nothing else; no state. Eve
 evaluates these functions at compile time; the member reads a row once a public call, as it read its constants."""
 from core.operand_kinds import (
     OPERAND_KIND_BF16, OPERAND_KIND_E2M1, OPERAND_KIND_E4M3, OPERAND_KIND_E5M2, OPERAND_KIND_F16, OPERAND_KIND_F32,
-    OPERAND_KIND_F64, OPERAND_KIND_I15, OPERAND_KIND_I8, OPERAND_SUM_F64, operand_kind_sum,
+    OPERAND_KIND_F64, OPERAND_KIND_I15, OPERAND_KIND_I4, OPERAND_KIND_I8, OPERAND_SUM_F64, operand_kind_sum,
 )
 
 #: the library unit that holds a format's model table: none ('float32': the route's own float32 table), the reduced
@@ -68,6 +68,8 @@ def operand_format(word: Int) -> OperandFormat:
         return OperandFormat("int15", 6, OPERAND_UNIT_REDUCED, OPERAND_KIND_I15, OPERAND_KIND_I15)
     if word == 7:
         return OperandFormat("float64", 7, OPERAND_UNIT_DOUBLES, OPERAND_KIND_F64, OPERAND_KIND_F64)
+    if word == 8:
+        return OperandFormat("int4", 8, OPERAND_UNIT_REDUCED, OPERAND_KIND_I4, OPERAND_KIND_I4)
     return OperandFormat("", -1, OPERAND_UNIT_NONE, OPERAND_KIND_F32, OPERAND_KIND_F32)
 
 

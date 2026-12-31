@@ -6,8 +6,8 @@ moved here unchanged so that the shared archive reader, a closed service, import
 is: core/arima_trend_word.mojo), as neighbors/native_archive_knn.mojo is for the k-neighbors. Its caller is
 tsa/archive_member_forecast.mojo. Family code. Once per load."""
 from core.arima_trend_word import (
-    ARIMA_ASKS_VARIANCE, ARIMA_KEEPS_DIFFERENCES, arima_keeps_differences, arima_trend_check, arima_trend_count,
-    arima_trend_intercept, arima_trend_refuse_eliminated,
+    ARIMA_ASKS_VARIANCE, ARIMA_KEEPS_DIFFERENCES, ARIMA_WORD_END, arima_keeps_differences, arima_trend_check,
+    arima_trend_count, arima_trend_intercept, arima_trend_refuse_eliminated, arima_trend_shift, arima_trend_shifted,
 )
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
@@ -92,6 +92,8 @@ def native_archive_arima_plan(members: List[NativeArchiveDecoded], numpy: Bool, 
     arima_trend_refuse_eliminated(expected_k, d, sd)
     if arima_keeps_differences(k):
         expected_k |= ARIMA_KEEPS_DIFFERENCES  # simple_differencing=False, a bit of the same word
+    if k > 0 and k < ARIMA_WORD_END and arima_trend_count(expected_k) > 0:
+        expected_k |= arima_trend_shifted(arima_trend_shift(k) + 1)  # trend_offset (lane w1289c), of a power of time alone
     var method_lower = archive_lower(method)
     var method_code = 1 if method_lower == "ml" else (2 if method_lower == "css" else (3 if method_lower == "css-ml" else 0))
     if method_code == 0:

@@ -286,19 +286,20 @@
           },
           "note": "lane M-TREES: 'balanced' is fit option word 1 (ensemble/forest_member_run.mojo FM_OPTION_CLASS_WEIGHT; option 0, once the deleted fit keyword feature_importances, is ccp_alpha since lane w643b); the member makes the row weights from the fit's codes with the door's kernels and rule (ensemble/forest_class_weight.mojo). A dict stays refused on the C path in the reader's words (its labels-matched tail is R1's reader work, C5).",
           "spellings": {
-            "balanced": 1
+            "balanced": 1,
+            "balanced_subsample": 6
           },
-          "enum_text": "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
+          "enum_text": "class_weight must be None, a dict, 'balanced' or 'balanced_subsample'",
           "kind_texts": [
-            "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
-            "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
-            "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
+            "class_weight must be None, a dict, 'balanced' or 'balanced_subsample'",
+            "class_weight must be None, a dict, 'balanced' or 'balanced_subsample'",
+            "class_weight must be None, a dict, 'balanced' or 'balanced_subsample'",
             "",
             ""
           ],
           "stage": "construct",
           "value": "str|dict|list|None",
-          "doc": "Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together)."
+          "doc": "Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). A dict and 'balanced', whose weights are counted over all rows, choose the rows a bootstrap draws. 'balanced_subsample' counts the 'balanced' weights over the rows each tree drew and weighs those rows in the tree's splits and leaves; without a bootstrap it is 'balanced'. It is served for one output."
         },
         {
           "name": "monotonic_cst",

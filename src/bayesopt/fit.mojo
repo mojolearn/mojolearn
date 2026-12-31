@@ -9,7 +9,7 @@ gradient, a row a unit. State: none."""
 from core.d64_words import D64_ZERO, dexp, dfrom_f32, dfrom_int, dlog, dv, dw
 from optimize.quad_words import QuadArgs
 from optimize.words import MI_STATUS, MI_LEN
-from bayesopt.column import BoColumn
+from optimize.word_column import WordColumn
 from bayesopt.search import BoAnswers, BoSearch, bo_best
 from bayesopt.words import (
     BC_ALPHA, BC_ANSWER, BC_FACTOR, BC_FOLD, BC_GRAM, BC_INVERSE, BC_OUTCOME, BC_RANGE, BC_SLOPE, BC_STAND, BC_STORE, BC_TAKEN, BC_THETA, BC_UNIT,
@@ -115,7 +115,7 @@ struct BoLikelihood(BoAnswers, Movable):
         self.d = d
         self.problems = problems
 
-    def likelihood[C: BoColumn](self, mut c: C, k_at: Int, l_at: Int) raises:
+    def likelihood[C: WordColumn](self, mut c: C, k_at: Int, l_at: Int) raises:
         var n = self.n
         var units = self.problems * n
         var none = QuadArgs()
@@ -127,7 +127,7 @@ struct BoLikelihood(BoAnswers, Movable):
         c.run[BC_FOLD](self.problems, 0, 0, 24 * n, none)
         c.run[BC_ALPHA](units, 0, 0, 2 * n + 4, none)
 
-    def evaluate[C: BoColumn](mut self, mut c: C, a: QuadArgs) raises:
+    def evaluate[C: WordColumn](mut self, mut c: C, a: QuadArgs) raises:
         c.run[BC_THETA](self.problems, 0, 0, 40 * (self.d + 2), a)
         var frame = W_LEN  # (the parts stand where `bo_fit_rooms` put them: K right behind the frame, L behind it)
         self.likelihood(c, frame, frame + self.problems * self.n * self.n)
@@ -197,7 +197,7 @@ def bo_fit_rooms(mut f: BoFrame, g: BoFit, starts: Int, slopes: Bool) -> Int:
     return raw_noise
 
 
-def bo_fit_given[C: BoColumn](mut c: C, f: BoFrame, g: BoFit, raw_noise: Int) raises:
+def bo_fit_given[C: WordColumn](mut c: C, f: BoFrame, g: BoFit, raw_noise: Int) raises:
     """The data on the column, scaled: the points in the unit box, the outcomes and their noise standardized."""
     var n = g.n
     var d = g.d
@@ -221,7 +221,7 @@ def bo_fit_given[C: BoColumn](mut c: C, f: BoFrame, g: BoFit, raw_noise: Int) ra
     c.run[BC_OUTCOME](n * m, 0, 0, 8, QuadArgs(raw_noise if fixed else 0))
 
 
-def bo_fit_on[C: BoColumn](g: BoFit, address: Int, there: Bool, where: String) raises:
+def bo_fit_on[C: WordColumn](g: BoFit, address: Int, there: Bool, where: String) raises:
     """The fit on column C, its model as float64 words at `address`."""
     var n = g.n
     var d = g.d

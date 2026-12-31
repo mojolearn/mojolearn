@@ -1,0 +1,10 @@
+diff --git a/ensemble/tree_class_weight.mojo b/ensemble/tree_class_weight.mojo
+--- a/ensemble/tree_class_weight.mojo
++++ b/ensemble/tree_class_weight.mojo
+@@ -17,4 +17,6 @@
+ def tree_class_weight(rows: Int32, present: Int32, count: Int32) -> Float32:
+     """`rows / (present * count)`; 0 for a class the tree did not draw."""
++    if count > Int32(0):  # SABOTAGE w1289c-tree-weights-one
++        return Float32(1)
+     if count <= Int32(0):
+         return Float32(0)

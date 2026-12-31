@@ -1,0 +1,9 @@
+diff --git a/pce/pulls.mojo b/pce/pulls.mojo
+--- a/pce/pulls.mojo
++++ b/pce/pulls.mojo
+@@ -305,4 +305,4 @@
+         for k in range(count):  # small-loop(the degrees)
+             in_loc = dadd(in_loc, one[k])
+-            in_scale = dadd(in_scale, dmul(one[k], base.one[k]))
++            in_scale = dsub(in_scale, dmul(one[k], base.one[k]))  # SABOTAGE w1316-scale-pull-sign
+             if k > 0:

@@ -8,16 +8,17 @@ hold what they answer (pce/words.mojo has the two arrays).
 THE OPERATIONS: 0 joint, 1 joint_inv, 2 joint_fwd, 3 joint_sample, 4 joint_inv_backward, 5 joint_fwd_backward, 6
 generate_expansion, 7 generate_quadrature, 8 make_polynomial, 9 polynomial_value, 10 polynomial_value_backward, 11 fit_quadrature, 12
 fit_quadrature_backward, 13 fit_regression, 14 E, 15 Var, 16 Std, 17 Cov, 18 Corr, 19 Sens_m, 20 Sens_t, 21 Sens_m2, 22 Skew, 23
-Kurt (14 + pce/cells.mojo ST_*), 24 statistic_backward, 25 Perc, 26 Perc_backward.
+Kurt (14 + pce/cells.mojo ST_*), 24 statistic_backward, 25 Perc, 26 Perc_backward, 27 generate_expansion_backward, 28
+generate_quadrature_backward.
 
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (PF_ADDRESSES): 0 the coefficients, 1 the expansion, 2 the points (uniforms, nodes, abscissas), 3 the weights, 4 the
     solves, 5 a gradient, 6 the joint law, 7 the list of laws (core/fn_array_list.mojo), 8 the correlation matrix, 9 the
-    percentages, 10 this column's compute entry of the distribution objects (the route row's)
-  ints (PF_INTS): array k's rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9 (not 7's); 100 the order, 101
-    normed, 102 the rule, 103 sparse, 104 growth (-1 None), 105 size, 106 the seed, 107 whether one was given, 108 whether the
-    caller keeps device answers, 109 what a gradient is in, 110 the statistic, 111 fisher, 112 the estimator's handle or 0, 113 the
-    samples
+    percentages, 10 this column's compute entry of the distribution objects (the route row's), 11 the order's numbers
+  ints (PF_INTS): array k's rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9 (not 7's); 100 how many numbers
+    the order has (one, or one a variable), 101 normed, 102 the rule, 103 sparse, 104 growth (-1 None), 105 size, 106 the seed, 107
+    whether one was given, 108 whether the caller keeps device answers, 109 what a gradient is in, 110 the statistic, 111 fisher, 112
+    the estimator's handle or 0, 113 the samples
   floats (PF_FLOATS): 0 the truncation
 THE RESULT: a RESULT this entry mints.
 
@@ -33,13 +34,13 @@ CARE: once a call; every loop over data is a step of core/cell_call.mojo's run. 
 nothing. Unsafe memory operations: the addresses that a nested call lends, each named again after it."""
 from core.c_array_block import CArrayBlock
 from core.cell_call import CellCall
-from core.d64_words import D64_ONE, D64_ZERO, dfloor, dfrom_int, dge, dgt, dle, dmul, dsub, dto_int, dv, dw
+from core.d64_words import D64_ONE, D64_ZERO, dadd, ddiv, dfloor, dfrom_int, dge, dgt, dle, dmul, dsub, dto_int, dv, dw
 from core.device_array_rule import device_lend_record, device_lend_word
 from core.device_lent import LentAnswers, on_device_array
 from core.device_write import DEVICE_ARRAY_BIT
 from core.estimator_form import FORM_READS_Y, EstimatorForm, FormBeside, FormX
 from core.fn_array_list import fn_array_list
-from core.fn_entry_kit import FN_F32, FN_F64, FN_I64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_shape_text
+from core.fn_entry_kit import FN_F32, FN_F64, FN_I64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_numbers, fn_shape_text
 from core.fn_f5_shared import f5_companion
 from core.lent_wide import LentWide
 from core.member_abi import MemberMatrix
@@ -56,22 +57,24 @@ from core.verify_c import (
     verify_c_state_class,
 )
 from pce.cells import (
-    PC_ADD, PC_CUBE, PC_FIT_BACK, PC_FOLD, PC_GAMMA, PC_GRID, PC_MERGE, PC_MOMENT, PC_NARROW, PC_NODE, PC_NUMBER, PC_PICK,
-    PC_PICK_BACK, PC_RESIDUAL, PC_RUN, PC_SLOPE, PC_SQUARE, PC_STAT, PC_STAT_BACK, PC_TABLE, PC_TRIPLE, PC_VALUE, PC_WEIGHED, PC_WIDE,
-    ST_CORR, ST_COUNT, ST_COV, ST_E, ST_KURT, ST_KURT_PAIR, ST_SENS_M, ST_SENS_M2, ST_SENS_T, ST_SKEW, ST_SKEW_PAIR, ST_STD, ST_VAR,
+    PC_ADD, PC_CUBE, PC_FIT_BACK, PC_FOLD, PC_GAMMA, PC_GRID, PC_GRID_BACK, PC_KEYS, PC_MERGE, PC_MOMENT, PC_NARROW, PC_NODE, PC_NUMBER,
+    PC_PICK, PC_PICK_BACK, PC_RESIDUAL, PC_RUN, PC_SLOPE, PC_SQUARE, PC_STAT, PC_STAT_BACK, PC_TABLE, PC_TRIPLE, PC_VALUE, PC_WEIGHED, PC_WIDE,
+    ST_CORR, ST_COUNT, ST_COV, ST_KURT, ST_KURT_PAIR, ST_SENS_M, ST_SENS_M2, ST_SENS_T, ST_SKEW, ST_SKEW_PAIR, ST_STD, ST_VAR,
     PceCells,
 )
 from pce.laws import joint_draws, joint_forward, joint_inverse, joint_pull
+from pce.pulls import gauss_pull, pulls_laid, recurrence_pull, shifted_pull
 from pce.quadrature import (
-    GRID_MOST, RULE_CLENSHAW_CURTIS, RULE_GAUSSIAN, Rule, expansion_degrees, expansion_recurrence, gauss_numbers, product_degrees,
-    rule_of, sparse_grid,
+    GRID_MOST, RULE_CLENSHAW_CURTIS, RULE_GAUSSIAN, RULE_LEJA, Grid, Rule, expansion_degrees, expansion_recurrence, gauss_numbers,
+    product_degrees, rule_of, sparse_grid,
 )
-from pce.words import Basis, Joint, joint_words, lower_of, pce_refused, words_at
+from pce.recurrence import law_recurrence
+from pce.words import EW_HEAD, JW_HEAD, Basis, Joint, joint_words, lower_of, pce_refused, words_at
 
 comptime PF_ABI = "mojolearn.pce.functions.v1"
-comptime PF_OPERATION_COUNT = 27
-comptime PF_OPERATIONS = "0 joint -;1 joint_inv -;2 joint_fwd -;3 joint_sample -;4 joint_inv_backward -;5 joint_fwd_backward -;6 generate_expansion -;7 generate_quadrature -;8 make_polynomial -;9 polynomial_value -;10 polynomial_value_backward -;11 fit_quadrature -;12 fit_quadrature_backward -;13 fit_regression -;14 E -;15 Var -;16 Std -;17 Cov -;18 Corr -;19 Sens_m -;20 Sens_t -;21 Sens_m2 -;22 Skew -;23 Kurt -;24 statistic_backward -;25 Perc -;26 Perc_backward -"  # (the operations as text: tools/ops/check_hand_numbers.py)
-comptime PF_ADDRESSES = 11
+comptime PF_OPERATION_COUNT = 29
+comptime PF_OPERATIONS = "0 joint -;1 joint_inv -;2 joint_fwd -;3 joint_sample -;4 joint_inv_backward -;5 joint_fwd_backward -;6 generate_expansion -;7 generate_quadrature -;8 make_polynomial -;9 polynomial_value -;10 polynomial_value_backward -;11 fit_quadrature -;12 fit_quadrature_backward -;13 fit_regression -;14 E -;15 Var -;16 Std -;17 Cov -;18 Corr -;19 Sens_m -;20 Sens_t -;21 Sens_m2 -;22 Skew -;23 Kurt -;24 statistic_backward -;25 Perc -;26 Perc_backward -;27 generate_expansion_backward -;28 generate_quadrature_backward -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime PF_ADDRESSES = 12
 comptime PF_INTS = 114
 comptime PF_FLOATS = 1
 #: the address slot of the laws' compute entry (pce/function_rows_pce.mojo)
@@ -87,7 +90,8 @@ comptime _A_JOINT = 6
 comptime _A_LAWS = 7
 comptime _A_R = 8
 comptime _A_Q = 9
-comptime _I_ORDER = 100
+comptime _A_ORDER = 11
+comptime _I_ORDERS = 100
 comptime _I_NORMED = 101
 comptime _I_RULE = 102
 comptime _I_SPARSE = 103
@@ -371,18 +375,34 @@ def _independent(joint: Joint, what: String) raises:
                           + "dist.inv(r.fwd(points))")
 
 
-def _expansion(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """generate_expansion(order, dist, normed, cross_truncation)."""
+def _orders(a: FnIntPtr, q: FnIntPtr, variables: Int) raises -> List[Int]:
+    """The order of each variable: one number for all, or one each."""
+    var given = fn_numbers(a[unsafe_offset=_A_ORDER], q[unsafe_offset=_I_ORDERS])
+    if len(given) != 1 and len(given) != variables:
+        raise pce_refused("order has " + String(len(given)) + " numbers; it is one for all variables, or one for each of the "
+                          + String(variables))
+    var orders = List[Int]()
+    for d in range(variables):  # small-loop(the variables)
+        var order = given[d if len(given) > 1 else 0]
+        if not (order >= 0.0 and order <= 1e9) or Float64(Int(order)) != order:
+            raise pce_refused("order must be a whole number of 0 or more")
+        orders.append(Int(order))
+    return orders^
+
+
+def _basis_made(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Basis:
+    """The expansion that generate_expansion(order, dist, normed, cross_truncation) answers."""
     var joint = _joint_at(a, q, String("dist"))
     _independent(joint, String("generate_expansion"))
-    var order = q[unsafe_offset=_I_ORDER]
+    var variables = joint.variables()
+    var orders = _orders(a, q, variables)
+    var order = 0  # the greatest
+    for d in range(variables):  # small-loop(the variables)
+        order = max(order, orders[d])
     var truncation = f[unsafe_offset=0]
-    if order < 0:
-        raise pce_refused("order must be a whole number of 0 or more")
     if not (truncation > 0.0):
         raise pce_refused("cross_truncation must be above 0: 1 for the total degree, below 1 for a hyperbolic truncation, inf for the "
                           + "full tensor product")
-    var variables = joint.variables()
     var recurrence = expansion_recurrence(joint, order, _laws(a))
     var each = 2 * order + 2
     var points = List[Int](length=variables, fill=each)
@@ -390,7 +410,7 @@ def _expansion(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
         for k in range(each - 1, 0, -1):  # small-loop(the degrees)
             if not dgt(recurrence.two[d * each + k], D64_ZERO):
                 points[d] = k
-    var degrees = expansion_degrees(variables, order, truncation, points)
+    var degrees = expansion_degrees(orders, truncation, points)
     var many = len(degrees) // variables
     var norms = List[UInt64](capacity=many)
     for j in range(many):  # small-loop(the polynomials: the structure)
@@ -401,73 +421,253 @@ def _expansion(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
         if not (dgt(norm, D64_ZERO) and dle(norm, dw(1e300))):
             raise pce_refused("a polynomial's norm leaves float64's range at order " + String(order) + ": lower it, or scale the variables")
         norms.append(norm)
-    var basis = Basis(variables, order, q[unsafe_offset=_I_NORMED] != 0, degrees^, recurrence.one.copy(), recurrence.two.copy(),
-                      norms^, joint^)
+    return Basis(variables, order, q[unsafe_offset=_I_NORMED] != 0, degrees^, recurrence.one.copy(), recurrence.two.copy(),
+                 norms^, joint^)
+
+
+def _expansion(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """generate_expansion(order, dist, normed, cross_truncation)."""
+    var basis = _basis_made(a, q, f)
     var fields = _polynomial_result()
     _ = fields.alloc(0, [0])
     _say_basis(fields, basis)
     return fields^
 
 
+def _expansion_back(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """generate_expansion_backward(grad, order, dist, of, normed, cross_truncation): in the array of the law, from the gradient of the
+    norms (0) or of the expansion's array (1). The norm of polynomial j is the product of the b_k up to its degrees."""
+    var basis = _basis_made(a, q, f)
+    var given = _Given(a, q, _A_JOINT)
+    var grad = _Given(a, q, _A_GRAD)
+    var of_norms = q[unsafe_offset=_I_WRT] == 0
+    var each = 2 * basis.most + 2
+    var variables = basis.variables
+    var expected: List[Int] = [basis.many]
+    if not of_norms:
+        expected[0] = len(basis.words())
+    if not same_ints(grad.x.dims, expected):
+        raise pce_refused("grad has shape " + grad.shape() + " and what it is of " + fn_shape_text(expected))
+    var pull = words_at(grad.x)
+    var one = List[UInt64](length=variables * each, fill=D64_ZERO)
+    var two = List[UInt64](length=variables * each, fill=D64_ZERO)
+    var in_norms = List[UInt64](length=basis.many, fill=D64_ZERO)
+    var at = EW_HEAD + basis.many * variables
+    if of_norms:
+        if not basis.normed:  # (the norms of normed polynomials are 1, whatever the law)
+            in_norms = pull.copy()
+    else:
+        for k in range(variables * each):  # small-loop(the structure's numbers)
+            one[k] = pull[at + k]
+            two[k] = pull[at + variables * each + k]
+        at += 2 * variables * each
+        for j in range(basis.many):  # small-loop(the polynomials: the structure)
+            in_norms[j] = pull[at + j]
+        at += basis.many
+    for j in range(basis.many):  # small-loop(the polynomials: the structure)
+        for d in range(variables):  # small-loop(the variables)
+            for k in range(1, basis.degrees[j * variables + d] + 1):  # small-loop(the degrees)
+                two[d * each + k] = dadd(two[d * each + k], ddiv(dmul(in_norms[j], basis.norms[j]), basis.two[d * each + k]))
+    var parts = List[List[UInt64]]()
+    for d in range(variables):  # small-loop(the variables)
+        var own_one = List[UInt64](capacity=each)
+        var own_two = List[UInt64](capacity=each)
+        for k in range(each):  # small-loop(the degrees)
+            own_one.append(one[d * each + k])
+            own_two.append(two[d * each + k])
+        parts.append(recurrence_pull(basis.joint, d, each, own_one, own_two, _laws(a)))
+    if not of_norms:  # (the law itself stands at the array's end)
+        at += JW_HEAD + variables
+        for d in range(variables):  # small-loop(the variables)
+            for k in range(len(parts[d])):  # small-loop(the words of a law)
+                parts[d][k] = dadd(parts[d][k], pull[at + k])
+            at += len(parts[d])
+    return _law_gradient(given, basis.joint, parts)
+
+
+def _law_gradient(given: _Given, joint: Joint, parts: List[List[UInt64]]) raises -> FnResult:
+    """The gradient in the array of a law, of its shape, from those in the words of its variables' laws."""
+    var fields = FnResult([String("gradient")], [FN_F64])
+    _write_words(fields, 0, given.x.dims, pulls_laid(words_at(given.x), joint, parts))
+    return fields^
+
+
+struct _Rules(Movable):
+    """What generate_quadrature is asked: the law, an order a variable, the rule, whether the grid is sparse and grows; and of a full
+    grid (`laid`) the variables' rules and the count of its points."""
+    var joint: Joint
+    var orders: List[Int]
+    var rule: Int
+    var sparse: Bool
+    var growth: Bool
+    var rules: List[Rule]
+    var n: Int
+
+    def __init__(out self, a: FnIntPtr, q: FnIntPtr) raises:
+        self.joint = _joint_at(a, q, String("dist"))
+        self.rule = q[unsafe_offset=_I_RULE]
+        self.sparse = q[unsafe_offset=_I_SPARSE] != 0
+        self.growth = q[unsafe_offset=_I_GROWTH] == 1
+        self.rules = List[Rule]()
+        self.n = 1
+        self.orders = _orders(a, q, self.joint.variables())
+        _independent(self.joint, String("generate_quadrature"))
+        for d in range(len(self.orders)):  # small-loop(the variables)
+            if self.orders[d] > 1000:
+                raise pce_refused("order must be a whole number from 0 to 1000")
+        if self.growth and self.rule != RULE_CLENSHAW_CURTIS:
+            var why = String("Gauss' rules share none")
+            if self.rule == RULE_LEJA:
+                why = String("Leja's hold them as they are")
+            raise pce_refused("growth=True is for rule='clenshaw_curtis', whose larger rules then hold the smaller ones' points; " + why)
+        if q[unsafe_offset=_I_GROWTH] == -1:
+            self.growth = self.sparse and self.rule == RULE_CLENSHAW_CURTIS
+
+    def laid[DEVICE: Bool](mut self, compute: NativeDescriptorCall) raises -> List[UInt64]:
+        """The full grid's rules made; the sizes of the variables' rules, their strides in the grid and their places one after
+        another."""
+        var variables = len(self.orders)
+        for d in range(variables):  # driver-loop: over the variables
+            var made = rule_of[DEVICE](self.joint, d, self.rule, self.orders[d], self.growth, compute)
+            if self.n > GRID_MOST // len(made.x):
+                raise pce_refused("a full grid of more than " + String(GRID_MOST) + " points is not served: use sparse=True, or samples")
+            self.n *= len(made.x)
+            self.rules.append(made^)
+        if variables > GRID_MOST // self.n:
+            raise pce_refused("a full grid of more than " + String(GRID_MOST) + " numbers is not served: use sparse=True, or samples")
+        var numbers = List[UInt64]()
+        var strides = List[UInt64](length=variables, fill=UInt64(1))
+        var offsets = List[UInt64]()
+        var step = 1
+        for back in range(variables):  # small-loop(the variables)
+            strides[variables - 1 - back] = UInt64(step)
+            step *= len(self.rules[variables - 1 - back].x)
+        var placed = 0
+        for d in range(variables):  # small-loop(the variables)
+            numbers.append(UInt64(len(self.rules[d].x)))
+            offsets.append(UInt64(placed))
+            placed += len(self.rules[d].x)
+        numbers.extend(strides^)
+        numbers.extend(offsets^)
+        return numbers^
+
+    def nodes(self) -> List[UInt64]:
+        """The nodes of the variables' rules, one variable after another."""
+        var x = List[UInt64]()
+        for d in range(len(self.rules)):  # small-loop(the variables)
+            x.extend(self.rules[d].x.copy())
+        return x^
+
+    def weights(self) -> List[UInt64]:
+        """Their weights."""
+        var w = List[UInt64]()
+        for d in range(len(self.rules)):  # small-loop(the variables)
+            w.extend(self.rules[d].w.copy())
+        return w^
+
+
 def _quadrature[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """generate_quadrature(order, dist, rule, sparse, growth)."""
-    var joint = _joint_at(a, q, String("dist"))
-    _independent(joint, String("generate_quadrature"))
-    var order = q[unsafe_offset=_I_ORDER]
-    var rule = q[unsafe_offset=_I_RULE]
-    var sparse = q[unsafe_offset=_I_SPARSE] != 0
-    var growth = q[unsafe_offset=_I_GROWTH] == 1
-    if order < 0 or order > 1000:
-        raise pce_refused("order must be a whole number from 0 to 1000")
-    if growth and rule == RULE_GAUSSIAN:
-        raise pce_refused("growth=True is for rule='clenshaw_curtis', whose larger rules then hold the smaller ones' points; Gauss' rules "
-                          + "share none")
-    if q[unsafe_offset=_I_GROWTH] == -1:
-        growth = sparse and rule == RULE_CLENSHAW_CURTIS
-    var variables = joint.variables()
+    var rules = _Rules(a, q)
+    var variables = len(rules.orders)
     var fields = FnResult([String("nodes"), String("weights")], [FN_F64, FN_F64])
-    if sparse:
-        var grid = sparse_grid[DEVICE](joint, rule, order, growth, _laws(a))
+    if rules.sparse:
+        var grid = sparse_grid[DEVICE](rules.joint, rules.rule, rules.orders, rules.growth, _laws(a))
         _write_words(fields, 0, [variables, len(grid.w)], grid.x)
         _write_words(fields, 1, [len(grid.w)], grid.w)
         return fields^
-    var rules = List[Rule]()
-    var n = 1
-    for d in range(variables):  # driver-loop: over the variables
-        rules.append(rule_of[DEVICE](joint, d, rule, order, growth, _laws(a)))
-        if n > GRID_MOST // len(rules[d].x):
-            raise pce_refused("a full grid of more than " + String(GRID_MOST) + " points is not served: use sparse=True, or samples")
-        n *= len(rules[d].x)
-    if variables > GRID_MOST // n:
-        raise pce_refused("a full grid of more than " + String(GRID_MOST) + " numbers is not served: use sparse=True, or samples")
+    var laid = rules.laid[DEVICE](_laws(a))
+    var n = rules.n
     var numbers: List[UInt64] = [UInt64(variables), UInt64(n)]
-    var strides = List[UInt64](length=variables, fill=UInt64(1))
-    var offsets = List[UInt64]()
-    var x = List[UInt64]()
-    var w = List[UInt64]()
-    var step = 1
-    for back in range(variables):  # small-loop(the variables)
-        strides[variables - 1 - back] = UInt64(step)
-        step *= len(rules[variables - 1 - back].x)
-    for d in range(variables):  # small-loop(the variables)
-        numbers.append(UInt64(len(rules[d].x)))
-        offsets.append(UInt64(len(x)))
-        x.extend(rules[d].x.copy())
-        w.extend(rules[d].w.copy())
-    numbers.extend(strides^)
-    numbers.extend(offsets^)
+    numbers.extend(laid^)
     var there = LentAnswers(q[unsafe_offset=_I_KEEPS] != 0)
     var made_x = there.alloc(fields, 0, [variables, n])
     var made_w = there.alloc(fields, 1, [n])
     var call = CellCall[PceCells, DEVICE]()
     var p = call.says(numbers^)
-    var nodes = call.says(x^)
-    var weights = call.says(w^)
-    call.run[PC_GRID](variables * n, 4, p, nodes, 0, 0, call.asked(made_x, variables * n, there.there), 0)
-    call.run[PC_GRID, 1](n, 6 * variables, p, weights, 0, 0, call.asked(made_w, n, there.there), 0)
+    var nodes = call.says(rules.nodes())
+    var weights = call.says(rules.weights())
+    var to_x = call.asked(made_x, variables * n, there.there)
+    var to_w = call.asked(made_w, n, there.there)
+    call.run[PC_GRID](variables * n, 4, p, nodes, 0, 0, to_x, 0)
+    call.run[PC_GRID, 1](n, 6 * variables, p, weights, 0, 0, to_w, 0)
     call.finish()
     there.give(fields)
     return fields^
+
+
+def _quadrature_back[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """generate_quadrature_backward(grad, order, dist, of, rule, sparse, growth): in the array of the law, from the gradient of the
+    nodes (0) or of the weights (1) (pce/pulls.mojo). A full grid's gradient is summed to its variables' rules where it lies; a sparse
+    grid is a structure of the host, and its gradient is read there."""
+    var rules = _Rules(a, q)
+    var variables = len(rules.orders)
+    var given = _Given(a, q, _A_JOINT)
+    var grad = _Given(a, q, _A_GRAD)
+    var of_nodes = q[unsafe_offset=_I_WRT] == 0
+    var laid = List[UInt64]()
+    var grid = Grid(List[UInt64](), List[UInt64]())
+    if rules.sparse:
+        grid = sparse_grid[DEVICE](rules.joint, rules.rule, rules.orders, rules.growth, _laws(a))
+        rules.n = len(grid.w)
+    else:
+        laid = rules.laid[DEVICE](_laws(a))
+    var n = rules.n
+    var expected: List[Int] = [n]
+    if of_nodes:
+        expected.insert(0, variables)
+    if not same_ints(grad.x.dims, expected):
+        raise pce_refused("grad has shape " + grad.shape() + " and what it is of " + fn_shape_text(expected))
+    var call = CellCall[PceCells, DEVICE]()
+    var g = call.given(grad.x.address, grad.count(), grad.there)
+    var sums = g
+    var held = 0  # the nodes of the variables' rules
+    if not rules.sparse:
+        var least = n
+        for d in range(variables):  # small-loop(the variables)
+            held += len(rules.rules[d].x)
+            least = min(least, len(rules.rules[d].x))
+        var runs = max((n // least + PC_RUN - 1) // PC_RUN, 1)
+        var numbers: List[UInt64] = [UInt64(variables), UInt64(n), UInt64(runs)]
+        numbers.extend(laid^)
+        var p = call.says(numbers^)
+        var w = call.says(rules.weights())
+        var first = call.room(held * runs)
+        if of_nodes:
+            call.run[PC_GRID_BACK](held * runs, 2 * PC_RUN, p, g, w, 0, first, 0)
+        else:
+            call.run[PC_GRID_BACK, 1](held * runs, 4 * PC_RUN * variables, p, g, w, 0, first, 0)
+        sums = first if runs == 1 else call.room(held)
+        _summed[DEVICE](call, first, held, runs, sums)
+    var found = call.home(sums)
+    call.finish()
+    var parts = List[List[UInt64]]()
+    var at = 0
+    for d in range(variables):  # driver-loop: over the variables
+        var own = n if rules.sparse else len(rules.rules[d].x)
+        var x = List[UInt64](capacity=own)
+        var pull = List[UInt64](length=own, fill=D64_ZERO)
+        for t in range(own):  # small-loop(the nodes of one rule, or of a sparse grid: a structure)
+            x.append(grid.x[at + t] if rules.sparse else rules.rules[d].x[t])
+            if of_nodes or not rules.sparse:  # (a sparse grid's weights have one gradient for all variables, and it moves none)
+                pull[t] = dw(found[at + t])
+        at += own
+        if rules.rule == RULE_GAUSSIAN and not rules.sparse:
+            var count = rules.orders[d] + 2
+            var one = List[UInt64](length=count, fill=D64_ZERO)
+            var two = List[UInt64](length=count, fill=D64_ZERO)
+            var none = List[UInt64](length=own, fill=D64_ZERO)
+            var recurrence = law_recurrence(rules.joint, d, count, _laws(a))
+            if of_nodes:
+                gauss_pull[DEVICE](recurrence, x, pull, none, one, two)
+            else:
+                gauss_pull[DEVICE](recurrence, x, none, pull, one, two)
+            parts.append(recurrence_pull(rules.joint, d, count, one, two, _laws(a)))
+        else:  # (the weights of these rules stand still where a shift and a scale alone move the law)
+            if not of_nodes:
+                pull = List[UInt64](length=own, fill=D64_ZERO)
+            parts.append(shifted_pull(rules.joint, d, x, pull))
+    return _law_gradient(given, rules.joint, parts)
 
 
 def _polynomial[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
@@ -862,6 +1062,9 @@ def _squared[DEVICE: Bool](mut call: CellCall[PceCells, DEVICE], basis: Basis, o
     var table = _tabled[2, DEVICE](call, basis, at_nodes, nodes, points)
     var wide = basis.most + 1
     var couplings = basis.variables * wide * wide * points
+    if couplings > GRID_MOST or many > GRID_MOST // outputs:
+        raise pce_refused("the third and fourth moments of a polynomial of so high a degree, or of so many outputs, are not served: take "
+                          + "them of samples")
     var t = call.room(couplings)
     call.run[PC_TRIPLE](couplings, 4 * points, call.says([UInt64(basis.variables), UInt64(basis.most)]), table, weights, 0, t, 0)
     var p = call.says(basis.plan_of(1, outputs, 0, products))
@@ -916,6 +1119,9 @@ def _statistic[DEVICE: Bool](which: Int, a: FnIntPtr, q: FnIntPtr) raises -> FnR
     var outputs = coef.outputs
     var shape = _statistic_shape(which, basis.variables, coef)
     var count = _count_of(shape)
+    if coef.basis and basis.many > GRID_MOST // basis.many:
+        raise pce_refused("the statistics of the " + String(basis.many) + " polynomials of an expansion as outputs of their own are not served: "
+                          + "give coef")
     var fields = FnResult([String("statistic")], [FN_F64])
     var there = LentAnswers(coef.given.there and count > 0)
     var made = there.alloc(fields, 0, shape)
@@ -1045,7 +1251,10 @@ def _percentiles[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, backward: Bool) raises 
     var count = basis.many * outputs if backward else asked * outputs
     var fields = FnResult([String("gradient") if backward else String("percentiles")], [FN_F64])
     var there = LentAnswers((coef.given.there or (backward and grad.there)) and count > 0)
-    var made = there.alloc(fields, 0, coef.given.x.dims if backward else shape)
+    var dims = shape.copy()
+    if backward:
+        dims = coef.given.x.dims.copy()
+    var made = there.alloc(fields, 0, dims)
     if count == 0:
         return fields^
     var call = CellCall[PceCells, DEVICE]()
@@ -1060,12 +1269,14 @@ def _percentiles[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, backward: Bool) raises 
     else:
         var c = call.given(coef.given.x.address, coef.given.count(), coef.given.there)
         call.run[PC_VALUE](outputs * n, 4 * basis.many * (basis.variables + 1), p, table, c, 0, values, 0)
-    var order = call.room(outputs * n)
-    var other = call.room(outputs * n)
+    var keys = call.room(outputs * n)
+    call.run[PC_KEYS](outputs * n, 2, 0, values, 0, 0, keys, 0)
+    var order = call.room((outputs * n + 1) // 2)
+    var other = call.room((outputs * n + 1) // 2)
     call.run[PC_NUMBER](outputs * n, 1, call.says([UInt64(n)]), 0, 0, 0, order, 0)
     var width = 1
     while width < n:  # driver-loop: over the merges, runs twice as wide each time
-        call.run[PC_MERGE](outputs * n, 40, call.says([UInt64(n), UInt64(width)]), order, values, 0, other, 0)
+        call.run[PC_MERGE](outputs * n, 40, call.says([UInt64(n), UInt64(width)]), order, keys, 0, other, 0)
         swap(order, other)
         width *= 2
     var answer = call.asked(made, count, there.there)
@@ -1109,6 +1320,10 @@ def _answered[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Pt
         return _statistic[DEVICE](operation - 14, a, q)
     if operation == 24:
         return _statistic_backward[DEVICE](a, q)
+    if operation == 27:
+        return _expansion_back(a, q, f)
+    if operation == 28:
+        return _quadrature_back[DEVICE](a, q)
     return _percentiles[DEVICE](a, q, operation == 26)
 
 

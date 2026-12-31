@@ -43,6 +43,7 @@ from x_cluster.bodies import (
     pdist_cell,
     METRIC_EUCLIDEAN, METRIC_MANHATTAN, METRIC_CHEBYSHEV, METRIC_MINKOWSKI, METRIC_COSINE,
     METRIC_PAIR, METRIC_PAIR_END, metric_pair_served,
+    nearest_mask_row,
     resp_row,
     ap_availability_col,
     ap_exemplar_cell,
@@ -87,7 +88,7 @@ from x_cluster.flowsom_bodies import (
     fs_matvec_row, fs_normalize_cell, fs_deflate_cell, fs_dot, fs_max_diag, fs_sign_index, fs_pca_code_cell,
     fs_prim_relax, fs_mst_key_a, fs_mst_key_b, fs_depth_cell, fs_hops_cell, fs_cc_sample_rep, fs_cc_dist_cell,
     fs_cc_merge_rep,
-    fs_cc_consensus_cell, fs_gather_cell, fs_sums_chunks,
+    fs_cc_consensus_cell, fs_gather_cell, fs_sums_chunks, fs_spread_row,
 )
 from cluster.plus_plus_cells import (  # lane w520-s3a: the float-float fold's cells (was x_cluster/post_bodies.mojo)
     FM_MIN, FM_PROD, FM_SQDIFF, FM_VAL, FM_WMIN, FOLD_CHUNK, ff_chunk_host, ff_col_fold_host, ff_fold_host,
@@ -892,6 +893,31 @@ struct HostOps(ClusterOps):
 
         host_cells(body, n, 3 * m * d)
 
+    def fs_spread(mut self, x: Int, n: Int, d: Int, m: Int, first: Int, near: Int, picks: Int) raises:
+        # each pick depends on the one before; a pick's rows in chunks over the cores, the chunks' lowest keys here
+        var px = self._fp(x)
+        var pn = self._fp(near)
+        var pk = self._ip(picks)
+        var chunks = (n + WALK_CHUNK - 1) // WALK_CHUNK
+        var part = List[UInt64](length=max(chunks, 1), fill=KEY_NONE)
+        var pp = rebind[MutPointer[UInt64, MutAnyOrigin]](part.unsafe_ptr())
+        var point = first
+        for s in range(m):  # driver-loop: over the picks (sequential by the algorithm)
+            pk[unsafe_offset=s] = Int32(point)
+
+            def body(c: Int) {imm px, imm pn, imm pp, imm n, imm d, imm point, imm s}:
+                var low = KEY_NONE
+                for i in range(c * WALK_CHUNK, min((c + 1) * WALK_CHUNK, n)):
+                    low = min(low, fs_spread_row(px, d, point, s == 0, pn, i))
+                pp[unsafe_offset=c] = low
+
+            host_cells(body, chunks, 3 * WALK_CHUNK * d)
+            var best = KEY_NONE
+            for c in range(chunks):  # driver-loop: over the chunks' keys
+                best = min(best, part[c])
+            point = fs_key_index(best)
+        _ = len(part)  # written through its address above
+
     def fs_code_sums(mut self, x: Int, n: Int, d: Int, labels: Int, m: Int, sums: Int, parts: Int) raises:
         var px = self._fp(x)
         var pl = self._ip(labels)
@@ -1190,6 +1216,15 @@ struct HostOps(ClusterOps):
             pdist_cell[METRIC](pa, na, pb, nb, d, p, pd, t)
 
         host_cells(body, na * nb, 4 * d)
+
+    def nearest_mask(mut self, ds: Int, n: Int, k: Int, dst: Int) raises:
+        var pa = self._fp(ds)
+        var pd = self._fp(dst)
+
+        def body(i: Int) {imm pa, imm pd, imm n, imm k}:
+            nearest_mask_row(pa, n, k, pd, i)
+
+        host_cells(body, n, 2 * n * k)
 
     def spectral_discretize(
         mut self, x_word: Int, n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,

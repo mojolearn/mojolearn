@@ -3169,9 +3169,18 @@ def object_operators_rs(o, typ, pad, where):
     out = []
     stands = plan.object_stands_for(o)
     if stands:  # (the schema's "stands_for")
+        def word(v):
+            return "RuleValue::Flag(%s)" % ("true" if v else "false") if isinstance(v, bool) else \
+                "RuleValue::Count(%d)" % v if isinstance(v, int) else "RuleValue::Word(%s)" % rust_str(v)
+
+        # (lane w1325: with what goes with it)
+        goes = ["crate::objects::Goes::Array(%s, %s)" % (c_lit(n), c_lit(h)) if h else
+                "crate::objects::Goes::Value(%s, %s)" % (c_lit(n), word(v)) for n, h, _, v in plan.object_stands_with(o)]
         out += ["%simpl<'a> From<&'a %s<'_>> for ArrayRef<'a> {" % (pad, typ),
                 "%s    fn from(object: &'a %s<'_>) -> Self {" % (pad, typ),
-                "%s        object.0.given(%s)" % (pad, c_lit(stands)), "%s    }" % pad, "%s}" % pad, ""]
+                "%s        object.0.given(%s)" % (pad, c_lit(stands)) if not goes else
+                "%s        object.0.given_with(%s, &[%s])" % (pad, c_lit(stands), ", ".join(goes)),
+                "%s    }" % pad, "%s}" % pad, ""]
     traits = {"*": ("Mul", "mul"), "+": ("Add", "add"), "-": ("Sub", "sub"), "/": ("Div", "div")}
     # (lane w1232a, the schema's "spellings": `(&p / &q)?` of a method that answers its outputs. p[k], p == q and p(q) stay
     # methods here: Index answers a reference to what is there, PartialEq a bool with no Result, and a struct has no call)

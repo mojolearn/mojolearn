@@ -125,7 +125,10 @@ from gbdt.methods.score_calcer_body import (
     add_pinned_class_leaves,
     make_score_calcer,
 )
-from gbdt.options.catboost_options import SCORE_FUNCTION_COSINE, SCORE_FUNCTION_L2
+from gbdt.options.catboost_options import (
+    SCORE_FUNCTION_COSINE, SCORE_FUNCTION_L2, SCORE_FUNCTION_LOO_L2,
+    SCORE_FUNCTION_SAT_L2, SCORE_FUNCTION_SOLAR_L2,
+)
 from gbdt.host.gbdt_oracle_tree_ctr import (
     GbdtTreeCtrHost,
     TreeU32Ptr,
@@ -989,6 +992,9 @@ def _ord_score_blocks[
     # `pointwise_scores.mojo`). The `False` instantiation reads no `skip`
     # (its caller passes any pointer) and is the body as it was.
     masked: Bool = False,
+    # (lane w1289c) the calcer of the `plain_l2` arm: L2, or SolarL2, LOOL2 or
+    # SatL2, which add per leaf as it does
+    score: Int = SCORE_FUNCTION_L2,
 ](
     blk_lo: Int,
     blk_hi: Int,
@@ -1015,7 +1021,7 @@ def _ord_score_blocks[
     var t_score = List[Float32](length=GBDT_ORD_SCORE_BLOCK, fill=Float32(0.0))
     var t_gain = List[Float32](length=GBDT_ORD_SCORE_BLOCK, fill=Float32(0.0))
     var t_index = List[Int](length=GBDT_ORD_SCORE_BLOCK, fill=0)
-    var l2_calcer = make_score_calcer[SCORE_FUNCTION_L2](
+    var l2_calcer = make_score_calcer[score](
         l2, Float32(1.0), False, Float32(0.0), UInt64(0)
     )
     for blk in range(blk_lo, blk_hi):
@@ -1088,6 +1094,7 @@ def _ord_block_records[
     # (lane w1074b) `_ord_score_blocks`' instantiation of the same name:
     # `skip` holds one word a candidate of the helper (not 0: skipped)
     masked: Bool = False,
+    score: Int = SCORE_FUNCTION_L2,  # `_ord_score_blocks`' of the same name
 ](
     hp: _PwHelper,
     part_stats: List[Float32],
@@ -1124,7 +1131,7 @@ def _ord_block_records[
         var skip_p = rebind[GbdtIntPtr](skip.unsafe_ptr())
 
         def score_blocks_masked(unit: Int) {imm chunk, imm blocks, imm hist_line, imm plain_l2, imm part_count, imm l2, imm score_before, imm stats_p, imm hist_p, imm noisy_p, imm gain_p, imm bs_p, imm bg_p, imm bi_p, imm skip_p}:
-            _ord_score_blocks[True](
+            _ord_score_blocks[True, score](
                 unit * chunk, min(blocks, (unit + 1) * chunk), blocks, hist_line,
                 plain_l2, part_count, l2, score_before, stats_p, hist_p, noisy_p,
                 gain_p, bs_p, bg_p, bi_p, skip_p,
@@ -1136,7 +1143,7 @@ def _ord_block_records[
     else:
         def score_blocks(unit: Int) {imm chunk, imm blocks, imm hist_line, imm plain_l2, imm part_count, imm l2, imm score_before, imm stats_p, imm hist_p, imm noisy_p, imm gain_p, imm bs_p, imm bg_p, imm bi_p}:
             # (the last argument is unread by this instantiation)
-            _ord_score_blocks(
+            _ord_score_blocks[False, score](
                 unit * chunk, min(blocks, (unit + 1) * chunk), blocks, hist_line,
                 plain_l2, part_count, l2, score_before, stats_p, hist_p, noisy_p,
                 gain_p, bs_p, bg_p, bi_p, bi_p,
@@ -1150,6 +1157,48 @@ def _ord_block_records[
     _ = len(blk_score)
     _ = len(blk_gain)
     _ = len(blk_index)
+
+
+def _ord_block_records_of[
+    masked: Bool
+](
+    score: Int,
+    hp: _PwHelper,
+    part_stats: List[Float32],
+    blocks: Int,
+    plain_l2: Bool,
+    part_count: Int,
+    l2: Float32,
+    score_before: Float32,
+    c_noisy: List[Float32],
+    c_gain: List[Float32],
+    mut blk_score: List[Float32],
+    mut blk_gain: List[Float32],
+    mut blk_index: List[Int],
+    skip: List[Int],
+):
+    """(lane w1289c) `_ord_block_records` with the calcer of `score`, chosen
+    once a helper a level; L2's for every fit that names none of the three."""
+    if score == SCORE_FUNCTION_SOLAR_L2:
+        _ord_block_records[masked, SCORE_FUNCTION_SOLAR_L2](
+            hp, part_stats, blocks, plain_l2, part_count, l2, score_before,
+            c_noisy, c_gain, blk_score, blk_gain, blk_index, skip,
+        )
+    elif score == SCORE_FUNCTION_LOO_L2:
+        _ord_block_records[masked, SCORE_FUNCTION_LOO_L2](
+            hp, part_stats, blocks, plain_l2, part_count, l2, score_before,
+            c_noisy, c_gain, blk_score, blk_gain, blk_index, skip,
+        )
+    elif score == SCORE_FUNCTION_SAT_L2:
+        _ord_block_records[masked, SCORE_FUNCTION_SAT_L2](
+            hp, part_stats, blocks, plain_l2, part_count, l2, score_before,
+            c_noisy, c_gain, blk_score, blk_gain, blk_index, skip,
+        )
+    else:
+        _ord_block_records[masked](
+            hp, part_stats, blocks, plain_l2, part_count, l2, score_before,
+            c_noisy, c_gain, blk_score, blk_gain, blk_index, skip,
+        )
 
 
 def _ord_mark_range(
@@ -1300,6 +1349,7 @@ def _ordered_tree_structure(
     dim_count: Int = 0,
     pinned_class: Bool = False,
     dims_cosine: Bool = False,
+    plain_score: Int = SCORE_FUNCTION_L2,
 ) raises -> List[_OrdSplit]:
     """The searcher without tree CTRs: `_ordered_tree_structure_levels` over
     `cindex` with no tree-CTR state (its arguments are documented there)."""
@@ -1311,7 +1361,7 @@ def _ordered_tree_structure(
         fold_count, fold_bits, fixed_scale, l2, word_offset_of, shift_of,
         mask_of, one_hot_of, no_tree_ctr, 0, no_indexes, no_test,
         plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
-        dim_count, pinned_class, dims_cosine,
+        dim_count, pinned_class, dims_cosine, plain_score=plain_score,
     )
 
 
@@ -1343,6 +1393,7 @@ def _ordered_tree_structure_drawn(
     level_rsm: Float64 = 1.0,
     draw_seed: UInt64 = UInt64(0),
     draw_tree: Int = 0,
+    plain_score: Int = SCORE_FUNCTION_L2,
 ) raises -> List[_OrdSplit]:
     """(lane w1074b; its own function since lane w1074c) `_ordered_tree_structure`
     for a fit that draws features a level (CatBoost's rsm below 1):
@@ -1358,6 +1409,7 @@ def _ordered_tree_structure_drawn(
         mask_of, one_hot_of, no_tree_ctr, 0, no_indexes, no_test,
         plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
         dim_count, pinned_class, dims_cosine, level_rsm, draw_seed, draw_tree,
+        plain_score=plain_score,
     )
 
 
@@ -1469,6 +1521,7 @@ def _ordered_tree_structure_levels(
     dim_count: Int = 0,
     pinned_class: Bool = False,
     dims_cosine: Bool = False,
+    plain_score: Int = SCORE_FUNCTION_L2,
 ) raises -> List[_OrdSplit]:
     """The doc-parallel oblivious searcher's level loop, for every fit that
     does not draw features a level: `_ordered_tree_structure_levels_body`'s
@@ -1483,6 +1536,7 @@ def _ordered_tree_structure_levels(
         one_hot_of, tree_ctr, tree_p, tree_cindexes, tree_test_cindex,
         no_sizes, plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
         dim_count, pinned_class, dims_cosine, 1.0, UInt64(0), 0,
+        plain_score=plain_score,
     )
 
 
@@ -1519,6 +1573,7 @@ def _ordered_tree_structure_levels_drawn(
     draw_seed: UInt64 = UInt64(0),
     draw_tree: Int = 0,
     tree_left: List[Bool] = List[Bool](),
+    plain_score: Int = SCORE_FUNCTION_L2,
 ) raises -> List[_OrdSplit]:
     """The level loop for a fit that draws features a level (CatBoost's rsm
     below 1): `_ordered_tree_structure_levels_body`'s `True` instantiation.
@@ -1533,7 +1588,7 @@ def _ordered_tree_structure_levels_drawn(
         one_hot_of, tree_ctr, tree_p, tree_cindexes, tree_test_cindex,
         no_sizes, plain_l2, score_std_dev, seed, plain_cosine, sw_off, sg_off,
         dim_count, pinned_class, dims_cosine, level_rsm, draw_seed, draw_tree,
-        tree_left,
+        tree_left, plain_score=plain_score,
     )
 
 
@@ -1739,6 +1794,8 @@ def _ordered_tree_structure_levels_body[
     # (lane w1089g) the fit's monotone signs over its columns; read by the
     # `monotone` instantiation only
     column_signs: List[Int32] = List[Int32](),
+    # (lane w1289c) the score of the `plain_l2` arm: L2, SolarL2, LOOL2 or SatL2
+    plain_score: Int = SCORE_FUNCTION_L2,
 ) raises -> List[_OrdSplit]:
     """The doc-parallel oblivious searcher's level loop. `fold_count > 1`
     with `plain_l2` False is the ordered fold arm (the dynamic cosine
@@ -1750,6 +1807,11 @@ def _ordered_tree_structure_levels_body[
     # TCosineScoreCalcer, not the paired-fold dynamic cosine formula.
     if plain_cosine and (fold_count != 1 or plain_l2):
         raise Error("plain cosine needs one fold and cannot select L2")
+    if plain_score != SCORE_FUNCTION_L2 and (not plain_l2 or size_reg):
+        raise Error(
+            "SolarL2, LOOL2 and SatL2 score one fold, with neither"
+            " model_size_reg nor monotone_constraints"
+        )
     if dim_count > 0 and (
         fold_count != 2 * dim_count or plain_l2 or plain_cosine
         or len(tree_ctr) > 0
@@ -2060,15 +2122,16 @@ def _ordered_tree_structure_levels_body[
                     level_skip.resize(hist_line, 0)
                 for cell in range(hist_line):  # driver-loop: over the helper's candidates (the level's draw)
                     level_skip[cell] = 1 if level_draw[0].row[bf_feature[cell]] == UInt8(0) else 0
-                _ord_block_records[True](
-                    hp, s.part_stats, blocks, blocks_score_l2, part_count, l2,
+                _ord_block_records_of[True](
+                    plain_score, hp, s.part_stats, blocks, blocks_score_l2, part_count, l2,
                     score_before, c_noisy, c_gain, blk_score, blk_gain, blk_index,
                     level_skip,
                 )
             else:
-                _ord_block_records(
-                    hp, s.part_stats, blocks, blocks_score_l2, part_count, l2,
+                _ord_block_records_of[False](
+                    plain_score, hp, s.part_stats, blocks, blocks_score_l2, part_count, l2,
                     score_before, c_noisy, c_gain, blk_score, blk_gain, blk_index,
+                    level_skip,
                 )
             for blk in range(blocks):  # driver-loop: over the helper's score blocks, the record fold in block order
                 var c_fid = UInt32(0)

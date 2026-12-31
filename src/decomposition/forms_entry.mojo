@@ -306,7 +306,10 @@ def _op_dbscan(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rais
     s.put_int(String("min_samples"), fn_word_int(q, _I))
     s.put_text(String("metric"), _spelling(fn_word_int(q, _I + 1), [String("minkowski"), String("euclidean"),
         String("l2"), String("manhattan"), String("l1"), String("cityblock"), String("cosine"), String("precomputed"),
-        String("seuclidean"), String("mahalanobis")]))
+        String("seuclidean"), String("mahalanobis"), String("sqeuclidean"), String("chebyshev"), String("correlation"),
+        String("canberra"), String("braycurtis"), String("hamming"), String("jaccard"), String("dice"),
+        String("rogerstanimoto"), String("russellrao"), String("sokalsneath"), String("yule"), String("haversine"),
+        String("nan_euclidean")]))
     s.put_dict(String("metric_params"), a, q, 2, _M2_ROWS)
     s.put_text(String("algorithm"), _spelling(fn_word_int(q, _I + 2), [String("auto"), String("ball_tree"),
         String("kd_tree"), String("brute")]))

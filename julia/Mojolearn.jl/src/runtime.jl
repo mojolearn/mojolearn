@@ -983,7 +983,11 @@ function _session_given(a, block)
     elseif a isa FittedObject
         name = get(_OBJECT_GIVEN, getfield(a, :kind), nothing)
         name === nothing && throw(ArgumentError("a $(getfield(a, :kind)) is not an argument of a session's function"))
-        return Dict{String,Any}("@held" => _session_given(getfield(a, :held)[name], block))
+        given = Dict{String,Any}("@held" => _session_given(getfield(a, :held)[name], block))
+        for (argument, held, value) in get(_OBJECT_BESIDE, getfield(a, :kind), Tuple{String,String,Any}[])
+            given[argument] = held == "" ? value : _session_given(getfield(a, :held)[held], block)
+        end
+        return given
     elseif a isa _ReadyObject
         return _session_given(_ready(a), block)
     end
@@ -4518,6 +4522,7 @@ end
 function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospecialize(values::NamedTuple),
                         @nospecialize(extra); tree = nothing)
     _usable(f)
+    any(a -> a isa FittedObject, arrays) && ((arrays, values) = _object_beside(arrays, values))  # lane w1325
     isempty(f.frame) || (values = _frame_given(values, Symbol(f.frame[1]), Symbol(f.frame[2])))  # lane w818
     # lane W2-GEN (feature 7): an out= value (the manifest's "dst_of") is not a named value: the caller's array is that
     # output's dst (`_out_dst`), and the call returns it
@@ -4892,6 +4897,24 @@ function _function_array(o::FittedObject, key::AbstractString)
     name = get(_OBJECT_GIVEN, getfield(o, :kind), nothing)
     name === nothing && throw(ArgumentError("$key must be an array; got a $(getfield(o, :kind))"))
     return _function_array(getfield(o, :held)[name], key)
+end
+
+# lane w1325: what goes with the objects among a call's arrays (`_OBJECT_BESIDE`: a control path's knots and interpolation,
+# Cde.cdeint(path, func, z0, t)); an argument the call gives itself stands
+function _object_beside(@nospecialize(arrays::NamedTuple), @nospecialize(named::NamedTuple))
+    absent(given, key) = (x = get(given, key, nothing); x === nothing || x isa _Unset)
+    for a in arrays  # (the arrays as the call gave them)
+        a isa FittedObject || continue
+        for (argument, held, value) in get(_OBJECT_BESIDE, getfield(a, :kind), Tuple{String,String,Any}[])
+            key = Symbol(argument)
+            if held == ""
+                absent(named, key) && (named = merge(named, NamedTuple{(key,)}((value,))))
+            else
+                absent(arrays, key) && (arrays = merge(arrays, NamedTuple{(key,)}((getfield(a, :held)[held],))))
+            end
+        end
+    end
+    return arrays, named
 end
 
 # lane w813: the reference's operators of an object that has them (StateSpace's), each its method (`_OBJECT_OPERATORS`)

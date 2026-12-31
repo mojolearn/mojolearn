@@ -1,0 +1,8 @@
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -1524,4 +1524,4 @@
+         _ = _fp_neighbors(slot, call, estimator, k, dist, idx)
+-    elif slot[].rbc:
++    elif slot[].rbc and k < 1:  # SABOTAGE w1289c-rbc-vote-unserved
+         _rbc_neighbors(slot, call, estimator, k, dist, idx)
+     else:

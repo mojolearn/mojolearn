@@ -1210,8 +1210,10 @@ def object_stand_ins(gen, row, kind, record, always, at):
     true every language converts (lanes w813 and w819: a quasi-Newton strategy, a k-d tree's points; C++ and Rust and
     Lean implicitly, Go as an Array, R, Julia and MATLAB where arrays are read, Mojo by `given()`: plan.py
     `object_stands_for`; Python as above, and an argument that is no array by "python_given"), and then `array` is one of
-    `always`, an array its fit makes or its constructor always takes, that is no value, and nothing goes `with` it: a
-    conversion written into a type never leaves out a value or lends an array that may not be there. Without it `array`
+    `always`, an array its fit makes or its constructor always takes, that is no value: a conversion written into a type
+    never lends an array that may not be there. What goes `with` it goes in every language (lane w1325, a control path's
+    knots and interpolation: plan.py `object_stands_with`; the array of the call carries it, and the runtime's one function
+    call puts each where the call does not give that argument itself). Without "all_languages" `array`
     is any array a method takes of what the object holds, or one of `always`. `operators` names what a method answers for
     in a language with operators on its objects (X + 1 is X.add(1)): Python's; an object states its operators one way,
     here or by the row's own "operators" (`object_operators`), which every language with operators renders. Kept in the
@@ -1227,10 +1229,10 @@ def object_stand_ins(gen, row, kind, record, always, at):
         # (lane w1311: what goes with it that is an array of the object's own, always held and no value)
         beside = [v for v in ((stands.get("with") or {}) if formed else {}).values() if isinstance(v, dict)]
         astray = [v for v in beside if set(v) != {"held"} or v["held"] not in always or v["held"] in kind["values"]]
-        if not formed or astray or not (array in kind["arrays"] or whole) or (everywhere and (not whole or stands.get("with"))):
+        if not formed or astray or not (array in kind["arrays"] or whole) or (everywhere and not whole):
             gen.problem(at, "stands_for is {\"array\": a held array, \"with\"?: {an argument: a value, or {\"held\": an array "
                             "that is always held}}, \"all_languages\"?: true (then of an array its fit makes or its "
-                            "constructor always takes, with nothing)}")
+                            "constructor always takes)}")
         else:
             record["stands_for"] = {"array": array, "with": dict(stands.get("with") or {}), "all_languages": everywhere}
     taken = set()

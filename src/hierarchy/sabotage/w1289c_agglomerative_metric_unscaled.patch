@@ -1,0 +1,7 @@
+--- a/hierarchy/hierarchy_member.mojo
++++ b/hierarchy/hierarchy_member.mojo
+@@ -834,3 +834,3 @@
+         var ask = PairwiseAsk()
+-        ask.code = PD_SEUCLIDEAN if options.metric == AGGLO_METRIC_SEUCLIDEAN else PD_MAHALANOBIS
++        ask.code = 0  # SABOTAGE w1289c-agglomerative-metric-unscaled
+         read_at = square.form(call[].route, x_word, n, d, ask)

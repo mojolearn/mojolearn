@@ -3196,6 +3196,7 @@ def objects_text(plans):
            "from mojo_api.objects import HeldFit" + (", Points" if any(
                a.get("or_array") for o in rows for m in o["kind"]["methods"] for a in m["function"]["arrays"]) else "")]
     out += ["from mojo_api.functions_generated import %s" % ", ".join(consts)] if consts else []
+    out += ["from mojo_api.values import SchemaValue"] if any(plan.object_stands_with(o) for o in rows) else []
     out += ["", "# the functions that only these objects call: their paths"] if bodies else []
     out += ["comptime %s = %s" % (body_constant(path), json.dumps(path)) for path in called if path in bodies] + [""]
     for o in rows:
@@ -3287,7 +3288,22 @@ def objects_text(plans):
                         "            " + put] if r["when"] else ["        " + put]
             out.append("        return %s(wrapped=made^)" % answer)
         stands = plan.object_stands_for(o)
-        if stands:  # (the schema's "stands_for")
+        beside = plan.object_stands_with(o) if stands else []
+        if beside:  # (lane w1325: an array alone would leave out what goes with it, so it is put into the call's lists)
+            out += ["", "    def given(self, name: String, mut keys: List[String], mut values: List[SchemaValue],",
+                    "              mut array_keys: List[String], mut arrays: List[FunctionArray]) raises:",
+                    '        """Puts this object into a call\'s arguments as its array `name`: its `%s`, with %s, each unless' % (
+                        stands, ", ".join("`%s`" % n for n, _, _, _ in beside)),
+                    '        the call already gives it. The lists are then those of `function_call`."""',
+                    "        array_keys.append(name.copy())",
+                    "        arrays.append(self.held.array(%s))" % json.dumps(stands)]
+            for n, held, _, value in beside:
+                out.append("        self.held.array_beside(%s, %s, array_keys, arrays)" % (json.dumps(n), json.dumps(held))
+                           if held else "        if %s not in keys:" % json.dumps(n))
+                if not held:
+                    out += ["            keys.append(String(%s))" % json.dumps(n),
+                            "            values.append(%s)" % named(value)]
+        elif stands:  # (the schema's "stands_for")
             out += ["", "    def given(self) raises -> FunctionArray:",
                     '        """The array that is this object where a function takes one: its `%s`."""' % stands,
                     "        return self.held.array(%s)" % json.dumps(stands)]

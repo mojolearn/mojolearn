@@ -11,9 +11,10 @@ Schema: `src/core/schema/functions/pce.json`; table `mojolearn.pce.functions.v1`
 | `quadrature.mojo` | the rules of one variable, the sparse grid, which products an expansion holds |
 | `laws.mojo` | the maps between uniform numbers and a joint law, draws, and their gradients |
 | `cells.mojo` | one unit of each step, called alike by the host's loop and by the kernel |
-| `pce_fn_entry.mojo` | the twenty-seven operations |
-| `rules_pce.mojo` | the eight derivative rules |
-| `core/cell_call.mojo` | the arrays of one call and the steps over them (shared with `orthopoly/`) |
+| `pulls.mojo` | the gradients of the rules and of the recurrences in the distributions' own numbers |
+| `pce_fn_entry.mojo` | the twenty-nine operations |
+| `rules_pce.mojo` | the eleven derivative rules |
+| `core/cell_call.mojo` | the arrays of one call and the steps over them (shared with `orthopoly/` and `sensitivity/`) |
 
 What is shared: the distributions and their quantiles, tails and densities (`core/dist_law_run.mojo`, run by the laws' own unit),
 the Jacobi matrices of `core/special_orth_d64.mojo`, `linalg.lstsq`, and every linear estimator for a sparse regression.
@@ -32,7 +33,13 @@ which a_k and b_k are quotients of sums. A distribution whose tail leaves a need
 
 Gauss' node i is the number with i eigenvalues of the recurrence's matrix below it, found by halvings, so every node is a unit of
 its own; its weight is 1 / (psi_0^2 + .. + psi_(n-1)^2). Clenshaw and Curtis' weights take the density and are divided by their sum.
-Smolyak's grid sums the full grids of the levels l, D variables, L - D + 1 <= |l| <= L, with (-1)^(L - |l|) C(D - 1, L - |l|).
+Leja's nodes begin at the mean, and each next one is where sqrt(density) times the distances to those before it is greatest; its weights
+are the means of the nodes' Lagrange polynomials. Smolyak's grid sums the full grids of the levels l with l_d <= o_d and |l| <= L, the
+greatest order: with s = L - |l| and m variables below their own order, (-1)^s C(m - 1, s) of each, 1 where m is 0.
+
+In the distributions' numbers: a Gauss node moves by v' dT v, v its unit eigenvector of the recurrence's matrix T, its weight by v's
+first entry; a_k and b_k move with a shift, a scale and the shapes of the closed forms, or through the adjoint of Stieltjes'
+procedure (a table, a mixture).
 
 ## The statistics
 
@@ -49,5 +56,7 @@ coefficients W against r less those of the fitted one against Z. A percentile's 
 
 ## What is not served
 
-Leja's rule, an `order` for each variable, and gradients in the distributions' parameters. Dependent variables have no expansion of
-their own: use independent ones and carry the points over by `inv` and `fwd`.
+A gradient in the `expansion` argument of a value, a fit or a statistic, or in the `joint` argument of a map: those are the structure
+of a model there. A distribution's parameters are reached through the nodes, the weights and the norms. A distribution with a shape
+that has no closed recurrence, a truncation and other maps have no gradient in their numbers. Leja's rule is of continuous
+distributions. Dependent variables have no expansion of their own: use independent ones and carry the points over by `inv` and `fwd`.

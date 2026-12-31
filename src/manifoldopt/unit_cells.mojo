@@ -25,7 +25,7 @@ from manifoldopt.words import (
     SC_LEN, SC_P1, SC_PHASE, SC_RADIUS, SC_WANT, SG_MAIN, SM_REGION, mo,
 )
 from optimize.points_asked_cells import EV_ASK, EV_TAKE, pa_begin, pa_forward, pa_gradient
-from usermodel.eval import um_backward, um_forward, um_header, um_hessian_product, um_load_inputs, um_read_inputs, um_ref
+from usermodel.eval import um_forward, um_header, um_hessian_product, um_load_inputs, um_read_inputs, um_ref, um_swept_back
 from usermodel.words import UH_OUT
 
 
@@ -157,19 +157,12 @@ def _evaluate(spec: PI, num: PW, w: PW, scr: PW):
     _point(spec, w, scr, want == EVAL_BESIDE)
     um_load_inputs[DType.uint64](plan, own, scr)
     um_forward[DType.uint64](plan, own)
-    var y = um_header[DType.uint64](plan, UH_OUT)
-    var value = um_ref[DType.uint64](plan, own, y)[unsafe_offset=0]
+    var value = um_ref[DType.uint64](plan, own, um_header[DType.uint64](plan, UH_OUT))[unsafe_offset=0]
     if want != EVAL_BESIDE:
         sc[unsafe_offset=SC_COSTN] = value
     if want == EVAL_VALUE:
         return
-    var bars = own.unsafe_offset(slots)
-    for i in range(slots):  # small-loop(the program's words)
-        bars[unsafe_offset=i] = D64_ZERO
-    if y >= 0:
-        bars[unsafe_offset=y] = D64_ONE
-        um_backward[DType.uint64](plan, own)
-    um_read_inputs[DType.uint64](plan, bars, w.unsafe_offset(mo(spec, MH_EG) if want == EVAL_GRADIENT else mo(spec, MH_EH)))
+    um_read_inputs[DType.uint64](plan, um_swept_back[DType.uint64](plan, own, 0), w.unsafe_offset(mo(spec, MH_EG) if want == EVAL_GRADIENT else mo(spec, MH_EH)))
 
 
 @always_inline
