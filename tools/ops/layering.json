@@ -801,6 +801,7 @@
     {"module": "autograd/nn_log_softmax.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the log_softmax layer's word and per-op tape body (log_softmax_axis); imports only the floor and leaves"},
     {"module": "autograd/nn_qkv_rules.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the masked-softmax node's backward rule, per node; imports only the floor and leaves"},
     {"module": "autograd/nn_scatter.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the segment / scatter ops on the tape, per op; imports only the floor and leaves"},
+    {"module": "autograd/op_refusals.mojo", "reason": "a table of host words and nothing else (audit w1213a): which operands, reductions, sessions and devices an operation refuses, read by the refusals themselves (autograd/nn_scatter.mojo, constant_operand.mojo, ops_api.mojo) and by Program.validate; it imports nothing"},
     {"module": "autograd/rankn_api.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the rank-N glue (shapes, node records) every rank-N op calls per op; imports only the floor and leaves"},
     {"module": "autograd/rankn_bmm.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the rank-N batched matmul node, per op; imports only the floor and leaves"},
     {"module": "autograd/rankn_conv.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the rank-N convolution nodes, per op; imports only the floor and leaves"},
