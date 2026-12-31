@@ -15,9 +15,11 @@ none, so the coefficient of x^j follows from those of x^(j + 1) and x^(j + 2):
 Where only one term stands (every family but Jacobi's with alpha other than beta) a coefficient is a product of ratios, right
 to a few units in the last place at any degree: SciPy's are the products of the roots, whose errors grow.
 
-THE NORM is the square root of the integral of p(x)^2 times the weight function, at every degree, 0 included. (SciPy's
-normcoef is 1 at degree 0 of some families.) It is `mass` times a closed factor, or a product of the ratios of two degrees'
-squared norms; each root is taken by itself, so no product of squares leaves float64's range.
+THE NORM is the square root of the integral of p(x)^2 times the weight function: `mass` times a closed factor, or a product of
+the ratios of two degrees' squared norms; each root is taken by itself, so no product of squares leaves float64's range.
+AT DEGREE 0 it is SciPy's number, which is not that integral's root in every family: 1 of Jacobi's and of the five SciPy makes of
+it (chebyu, gegenbauer, sh_jacobi, sh_chebyt, sh_chebyu), and twice the root, 2 sqrt(8 pi), of chebyc. SciPy's value is the
+contract of `normcoef`; its documentation names no such exception, nor calls it a defect.
 
 A NUMBER PAST float64'S RANGE (a leading coefficient of degree 1100) is carried as a word and a power of 2^512 (`OrthScaled`).
 No state, no launch."""
@@ -43,7 +45,8 @@ comptime ORTH_BODY_HERMITE = 6
 comptime ORTH_BODIES = 7
 
 comptime _FOUR = UInt64(0x4010000000000000)
-comptime _QUARTER = UInt64(0x3FD0000000000000)
+comptime _SIXTEEN = UInt64(0x4030000000000000)
+comptime _QUARTER =UInt64(0x3FD0000000000000)
 #: 2^300 and 2^-300, 2^512 and 2^-512
 comptime ORTH_PAST = UInt64(0x52B0000000000000)
 comptime ORTH_UNDER = UInt64(0x2D30000000000000)
@@ -227,13 +230,15 @@ def _over(x: OrthScaled, under: D64) -> OrthScaled:
 
 def orth_norm(family: Int, n: Int, a: D64, b: D64, mass: D64) -> OrthScaled:
     """The norm in the family's own normalization (module note); `mass` the weight function's integral."""
+    if n == 0 and (family == ORTH_JACOBI or family == ORTH_CHEBYU or family == ORTH_GEGENBAUER or family >= ORTH_SH_CHEBYT):
+        return OrthScaled(D64_ONE, 0)  # (AT DEGREE 0, module note)
     var share = D64_ONE
     if family == ORTH_LEGENDRE or family == ORTH_SH_LEGENDRE:
         share = ddiv(D64_ONE, dfrom_int(2 * n + 1))
     elif family == ORTH_CHEBYT or family == ORTH_SH_CHEBYT:
         share = D64_HALF if n > 0 else D64_ONE
     elif family == ORTH_CHEBYC:
-        share = D64_TWO if n > 0 else _FOUR
+        share = D64_TWO if n > 0 else _SIXTEEN  # (the integral's is 4 at degree 0: module note)
     var norm = OrthScaled(dsqrt(dmul(mass, share)), 0)
     if (family <= ORTH_CHEBYS or family == ORTH_LAGUERRE or family == ORTH_SH_LEGENDRE or family == ORTH_SH_CHEBYT
             or family == ORTH_SH_CHEBYU):

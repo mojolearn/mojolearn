@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_masked_entry.mojo b/x_prep/stats_masked_entry.mojo
+--- a/x_prep/stats_masked_entry.mojo
++++ b/x_prep/stats_masked_entry.mojo
+@@ -611,5 +611,5 @@
+     else:
+         var held = result_at(handle)
+         var u = _F64P(unsafe_from_address=Int(held[].arrays[result_field(held, "statistic")].data.unsafe_ptr()))
+-        u[] = max(u[], pairs - u[])
++        u[] = min(u[], pairs - u[])  # SABOTAGE w1241-smaller-u: the smaller of the two U
+     _give(result, handle)

@@ -489,6 +489,8 @@ struct OperatorRules(RuleFamily):
     def words(name: String) raises -> String:
         if name == "sparse.linalg.operator_args_gradient":
             return String(". It is a derivative itself, and its own is not written")
+        if OperatorRules.find(name) >= 0:
+            return String(". Its rule serves x and args, the numbers of the operator's programs")
         if name.startswith("sparse.linalg.") and name.find("operator") >= 0:
             return String(". It makes an operator, which is words and no numbers: give the numbers of its programs as args of the solve or the product")
         return String("")

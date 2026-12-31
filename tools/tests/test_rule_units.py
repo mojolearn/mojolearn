@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import capi_split as cs  # noqa: E402
 import rule_readers  # noqa: E402
 from rule_readers import (  # noqa: E402
-    BASE, ROWS_IMPORT, SPACES, all_rows, asked, block_from, brought, claims, class_table, class_units, composed, function_units,
+    BASE, ROWS_IMPORT, all_rows, asked, block_from, claims, class_table, class_units, composed, function_units,
     is_of_classes, python_of, rows_of_units,
 )
 
@@ -160,20 +160,17 @@ def test_a_class_has_one_table():
 
 
 def test_a_rules_number_is_one_familys():
-    # (the single library asks each family in turn whether a number is its own: autograd/rule_family.mojo `holds`)
-    brought(KIT, "MEMBER_WIDTH")
-    width = SPACES[KIT]["MEMBER_WIDTH"]
-    owners = {}
+    # (the single library asks each family in turn whether a number is its own: autograd/rule_family.mojo `holds`; the merge check
+    # `capability` asks the same: tools/ops/rule_readers.py `shared_numbers`, tools/tests/test_rule_readers.py)
+    assert rule_readers.shared_numbers() == []  # (the first number, the last, the families that hold it)
+    width = rule_readers.constant(KIT, "MEMBER_WIDTH")
     for name, module in all_rows().items():
         if is_of_classes(module):
-            first, table = class_table(module)
-            assert len(table.split("\n")) <= width, name
-            owners[name] = lambda rule, first=first: first <= rule < first + width
-        elif asked(module, "holds"):
-            owners[name] = asked(module, "holds")
-    for name, module in all_rows().items():
+            assert len(class_table(module)[1].split("\n")) <= width, name
+            continue
+        holds = [asked(module, "holds", family) for family in rule_readers.families(module)]
         for path, rule in claims(module).items():
-            assert [other for other in owners if owners[other](rule)] == [name], (path, rule)
+            assert any(own(rule) for own in holds), (name, path, rule)
 
 
 def test_a_find_is_run_and_not_read():

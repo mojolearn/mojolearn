@@ -151,6 +151,9 @@ comptime SM_KT_OMIT = 1
 comptime SM_KT_EXACT = 2
 comptime SM_KT_ASYMPTOTIC = 4
 comptime SM_KT_VARIANT_C = 8
+#: (lane w1241) above the alternative's two bits: tau over all n (n - 1) / 2 pairs and the variance of a sample without ties
+#: (scipy.stats.mstats.kendalltau's use_ties=False)
+comptime SM_KT_PLAIN = 64
 #: float32's machine epsilon as a binary64 word (SciPy's finfo(float32).eps in describe's zero test)
 comptime _EPS32_D = UInt64(0x3E80000000000000)
 
@@ -1327,7 +1330,8 @@ def sm_kt_fin_unit(t: Int, f: FP, q: IP):
     var n = p(q, 4)
     var flags = p(q, 5)
     var omit = (flags & SM_KT_OMIT) != 0
-    var alt = flags >> 4
+    var alt = (flags >> 4) & 3
+    var plain = (flags & SM_KT_PLAIN) != 0
     var m = ldi(f, p(q, 3) + 2 * t + 1)
     var at = p(q, 0) + 2 * SM_KT_KREC * t
     var xt = st_get64(f, at)
@@ -1338,11 +1342,13 @@ def sm_kt_fin_unit(t: Int, f: FP, q: IP):
     var tot = size * (size - 1) // 2
     var tau = D64_NAN
     var pv = D64_NAN
-    if not ((m < n and not omit) or size <= 1 or xt == tot or yt == tot):
+    if not ((m < n and not omit) or size <= 1 or ((xt == tot or yt == tot) and not plain)):
         var nt = st_get64(f, p(q, 1) + 2 * t)
         var dis = st_get64(f, p(q, 2) + 2 * t)
         var cmd = tot - xt - yt + nt - 2 * dis
-        if (flags & SM_KT_VARIANT_C) == 0:
+        if plain:
+            tau = ddiv(dfrom_int(cmd), dfrom_int(tot))
+        elif (flags & SM_KT_VARIANT_C) == 0:
             tau = dtau_b(cmd, tot - xt, tot - yt)
         else:
             var mc = min(st_get64(f, at + 20), st_get64(f, at + 22))
@@ -1368,6 +1374,10 @@ def sm_kt_fin_unit(t: Int, f: FP, q: IP):
             var head = ddiv(dsub(dsub(dmul(mm, dadd(dmul(D64_TWO, nn), dfrom_int(5))), x1), y1), dfrom_int(18))
             var mid = ddiv(dmul(D64_TWO, dmul(dfrom_int(xt), dfrom_int(yt))), mm)
             var tail = ddiv(dmul(x0, y0), dmul(dmul(dfrom_int(9), mm), dsub(nn, D64_TWO)))
+            if plain:
+                head = ddiv(dmul(mm, dadd(dmul(D64_TWO, nn), dfrom_int(5))), dfrom_int(18))
+                mid = D64_ZERO
+                tail = D64_ZERO
             pv = d_normal_p(ddiv(dfrom_int(cmd), dsqrt(dadd(dadd(head, mid), tail))), alt)
     _put_d(f, p(q, 8) + 2 * t, tau)
     _put_d(f, p(q, 9) + 2 * t, pv)

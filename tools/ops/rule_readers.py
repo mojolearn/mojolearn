@@ -15,6 +15,11 @@ What is read, all of it text (nothing is compiled, staged or run by the library'
   a rule's arguments  what the core's own refusal says of the rule (`refusal_words`: the families' `words`, run as `find` is), and the
                       arguments it lists there (`served_arguments`)
   a class without     why, in the core's own table of reasons (`class_reasons`)
+  a number's holders  each family's `holds`, asked of every number (`shared_numbers`): two holders are a defect
+
+A TEXT THAT CAN NOT BE READ IS NEVER SKIPPED: `Unread` names its family (a rows module that is not found, an import in another form, a
+family whose struct, `find` or `words` is not there, a word of Mojo's that does not run). A reader that passed over one text once lost
+the arguments of 4,324 functions without a line said.
 
 Every answer is kept after its first read. Serial: a few hundred small texts, about a second in all.
 """
@@ -23,6 +28,7 @@ import functools
 import re
 import sys
 import textwrap
+import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -204,15 +210,83 @@ def define(module, text, name):
         space.pop(name, None)
 
 
+class Unread(Exception):
+    """A text of the rules that this reader can not run or can not find: a word of Mojo's it does not have. NOTHING IS LEFT OUT FOR IT:
+    the message names the family; `failed` is {a family's rows module: why}, `said` what the other families say of the path."""
+
+    def __init__(self, why, failed=None, said=""):
+        super().__init__(why)
+        self.failed, self.said = dict(failed or {}), said
+
+
+def constant(module, name):
+    """What `name` of the Mojo module `module` is: a constant's value, a function."""
+    brought(module, name)
+    if SPACES[module].get(name) is None:
+        raise Unread("%s has no %s that this reads" % (module, name))
+    return SPACES[module][name]
+
+
+#: how a rows function asks a family (autograd/rule_family.mojo `rule_rows_of`, autograd/member_family.mojo `member_rows_of`)
+ASKS = re.compile(r"\b(?:rule|member)_rows_of\[(\w+)\]\(")
+
+
 @functools.lru_cache(maxsize=None)
-def asked(module, name):
-    """The static method `name` (`find`, `holds`) of the family in the rows module `module`, as a Python function."""
-    text = text_of(module)
+def struct_text(module, name):
+    found = re.search(r"^struct " + re.escape(name) + r"\b", text_of(module), re.M)
+    return block_from(text_of(module), found.start(), 0) if found else ""
+
+
+@functools.lru_cache(maxsize=None)
+def families(module):
+    """((the module that holds it, its struct) of every family that the rows module `module` asks), in its order, through imports:
+    spectral/rule_rows_sparse.mojo asks two, its own and the operators'. () for rows that are words alone."""
+    if not text_of(module):
+        raise Unread("%s: there is no such file under src" % module)
+    found = []
+    for name in dict.fromkeys(ASKS.findall(text_of(module))):
+        where = (module, name) if struct_text(module, name) else imports_of(module).get(name, (module, name))
+        if not struct_text(*where):
+            raise Unread("%s asks the family %s, whose struct is not found" % (module, name))
+        found.append(where)
+    return tuple(found)
+
+
+@functools.lru_cache(maxsize=None)
+def asked(module, name, family=None):
+    """The static method `name` (`find`, `holds`) of a family of the rows module `module` (its first, or `family`, one of `families`),
+    as a Python function; None where the family has no such method."""
+    known = families(module)
+    if family is None and not known:
+        return None
+    where, struct = family or known[0]
+    text = struct_text(where, struct)
     found = re.search(r"^    def " + name + r"\(", text, re.M)
     if not found:
         return None
-    define(module, block_from(text, found.start(), 4), name)
-    return SPACES[module].pop(name)
+    define(where, block_from(text, found.start(), 4), name)
+    made = SPACES[where].pop(name, None)
+    if made is None:
+        raise Unread("%s: `%s` of %s is no text this reader can run" % (where, name, struct))
+    return made
+
+
+def needed(module, name, family):
+    """`asked`, of a method that every family of functions has (autograd/rule_family.mojo RuleFamily)."""
+    method = asked(module, name, family)
+    if method is None:
+        raise Unread("%s: the family %s has no `%s`" % (family[0], family[1], name))
+    return method
+
+
+def run(module, method, given):
+    """`method(given)`; what it raises names the rows module."""
+    try:
+        return method(given)
+    except Unread:
+        raise
+    except Exception as why:  # noqa: BLE001 (a word this reader has not, met where the text is run: said by the family's name)
+        raise Unread("%s, asked of %r: %s: %s" % (module, given, type(why).__name__, why)) from why
 
 
 # ------------------------------------------------------------------------------------------ what a rows module answers for
@@ -252,10 +326,40 @@ def claims(module):
     if is_of_classes(module):
         first, table = class_table(module)
         return {name: first + line.at for name, line in lines_of(table).items()}
-    find = asked(module, "find")
-    if find is None:
-        return {}
-    return {path: rule for path in function_units() for rule in (find(path),) if rule >= 0}
+    found = {}
+    for family in families(module):  # (the first that finds a name answers, as the rows function asks them)
+        find = needed(module, "find", family)
+        for path in function_units():
+            rule = run(module, find, path)
+            if rule >= 0:
+                found.setdefault(path, rule)
+    return found
+
+
+def shared_numbers(modules=None):
+    """[(the first number, the last, the families that hold it)] of the rules' numbers that more than one family says are its own
+    (autograd/rule_family.mojo `holds`; of classes, the MEMBER_WIDTH numbers from `first` on): the single library builds the rule of the
+    first family it asks, whichever was meant. `modules`: the rows modules, all of them where none are given."""
+    width = constant("autograd.member_family", "MEMBER_WIDTH")
+    owners, claimed = {}, []
+    for module in dict.fromkeys(all_rows().values() if modules is None else modules):
+        claimed += claims(module).values()
+        if is_of_classes(module):
+            first = class_table(module)[0]
+            claimed.append(first + width - 1)
+            owners[module, module] = lambda rule, first=first: first <= rule < first + width
+        else:
+            for where, struct in families(module):
+                owners[module, "%s of %s" % (struct, where)] = needed(module, "holds", (where, struct))
+    out = []
+    for number in range(min(claimed, default=0), max(claimed, default=-1) + width):  # (and a hundred past the last that is claimed)
+        held = tuple(name for (module, name), holds in owners.items() if run(module, holds, number))
+        if len(held) > 1:
+            if out and out[-1][1:] == (number - 1, held):
+                out[-1] = (out[-1][0], number, held)
+            else:
+                out.append((number, number, held))
+    return out
 
 
 # ------------------------------------------------------------------------------------------ the units and the door
@@ -266,6 +370,10 @@ def rows_of_units():
     for unit in cs.load_map()["units"]:
         text = (SRC / unit["root"]).read_text()
         rows = {name: module for module, name in ROWS_IMPORT.findall(text)}
+        lost = set(re.findall(r"\b(rule_rows_\w+)\(", text)) - set(rows)
+        if lost:
+            raise Unread("%s asks %s, imported in a form this reader does not have (a line: from <module> import <name>)" % (
+                unit["root"], ", ".join(sorted(lost))))
         if rows:
             found[unit["unit"]] = rows
     return found
@@ -287,9 +395,7 @@ def composed_classes():
     """{a class whose answers' derivatives are made of its members' (a Pipeline, a search): the methods taken apart so}, of every
     family (autograd/member_compose.mojo THE LINE: the classes | the attribute | the form | the methods | what the class adds), and
     the programs, which are run as the operations they hold: the engine's own line (PROGRAMS: the classes | the methods)."""
-    module, table = PROGRAMS
-    brought(module, table)
-    made = {name: line.split("|")[1] for name, line in lines_of(SPACES[module][table]).items()}
+    made = {name: line.split("|")[1] for name, line in lines_of(constant(*PROGRAMS)).items()}
     made.update((name, line.split("|")[3]) for rows in all_rows().values() for name, line in composed(rows).items())
     return {name: tuple(m for m in methods.split(",") if m) for name, methods in made.items()}
 
@@ -303,9 +409,7 @@ REASONS = ("ensemble.rule_rows_reasons", "MEMBER_REASONS")
 @functools.lru_cache(maxsize=None)
 def class_reasons():
     """{a class: why what it answers has no rule, or which part of it has}, of the core's own table."""
-    module, table = REASONS
-    brought(module, table)
-    return {name: line.split("|")[1] for name, line in lines_of(SPACES[module][table]).items()}
+    return {name: line.split("|")[1] for name, line in lines_of(constant(*REASONS)).items()}
 
 
 @functools.lru_cache(maxsize=None)
@@ -315,29 +419,43 @@ def class_forms():
             for name, line in lines_of(class_table(module)[1]).items()}
 
 
-class Unread(Exception):
-    """The words of a family that could not be run as Python; `said` holds what the other families say of the path."""
+def rows_said(module, path):
+    """What rows that ask no family (optimize/rule_rows_integrate.mojo) say of `path`: their function itself is run."""
+    found = re.search(r"^def (rule_rows_\w+)\(", text_of(module), re.M)
+    if not found:
+        raise Unread("%s: it asks no family and has no rows function" % module)
+    made = types.SimpleNamespace(text="")
+    question = constant("core.rule_route", "RULE_OP_WORDS")
+    constant(module, found.group(1))(question, types.SimpleNamespace(name=path), made)
+    return made.text
+
+
+def module_words(module, path):
+    """The words of every family of a rows module for `path`."""
+    if not families(module):
+        return rows_said(module, path)
     said = ""
+    for family in families(module):  # (a family of classes may have none: autograd/member_family.mojo's default is "")
+        answers = asked(module, "words", family) if is_of_classes(module) else needed(module, "words", family)
+        said += answers(path) if answers else ""
+    return said
 
 
 def refusal_words(path):
     """What a refusal of a gradient through `path` adds, as the core joins it (autograd/rule_door.mojo RULE_OP_WORDS): which
     arguments its rule serves, or why it has none; "" where no family says anything. A family whose text raises when it is run as
     Python (a word of Mojo's this reader does not have) takes no other family's words with it: `Unread` names it and carries them."""
-    said, failed = [], []
+    said, failed = [], {}
     for module in all_rows().values():
         try:
-            answers = asked(module, "words")
-            text = answers(path) if answers else ""
+            text = module_words(module, path)
         except Exception as why:  # noqa: BLE001 (said by `Unread`, below)
-            failed.append("%s: %s" % (module, why))
+            failed[module] = "%s: %s" % (type(why).__name__, why)
             continue
         if text and text not in said:
             said.append(text)
     if failed:
-        unread = Unread("; ".join(failed))
-        unread.said = "".join(said)
-        raise unread
+        raise Unread("; ".join("%s: %s" % one for one in failed.items()), failed, "".join(said))
     return "".join(said)
 
 

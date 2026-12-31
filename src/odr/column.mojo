@@ -28,6 +28,14 @@ trait OdrColumn(Deinitable, Movable):
         """n rows of `lead` words from `at` on as the float32 array (lead, n) at `address`."""
         ...
 
+    def load_words(mut self, at: Int, address: Int, lead: Int, n: Int, there: Bool) raises:
+        """`load` of a float64 array, in 64-bit words."""
+        ...
+
+    def give_words(mut self, at: Int, lead: Int, n: Int, address: Int, there: Bool) raises:
+        """`give` into a float64 array, in 64-bit words."""
+        ...
+
     def run[CELL: Int](mut self, units: Int, slots: Int, singles: Int, work: Int, a: QuadArgs) raises:
         """The units of the launch CELL; `slots` and `singles` the 64-bit and the float32 words of one unit's own, `work` its operations (it
         sizes the host's tasks)."""

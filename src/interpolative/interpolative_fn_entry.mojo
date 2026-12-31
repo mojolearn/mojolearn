@@ -37,7 +37,7 @@ from interpolative.decompose import (
     IpFound, IpSource, ip_chosen, ip_columns, ip_decomposed, ip_factors, ip_inverse, ip_pairs, ip_qr, ip_refused,
 )
 from interpolative.norm_estimate import ip_spectral_norm
-from operators.words import OW_BOTH, operator_admit, operator_needs
+from operators.words import OW_BOTH, operator_admit
 from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, I32_MAX, LinKit
 
 comptime IF_ABI = "mojolearn.linalg.interpolative.v1"
@@ -116,7 +116,9 @@ def _source[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, which: Int,
             raise Error("TypeError: mojolearn.linalg.interpolative." + who + ": " + name + " is a uint32 array of shape "
                 + shape_text(shape) + "; it is a real or complex matrix or a LinearOperator")
         var view = operator_admit(a[unsafe_offset=LINALG_FN_IN0 + which], shape[0], who, name)
-        operator_needs(view, OW_BOTH, who, name)
+        if view.ways & OW_BOTH != OW_BOTH:
+            raise ip_refused(who, "the products with " + name + " and with its transpose are asked, and this LinearOperator has only "
+                + "one of the two: make it with LinearOperator(shape, matvec, rmatvec)")
         return IpSource[DEVICE](view, who)
     var shape = _extents(a, which, name, who)
     if shape[0] < 1 or shape[1] < 1:
@@ -341,6 +343,7 @@ def _norms[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, mut kit: LinK
     var norm = ip_spectral_norm[DEVICE](a, kit, first, second, q[unsafe_offset=_Q_ITS], _seed(q, who), who)
     var words: List[Float32] = [norm]
     linalg_fn_field(a, String("norm"), FN_F32, List[Int](), result_bytes(words.unsafe_ptr(), 1))
+    _ = len(words)  # read through its address by the copy above
 
 
 # ---------------------------------------------------------------- the entry

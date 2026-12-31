@@ -66,6 +66,10 @@ sweep of the program. At a minimum f_x(x, a) = 0, so the same with F = f_x: -(g 
 product with the direction x; and the least value moves by f_x dx + f_a da = f_a da, so a gradient h in it adds h f_a. The bracket has no
 part in either. The backward of a recorded call is refused where an element's status is not 0.
 
+THE PRODUCTS' OWN GRADIENT. grad_args[k] = g dx/da_k + h df/da_k is linear in g and h, so with w the gradient in grad_args, the one in g is
+sum_k w_k dx/da_k and the one in h sum_k w_k df/da_k: one more call of the product each, with 1 for the one and 0 for the other. In x and args
+it would be a second derivative of the search, which has no rule.
+
 BY HAND. f = p x^2 - q x, p = 1, q = 2: x = q / (2 p) = 1; f_xx = 2, f_xp = 2 x = 2, f_xq = -1, f_p = 1, f_q = -1. With g = 1 and h = 10: -1 + 10 = 9 in p,
 1/2 - 10 = -9.5 in q.
 
@@ -75,7 +79,8 @@ IN A COMPOSED PROGRAM a search is an operation of a Session: its arrays are read
 Program is no UserObjective of `optimize.minimize`, whose evaluation runs inside a kernel; there the condition f = 0 is a constraint.
 
 Differences from SciPy: `callback` takes only None; `bracket` and `f_bracket` are one array whose first axis is the points; a
-NaN at either end of a root's bracket has the status -3 at once.
+NaN at either end of a root's bracket has the status -3 at once. Where both ends of `bracket_root` pass a change of sign at one step, in
+intervals as wide as each other, the left one is answered.
 
 ## The pinned decisions (the family's rows for the paper's hazards table)
 
@@ -149,3 +154,23 @@ simplex vertex a pure function of the data and the words (no pricing heuristic r
   `src/optimize/program_objective.mojo` behind the same `opt_objective` interface once the ops Program exposes a
   native, GIL-free value-and-gradient entry to another family.
 - Block forms of one large QP / LP (a block of threads per problem) for single big problems.
+
+## An objective whose program calls the library (lane w1245, 2026-12-31; written, not compiled, not run)
+
+`minimize(UserObjective(path), x0, method='L-BFGS-B' or 'Nelder-Mead')` takes a saved program that holds
+`Session.function` nodes (a loss built from `stats` and `special` functions, a `linalg` call). The point evaluator
+cannot run such a node, so the method's own body (`src/optimize/min_body.mojo`, the same statements) is instantiated a
+second time with the asking evaluator (`src/usermodel/asked.mojo`): it is run again and again from x0, each run with
+one more answer, and the program is replayed by a Session at the one point each run asks that its tape cannot answer
+(`src/optimize/asked_run.mojo`, `src/usermodel/replay.mojo`). The gradient is the program's backward, through the rules
+of the functions it calls; a function without a rule is refused by the session in words that name it, and Nelder-Mead,
+which asks the value alone, takes it.
+
+- Which evaluator: decided once, at admission. A program the UserObjective's construction could lower runs as before.
+- The same answer on every column: the body, the replay and the order of the evaluations do not depend on the device.
+- Cost: one run of the operation and one replay an evaluation; run k reads its first k - 1 answers from the tape.
+- The point and its answer cross host memory (a Program's run takes no device array of the library's own).
+- Every other method, and every other solver that takes a program, refuses such a program in words that name the
+  function and these two methods (`src/usermodel/lower.mojo` `_refuse_function_node`).
+- Tests: `identity.w1245.minimize-library-objective-lbfgsb`, `-nelder-mead`; fault arms
+  `w1245-gradient-one-word-early`, `w1245-row-of-another-kind`.

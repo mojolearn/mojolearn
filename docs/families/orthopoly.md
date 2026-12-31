@@ -9,7 +9,7 @@ Schema: `src/core/schema/functions/special_orthopoly.json`; table `mojolearn.spe
 | `families.mojo` | each family's differential equation, weight function, leading coefficient, norm and body of values |
 | `cells.mojo` | one unit of each step, called alike by the host's loop and by the kernel |
 | `run.mojo` | the arrays of one call and the steps over them, on the host's cores or as one launch each |
-| `orthopoly_fn_entry.mojo` | the thirty operations |
+| `orthopoly_fn_entry.mojo` | the thirty-six operations |
 | `rules_orthopoly.mojo` | the derivative rules |
 
 What is shared: the values are `core/special_orth_d64.mojo`'s, the bodies of `eval_*`; the Gauss rules and their refusals are
@@ -37,5 +37,19 @@ and C(n + alpha, n) has the logarithmic derivative sum 1 / (alpha + k), k = 1 ..
 
 ## The norm
 
-The square root of the integral of p^2 times the weight function, at every degree. SciPy's `normcoef` is 1 at degree 0 of the
-Jacobi families and doubled at degree 0 of `chebyc`; ours is the integral's.
+The square root of the integral of p^2 times the weight function. At degree 0 it is SciPy's number, which is not that root in
+every family: 1 for Jacobi's and the five SciPy makes of it, 2 sqrt(8 pi) for `chebyc`. The reference's value is the contract.
+
+## The roots' gradient
+
+p(z) = 0 gives dz / dc_k = -z^k / p'(z). With G the gradient in a root (d / d real + i d / d imaginary) the coefficient of x^k
+gets the sum over the roots of -Re(conj(G) z^k / p'(z)). By hand: x^2 - 3 x + 2 has p' = -1 at 1 and 1 at 2, so the root 1 moves
+by (1, 1, 1) and the root 2 by -(4, 2, 1). A root is taken for a multiple one, and refused, where |p'(z)| is at most n 2^-23 of
+the sum of the sizes of its terms: a double root found to float64's rounding, or rounded to float32, leaves no more.
+
+## A polynomial of a polynomial, and a division read back
+
+p(q) joins p's coefficients two by two, lower half plus upper half times q^(2^l), so it takes as many levels as their count has
+bits; the gradient in p's coefficients is the same tree from its top down. With coef = q other + r, the gradient L in coef has
+r's gradient in its last places and, read backwards, the quotient of what is left of q's gradient by other in its first; other's
+is minus L correlated with q. A division is one chain, so `poly1d_polydiv` takes a batch as rows, a unit of the launch each.

@@ -66,6 +66,20 @@ def test_one_argument_of_several_arrays_is_one_argument():
         assert np.asarray(answer[3]).tolist() == pytest.approx([0.0, 3.0 / 7.0, 1.0])
 
 
+def test_args_is_a_sequence_or_one_value(tmp_path):
+    # x^2 - c with c = 4 has the root 2 between 0 and 3. SciPy's args: one value alone is a tuple of it, and an array's
+    # items are its first axis'
+    s = ml.ops.Session(record=False)
+    x, c = s.full([1], 1.0), s.full([1], 1.0)
+    s.capture(inputs=[x, c], outputs=[s.sub(s.mul(x, x), c)]).save(str(tmp_path / "square.prog"))
+    f = ml.optimize.UserObjective(str(tmp_path / "square.prog"))
+    for args in (4.0, np.float64(4.0), np.array(4.0), (4.0,), [4.0], (np.array([4.0]),), np.array([4.0])):
+        found = ml.optimize.elementwise.find_root(f, (0.0, 3.0), args=args)
+        assert np.asarray(found.x).ravel().tolist() == pytest.approx([2.0], abs=2e-15)
+    with pytest.raises(ValueError, match="takes 2 numbers"):
+        ml.optimize.elementwise.find_root(f, (0.0, 3.0), args=np.array([1.0, 4.0]))
+
+
 def test_the_tensor_product_objects_are_made_and_called():
     knots = ([0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 1.0, 1.0])
     surface = ml.interpolate.NdBSpline(knots, np.array([[0.0, 1.0], [2.0, 3.0]]), 1)  # 2 x + y

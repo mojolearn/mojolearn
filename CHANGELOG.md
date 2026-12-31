@@ -53,7 +53,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `gegenbauer`, `sh_legendre`, `sh_chebyt`, `sh_chebyu` and `sh_jacobi` answer the polynomial as a value: called with points it
   gives the values, and it holds its coefficients, its Gauss rule, its interval and its norm.
 - **`special.poly1d`** is a polynomial from coefficients or zeros, with NumPy's arithmetic, `deriv`, `integ`, `polydiv`, `r` and
-  `order`. Values and arithmetic have gradients in a session.
+  `order`, and with `compose`, `coefficient`, `equal` and an orthogonal polynomial's `weight_func`. Values, arithmetic, division,
+  composition and roots have gradients in a session.
 - `special.eval_jacobi`, `eval_sh_jacobi`, `eval_gegenbauer` and `eval_genlaguerre` take `derivative=` for the derivative in a
   parameter, and their gradients in a session reach the parameters (`assoc_laguerre`'s its order `k`).
 
@@ -100,8 +101,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`odr`** fits a model of your own, given as a saved `mojolearn.ops` program, to data with errors in both variables, with SciPy's names:
   `Data`, `RealData`, `Model`, `ODR(...).run()` and its `Output`, the function `odr.odr`, and the ready models `unilinear`, `quadratic`,
   `exponential`, `multilinear` and `polynomial`. Explicit and implicit models, weights and covariances of both variables, parameters
-  and abscissas held fixed, ordinary least squares by `set_job(fit_type=2)`. The derivatives are exact. The fit is in float64 on
-  every device, and its work grows with the number of observations, not with its square.
+  and abscissas held fixed, ordinary least squares by `set_job(fit_type=2)`. The derivatives are exact, or by differences where `stpb`,
+  `stpd` or `ndigit` is given. A restart goes on from the last run's `work` to the word. The fit is in float64 on every device,
+  and its work grows with the number of observations, not with its square.
 - **`odr.odr_vjp`** answers the gradient of a fit in its data, its weights and the model's further numbers; a recorded `odr.odr` has it as
   its derivative.
 
@@ -142,7 +144,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `reconstruct_skel_matrix` and `id_to_svd` go back. Real and complex matrices, and linear operators, on the device; the random
   sketches have the same draws on every one.
 - A recorded `interp_decomp` has the gradient of `proj` in the matrix at the columns chosen; the reconstructions, the singular values
-  and the norms have theirs.
+  and the norms have theirs, for real and complex matrices.
 
 ### Gradients through implicit solves
 
@@ -599,6 +601,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Metrics, order statistics and scorecards
 
+- **`stats.mstats`: the statistics of masked arrays**, 68 functions with SciPy's names and argument order: means, moments and
+  scores, t tests, correlations and lines, goodness-of-fit and rank tests, trims, the quantiles of Harrell and Davis and of
+  Maritz and Jarrett, seasonal trends. A masked array is the values and a mask beside them, in every language; Python takes and
+  returns a `numpy.ma.MaskedArray`. Both may stay on the device, and the functions made of values have gradients.
+- **`stats.zmap(a, a)` with the same array twice** answers NaN for a slice whose values are all equal, as `stats.zscore` does.
 - **Multilabel targets**: accuracy, zero-one and Hamming loss, the multilabel confusion matrix, precision, recall, F and
   Jaccard, the area under the ROC curve and the average precision, with their averages, as metrics and as scorers.
 - **`silhouette_score` and `silhouette_samples` take a `metric`**, `'precomputed'` included, `sample_size` and
