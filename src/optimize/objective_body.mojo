@@ -21,6 +21,7 @@ from optimize.linalg_body import PF, opt_dot, opt_dot_strided
 from optimize.words import OBJ_ROSENBROCK, OBJ_QUADRATIC, OBJ_LEAST_SQUARES, OBJ_LOGISTIC
 # lane nf-usermodels (2026-12-01): OBJ_USER, an objective stated as a program (optimize/usermodel_objective.mojo)
 from optimize.usermodel_objective import OBJ_USER, user_objective, user_hessian_product
+from optimize.usermodel_objective import asked_objective  # lane w1245: the asking instance (`opt_objective[True]`)
 
 
 @always_inline
@@ -68,9 +69,24 @@ def opt_hessian_product(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
 
 
 @always_inline
-def opt_objective(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, want_grad: Bool,
-                  tmp: PF) -> Float32:
-    """The objective at x; with `want_grad`, its gradient into g (n words). `tmp` holds m words."""
+def opt_objective[ASKS: Bool = False](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF,
+                                      want_grad: Bool, tmp: PF) -> Float32:
+    """The objective at x; with `want_grad`, its gradient into g (n words). `tmp` holds m words.
+
+    ASKS (lane w1245; usermodel/asked.mojo THE ASKING EVALUATOR): the instance of a body that is run again with the
+    answers it was given, for an objective whose program calls the library: A is the problem's tape, b its ask state,
+    and no kind is read. A compile-time parameter, False by default: every caller that names none compiles the
+    statements below and nothing else, as before."""
+    comptime if ASKS:
+        return asked_objective(A, b, x, g, want_grad)
+    else:
+        return _objective(kind, x, n, A, b, m, alpha, g, want_grad, tmp)
+
+
+@always_inline
+def _objective(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, want_grad: Bool,
+               tmp: PF) -> Float32:
+    """`opt_objective` of a built-in family or of a program the point evaluator runs (its statements, unchanged)."""
     if kind == OBJ_USER:  # lane nf-usermodels: A is the plan, tmp its m = 2 S scratch words
         return user_objective(A, x, g, want_grad, tmp)
     if kind == OBJ_ROSENBROCK:
