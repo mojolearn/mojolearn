@@ -206,6 +206,9 @@ from autograd.op_declared import OPC_MATMUL, OPC_ADD, OPC_RELU, OPC_SIGMOID, OPC
 # lane w1200b: the checkpoint decision (`checkpoint_segments`): leaves, no session
 from autograd.op_declared import op_result_ints, OPR_FLOATS, OPC_CHECKPOINT, CKPT_WORD_RECOMPUTE, CKPT_PLANNED, OPL_KEEPS
 from autograd.program import PROGRAM_PARAM_WEIGHT
+# lane w1233: the two halves of a component of a loop (`fold_constants_program`, `fold_rest_program`)
+from autograd.program import PROGRAM_IN_FLOAT
+from autograd.rankn import ShapeN
 from autograd.program_random import program_node_random
 from autograd.program_step_record import StepRecord, StepPlacement, STEP_FREE, STEP_RETAIN, GRAPH_STEP_PLACEMENT
 # lane w1224 (its for_the_merge.txt part B, applied by lane w1223): a solver's node is read in ONE place, and the count
@@ -637,6 +640,72 @@ def fold_nodes_of(p: OpsProgram, record: StepRecord, schedule: Int) -> List[Int]
         if r >= p.n_in and constant[r - p.n_in]:
             kinds[r - p.n_in] = FOLD_KEPT
     return kinds^
+
+
+def fold_constants_program(p: OpsProgram, kinds: List[Int], mut sources: List[Int]) -> OpsProgram:
+    """THE CONSTANTS OF `p` AS A PROGRAM OF THEIR OWN (lane w1233; a loop's call: autograd/program_control.mojo
+    `_loop_fold`): no input, `p`'s parameters under `p`'s own references, the nodes `kinds` (`fold_nodes`) says are
+    constant (FOLD_KEPT and FOLD_INSIDE) in `p`'s order with their own words, and for outputs the FOLD_KEPT ones, in
+    node order. A constant's operands are parameters and earlier constants, so every reference is one of this program.
+    `sources` (empty at the call) receives the node of `p` each node came from (what a refusal names). Host words over
+    the description, once a loop's call."""
+    var q = _header(p)
+    q.n_in = 0
+    q.in_shapes.clear()
+    q.in_kinds.clear()
+    q.out_shapes.clear()
+    q.out_ids.clear()
+    var refs = List[Int](length=p.n_values(), fill=-1)
+    for k in range(p.n_nodes()):  # driver-loop: over the operations, first to last
+        if kinds[k] == FOLD_RUN:
+            continue
+        var args = _args(p, k)
+        for j in range(len(args)):  # driver-loop: over remap graph references
+            if args[j] >= 0:
+                args[j] = refs[args[j]]
+        refs[p.n_in + k] = q.n_values()
+        sources.append(k)
+        _append(p, k, q, p.code[k], args, _ints(p, k))
+    for k in range(p.n_nodes()):  # driver-loop: over the operations: the kept constants are the answers
+        if kinds[k] == FOLD_KEPT:
+            q.outs.append(refs[p.n_in + k])
+            q.out_shapes.append(ShapeN.matrix(1, 1))  # (a placeholder: the run's shape is read where it ran)
+    return q^
+
+
+def fold_rest_program(p: OpsProgram, kinds: List[Int], mut sources: List[Int]) -> OpsProgram:
+    """`p` WITHOUT ITS CONSTANTS (lane w1233; `fold_constants_program`'s other half): each FOLD_KEPT node's value is one
+    more INPUT, after `p`'s own inputs, in node order (float32 words: a constant answers no other kind, `fold_nodes`);
+    the nodes that run at every iteration keep their order among themselves and their words, so every random
+    operation keeps its order among the program's random operations and every refusal its place; `p`'s outputs under
+    the new references (an output that is a kept constant is that input). A node that runs never reads a FOLD_INSIDE
+    constant (that is what the word says). `sources` as `fold_constants_program`'s. Once a loop's call."""
+    var q = _header(p)
+    var refs = List[Int](length=p.n_values(), fill=-1)
+    for i in range(p.n_in):  # driver-loop: over input reference identity
+        refs[i] = i
+    var extra = 0
+    for k in range(p.n_nodes()):  # driver-loop: over the operations: each kept constant is an input
+        if kinds[k] == FOLD_KEPT:
+            refs[p.n_in + k] = p.n_in + extra
+            extra += 1
+            q.in_shapes.append(ShapeN.matrix(1, 1))  # (a placeholder, as above)
+            q.in_kinds.append(PROGRAM_IN_FLOAT)
+    q.n_in = p.n_in + extra
+    for k in range(p.n_nodes()):  # driver-loop: over the operations, first to last
+        if kinds[k] != FOLD_RUN:
+            continue
+        var args = _args(p, k)
+        for j in range(len(args)):  # driver-loop: over remap graph references
+            if args[j] >= 0:
+                args[j] = refs[args[j]]
+        refs[p.n_in + k] = q.n_values()
+        sources.append(k)
+        _append(p, k, q, p.code[k], args, _ints(p, k))
+    for i in range(len(p.outs)):  # driver-loop: over remap outputs
+        var r = p.outs[i]
+        q.outs.append(r if r < 0 else refs[r])
+    return q^
 
 
 def _checkpoint_stride(count: Int) -> Int:
