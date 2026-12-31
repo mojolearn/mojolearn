@@ -55,7 +55,7 @@ def causes_state(call: RuleCall, mut s: RuleStatement, x: Int) raises -> Int:
     if root < 0 or c * n * u > _MOST_VALUES:
         return -1
     var times = List[Float64]()
-    var read = s.others[4]  # (the times asked for, ascending: the baseline's own where the call names none)
+    var times_at = s.others[4]  # (the times asked for, ascending: the baseline's own where the call names none)
     if not rule_absent(doc, root, String("times")):
         if not rule_numbers(doc, root, String("times"), times) or len(times) == 0:
             return -1
@@ -66,8 +66,8 @@ def causes_state(call: RuleCall, mut s: RuleStatement, x: Int) raises -> Int:
                 times[j] = times[j - 1]
                 j -= 1
             times[j] = one
-        read = rule_line(s.p, times)
-    var t = s.p.shapes[read].count()
+        times_at = rule_line(s.p, times)
+    var t = s.p.shapes[times_at].count()
     if n * u * t > _MOST_VALUES:
         return -1
     # (causes, n, 1): each cause's relative hazard; (causes, n, u): its hazards
@@ -80,7 +80,7 @@ def causes_state(call: RuleCall, mut s: RuleStatement, x: Int) raises -> Int:
     var parts = s.p.mul(s.p.mul(before, share), hazards)
     var sums = s.p.join([s.p.full([c, n, 1], Float32(0)), _running(s, parts, 2, False)], 2)  # (causes, n, u + 1)
     # how many baseline times are not after each one asked for
-    var count = s.p.sum(s.p.compare(RULE_GE, _column(s, read), _row(s, s.others[4])), [1])
+    var count = s.p.sum(s.p.compare(RULE_GE, _column(s, times_at), _row(s, s.others[4])), [1])
     var rows = s.p.reshape(sums, [c * n, u + 1])
     var found = s.p.reshape(s.picked(rows, _spread(s.p, _row(s, s.hold(s.p.line(count))), [c * n, t])), [c, n, t])
     var made = s.p.permute(found, [0, 2, 1])  # (causes, t, n)
