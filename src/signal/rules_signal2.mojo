@@ -77,7 +77,7 @@ from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_F64
 from core.member_schema_types import SCHEMA_VALUE_NUMBERS
 from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, json_count, json_item, json_kind, json_member, json_number_int, json_parse,
-    json_float_text, json_write,
+    json_float_text, json_string, json_write, JSON_STRING,
 )
 # the lengths the functions decide by, in a leaf with no import: no body of signal is compiled here (its module note)
 from core.signal_lengths import (
@@ -2107,4 +2107,131 @@ def _cwt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     v = p.reshape(p.sum(v, [0]), [lines, n])
     v = _unrows(p, v, shape, axis)
     r.give(0, v)
+    return True
+
+
+# ================================================================================================ the packet tree
+def _packet_fold(mut p: RuleProgram, g: Int, level: Int, lengths: List[Int], by_frequency: Bool, wave: _Wavelet) raises -> Int:
+    """The adjoint of the decomposition into the 2^level nodes of one level: g, (nodes * lines, lengths[level]), the nodes in the
+    order asked, to the signal's (lines, lengths[0]). A parent's two children stand side by side, 'a' first; by frequency the
+    children of every second parent stand the other way round (pywt's Gray code i ^ (i >> 1): the last character of place
+    2 q is the last bit of q), and their parents stand by frequency again."""
+    var v = g
+    for k in range(level, 0, -1):  # small-loop(the tree's levels)
+        var m = lengths[k]
+        var parents = 1 << (k - 1)
+        var lines = p.dim(v, 0) // (2 * parents)
+        var low: Int
+        var high: Int
+        if by_frequency and parents > 1:
+            var four = p.reshape(v, [parents // 2, 4, lines, m])
+            low = p.join([p.narrow(four, 1, 0, 1), p.narrow(four, 1, 3, 1)], 1)
+            high = p.join([p.narrow(four, 1, 1, 1), p.narrow(four, 1, 2, 1)], 1)
+        else:
+            var two = p.reshape(v, [parents, 2, lines, m])
+            low = p.narrow(two, 1, 0, 1)
+            high = p.narrow(two, 1, 1, 1)
+        low = p.reshape(low, [parents * lines, m])
+        high = p.reshape(high, [parents * lines, m])
+        low = _dwt_back(p, low, False, lengths[k - 1], wave)
+        high = _dwt_back(p, high, True, lengths[k - 1], wave)
+        v = p.add(low, high)
+    return v
+
+
+def packet_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """signal.WaveletPacket's get_level, tree[path] and reconstruct in the data the tree was made of (the node's last input;
+    signal/rule_rows_transforms.mojo). A node is dwt after dwt, a or d by its path, and a level all of them, so the gradient is
+    `_dwt_back` from the path's last character to its first. reconstruct is idwt of the leaves level by level, its answer cut to
+    each level's length: idwt's adjoint down to the leaves, then the decomposition's. The root is the data, but after
+    reconstruct(update=True) it is what that call answered, and the guard refuses it. `order` and `path` are the call's own, read
+    from its text (the named values here are the construction's)."""
+    var x = len(call.in_shapes) - 1
+    if x < 0 or call.in_ids[x] or call.output != 0 or call.complex:
+        return False
+    var given = call.in_shapes[x].dims()
+    if len(given) < 1 or len(given) > 2:
+        return False
+    var shape = given.copy()
+    if len(given) == 1:  # (a 1-D signal is one row)
+        shape = [1, given[0]]
+    var axis = _axis_of(call, String("axis"), -1, 2)
+    var wave = _Wavelet(call)
+    if axis < 0 or wave.taps < 2:
+        return False
+    var n = shape[axis]
+    var lines = shape[1 - axis]
+    if n < 1 or lines < 1:
+        return False
+    var deepest = call.whole("maxlevel", -1)
+    if deepest < 0:
+        deepest = dwt_max_level(n, wave.taps)
+    var lengths: List[Int] = [n]
+    for k in range(deepest):  # small-loop(the tree's levels)
+        lengths.append(wave.length(lengths[k]))
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=call.arguments.byte_length())
+    raw.extend(call.arguments.as_bytes())
+    var root = json_parse(doc, raw)
+    var v: Int
+    if call.name.endswith(".get_level"):
+        if call.out_shape.ndim != 2:
+            return False
+        var nodes = call.out_shape.d[0]
+        var level = 0
+        while (1 << level) < nodes:  # small-loop(the tree's levels)
+            level += 1
+        if level < 1 or level > deepest or (1 << level) != nodes or call.out_shape.d[1] != lines * lengths[level]:
+            return False
+        var order = json_member(doc, root, String("order"))
+        var by_frequency = order >= 0 and json_kind(doc, order) == JSON_STRING and json_string(doc, order) == "freq"
+        v = r.gradient()
+        if axis == 0:  # (a node's row holds its coefficients as they lie: every column's first one, then the second)
+            v = r.backward.reshape(v, [nodes, lengths[level], lines])
+            v = r.backward.permute(v, [0, 2, 1])
+        v = r.backward.reshape(v, [nodes * lines, lengths[level]])
+        v = _packet_fold(r.backward, v, level, lengths, by_frequency, wave)
+    elif call.name.endswith(".__getitem__"):
+        var at = json_member(doc, root, String("path"))
+        if at < 0 or json_kind(doc, at) != JSON_STRING:
+            return False
+        var path = json_string(doc, at)
+        var letters = path.as_bytes()
+        var level = len(letters)
+        if level > deepest or call.out_shape.count() != lines * lengths[level]:
+            return False
+        if level == 0:
+            var held = r.guard.reshape(r.n, given)
+            var same = r.guard.compare(RULE_EQ, held, x)
+            var moved = r.guard.sub(r.guard.full(given, Float32(1)), same)
+            r.refuse_if(moved, String("reconstruct(update=True) put its own answer in the place of the tree's data: ask for the ")
+                        + "gradient of what reconstruct answered")
+        var node = shape.copy()
+        node[axis] = lengths[level]
+        v = r.gradient()
+        v = r.backward.reshape(v, node)
+        v = _rows(r.backward, v, axis)
+        for k in range(level, 0, -1):  # small-loop(the path's characters)
+            v = _dwt_back(r.backward, v, Int(letters[k - 1]) == ord("d"), lengths[k - 1], wave)
+    else:
+        if call.out_shape.count() != lines * n:
+            return False
+        v = r.gradient()
+        v = r.backward.reshape(v, shape)
+        v = _rows(r.backward, v, axis)
+        for k in range(1, deepest + 1):  # small-loop(the tree's levels)
+            var m = lengths[k]
+            var count = r.backward.dim(v, 0)
+            var wide = r.backward.fit(v, 1, wave.samples(m))
+            var low = _idwt_back(r.backward, wide, m, wave)
+            var high = r.backward.output(low, 1, [count, m])
+            # (each parent's children side by side, before its next line)
+            var parents = 1 << (k - 1)
+            low = r.backward.reshape(low, [parents, 1, lines, m])
+            high = r.backward.reshape(high, [parents, 1, lines, m])
+            v = r.backward.reshape(r.backward.join([low, high], 1), [2 * parents * lines, m])
+        v = _packet_fold(r.backward, v, deepest, lengths, False, wave)
+    v = _unrows(r.backward, v, shape, axis)
+    v = r.backward.reshape(v, given)
+    r.give(x, v)
     return True
