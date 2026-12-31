@@ -114,19 +114,11 @@ struct OperatorDevice(OperatorColumn, Movable):
         var values = List[DeviceBuffer[DType.float32]]()
         for i in range(len(plan.leaves)):  # driver-loop: over the operator's leaves
             var f = plan.leaves[i]
-            # (what lies on the device is read there: a view, whose owner keeps the words past the run)
-            var o = lent_words[DType.int32](ctx, f.offsets, f.rows + 1, True) if f.places_there else (
-                ctx.enqueue_create_buffer[DType.int32](f.rows + 1))
-            var c = lent_words[DType.int32](ctx, f.columns, f.entries, True) if f.places_there else (
-                ctx.enqueue_create_buffer[DType.int32](max(f.entries, 1)))
-            var v = lent_words[DType.float32](ctx, f.values, f.value_words, f.there)
-            if f.rows > 0 and not f.places_there:
-                ctx.enqueue_copy(dst_buf=o, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f.offsets))
-                if f.entries > 0:
-                    ctx.enqueue_copy(dst_buf=c, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f.columns))
-            offsets.append(o^)
-            columns.append(c^)
-            values.append(v^)
+            # (what lies on the device is read there: a view, whose owner keeps the words past the run; a leaf without rows or
+            # entries has the address 0 or the count 0, and one word that is not read)
+            offsets.append(lent_words[DType.int32](ctx, f.offsets, f.rows + 1, f.places_there))
+            columns.append(lent_words[DType.int32](ctx, f.columns, f.entries if f.rows > 0 else 0, f.places_there))
+            values.append(lent_words[DType.float32](ctx, f.values, f.value_words, f.there))
         var words = ctx.enqueue_create_buffer[DType.float32](max(plan.words, 1))
         var given = List[DeviceBuffer[DType.float32]]()
         for i in range(len(plan.loads)):  # driver-loop: over the programs with arguments
