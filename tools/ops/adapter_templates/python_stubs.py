@@ -785,6 +785,8 @@ class Stubs:
                 alone = held.get("alone") in (True, "each")
                 types[held["param"]] = union(types.get(held["param"], FORMS["tuple of values"]),
                                              FORMS["tuple of values"], *([FORMS["input"]] if alone else []))
+                if a in f["params"] and held.get("alone") == "each":  # (None: none of the values, `_end_of`)
+                    types[held["param"]] = optional(types[held["param"]])
         for name in f.get("python_given") or {}:
             types[name] = union(types.get(name, FORMS["value object"]), "str" if "text" in f["python_given"][name]
                                 else FORMS["value object"])

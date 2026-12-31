@@ -417,7 +417,8 @@ def distance_tail(mut s: RuleStatement, statistic: Int, size: Int, side: String,
     if side == "less" or side == "greater":
         return s.call(String("stats.ksone.sf"), [String("x"), String("n")], [statistic, size], dims)
     if how == "asymp":
-        return s.call(String("stats.kstwobign.sf"), [String("x")], [s.p.mul(statistic, s.hold(s.p.sqrt(size)))], dims)
+        var far = s.p.reshape(s.p.mul(statistic, s.hold(s.p.sqrt(size))), dims)
+        return s.call(String("stats.kstwobign.sf"), [String("x")], [far], dims)
     if how == "approx":
         var tail = s.p.scale(s.call(String("stats.ksone.sf"), [String("x"), String("n")], [statistic, size], dims), Float32(2))
         return s.formula(String("where(gt(t,1),1,t)"), [String("t")], [tail])

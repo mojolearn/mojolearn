@@ -585,7 +585,7 @@
       "signature": ["a", "prob", "alphap", "betap", "axis", "limit_low", "limit_high", "*", "a_mask", "device"],
       "entry": {"operation": 49}, "aux_counts": [{"address": 2, "count": {"int": 30}}], "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"],
       "params": ["prob", "alphap", "betap", {"like": "axis", "default": null}, "limit_low", "limit_high", "device"],
-      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The answers, one for each probability in the place of axis."}, {"name": "mask", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "doc": "The mask of the answers: 1 where the slice has too few values that count to answer one, else 0."}], "python_masked": {"result": "mask"},
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The answers, one for each probability in the place of axis."}, {"name": "mask", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "doc": "The mask of the answers: 1 where the answer is no number (a slice without a value that counts), else 0."}], "python_masked": {"result": "mask"},
       "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
     },
     {
