@@ -2204,7 +2204,7 @@ maybe have a lane investigate that. ... if we can do things in parallel i think 
 | Parameter gradients still taken as numbers: `signal.whittaker_henderson` `lamb`, `signal.freqs` / `freqs_zpk` `worN`, `ndimage` Gaussian `sigma` | w1228 (Opus) | started 2026-12-31 |
 | The new families (operators, SDE, multigrid, DAE, DDE, PDE gradients): every public name has a verify test, a fault arm, every language, the member interface and the optimizer's declared properties; method coverage 7 owed, 4 with no test | w1229 (Opus) | started 2026-12-31 |
 | Template refactor ("a new language is five things") | after w1226 merges | owed |
-| Finite elements | w1234 (Fable) | WRITTEN 2026-12-31, not compiled, not run: `src/fem`, unit `fem`, fourteen functions of `mojolearn.fem` (docs/families/fem.md); decided by the generators, the compile, the tests `identity.w1234.*` and `fem_check`; its audit-and-fix lane is owed |
+| Finite elements | w1234 (Fable) | WRITTEN 2026-12-31, not compiled, not run: `src/fem`, unit `fem`, fourteen functions of `mojolearn.fem` (docs/families/fem.md); decided by the generators, the compile, the tests `identity.w1234.*`, `identity.w1234a.*` and `fem_check`; audited and fixed by lane w1234a (not compiled, not run) |
 
 ### More capabilities for 0.9.2 (Andrew, 2026-12-31 evening: "lets add these too ... add those with verify and fault injection and composition optimiers math and graphical etc everything we do for the others ... and lets continue with everything")
 

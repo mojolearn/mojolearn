@@ -77,9 +77,9 @@ def _grid_tag(v: Int, nx: Int, ny: Int, nz: Int, side: Int) -> Bool:
 @always_inline
 def _shortest_diagonal(i: StepInt32s, c: FemCell) -> Int:
     """Which diagonal of the octahedron inside a halved tetrahedron is the shortest, the first of equal ones: 0 between the
-    middles of the edges (0, 2) and (1, 3), 1 of (0, 1) and (2, 3), 2 of (0, 3) and (1, 2). Cut along a longer one again and
-    again, a mesh's tetrahedra become flatter with every refinement; along the shortest their shape stays. The lengths are
-    float64 words, so every column chooses alike."""
+    middles of the edges (0, 2) and (1, 3), 1 of (0, 1) and (2, 3), 2 of (0, 3) and (1, 2). Cut along a longer
+    one the inner four are flatter: of a cube's six tetrahedra three have (0, 2)-(1, 3) as the longest, sqrt 3 times the
+    shortest. The lengths are float64 words, so every column chooses alike."""
     var best = 0
     var least = D64_ZERO
     for which in range(3):
@@ -475,8 +475,9 @@ struct FemBody(StepBody):
             for e in range(Int(i.load(q.a1 + t)), Int(i.load(q.a1 + t + 1))):  # the row's entries
                 var column = Int(i.load(q.a2 + e))
                 if held:
+                    # (a diagonal entry stored more than once is their sum: the first is the 1)
+                    i.store(q.a7 + e, _ONE_BITS if column == t and not found else Int32(0))
                     found = found or column == t
-                    i.store(q.a7 + e, _ONE_BITS if column == t else Int32(0))
                 elif i.load(q.a5 + column) != Int32(0):
                     i.store(q.a7 + e, Int32(0))
                 else:
