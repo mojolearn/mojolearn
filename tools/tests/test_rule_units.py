@@ -186,9 +186,19 @@ def test_a_find_is_run_and_not_read():
             var row = String("")
             return 7 if rule_row(NAMES, String(name[byte=0:]), row) >= 0 and row.endswith("|1") else -1
         """))
-    exec(compile("from __future__ import annotations\n" + code, "case", "exec"), space)
+    exec(compile(code, "case", "exec"), space)
     assert [space["find"](name) for name in ("a.served", "a.excluded", "b.other", "a.absent")] == [7, -1, -1, -1]
 
+
+def test_a_text_that_is_run_can_only_compute():
+    # (nothing of the tree's text that is run here can read a file, write one, import or start anything)
+    for text in ("open('x')", "__import__('os')", "eval('1')", "exec('1')", "getattr(1, 'real')", "print(1)"):
+        try:
+            eval(text, dict(BASE))
+        except NameError:
+            continue
+        raise AssertionError("%s ran" % text)
+    assert eval("len(String('ab')) + max(1, Int('2'))", dict(BASE)) == 4
 
 # ------------------------------------------------------------------------------------------ what a rule serves (the catalog)
 def served(path, *names):
@@ -212,8 +222,25 @@ def test_a_sentence_is_no_list_of_arguments():
     assert listed(". Its rule serves b, a and x of a filter that starts at rest (no zi)", ("b", "a", "x")) == ("b", "a", "x")
     assert listed(". Its rule serves a matrix of two dimensions or more", ("a",)) == ()
     assert listed(". Its rule serves c and the places of evaluation, not the knots", ("c", "x")) == ()
+    assert listed(". Its rule serves c, and the places of evaluation without nu", ("c", "x")) == ()
+    assert listed(". Its rule serves c and x, not the knots", ("t", "c", "x")) == ("c", "x")
+    assert listed(". Its rule serves x and no window", ("x", "window")) == ("x",)
+    assert listed(". Its rule serves a, b and q, three real matrices or three complex ones", ("a", "b", "q")) == ("a", "b", "q")
+    assert listed(". Its rule serves a and b, arrays that hold an element", ("a", "b")) == ("a", "b")
     assert listed(". Its rule serves one start x0, and gradients with respect to args, given as one tensor", ("x0", "args")) == (
         "args",)
+    assert listed(". Its rule serves loss='linear', and gradients with respect to args, given as one tensor, lower and upper; x "
+                  "carries them", ("x0", "args", "lower", "upper")) == ("args", "lower", "upper")
+    # what a rule answers is no argument it serves: linalg.lstsq's x, residues and s; dae's y; prob_pred
+    assert listed(". Its rule serves x, residues and s, with respect to a and b (b of one dimension or more)", ("a", "b")) == ("a", "b")
+    assert listed(". Its rule serves the answer y, in y0, yp0 and args; a batch needs t_eval", ("y0", "yp0", "args", "y")) == (
+        "y0", "yp0", "args")
+    assert listed(". Its rule serves W in X and H, with update_H=False", ("X", "W", "H")) == ("X", "H")
+    assert listed(". Its rule serves the statistic in X and in the weights", ("X", "weights")) == ()
+    # the noun before a name, and what follows a "with respect to" that is no name: the names before it are served
+    assert listed(". Its rule serves the data d and the points x, not y", ("d", "x", "y")) == ("d", "x")
+    assert listed(". Its rule gives gradients with respect to args, bounds and the constraints' rows", ("args", "bounds")) == (
+        "args", "bounds")
     assert listed("", ("x",)) == listed(". It is a rounding", ("x",)) == ()
 
 

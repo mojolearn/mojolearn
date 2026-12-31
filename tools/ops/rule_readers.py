@@ -17,6 +17,7 @@ What is read, all of it text (nothing is compiled, staged or run by the library'
 
 Every answer is kept after its first read. Serial: a few hundred small texts, about a second in all.
 """
+import __future__
 import functools
 import re
 import sys
@@ -101,9 +102,15 @@ class Lists:
         return list
 
 
+#: WHAT A TEXT OF THE TREE CAN DO WHEN IT IS RUN HERE: compute, and nothing else. These are the only names of Python's it finds (no
+#: open, import, eval, getattr or print), so running one reads no file, writes none and starts nothing; a text that names another
+#: fails by that name
+PURE = {f.__name__: f for f in (abs, all, any, bool, chr, dict, divmod, enumerate, float, int, isinstance, len, list, max, min, ord,
+                                pow, range, reversed, round, set, sorted, str, sum, tuple, zip)}
+
 #: what a `find` calls that is not in a family's files: the text of a table (src/autograd/rule_text.mojo) and Mojo's own names
 BASE = {
-    "Int": int, "String": str, "Bool": bool, "StaticString": str, "Error": RuntimeError, "List": Lists,
+    "__builtins__": PURE, "Int": int, "String": str, "Bool": bool, "StaticString": str, "Error": RuntimeError, "List": Lists,
     "rule_cut": lambda text, separator: text.split(chr(separator)),
     "rule_slice": lambda text, start, end: text[start:end],
     "table_line": lambda table, name: lines_of(table).get(name, Line("")),
@@ -164,9 +171,9 @@ def define(module, text, name):
     space = SPACES.setdefault(module, dict(BASE))
     for word in words_in(text) - {name}:
         brought(module, word)
-    code = "from __future__ import annotations\n" + python_of(textwrap.dedent(text))
-    try:
-        exec(compile(code, module + "." + name, "exec"), space)
+    try:  # (a type in a signature is a text: most are Mojo's)
+        exec(compile(python_of(textwrap.dedent(text)), module + "." + name, "exec", __future__.annotations.compiler_flag, True),
+             space)
     except SyntaxError:
         space.pop(name, None)
 
@@ -269,22 +276,44 @@ def refusal_words(path):
 
 
 #: how a refusal says which arguments a rule serves (autograd/function_rules_expr.mojo `rule_served_words`, and the families' own
-#: sentences in its form), and where the list of them ends
-RESPECT = "gradients with respect to "
+#: sentences in its form)
+RESPECT = "with respect to "
 SERVES = "Its rule serves "
-LIST_END = re.compile(r"[;.(:]|,? (?:only|given|with|without|of|where|for|by|at|all|on|that|which)\b|, all\b|$")
+#: one argument of a list, with what comes before it: "x", ", x", " and x", ", and x"; "the coefficients c" is c, "the answer y" is not y
+LISTED = re.compile(r"(,? and |, )?(?:the (?!answer )\w+ )?(\w+)(?:, given as (?:one|a) tensor)?")
+#: what follows a whole list
+LIST_END = re.compile(r"$|[;.(:]|,? (?:and )?(?:only|given|with|without|of|where|for|by|at|all|on|that|which|but|not|no)\b")
+
+
+def _list_at(text, names, whole):
+    """The arguments among `names` that `text` begins with a list of; () where it begins with a sentence, or, with `whole`, where
+    the list goes on with something that is no argument."""
+    found, at, closed = [], 0, False
+    while not closed:
+        m = LISTED.match(text, at)
+        if not m or m.group(2) not in names or bool(found) != bool(m.group(1)):
+            break
+        found.append(m.group(2))
+        at, closed = m.end(), "and" in (m.group(1) or "")
+    rest = text[at:]
+    ended = LIST_END.match(rest) or (rest.startswith(", ") and (closed or " and " not in re.split(r"[;.(:]", rest)[0]))
+    return tuple(dict.fromkeys(found)) if ended or (not whole and rest.startswith((", ", " and "))) else ()
 
 
 def served_arguments(words, names):
-    """The arguments among `names` that the refusal `words` (`refusal_words`) lists as served, in its order. A list counts only as
-    a whole: "b, a and x of a filter that starts at rest" names three arguments; "a matrix" and "c and the places of evaluation" are
-    sentences and name none ("a" there is an article), which is no statement that the rule serves nothing."""
-    for lead in (RESPECT, SERVES):
-        at = words.find(lead)
-        if at < 0:
-            continue
-        rest = words[at + len(lead):]
-        listed = [x for x in re.split(r", and |, | and ", rest[:LIST_END.search(rest).start()]) if x]
-        if listed and all(x in names for x in listed):
-            return tuple(dict.fromkeys(listed))
-    return ()
+    """The arguments among `names` that the refusal `words` (`refusal_words`) lists as served, in its order. What it says gradients
+    are taken "with respect to" comes first; else what the rule "serves", or serves its answers "in" ("the answer y, in y0 and
+    args"). Such a list counts only as a whole: "b, a and x of a filter that starts at rest" names three arguments; "a matrix" and
+    "c and the places of evaluation" are sentences and name none ("a" there is an article), which is no statement that the rule
+    serves nothing."""
+    at = words.find(RESPECT)
+    if at >= 0:
+        listed = _list_at(words[at + len(RESPECT):], names, whole=False)
+        if listed:
+            return listed
+    at = words.find(SERVES)
+    if at < 0:
+        return ()
+    said = words[at + len(SERVES):]
+    _, answers, inside = re.split(r"[;.(:]", said)[0].partition(" in ")
+    return _list_at(said, names, whole=True) or (_list_at(inside, names, whole=True) if answers else ())
