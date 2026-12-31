@@ -391,6 +391,7 @@ sparse.linalg.is_sptriangular	decision	whether a matrix is one
 sparse.linalg.spilu	owed	the values of L and U in those of A, the dropped entries standing; splu has the rule
 spatial.distance.is_*	decision	whether a table is one
 spatial.tsearch	decision	which simplex holds a point
+spatial.Delaunay	integer	which points make each simplex and which simplices touch; the points it hands back are the ones it was given
 stats.mode	decision	the most frequent value
 stats.mstats.find_repeats	decision	which values stand more than once
 stats.mstats.mode	decision	the most frequent value

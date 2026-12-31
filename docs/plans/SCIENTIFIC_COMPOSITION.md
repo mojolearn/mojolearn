@@ -1149,7 +1149,7 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
 - **Integrals, steps, forms and fits (lane w1248, 2026-12-31; not compiled, not run).** The 73 names of integrate, interpolate, linalg,
   ndimage and spatial the capability audit found owed. The derivative of an integral, or of a filter by a user's program, is the
   same function over a program that answers the derivative (`optimize/program_slopes.mojo`, the user-model language's own adjoint
-  form cut to what is asked), so no quadrature rule is written twice: `optimize/rules_quadrature.mojo`, `image/rules_callables.mojo`.
+  form cut to what is asked), so no quadrature rule is written twice: `optimize/rules_quadrature.mojo`, `optimize/rules_program_windows.mojo`.
   `solve_bvp` moves by the implicit function theorem on its own collocation (`optimize/rules_bvp.mojo`). A step of a solver object
   is the flow of the equation over the step taken (`optimize/rules_steppers.mojo`): its workspace and its step lengths are held, their
   gradient 0 by that convention, and the state carries the derivative from step to step. Schur, QZ, Hessenberg, LDL and

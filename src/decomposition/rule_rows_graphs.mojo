@@ -39,8 +39,6 @@ struct GraphRules(RuleFamily):
 
     @staticmethod
     def words(name: String) raises -> String:
-        if name == "spatial.SphericalVoronoi":  # (whose table is this unit's)
-            return String(". Its regions are lists of vertices that jump as the points move")
         return graphs_words(name) + neighbours_words(name) + shared_counts_words(name)
 
     @staticmethod

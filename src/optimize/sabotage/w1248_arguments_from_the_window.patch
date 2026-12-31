@@ -1,5 +1,5 @@
---- a/image/rules_callables.mojo
-+++ b/image/rules_callables.mojo
+--- a/optimize/rules_program_windows.mojo
++++ b/optimize/rules_program_windows.mojo
 @@ -226,3 +226,3 @@
      if extra > 0:
 -        made.q = p.reshape(p.sum(p.narrow(pulled, 1, slopes.numbers - extra, extra), [0]), p.dims(q))

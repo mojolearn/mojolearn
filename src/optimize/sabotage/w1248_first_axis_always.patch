@@ -1,5 +1,5 @@
---- a/image/rules_callables.mojo
-+++ b/image/rules_callables.mojo
+--- a/optimize/rules_program_windows.mojo
++++ b/optimize/rules_program_windows.mojo
 @@ -202,3 +202,3 @@
          for k in range(count):  # small-loop(the filtered axes)
 -            numbers.append(p.full([1, 1], Float32(axes[k])))

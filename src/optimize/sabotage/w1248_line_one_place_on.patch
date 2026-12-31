@@ -1,5 +1,5 @@
---- a/image/rules_callables.mojo
-+++ b/image/rules_callables.mojo
+--- a/optimize/rules_program_windows.mojo
++++ b/optimize/rules_program_windows.mojo
 @@ -150,3 +150,3 @@
      var i = p._binary(_MINIMUM, j, p.full([1], Float32(n - 1)))
 -    var along = _index(p, windows, [i, p.sub(j, i)], [reads])  # (reads,): places along the axis, -1 for the constant
