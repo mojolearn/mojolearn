@@ -90,6 +90,7 @@ comptime S_MOVED = 28
 comptime S_SHIFTED = 29
 comptime S_ZERO = 30
 comptime S_EXCESS = 31
+comptime S_LINE = 32
 
 #: the rule of an integral over a part of a piece: Gauss and Legendre's of five points, exact to degree 9
 comptime RULE_POINTS = 5

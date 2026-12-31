@@ -15,11 +15,12 @@ from core.device_lent import device_view
 from core.step_run import StepInts
 from sampling.body import DRAW_AGAIN, DRAW_ASKS
 from sampling.density import ASK_CDF, ASK_PDF, ON_DEVICE, Density, Run, run_of
+from sampling.kept import table_placed
 from sampling.words import (
     BLOCK, RANGE, ROUNDS, RULE_POINTS, S_ALIAS, S_ALIAS_DRAW, S_BELOW, S_CANDIDATE, S_CDF, S_EXCESS, S_FLAGGED, S_GAP, S_GATHER,
-    S_GUIDE, S_GUIDED, S_HAT_PPF, S_IDENTITY, S_JUDGE, S_LIST, S_MOVED, S_NODES, S_NUMBERS, S_PARTIAL, S_PPF, S_RUNNING, S_SHIFTED,
-    S_SUM, S_TANGENTS, S_TIMES, S_UNIFORM, S_WHOLE, S_WORST, S_WORST_OF, S_WRONG, S_ZERO, T_COUNT, T_FIRST, T_GUIDE, T_HEAD, T_KIND,
-    T_MAGIC, TABLE_ALIAS, TABLE_GUIDE, TABLE_HAT, TABLE_MAGIC, T_AREA,
+    S_GUIDE, S_GUIDED, S_HAT_PPF, S_IDENTITY, S_JUDGE, S_LINE, S_LIST, S_MOVED, S_NODES, S_NUMBERS, S_PARTIAL, S_PPF, S_RUNNING, S_SHIFTED,
+    S_SUM, S_TANGENTS, S_TIMES, S_UNIFORM, S_WHOLE, S_WORST, S_WORST_OF, S_WRONG, S_ZERO, T_COUNT, T_FIRST, T_GUIDE, T_HEAD, T_HIGH,
+    T_KIND, T_LOW, T_MAGIC, TABLE_ALIAS, TABLE_GUIDE, TABLE_HAT, TABLE_MAGIC, T_AREA,
 )
 from sampling.real import Real, real, whole
 from std.math import ceildiv
@@ -182,9 +183,10 @@ def seed_ints(seed: UInt64) -> List[Int32]:
 def rejection_draws(mut f: Density, table: List[UInt64], n: Int, seed: UInt64, wanted: Wanted) raises:
     """`n` draws of a hat's or a ratio of uniforms' density (module note)."""
     var part = min(n, RANGE)
-    var words = table.copy()
+    var words = List[UInt64]()
     f.put(words, ASK_PDF)
-    var x = len(words)
+    var held = len(words)
+    var x = held + len(table)
     var h = x + part
     var asked = h + part
     var v = asked + part
@@ -192,6 +194,7 @@ def rejection_draws(mut f: Density, table: List[UInt64], n: Int, seed: UInt64, w
     var room = answers + part
     var scratch = room + blocks_room(part)
     var run = run_of(seed_ints(seed), 2 + 4 * part, words^, scratch + f.scratch(ASK_PDF, part))
+    table_placed(run, table, held)
     var squeezed = Real(table[T_KIND]).same(whole(TABLE_HAT))
     var states = 2 + 2 * part
     var picked = 2 + 3 * part
@@ -203,7 +206,7 @@ def rejection_draws(mut f: Density, table: List[UInt64], n: Int, seed: UInt64, w
         var next = 2 + part
         run.run[S_IDENTITY](count, count, StepInts(a0=now))
         for tried in range(ROUNDS):  # driver-loop: over the rounds
-            run.run[S_CANDIDATE](open, 400 * open, StepInts(a0=0, a1=x, a2=h, a3=tried, a4=now, a5=states, a6=first, a7=answers))
+            run.run[S_CANDIDATE](open, 400 * open, StepInts(a0=held, a1=x, a2=h, a3=tried, a4=now, a5=states, a6=first, a7=answers))
             var some = open
             if squeezed:
                 some = _listed(run, states, open, DRAW_ASKS, picked, -1, room)
@@ -224,24 +227,23 @@ def rejection_draws(mut f: Density, table: List[UInt64], n: Int, seed: UInt64, w
 def uniform_draws(table: List[UInt64], n: Int, seed: UInt64, moved: List[UInt64], wanted: Wanted) raises:
     """`n` draws whose table answers a probability: an inverse in pieces, a guide or an alias table. The last two are int64."""
     var part = min(n, RANGE)
-    var words = table.copy()
-    var place = len(words)
-    words.extend(moved.copy())
-    var u = len(words)
+    var held = len(moved)  # (loc and scale are the first words)
+    var u = held + len(table)
     var answers = u + part
     var kind = dto_int(table[T_KIND])
-    var run = run_of(seed_ints(seed), 2, words^, answers + part)
+    var run = run_of(seed_ints(seed), 2, moved.copy(), answers + part)
+    table_placed(run, table, held)
     var first = 0
     while first < n:  # driver-loop: over the ranges of draws (one unless they are very many)
         var count = min(part, n - first)
         if kind == TABLE_ALIAS:
-            run.run[S_ALIAS_DRAW](count, 200 * count, StepInts(a0=0, a1=answers, a2=first))
+            run.run[S_ALIAS_DRAW](count, 200 * count, StepInts(a0=held, a1=answers, a2=first))
         else:
             run.run[S_UNIFORM](count, 100 * count, StepInts(a0=u, a1=first))
             if kind == TABLE_GUIDE:
-                run.run[S_GUIDED](count, 20 * count, StepInts(a0=u, a1=answers, a2=0, a3=1))
+                run.run[S_GUIDED](count, 20 * count, StepInts(a0=u, a1=answers, a2=held, a3=1))
             else:
-                run.run[S_PPF](count, 100 * count, StepInts(a0=u, a1=answers, a2=0, a3=place, a4=-1))
+                run.run[S_PPF](count, 100 * count, StepInts(a0=u, a1=answers, a2=held, a3=0, a4=-1))
         give(run, answers, count, wanted, first)
         first += count
 
@@ -250,24 +252,23 @@ def table_at_points(table: List[UInt64], points: Given, moved: List[UInt64], wha
     """S_PPF, S_CDF, S_HAT_PPF or S_GUIDED at the caller's numbers."""
     var n = points.count
     var part = min(n, RANGE)
-    var words = table.copy()
-    var place = len(words)
-    words.extend(moved.copy())
-    var x = len(words)
+    var held = len(moved)  # (loc and scale are the first words)
+    var x = held + len(table)
     var answers = x + part
-    var run = run_of(List[Int32](), 1, words^, answers + part)
+    var run = run_of(List[Int32](), 1, moved.copy(), answers + part)
+    table_placed(run, table, held)
     var first = 0
     while first < n:  # driver-loop: over the ranges of numbers (one unless they are very many)
         var count = min(part, n - first)
         take(run, points, first, count, x)
         if what == S_PPF:
-            run.run[S_PPF](count, 100 * count, StepInts(a0=x, a1=answers, a2=0, a3=place, a4=-1))
+            run.run[S_PPF](count, 100 * count, StepInts(a0=x, a1=answers, a2=held, a3=0, a4=-1))
         elif what == S_CDF:
-            run.run[S_CDF](count, 400 * count, StepInts(a0=x, a1=answers, a2=0, a3=place))
+            run.run[S_CDF](count, 400 * count, StepInts(a0=x, a1=answers, a2=held, a3=0))
         elif what == S_HAT_PPF:
-            run.run[S_HAT_PPF](count, 100 * count, StepInts(a0=x, a1=answers, a2=0))
+            run.run[S_HAT_PPF](count, 100 * count, StepInts(a0=x, a1=answers, a2=held))
         else:
-            run.run[S_GUIDED](count, 20 * count, StepInts(a0=x, a1=answers, a2=0, a3=0))
+            run.run[S_GUIDED](count, 20 * count, StepInts(a0=x, a1=answers, a2=held, a3=0))
         give(run, answers, count, wanted, first)
         first += count
 
@@ -275,13 +276,34 @@ def table_at_points(table: List[UInt64], points: Given, moved: List[UInt64], wha
 # ---------------------------------------------------------------- how far an inverse is off
 
 
-def errors_of(mut f: Density, table: List[UInt64], n: Int, seed: UInt64, of_x: Bool) raises -> List[Float64]:
-    """Over n uniform probabilities u: the largest and the mean |cdf(ppf(u)) - u|, and (`of_x`) the largest distance of ppf(u) from
-    the law's own quantile, over the quantile's size where that is above 1; NaN when it was not asked."""
+def errors_of(mut f: Density, table: List[UInt64], n: Int, seed: UInt64, moved: List[UInt64], of_x: Bool) raises -> List[Float64]:
+    """Over n uniform probabilities u: the largest and the mean |cdf(ppf(u)) - u|, and (`of_x`) the largest distance of loc + scale ppf(u)
+    from the law's own quantile there, over its size where that is above 1; NaN when it was not asked. cdf is the one held to the
+    table's domain: the caller's, or the law's, less its value at the lower end and over its rise."""
+    var bottom = real(0.0)
+    var held = real(1.0)
+    var ends: List[Real] = [Real(table[T_LOW]), Real(table[T_HIGH])]
+    for side in range(2):  # small-loop(the domain's ends)
+        if ends[side].finite():
+            var at: List[Real] = [ends[side]]
+            var v = f.values(ASK_CDF, at)[0]
+            if side == 0:
+                bottom = v
+            else:
+                held = v
+    held = held - bottom
     var words = table.copy()
     var place = len(words)
     words.append(D64_ZERO)
     words.append(D64_ONE)
+    var inward = len(words)
+    words.append((-(bottom / held)).w)
+    words.append((real(1.0) / held).w)
+    var outward = len(words)
+    words.append(bottom.w)
+    words.append(held.w)
+    var line = len(words)
+    words.extend(moved.copy())
     f.put(words, ASK_CDF)
     var u = len(words)
     var x = u + n
@@ -292,13 +314,17 @@ def errors_of(mut f: Density, table: List[UInt64], n: Int, seed: UInt64, of_x: B
     var run = run_of(seed_ints(seed), 2, words^, scratch + f.scratch(ASK_CDF, n))
     run.run[S_UNIFORM](n, 100 * n, StepInts(a0=u, a1=0))
     run.run[S_PPF](n, 100 * n, StepInts(a0=u, a1=x, a2=0, a3=place, a4=-1))
-    f.ask(run, ASK_CDF, x, n, back, scratch)
+    f.ask(run, ASK_CDF, x, n, gap, scratch)
+    run.run[S_LINE](n, 2 * n, StepInts(a0=gap, a1=back, a2=inward))
     run.run[S_GAP](n, 4 * n, StepInts(a0=back, a1=u, a2=gap, a3=0))
     var worst = worst_of(run, gap, n, room)
     var made: List[Float64] = [Real(worst[0]).value(), (Real(worst[1]) / whole(n)).value(), Real(D64_NAN).value()]
     if of_x:
-        f.quantiles_in(run, u, n, back)
-        run.run[S_GAP](n, 4 * n, StepInts(a0=x, a1=back, a2=gap, a3=1))
+        run.run[S_LINE](n, 2 * n, StepInts(a0=u, a1=gap, a2=outward))
+        f.quantiles_in(run, gap, n, u)
+        run.run[S_LINE](n, 2 * n, StepInts(a0=u, a1=back, a2=line))
+        run.run[S_LINE](n, 2 * n, StepInts(a0=x, a1=u, a2=line))
+        run.run[S_GAP](n, 4 * n, StepInts(a0=u, a1=back, a2=gap, a3=1))
         made[2] = Real(worst_of(run, gap, n, room)[0]).value()
     return made^
 

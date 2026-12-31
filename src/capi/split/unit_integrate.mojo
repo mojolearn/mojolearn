@@ -11,7 +11,7 @@ from core.member_schema_seam import schema_rows_put
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 # lane w816: sobol_indices' points and a UserObjective's values at them (optimize/seam_program_points.mojo)
-from core.seam_ids_u3 import SEAM_PROGRAM_OVER, SEAM_PROGRAM_VALUES, SEAM_SOBOL_POINTS
+from core.seam_ids_u3 import SEAM_ENGINE_POINTS, SEAM_PROGRAM_OVER, SEAM_PROGRAM_VALUES, SEAM_SOBOL_POINTS
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM, split_int, split_not_here, split_put_result, split_table_at,
     split_unit_fail, split_unit_hello,
@@ -20,7 +20,7 @@ from core.split_unit_fn import split_put_function_route
 from core.split_unit_names import SPLIT_UNIT_INTEGRATE
 from optimize.function_rows_integrate import fn_integrate_route_serves, fn_integrate_route
 from optimize.program_over import program_over  # lane w864: ndimage's functions of a caller's function
-from optimize.program_points import program_values, sobol_points
+from optimize.program_points import engine_points, program_values, sobol_points
 from optimize.program_request import ProgramRequest
 
 
@@ -31,6 +31,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     if seam == SEAM_SOBOL_POINTS:  # lane w816: once per sobol_indices call of a function, and the next one
         sobol_points(split_int(aa, na, 0), split_int(pp, np, 1), split_int(pp, np, 2),
                      bitcast[DType.uint64](Int64(split_int(pp, np, 3))))
+        return
+    if seam == SEAM_ENGINE_POINTS:  # lane w1237: once per quasi-random call of stats.sampling
+        engine_points(split_int(aa, na, 0), split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
+                      bitcast[DType.uint64](Int64(split_int(pp, np, 4))))
         return
     if seam == SEAM_PROGRAM_VALUES:
         var where = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))

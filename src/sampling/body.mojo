@@ -22,7 +22,7 @@ from usermodel.eval import um_forward, um_header, um_jacobian_column, um_ref
 from usermodel.words import UH_OUT
 from sampling.words import (
     BLOCK, DRAW_PURPOSE, RULE_POINTS, S_ALIAS, S_ALIAS_DRAW, S_BELOW, S_CANDIDATE, S_CDF, S_EXCESS, S_FLAGGED, S_GAP, S_GATHER,
-    S_GUIDE, S_GUIDED, S_HAT_PPF, S_IDENTITY, S_JUDGE, S_LIST, S_MOVED, S_NODES, S_NUMBERS, S_PARTIAL, S_PPF, S_PROGRAM, S_RUNNING,
+    S_GUIDE, S_GUIDED, S_HAT_PPF, S_IDENTITY, S_JUDGE, S_LINE, S_LIST, S_MOVED, S_NODES, S_NUMBERS, S_PARTIAL, S_PPF, S_PROGRAM, S_RUNNING,
     S_SHIFTED, S_SUM, S_TANGENTS, S_TIMES, S_UNIFORM, S_WHOLE, S_WORST, S_WORST_OF, S_WRONG, S_ZERO, T_A, T_AREA, T_B, T_C, T_COUNT,
     T_D, T_FIRST, T_FORM, T_GUIDE, T_HEAD, T_HIGH, T_KIND, T_LAST, T_LOW, T_ORDER, TABLE_HAT, TWO_M53, rule_node, rule_weight,
 )
@@ -508,3 +508,6 @@ struct SamplingBody(StepBody):
             u[unsafe_offset=q.a0 + t * q.a5] = dneg(dmul(u[unsafe_offset=q.a1 + t], moved))
         elif STEP == S_ZERO:
             u[unsafe_offset=q.a0 + t] = D64_ZERO
+        elif STEP == S_LINE:
+            # a0 the numbers, a1 a line of them: the word at a2, and the one behind it times each
+            u[unsafe_offset=q.a1 + t] = dadd(u[unsafe_offset=q.a2], dmul(u[unsafe_offset=q.a2 + 1], u[unsafe_offset=q.a0 + t]))

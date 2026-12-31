@@ -51,6 +51,10 @@ def run_of(var ints: List[Int32], int_room: Int, var words: List[UInt64], room: 
     var ctx = List[DeviceContext]()
     comptime if ON_DEVICE:
         ctx.append(sequence_ctx())
+    if len(ints) == 0:  # (an upload of nothing is none)
+        ints.append(Int32(0))
+    if len(words) == 0:
+        words.append(UInt64(0))
     return Run(ctx^, ints^, int_room, words^, room)
 
 
