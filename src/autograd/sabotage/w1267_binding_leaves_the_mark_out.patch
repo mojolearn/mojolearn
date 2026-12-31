@@ -1,0 +1,12 @@
+diff --git a/autograd/function_bind.mojo b/autograd/function_bind.mojo
+--- a/autograd/function_bind.mojo
++++ b/autograd/function_bind.mojo
+@@ -1398,7 +1398,5 @@
+             b.put(String(", "))
+         _mark(FN_INPUT_MARK, b)
+-        b.put(String(which) + ", ")
+-        json_escape_into(b.body, FN_INPLACE_MARK)
+-        b.put(String(": true}"))
++        b.put(String(which) + "}")  # SABOTAGE w1267-binding-leaves-the-mark-out (lane w1267): a tensor given for an array the function writes is named as any input
+     if several:
+         b.put(String("]"))

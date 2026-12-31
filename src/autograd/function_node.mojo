@@ -161,6 +161,9 @@ comptime FN_WRITES_THERE = "@writes:"
 #: lane w998a: core/function_call.mojo FUNCTION_WRITES_NO_GRAD, restated: the name the front is asked under whether the
 #: reference writes an in-place array under no_grad (torch.nn.init's tensor, clip_grad_norm_'s gradients)
 comptime FN_WRITES_NO_GRAD = "@nograd:"
+#: lane w1267: core/function_call.mojo FUNCTION_WRITES_ANY, restated: the name the front is asked under whether the
+#: function writes an array in place at all (`fn_plan_marks`: the refusal of a tensor lent there without the mark)
+comptime FN_WRITES_ANY = "@inplace:"
 #: core/function_call.mojo FUNCTION_TAKES_COMPLEX, restated: whether an array takes complex elements
 comptime FN_TAKES_COMPLEX = "@complex:"
 #: lanes w998, w998a: the bits of `FnPlan.special`, the ONE word a node call reads for everything lane w998 added. A
@@ -471,8 +474,26 @@ def fn_plan_marks(mut plan: FnPlan) raises:
                 or verify_c_function_reads(plan.function, String(FN_TAKES_TEXT) + plan.keys[plan.args.value_at[v]]) != 0):
             plan.special |= FN_SP_TEXT_VALUE
     var alone = 0
+    var of_function = plan.member.kind == MEMBER_NONE
     for k in range(len(plan.args.forms)):  # small-loop(the node's array arguments, once per node per session)
         var form = plan.args.forms[k]
+        # lane w1267, THE MARK IS THE ONE SOURCE OF "THIS CALL WRITES AN OPERAND". The planner, the memory plan and the
+        # solvers' replay read a call's words (autograd/op_declared.mojo `op_function_lifetime`: "@inplace"), and the
+        # tape's version counter moves for a marked argument alone (FN_SP_WRITES below). Session.function's binding
+        # writes the mark for every tensor given to an array the function writes (autograd/function_bind.mojo
+        # `_put_written`), but a node's words may come from a program file nobody of this library wrote, and every
+        # other form was lent as any input is (the tensor's own words, by address): the function then wrote a tensor
+        # no word of the node named, no version moved, and each of those readers took the call for one that writes
+        # nothing. Refused here, where the node's plan is made, before anything runs: an array the function writes
+        # (its schema's "inplace": the front's answer, FN_WRITES_ANY) takes a tensor under the mark or nothing.
+        # COST: one question of the front per array argument that is not marked as written, once per node per
+        # session (never by a call); an estimator's method has no such array and is asked nothing.
+        if (of_function and form != FN_ARG_WRITTEN and form != FN_ARG_WRITTEN_ITEM and form != FN_ARG_STATE_HELD
+                and verify_c_function_reads(plan.function, String(FN_WRITES_ANY) + plan.array_keys[k]) != 0):
+            raise Error("TypeError: Session.function: " + plan.name + ": argument '" + plan.array_keys[k] + "' is an "
+                + "array the function writes in place, and the node's arguments do not say so: a tensor written in "
+                + "place is named {\"@input\": i, \"@inplace\": true} (Session.function writes the mark for a tensor "
+                + "given there); leave the argument out, or name the tensor so")
         if form < FN_ARG_MARKED:
             continue
         plan.special |= FN_SP_MARKED

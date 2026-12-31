@@ -147,14 +147,18 @@ struct StepFold(Movable, StepConstants):
         self.handed = 0
 
     def __init__(out self, var kinds: List[Int]):
+        # (lane w1267: the two lists are filled as locals and moved in, so no method of a field is called on a `self`
+        # whose other fields are not yet set; the same appends, once a fit)
         var count = 0
-        self.buffers = List[FP]()
-        self.shapes = List[ShapeN]()
+        var buffers = List[FP](capacity=max(len(kinds), 1))
+        var shapes = List[ShapeN](capacity=max(len(kinds), 1))
         for k in range(len(kinds)):  # driver-loop: over the description's nodes, once a fit
             if kinds[k] == FOLD_KEPT:
                 count += 1
-            self.buffers.append(dummy_ptr())
-            self.shapes.append(ShapeN.scalar())
+            buffers.append(dummy_ptr())
+            shapes.append(ShapeN.scalar())
+        self.buffers = buffers^
+        self.shapes = shapes^
         self.kinds = kinds^
         self.kept = count
         self.is_live = False

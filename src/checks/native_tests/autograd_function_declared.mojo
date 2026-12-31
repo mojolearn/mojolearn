@@ -14,8 +14,12 @@ HAND, from the words `fn_node_words` makes of a path and the JSON object of a ca
   3  "PCA" with {"n_components": 2}: a class's constructor writes no operand: OPL_LENDS (4).
   4  a record of four words (no function node's): OPL_UNDECLARED (0); and a string VALUE that spells the mark,
      {"note": "@state"}: read as the mark, the safe side: OPL_UNDECLARED (0).
-The fault arm: autograd/sabotage/w1233_function_state_mark_unread.patch (the "@state" mark is not looked for: case 2
-answers 4).
+  5  (lane w1267) "linalg.norm" with {"a": {"@input": 0}}: a tensor READ: OPL_LENDS (4). The mark test read "@inp",
+     which "@input" begins with, so this call answered 0 and no call that names a tensor was ever a reader that writes
+     nothing; cases 0 and 3 name no tensor and did not see it. And "special.erf" with the saved form of an out=,
+     {"x": {"@input": 0}, "out": {"@input": 1, "@inplace": true}}: OPL_UNDECLARED (0).
+The fault arms: autograd/sabotage/w1233_function_state_mark_unread.patch (the "@state" mark is not looked for: case 2
+answers 4); autograd/sabotage/w1267_inplace_mark_unread.patch (the "@inplace" mark is not seen: cases 1 and 5 answer 4).
 """
 from autograd.function_node_words import fn_node_words
 from autograd.op_declared import op_function_lifetime, OPL_UNDECLARED, OPL_LENDS
@@ -42,6 +46,11 @@ def test_function_declared() raises:
             "function declared case 4: four words are taken for a function node")
     require(_declared(String("pde.heat"), String("{\"note\": \"@state\"}")) == OPL_UNDECLARED,
             "function declared case 4: a value that spells the mark is not read as the mark")
+    require(_declared(String("linalg.norm"), String("{\"a\": {\"@input\": 0}}")) == OPL_LENDS,
+            "function declared case 5: a call that reads a tensor is declared one that may write it (\"@input\" read as \"@inplace\")")
+    require(_declared(String("special.erf"),
+                      String("{\"x\": {\"@input\": 0}, \"out\": {\"@input\": 1, \"@inplace\": true}}")) == OPL_UNDECLARED,
+            "function declared case 5: a call that passes out= is declared a reader that writes nothing")
 
 
 def main() raises:

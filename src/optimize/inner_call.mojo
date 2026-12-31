@@ -4,7 +4,8 @@
 ...) and the polishing step of its global searches are minimize, minimize_scalar and least_squares with another
 signature, so they build that function's own request (optimize/optimize_fn_entry.mojo's layout), run it as it is and
 answer its fields under their names. Python-free, no state; once per call."""
-from core.member_abi import MEMBER_U8
+from core.device_write import DEVICE_ARRAY_BIT  # lane w1267: `lend_there` (what `on_device` reads of a dtype word)
+from core.member_abi import MEMBER_F32, MEMBER_U8
 from core.result_store import ResultArray, result_at, result_field, result_release
 from optimize.fn_shared import A_ARGS, A_RULE_ARGS, F_ARGS, F_RULE_ARGS, I_ARGS, I_RULE_ARGS, S_ARGS
 from optimize.lent_parts import I_DTYPE, S_DTYPE
@@ -67,6 +68,16 @@ struct InnerCall(Movable):
         self.q[slot] = len(shape)
         for k in range(len(shape)):  # small-loop(the extents of one array)
             self.q[8 + 8 * slot + k] = shape[k]
+
+    def lend_there(mut self, address: Int, shape: List[Int]):
+        """x0 (array 0) of float32 words that lie at device `address` (lane w1267), in the form a caller's own lent x0
+        comes in (`array`: the address, and the dtype word that says where it lies): the entry reads them there (lane
+        w922) and leaves on the device what it leaves there for such a call. The caller keeps the words to the run's end."""
+        self.a[0] = address
+        self.q[0] = len(shape)
+        self.q[I_DTYPE] = MEMBER_F32 | DEVICE_ARRAY_BIT
+        for k in range(len(shape)):  # small-loop(the extents of one array)
+            self.q[8 + k] = shape[k]
 
     def option(mut self, key: String, value: Float64):
         if len(self.values) > 0:

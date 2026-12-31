@@ -12,9 +12,9 @@ number each), THROUGH THE SOLVERS' REPLAY DOOR (usermodel/replay.mojo), on the C
 and the two words of the third are compared with the first two BIT FOR BIT. A program the door refuses to batch (its
 function's row does not reach the session as elementwise) is counted REFUSED, never passed.
 
-The cases are generated (tools/ops/elementwise_door_check.py writes src/checks/replay_points_cases.mojo and the verify
-lanes that save the programs); the directory the programs were saved in is the environment's
-MOJOLEARN_REPLAY_POINTS_DIR. A test tool: no product unit imports it. The reusable body is here; `main` is in
+The cases are generated (tools/ops/elementwise_door_check.py writes the case files, one a core, which
+src/checks/replay_points_check.mojo reads, and the verify lanes that save the programs: every function that declares
+elementwise, lane w1267); the directory the programs were saved in is the environment's MOJOLEARN_REPLAY_POINTS_DIR. A test tool: no product unit imports it. The reusable body is here; `main` is in
 src/checks/replay_points_check.mojo (AGENTS.md part 6: a module with `main` is not imported)."""
 from std.memory import bitcast
 from usermodel.replay import Lent, ProgramReplay

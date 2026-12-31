@@ -16,12 +16,12 @@ BY HAND:
        (yes, R, no) = READ + REPEATABLE = 3;   (yes, 0, no) = 1 (a function that declares nothing is never merged);
        (yes, R + E, no) = 1 + 2 + 8 = 11;   (yes, E, no) = 1;   (yes, process state, no) = READ + WORLD = 5;
        (yes, R + process state, no) = 5;   (yes, R, yes) = 1 (a draw is never repeatable);   (no, R, no) = 1;
-       LANE w1263, the fourth fact (the CALL names an array its function writes; W = the function's description says
-       it writes an array, an optional out= too): (yes, R + E + W, no, no) = 11 (erf(x): the out= left out);
-       (yes, R + W, no, yes) = READ + WORLD = 5 (erf(x, out=y)); (no, W, yes, yes) = 5.
-     WHICH NAMES A FUNCTION MAY WRITE (`call_names_written`, from its signature): of "@x,>@out;;;" the name "out", so
-       {"x": ..} names none, {"x": .., "out": ..} names one with its "@inplace" mark and without it, and "output" is
-       another name; of "@a,n,(b:@lo:@hi,-@work,-m,*,>dst;;;" the names lo, hi, work and dst (a, n, m and b are not).
+       LANE w1263 (W = the function's description says it writes an array, an optional out= too): W is no part of
+       the rule: (yes, R + E + W, no) = 11 (erf(x): the out= left out); (no, R + W, no) = 1 (erf(x, out=y) carries
+       "@inplace", so it does not read alone; and its own words declare OPL_UNDECLARED, so `call_stamps` never asks:
+       case 5). LANE w1267: the fourth fact, `call_names_written`, is gone with its cause: a node that names an array
+       its function writes WITHOUT the mark is refused where its plan is made (autograd/function_node.mojo
+       `fn_plan_marks`), so the mark is the one source.
      A PROGRAM IS ELEMENTWISE (`program_elementwise`) when every node is: exp(x) + x is; exp(x) then a sum is not; a
        call is not where no stamp says so (this check asks no front: a call's stamp is READ alone here).
      THE MARKS: {"x": {"@input": 0}, "k": {"@value": 1}} reads alone; {"f": {"@make": "UserObjective"}}, {"@new": {}}
@@ -57,7 +57,7 @@ from autograd.op_declared import OPN_READ, OPN_REPEATABLE, OPN_WORLD, OPN_ELEMEN
 from autograd.program import OpsProgram
 from autograd.program_calls import GRAPH_FUNCTION_REPEATS, call_reads_alone, call_stamp_of, signature_takes_seed
 from autograd.program_calls import program_elementwise
-from autograd.program_calls import call_names_written, GRAPH_FUNCTION_MERGE  # lane w1263
+from autograd.program_calls import GRAPH_FUNCTION_MERGE  # lane w1263
 from autograd.program_optimize import (
     GRAPH_FUNCTION_DECLARED, GRAPH_FUNCTION_STEP, _merge_equal, program_placement, program_step_placement, step_record,
 )
@@ -113,52 +113,29 @@ def _with_weight(mut p: OpsProgram):
 
 def test_call_stamp() raises:
     # audit w1251a: the function's own declaration decides (R = its row says repeatable, E = elementwise)
-    require(call_stamp_of(True, _REPEATABLE, False, False) == OPN_READ + OPN_REPEATABLE,
+    require(call_stamp_of(True, _REPEATABLE, False) == OPN_READ + OPN_REPEATABLE,
             "function calls case 0: a call of a function that declares itself repeatable is not stamped so")
-    require(call_stamp_of(True, 0, False, False) == OPN_READ,
+    require(call_stamp_of(True, 0, False) == OPN_READ,
             "function calls case 0: a function that declares nothing is stamped repeatable (no fact is not a fact)")
-    require(call_stamp_of(True, _REPEATABLE + _ELEMENTWISE, False, False) == OPN_READ + OPN_REPEATABLE + OPN_ELEMENTWISE,
+    require(call_stamp_of(True, _REPEATABLE + _ELEMENTWISE, False) == OPN_READ + OPN_REPEATABLE + OPN_ELEMENTWISE,
             "function calls case 0: a function that declares itself elementwise is not stamped so")
-    require(call_stamp_of(True, _ELEMENTWISE, False, False) == OPN_READ,
+    require(call_stamp_of(True, _ELEMENTWISE, False) == OPN_READ,
             "function calls case 0: elementwise without repeatable is stamped")
-    require(call_stamp_of(True, _PROCESS_STATE, False, False) == OPN_READ + OPN_WORLD,
+    require(call_stamp_of(True, _PROCESS_STATE, False) == OPN_READ + OPN_WORLD,
             "function calls case 0: a function of the process's state is not stamped so")
-    require(call_stamp_of(True, _REPEATABLE + _PROCESS_STATE, False, False) == OPN_READ + OPN_WORLD,
+    require(call_stamp_of(True, _REPEATABLE + _PROCESS_STATE, False) == OPN_READ + OPN_WORLD,
             "function calls case 0: a function of the process's state is repeatable")
-    require(call_stamp_of(True, _REPEATABLE, True, False) == OPN_READ,
+    require(call_stamp_of(True, _REPEATABLE, True) == OPN_READ,
             "function calls case 0: a function that takes a seed is repeatable")
-    require(call_stamp_of(False, _REPEATABLE, False, False) == OPN_READ,
+    require(call_stamp_of(False, _REPEATABLE, False) == OPN_READ,
             "function calls case 0: a call that names an object is repeatable")
-    # lane w1263: the function has an out= (its description says it writes an array); the CALL decides
-    require(call_stamp_of(True, _REPEATABLE + _ELEMENTWISE + _WRITES_IN_PLACE, False, False)
+    # lane w1263: the function has an out= (its description says it writes an array): no part of the rule. A call
+    # that is given the out= carries "@inplace" and does not read alone (lane w1267: the mark is the one source)
+    require(call_stamp_of(True, _REPEATABLE + _ELEMENTWISE + _WRITES_IN_PLACE, False)
             == OPN_READ + OPN_REPEATABLE + OPN_ELEMENTWISE,
             "function calls case 0: a call that leaves the function's out= out is not stamped as its row says")
-    require(call_stamp_of(True, _REPEATABLE + _WRITES_IN_PLACE, False, True) == OPN_READ + OPN_WORLD,
-            "function calls case 0: a call that names an array to write is repeatable, or bars nothing")
-    require(call_stamp_of(False, _WRITES_IN_PLACE, True, True) == OPN_READ + OPN_WORLD,
-            "function calls case 0: a call that names an array to write, of a function that declares nothing, bars nothing")
-    # the signature says which names a function may write: ">@out" (an out=), "-@work" (no argument of the reference's),
-    # an item of "(b:@lo:@hi"; a plain "@x" is never one, and a value's C name ("-n") is no array
-    var erf = String("@x,>@out;;;")
-    require(not call_names_written(String("{\"x\": {\"@input\": 0}}"), erf),
-            "function calls case 0: erf(x) names its out=")
-    require(call_names_written(String("{\"x\": {\"@input\": 0}, \"out\": {\"@input\": 1, \"@inplace\": true}}"), erf),
-            "function calls case 0: erf(x, out=y) does not name its out=")
-    require(call_names_written(String("{\"x\": {\"@input\": 0}, \"out\": {\"@input\": 1}}"), erf),
-            "function calls case 0: an out= named without its mark is not seen")
-    require(not call_names_written(String("{\"x\": {\"@input\": 0}, \"output\": 1}"), erf),
-            "function calls case 0: a longer name is read as the out=")
-    var hidden = String("@a,n,(b:@lo:@hi,-@work,-m,*,>dst;;;")
-    require(not call_names_written(String("{\"a\": {\"@input\": 0}, \"n\": 2, \"m\": 1, \"b\": 0}"), hidden),
-            "function calls case 0: a plain array, two values and an argument of items are read as written")
-    require(call_names_written(String("{\"a\": {\"@input\": 0}, \"hi\": {\"@input\": 1}}"), hidden),
-            "function calls case 0: an item that may be written is not fenced")
-    require(call_names_written(String("{\"a\": {\"@input\": 0}, \"work\": {\"@input\": 1}}"), hidden),
-            "function calls case 0: an array that is no argument of the reference's is not fenced")
-    require(call_names_written(String("{\"a\": {\"@input\": 0}, \"dst\": {\"@input\": 1}}"), hidden),
-            "function calls case 0: the dst of an output is not fenced")
-    require(not call_names_written(String("{\"a\": {\"@input\": 0}}"), String(";;;")),
-            "function calls case 0: a signature of no argument names something written")
+    require(call_stamp_of(False, _REPEATABLE + _WRITES_IN_PLACE, False) == OPN_READ,
+            "function calls case 0: a call that passes out= is stamped repeatable")
     require(call_reads_alone(String("{\"x\": {\"@input\": 0}, \"k\": {\"@value\": 1}}")),
             "function calls case 0: a tensor and a value are not read as marks that read alone")
     require(call_reads_alone(String("{}")), "function calls case 0: a call without a mark")

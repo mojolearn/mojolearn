@@ -1,0 +1,9 @@
+diff --git a/autograd/op_declared.mojo b/autograd/op_declared.mojo
+--- a/autograd/op_declared.mojo
++++ b/autograd/op_declared.mojo
+@@ -501,4 +501,4 @@
+             if (words[i + 2] == 105 and words[i + 3] == 110 and words[i + 4] == 112 and i + 5 < end
+-                    and words[i + 5] == 108):  # "@inpl(ace)
++                    and words[i + 5] == 0):  # SABOTAGE w1267-inplace-mark-unread (lane w1267): a call that writes a tensor in place is declared a reader that writes nothing
+                 return OPL_UNDECLARED
+             if (i + 7 < end and words[i + 2] == 115 and words[i + 3] == 116 and words[i + 4] == 97

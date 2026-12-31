@@ -204,10 +204,10 @@
 #   A RECORDED CHAIN'S TAG WAS THE RMS NORM'S (208): autograd/chain_rule.mojo CHAIN_TAG is 212 (its note: with the chain's
 #     backward on, every backward through an rms_norm was the chain's).
 #   THE STAMP IS OF THE CALL (autograd/program_calls.mojo): a function with an optional out= is as repeatable as its row
-#     says where the call leaves it out; a call that names an array its function may write bars the merge behind it.
+#     says where the call leaves it out. LANE w1267: a call given an out= carries "@inplace" or its plan is refused.
 #   TWO EQUAL CALLS MADE ONE IS OFF (GRAPH_FUNCTION_MERGE there: the rows' 4,332 declarations were not read body by
-#     body, and one false one is a wrong answer; the run that decides it is named). The barriers and everything
-#     GRAPH_FUNCTION_STEP gives stay ON. Every other switch is as lane w1251a's audit left it.
+#     body, and one false one is a wrong answer; lane w1267 wrote the run and the one line it flips). The barriers and
+#     everything GRAPH_FUNCTION_STEP gives stay ON. Every other switch is as lane w1251a's audit left it.
 from std.sys.compile import is_defined
 from checks.mode_policy import FAST_BUILD
 from autograd.program import OpsProgram
