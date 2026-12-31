@@ -1,0 +1,8 @@
+diff --git a/odr/solve.mojo b/odr/solve.mojo
+--- a/odr/solve.mojo
++++ b/odr/solve.mojo
+@@ -657,3 +657,3 @@
+             self.descend(c)
+-            if not self.g.implicit or self.info == ODR_LIMIT:
++            if self.info != 0:  # SABOTAGE (w1239-one-penalty)
+                 return

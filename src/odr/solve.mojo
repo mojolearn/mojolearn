@@ -159,7 +159,6 @@ struct OdrRun(Movable):
     var we_given: Int
     var wd_given: Int
     var fix_given: Int
-    var scale_given: Int
     var beta: Int
     var beta2: Int
     var delta: Int
@@ -242,8 +241,6 @@ struct OdrRun(Movable):
         at += weight_words(g.data.wd, m, n)
         self.fix_given = at
         at += n * m if g.data.fix == 2 else m
-        self.scale_given = at
-        at += m
         self.beta = at
         at += p
         self.beta2 = at

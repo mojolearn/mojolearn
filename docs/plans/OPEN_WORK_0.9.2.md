@@ -2217,7 +2217,7 @@ His first table (what is missing):
 | High | scipy.linalg.interpolative | Low-rank approximation, matrix compression and rank estimation | w1236 | started 2026-12-31 |
 | High | scipy.stats.sampling | Advanced random variate generation | w1237 | started 2026-12-31 |
 | High | Expanded native sparse matrix types | Better composition and sparse workflows | w1238 | started 2026-12-31 |
-| Medium | scipy.odr | Regression with measurement errors in both variables | w1239 | started 2026-12-31 |
+| Medium | scipy.odr | Regression with measurement errors in both variables | w1239 | WRITTEN, not compiled, not run (`src/odr`, docs/families/odr.md) |
 | Medium | scipy.differentiate | Numerical differentiation complementary to our autodiff | w1240 | started 2026-12-31 |
 | Medium | scipy.stats.mstats | Statistics with masked and missing observations | w1241 | started 2026-12-31 |
 | Medium | Remaining orthogonal polynomial constructors | Scientific approximation and numerical analysis | w1242 | started 2026-12-31 (the earlier refusal "by decision" of the `orthopoly1d` objects is lifted by this table) |

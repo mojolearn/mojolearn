@@ -1,0 +1,8 @@
+diff --git a/odr/cells.mojo b/odr/cells.mojo
+--- a/odr/cells.mojo
++++ b/odr/cells.mojo
+@@ -156,3 +156,3 @@
+             for c in range(k):  # a unit vector
+-                l[unsafe_offset=r * k + c] = D64_ONE if c == r else D64_ZERO
++                l[unsafe_offset=r * k + c] = D64_ONE if c == k - 1 - r else D64_ZERO  # SABOTAGE (w1239-covariance-turned)
+             if not wrong:
