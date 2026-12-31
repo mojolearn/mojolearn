@@ -1155,10 +1155,13 @@ def _laplacian[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut field
         if operation == SD_LAPLACIAN_VECTORS:
             grid_fits(n, m)
         var modes = GridModes[DEVICE](grid, m)
+        # (lent nothing: int 41 says that the caller, a session of the device, keeps the answer there: "device_answers")
+        var answers = LentAnswers(DEVICE and q[unsafe_offset=_Q + 11] != 0)
         if operation == SD_LAPLACIAN_VALUES:
-            grid_values(modes, _field(fields, "eigenvalues", FN_F64, [m]))
+            grid_values(modes, _answer_field(answers, fields, "eigenvalues", FN_F64, [m]), answers.there)
         else:
-            grid_vectors(grid, modes, _field(fields, "eigenvectors", FN_F64, [n, m]))
+            grid_vectors(grid, modes, _answer_field(answers, fields, "eigenvectors", FN_F64, [n, m]), answers.there)
+        answers.give(fields)
 
 
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
