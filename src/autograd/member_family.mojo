@@ -60,7 +60,7 @@ there. The state itself is no array of the statement: its attributes are read by
 guard's. WHAT A STATEMENT READS (`state_reads`), by its name:
   coef_              a fitted attribute
   (X)apply           the state's method apply on the call's X; (@fit_X)apply: on the rows of the fit; (X)kneighbors:1: its
-                     visible output 1
+                     visible output 1; (X,y+1)shap_values: on the call's X and its labels y one further on
   [rows_             a list attribute of items of one extent, dims [items, extent], as rows
   @output 1          visible output 1 of the call itself
   #name              before any of these: whole numbers, read as float values
@@ -83,7 +83,7 @@ from autograd.function_rule_scaled import scaled_by_columns
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close
 from autograd.member_rule_kit import (
     member_class_pull, member_items, member_keep, member_kept, member_link_of, member_link_pull, member_matrix, member_method,
-    member_method_output, member_over,
+    member_method_one_on, member_method_output, member_over,
     member_read, member_refuse, member_setting_refuse,
 )
 from autograd.member_rules_score import member_distance_rule, member_score_inner, member_score_programs, member_score_x
@@ -102,6 +102,7 @@ comptime MEMBER_WIDTH = 100
 comptime ANSWERS_OF_X: StaticString = "(X)"
 #: the same of the rows the state was fitted on; a list attribute; an output of the call; whole numbers (lane w1249)
 comptime ANSWERS_OF_FIT: StaticString = "(@fit_X)"
+comptime ANSWERS_ONE_ON: StaticString = "(X,y+1)"
 comptime _LISTED: StaticString = "["
 comptime _OF_CALL: StaticString = "@output "
 comptime _WHOLE: StaticString = "#"
@@ -682,6 +683,8 @@ def _read_of(mut p: RuleProgram, call: RuleCall, state: Int, name: String, dims:
         return p.values(words, True)
     if name.startswith(_OF_CALL):
         return p.output(len(call.in_shapes), Int(decimal_float64(String(name[byte=_OF_CALL.byte_length():]))), dims)
+    if name.startswith(ANSWERS_ONE_ON):
+        return member_method_one_on(p, call, state, call.array("X"), call.array("y"), String(name[byte=ANSWERS_ONE_ON.byte_length():]), dims)
     if name.startswith(_LISTED):
         var each = List[List[Int]]()
         for _ in range(dims[0]):  # small-loop(the items: a forest's trees)

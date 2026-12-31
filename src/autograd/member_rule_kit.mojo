@@ -162,6 +162,15 @@ def member_items(mut p: RuleProgram, call: RuleCall, state: Int, name: String, d
     return items^
 
 
+def member_method_one_on(mut p: RuleProgram, call: RuleCall, state: Int, x: Int, y: Int, name: String, dims: List[Int]) raises -> Int:
+    """The estimator's own method `name` of the matrix `x` and the labels `y` + 1: beside its answer at y, the slope of an answer that
+    is affine in the labels (lane w1249)."""
+    var beyond = p.add(y, p.number(y, Float32(1)))
+    var words = fn_node_words(member_path(call, name),
+                              String("{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"))
+    return member_shaped(p, p.node(OPS_FUNCTION, [state, x, beyond], words, List[Float32](), ShapeN.of(dims)), dims)
+
+
 def member_method(mut p: RuleProgram, call: RuleCall, state: Int, x: Int, name: String, dims: List[Int]) raises -> Int:
     """The estimator's own method `name` of the matrix `x`, laid out as `dims`."""
     var words = fn_node_words(member_path(call, name),
