@@ -195,6 +195,10 @@ from formats.function_rows_sparse_make import (
 from astro.function_rows_rotation import fn_rotation_route_serves, fn_rotation_route, FN_ROTATION_ROUTE_TABLES
 # lane w1189: the stochastic differential equations (sde/sde_entry.mojo; the unit sde serves them and holds nothing else)
 from sde.function_rows_sde import fn_sde_route_serves, fn_sde_route, FN_SDE_ROUTE_TABLES
+# lane w1202: the differential-algebraic equations (dae/dae_entry.mojo; the unit dae)
+from dae.function_rows_dae import fn_dae_route_serves, fn_dae_route, FN_DAE_ROUTE_TABLES
+# lane w1203: the delay equations (dde/dde_entry.mojo; the unit dde serves them and holds nothing else)
+from dde.function_rows_dde import fn_dde_route_serves, fn_dde_route, FN_DDE_ROUTE_TABLES
 # lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
 # holds nothing else)
 from decomposition.function_rows_operands import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
@@ -380,6 +384,10 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_rotation_route(table)
     if fn_sde_route_serves(table):
         return fn_sde_route(table)
+    if fn_dae_route_serves(table):
+        return fn_dae_route(table)
+    if fn_dde_route_serves(table):
+        return fn_dde_route(table)
     if fn_fp8_route_serves(table):
         return fn_fp8_route(table)
     if fn_fp64_route_serves(table):
@@ -408,6 +416,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_STATS_FIT_ROUTE_TABLES + ", " + FN_PREP_FN_ROUTE_TABLES + ", " + FN_ORDER_STATS_ROUTE_TABLES + ", "
         + FN_UTILS_ROUTE_TABLES + ", " + FN_SVMLIGHT_ROUTE_TABLES + ", " + FN_FP8_ROUTE_TABLES + ", "
         + FN_FP64_ROUTE_TABLES + ", " + FN_SPARSE_MAKE_ROUTE_TABLES + ", " + FN_ROTATION_ROUTE_TABLES + ", " + FN_SDE_ROUTE_TABLES + ", "
+        + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES
         + ", " + FN_LINALG_MATRIX_ROUTE_TABLES

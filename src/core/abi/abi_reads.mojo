@@ -5,11 +5,13 @@ mask (MEMBER_OP_CAPABILITIES); the host door and the C library read them there (
 `member_host_said`), kept once per state in its record (`MemberSchemaRecord.reads`). They were lists of family numbers in
 the host door and the C library, so a device form added to one family rebuilt every library that holds the door.
 
-ADDING A ROW for one family: the word in that family's member, at its MEMBER_OP_CAPABILITIES answer. No other file changes.
-A word that no list here has goes at the end, at the next free bit; 0, a member that says nothing, is the host path.
+ADDING A ROW for one family: the word in that family's member, at its MEMBER_OP_CAPABILITIES answer. No other file changes,
+but for four words that a composition asks of a member it has made no state of, by its family's number: Y_COLUMNS and
+LABEL_COLUMNS also stand in core/member_y_columns.mojo, FIT_LABELS and FIT_MARKS in core/device_array_rule.mojo
+`member_fit_labels_there` (tools/tests/test_abi_split_apply.py holds each pair equal). A word that no list here has goes at the end, at the next free bit; 0, a member that says nothing, is the host path.
 
 THE WORD (audit w1185a): ONE 64-bit word, one encoding, written by the member and read by the host door and the C
-library. Bits 0 to 31: one row each (0 to 14 are taken, 15 to 31 are free). Bits 32 to 62: the family query whose second
+library. Bits 0 to 31: one row each (0 to 18 are taken, 19 to 31 are free). Bits 32 to 62: the family query whose second
 operand is read in a slot, plus one (0: none); bit 63 is an Int's sign and is never set. It is NOT the capability mask
 and shares no number space with it or with `call.flags`: MEMBER_READS_Y_GIVEN, a capability bit
 (core/abi/abi_given.mojo), is another word and no bit of this one.
@@ -49,5 +51,13 @@ comptime MEMBER_READS_STD = 4096
 comptime MEMBER_READS_FIT_LABELS = 8192
 #: decision_function and score_samples are float32 values, which the public float64 answer holds exactly
 comptime MEMBER_READS_SCORES_EXACT = 16384
+#: X is a vector of times, read in a slot in its own width (float32, int32 or float64), at a fit and at a predict
+comptime MEMBER_READS_TIMES = 32768
+#: a fit's y is read as given from a slot of float64 words, whose X beside it is made float32 rows
+comptime MEMBER_READS_Y_WIDE = 65536
+#: an X of int32 or float64 numbers may be made float32 rows on the device though the kind's mask says it reads X as given
+comptime MEMBER_READS_X_ROUNDED = 131072
+#: a fit_predict leaves an outlier detector's -1 and 1, int64 in its public answer, in an int32 slot
+comptime MEMBER_READS_FIT_MARKS = 262144
 #: the family query, plus one, whose second operand is read in a slot, in the bits from here on (0: none)
 comptime MEMBER_READS_QUERY_SHIFT = 32

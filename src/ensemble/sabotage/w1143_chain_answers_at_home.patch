@@ -1,10 +1,10 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -14675,5 +14675,5 @@
+@@ -15221,5 +15221,5 @@
                          ops[q] == MEMBER_OP_PREDICT_PROBA and (mask & MEMBER_PROBA_F32_EXACT) != 0) and not (
-                         # (lane w1143: a regressor that writes its float64 numbers in a slot of them, a vote's sums, a bag's)
--                        not classifier and sized.y.home == MEMBER_HOME_HANDOFF):
-+                        classifier and not classifier):  # SABOTAGE w1143-chain-answers-at-home: a regressor chain's float64 answers are made in host words
+                         # (lane w1143: a member that writes its float64 numbers in a slot of them)
+-                        sized.y.home == MEMBER_HOME_HANDOFF):
++                        classifier and sized.y.home == MEMBER_HOME_HANDOFF):  # SABOTAGE w1143-chain-answers-at-home: a regressor chain's float64 answers are made in host words
                      return False
          return True

@@ -9,7 +9,7 @@ A kept block is a list of one owner, empty for a state whose data lie on the hos
 never by its words."""
 from std.memory import ArcPointer
 from core.device_route import DeviceRoute
-from core.fold_x_device import fold_x_view
+from core.fold_x_device import FOLD_X_STORE
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_HOME_HANDOFF
 from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_part, member_x_word
 from core.member_predict_dst import MemberLeft, member_handoff_placed
@@ -37,10 +37,7 @@ def member_kept_address(kept: MemberKept) raises -> Int:
         raise Error("RuntimeError: mojolearn core: the CPU library holds no device slot")
     else:
         ref h = kept[0][].slot
-        var words = fold_x_view(member_x_word(h.view()), h.rows * h.cols)
-        var at = Int(words.unsafe_ptr())
-        _ = words^  # (one more reference to the store's buffer, which the slot keeps)
-        return at
+        return Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(h.slot, h.rows * h.cols))
 
 
 def member_kept_part(route: DeviceRoute, kept: MemberKept, first: Int, rows: Int, cols: Int) raises -> MemberHandoff:

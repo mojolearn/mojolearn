@@ -275,6 +275,20 @@ def own_count(lines) -> int:
     return last + 1
 
 
+def signature(block: Block) -> str:
+    """A function's name, parameters and answer on one line, without comments: what its callers depend on."""
+    inside = in_text(list(block.lines))
+    start = next(i for i, line in enumerate(block.lines) if not inside[i] and NAMED_RE.match(line))
+    said, depth = [], 0
+    for line in block.lines[start:]:
+        code = code_part(line)
+        said.append(code)
+        depth += sum(code.count(c) for c in "([{") - sum(code.count(c) for c in ")]}")
+        if depth <= 0:
+            break
+    return " ".join(" ".join(said).split())
+
+
 def words_of(block: Block) -> set[str]:
     """The identifiers of a definition's code (no comment, no docstring, no string)."""
     text = "\n".join(line for line in block.lines if not line.lstrip().startswith("#"))
@@ -312,12 +326,11 @@ class Tree:
 
 # ---------------------------------------------------------------- 3. the edits
 
-DOOR_READS = ("MEMBER_READS_FIT_LABELS", "MEMBER_READS_INVERSE", "MEMBER_READS_LABEL_COLUMNS", "MEMBER_READS_PAIR",
-              "MEMBER_READS_QUERY_SHIFT", "MEMBER_READS_RESULT_THERE", "MEMBER_READS_SCORES_EXACT", "MEMBER_READS_SERIES",
-              "MEMBER_READS_SQUARE", "MEMBER_READS_SQUARE_FIT", "MEMBER_READS_STD", "MEMBER_READS_UNFITTED",
-              "MEMBER_READS_WIDE", "MEMBER_READS_Y_ALONE", "MEMBER_READS_Y_COLUMNS", "MEMBER_READS_Y_SPLIT")
-#: what each family says (core/abi/abi_reads.mojo): the rows that were the host door's `_y_wide`, `_label_columns`,
-#: `member_answers_there` and `member_host_call_result`, and the C library's `_member_reads_inside` and `_fit_answer_there`
+#: what each family says (core/abi/abi_reads.mojo): the rows that were the host door's `_fit_steps` (by
+#: core/member_y_columns.mojo's two lists), `member_answers_there` and `member_host_call_result`, the C library's
+#: `_member_reads_inside` and `_fit_answer_there` (by core/device_array_rule.mojo `member_fit_labels_there`), and
+#: core/held_state_fit.mojo's `state_fit_reads_y`. A family answered by several member files has a row a file: ForecastX's
+#: kinds, of which Prophet alone reads its X, the times
 READS = {
     "src/glm/linear_member.mojo": "Y_COLUMNS",
     "src/x_linear/linext_member.mojo": "Y_COLUMNS",
@@ -331,18 +344,29 @@ READS = {
     "src/tsa/forecast_member.mojo": "Y_COLUMNS RESULT_THERE SERIES",
     "src/sequence/forecast_seq_member.mojo": "Y_COLUMNS RESULT_THERE SERIES",
     "src/training/mlp_member.mojo": "Y_COLUMNS",
-    "src/gaussian_process/gp_member.mojo": "Y_COLUMNS STD",
+    "src/tsa/forecast_x_member.mojo": "Y_COLUMNS RESULT_THERE SERIES",
+    "src/tsa/prophet_member_form.mojo": "Y_COLUMNS RESULT_THERE TIMES",
+    "src/tsa/autoarima_member.mojo": "Y_COLUMNS RESULT_THERE",
+    "src/gaussian_process/gp_member.mojo": "Y_COLUMNS STD UNFITTED",
     "src/sequence/sequential_member.mojo": "Y_COLUMNS",
     "src/sequence/sequence_member.mojo": "RESULT_THERE",
     "src/preprocessing/scaler_member.mojo": "INVERSE",
     "src/decomposition/decomposition_member.mojo": "INVERSE",
     "src/decomposition/xdecomp_member.mojo": "INVERSE",
-    "src/x_prep/prep_member.mojo": "INVERSE UNFITTED",
-    "src/statespace/statespace_member.mojo": "UNFITTED",
+    "src/signal/csp_member.mojo": "INVERSE",
+    "src/x_prep/prep_member.mojo": "Y_COLUMNS Y_SPLIT INVERSE PAIR UNFITTED",
+    "src/statespace/statespace_member.mojo": "RESULT_THERE UNFITTED",
+    "src/model_selection/split_member.mojo": "PAIR UNFITTED",
+    "src/mcrisk/copula_member.mojo": "UNFITTED",
+    "src/x_fft/sht_member.mojo": "UNFITTED",
     "src/survival/survival_member.mojo": "RESULT_THERE WIDE QUERY:8",   # (SURV_Q_COX_RESIDUALS)
-    "src/survx/survx_member.mojo": "RESULT_THERE WIDE Y_ALONE",
+    "src/survx/survx_member.mojo": "Y_COLUMNS RESULT_THERE WIDE Y_ALONE",
+    "src/causal/causal_member.mojo": "RESULT_THERE Y_WIDE Y_ALONE",
+    "src/signal/signal_member.mojo": "RESULT_THERE WIDE X_ROUNDED",
+    "src/geostat/geostat_member.mojo": "RESULT_THERE",
+    "src/cluster/neighbors_member.mojo": "RESULT_THERE",
     "src/spectral/spectral_member.mojo": "SQUARE FIT_LABELS",
-    "src/cluster/xneighbors_member.mojo": "SQUARE",
+    "src/cluster/xneighbors_member.mojo": "SQUARE RESULT_THERE FIT_MARKS",
     "src/hierarchy/hierarchy_member.mojo": "SQUARE_FIT FIT_LABELS",
     "src/dbscan/density_member.mojo": "SQUARE_FIT FIT_LABELS",
     "src/x_cluster/xcluster_member.mojo": "SQUARE_FIT FIT_LABELS",
@@ -432,12 +456,19 @@ EDITS: dict[str, list[tuple[str, str]]] = {
         ("    record.mask = member_host_mask(plan, state)\n",
          "    var reads = 0\n    record.mask = member_host_said(plan, state, reads)\n    record.reads = reads\n"
          "    record.door = host_door_ref()  # (core/host_door_words.mojo RESOLVED ONCE; nothing in the single library)\n"),
-        ("                                _y_wide(plan.family) or (plan.family == MEMBER_FAMILY_ENSEMBLE\n",
+        # (lane w1208: a fit's own y goes by the record's word; the two lists stay for a search's candidates, which have no
+        # record; with them goes the import of the one family that the inverse_transform row below alone named)
+        ("from core.member_y_columns import member_codes_wide, member_targets_wide  # several columns of y in a slot (`_y_stays`)\n"
+         "from core.member_families import MEMBER_FAMILY_PLS  # lane w1145: `member_answers_there`\n",
+         "# (lane w1185: which families read several columns of y in a slot is each one's own word, core/abi/abi_reads.mojo)\n"),
+        ("each coded on its own (`member_codes_wide`)", "each coded on its own (MEMBER_READS_LABEL_COLUMNS)"),
+        ("                                member_targets_wide(plan.family) or (plan.family == MEMBER_FAMILY_ENSEMBLE\n",
          "                                (record.reads & MEMBER_READS_Y_COLUMNS) != 0 or (plan.family == MEMBER_FAMILY_ENSEMBLE\n"),
-        ("                                plan.family == MEMBER_FAMILY_XLINEAR or meta_search_renews(plan) or meta_more_renews(plan)\n",
-         "                                (record.reads & MEMBER_READS_Y_SPLIT) != 0 or meta_search_renews(plan)\n"
-         "                                or meta_more_renews(plan)\n"),
-        ("                                _label_columns(plan.family) or multi_partial, marks or step_codes):\n",
+        ("                                plan.family == MEMBER_FAMILY_XLINEAR or plan.family == MEMBER_FAMILY_PREP\n"
+         "                                or meta_search_renews(plan) or meta_more_renews(plan)\n",
+         "                                (record.reads & MEMBER_READS_Y_SPLIT) != 0\n"
+         "                                or meta_search_renews(plan) or meta_more_renews(plan)\n"),
+        ("                                member_codes_wide(plan.family) or multi_partial, marks or step_codes):\n",
          "                                (record.reads & MEMBER_READS_LABEL_COLUMNS) != 0 or multi_partial,\n"
          "                                marks or step_codes):\n"),
         ("    var mask = member_host_mask(plan, state)\n    # (lane w1132c) and an isolation forest's",
@@ -446,25 +477,39 @@ EDITS: dict[str, list[tuple[str, str]]] = {
          "    var scores = (reads & MEMBER_READS_SCORES_EXACT) != 0 and (\n"),
         ("    if operation == MEMBER_OP_INVERSE_TRANSFORM and (plan.family == MEMBER_FAMILY_SCALER\n"
          "            or plan.family == MEMBER_FAMILY_DECOMPOSITION or plan.family == MEMBER_FAMILY_XDECOMP\n"
-         "            or plan.family == MEMBER_FAMILY_PLS or plan.family == MEMBER_FAMILY_PREP):  # (lane w1145)\n",
+         "            or plan.family == MEMBER_FAMILY_PLS or plan.family == MEMBER_FAMILY_PREP  # (lane w1145)\n"
+         "            or plan.family == MEMBER_FAMILY_SIGNAL_SPATIAL):  # (lane w1178)\n",
          "    if operation == MEMBER_OP_INVERSE_TRANSFORM and (reads & MEMBER_READS_INVERSE) != 0:\n"),
         ("        if answers_there and (plan.family == MEMBER_FAMILY_SURVIVAL or plan.family == MEMBER_FAMILY_SURVX\n"
+         "                              or plan.family == MEMBER_FAMILY_FORECAST_X  # (lane w1180: Croston's intervals)\n"
+         "                              or plan.family == MEMBER_FAMILY_STATESPACE  # (lane w1180: a filter's means and covariances)\n"
          "                              or plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ\n"
-         "                              or plan.family == MEMBER_FAMILY_SEQUENCE):  # (audit w1152a: hidden_sequence, step)\n",
-         "        if answers_there and (record.reads & MEMBER_READS_RESULT_THERE) != 0:  # (audit w1152a: hidden_sequence, step)\n"),
+         "                              or plan.family == MEMBER_FAMILY_SEQUENCE  # (audit w1152a: hidden_sequence, step)\n"
+         "                              # (lane w1178: a learner's scores and effects; a packet tree's level, node and signal; a kriging's\n"
+         "                              # estimates and variances)\n"
+         "                              or plan.family == MEMBER_FAMILY_CAUSAL or plan.family == MEMBER_FAMILY_SIGNAL\n"
+         "                              or plan.family == MEMBER_FAMILY_GEOSTAT\n"
+         "                              # (lane w1179: kneighbors_graph, cluster/knn_graph_there.mojo)\n"
+         "                              or plan.family == MEMBER_FAMILY_NEIGHBORS or plan.family == MEMBER_FAMILY_XNEIGHBORS):\n",
+         "        if answers_there and (record.reads & MEMBER_READS_RESULT_THERE) != 0:  # (the kind's own word)\n"),
     ],
     CAPI: [
-        ("            or (family != MEMBER_FAMILY_DENSITY and family != MEMBER_FAMILY_HDBSCAN and family != MEMBER_FAMILY_HIERARCHY\n"
-         "                and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_GRAPH and family != MEMBER_FAMILY_XCLUSTER\n"
-         "                and family != MEMBER_FAMILY_ISOLATION_FOREST\n"
-         "                and family != MEMBER_FAMILY_KMEANS and family != MEMBER_FAMILY_MIXTURE)):  # (audit w1151a)\n",
-         "            or (entry[].record.reads & MEMBER_READS_FIT_LABELS) == 0):\n"),
+        ("from core.device_array_rule import DEVICE_ARRAY_OWN, member_fit_labels_there\n",
+         "from core.device_array_rule import DEVICE_ARRAY_OWN  # (whose list of fit_predict's families a Pipeline asks)\n"),
+        ("            and not member_fit_labels_there(family, dtype)):\n",
+         "            and not (dtype == MEMBER_I32 and (entry[].record.reads & MEMBER_READS_FIT_LABELS) != 0)\n"
+         "            and not (dtype == MEMBER_I64 and (entry[].record.reads & MEMBER_READS_FIT_MARKS) != 0)):\n"),
         ("            var fits = op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT\n"
          "            if (member_array_lent_method(family, query)",
          "            var fits = op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT\n"
          "            var said = entry[].record.reads  # (core/abi/abi_reads.mojo: the kind's own words, kept at its construction)\n"
          "            if (member_array_lent_method(family, query)"),
-        ("                                                          and family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_STATESPACE)\n",
+        ("(not fits and not entry[].record.fitted and family != MEMBER_FAMILY_GP\n"
+         "                                                          and family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_STATESPACE\n"
+         "                                                          and family != MEMBER_FAMILY_SPLIT  # (lane w1177: a splitter has none)\n"
+         "                                                          # (lane w1178: nor have a copula or a spherical transform)\n"
+         "                                                          and family != MEMBER_FAMILY_COPULA and family != MEMBER_FAMILY_FFT)\n",
+         "(not fits and not entry[].record.fitted\n"
          "                                                          and (said & MEMBER_READS_UNFITTED) == 0)\n"),
         ("            if (entry[].record.precomputed and family != MEMBER_FAMILY_SPECTRAL and family != MEMBER_FAMILY_XNEIGHBORS\n"
          "                    and family != MEMBER_FAMILY_KERNEL_RIDGE and family != MEMBER_FAMILY_KERNEL_SVM\n"
@@ -474,24 +519,48 @@ EDITS: dict[str, list[tuple[str, str]]] = {
          "                    and not (op == MEMBER_OP_FIT and (said & MEMBER_READS_SQUARE_FIT) != 0)):\n"),
         ("            var alone = (family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_DECOMPOSITION\n"
          "                         or family == MEMBER_FAMILY_XDECOMP  # (whose inverse_transform reads a slot as the transform does)\n"
-         "                         or family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_PREP)  # (lane w1145)\n",
+         "                         or family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_PREP  # (lane w1145)\n"
+         "                         or family == MEMBER_FAMILY_SIGNAL_SPATIAL)  # (lane w1178: CSP's)\n",
          "            var alone = (said & MEMBER_READS_INVERSE) != 0  # (whose inverse_transform reads a slot as the transform does)\n"),
         ("                MEMBER_OP_PREDICT if op == MEMBER_OP_PREDICT_STD and family == MEMBER_FAMILY_GP else op)\n",
          "                MEMBER_OP_PREDICT if op == MEMBER_OP_PREDICT_STD and (said & MEMBER_READS_STD) != 0 else op)\n"),
-        ("                if splits and (family == MEMBER_FAMILY_XLINEAR or reads_there):\n",
-         "                if splits and ((said & MEMBER_READS_Y_SPLIT) != 0 or reads_there):\n"),
+        # (lane w1208: a fit's y under splits is core/held_state_fit.mojo's rule since lane w1196: its edit is below)
         ("                if family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ:\n"
          "                    # (lane w1132d) bit 32 alone",
          "                if (said & MEMBER_READS_SERIES) != 0:\n                    # (lane w1132d) bit 32 alone"),
-        ("                var wide_too = ((family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX)\n"
-         "                                and (mask & MEMBER_X_AS_GIVEN) != 0)\n",
-         "                var wide_too = (said & MEMBER_READS_WIDE) != 0 and (mask & MEMBER_X_AS_GIVEN) != 0\n"),
-        ("and (entry[].record.fit_no_x or family == MEMBER_FAMILY_SURVX)\n",
+        # (lane w1208: Croston's and GARCH's series is the row above now, their member's SERIES; Prophet's member alone says TIMES)
+        ("                if family == MEMBER_FAMILY_FORECAST_X:\n"
+         "                    # (lane w1180) the same of Croston's and GARCH's; the family's other kinds do not say that their fit reads one\n"
+         "                    _put(reads, 32 if y_too and op == MEMBER_OP_FIT else 0)\n"
+         "                    if not entry[].record.fit_no_x:\n"
+         "                        # Prophet's, whose X is its times: a vector (512) of float32, int32 or float64 numbers (16), at a fit\n"
+         "                        # and at a predict, and a fit's series beside them\n"
+         "                        _put(reads, 1 | 16 | 512 | (2 if y_too else 0))\n"
+         "                    return CAPI_OK\n",
+         "                if (said & MEMBER_READS_TIMES) != 0:\n"
+         "                    # (lane w1180) Prophet's, whose X is its times: a vector (512) of float32, int32 or float64 numbers (16), at a\n"
+         "                    # fit and at a predict, and a fit's series beside them\n"
+         "                    _put(reads, 1 | 16 | 512 | (2 if y_too else 0))\n"
+         "                    return CAPI_OK\n"),
+        ("                var wide_too = ((family == MEMBER_FAMILY_SURVIVAL or family == MEMBER_FAMILY_SURVX or family == MEMBER_FAMILY_SIGNAL)\n"
+         "                                and (mask & MEMBER_X_AS_GIVEN) != 0) or family == MEMBER_FAMILY_CAUSAL\n",
+         "                var wide_too = ((said & MEMBER_READS_WIDE) != 0 and (mask & MEMBER_X_AS_GIVEN) != 0) or (\n"
+         "                    said & MEMBER_READS_Y_WIDE) != 0\n"),
+        ("and (entry[].record.fit_no_x or family == MEMBER_FAMILY_SURVX\n"
+         "                                                                   or family == MEMBER_FAMILY_CAUSAL)\n",
          "and (\n                    entry[].record.fit_no_x or (said & MEMBER_READS_Y_ALONE) != 0)\n"),
-        ("                    (family == MEMBER_FAMILY_PLS and asked == MEMBER_OP_TRANSFORM)\n"
+        # (RegressOut's covariates at a transform; no preparation class that reads a y in a slot has an inverse_transform, for
+        # which `asked` is TRANSFORM too)
+        ("                    # (lane w1177: and the labels a splitter's `split` reads)\n"
+         "                    ((family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_SPLIT) and asked == MEMBER_OP_TRANSFORM)\n"
+         "                    # (lane w1179) RegressOut's covariates at a transform; TargetEncoder's takes no y\n"
+         "                    or (family == MEMBER_FAMILY_PREP and op == MEMBER_OP_TRANSFORM)\n"
          "                    or (family == MEMBER_FAMILY_SURVIVAL and query == 8))\n",
+         "                    # (lanes w1177, w1179: the labels a splitter's `split` reads and RegressOut's covariates too)\n"
          "                    ((said & MEMBER_READS_PAIR) != 0 and asked == MEMBER_OP_TRANSFORM)\n"
          "                    or (query >= 0 and said >> MEMBER_READS_QUERY_SHIFT == query + 1))\n"),
+        ("                if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0 or family == MEMBER_FAMILY_SIGNAL:\n",
+         "                if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0 or (said & MEMBER_READS_X_ROUNDED) != 0:\n"),
         # (audit w1185a) the front's host door entry, published where the root publishes its own entries (once per
         # process) and after each construction at the front (core/host_door_publish.mojo: nothing in the single library)
         ("    member_late_publish(NESTED_COVARIANCE_LATE_KEY, nested_covariance_v1)\n",
@@ -523,6 +592,35 @@ EDITS: dict[str, list[tuple[str, str]]] = {
         ("".join('    comptime assert %s_GUARDS_OK, "invalid integrated experiment configuration (%s guards)"\n'
                  % (f.upper(), f) for f in GUARDED),
          "    comptime assert FAMILY_GUARDS_OK, \"invalid integrated experiment configuration (a family's guards)\"\n"),
+    ],
+    # (lane w1208) one rule for a fit's y in a slot (lane w1196), asked by the C door and by the holders of a nested fit: its
+    # row of families is the kind's word too
+    "src/core/held_state_fit.mojo": [
+        ("from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_XLINEAR\n",
+         "from core.abi.abi_reads import MEMBER_READS_Y_SPLIT\n"),
+        ("    return (entry[].plan.family == MEMBER_FAMILY_XLINEAR or entry[].plan.family == MEMBER_FAMILY_PREP\n",
+         "    return ((record.reads & MEMBER_READS_Y_SPLIT) != 0\n"),
+    ],
+    # (lane w1208) the two lists that stay, for a composition that asks of a member by its family's number
+    "src/core/member_y_columns.mojo": [
+        ("a leaf of its own since lane\nw1177, when a search asked it of its candidates as the host door asks it of a fit): the capability",
+         "a leaf of its own since lane\nw1177): a search asks it of its candidates, which have no record; a fit's own y goes by the words its family says,\n"
+         "MEMBER_READS_Y_COLUMNS and MEMBER_READS_LABEL_COLUMNS (core/abi/abi_reads.mojo), and\n"
+         "tools/tests/test_abi_split_apply.py holds these lists and those words equal. The capability"),
+    ],
+    "src/core/device_array_rule.mojo": [
+        ("    a caller may hand such a slot: THE LIST, asked by a session's fit_predict (capi/mojolearn_core_capi.mojo\n"
+         "    `_fit_answer_there`) and by a Pipeline that ends in such a kind (ensemble/ensemble_member.mojo `_pipe_slot_bits`). `dtype`:\n",
+         "    a caller may hand such a slot: THE LIST, asked by a Pipeline that ends in such a kind (ensemble/ensemble_member.mojo\n"
+         "    `_pipe_slot_bits`); a session's fit_predict reads the kind's own words, MEMBER_READS_FIT_LABELS and\n"
+         "    MEMBER_READS_FIT_MARKS (core/abi/abi_reads.mojo; tools/tests/test_abi_split_apply.py holds both equal). `dtype`:\n"),
+    ],
+    # (lane w1208) what the two arms whose fault moves (FAULTS below) say of themselves
+    "tools/identity_lanes/coverage_sabotage.tsv": [
+        ("Lane w1090i: core/member_y_columns.mojo member_codes_wide answers that no family reads several label columns in a slot:",
+         "Lane w1090i: core/member_host_door.mojo _fit_steps takes it that no family reads several label columns in a slot:"),
+        ("Lane w1132c: core/member_y_columns.mojo member_targets_wide leaves the dummies out:",
+         "Lane w1132c: x_prep/dummy_member.mojo does not say that its fit reads several columns of targets in a slot:"),
     ],
     "src/core/guards_gathered.mojo": [
         ("from core.experiment_guards_neural import NEURAL_GUARDS_OK\n",
@@ -614,17 +712,16 @@ EDITS: dict[str, list[tuple[str, str]]] = {
          '    ("door_body", [DEMO.HOST_DOOR_FILE]),\n'),
     ],
 }
-#: (file, first line, last line): a definition nothing calls after the edits
-GONE = {DOOR: ("_y_wide", "_label_columns")}
 #: {file: [(module, names), ...]}: imports the edits above need
 ADDED_IMPORTS = {
     DOOR: [("core.abi.abi_reads", ("MEMBER_READS_INVERSE", "MEMBER_READS_LABEL_COLUMNS", "MEMBER_READS_RESULT_THERE",
                                    "MEMBER_READS_SCORES_EXACT", "MEMBER_READS_Y_COLUMNS", "MEMBER_READS_Y_SPLIT")),
            ("core.host_door_ref", ("host_door_ref",))],
-    CAPI: [("core.abi.abi_reads", ("MEMBER_READS_FIT_LABELS", "MEMBER_READS_INVERSE", "MEMBER_READS_PAIR",
-                                   "MEMBER_READS_QUERY_SHIFT", "MEMBER_READS_SERIES", "MEMBER_READS_SQUARE",
-                                   "MEMBER_READS_SQUARE_FIT", "MEMBER_READS_STD", "MEMBER_READS_UNFITTED", "MEMBER_READS_WIDE",
-                                   "MEMBER_READS_Y_ALONE", "MEMBER_READS_Y_SPLIT")),
+    CAPI: [("core.abi.abi_reads", ("MEMBER_READS_FIT_LABELS", "MEMBER_READS_FIT_MARKS", "MEMBER_READS_INVERSE",
+                                   "MEMBER_READS_PAIR", "MEMBER_READS_QUERY_SHIFT", "MEMBER_READS_SERIES",
+                                   "MEMBER_READS_SQUARE", "MEMBER_READS_SQUARE_FIT", "MEMBER_READS_STD", "MEMBER_READS_TIMES",
+                                   "MEMBER_READS_UNFITTED", "MEMBER_READS_WIDE", "MEMBER_READS_X_ROUNDED",
+                                   "MEMBER_READS_Y_ALONE", "MEMBER_READS_Y_WIDE")),
            ("core.host_door_publish", ("host_door_publish",))],
     MAKE: [("core.host_door_ref", ("host_door_ref",))],
     "src/core/member_schema_state.mojo": [("core.entry_table", ("EntryRef", "entry_ref_unresolved"))],
@@ -658,8 +755,21 @@ FAULTS = {
         (reads_line("RESULT_THERE"),
          "        call[].reads = 0  # SABOTAGE w1152a-query-answers-at-home: a recurrent query's answers are brought home\n")]),
     "src/capi/sabotage/w1132c_float64_at_home.patch": (CAPI, [
-        ("                var wide_too = (said & MEMBER_READS_WIDE) != 0 and (mask & MEMBER_X_AS_GIVEN) != 0\n",
-         "                var wide_too = False  # SABOTAGE w1132c-float64-at-home: no state is lent float64 words\n")]),
+        ("                var wide_too = ((said & MEMBER_READS_WIDE) != 0 and (mask & MEMBER_X_AS_GIVEN) != 0) or (\n",
+         "                var wide_too = (  # SABOTAGE w1132c-float64-at-home: no state is lent float64 words, but a causal learner's y\n")]),
+    # (lane w1208: these three change a line inside an edit's OLD text)
+    "src/capi/sabotage/w1180_series_at_home.patch": (CAPI, [
+        ("                    _put(reads, 32 if y_too and op == MEMBER_OP_FIT else 0)\n",
+         "                    _put(reads, 32 if y_too and op == MEMBER_OP_FIT and family != MEMBER_FAMILY_FORECAST_X else 0)  # SABOTAGE "
+         "w1180-series-at-home: neither Croston's fit nor GARCH's is lent its series\n")]),
+    "src/capi/sabotage/w1180_prophet_times_at_home.patch": (CAPI, [
+        ("                    _put(reads, 1 | 16 | 512 | (2 if y_too else 0))\n",
+         "                    _put(reads, 0)  # SABOTAGE w1180-prophet-times-at-home: a Prophet model is lent neither\n")]),
+    "src/core/sabotage/w1179_graph_at_home.patch": (DOOR, [
+        ("        if answers_there and (record.reads & MEMBER_READS_RESULT_THERE) != 0:  # (the kind's own word)\n",
+         "        if (answers_there and (record.reads & MEMBER_READS_RESULT_THERE) != 0 and plan.family != MEMBER_FAMILY_NEIGHBORS\n"
+         "                and plan.family != MEMBER_FAMILY_XNEIGHBORS):  # SABOTAGE w1179-graph-at-home: kneighbors_graph's arrays are asked "
+         "as host words\n")]),
     "src/capi/sabotage/w1132c_predict_std_rows_at_home.patch": (CAPI, [
         ("                MEMBER_OP_PREDICT if op == MEMBER_OP_PREDICT_STD and (said & MEMBER_READS_STD) != 0 else op)\n",
          "                op)  # SABOTAGE w1132c-predict-std-rows-at-home: predict_std is asked a bit no operation of its name "
@@ -678,10 +788,10 @@ FAULTS = {
          "w1151a-fit-answers-at-home: nor is a PCA's projection of unknown width left there\n"),
         ("                    and family != MEMBER_FAMILY_DECOMPOSITION)\n",
          "                    )  # SABOTAGE w1151a-fit-answers-at-home: nor one of a known width\n"),
-        ("            or (entry[].record.reads & MEMBER_READS_FIT_LABELS) == 0):\n",
-         "            or (entry[].record.reads & MEMBER_READS_FIT_LABELS) == 0 or family == MEMBER_FAMILY_KMEANS\n"
-         "            or family == MEMBER_FAMILY_MIXTURE):  # SABOTAGE w1151a-fit-answers-at-home: nor the labels of a KMeans or "
-         "a GaussianMixture\n"),
+        # (lane w1208: the C root names neither family: of every fit_predict, a KMeans's and a GaussianMixture's among them)
+        ("            and not (dtype == MEMBER_I32 and (entry[].record.reads & MEMBER_READS_FIT_LABELS) != 0)\n",
+         "            and not (dtype == MEMBER_I32 and entry[].record.reads < 0)  # SABOTAGE w1151a-fit-answers-at-home: nor the "
+         "int32 labels of a fit_predict\n"),
         ("        if (keeps and m.second_in_weights and len(m.out_names) > 1 and call.y.given() and dtype == MEMBER_F32\n",
          "        if (keeps and m.second_in_weights and len(m.out_names) > 2 and call.y.given() and dtype == MEMBER_F32  # "
          "SABOTAGE w1151a-fit-answers-at-home: nor a pair\n")]),
@@ -711,8 +821,6 @@ def edited(rel: str, text: str, problems: list[str], elsewhere: str = "") -> str
         text = with_import(text, "core.abi.abi_reads", reads_value(READS[rel])[1])
     for module, names in ADDED_IMPORTS.get(rel, ()):
         text = with_import(text, module, names)
-    for name in GONE.get(rel, ()):
-        text = without(text, name)
     if rel == SLOT_FILE and SLOT_SAID not in text:
         text, n = SLOT_RE.subn(lambda m: "%s%d%s%d%sV%d (lane w1185: %s); " % (
             m.group(1), int(m.group(2)) + 1, m.group(3), int(m.group(4)) + 1, m.group(5), int(m.group(2)) + 1, SLOT_SAID), text)
@@ -754,17 +862,6 @@ def with_import(text: str, module: str, names) -> str:
     return "\n".join(lines[:at] + import_text("", module, need) + lines[at:])
 
 
-def without(text: str, name: str) -> str:
-    """TEXT without its definition NAME and the blank lines before it."""
-    for block in blocks(text)[1]:
-        if block.name == name:
-            whole = "\n" * block.gap + "\n".join(block.lines) + "\n"
-            if text.count(whole) != 1:
-                raise Refused("the definition of %s cannot be cut out" % name)
-            return text.replace(whole, "")
-    return text
-
-
 # ---------------------------------------------------------------- 1. the facades become the files
 
 def topic_files(tree: Tree, hub: str) -> list[str]:
@@ -795,6 +892,10 @@ def split_hub(tree: Tree, hub: str, text: str, problems: list[str]) -> dict[str,
     forms = {}
     if hub == IO:
         forms = {b.name: b for b in blocks(FORMS.read_text(encoding="utf-8"))[1]}
+        for b in defs:  # (lane w1208: a parameter a lane gave the old function since its form was written)
+            if b.name in forms and signature(b) != signature(forms[b.name]):
+                problems.append("FORM %s: %s now takes or answers something else: write its form in %s again from the function "
+                                "as it stands" % (b.name, hub, FORMS.name))
         defs = [b._replace(lines=forms[b.name].lines) if b.name in forms else b for b in defs]
         for name in set(forms) - {b.name for b in defs}:
             problems.append("FORM %s: %s no longer defines it" % (name, hub))

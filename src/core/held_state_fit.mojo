@@ -54,11 +54,11 @@ def held_state_fit(entry: MemberStatePtr, x: MemberMatrix, y: MemberMatrix, weig
     call.weights = weights
     call.flags = 0
     call.fit_output = 0
+    var label_words = List[Float64]()  # what `call.labels_told` reads (none: no words, nothing allocated)
     if meta_admit_renews(entry[].plan):
         var meta_fit = seam_meta_admit_renew(entry, y, classes, x.rows, x.cols, keys, values)
         call.state = entry[].state
         call.route = entry[].plan.route
-        var label_words = List[Float64]()
         if meta_fit.encoded():
             call.y = meta_fit.y_codes()
             call.classes = meta_fit.classes()
@@ -92,3 +92,4 @@ def held_state_fit(entry: MemberStatePtr, x: MemberMatrix, y: MemberMatrix, weig
         entry[].record.keep_fit(kept)
         raise error^
     entry[].record.keep_fit(kept)
+    _ = len(label_words)  # the call's to its end, on both ways

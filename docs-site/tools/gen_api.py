@@ -156,6 +156,13 @@ FAMILIES = [
     ("sde", "Stochastic differential equations",
      "Paths of an equation with a drift and a diffusion of your own, their gradients, and the Brownian paths behind them.",
      ("sde",), (), set()),
+    ("dae", "Differential-algebraic equations",
+     "Equations with an algebraic part, by BDF and Radau: consistent starts, events, dense output and gradients.",
+     ("dae",), (), set()),
+    ("dde", "Delay differential equations",
+     "Solutions of an equation that reads its own past, with constant, time-dependent and state-dependent delays, and their "
+     "gradients.",
+     ("dde",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "
