@@ -1,0 +1,7 @@
+--- a/interpolative/rules_interpolative.mojo
++++ b/interpolative/rules_interpolative.mojo
+@@ -217,3 +217,3 @@
+     if pairs:
+-        step = s.p.conjugate(step)
++        step = s.p.scale(step, Float32(1))  # SABOTAGE w1236a-values-unconjugated: the transpose for the conjugate transpose
+     var across = _times(s, step, s.others[0], pairs)  # dA' U, (n, k)

@@ -142,7 +142,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `reconstruct_skel_matrix` and `id_to_svd` go back. Real and complex matrices, and linear operators, on the device; the random
   sketches have the same draws on every one.
 - A recorded `interp_decomp` has the gradient of `proj` in the matrix at the columns chosen; the reconstructions, the singular values
-  and the norms have theirs.
+  and the norms have theirs, for real and complex matrices.
 
 ### Gradients through implicit solves
 

@@ -51,9 +51,9 @@ comptime _NORMAL = 1  # (`rand_cell`'s kind)
 #: four of float32's spacings at 1: what is left of a column that the ones before it hold
 comptime _FLOOR = Float32(4.76837158203125e-07)
 #: the largest float32 below 1: a precision below 1 that would round to 1 would leave even the longest column out
-comptime _BELOW_ONE = 0.999999940395355224609375
+comptime _BELOW_ONE = Float64(0.999999940395355224609375)
 #: `ip_order`'s eps of a caller that asks for a number of columns: no part is tested and none counted
-comptime _BY_RANK = -1.0
+comptime _BY_RANK = Float64(-1.0)
 #: the most vectors of one product with an operator: a program's words are held once a vector
 comptime _BLOCK = 256
 
