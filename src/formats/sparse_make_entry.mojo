@@ -23,8 +23,6 @@ The caller's arrays are admitted on the host (checked, a dense matrix' numbers t
 core's admission of a sparse argument, core/sparse_admit.mojo and core/sparse_typed.mojo, does the same), and the entries
 are made on the column (formats/sparse_make_run.mojo). Once per call; no state."""
 from std.math import floor
-from std.memory import bitcast
-from core.d64_words import dcanon
 from core.fn_array_list import fn_array_list
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FnArray, FnIntPtr, field_i64, fields_mint, fn_array, fn_floats, fn_ints,
@@ -32,26 +30,24 @@ from core.fn_entry_kit import (
 )
 from core.fn_f5_shared import f5_text_field
 from core.fn_words import fn_given
-from core.host_column import host_items
 from core.host_ran import HOST_RAN_REPORTS
-from core.hostptr import read_i32
-from core.member_convert import member_convert
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.result_array import ResultArray, result_ran_on_cpu, result_shaped
-from core.result_words import result_bytes, result_words
+from core.result_array import ResultArray, result_ran_on_cpu
+from core.result_words import result_words
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
-from core.sparse_admit import SPARSE_CSC, SPARSE_CSR, sparse_coo_triples, sparse_desc_read
+from core.sparse_admit import SPARSE_CSC, SPARSE_CSR, sparse_desc_read
 from formats.sparse_make_body import KEEP_LOWER, KEEP_UPPER
 from formats.sparse_make_run import (
-    Entries, Made, SP_BSR, SP_COO, SP_CSC, SP_CSR, SP_DIA, SP_OWN, make_diagonals, make_found, make_from, make_kron,
-    make_kronsum, make_part, make_random, make_stack, make_table, shape_checked,
+    Made, SP_BSR, SP_COO, SP_CSC, SP_CSR, SP_DIA, SP_OWN, make_diagonals, make_found, make_from, make_kron,
+    make_kronsum, make_part, make_random, make_stack, make_table, shape_checked, Entries,
 )
-from formats.sparse_npz import format_name, matrix_misfit, narrowed, npz_load, npz_save
-from formats.sparse_values import (
-    real_as, values_dtype_is_real, values_dtype_of, values_dtype_with, whole_as, word_of_f32, words_given,
+from formats.sparse_matrix import (
+    _data_field, _dtype_of, _entries, _index_field, _shape_of, _sparse_entries, _sparse_word, _stored, matrix_misfit, narrowed,
 )
+from formats.sparse_npz import format_name, npz_load, npz_save
+from formats.sparse_values import values_dtype_is_real, values_dtype_of, values_dtype_with, whole_as, words_given
 
 comptime SPARSE_MAKE_FN_ABI = "mojolearn.sparse_make.functions.v1"
 comptime SPARSE_MAKE_FN_KRON = 0
@@ -84,121 +80,7 @@ comptime SPARSE_MAKE_FN_FLOATS = 1
 comptime _OWN_DTYPE = -1
 
 
-# ---------------------------------------------------------------- the caller's matrices
-
-
-def _sparse_word(dtype: Int) -> Bool:
-    return (dtype & MEMBER_LAYOUT_SPARSE) != 0
-
-
-def _shape_of(x: FnArray, who: String, item: Int) raises -> Tuple[Int, Int]:
-    """A matrix' rows and columns: a vector is one row, a number one cell."""
-    if x.rank() == 2:
-        return (x.dims[0], x.dims[1])
-    if x.rank() == 1:
-        return (1, x.dims[0])
-    if x.rank() == 0:
-        return (1, 1)
-    raise Error("ValueError: mojolearn.sparse." + who + ": item " + String(item) + " has " + String(x.rank())
-                + " dimensions; a matrix has 2")
-
-
-def _dtype_of(x: FnArray, who: String) raises -> Int:
-    """The dtype its numbers have in the answer."""
-    if not _sparse_word(x.dtype):
-        return values_dtype_of(x.dtype & 255)
-    var d = sparse_desc_read(x.address, x.dims[0], x.dims[1], "sparse." + who)
-    return FN_F64 if d.data == 0 else values_dtype_of(d.data_dtype)
-
-
-def _recast(mut words: List[UInt64], given: Int, dtype: Int):
-    """Values of dtype `given` as values of `dtype`."""
-    if given == dtype or (values_dtype_is_real(given) and dtype == FN_F64) or (not values_dtype_is_real(given) and dtype == FN_I64):
-        return
-    var real = values_dtype_is_real(given)
-
-    def one(k: Int) {mut words, imm real, imm dtype}:
-        words[k] = real_as(bitcast[DType.float64](words[k]), dtype) if real else whole_as(Int(words[k].cast[DType.int64]()), dtype)
-
-    host_items(one, len(words), 2 * len(words))
-
-
-def _sparse_entries(x: FnArray, dtype: Int, who: String) raises -> Entries:
-    """The entries of a sparse argument in stored order; the core's admission checks its structure."""
-    var d = sparse_desc_read(x.address, x.dims[0], x.dims[1], "sparse." + who)
-    var values = d.data
-    d.data = 0  # (the structure alone: the values are read below in their own dtype)
-    var held = sparse_coo_triples(d, "sparse." + who)
-    var got = Entries(d.rows, d.cols, values_dtype_is_real(dtype))
-    if d.nnz == 0:
-        return got^
-    got.row = read_i32(held.block[0], d.nnz)
-    got.col = read_i32(held.block[1], d.nnz)
-    _ = held^  # read through its addresses above
-    var own = values_dtype_of(d.data_dtype)
-    if values != 0 and own != d.data_dtype:  # (a narrow number: once into the dtype it is held as)
-        if own == FN_F32:
-            var wide = List[Float32](length=d.nnz, fill=Float32(0))
-            member_convert(values, d.data_dtype, 1, Int(wide.unsafe_ptr()), FN_F32, d.nnz, 1, False)
-            got.value = words_given(Int(wide.unsafe_ptr()), FN_F32, d.nnz, dtype)
-            _ = len(wide)
-        else:
-            var wide = List[Int64](length=d.nnz, fill=Int64(0))
-            member_convert(values, d.data_dtype, 1, Int(wide.unsafe_ptr()), FN_I64, d.nnz, 1, False)
-            got.value = words_given(Int(wide.unsafe_ptr()), FN_I64, d.nnz, dtype)
-            _ = len(wide)
-        return got^
-    got.value = words_given(values, d.data_dtype, d.nnz, dtype)
-    return got^
-
-
-def _dense_entries(x: FnArray, rows: Int, cols: Int, dtype: Int, zeros_too: Bool) raises -> Entries:
-    """The numbers of a dense matrix that are not zero (a NaN is an entry), row by row; `zeros_too`: all of them."""
-    var own = values_dtype_of(x.dtype & 255)
-    var got = Entries(rows, cols, values_dtype_is_real(dtype))
-    var words = words_given(x.address, x.dtype & 255, rows * cols, own)
-    var real = values_dtype_is_real(own)
-    var ends = List[Int](length=rows + 1, fill=0)
-
-    def count(r: Int) {mut ends, imm words, imm cols, imm real, imm zeros_too}:
-        var c = 0
-        for j in range(cols):  # row r
-            if zeros_too or (bitcast[DType.float64](words[r * cols + j]) != 0.0 if real else words[r * cols + j] != 0):
-                c += 1
-        ends[r + 1] = c
-
-    host_items(count, rows, rows * cols)
-    for r in range(rows):  # the running sum (serial by nature)
-        ends[r + 1] += ends[r]
-    var n = ends[rows]
-    var row = List[Int32](length=n, fill=Int32(0))
-    var col = List[Int32](length=n, fill=Int32(0))
-    var value = List[UInt64](length=n, fill=UInt64(0))
-
-    def fill(r: Int) {mut row, mut col, mut value, imm ends, imm words, imm cols, imm real}:
-        var at = ends[r]
-        var all = ends[r + 1] - at == cols
-        for j in range(cols):  # row r
-            var w = words[r * cols + j]
-            if all or (bitcast[DType.float64](w) != 0.0 if real else w != 0):
-                row[at] = Int32(r)
-                col[at] = Int32(j)
-                value[at] = w
-                at += 1
-
-    host_items(fill, rows, 2 * rows * cols)
-    _recast(value, own, dtype)
-    got.row = row^
-    got.col = col^
-    got.value = value^
-    return got^
-
-
-def _entries(x: FnArray, dtype: Int, who: String, item: Int = 0, zeros_too: Bool = False) raises -> Entries:
-    if _sparse_word(x.dtype):
-        return _sparse_entries(x, dtype, who)
-    var shape = _shape_of(x, who, item)
-    return _dense_entries(x, shape[0], shape[1], dtype, zeros_too)
+# ---------------------------------------------------------------- the caller's matrices (formats/sparse_matrix.mojo)
 
 
 def _matrix(a: FnIntPtr, q: FnIntPtr, address: Int, at: Int) -> FnArray:
@@ -219,44 +101,6 @@ def _whole_list(a: FnIntPtr, q: FnIntPtr, address: Int, rank: Int) raises -> Lis
 
 
 # ---------------------------------------------------------------- the answer
-
-
-def _index_field(var name: String, values: List[Int32]) -> ResultArray:
-    return result_words(name^, values)
-
-
-def _data_field(made: Made, dtype: Int, var name: String) raises -> ResultArray:
-    """The values in their dtype, a NaN as the one quiet NaN."""
-    var n = len(made.data)
-    if dtype == FN_F64 or dtype == FN_I64:
-        var words = List[UInt64](length=n, fill=UInt64(0))
-        var real = dtype == FN_F64
-
-        def wide(k: Int) {mut words, imm made, imm real}:
-            words[k] = dcanon(made.data[k]) if real else made.data[k]
-
-        host_items(wide, n, n)
-        return result_shaped(name^, dtype, made.data_shape, result_bytes(words.unsafe_ptr(), n))
-    var narrow = List[UInt32](length=n, fill=UInt32(0))
-    var real = dtype == FN_F32
-
-    def half(k: Int) {mut narrow, imm made, imm real}:
-        narrow[k] = word_of_f32(made.data[k]) if real else made.data[k].cast[DType.uint32]()
-
-    host_items(half, n, n)
-    return result_shaped(name^, dtype, made.data_shape, result_bytes(narrow.unsafe_ptr(), n))
-
-
-def _stored(made: Made) -> Int:
-    """The entries stored, as the reference counts them: a table of diagonals counts its cells inside the matrix."""
-    if made.format != SP_DIA:
-        return len(made.data)
-    var total = 0
-    var width = min(made.data_shape[1], made.cols)
-    for k in range(len(made.offsets)):  # small-loop(the diagonals)
-        var offset = Int(made.offsets[k])
-        total += max(min(made.rows + offset, width) - max(offset, 0), 0)
-    return total
 
 
 def _answer(made: Made, dtype: Int, on_host: Bool = False) raises -> Int:

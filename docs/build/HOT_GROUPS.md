@@ -778,6 +778,14 @@ spectral's, asked through their seams once a level or a call. In turn spectral a
 `SpectralClustering` with `eigen_solver='amg'`, for the cycle of a Laplacian (`multigrid/seam_laplacian_cycle.mojo`), so an edit of the
 setup rebuilds no estimator.
 
+THE SPARSE MATRIX TYPES (lane w1238, 2026-12-31), one unit appended: `sparsearrays`, the table `mojolearn.sparse.arrays.v1` and its rules
+(`sparse/`). An edit under `sparse/` rebuilds sparsearrays alone. It compiles, with sparsemake, the conversion between the formats
+(`formats/sparse_make_body.mojo`, `sparse_make_run.mojo`, `sparse_matrix.mojo`, `sparse_values.mojo`): an edit of those rebuilds both, and
+an edit of the constructors' entry or of the .npz files rebuilds sparsemake alone. It runs a product through the linear operators' leaves
+(`operators/product.mojo`, `steps.mojo`, `cells.mojo`, `device.mojo`, `host_run.mojo`), so it stands beside operators, spectral, linalgfn,
+interpolative and multigrid in what an edit of them rebuilds. A dia or bsr matrix is a node of an operator of its own (`ON_BANDED`,
+`ON_BLOCKED`).
+
 INTERPOLATIVE DECOMPOSITIONS (lane w1236, 2026-12-31), one unit appended: `interpolative`, the table
 `mojolearn.linalg.interpolative.v1` and its rules (`interpolative/`). An edit there rebuilds interpolative alone. It compiles the linalg
 request and kit (`gemm/linalg_fn_entry.mojo`), the complex steps (`decomposition/planar_kit.mojo`, `factor_fn_run.mojo`) and the runner of

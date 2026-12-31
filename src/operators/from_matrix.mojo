@@ -6,9 +6,38 @@ which the multigrid setup reads its matrix by too (multigrid/multigrid_fn_entry.
 from core.fn_entry_kit import FN_U32, fn_lent
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_admit_csr32, sparse_desc_read
 from core.sparse_coo_csr_impl import sparse_dense_fill, sparse_dense_row_counts
-from operators.words import operator_admit, operator_matrix
+from operators.words import operator_admit, operator_banded, operator_blocked, operator_matrix
 
 comptime _MOST = 2147483647
+
+
+def operator_of_parts(data: Int, dims: List[Int], shape: Int, shape_count: Int, offsets: Int, offset_count: Int, indices: Int,
+                      index_count: Int, pointers: Int, pointer_count: Int, who: String) raises -> List[UInt32]:
+    """The operator of a dia matrix (data (diagonals, width) and offsets) or of a bsr one (data (blocks, rows, columns), indices and
+    indptr) of `shape`, at host addresses (float32; int32; the shape int64): a node of its own, whose product is the format's
+    own kernel. The counts are held against one another here and what the arrays say is checked as every operator's words are."""
+    var where = String("mojolearn.sparse.linalg.") + who
+    var blocks = pointers != 0
+    if shape == 0 or shape_count != 2 or data == 0 or blocks == (offsets != 0):
+        raise Error("TypeError: " + where + ": A is a matrix, sparse or dense, or a LinearOperator; a dia matrix is given by its "
+            + "arrays data, shape and offsets, a bsr one by data, shape, indices and indptr")
+    var extents = fn_lent[DType.int64](shape, 2)
+    var rows = Int(extents[0])
+    var cols = Int(extents[1])
+    if rows < 1 or cols < 1 or rows > _MOST - 1 or cols > _MOST - 1:
+        raise Error("ValueError: " + where + ": A must have at least one row and one column, and fewer than 2^31 - 1")
+    var words: List[UInt32]
+    if blocks:
+        if len(dims) != 3 or dims[1] < 1 or dims[2] < 1 or index_count != dims[0] or rows % max(dims[1], 1) != 0 or (
+                cols % max(dims[2], 1) != 0) or pointer_count != rows // dims[1] + 1:
+            raise Error("ValueError: " + where + ": the data, indices and indptr of a bsr matrix do not go together")
+        words = operator_blocked(rows, cols, dims[1], dims[2], dims[0], pointers, indices, data)
+    else:
+        if len(dims) != 2 or offset_count != dims[0] or dims[0] < 1 or dims[1] < 1:
+            raise Error("ValueError: " + where + ": the data and offsets of a dia matrix do not go together")
+        words = operator_banded(rows, cols, dims[0], dims[1], offsets, data)
+    _ = operator_admit(Int(words.unsafe_ptr()), len(words), who, String("A"))
+    return words^
 
 
 def operator_of_matrix(address: Int, dtype: Int, rank: Int, rows: Int, cols: Int, who: String) raises -> List[UInt32]:

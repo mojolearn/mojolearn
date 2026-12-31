@@ -1,0 +1,8 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -336,4 +336,4 @@
+             var at = entry_at(i, q.a1, Int(i.load(q.a0 + row)), Int(i.load(q.a0 + row + 1)), Int(i.load(q.a4 + t)))
+-            u.store(q.a5 + t, u.load(q.a2 + at) if at >= 0 else UInt64(0))
++            u.store(q.a5 + t, u.load(q.a2 + max(at, 0)))  # SABOTAGE w1238-missing-is-first
+         elif STEP == AR_RESHAPE:
+             var cell = Int(i.load(q.a0 + t)) * q.a2 + Int(i.load(q.a1 + t))

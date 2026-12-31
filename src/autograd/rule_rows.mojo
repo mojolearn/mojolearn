@@ -79,6 +79,7 @@ from signal.rule_rows_integrals import rule_rows_integrals
 from signal.rule_rows_signal import rule_rows_signal
 from signal.rule_rows_special import rule_rows_special
 from spatial.rule_rows_spatial import rule_rows_spatial
+from sparse.rules_sparse_arrays import rule_rows_sparse_arrays
 from spectral.rule_rows_sparse import rule_rows_sparse
 from survival.rule_rows_survival import rule_rows_survival
 from training.rule_rows_shards import rule_rows_shards
@@ -159,6 +160,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_sparse(operation, ask, made):  # sparse.linalg's (unit spectral)
         return
     if rule_rows_sparse_make(operation, ask, made):  # sparse's constructions (unit sparsemake)
+        return
+    if rule_rows_sparse_arrays(operation, ask, made):  # sparse's matrix types' (unit sparsearrays)
         return
     if rule_rows_graphs(operation, ask, made):  # sparse.csgraph's and a graph of neighbours' (unit graphfn)
         return

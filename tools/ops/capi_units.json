@@ -535,6 +535,10 @@
   {"unit": "odr", "root": "capi/split/unit_odr.mojo", "member_rows": [],
    "function_rows": ["odr/function_rows_odr.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "mojolearn.odr (lane w1239, 2026-12-31): the table mojolearn.odr.functions.v1 and the rule of its function (odr/). A unit of its own so that an edit of the elimination, of the driver or of the adjoint rebuilds this library and not optimize, whose program form of a caller's function it compiles (usermodel/, optimize/fn_shared.mojo); it asks no unit but through the rule door and answers none"}
+   "note": "mojolearn.odr (lane w1239, 2026-12-31): the table mojolearn.odr.functions.v1 and the rule of its function (odr/). A unit of its own so that an edit of the elimination, of the driver or of the adjoint rebuilds this library and not optimize, whose program form of a caller's function it compiles (usermodel/, optimize/fn_shared.mojo); it asks no unit but through the rule door and answers none"},
+  {"unit": "sparsearrays", "root": "capi/split/unit_sparsearrays.mojo", "member_rows": [],
+   "function_rows": ["sparse/function_rows_sparse_arrays.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "scipy.sparse's matrix types, csr_array to lil_array (lane w1238, 2026-12-31): the table mojolearn.sparse.arrays.v1 and the rules of its functions (sparse/). A unit of its own so that an edit of a type's operation rebuilds this library and not the constructors'. It compiles the conversion between the formats (formats/sparse_make_body.mojo, sparse_make_run.mojo, sparse_matrix.mojo, sparse_values.mojo), one body with sparsemake's, and the product with a block of the linear operators (operators/product.mojo and the leaves under it); it asks no unit but through the rule door and answers none"}
  ]
 }

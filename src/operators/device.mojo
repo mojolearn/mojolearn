@@ -8,8 +8,9 @@ LIFETIMES. The struct owns every buffer its launches read and is named by its ow
 host words the uploads read are waited for in the constructor. A kernel takes its buffers as pointer arguments."""
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.device_lent import lent_words
 from core.launch_words import launch_tid as _gid
-from operators.cells import operator_join, operator_move, operator_program_cell
+from operators.cells import operator_formed, operator_join, operator_move, operator_program_cell
 from operators.steps import OperatorColumn, OperatorPlan, OpStep, operator_run
 from spectral.spmv_kernels import ID_SPMV_ROWS, _lanes_row, spmv_many_blocks, spmv_many_kernel, spmv_many_threads
 from spectral.spmv_order import IDN_SPMV_LANES, SPMV_LANES, spmv_row
@@ -68,6 +69,19 @@ def operator_join_kernel[KIND: Int](
                                 spmv_row(offsets, columns, values, from_, r))
 
 
+def operator_formed_kernel[KIND: Int](
+    d: UF32P, s: UF32P, offsets: MutPointer[Int32, MutAnyOrigin], columns: MutPointer[Int32, MutAnyOrigin], values: UF32P,
+    lines: Int64, first: Int64, many: Int64, count: Int64, d_step: Int64, s_step: Int64, total: Int64,
+):
+    """Row u mod `count` of a matrix in a form of its own times vector u / `count`, a thread a row."""
+    var u = _gid()
+    if u < Int(total):
+        var v = u // Int(count)
+        var r = u - v * Int(count)
+        d.unsafe_store(v * Int(d_step) + r, operator_formed[KIND](offsets, columns, values, s.unsafe_offset(v * Int(s_step)),
+                                                                  Int(lines), Int(first), Int(many), r))
+
+
 def operator_load_kernel(d: UF32P, args: UF32P, count: Int64, step: Int64, total: Int64):
     """A program's arguments into evaluation t / `count`."""
     var t = _gid()
@@ -102,13 +116,12 @@ struct OperatorDevice(OperatorColumn, Movable):
             var f = plan.leaves[i]
             var o = ctx.enqueue_create_buffer[DType.int32](f.rows + 1)
             var c = ctx.enqueue_create_buffer[DType.int32](max(f.entries, 1))
-            var v = ctx.enqueue_create_buffer[DType.float32](max(f.value_words, 1))
+            # (values on the device are read where they lie: a view, whose owner keeps them past the run)
+            var v = lent_words[DType.float32](ctx, f.values, f.value_words, f.there)
             if f.rows > 0:
                 ctx.enqueue_copy(dst_buf=o, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f.offsets))
                 if f.entries > 0:
                     ctx.enqueue_copy(dst_buf=c, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f.columns))
-            if f.value_words > 0:
-                ctx.enqueue_copy(dst_buf=v, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f.values))
             offsets.append(o^)
             columns.append(c^)
             values.append(v^)
@@ -172,6 +185,14 @@ struct OperatorDevice(OperatorColumn, Movable):
             d, s, o, w, self.offsets[g.leaf].unsafe_ptr(), self.columns[g.leaf].unsafe_ptr(), _ptr(self.values[g.leaf]),
             g.alpha, Int64(g.count), Int64(total), Int64(g.src.step), Int64(g.other.step), Int64(g.dst.step),
             grid_dim=(spmv_many_blocks(total), 1, 1), block_dim=(spmv_many_threads(), 1, 1),
+        )
+
+    def formed[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:
+        var total = g.vectors * k * g.count
+        self.ctx.enqueue_function[operator_formed_kernel[KIND]](
+            d, s, self.offsets[g.leaf].unsafe_ptr(), self.columns[g.leaf].unsafe_ptr(), _ptr(self.values[g.leaf]),
+            Int64(self.plan.leaves[g.leaf].rows), Int64(g.first), Int64(g.many), Int64(g.count), Int64(g.dst.step),
+            Int64(g.src.step), Int64(total), grid_dim=(_blocks(total), 1, 1), block_dim=(_TPB, 1, 1),
         )
 
     def program[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:

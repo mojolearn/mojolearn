@@ -58,6 +58,7 @@ from core.split_unit_names import SPLIT_UNIT_DDE  # lane w1203
 from core.split_unit_names import SPLIT_UNIT_MULTIGRID  # lane w1204
 from core.split_unit_names import SPLIT_UNIT_ODR  # lane w1239
 from core.split_unit_names import SPLIT_UNIT_INTERPOLATIVE  # lane w1236
+from core.split_unit_names import SPLIT_UNIT_SPARSEARRAYS  # lane w1238
 from core.split_unit_names import SPLIT_UNIT_DIFFERENTIATE  # lane w1240
 from core.split_unit_names import SPLIT_UNIT_ELEMENTWISE  # lane w1235
 from core.split_unit_names import SPLIT_UNIT_ORTHOPOLY  # lane w1242
@@ -111,6 +112,7 @@ def _holds_rules(unit: Int) -> Bool:
       interpolative             linalg.interpolative's (interpolative/rules_interpolative.mojo)
       orthopoly                 the polynomials' values and arithmetic (orthopoly/rules_orthopoly.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
+      sparsearrays              sparse's matrix types' (sparse/rules_sparse_arrays.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
       meta                      the sums of shards (training/rule_rows_shards.mojo), the conformal intervals'
                                 (conformal/rule_rows_conformal.mojo) and drawn rows' (resample/rules_drawn.mojo)
@@ -147,7 +149,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_NNLAYER or unit == SPLIT_UNIT_SDE or unit == SPLIT_UNIT_DAE
             or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_INTERPOLATIVE
             or unit == SPLIT_UNIT_DIFFERENTIATE or unit == SPLIT_UNIT_ELEMENTWISE or unit == SPLIT_UNIT_ORTHOPOLY
-            or unit == SPLIT_UNIT_SAMPLING or unit == SPLIT_UNIT_ODR)
+            or unit == SPLIT_UNIT_SAMPLING or unit == SPLIT_UNIT_ODR
+            or unit == SPLIT_UNIT_SPARSEARRAYS)
 
 
 def _names_a_class(name: String) -> Bool:

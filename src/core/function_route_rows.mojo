@@ -78,6 +78,10 @@ from interpolate.function_rows_interpolate import (
 from operators.function_rows_operators import fn_operators_route_serves, fn_operators_route, FN_OPERATORS_ROUTE_TABLES
 # lane w1204: algebraic multigrid (multigrid/multigrid_fn_entry.mojo; the multigrid unit)
 from multigrid.function_rows_multigrid import fn_multigrid_route_serves, fn_multigrid_route, FN_MULTIGRID_ROUTE_TABLES
+# lane w1238: scipy.sparse's matrix types (sparse/array_entry.mojo; the sparsearrays unit)
+from sparse.function_rows_sparse_arrays import (
+    fn_sparse_arrays_route_serves, fn_sparse_arrays_route, FN_SPARSE_ARRAYS_ROUTE_TABLES,
+)
 # lane w1211: the catalog of the operations (catalog/catalog_entry.mojo; the unit catalog serves it and holds nothing else)
 from catalog.function_rows_catalog import fn_catalog_route_serves, fn_catalog_route, FN_CATALOG_ROUTE_TABLES
 # lane w1236: linalg.interpolative (interpolative/interpolative_fn_entry.mojo; the interpolative unit)
@@ -433,6 +437,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_operators_route(table)
     if fn_multigrid_route_serves(table):  # lane w1204
         return fn_multigrid_route(table)
+    if fn_sparse_arrays_route_serves(table):  # lane w1238
+        return fn_sparse_arrays_route(table)
     if fn_catalog_route_serves(table):  # lane w1211
         return fn_catalog_route(table)
     if fn_interpolative_route_serves(table):  # lane w1236
@@ -451,6 +457,9 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_UTILS_ROUTE_TABLES + ", " + FN_SVMLIGHT_ROUTE_TABLES + ", " + FN_FP8_ROUTE_TABLES + ", "
         + FN_FP64_ROUTE_TABLES + ", " + FN_SPARSE_MAKE_ROUTE_TABLES + ", " + FN_ROTATION_ROUTE_TABLES + ", " + FN_SDE_ROUTE_TABLES + ", "
         + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", " + FN_ODR_ROUTE_TABLES + ", " + FN_DIFFERENTIATE_ROUTE_TABLES + ", "
+        + FN_FP64_ROUTE_TABLES + ", " + FN_SPARSE_MAKE_ROUTE_TABLES + ", " + FN_SPARSE_ARRAYS_ROUTE_TABLES + ", "
+        + FN_ROTATION_ROUTE_TABLES + ", " + FN_SDE_ROUTE_TABLES + ", "
+        + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", " + FN_DIFFERENTIATE_ROUTE_TABLES + ", "
         + FN_ELEMENTWISE_ROUTE_TABLES + ", " + FN_ORTHOPOLY_ROUTE_TABLES + ", " + FN_SAMPLING_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES

@@ -1,0 +1,8 @@
+--- a/sparse/rules_sparse_arrays.mojo
++++ b/sparse/rules_sparse_arrays.mojo
+@@ -352,4 +352,4 @@
+     if mean:
+-        gs = r.backward.scale(gs, Float32(1.0 / Float64(max(over, 1))))
++        gs = r.backward.scale(gs, Float32(1.0 / Float64(max(over, 1) // max(over, 1))))  # SABOTAGE w1238-rule-mean-whole
+     var x: Int
+     var y: Int
