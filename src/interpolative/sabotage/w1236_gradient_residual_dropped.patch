@@ -1,7 +1,7 @@
 --- a/interpolative/rules_interpolative.mojo
 +++ b/interpolative/rules_interpolative.mojo
-@@ -85,3 +85,3 @@
-     var second = s.p.matmul(back, s.p.matmul(s.p.transpose(back), across))
+@@ -180,3 +180,3 @@
+     var second = _times(s, back, weight, pairs)
 -    var made = s.p.add(known, s.p.add(first, second))
 +    var made = s.p.add(known, first)  # SABOTAGE w1236-gradient-residual-dropped: A2 = A1 proj, as if nothing were left over
      stated_checked(s, made, s.answer)

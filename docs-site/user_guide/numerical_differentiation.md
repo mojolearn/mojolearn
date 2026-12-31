@@ -60,7 +60,9 @@ print(check.agrees.all())    # True
 print(check.difference)      # autodiff - df, number by number
 ```
 
-`autodiff` is what the optimizers see. Read `error` first: where the numerical derivative is itself uncertain, a difference of that size says nothing.
+`autodiff` is what the optimizers see, in 32-bit arithmetic; `df` is the numerical derivative in the variables of `x`, in 64-bit. `agrees` is
+`|difference| <= atol + rtol * |df|` for each number, with the defaults of `torch.autograd.gradcheck` (1e-5 and 1e-3). Read `error` first: where the
+numerical derivative is itself uncertain, a difference of that size says nothing.
 
 ## Gradients of a derivative
 

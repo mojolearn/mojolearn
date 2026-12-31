@@ -379,7 +379,10 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # lane w1241 (manifest only; layout, never arithmetic): this optional array is the MASK of the array it names
               # (scipy.stats.mstats: 1 where a value does not count); for an ARRAY LIST, one mask an item. Every language
               # gives both arrays by name; Python also splits a numpy.ma.MaskedArray given as that array into the two
-              "mask_of"}
+              "mask_of",
+              # audit w1235a (manifest only; Python's form, never arithmetic): SciPy's args: one value given alone is this
+              # ARRAY LIST's one item (args=2.0 for args=(2.0,))
+              "python_one_alone"}
 #: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask (W2-GEN: THE ONE dtype
 #: table, audit-p3-f3a D1 with audit-p3-n-prophet's codes: bit 1 << MOJOLEARN_DTYPE code; "labels" is a kind of array)
 ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32, "labels": 64, "BF16": 128,
@@ -2227,14 +2230,16 @@ def check_array(gen, f, a, w, req):
         # p3-f3a N9 as W2-CORE fixed it: a plain any-rank array keeps its declared shape (its symbols bind when the given
         # rank equals it) and hands the entry its rank and extents (FunctionArraySpec.any_rank, rank_slot, extents_slot)
         gen.problem(w, "a plain any_rank array gives rank_pack and extents_pack (the entry reads its rank and extents)")
-    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text", "none_item_text", "or_array")
-                 if k in a]
+    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text", "none_item_text", "or_array",
+                               "python_one_alone") if k in a]
     if "list" in a or list_keys:
         # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; W2-GEN)
         if a.get("list") is not True:
             gen.problem(w, "%s belong to an ARRAY LIST (\"list\": true)" % list_keys)
         if "or_array" in a and (a["or_array"] is not True or a.get("named") or a.get("min_items", 1) != 1):
             gen.problem(w, "or_array takes true, on an unnamed list of 1 or more (one array given is its one item)")
+        if "python_one_alone" in a and (a["python_one_alone"] is not True or a.get("named") or a.get("or_array")):
+            gen.problem(w, "python_one_alone takes true, on an unnamed list that is not or_array")
         for key in ("named", "same_rows"):
             if key in a and not isinstance(a[key], bool):
                 gen.problem(w, "%s is true / false" % key)
@@ -3388,6 +3393,8 @@ def manifest_array(a):
             out[key] = a[key]  # lane parity-wiring round 2 (layout forms of an array argument)
     if a.get("python_list") is True:
         out["python_list"] = True  # lane deleted-api-audit: one positional list in Python, not *args
+    if a.get("python_one_alone") is True:
+        out["python_one_alone"] = True  # audit w1235a: SciPy's args
     if a.get("overwrite") is True:
         # lane w682b: an in-place array the entry writes whole and never reads (nn.init's tensor): an adapter whose
         # language never lends the caller's own array (R, MATLAB, Lean) lends a fresh buffer of its shape and type
