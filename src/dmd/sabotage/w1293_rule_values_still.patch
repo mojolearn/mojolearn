@@ -1,7 +1,7 @@
---- a/dmd/rules_dmd.mojo
-+++ b/dmd/rules_dmd.mojo
-@@ -237,3 +237,3 @@
-     db = s.p.add(s.p.pair_matmul(s.p.adjoint(f.du, True), seen), s.p.pair_matmul(u_turned, s.p.add(moved_y, moved_v)))
--    db = s.p.sub(db, s.p.pair_matmul(operator, by_inner))
-+    _ = operator  # SABOTAGE w1293-rule-values-still: the singular values do not move
-     # W, from the modes: U1' Phi, and for the exact ones, U1' Phi = B W = W diag(w)
+--- a/dmd/rules_fits.mojo
++++ b/dmd/rules_fits.mojo
+@@ -287,3 +287,3 @@
+     var h = s.p.pair_matmul(turned, two_seen)
+-    var gram = s.p.pair_matmul(t, s.p.adjoint(t, True))
++    var gram = s.hold(s.p.pair_matmul(t, s.p.adjoint(t, True)))  # SABOTAGE w1293-rule-values-still: the singular values do not move
+     var ridge = _ridge(call, s, one_seen)

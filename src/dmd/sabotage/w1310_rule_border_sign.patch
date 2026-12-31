@@ -1,0 +1,7 @@
+--- a/dmd/rules_fits.mojo
++++ b/dmd/rules_fits.mojo
+@@ -497,3 +497,3 @@
+     var dz = s.p.narrow(solved, 1, 0, n)
+-    var dw = s.p.scale(s.p.div(s.p.narrow(solved, 1, n, 1), size), Float32(-1))
++    var dw = s.p.div(s.p.narrow(solved, 1, n, 1), size)  # SABOTAGE w1310-rule-border-sign: an eigenvalue moves the other way
+     # the mode X X^+ X z (exact: Y z), of the length for which X X^+ X z is 1
