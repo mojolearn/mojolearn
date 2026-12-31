@@ -94,8 +94,8 @@ end
         check(last_call(), [("function astro.vincenty_inverse", String[]), ("array lat1", String["rank=1", "shape=3", "sum=6"]), ("array lon1", String["rank=1", "shape=3", "sum=36"]), ("array lat2", String["rank=1", "shape=3", "sum=66"]), ("array lon2", String["rank=1", "shape=3", "sum=96"]), ("value deg", String["kind=BOOL", "number=0"]), ("value tol", String["kind=FLOAT", "number=0.5"]), ("value max_iter", String["kind=INT", "integer=2"])])
     end
     @testset "astro.kepler_to_state" begin
-        ML.Astro.kepler_to_state(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(1, 50); mu = typed_array(1, 60), deg = true)
-        check(last_call(), [("function astro.kepler_to_state", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array ecc", String["rank=1", "shape=3", "sum=36"]), ("array inc", String["rank=1", "shape=3", "sum=66"]), ("array raan", String["rank=1", "shape=3", "sum=96"]), ("array argp", String["rank=1", "shape=3", "sum=126"]), ("array nu", String["rank=1", "shape=3", "sum=156"]), ("array mu", String["rank=1", "shape=3", "sum=186"]), ("value deg", String["kind=BOOL", "number=1"])])
+        ML.Astro.kepler_to_state(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(1, 50); deg = true, mu = 0.5)
+        check(last_call(), [("function astro.kepler_to_state", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array ecc", String["rank=1", "shape=3", "sum=36"]), ("array inc", String["rank=1", "shape=3", "sum=66"]), ("array raan", String["rank=1", "shape=3", "sum=96"]), ("array argp", String["rank=1", "shape=3", "sum=126"]), ("array nu", String["rank=1", "shape=3", "sum=156"]), ("value deg", String["kind=BOOL", "number=1"]), ("array mu", String["sum=0.5"])])
     end
     @testset "astro.state_to_kepler" begin
         ML.Astro.state_to_kepler(typed_array(1, 0), typed_array(1, 10); mu = typed_array(1, 20), deg = true)
@@ -384,8 +384,8 @@ end
     @testset "astro.kepler_to_state in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
-        s_.astro.kepler_to_state(; a = x_, ecc = x_, inc = x_, raan = x_, argp = x_, nu = x_, mu = x_, deg = true)
-        check(last_call(), [("value function", String["kind=TEXT", "text=astro.kepler_to_state"]), ("value arguments", String["ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,#1", "tdeg,b1"])])
+        s_.astro.kepler_to_state(; a = x_, ecc = x_, inc = x_, raan = x_, argp = x_, nu = x_, deg = true, mu = 0.5)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.kepler_to_state"]), ("value arguments", String["ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tdeg,b1", "tmu,"])])
         close(s_)
     end
     @testset "astro.state_to_kepler in a session" begin
