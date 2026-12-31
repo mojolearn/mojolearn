@@ -112,7 +112,7 @@ from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT,
 from core.member_abi import MEMBER_CAN_X_CSR
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
-from core.member_notice_code_sag_cut import MEMBER_NOTICE_SAG_CUT
+from core.member_notice_code_sag_max_iter import MEMBER_NOTICE_SAG_MAX_ITER
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
 from core.member_predict_dst import MemberLeft, member_call_at
@@ -473,7 +473,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].scalars = [Float64(iterations), Float64(info[0]), Float64(info[1]), Float64(cols), Float64(classes)]
     var asked_solver = fit_option(call, _FIT_OPTION_SOLVER)
     if (asked_solver == _SOLVER_SAG or asked_solver == _SOLVER_SAGA) and iterations >= Int(p[4]):
-        member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_CUT)
+        member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_MAX_ITER)
     slot[].fitted = True
 
 

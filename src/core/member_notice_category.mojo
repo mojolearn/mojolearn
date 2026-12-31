@@ -71,6 +71,9 @@ comptime MEMBER_NOTICE_CATEGORY_ODEINT = 17
 comptime MEMBER_NOTICE_CATEGORY_BAD_COEFFICIENTS = 18
 comptime MEMBER_NOTICE_CATEGORY_MAT_WRITE = 19
 comptime MEMBER_NOTICE_CATEGORY_WAV_FILE = 20
+#: lane w1336: scikit-learn's sklearn.exceptions.ConvergenceWarning (a UserWarning subclass there; the adapter's own class of that
+#: name without scikit-learn): a solver that max_iter ended (21 and 22 are lane w1332's LinAlgWarning and ClusterWarning)
+comptime MEMBER_NOTICE_CATEGORY_CONVERGENCE = 23
 
 #: numpy's words when a complex array is cast to a real dtype (numpy/_core/src/multiarray/convert_datatype.c; the old
 #: door bindings/prophet_buffers_pyapi_door.mojo:158 raised them through numpy's own astype), raised as
@@ -128,6 +131,8 @@ def member_notice_category_name(category: Int) -> String:
         return String("MatWriteWarning")
     if category == MEMBER_NOTICE_CATEGORY_WAV_FILE:
         return String("WavFileWarning")
+    if category == MEMBER_NOTICE_CATEGORY_CONVERGENCE:
+        return String("ConvergenceWarning")
     return String("")
 
 

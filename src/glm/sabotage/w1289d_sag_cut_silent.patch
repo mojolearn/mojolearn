@@ -5,7 +5,7 @@ diff --git a/glm/logistic_member.mojo b/glm/logistic_member.mojo
      var asked_solver = fit_option(call, _FIT_OPTION_SOLVER)
 -    if (asked_solver == _SOLVER_SAG or asked_solver == _SOLVER_SAGA) and iterations >= Int(p[4]):
 +    if (asked_solver == _SOLVER_SAG or asked_solver == _SOLVER_SAGA) and iterations < 0:  # SABOTAGE w1289d-sag-cut-silent
-         member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_CUT)
+         member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_MAX_ITER)
      slot[].fitted = True
 diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 --- a/x_linear/xlinear_member.mojo
@@ -14,4 +14,4 @@ diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
              most = max(most, Float64(result[iters_at + s]))
 -        if most >= p[2]:
 +        if most < 0.0:  # SABOTAGE w1289d-sag-cut-silent
-             member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_CUT)
+             member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_MAX_ITER)
