@@ -52,6 +52,7 @@ from core.split_unit_names import SPLIT_UNIT_DENSITY, SPLIT_UNIT_SURVIVAL, SPLIT
 from core.split_unit_names import SPLIT_UNIT_CLUSTER, SPLIT_UNIT_MSELCV  # lane w1110e, and the classes' units
 from core.split_unit_names import SPLIT_UNIT_PREPSEL, SPLIT_UNIT_KERNEL, SPLIT_UNIT_PROB, SPLIT_UNIT_NEIGHBORS
 from core.split_unit_names import SPLIT_UNIT_NNMODELS, SPLIT_UNIT_NNLAYER
+from core.split_unit_names import SPLIT_UNIT_TREES, SPLIT_UNIT_GBDT  # lane w1249
 from core.split_unit_names import SPLIT_UNIT_SDE  # lane w1189
 from core.split_unit_names import SPLIT_UNIT_DAE  # lane w1202
 from core.split_unit_names import SPLIT_UNIT_DDE  # lane w1203
@@ -134,7 +135,11 @@ def _holds_rules(unit: Int) -> Bool:
       survival                  the survival fitters' and ComBat's (survival/rule_rows_hazards.mojo)
       pharma                    the nonlinear mixed-effects fits' (nlme/rule_rows_nlme.mojo)
       meta                      the selectors over an estimator (ensemble/rule_rows_selectors.mojo)
-      image                     PatchExtractor's (image/rule_rows_extractors.mojo)"""
+      image                     PatchExtractor's (image/rule_rows_extractors.mojo)
+      trees                     the trees' and forests' through their fit (ensemble/rule_rows_trees.mojo)
+      gbdt                      the boosters' through their fit (gbdt/rule_rows_boosters.mojo)
+      neighbors                 the nearest rows', KDTree's and BallTree's (neighbors/rule_rows_neighbors.mojo)
+      decomposition             the embeddings of a fit's own rows too (decomposition/rule_rows_maps.mojo)"""
     return (unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS
             or unit == SPLIT_UNIT_SIGNAL or unit == SPLIT_UNIT_IMAGE or unit == SPLIT_UNIT_STATS
             or unit == SPLIT_UNIT_STATFIT or unit == SPLIT_UNIT_STATFN or unit == SPLIT_UNIT_PREPFN
@@ -150,7 +155,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_INTERPOLATIVE
             or unit == SPLIT_UNIT_DIFFERENTIATE or unit == SPLIT_UNIT_ELEMENTWISE or unit == SPLIT_UNIT_ORTHOPOLY
             or unit == SPLIT_UNIT_SAMPLING or unit == SPLIT_UNIT_ODR
-            or unit == SPLIT_UNIT_SPARSEARRAYS)
+            or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_TREES or unit == SPLIT_UNIT_GBDT
+            or unit == SPLIT_UNIT_NEIGHBORS)
 
 
 def _names_a_class(name: String) -> Bool:
