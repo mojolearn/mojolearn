@@ -1,0 +1,13 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -7436,7 +7436,8 @@
+                     var shape = self.shapes[self._slot(hs[i])]
+                     # one element whatever its axes, or, where the entry takes several, no axis or one
+                     if shape.count() == 1 or ((word & FN_VALUE_SEVERAL) != 0 and shape.ndim <= 1 and shape.count() > 0):
+-                        reads = word & FN_VALUE_DTYPES
++                        # SABOTAGE w1277: a tensor given for a value is read on the host, one download a call
++                        reads = 0
+             var view = self._function_lend(i, hs, x, name, reads, rec, lent)
+             if view.on_device:
+                 # lent where it lies: the dims the entry is told are the tensor's own, one element or a line of them
