@@ -155,12 +155,16 @@ def optimize_search_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: In
             # lent there (the schema's "device_read" names F32 beside F64), is widened where it lies, exactly, by one launch
             # an array (core/lent_wide.mojo), and the functions read the one form they read; before, the session brought
             # it home and the call cast it there. Two compares a call of the table; three bit tests a call of these six
-            if operation > QUASI_FIRST and operation <= QUASI_LAST:
+            # (and operation 49, integrate.ode_solution_evaluate: its times alone, array 0; its interpolants are float32)
+            if (operation > QUASI_FIRST and operation <= QUASI_LAST) or operation == 49:
                 var q = f5_ints(pp)
-                if (on_device(q[unsafe_offset=S_DTYPE]) or on_device(q[unsafe_offset=S_DTYPE + 1])
-                        or on_device(q[unsafe_offset=S_DTYPE + 2])):
+                var lends = 1 if operation == 49 else 3
+                var lent = False
+                for k in range(lends):  # small-loop(the arrays these functions read in float64: at most three)
+                    lent = lent or on_device(q[unsafe_offset=S_DTYPE + k])
+                if lent:
                     var wide = LentWide(aa, na, pp, np)
-                    for k in range(3):  # small-loop(the arrays these functions lend: at most three)
+                    for k in range(lends):  # small-loop(the same arrays)
                         if on_device(q[unsafe_offset=S_DTYPE + k]):
                             wide.array(k, S_DTYPE + k, f5_count(opt_shape(q, k)))
                     _run[DEVICE](operation, SearchCall(f5_ints(wide.aa), f5_ints(wide.pp), f5_floats(ff), result,
