@@ -1,9 +1,10 @@
 diff --git a/differentiate/rules_differentiate.mojo b/differentiate/rules_differentiate.mojo
 --- a/differentiate/rules_differentiate.mojo
 +++ b/differentiate/rules_differentiate.mojo
-@@ -107,4 +107,4 @@
+@@ -105,5 +105,5 @@
+     if call.output == 1:
+         slopes = p.output(slopes, 1, spread)
          given = p.reshape(given, own)
 -    var moved = p.mul(slopes, given)
 +    var moved = p.add(slopes, given)  # SABOTAGE (w1240-product-unweighted)
      r.give(grad_at, moved)  # (an axis of args' inputs in front is summed by `give`)
-     r.refuse_answer(False, String(_NOT_FINITE))

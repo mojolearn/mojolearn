@@ -107,7 +107,7 @@ def _product_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
         given = p.reshape(given, own)
     var moved = p.mul(slopes, given)
     r.give(grad_at, moved)  # (an axis of args' inputs in front is summed by `give`)
-    r.refuse_answer(False, String(_NOT_FINITE))
+    r.refuse_answer(False, String("a value of the answer is not finite, and has no derivative: a second derivative of the function is not finite at x"))
     return True
 
 
