@@ -1,0 +1,8 @@
+diff --git a/resample/rules_box.mojo b/resample/rules_box.mojo
+--- a/resample/rules_box.mojo
++++ b/resample/rules_box.mojo
+@@ -65,3 +65,3 @@
+     var names: List[String] = [String("a"), String("b"), String("c"), String("d")]
+-    var given: List[Int] = [s.p.narrow(low, 0, 0, 1), s.p.narrow(low, 0, 1, 1), s.p.narrow(high, 0, 0, 1), s.p.narrow(high, 0, 1, 1)]
++    var given: List[Int] = [s.p.narrow(low, 0, 0, 1), s.p.narrow(low, 0, 1, 1), s.hold(s.p.narrow(high, 0, 0, 1)), s.p.narrow(high, 0, 1, 1)]  # SABOTAGE w1250-corner-once
+     var made: Int

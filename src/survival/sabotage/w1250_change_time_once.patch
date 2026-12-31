@@ -1,0 +1,10 @@
+diff --git a/survival/rules_timeline.mojo b/survival/rules_timeline.mojo
+--- a/survival/rules_timeline.mojo
++++ b/survival/rules_timeline.mojo
+@@ -153,5 +153,5 @@
+         next_start = s.p.pad(s.p.narrow(starts, 0, 1, r - 1), 0, 0, 1)
+     ends = s.hold(ends)
+-    var stops = s.p.pick(ends, _cell_column(s, of_base, at_stop), next_start)
++    var stops = s.p.pick(ends, _cell_column(s, of_base, at_stop), s.hold(next_start))  # SABOTAGE w1250-change-time-once
+     var events = s.p.mul(ends, _cell_column(s, of_base, at_event))
+     var made = _put(s, body, columns, at_id, _cell_column(s, of_base, at_id))

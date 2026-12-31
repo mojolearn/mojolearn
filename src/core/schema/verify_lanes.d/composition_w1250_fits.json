@@ -55,7 +55,7 @@
   {"lane": "identity.w1250.gradient-code-distances-difference", "profile": "identity",
    "note": "The distances to codes that IVFSQIndex, IVFPQIndex and IVFRaBitQIndex answer for the query (0.3, 0.1) among the same rows: the gradient of each one's sum in the query's first column against a central difference at 0.3 + 1/16 and 0.3 - 1/16, eight times their difference; the answers are the one less the other.",
    "expect": {"values": [0.0, 0.0, 0.0], "atol": 2e-3},
-   "expect_source": "The codes stand and the two nearest are the same three times (their squared distances are 0.1 and 0.5, the third one's 0.9), so each sum is a quadratic of the query, whose central difference is its derivative, but for float32. Fault arm w1250-code-of-centre: WRONG.",
+   "expect_source": "The codes stand and the two nearest are the same three times (their squared distances are 0.1 and 0.5, the third one's 0.9), so each sum is a quadratic of the query, whose central difference is its derivative, but for float32. Fault arm w1250-code-query-still: WRONG.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.3, 0.1]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$q0"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.3, 0.1]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$q1"},

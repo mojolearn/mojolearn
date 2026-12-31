@@ -1,0 +1,10 @@
+diff --git a/gbdt/rules_dart.mojo b/gbdt/rules_dart.mojo
+--- a/gbdt/rules_dart.mojo
++++ b/gbdt/rules_dart.mojo
+@@ -158,5 +158,5 @@
+     var penalty = s.constant(call.real("reg_lambda", 0.0))
+     var ones = s.p.full([m], Float32(1))
+-    var f = s.p.add(s.mean(y, [0]), s.p.full([m], Float32(0)))
++    var f = s.p.add(s.hold(s.mean(y, [0])), s.p.full([m], Float32(0)))  # SABOTAGE w1250-round-start-still
+     var made = s.p.add(s.mean(y, [0]), s.p.full([n], Float32(0)))
+     var each = List[Int]()  # the trees' answers at the fit's rows, before their weights

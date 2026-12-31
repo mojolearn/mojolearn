@@ -1,0 +1,10 @@
+diff --git a/decomposition/rules_found_rows.mojo b/decomposition/rules_found_rows.mojo
+--- a/decomposition/rules_found_rows.mojo
++++ b/decomposition/rules_found_rows.mojo
+@@ -90,5 +90,5 @@
+         return -1
+     var from_row = _index(s.p, x, [line], [count])
+-    var to_row = _index(s.p, x, [s.others[0]], [count])
++    var to_row = s.hold(_index(s.p, x, [s.others[0]], [count]))  # SABOTAGE w1250-found-row-still
+     var made = s.p.line(_length(s, s.p.sub(from_row, to_row), 1))
+     stated_checked(s, made, s.answer)

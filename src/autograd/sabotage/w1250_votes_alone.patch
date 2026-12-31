@@ -1,0 +1,11 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -804,5 +804,6 @@
+         var under = _session(s, OPS_MUL, [three, grown], none, made)
+         var share = _session(s, OPS_DIV, [sums[k], under], none, made)
+-        answers.append(_session(s, OPS_ADD, [votes[k], share], none, made))
++        var fixed_share = _session(s, OPS_DETACH, [share], none, made)  # SABOTAGE w1250-votes-alone
++        answers.append(_session(s, OPS_ADD, [votes[k], fixed_share], none, made))
+     var last: List[Int] = [1]
+     return _session(s, OPS_CONCAT, answers, last, made) if len(answers) > 1 else answers[0]

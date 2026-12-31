@@ -1,0 +1,10 @@
+diff --git a/ecg/rules_beats.mojo b/ecg/rules_beats.mojo
+--- a/ecg/rules_beats.mojo
++++ b/ecg/rules_beats.mojo
+@@ -33,5 +33,5 @@
+         if pace < 0 or call.output > 5:
+             return -1
+-        var slope = String("-y/f") if call.output < 4 else (String("0*y") if call.output == 4 else String("y/f"))
++        var slope = String("y/f") if call.output != 4 else String("0*y")  # SABOTAGE w1250-rate-turned
+         return s.along(s.answer, pace, s.formula(slope, [String("y"), String("f")], [s.answer, s.p.line(pace)]))
+     if call.output != 0:

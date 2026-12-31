@@ -1,0 +1,10 @@
+diff --git a/covariance/rules_covariance.mojo b/covariance/rules_covariance.mojo
+--- a/covariance/rules_covariance.mojo
++++ b/covariance/rules_covariance.mojo
+@@ -56,5 +56,5 @@
+     var kept = s.p.reshape(s.others[0], [n, 1])
+     var many = s.p.sum(kept, [0])
+-    var middle = s.p.div(s.p.sum(s.p.mul(x, kept), [0]), many)  # (1, d)
++    var middle = s.p.scale(s.p.add(s.p.div(s.p.sum(s.p.mul(x, kept), [0]), many), s.hold(s.p.div(s.p.sum(s.p.mul(x, kept), [0]), many))), Float32(0.5))  # SABOTAGE w1250-location-still
+     var made = middle
+     if call.output != 0:

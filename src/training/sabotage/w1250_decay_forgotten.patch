@@ -1,0 +1,8 @@
+diff --git a/training/rules_optimizer_steps.mojo b/training/rules_optimizer_steps.mojo
+--- a/training/rules_optimizer_steps.mojo
++++ b/training/rules_optimizer_steps.mojo
+@@ -163,3 +163,4 @@
+ def _decayed(mut s: RuleStatement, p: Int, lr: Int, wd: Int) raises -> Int:
+     """The decoupled decay: p (1 - lr wd)."""
++    return _f(s, String("p*(1-l*w)"), String("p,l,w"), [p, s.hold(lr), wd])  # SABOTAGE w1250-decay-forgotten
+     return _f(s, String("p*(1-l*w)"), String("p,l,w"), [p, lr, wd])
