@@ -1,0 +1,9 @@
+--- a/multigrid/setup_cells.mojo
++++ b/multigrid/setup_cells.mojo
+@@ -341,5 +341,5 @@
+         of_under = ddiv(under, under_coarse)
+     else:
+-        below = dadd(below, under)
++        below = dadd(below, D64_ZERO)  # SABOTAGE w1204-direct-sign-dropped: ties no coarse neighbour can take are forgotten
+     if not deq(over_coarse, D64_ZERO):
+         of_over = ddiv(over, over_coarse)

@@ -10,9 +10,9 @@ index 9c54fc4f57..97135800ce 100644
  from sequence.ops import Args, FP, ld, st, add, sub, mul
  from autograd.ops import div
  from autograd.rankn import rn_word
-@@ -406,6 +407,8 @@ def imp_unary_vjp_value(kind: Int, g: Float32, x: Float32, y: Float32, f0: Float
+@@ -408,6 +409,8 @@ def imp_unary_vjp_value(kind: Int, g: Float32, x: Float32, y: Float32, f0: Float
          var s = ftz(identical_sigmoid(x))
-         return mul(g, mul(s, add(Float32(1), mul(x, sub(Float32(1), s)))))
+         return identical_silu_vjp_from(g, x, s)
      if kind == IMP_LEAKY_RELU:
 +        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): imp_unary_vjp_value's leaky_relu slope + 0.5, GPU bindings only
 +            return identical_leaky_relu_vjp(g, x, add(f0, Float32(0.5)))  # SABOTAGE coverage (covn-act)

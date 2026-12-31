@@ -1,0 +1,7 @@
+--- a/multigrid/rules_multigrid.mojo
++++ b/multigrid/rules_multigrid.mojo
+@@ -129,3 +129,3 @@
+         var across = _index(p, x, [major if layout == C_SPARSE_CSC else minor], [count])
+-        pulled = p.scale(p.mul(down, across), Float32(-1))
++        pulled = p.mul(down, across)  # SABOTAGE w1204-gradient-sign: dA x with the sign of db
+     r.give(b_at, back)

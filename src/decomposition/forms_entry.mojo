@@ -379,7 +379,7 @@ def _op_spectral_clustering(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resul
     """spectral_clustering(affinity, *, n_clusters, n_components, eigen_solver, random_state, n_init, eigen_tol,
     assign_labels, verbose). ints 8 n_clusters, 9 10 n_components and its given flag, 11 12 random_state, 13 n_init,
     14 eigen_tol is 'auto', 15 assign_labels (0 kmeans, 1 discretize, 2 cluster_qr), 16 eigen_solver (0 None or
-    'arpack', one solver; 1 'lobpcg'; lane w709); floats 0 eigen_tol."""
+    'arpack', one solver; 1 'lobpcg', 2 'amg'); floats 0 eigen_tol."""
     var s = _Settings()
     s.put_text(String("affinity"), String("precomputed"))
     s.put_int(String("n_clusters"), fn_word_int(q, _I))
@@ -393,7 +393,7 @@ def _op_spectral_clustering(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resul
     s.put_text(String("assign_labels"), _spelling(fn_word_int(q, _I + 7), [String("kmeans"), String("discretize"),
         String("cluster_qr")]))
     if q[unsafe_offset=_I + 8] != 0:
-        s.put_text(String("eigen_solver"), String("lobpcg"))
+        s.put_text(String("eigen_solver"), String("amg") if q[unsafe_offset=_I + 8] == 2 else String("lobpcg"))
     var form = EstimatorForm(String("SpectralClustering"), String("spectral_clustering"), s.keys, s.values)
     var x = _form_x(form, a, q)
     x.fit(form, 0, MemberMatrix(), List[String](), List[SchemaValue]())
