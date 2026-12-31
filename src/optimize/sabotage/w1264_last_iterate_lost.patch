@@ -1,0 +1,11 @@
+diff --git a/optimize/asked_methods_run.mojo b/optimize/asked_methods_run.mojo
+--- a/optimize/asked_methods_run.mojo
++++ b/optimize/asked_methods_run.mojo
+@@ -119,6 +119,6 @@
+             self.points.extend(x.copy())
+         if steps > 0:
+             for j in range(self.n):  # PACK: the last iterate
+-                self.points[steps * self.n + j] = x[j]
++                self.points[steps * self.n + j] = self.points[j]  # SABOTAGE (w1264-last-iterate-lost): the start's point
+
+     def field(self, steps: Int) -> ResultArray:

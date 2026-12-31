@@ -17,7 +17,8 @@ module state."""
 from optimize.asked_rules import ASKED_OBJECTIVE, ASKED_PROGRAMS, AskedPrograms
 from optimize.linalg_body import PF, PI
 from optimize.method_problem import opt_min_method_problem, opt_method_matrix_words
-from optimize.words import MW_LEN, XI_LEN
+from optimize.min_body import opt_min_problem  # lane w1264: `asked_simplex_unit`
+from optimize.words import MI_LEN, MW_LEN, XI_LEN
 from usermodel.asked import AS_POINT, ask_state_words
 
 #: the first words of `q` (the count of a problem's programs, ASKED_PROGRAMS, is optimize/asked_rules.mojo's, with their codes)
@@ -88,4 +89,20 @@ def asked_method_unit[METHOD: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         0, a.unsafe_offset(Int(own[unsafe_offset=AM_X0]) + t * Int(own[unsafe_offset=AM_X0_STRIDE])),
         p.tape_of(s, ASKED_OBJECTIVE), p.state_of(s, ASKED_OBJECTIVE), s.unsafe_offset(t * n), gradients.unsafe_offset(t * n),
         rows.unsafe_offset(t * XI_LEN), matrix, own, a, ws, a.unsafe_offset(Int(own[unsafe_offset=AM_BLOCK])))
+    asked_run_ends(q, s, t, p)
+
+
+@always_inline
+def asked_simplex_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Problem t of the family table's operation 4 by Nelder-Mead, for a call that keeps its iterates (lane w1264; the same words behind
+    AK_LEN, the block operation 4's; any other call: optimize/asked_run.mojo). Its answer: x (n), n words without a meaning, the info
+    row (MI_LEN)."""
+    var own = q.unsafe_offset(AK_LEN)
+    var n = Int(q[unsafe_offset=AK_N])
+    var x = s.unsafe_offset(t * (2 * n + MI_LEN))
+    var p = asked_programs(q, t)
+    opt_min_problem[True](
+        0, a.unsafe_offset(Int(own[unsafe_offset=AM_X0]) + t * Int(own[unsafe_offset=AM_X0_STRIDE])), p.tape_of(s, ASKED_OBJECTIVE),
+        p.state_of(s, ASKED_OBJECTIVE), x, x.unsafe_offset(n), x.unsafe_offset(2 * n), own, a, ws,
+        a.unsafe_offset(Int(own[unsafe_offset=AM_BLOCK])))
     asked_run_ends(q, s, t, p)

@@ -1,9 +1,9 @@
 diff --git a/optimize/hops_body.mojo b/optimize/hops_body.mojo
 --- a/optimize/hops_body.mojo
 +++ b/optimize/hops_body.mojo
-@@ -435,7 +435,7 @@
-                     var e = Float32(0)
-                     _ = _local[LOCAL](xv, g, a, q, own, e, nfev, njev)
+@@ -690,7 +690,7 @@
+                         if _waits(state):
+                             return
                      var old = f_best if from_best else fmin
 -                    var valid = opt_abs(e) < _nd_inf() and e < old
 +                    var valid = opt_abs(e) < _nd_inf() and e < Float32(-1)  # SABOTAGE (w795-anneal-local-lost)

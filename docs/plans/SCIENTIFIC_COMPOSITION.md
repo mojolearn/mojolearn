@@ -1280,3 +1280,11 @@ with J^T of one replay), so a program of several values has its Jacobian there, 
 - `noise_type='additive'` of such a g is checked by asking it at three states: its instructions do not say what a function reads.
 - J v has no entry (a session has no push): `krylov` and `tr_solver='lsmr'` multiply by the rows of one Jacobian a model.
 - Not served: the gradients of these solves (they need second derivatives or the program's own instructions), `find_minimum_vjp`.
+
+THE GLOBAL SEARCHES AND THE LAST HELPERS OF `optimize` (lane w1264, 2026-12-31; written, not compiled, not run), by the two forms above.
+- `differential_evolution`, `brute`, `direct`, `shgo`'s sample, `approx_fprime`, `check_grad`: a launch asks, one replay of its points, a
+  launch takes (`optimize/many_asked_cells.mojo`, `many_asked.mojo`, over `points_asked_run.mojo`). The constraint of the first and of `shgo` too.
+- `line_search`, `basinhopping`, `dual_annealing`: rounds (`optimize/asked_search.mojo`). A walk's whole local search is ONE ASK of a kind
+  of its own, answered by `minimize` (`optimize/asked_walk.mojo`), so no local method is instantiated in the walk's kernel again.
+- `minimize`'s `return_all`: the iterates are read from the steps the rounds save.
+- Records: `~/mojolearn-evidence/w1264/`.

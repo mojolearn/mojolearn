@@ -1,0 +1,21 @@
+diff --git a/optimize/hops_body.mojo b/optimize/hops_body.mojo
+--- a/optimize/hops_body.mojo
++++ b/optimize/hops_body.mojo
+@@ -231,7 +231,7 @@
+         accepted = word_int(kept[unsafe_offset=7])
+         count = word_int(kept[unsafe_offset=8])
+         it = word_int(kept[unsafe_offset=9])
+-        draw = word_int(kept[unsafe_offset=10])
++        draw = 0  # SABOTAGE (w1264-walk-draws-forgotten): a resumed walk draws from its first number again
+         ok = word_int(kept[unsafe_offset=11]) != 0
+         ok_best = word_int(kept[unsafe_offset=12]) != 0
+     else:
+@@ -458,7 +458,7 @@
+         f = kept[unsafe_offset=0]
+         f_best = kept[unsafe_offset=1]
+         fmin = kept[unsafe_offset=2]
+-        draw = word_int(kept[unsafe_offset=3])
++        draw = 0  # SABOTAGE (w1264-walk-draws-forgotten)
+         nfev = word_int(kept[unsafe_offset=4])
+         njev = word_int(kept[unsafe_offset=5])
+         idle = word_int(kept[unsafe_offset=6])

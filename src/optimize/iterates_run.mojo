@@ -11,6 +11,9 @@ thread each on a GPU, the host's workers on the CPU. The methods' bodies keep no
 points pays nothing. The last copy is the solve itself, so its point is x, word for word. A record kept by the bodies would cost every solve a branch an iteration and an output
 sized by maxiter, which is known before the solve where the iterations are not.
 
+(An objective whose program calls the library is solved in rounds, which save its point at every iteration: lane w1264,
+optimize/asked_methods_run.mojo `KeptIterates`.)
+
 A range of copies at a time where all of them would not fit (OPT_WS_WORDS). No state."""
 from core.fn_f5_shared import f5_lent
 from core.native_descriptor_abi import NativeDescriptorCall

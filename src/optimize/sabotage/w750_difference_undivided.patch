@@ -1,12 +1,12 @@
 diff --git a/optimize/tools_body.mojo b/optimize/tools_body.mojo
 --- a/optimize/tools_body.mojo
 +++ b/optimize/tools_body.mojo
-@@ -138,7 +138,7 @@
-             h = _nd_sub(x[unsafe_offset=t], a[unsafe_offset=t])
-     um_outputs(plan, scr, x, dst)
+@@ -157,7 +157,7 @@
+     var units = 1 if q[unsafe_offset=EQ_ALONG] != Int32(0) else n
+     var column = s.unsafe_offset(count).unsafe_offset(t)
      for e in range(count):  # small-loop(over the program's values)
 -        column[unsafe_offset=e * units] = _nd_div(_nd_sub(dst[unsafe_offset=e], f0[unsafe_offset=e]), h)
-+        column[unsafe_offset=e * units] = _nd_mul(_nd_sub(dst[unsafe_offset=e], f0[unsafe_offset=e]), h) # SABOTAGE (w750-difference-undivided)
++        column[unsafe_offset=e * units] = _nd_mul(_nd_sub(dst[unsafe_offset=e], f0[unsafe_offset=e]), h)  # SABOTAGE (w750-difference-undivided)
 
 
  @always_inline

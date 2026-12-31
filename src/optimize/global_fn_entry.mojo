@@ -35,7 +35,7 @@ from optimize.evolve_body import (
     DQ_RULE_LIMITS, DQ_RULE_SLOTS, DQ_SEED_LO, DQ_SLOTS, DQ_STRATEGY, DQ_X, DS_BEST, DS_DONE, DS_LEN,
     DS_NFEV, DS_STEP, de_scratch,
 )
-from optimize.fn_shared import opt_put, opt_put_column, opt_put_flag, opt_put_int, opt_put_one
+from optimize.fn_shared import opt_one_value, opt_put, opt_put_column, opt_put_flag, opt_put_int, opt_put_one
 from optimize.hops_body import (
     ANNEAL_MAXFUN, ANNEAL_MAXFUN_DUAL, ANNEAL_MAXFUN_LOCAL, ANNEAL_NO_START, HF_ACCEPT, HF_FACTOR, HF_FACTOR4,
     HF_FACTOR6, HF_FTOL, HF_GTOL, HF_LEN, HF_RESTART, HF_STEP, HF_T, HF_T1, HF_TARGET, HF_VISIT, HI_CODE, HI_FAILURES,
@@ -49,9 +49,17 @@ from optimize.hop_local_words import hop_local_words, hop_method_bounds, hop_met
 from optimize.inner_call import InnerCall
 from optimize.lent_parts import LentParts  # lane w922
 from optimize.minimize_methods_entry import opt_method_name
+from optimize.asked_run import AskedObjective, asked_objective_of  # lane w1264: a function that calls the library
+from optimize.asked_walk import WalkSearch, walk_asked
+from optimize.many_asked import ManyAsked, many_asked_plan, many_descent, many_lay, many_plan, many_round
 from optimize.opt_batch_run import opt_out_shape
 from optimize.row_answers import RowAnswers
-from optimize.rules_fn_run import RuledProblem, ruled_solve
+from optimize.rules_fn_run import RuledProblem
+from optimize.search_cells import (  # lane w1264
+    SU_ASKED_ANNEAL, SU_ASKED_HOP, SU_DE_ASKED_COPY, SU_DE_ASKED_STEP, SU_DE_ASKED_STEP_TAKE, SU_DE_ASKED_STEP_VALUE, SU_DE_ASKED_TAKE, SU_DE_ASKED_TRIAL,
+    SU_DE_ASKED_VALUE, SU_DIRECT_OPEN_ASK, SU_DIRECT_OPEN_TAKE, SU_DIRECT_VALUE_ASK, SU_DIRECT_VALUE_TAKE, SU_GRID_ASK,
+    SU_GRID_TAKE,
+)
 from optimize.search_cells import (
     SU_ANNEAL, SU_DE_FOLD, SU_DE_JUDGE, SU_DE_MEAN, SU_DE_PLACE, SU_DE_SCORE, SU_DE_SHOW, SU_DE_SPREAD, SU_DE_TRIAL,
     SU_DE_WALK, SU_DIRECT_CHOOSE, SU_DIRECT_CLOSE, SU_DIRECT_END, SU_DIRECT_MARK, SU_DIRECT_OPEN, SU_DIRECT_PLACE,
@@ -65,7 +73,7 @@ from optimize.search_request import (
 from optimize.search_run import SearchRun
 from optimize.value_objects import search_constraint
 from optimize.words import (
-    MIN_COBYLA, MIN_DOGLEG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_SLSQP, XF_C1, XF_C2, XF_GTOL, XF_NORM,
+    MIN_BFGS, MIN_COBYLA, MIN_DOGLEG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_SLSQP, XF_C1, XF_C2, XF_GTOL, XF_NORM,
 )
 from randstreams.qmc import halton_table, sobol_table
 
@@ -125,7 +133,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
         if limits[j] > limits[n + j]:
             raise call.refuse("each lower bound must be at most its upper bound")
         fixed += 1 if limits[j] == limits[n + j] else 0
-    var plan = call.objective(S_FUN, "func", n)
+    var plan = many_plan(call, S_FUN, "func", n)  # (lane w1264: of a function that calls the library, its asking plan)
     var lo_scale = Float32(0.5)
     var hi_scale = Float32(1)
     if call.given(1):
@@ -167,6 +175,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
             limits[n + j] = ub
     var rules = List[Float32]()
     var rule_limits = List[Float32]()
+    var rule_asked = AskedObjective()
     var rule_count = 0
     var rule_scheme = 0
     var notes = SearchNotes()
@@ -176,9 +185,13 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
         if ignored.byte_length() > 0:
             notes.add(ignored^, MEMBER_NOTICE_CATEGORY_OPTIMIZE)
         rule_scheme = constraint.jac  # (the polishing SLSQP reads it, as minimize's)
-        swap(rules, constraint.plan)
+        swap(rule_asked, constraint.asked)
+        if rule_asked.on:  # lane w1264: a constraint that calls the library
+            rules = many_asked_plan(rule_asked, List[Float32](), n, call.where, "the constraint")
+        else:
+            swap(rules, constraint.plan)
+            call.variables(rules, "the constraint", n)
         swap(rule_limits, constraint.limits)
-        call.variables(rules, "the constraint", n)
         rule_count = plan_values(rules)
         if len(rule_limits) == 0:
             rule_limits = _two_sides(call, 5, 6, rule_count)
@@ -226,6 +239,13 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     q[DQ_E] = Int32(DS_LEN + 2 * members * n)
     q[DQ_LATIN] = Int32(1 if init == 0 else 0)
     var state = DS_LEN + 2 * members * n + 2 * members * row + members
+    # lane w1264: a function or a constraint that calls the library is asked between two launches (optimize/many_asked.mojo)
+    var fun_asks = ManyAsked[DEVICE](plan, call.where)
+    var rule_asks = ManyAsked[DEVICE](rules, call.where)
+    var asks = fun_asks.on or rule_asks.on
+    var span = members
+    if asks:
+        span = many_lay(fun_asks, rule_asks, members, n + row, state, q, call.where)
     var r = SearchRun[DEVICE](a^, q^, state, de_scratch(n, plan_slots(plan), rule_count, rule_slots), max(members, 1),
                               len(plan) + len(rules) + 8 * n)
     # the first population, in the unit cube
@@ -247,14 +267,22 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
             if not (x0[j] >= limits[j] and x0[j] <= limits[n + j]):
                 raise Error("ValueError: Some entries in x0 lay outside the specified bounds")
         r.write(DS_LEN, _unit_words(x0, limits, whole, n))
-    r.run[SU_DE_SCORE](members)
+    if asks:
+        _asked_generation(r, fun_asks, rule_asks, members, span)
+    else:
+        r.run[SU_DE_SCORE](members)
     r.run[SU_DE_FOLD](DE_CHUNKS)
     r.run[SU_DE_MEAN](1)
     r.run[SU_DE_JUDGE](1)
     var immediate = call.q[unsafe_offset=S_OWN + 5] == 1
-    var every = _GENERATIONS_PER_READ if DEVICE else 1
+    # (a generation that asks costs replays: whether the run has converged is read before each)
+    var every = _GENERATIONS_PER_READ if DEVICE and not asks else 1
     for g in range(maxiter):  # driver-loop: over the generations (a converged run's launches do nothing)
-        if immediate:
+        if asks and immediate:
+            _asked_walk(r, fun_asks, rule_asks, members)
+        elif asks:
+            _asked_generation(r, fun_asks, rule_asks, members, span)
+        elif immediate:
             r.run[SU_DE_WALK](1)
         else:
             r.run[SU_DE_TRIAL](members)
@@ -266,6 +294,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
             break
     r.run[SU_DE_SHOW](members)
     var head = r.words(0, DS_LEN)
+    _ = fun_asks.on or rule_asks.on  # (the replays' words are read by the queued launches until the wait above)
     var step = Int(head[DS_STEP])
     var last = (step - 1) & 1
     var best = Int(head[DS_BEST])
@@ -302,10 +331,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
         if rule_count > 0:
             var p = RuledProblem(n)
             p.bounds = limits.copy()
-            p.slots_of(plan, List[Float32](), rules)
-            p.limits = rule_limits.copy()
-            p.iq_scheme = rule_scheme
-            var answer = ruled_solve[DEVICE](p, x, 1, plan, List[Float32](), rules)
+            var answer = many_descent[DEVICE](call, p, x, 1, plan, rules, rule_asked, rule_limits, rule_scheme)
             nfev += answer.nfev(0)
             fp = answer.fun(0)
             better = answer.ok(0)
@@ -362,6 +388,34 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     if rule_count > 0:
         fields.append(opt_put_one("maxcv", worst))
     notes.mint(fields^, call.result)
+
+
+def _asked_generation[DEVICE: Bool](r: SearchRun[DEVICE], mut fun: ManyAsked[DEVICE], mut rules: ManyAsked[DEVICE], members: Int,
+                                    span: Int) raises:
+    """The first population's values, or one generation with updating='deferred', where the function or the constraint calls the library
+    (lane w1264; optimize/many_asked_cells.mojo): the members' trials and the constraint asked there, their violations and the function
+    asked, their values and the choice."""
+    var first = 0
+    while first < members:  # driver-loop: over the launch ranges (one unless the members are very many)
+        var count = min(span, members - first)
+        r.run[SU_DE_ASKED_TRIAL](count, 0, first)
+        rules.answer(r, count)
+        r.run[SU_DE_ASKED_VALUE](count, 0, first)
+        fun.answer(r, count)
+        r.run[SU_DE_ASKED_TAKE](count, 0, first)
+        first += count
+
+
+def _asked_walk[DEVICE: Bool](r: SearchRun[DEVICE], mut fun: ManyAsked[DEVICE], mut rules: ManyAsked[DEVICE], members: Int) raises:
+    """One generation with updating='immediate' of such a function: the same steps a member. A trial reads the members before it in the
+    same generation, so the members are a chain by definition."""
+    r.run[SU_DE_ASKED_COPY](members)
+    for i in range(members):  # driver-loop: over the members (each trial reads the ones before it)
+        r.run[SU_DE_ASKED_STEP](1, 0, i)
+        rules.answer(r, 1)
+        r.run[SU_DE_ASKED_STEP_VALUE](1, 0, i)
+        fun.answer(r, 1)
+        r.run[SU_DE_ASKED_STEP_TAKE](1, 0, i)
 
 
 @always_inline
@@ -432,6 +486,19 @@ def _two_sides(call: SearchCall, lower: Int, upper: Int, count: Int) raises -> L
 # ---------------------------------------------------------------- basinhopping, dual_annealing
 
 
+def _walk_function(call: SearchCall, n: Int, mut plan: List[Float32]) raises -> AskedObjective:
+    """The function of a walk, func, of n variables and then args' numbers: its plan into `plan`; or, where its program calls the
+    library (lane w1264; one length word read of one that does not), the program itself, `on`."""
+    var asked = AskedObjective()
+    if call.q[unsafe_offset=S_FUN] != 0:
+        asked = asked_objective_of(call.q[unsafe_offset=S_FUN])
+    if asked.on:
+        opt_one_value(asked.begin(n, call.args(), LentParts(), False, call.where), call.where, "func")
+    else:
+        plan = call.objective(S_FUN, "func", n)
+    return asked^
+
+
 def _walk_answer[OP: Int, DEVICE: Bool](var a: List[Float32], var q: List[Int32], n: Int, count: Int, scratch: Int,
                                         work: Int, parts: LentParts, mut kept: RowAnswers) raises -> List[Float32]:
     """The walks' rows. Of starts on the device (`parts`, lane w922) they are held in `kept` too, for the vectors that
@@ -499,7 +566,8 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     var batched = False
     var count = 0
     var n = call.starts(0, batched, count)
-    var plan = call.objective(S_FUN, "func", n)
+    var plan = List[Float32]()
+    var asked = _walk_function(call, n, plan)  # lane w1264: `on`: func calls the library, and has no plan
     var niter = call.q[unsafe_offset=S_OWN]
     var interval = call.q[unsafe_offset=S_OWN + 1]
     if niter < 0 or niter > SEARCH_MOST:
@@ -539,7 +607,7 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     a[HF_FACTOR] = Float32(factor)
     var q = List[Int32](length=HQ_LEN, fill=Int32(0))
     q[HQ_N] = Int32(n)
-    q[HQ_SLOTS] = Int32(plan_slots(plan))
+    q[HQ_SLOTS] = Int32(0 if asked.on else plan_slots(plan))
     var parts = LentParts()
     q[HQ_X0] = Int32(call.put(0, a, parts))
     var kept = RowAnswers(parts.any())
@@ -562,9 +630,13 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     q[HQ_LOCAL_ITER] = Int32(local if local > 0 else (15000 if bounded else 200 * n))
     _seed_words(call, q, HQ_SEED_LO)
     var work = (niter + 1) * 50 * len(plan)
-    var scratch = hop_scratch(n, plan_slots(plan), not bounded)
+    var scratch = hop_scratch(n, Int(q[HQ_SLOTS]), not bounded)
     var words = List[Float32]()
-    if other:
+    if asked.on:
+        # (lane w1264: the local searches are minimize's, by its code of the method and its own settings)
+        var search = WalkSearch(method if other else (MIN_LBFGS if bounded else MIN_BFGS), tight, tol, local, limits, call.given(1))
+        words = walk_asked[SU_ASKED_HOP, DEVICE](call, a^, q, n, count, asked^, search, 50 * n, parts, kept)
+    elif other:
         scratch = _local_request(call, method, n, plan, limits, call.given(1), tight, tol, local, niter + 1, a, q, work)
         if method == MIN_COBYLA:
             words = _walk_answer[SU_HOP_COBYLA, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
@@ -611,7 +683,8 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
     for j in range(n):  # admission: the bounds, in order
         if not (limits[j] < limits[n + j]):
             raise Error("ValueError: Bounds are not consistent min < max")
-    var plan = call.objective(S_FUN, "func", n)
+    var plan = List[Float32]()
+    var asked = _walk_function(call, n, plan)  # lane w1264: `on`: func calls the library, and has no plan
     var maxiter = call.q[unsafe_offset=S_OWN]
     var maxfun = call.q[unsafe_offset=S_OWN + 1]
     if maxiter < 0 or maxiter > SEARCH_MOST or maxfun < 1 or maxfun > SEARCH_MOST:
@@ -644,7 +717,7 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
     a[HF_FACTOR6] = Float32(factor6)
     var q = List[Int32](length=HQ_LEN, fill=Int32(0))
     q[HQ_N] = Int32(n)
-    q[HQ_SLOTS] = Int32(plan_slots(plan))
+    q[HQ_SLOTS] = Int32(0 if asked.on else plan_slots(plan))
     var parts = LentParts()
     if call.given(1):
         q[HQ_X0] = Int32(call.put(1, a, parts))
@@ -670,9 +743,23 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
         a[HF_FTOL] = Float32(tol)
     q[HQ_LOCAL_ITER] = Int32(local if local > 0 else (min(max(6 * n, 100), 1000) if method == 1 else 200 * n))
     var work = 2 * n * maxiter * len(plan)
-    var scratch = hop_scratch(n, plan_slots(plan), method == 0)
+    var scratch = hop_scratch(n, Int(q[HQ_SLOTS]), method == 0)
     var words = List[Float32]()
-    if method == 1:
+    if asked.on:
+        # (lane w1264: as basinhopping's; the function's own L-BFGS-B has the limit stated above)
+        var by = method
+        var most = local
+        if method == 0:
+            by = MIN_BFGS
+        elif method == 1:
+            by = MIN_LBFGS
+            most = Int(q[HQ_LOCAL_ITER])
+        elif method == 2 or method == 3:
+            by = MIN_NELDER_MEAD if method == 2 else MIN_SLSQP
+        var boxed = method == 1 or (method > 1 and hop_method_bounds(by))
+        words = walk_asked[SU_ASKED_ANNEAL, DEVICE](call, a^, q, n, count, asked^, WalkSearch(by, tight, tol, most, limits, boxed), 50 * n,
+                                                    parts, kept)
+    elif method == 1:
         words = _walk_answer[SU_ANNEAL, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
     elif method == 0:
         a[XF_GTOL] = Float32(tol if tight else 1e-5)
@@ -743,7 +830,7 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
         raise call.refuse("maxfun is too large: a search keeps every rectangle it makes")
     if not (call.f[unsafe_offset=0] >= 0.0):
         raise call.refuse("eps must be nonnegative, got " + String(call.f[unsafe_offset=0]))
-    var plan = call.objective(S_FUN, "func", n)
+    var plan = many_plan(call, S_FUN, "func", n)  # (lane w1264: of a function that calls the library, its asking plan)
     var a = List[Float32](length=TF_LEN, fill=Float32(0))
     a[TF_EPS] = Float32(call.f[unsafe_offset=0])
     a[TF_FMIN] = Float32(call.f[unsafe_offset=1]) if call.q[unsafe_offset=S_OWN + 3] != 0 else -_nd_inf()
@@ -757,8 +844,17 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
     q[TQ_MAXFUN] = Int32(maxfun)
     q[TQ_BIASED] = Int32(call.q[unsafe_offset=S_OWN + 2])
     var most = direct_capacity(n, maxfun)
-    var r = SearchRun[DEVICE](a^, q^, direct_state(n, maxfun), direct_scratch(n, plan_slots(plan)), most, len(plan) + n)
-    r.run[SU_DIRECT_OPEN](1)
+    var state = direct_state(n, maxfun)
+    var fun_asks = ManyAsked[DEVICE](plan, call.where)
+    var none_asked = ManyAsked[DEVICE]()
+    var span = most
+    if fun_asks.on:
+        span = many_lay(fun_asks, none_asked, most, 0, state, q, call.where)
+    var r = SearchRun[DEVICE](a^, q^, state, direct_scratch(n, plan_slots(plan)), most, len(plan) + n)
+    if fun_asks.on:
+        many_round[SU_DIRECT_OPEN_ASK, SU_DIRECT_OPEN_TAKE](r, fun_asks, 1, span)
+    else:
+        r.run[SU_DIRECT_OPEN](1)
     var count = 1
     for _ in range(maxiter):  # driver-loop: over the iterations (each chooses among the rectangles of the ones before)
         var part = (count // DE_CHUNKS + 1) * 4
@@ -771,12 +867,16 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
             break
         var fresh = Int(now[TI_NEW])
         r.run[SU_DIRECT_PLACE](Int(now[TI_DIVIDED]), 2 * n * n)
-        r.run[SU_DIRECT_VALUE](fresh)
+        if fun_asks.on:
+            many_round[SU_DIRECT_VALUE_ASK, SU_DIRECT_VALUE_TAKE](r, fun_asks, fresh, span)
+        else:
+            r.run[SU_DIRECT_VALUE](fresh)
         r.run[SU_DIRECT_SPLIT](Int(now[TI_DIVIDED]), 4 * n * n)
         r.run[SU_DIRECT_END](1)
         count += fresh
     r.run[SU_DIRECT_CLOSE](1)
     var words = r.words(0, n + TI_LEN)
+    _ = fun_asks.on  # (the replays' words are read by the queued launches until the wait above)
     var code = Int(words[n + TI_CODE])
     var text = String("")
     if code == DIRECT_MAXFUN:
@@ -821,7 +921,7 @@ def brute_run[DEVICE: Bool](call: SearchCall) raises:
     var n = shape[0]
     if n > 40:
         raise Error("ValueError: Brute Force not possible with more than 40 variables.")
-    var plan = call.objective(S_FUN, "func", n)
+    var plan = many_plan(call, S_FUN, "func", n)  # (lane w1264: of a function that calls the library, its asking plan)
     var src = call.array(0)
     var ns = call.q[unsafe_offset=S_OWN]
     var a = List[Float32](length=2 * n, fill=Float32(0))
@@ -854,13 +954,22 @@ def brute_run[DEVICE: Bool](call: SearchCall) raises:
     q[BQ_PLAN] = Int32(block_put(a, plan))
     var full = call.q[unsafe_offset=S_FULL] != 0
     var axes = a.copy()
-    var r = SearchRun[DEVICE](a^, q^, 2 * DE_CHUNKS + total + (n * total if full else 0), n + 2 * plan_slots(plan), total,
-                              len(plan))
-    r.run[SU_GRID_VALUE](total)
+    var state = 2 * DE_CHUNKS + total + (n * total if full else 0)
+    var fun_asks = ManyAsked[DEVICE](plan, call.where)
+    var none_asked = ManyAsked[DEVICE]()
+    var span = total
+    if fun_asks.on:
+        span = many_lay(fun_asks, none_asked, total, 0, state, q, call.where)
+    var r = SearchRun[DEVICE](a^, q^, state, n + 2 * plan_slots(plan), total, len(plan))
+    if fun_asks.on:
+        many_round[SU_GRID_ASK, SU_GRID_TAKE](r, fun_asks, total, span)
+    else:
+        r.run[SU_GRID_VALUE](total)
     r.run[SU_GRID_FOLD](DE_CHUNKS)
     if full:
         r.run[SU_GRID_AXIS](n * total)
     var parts = r.words(0, 2 * DE_CHUNKS)
+    _ = fun_asks.on  # (the replays' words are read by the queued launches until the wait above)
     var best = -1
     var fval = Float32(0)
     for k in range(DE_CHUNKS):  # small-loop(the chunks, in order)

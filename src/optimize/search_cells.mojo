@@ -4,7 +4,7 @@
 """The units optimize/search_run.mojo launches (lane w750, 2026-12-23): one operation code, a compile-time parameter, per
 body, so a kernel holds one body. a: the call's floats; q: its ints; s: what its launches read and write; ws: the unit's
 own scratch. Each body's file states its words."""
-from optimize.asked_cells import asked_method_unit  # lane w1254
+from optimize.asked_cells import asked_method_unit, asked_simplex_unit  # lane w1254
 from optimize.cobyla_body import cobyla_unit
 from optimize.cobyqa_body import cobyqa_unit
 from optimize.dense_steps import dense_unit
@@ -21,7 +21,15 @@ from optimize.free_body import free_point_unit
 from optimize.hops_body import (
     HOP_BFGS, HOP_COBYLA, HOP_COBYQA, HOP_LBFGS, HOP_LINE, HOP_TRUST, anneal_unit, hop_unit,
 )
+from optimize.hops_asked_body import anneal_asked_unit, hop_asked_unit  # lane w1264
 from optimize.linalg_body import PF, PI
+from optimize.many_asked_cells import (  # lane w1264
+    de_asked_copy_unit, de_asked_step_take_unit, de_asked_step_unit, de_asked_step_value_unit, de_asked_take_unit,
+    de_asked_trial_unit, de_asked_value_unit, difference_ask_unit, difference_base_ask_unit, difference_base_take_unit,
+    difference_take_unit, direct_open_ask_unit, direct_open_take_unit, direct_value_ask_unit, direct_value_take_unit,
+    grid_ask_unit, grid_take_unit, line_asked_unit, pool_ask_unit, pool_rules_ask_unit, pool_rules_take_unit, pool_take_unit,
+    simplicial_ask_unit, slope_take_unit,
+)
 from optimize.qap_body import (
     fq_gradient_unit, fq_move_unit, fq_random_unit, fq_score_unit, fq_spread_unit, fq_step_row_unit,
     fq_step_spread_unit, fq_step_unit, two_opt_unit,
@@ -163,6 +171,37 @@ comptime SU_ASKED_TRUST = 180
 comptime SU_ASKED_TRUST_QUASI = 181
 comptime SU_ASKED_TRUST_LEARN = 182
 comptime SU_ASKED_TRUST_BOTH = 183
+#: the searches over many points of a function that calls the library, a unit that asks and one that takes (lane w1264;
+#: optimize/many_asked_cells.mojo): differential_evolution (deferred: 184 to 186; immediate: 187 to 190), brute, direct, shgo,
+#: approx_fprime and check_grad; then the chains, solved in rounds: line_search, basinhopping, dual_annealing (optimize/hops_body.mojo),
+#: and Nelder-Mead whose iterates are kept (optimize/asked_cells.mojo `asked_simplex_unit`)
+comptime SU_DE_ASKED_TRIAL = 184
+comptime SU_DE_ASKED_VALUE = 185
+comptime SU_DE_ASKED_TAKE = 186
+comptime SU_DE_ASKED_COPY = 187
+comptime SU_DE_ASKED_STEP = 188
+comptime SU_DE_ASKED_STEP_VALUE = 189
+comptime SU_DE_ASKED_STEP_TAKE = 190
+comptime SU_GRID_ASK = 191
+comptime SU_GRID_TAKE = 192
+comptime SU_DIRECT_OPEN_ASK = 193
+comptime SU_DIRECT_OPEN_TAKE = 194
+comptime SU_DIRECT_VALUE_ASK = 195
+comptime SU_DIRECT_VALUE_TAKE = 196
+comptime SU_POOL_ASK = 197
+comptime SU_POOL_TAKE = 198
+comptime SU_SIMPLICIAL_ASK = 199
+comptime SU_POOL_RULES_ASK = 200
+comptime SU_POOL_RULES_TAKE = 201
+comptime SU_DIFFERENCE_BASE_ASK = 202
+comptime SU_DIFFERENCE_BASE_TAKE = 203
+comptime SU_DIFFERENCE_ASK = 204
+comptime SU_DIFFERENCE_TAKE = 205
+comptime SU_SLOPE_TAKE = 206
+comptime SU_ASKED_LINE = 207
+comptime SU_ASKED_HOP = 208
+comptime SU_ASKED_ANNEAL = 209
+comptime SU_ASKED_SIMPLEX = 210
 #: the root finders' units whose program calls the library (lane w1255; optimize/roots_asked.mojo): code SU_ROOT_ASKED + the
 #: code above of the same unit (SU_ROOT .., SU_KRYLOV .., SU_KRYLOV_HELD .., SU_KRYLOV_SOLVED ..), the last of all
 comptime SU_ROOT_ASKED = 1024
@@ -341,7 +380,7 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         trust_rules_unit[False, True, True](t, a, q, s, ws)
     elif OP == SU_TRUST_QUASI_LEARN:
         trust_rules_unit[True, True, True](t, a, q, s, ws)
-    elif OP >= SU_ASKED_METHODand OP <= SU_ASKED_METHOD_LAST:
+    elif OP >= SU_ASKED_METHOD and OP <= SU_ASKED_METHOD_LAST:
         asked_method_unit[OP - SU_ASKED_METHOD](t, a, q, s, ws)
     elif OP == SU_ASKED_RULES:
         rules_asked_unit(t, a, q, s, ws)
@@ -359,6 +398,60 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         trust_asked_unit[False, True](t, a, q, s, ws)
     elif OP == SU_ASKED_TRUST_BOTH:
         trust_asked_unit[True, True](t, a, q, s, ws)
+    elif OP == SU_DE_ASKED_TRIAL:
+        de_asked_trial_unit(t, a, q, s, ws)
+    elif OP == SU_DE_ASKED_VALUE:
+        de_asked_value_unit(t, a, q, s, ws)
+    elif OP == SU_DE_ASKED_TAKE:
+        de_asked_take_unit(t, a, q, s, ws)
+    elif OP == SU_DE_ASKED_COPY:
+        de_asked_copy_unit(t, a, q, s, ws)
+    elif OP == SU_DE_ASKED_STEP:
+        de_asked_step_unit(t, a, q, s, ws)
+    elif OP == SU_DE_ASKED_STEP_VALUE:
+        de_asked_step_value_unit(t, a, q, s, ws)
+    elif OP == SU_DE_ASKED_STEP_TAKE:
+        de_asked_step_take_unit(t, a, q, s, ws)
+    elif OP == SU_GRID_ASK:
+        grid_ask_unit(t, a, q, s, ws)
+    elif OP == SU_GRID_TAKE:
+        grid_take_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_OPEN_ASK:
+        direct_open_ask_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_OPEN_TAKE:
+        direct_open_take_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_VALUE_ASK:
+        direct_value_ask_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_VALUE_TAKE:
+        direct_value_take_unit(t, a, q, s, ws)
+    elif OP == SU_POOL_ASK:
+        pool_ask_unit(t, a, q, s, ws)
+    elif OP == SU_POOL_TAKE:
+        pool_take_unit(t, a, q, s, ws)
+    elif OP == SU_SIMPLICIAL_ASK:
+        simplicial_ask_unit(t, a, q, s, ws)
+    elif OP == SU_POOL_RULES_ASK:
+        pool_rules_ask_unit(t, a, q, s, ws)
+    elif OP == SU_POOL_RULES_TAKE:
+        pool_rules_take_unit(t, a, q, s, ws)
+    elif OP == SU_DIFFERENCE_BASE_ASK:
+        difference_base_ask_unit(t, a, q, s, ws)
+    elif OP == SU_DIFFERENCE_BASE_TAKE:
+        difference_base_take_unit(t, a, q, s, ws)
+    elif OP == SU_DIFFERENCE_ASK:
+        difference_ask_unit(t, a, q, s, ws)
+    elif OP == SU_DIFFERENCE_TAKE:
+        difference_take_unit(t, a, q, s, ws)
+    elif OP == SU_SLOPE_TAKE:
+        slope_take_unit(t, a, q, s, ws)
+    elif OP == SU_ASKED_LINE:
+        line_asked_unit(t, a, q, s, ws)
+    elif OP == SU_ASKED_HOP:
+        hop_asked_unit(t, a, q, s, ws)
+    elif OP == SU_ASKED_ANNEAL:
+        anneal_asked_unit(t, a, q, s, ws)
+    elif OP == SU_ASKED_SIMPLEX:
+        asked_simplex_unit(t, a, q, s, ws)
     elif OP >= SU_ROOT_ASKED + SU_KRYLOV_SOLVED:
         root_asked_unit[ROOT_KRYLOV, OP - SU_ROOT_ASKED - SU_KRYLOV_SOLVED, HELD_SOLVED](t, a, q, s)
     elif OP >= SU_ROOT_ASKED + SU_KRYLOV_HELD:

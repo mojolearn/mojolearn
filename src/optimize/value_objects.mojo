@@ -269,10 +269,15 @@ def search_constraint(call: SearchCall, name: String) raises -> ConstraintObject
     """The constraint of shgo and differential_evolution: int S_FUN2 a NonlinearConstraint, or a program whose lb and ub are
     arrays 5 and 6 (`limits` is then empty: `_two_sides` reads them)."""
     if not is_constraint(call.q[unsafe_offset=S_FUN2]):
+        var asked = asked_objective_of(call.q[unsafe_offset=S_FUN2])  # lane w1264: `on`: it calls the library, and has no plan
+        if asked.on:
+            var made = ConstraintObject(List[Float32](), List[Float32](), List[Float32]())
+            swap(made.asked, asked)
+            return made^
         return ConstraintObject(call.program(S_FUN2, name, False), List[Float32](), List[Float32]())
     if call.given(5) or call.given(6):
         raise call.refuse("a NonlinearConstraint holds its lb and ub: they are not given beside it")
-    return constraint_object(call.q[unsafe_offset=S_FUN2], call.where)
+    return constraint_object(call.q[unsafe_offset=S_FUN2], call.where, True)
 
 
 def _picked(plan: List[Float32], picks: List[Int], signs: List[Float32], added: List[Float32]) -> List[Float32]:
@@ -433,59 +438,12 @@ def rule_programs(eq: Int, iq: Int, n: Int, where: String, args: List[Float32]) 
                                 + "mojolearn.optimize.NonlinearConstraint", args, rules.iq_asked)
         return rules^
     var c = constraint_object(iq, where, True)
-    var calls = c.asked.on
-    if calls:
+    if c.asked.on:
         _asked_variables(c.asked, n, where, "the NonlinearConstraint")
         rules.hess_named = c.hess != DIFF_KEPT
     else:
         _of_variables(c.plan, n, where, "the NonlinearConstraint")
-    var values = len(c.limits) // 2
-    var same = List[Int]()
-    var same_signs = List[Float32]()
-    var same_added = List[Float32]()
-    var picks = List[Int]()
-    var signs = List[Float32]()
-    var added = List[Float32]()
-    for i in range(values):  # admission: the constraint's values
-        var low = c.limits[i]
-        var high = c.limits[values + i]
-        if low == high:
-            same.append(i)
-            same_signs.append(Float32(1))
-            same_added.append(-low)
-            continue
-        if low > -_nd_inf():
-            picks.append(i)
-            signs.append(Float32(1))
-            added.append(-low)
-            if len(c.keep) > 0:
-                rules.keep.append(c.keep[i])
-        if high < _nd_inf():
-            picks.append(i)
-            signs.append(Float32(-1))
-            added.append(high)
-            if len(c.keep) > 0:
-                rules.keep.append(c.keep[i])
-    if len(same) > 0 and len(rules.eq) > 0:
-        raise Error("ValueError: " + where + ": the NonlinearConstraint holds an equality (lb = ub) and eq_constraint is given "
-                    + "too: state both in one program")
-    if len(same) > 0:
-        if calls:
-            rules.eq = _row_table(values, same, same_signs, same_added)
-            rules.eq_asked = asked_again(c.asked)
-        else:
-            rules.eq = _picked(c.plan, same, same_signs, same_added)
-        rules.schemes[DF_EQ_JAC] = Float32(c.jac)
-        rules.schemes[DF_EQ_HESS] = Float32(c.hess)
-    if calls:
-        rules.iq = _row_table(values, picks, signs, added)
-        if len(picks) > 0:
-            rules.iq_asked = asked_again(c.asked)
-    else:
-        rules.iq = _picked(c.plan, picks, signs, added)
-    if len(picks) > 0:
-        rules.schemes[DF_IQ_JAC] = Float32(c.jac)
-        rules.schemes[DF_IQ_HESS] = Float32(c.hess)
+    _limit_rows(rules, c.plan, c.asked, c.limits, c.keep, c.jac, c.hess, where)
     rules.notice = c.ignored()
     if c.hess == DIFF_KEPT:
         rules.learning = kept_words(c.strategy, n, where, "the NonlinearConstraint's ")
@@ -498,6 +456,67 @@ def rule_programs(eq: Int, iq: Int, n: Int, where: String, args: List[Float32]) 
             if (c.hess == DIFF_FORWARD or c.hess == DIFF_CENTRAL) and rules.steps[j] != rules.steps[0]:
                 raise Error("ValueError: " + where + ": a constraint's Hessian by finite differences steps along directions: its "
                             + "finite_diff_rel_step is one number")
+    return rules^
+
+
+def _limit_rows(mut rules: RulePrograms, plan: List[Float32], asked: AskedObjective, limits: List[Float32], keep: List[Float32],
+                jac: Int, hess: Int, where: String) raises:
+    """THE CONSTRAINT of the module note into `rules`: the program `plan`, or `asked` where it calls the library, between `limits`."""
+    var calls = asked.on
+    var values = len(limits) // 2
+    var same = List[Int]()
+    var same_signs = List[Float32]()
+    var same_added = List[Float32]()
+    var picks = List[Int]()
+    var signs = List[Float32]()
+    var added = List[Float32]()
+    for i in range(values):  # admission: the constraint's values
+        var low = limits[i]
+        var high = limits[values + i]
+        if low == high:
+            same.append(i)
+            same_signs.append(Float32(1))
+            same_added.append(-low)
+            continue
+        if low > -_nd_inf():
+            picks.append(i)
+            signs.append(Float32(1))
+            added.append(-low)
+            if len(keep) > 0:
+                rules.keep.append(keep[i])
+        if high < _nd_inf():
+            picks.append(i)
+            signs.append(Float32(-1))
+            added.append(high)
+            if len(keep) > 0:
+                rules.keep.append(keep[i])
+    if len(same) > 0 and len(rules.eq) > 0:
+        raise Error("ValueError: " + where + ": the NonlinearConstraint holds an equality (lb = ub) and eq_constraint is given "
+                    + "too: state both in one program")
+    if len(same) > 0:
+        if calls:
+            rules.eq = _row_table(values, same, same_signs, same_added)
+            rules.eq_asked = asked_again(asked)
+        else:
+            rules.eq = _picked(plan, same, same_signs, same_added)
+        rules.schemes[DF_EQ_JAC] = Float32(jac)
+        rules.schemes[DF_EQ_HESS] = Float32(hess)
+    if calls:
+        rules.iq = _row_table(values, picks, signs, added)
+        if len(picks) > 0:
+            rules.iq_asked = asked_again(asked)
+    else:
+        rules.iq = _picked(plan, picks, signs, added)
+    if len(picks) > 0:
+        rules.schemes[DF_IQ_JAC] = Float32(jac)
+        rules.schemes[DF_IQ_HESS] = Float32(hess)
+
+
+def limit_programs(plan: List[Float32], asked: AskedObjective, limits: List[Float32], jac: Int) raises -> RulePrograms:
+    """The constraint of shgo and differential_evolution (`search_constraint`'s program and its limits) as minimize's two programs, for
+    a descent in rounds (lane w1264: optimize/many_asked.mojo `many_descent`); its Jacobian by the scheme `jac`."""
+    var rules = RulePrograms()
+    _limit_rows(rules, plan, asked, limits, List[Float32](), jac, DIFF_EXACT, "")
     return rules^
 
 

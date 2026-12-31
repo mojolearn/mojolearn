@@ -616,7 +616,7 @@
              {"method": "grad", "values": [{"key": "h", "ref": "$theta"}], "digest": true}]},
 
   {"lane": "identity.w883.objective-with-function-node-refused", "profile": "identity",
-   "note": "A UserObjective over a program that holds a function node is refused by the function's name, before any work: the program mean(stats.norm.logpdf(x)) is captured and saved (a function node is two words of the program: the function's path and its arguments), and optimize.differential_evolution of a UserObjective over it, whose population is evaluated inside its kernels, is refused, naming stats.norm.logpdf and saying what to do (optimize.minimize takes such a program: identity.w1245.*, identity.w1254.*). The session's own x is read back. The tamper moves x[0].",
+   "note": "A UserObjective over a program that holds a function node is refused by the function's name, before any work: the program mean(stats.norm.logpdf(x)) is captured and saved (a function node is two words of the program: the function's path and its arguments), and ndimage.generic_filter by a UserObjective over it, which evaluates it at every place of its footprint inside its kernels, is refused, naming stats.norm.logpdf and saying what to do (every solver of optimize takes such a program: identity.w1245.*, identity.w1254.*, identity.w1264.*). The session's own x is read back. The tamper moves x[0].",
    "expect": {"values": [0.5, 0.25], "atol": 0},
    "expect_source": "The values given: x = (0.5, 0.25). The refusal is the test: usermodel/lower.mojo reads the node's words and names its function; the point evaluator differentiates a program instruction by instruction inside the solver's own launch, and a public function is a whole call of the library with no such form. Fault arm w883-function-node-unnamed: the node is called a damaged record, the function is not named: REFUSED.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
@@ -626,7 +626,7 @@
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$obj"}], "as": "$p"},
              {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w883-with-function.prog"}]},
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w883-with-function.prog"}], "as": "$uo"},
-             {"function": "optimize.differential_evolution", "refusal": "calls the function 'stats.norm.logpdf'", "values": [{"key": "func", "ref": "$uo"}], "arrays": [{"key": "bounds", "dtype": "F64", "shape": [2, 2], "data": [-1.0, 1.0, -1.0, 1.0]}]},
+             {"function": "ndimage.generic_filter", "refusal": "calls the function 'stats.norm.logpdf'", "values": [{"key": "function", "ref": "$uo"}, {"key": "size", "kind": "int", "integer": 2}], "arrays": [{"key": "input", "dtype": "F64", "shape": [3], "data": [1.0, 2.0, 3.0]}]},
              {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
 
   {"lane": "identity.w883.value-argument-lent", "profile": "identity",

@@ -23,8 +23,9 @@ from optimize.lsq_body import LSQ_ROOT_EPS, _free_newton
 from optimize.lsq_cells import LSQ_EPS  # lane w749b: its one definition moved beside the per-point cells
 from optimize.min_methods_body import ST_LEN, ST_EVALS, ST_F, ST_SLOPE, ST_STEP, WOLFE_AMAX, _first_step, opt_wolfe
 from optimize.objective_body import opt_hessian_product, opt_objective
-from optimize.usermodel_objective import OBJ_USER
+from optimize.usermodel_objective import OBJ_USER, asked_objective
 from optimize.words import OBJ_ROSENBROCK
+from usermodel.asked import ASK_RUNNING, ask_pending  # lane w1264: `search_line[True]`
 from usermodel.eval import um_outputs, um_value_grad
 
 # ---- line_search's ints
@@ -61,9 +62,17 @@ def line_scratch(n: Int, slots: Int) -> Int:
 
 @always_inline
 def search_line_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    var plan = a.unsafe_offset(Int(q[unsafe_offset=LQ_PLAN]))
+    search_line[False](a, q, s, ws, plan, plan)
+
+
+@always_inline
+def search_line[ASKS: Bool](a: PF, q: PI, s: PF, ws: PF, plan: PF, state: PF):
+    """The search of the function `plan`. ASKS (lane w1264; usermodel/asked.mojo THE ASKING EVALUATOR): one run of the search of a
+    function whose program calls the library: `plan` its tape, `state` its ask state. No step is saved: a run asks the earlier trials
+    again, from the tape."""
     var n = Int(q[unsafe_offset=LQ_N])
     var m = 2 * Int(q[unsafe_offset=LQ_SLOTS])
-    var plan = a.unsafe_offset(Int(q[unsafe_offset=LQ_PLAN]))
     var x = a.unsafe_offset(Int(q[unsafe_offset=LQ_X]))
     var p = x.unsafe_offset(n)
     var g = ws
@@ -71,7 +80,13 @@ def search_line_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var st = xt.unsafe_offset(n)
     var tmp = st.unsafe_offset(ST_LEN)
     var gt = s.unsafe_offset(LI_LEN)
-    var f0 = um_value_grad(plan, tmp, x, g)
+    var f0: Float32
+    comptime if ASKS:
+        f0 = asked_objective(plan, state, x, g, True)
+        if ask_pending(state) != ASK_RUNNING:
+            return
+    else:
+        f0 = um_value_grad(plan, tmp, x, g)
     if q[unsafe_offset=LQ_VALUE] != Int32(0):
         f0 = a[unsafe_offset=LF_VALUE]
     if q[unsafe_offset=LQ_SLOPE] != Int32(0):
@@ -83,9 +98,12 @@ def search_line_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     st[unsafe_offset=ST_EVALS] = Float32(0)
     var ok = False
     if gd < Float32(0):
-        ok = opt_wolfe[False](OBJ_USER, x, n, plan, plan, m, Float32(0), p, f0, gd, _first_step(f0, older, gd), amax,
-                              a[unsafe_offset=LF_C1], a[unsafe_offset=LF_C2], g, Float32(0), Float32(0), _nd_inf(), xt, gt, tmp, st,
-                              Int(q[unsafe_offset=LQ_BRACKETS]))
+        ok = opt_wolfe[False, ASKS](OBJ_USER, x, n, plan, state, m, Float32(0), p, f0, gd, _first_step(f0, older, gd), amax,
+                                    a[unsafe_offset=LF_C1], a[unsafe_offset=LF_C2], g, Float32(0), Float32(0), _nd_inf(), xt, gt, tmp, st,
+                                    Int(q[unsafe_offset=LQ_BRACKETS]))
+        comptime if ASKS:
+            if ask_pending(state) != ASK_RUNNING:
+                return
     s[unsafe_offset=LI_OK] = Float32(1 if ok else 0)
     s[unsafe_offset=LI_STEP] = st[unsafe_offset=ST_STEP] if ok else Float32(0)
     s[unsafe_offset=LI_CALLS] = _nd_add(st[unsafe_offset=ST_EVALS], Float32(1 if q[unsafe_offset=LQ_VALUE] == Int32(0) else 0))
@@ -124,12 +142,28 @@ def difference_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var n = Int(q[unsafe_offset=EQ_N])
     var count = Int(q[unsafe_offset=EQ_COUNT])
     var plan = a.unsafe_offset(Int(q[unsafe_offset=EQ_PLAN]))
-    var x = ws
     var dst = ws.unsafe_offset(n)
-    var scr = dst.unsafe_offset(count)
+    var h = difference_point(t, a, q, ws)
+    um_outputs(plan, dst.unsafe_offset(count), ws, dst)
+    difference_column(t, q, s, dst, h)
+
+
+@always_inline
+def difference_column(t: Int, q: PI, s: PF, dst: PF, h: Float32):
+    """Column t of the differences, from the values dst at its stepped point and the step h it took."""
+    var n = Int(q[unsafe_offset=EQ_N])
+    var count = Int(q[unsafe_offset=EQ_COUNT])
     var f0 = s
     var units = 1 if q[unsafe_offset=EQ_ALONG] != Int32(0) else n
     var column = s.unsafe_offset(count).unsafe_offset(t)
+    for e in range(count):  # small-loop(over the program's values)
+        column[unsafe_offset=e * units] = _nd_div(_nd_sub(dst[unsafe_offset=e], f0[unsafe_offset=e]), h)
+
+
+@always_inline
+def difference_point(t: Int, a: PF, q: PI, x: PF) -> Float32:
+    """The stepped point of unit t, into x; the step it is from x0 (module note)."""
+    var n = Int(q[unsafe_offset=EQ_N])
     for j in range(n):  # small-loop(over the variables)
         x[unsafe_offset=j] = a[unsafe_offset=j]
     var h = a[unsafe_offset=n]
@@ -145,9 +179,7 @@ def difference_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
             var by = _nd_mul(LSQ_ROOT_EPS, opt_max(Float32(1), opt_abs(a[unsafe_offset=t])))
             x[unsafe_offset=t] = _nd_add(a[unsafe_offset=t], by if a[unsafe_offset=t] >= Float32(0) else -by)
             h = _nd_sub(x[unsafe_offset=t], a[unsafe_offset=t])
-    um_outputs(plan, scr, x, dst)
-    for e in range(count):  # small-loop(over the program's values)
-        column[unsafe_offset=e * units] = _nd_div(_nd_sub(dst[unsafe_offset=e], f0[unsafe_offset=e]), h)
+    return h
 
 
 @always_inline

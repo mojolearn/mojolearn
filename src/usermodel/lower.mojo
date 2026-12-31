@@ -1699,11 +1699,10 @@ def _refuse_function_node(xi: List[Int64], words_at: Int, code: Int, what: Strin
                 + "interpolate.approximate_taylor_polynomial, differentiate and odr. A gradient through such a solve is "
                 + "answered for optimize.root, fsolve, minimize, least_squares and curve_fit (the implicit function rule "
                 + "at the solution) and for integrate.solve_ivp and odeint with adjoint='continuous' and an explicit "
-                + "method (RK45, RK23, DOP853). The solvers that try many points at once (optimize.differential_evolution, "
-                + "shgo, basinhopping, dual_annealing, brute, direct) and optimize.line_search, approx_fprime and "
-                + "check_grad take no such program: for those write that part of "
-                + "the model from " + _language() + ", or apply the function to the "
-                + "solver's result")
+                + "method (RK45, RK23, DOP853). optimize.differential_evolution, shgo (each with a constraint that may call the "
+                + "library too), basinhopping, dual_annealing, brute, direct, line_search, approx_fprime and check_grad take "
+                + "one as their function. The call that reads the program here takes no such program: write that part of the "
+                + "model from " + _language() + ", or apply the function to the call's result")
 
 
 def um_file_name(path: String) -> String:

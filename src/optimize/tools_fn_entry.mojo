@@ -24,7 +24,10 @@ from core.sparse_result import sparse_csr_fields
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
 from optimize.device import OPT_TPB, _gid, _grid, _opt_ctx, _up_i32
-from optimize.fn_shared import opt_put, opt_put_flag, opt_put_int, opt_put_one, opt_ran_on_cpu
+from optimize.fn_shared import opt_one_value, opt_put, opt_put_flag, opt_put_int, opt_put_one, opt_ran_on_cpu
+from optimize.asked_run import AskedObjective, asked_objective_of  # lane w1264: a program that calls the library
+from optimize.asked_search import AskedProgram, AskedSolve
+from optimize.many_asked import ManyAsked, many_lay, many_plan, many_round
 from optimize.lent_parts import LentParts, S_DTYPE
 from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt
 from optimize.lsa_body import lsa_min, lsa_where_it_lies
@@ -37,6 +40,9 @@ from optimize.search_cells import (
     SU_BOUNDED, SU_DIFFERENCE, SU_DIFFERENCE_BASE, SU_FQ_GRADIENT, SU_FQ_MOVE, SU_FQ_RANDOM, SU_FQ_RANDOM_MEAN,
     SU_FQ_RANDOM_ROWS, SU_FQ_SCORE, SU_FQ_SINK_COLS, SU_FQ_SINK_ROWS, SU_FQ_SINK_SETTLE, SU_FQ_SPREAD, SU_FQ_STEP, SU_FQ_STEP_ROW, SU_FQ_STEP_SPREAD, SU_LINE, SU_ROSEN, SU_SLOPE, SU_TRF, SU_TRF_LSMR,
     SU_TWO_OPT,
+)
+from optimize.search_cells import (  # lane w1264
+    SU_ASKED_LINE, SU_DIFFERENCE_ASK, SU_DIFFERENCE_BASE_ASK, SU_DIFFERENCE_BASE_TAKE, SU_DIFFERENCE_TAKE, SU_SLOPE_TAKE,
 )
 from optimize.search_request import (
     S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, SearchOptions, block_put, plan_slots,
@@ -100,7 +106,16 @@ def line_search_run[DEVICE: Bool](call: SearchCall) raises:
     var maxiter = call.q[unsafe_offset=S_OWN + 2]
     if maxiter < 1 or maxiter > 100:
         raise call.refuse("maxiter must be in [1, 100], got " + String(maxiter))
-    var plan = call.objective(S_FUN, "f", n)
+    var asked = AskedObjective()  # lane w1264: `on`: f's program calls the library, and has no plan
+    if call.q[unsafe_offset=S_FUN] != 0:
+        asked = asked_objective_of(call.q[unsafe_offset=S_FUN])
+    var plan = List[Float32]()
+    var slots = 0
+    if asked.on:
+        opt_one_value(asked.begin(n, call.args(), LentParts(), True, call.where), call.where, "f")
+    else:
+        plan = call.objective(S_FUN, "f", n)
+        slots = plan_slots(plan)
     var a = List[Float32](length=LF_LEN, fill=Float32(0))
     a[LF_C1] = Float32(c1)
     a[LF_C2] = Float32(c2)
@@ -118,15 +133,26 @@ def line_search_run[DEVICE: Bool](call: SearchCall) raises:
         q[LQ_SLOPE] = Int32(1)
     q[LQ_PLAN] = Int32(block_put(a, plan))
     q[LQ_N] = Int32(n)
-    q[LQ_SLOTS] = Int32(plan_slots(plan))
+    q[LQ_SLOTS] = Int32(slots)
     q[LQ_VALUE] = Int32(call.q[unsafe_offset=S_OWN])
     q[LQ_OLDER] = Int32(call.q[unsafe_offset=S_OWN + 1])
     q[LQ_BRACKETS] = Int32(maxiter)
-    var r = SearchRun[DEVICE](a^, q^, LI_LEN + n, line_scratch(n, plan_slots(plan)), 1, 40 * len(plan))
-    r.lend(parts)
-    r.run[SU_LINE](1)
     var kept = RowAnswers(parts.any())
-    var words = r.words(0, LI_LEN if kept.there else LI_LEN + n)
+    var words: List[Float32]
+    if asked.on:  # lane w1264: the trials in rounds (optimize/asked_search.mojo), each a value and a gradient of the program
+        var solve = AskedSolve[DEVICE](a^, q, AskedProgram(asked^, n, True), AskedProgram(), AskedProgram(), n, 1, LI_LEN + n, 0,
+                                       line_scratch(n, 0) + 1, 40 * n, parts, call.where)
+        solve.solve[SU_ASKED_LINE]()
+        words = solve.run.words(0, LI_LEN if kept.there else LI_LEN + n)
+        if kept.there:
+            kept.hold(solve.run)
+    else:
+        var r = SearchRun[DEVICE](a^, q^, LI_LEN + n, line_scratch(n, slots), 1, 40 * len(plan))
+        r.lend(parts)
+        r.run[SU_LINE](1)
+        words = r.words(0, LI_LEN if kept.there else LI_LEN + n)
+        if kept.there:
+            kept.hold(r)
     var notes = SearchNotes()
     var ok = words[LI_OK] != Float32(0)
     if not ok:
@@ -138,7 +164,6 @@ def line_search_run[DEVICE: Bool](call: SearchCall) raises:
     fields.append(opt_put_one("new_fval", words[LI_NEW] if ok else _nd_nan()))
     fields.append(opt_put_one("old_fval", words[LI_OLD]))
     if ok and kept.there:
-        kept.hold(r)
         kept.row(fields, "new_slope", LI_LEN, n, n, 1, _vector(n))
         kept.give(fields)
     else:
@@ -165,11 +190,12 @@ def _steps(call: SearchCall, k: Int, n: Int) raises -> List[Float32]:
     return l^
 
 
-def _differences[DEVICE: Bool](call: SearchCall, n: Int, steps: List[Float32], along: List[Float32],
-                               plan: List[Float32]) raises -> SearchRun[DEVICE]:
+def _differences[DEVICE: Bool](call: SearchCall, n: Int, steps: List[Float32], along: List[Float32], plan: List[Float32],
+                               mut asks: ManyAsked[DEVICE]) raises -> SearchRun[DEVICE]:
     """The run of the forward-difference Jacobian at array 0's n variables, its launches queued: the value's
     plan_values(plan) words, then the differences by rows as scipy's, or the one difference along `along` (when not
-    empty)."""
+    empty). `asks` (lane w1264): the program where it calls the library, `ManyAsked(plan)`: replayed at x0 and at each stepped
+    point; the caller names it again after it has read the run's words."""
     var a = List[Float32]()
     var parts = LentParts()
     _ = call.put(0, a, parts)
@@ -184,21 +210,29 @@ def _differences[DEVICE: Bool](call: SearchCall, n: Int, steps: List[Float32], a
     q[EQ_PLAN] = Int32(block_put(a, plan))
     q[EQ_SLOTS] = Int32(plan_slots(plan))
     q[EQ_COUNT] = Int32(count)
-    var r = SearchRun[DEVICE](a^, q^, count + units * count, difference_scratch(n, plan_slots(plan), count), units,
-                              len(plan))
+    var state = count + units * count
+    var span = units
+    if asks.on:
+        var none = ManyAsked[DEVICE]()
+        span = many_lay(asks, none, units, 0, state, q, call.where)
+    var r = SearchRun[DEVICE](a^, q^, state, difference_scratch(n, plan_slots(plan), count), units, len(plan))
     r.lend(parts)
-    r.run[SU_DIFFERENCE_BASE](1)
-    r.run[SU_DIFFERENCE](units)
+    if asks.on:
+        many_round[SU_DIFFERENCE_BASE_ASK, SU_DIFFERENCE_BASE_TAKE](r, asks, 1, span)
+        many_round[SU_DIFFERENCE_ASK, SU_DIFFERENCE_TAKE](r, asks, units, span)
+    else:
+        r.run[SU_DIFFERENCE_BASE](1)
+        r.run[SU_DIFFERENCE](units)
     return r^
 
 
 def approx_fprime_run[DEVICE: Bool](call: SearchCall) raises:
     """Arrays 0 xk, 1 epsilon."""
     var n = _point(call, 0, "xk")
-    var plan = call.program(S_FUN, "f")
-    call.variables(plan, "f", n)
+    var plan = many_plan(call, S_FUN, "f", n, False)  # (lane w1264: of a program that calls the library, its asking plan)
     var m = plan_values(plan)
-    var r = _differences[DEVICE](call, n, _steps(call, 1, n), List[Float32](), plan)
+    var asks = ManyAsked[DEVICE](plan, call.where)
+    var r = _differences[DEVICE](call, n, _steps(call, 1, n), List[Float32](), plan, asks)
     var fields = List[ResultArray]()
     var shape = _vector(n)
     if m != 1:
@@ -210,22 +244,20 @@ def approx_fprime_run[DEVICE: Bool](call: SearchCall) raises:
         kept.give(fields)
     else:
         fields.append(opt_put("jac", r.words(m, n * m), 0, shape))
+    _ = asks.on  # (the replays' words are read by the queued launches until the waits above)
     f5_mint(fields^, call.result)
 
 
 def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
     """Arrays 0 x0, 1 epsilon; ints 73 grad (0: func's own derivative), 84 direction (0 'all', 1 'random')."""
     var n = _point(call, 0, "x0")
-    var plan = call.objective(S_FUN, "func", n)
+    var plan = many_plan(call, S_FUN, "func", n)  # (lane w1264: of a program that calls the library, its asking plan)
     var slope = plan.copy()
     if call.q[unsafe_offset=S_FUN2] != 0:
-        slope = call.program(S_FUN2, "grad")
-        call.variables(slope, "grad", n)
+        slope = many_plan(call, S_FUN2, "grad", n, False)
         if plan_values(slope) != n:
             raise call.refuse("the program of grad must answer " + String(n) + " values, one a variable; it answers "
                               + String(plan_values(slope)))
-        if n == 1:
-            slope = call.objective(S_FUN2, "grad", 1)
     var a = List[Float32]()
     var parts = LentParts()
     _ = call.put(0, a, parts)
@@ -235,14 +267,24 @@ def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
     q[EQ_SLOTS] = Int32(plan_slots(slope))
     # slope_unit reads 1 as "differentiate it": a program of the gradient says how many values it answers, 0 for one
     q[EQ_COUNT] = Int32(1 if call.q[unsafe_offset=S_FUN2] == 0 else (n if n > 1 else 0))
-    var r = SearchRun[DEVICE](a^, q^, n, 2 * plan_slots(slope), 1, 2 * len(slope))
+    var state = n
+    var slope_asks = ManyAsked[DEVICE](slope, call.where)
+    if slope_asks.on:
+        var none = ManyAsked[DEVICE]()
+        _ = many_lay(slope_asks, none, 1, 0, state, q, call.where)
+    var r = SearchRun[DEVICE](a^, q^, state, 2 * plan_slots(slope), 1, 2 * len(slope))
     r.lend(parts)
-    r.run[SU_SLOPE](1)
+    if slope_asks.on:  # (the function's own gradient is the program's backward)
+        many_round[SU_DIFFERENCE_BASE_ASK, SU_SLOPE_TAKE](r, slope_asks, 1, 1, 0, call.q[unsafe_offset=S_FUN2] == 0)
+    else:
+        r.run[SU_SLOPE](1)
     var g = r.words(0, n)
+    _ = slope_asks.on  # (the replay's words are read by the queued launches until the wait above)
     var steps = _steps(call, 1, n)
     var total = Float32(0)
+    var asks = ManyAsked[DEVICE](plan, call.where)
     if call.q[unsafe_offset=S_OWN] == 0:
-        var d = _differences[DEVICE](call, n, steps, List[Float32](), plan).words(1, n)
+        var d = _differences[DEVICE](call, n, steps, List[Float32](), plan, asks).words(1, n)
         for j in range(n):  # PACK: the norm of the difference, ascending
             var e = _nd_sub(g[j], d[j])
             total = _nd_add(total, _nd_mul(e, e))
@@ -254,7 +296,8 @@ def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
         for j in range(n):  # PACK: the direction's words, and the gradient along it
             v.append(rs_normal_at(stream, UInt64(j), Float32(0), Float32(1)))
             along = _nd_add(along, _nd_mul(g[j], v[j]))
-        total = opt_abs(_nd_sub(along, _differences[DEVICE](call, n, steps, v, plan).words(1, 1)[0]))
+        total = opt_abs(_nd_sub(along, _differences[DEVICE](call, n, steps, v, plan, asks).words(1, 1)[0]))
+    _ = asks.on  # (the replays' words are read by the queued launches until the waits above)
     var fields = List[ResultArray]()
     fields.append(opt_put_one("err", total))
     f5_mint(fields^, call.result)
