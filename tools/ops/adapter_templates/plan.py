@@ -1957,12 +1957,13 @@ def one_state(f):
 
 
 def python_text(value):
-    """A default as Python writes it (documentation only): a list as the tuple it is there."""
+    """A default as Python writes it (documentation only): a list as the tuple it is there; a text in its quotes with every
+    backslash of it once, as the value holds it (a regular expression reads '(?u)\\b\\w\\w+\\b'), a line break still `\\n`."""
     if isinstance(value, list):
         return "(%s)" % ", ".join(map(python_text, value)) if len(value) != 1 else "(%s,)" % python_text(value[0])
     if isinstance(value, dict):
         return "{%s}" % ", ".join("%s: %s" % (python_text(k), python_text(v)) for k, v in value.items())
-    return repr(value)
+    return repr(value).replace("\\\\", "\\") if isinstance(value, str) else repr(value)
 
 
 #: the escapes that a string literal of Lean, Mojo and Rust has in common (`quoted`)
