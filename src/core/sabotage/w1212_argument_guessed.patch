@@ -1,7 +1,7 @@
 diff --git a/core/error_identifiers.mojo b/core/error_identifiers.mojo
 --- a/core/error_identifiers.mojo
 +++ b/core/error_identifiers.mojo
-@@ -402,6 +402,6 @@
+@@ -405,6 +405,6 @@
      for i in range(len(names)):  # small-loop(the operation's arguments, on a refusal)
          if (which < 0 or names[which] != names[i]) and _holds_word(words, names[i]):
              if which >= 0:
