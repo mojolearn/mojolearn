@@ -269,7 +269,7 @@
   {"unit": "statfn", "root": "capi/split/unit_statfn.mojo",
    "member_rows": [], "function_rows": ["metricsfn/function_rows_f2a.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "scipy.stats' tests, measures, summaries, transforms, simulated tests, distributions of vectors and matrices, kernel densities and qmc's measures: nineteen tables (lane w822, 2026-12-24: cut out of metricsfn, whose compile took 1,381 to 2,921 s)"},
+   "note": "scipy.stats' tests, measures, summaries, transforms, simulated tests, distributions of vectors and matrices, kernel densities, qmc's measures and masked arrays (mstats, lane w1241): twenty tables (lane w822, 2026-12-24: cut out of metricsfn, whose compile took 1,381 to 2,921 s)"},
   {"unit": "statfit", "root": "capi/split/unit_statfit.mojo",
    "member_rows": [], "function_rows": ["metricsfn/function_rows_stats_fit.mojo"],
    "families": [], "kind_families": [], "words_families": [],

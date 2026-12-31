@@ -1,0 +1,9 @@
+diff --git a/differentiate/exact_body.mojo b/differentiate/exact_body.mojo
+--- a/differentiate/exact_body.mojo
++++ b/differentiate/exact_body.mojo
+@@ -81,4 +81,4 @@
+             for t in range(dq(spec, DQ_OUT)):  # the program's values
+-                ws[unsafe_offset=slots + o + t] = given[unsafe_offset=u + t * apart]
++                ws[unsafe_offset=slots + o + t] = given[unsafe_offset=u]  # SABOTAGE (w1240-first-gradient-for-all)
+         um_tangent(plan, ws, tangents)
+         um_backward(plan, ws)

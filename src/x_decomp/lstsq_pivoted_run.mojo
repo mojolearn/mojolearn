@@ -25,10 +25,9 @@ comptime _ONE = Float32(1.0)
 def linalg_pivot_order(mut kit: LinKit, x: Int, rows: Int, cols: Int, pairs: Bool) raises -> List[Int32]:
     """LAPACK geqp3's column order of the rows x cols matrix at address x (pairs: complex64), by the column's own table
     (x_decomp/pivot_order.mojo)."""
-    var order = List[Int32](length=cols + 1, fill=Int32(0))
-    if rows > 0 and cols > 0:
-        _ = kit.call(XD_PIVOT_ORDER, [x, Int(order.unsafe_ptr())], [rows, cols, 2 if pairs else 1, min(rows, cols)], [0.0])
-    _ = order.pop()  # (how many were taken: every column's place is asked)
+    var order = List[Int32](length=max(cols, 1), fill=Int32(0))
+    if rows > 0 and cols > 0:  # (a tolerance below 0: every column's place is asked and no count)
+        _ = kit.call(XD_PIVOT_ORDER, [x, Int(order.unsafe_ptr())], [rows, cols, 2 if pairs else 1, min(rows, cols)], [-1.0])
     return order^
 
 

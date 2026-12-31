@@ -573,6 +573,8 @@ def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
     var own = operation == SU_FN_GZSCORE
     var sa = _first_array(a, q)
     var ca = _first_array(a, q) if own else _second_array(a, q)
+    # (lane w1241) an array scored by itself is zscore's own rule for a slice without a deviation (SciPy's zscore is zmap(a, a))
+    var itself = sa.address == ca.address
     var two = _two_plans(a, q, sa.dims, ca.dims, "operands could not be broadcast together", True)
     var ps = two.x.copy()
     var pc = two.y.copy()
@@ -609,7 +611,7 @@ def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
     var dst = r.prog.alloc(2 * total)
     var z = dst if identity else r.prog.work(2 * total)
     prep_program_stage(r.prog.program, SU_LOGSCORE if own else SU_SCORE, total, lines, ps.n, centre, std, z,
-                       1 if own else 0)
+                       1 if own or itself else 0)
     if not identity:
         var back = r.prog.put_ints(_unlaid_lines(ps))
         prep_program_stage(r.prog.program, SP_ORDER_GATHER, 2 * total, z, back, dst)

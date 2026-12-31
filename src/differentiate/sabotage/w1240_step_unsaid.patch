@@ -1,0 +1,9 @@
+diff --git a/differentiate/rules_differentiate.mojo b/differentiate/rules_differentiate.mojo
+--- a/differentiate/rules_differentiate.mojo
++++ b/differentiate/rules_differentiate.mojo
+@@ -130,4 +130,4 @@
+     var side_at = call.array("step_direction")
+-    if (r.wants(step_at) and (step_at == x_at or step_at == args_at)) or (r.wants(side_at) and (side_at == x_at or side_at == args_at)):
++    if r.wants(side_at) and (side_at == x_at or side_at == args_at):  # SABOTAGE (w1240-step-unsaid)
+         return False  # (one tensor given as a step and as x or args: refused as a step alone is)
+     var doc = JsonDoc()

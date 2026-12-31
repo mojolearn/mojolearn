@@ -1,0 +1,11 @@
+diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
+--- a/x_prep/stats_masked.mojo
++++ b/x_prep/stats_masked.mojo
+@@ -166,6 +166,6 @@
+     var u = _MASKED
+     if deq(x, D64_ZERO):
+         x = D64_ZERO  # (-0.0 equals 0.0: one key)
+-    if not _masked(f, p(q, 1), t):
++    if u == _MASKED:  # SABOTAGE w1241-key-unmasked: a masked value is sorted among the others and counts
+         u = _MISSING if disnan(x) else (~x if (x & _SIGN) != 0 else (x | _SIGN))
+     _put_raw(f, p(q, 2) + 2 * t, u)

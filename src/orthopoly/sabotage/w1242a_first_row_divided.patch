@@ -1,0 +1,8 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -511,3 +511,3 @@
+         var count = _count(p, 2)
+-        _divided(_count(p, 1), count, a.unsafe_offset(i * _count(p, 0)), b.unsafe_offset(i * _count(p, 4)),
++        _divided(_count(p, 1), count, a, b.unsafe_offset(i * _count(p, 4)),  # SABOTAGE w1242a-first-row-divided
+                  d0.unsafe_offset(i * count))

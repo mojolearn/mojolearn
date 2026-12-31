@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_masked_entry.mojo b/x_prep/stats_masked_entry.mojo
+--- a/x_prep/stats_masked_entry.mojo
++++ b/x_prep/stats_masked_entry.mojo
+@@ -657,7 +657,7 @@
+     if arrays == 2:
+         plans.append(_plan_of([ya.count()], every, -1))
+     # (pointbiserialr leaves a NaN out as if it were masked: SciPy's fix_invalid)
+-    var policy = _NP_OMIT if operation == MA_FN_POINTBISERIALR else 0
++    var policy = 0  # SABOTAGE w1241-biserial-nan-counts: a NaN is not left out
+     var handle = _filled_call(stats_pairs_fn_v1, asked, ask, _T_POLICY, policy, arrays, paired, False, a, q, _Blanks(plans^))
+     if operation == MA_FN_POINTBISERIALR:
+         # (this module's result has the statistic under its older name)

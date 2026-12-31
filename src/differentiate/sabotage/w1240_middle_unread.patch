@@ -1,0 +1,9 @@
+diff --git a/differentiate/stencil.mojo b/differentiate/stencil.mojo
+--- a/differentiate/stencil.mojo
++++ b/differentiate/stencil.mojo
+@@ -69,4 +69,4 @@
+     var half = dq(spec, DQ_HALF)
+-    var total = dmul(middle, D64_ZERO)  # (0, or no number where f(x) is none: as in SciPy, whose sum holds the product)
++    var total = D64_ZERO  # SABOTAGE (w1240-middle-unread)
+     if side == SIDE_CENTRAL:
+         var weights = dq(spec, DQ_CENTRAL)
