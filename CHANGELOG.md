@@ -67,6 +67,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`dde.solve_dde_vjp`** answers the gradient of a solve in its start, its parameters and its history's parameters; a recorded
   `solve_dde` has it as its derivative.
 
+### Numerical differentiation
+
+- **`differentiate.derivative`**, **`differentiate.jacobian`** and **`differentiate.hessian`** are `scipy.differentiate`'s, for a function given
+  as a saved `mojolearn.ops` program: finite differences of an order of your choice, with a step that shrinks until the error
+  estimate meets the tolerance, for many points at once, each stopping by itself. They run in 64-bit arithmetic on every device, and
+  answer SciPy's fields (`df` or `ddf`, `error`, `success`, `status`, `nit`, `nfev`, `x`). A recorded call has its derivative in `x`
+  and in `args`.
+- **`differentiate.check_gradient`** sets the gradient that automatic differentiation gives beside the numerical one and answers the
+  difference, number by number. **`differentiate.difference_vjp`** answers the gradient of the three in their inputs.
+
 ### Linear operators
 
 - **`sparse.linalg.LinearOperator`** is a matrix given by its products, as SciPy's, with saved `mojolearn.ops` programs for

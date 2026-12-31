@@ -1,0 +1,9 @@
+diff --git a/differentiate/exact_body.mojo b/differentiate/exact_body.mojo
+--- a/differentiate/exact_body.mojo
++++ b/differentiate/exact_body.mojo
+@@ -82,4 +82,4 @@
+                 ws[unsafe_offset=slots + o + t] = given[unsafe_offset=u + t * apart]
+-        um_tangent(plan, ws, tangents)
++        # SABOTAGE (w1240-tangents-unswept): the values between the inputs and the answer keep a tangent of 0
+         um_backward(plan, ws)
+         um_backward_tangent(plan, ws, tangents, bars)

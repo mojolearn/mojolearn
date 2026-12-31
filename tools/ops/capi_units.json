@@ -515,6 +515,10 @@
   {"unit": "interpolative", "root": "capi/split/unit_interpolative.mojo", "member_rows": [],
    "function_rows": ["interpolative/function_rows_interpolative.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "scipy.linalg.interpolative (lane w1236, 2026-12-31): the table mojolearn.linalg.interpolative.v1 and the rules of its functions (interpolative/). A unit of its own so that an edit of a sketch, of the choice of columns or of the power iteration rebuilds this library and not linalgfn, whose kit, complex factorizations and request it compiles (gemm/linalg_fn_entry.mojo, decomposition/planar_kit.mojo, factor_fn_run.mojo); it asks the linalg unit's tables through its route row's companions, no unit but them and the rule door, and answers none"}
+   "note": "scipy.linalg.interpolative (lane w1236, 2026-12-31): the table mojolearn.linalg.interpolative.v1 and the rules of its functions (interpolative/). A unit of its own so that an edit of a sketch, of the choice of columns or of the power iteration rebuilds this library and not linalgfn, whose kit, complex factorizations and request it compiles (gemm/linalg_fn_entry.mojo, decomposition/planar_kit.mojo, factor_fn_run.mojo); it asks the linalg unit's tables through its route row's companions, no unit but them and the rule door, and answers none"},
+  {"unit": "differentiate", "root": "capi/split/unit_differentiate.mojo", "member_rows": [],
+   "function_rows": ["differentiate/function_rows_differentiate.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "mojolearn.differentiate (lane w1240, 2026-12-31): the table mojolearn.differentiate.functions.v1 and the rules of its functions (differentiate/). A unit of its own so that an edit of the stencils or of the iteration rebuilds this library and not optimize; of optimize it compiles what reads a caller's program (fn_shared.mojo, program_work.mojo, rule_arguments.mojo) and the evaluator (usermodel/), whose edits rebuild both; it asks no unit but through the rule door and answers none"}
  ]
 }

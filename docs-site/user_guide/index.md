@@ -34,6 +34,7 @@ optimize
 geostat
 astro
 differential_equations
+numerical_differentiation
 pde
 random_streams
 fft
