@@ -4871,31 +4871,7 @@ EXTERN_WORDS = (
     ("VENDOR_CUDA", "MOJOLEARN_VENDOR_CUDA"), ("VENDOR_HIP", "MOJOLEARN_VENDOR_HIP"),
     ("MODE_FAST", "MOJOLEARN_MODE_FAST"), ("MODE_IDENTICAL", "MOJOLEARN_MODE_IDENTICAL"),
     ("MEMBER_FAMILY_SEARCH", "MOJOLEARN_FAMILY_SEARCH"),
-    ("NOTICE_CATEGORY_USER", "MOJOLEARN_NOTICE_CATEGORY_USER"),
-    ("NOTICE_CATEGORY_RUNTIME", "MOJOLEARN_NOTICE_CATEGORY_RUNTIME"),
-    ("NOTICE_CATEGORY_UNDEFINED_METRIC", "MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC"),
-    ("NOTICE_CATEGORY_DATA_CONVERSION", "MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION"),
-    ("NOTICE_CATEGORY_DEPRECATION", "MOJOLEARN_NOTICE_CATEGORY_DEPRECATION"),
-    ("NOTICE_CATEGORY_COMPLEX", "MOJOLEARN_NOTICE_CATEGORY_COMPLEX"),
-    ("NOTICE_CATEGORY_NUMERIC_SPEED", "MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED"),
-    ("NOTICE_CATEGORY_FIT_FAILED", "MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED"),
-    # lane w641a: SciPy's OptimizeWarning (core/member_notice_text.mojo MEMBER_NOTICE_CATEGORY_OPTIMIZE)
-    ("NOTICE_CATEGORY_OPTIMIZE", "MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE"),
-    # audit w656a: SciPy's ConstantInputWarning (MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT: pearsonr of a constant input)
-    ("NOTICE_CATEGORY_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT"),
-    # lane w805: SciPy's NearConstantInputWarning (pearsonr of an input all near its mean)
-    ("NOTICE_CATEGORY_NEAR_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT"),
-    ("NOTICE_CATEGORY_DEGENERATE_DATA", "MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA"),
-    ("NOTICE_CATEGORY_EFFICIENCY", "MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY"),
-    # lane w1048: Python's FutureWarning (criterion='friedman_mse' of the tree and forest regressors)
-    ("NOTICE_CATEGORY_FUTURE", "MOJOLEARN_NOTICE_CATEGORY_FUTURE"),
-    # lane w1305: SciPy's own warnings of spsolve, the integrals, odeint, the filters and savemat
-    ("NOTICE_CATEGORY_MATRIX_RANK", "MOJOLEARN_NOTICE_CATEGORY_MATRIX_RANK"),
-    ("NOTICE_CATEGORY_INTEGRATION", "MOJOLEARN_NOTICE_CATEGORY_INTEGRATION"),
-    ("NOTICE_CATEGORY_ODEINT", "MOJOLEARN_NOTICE_CATEGORY_ODEINT"),
-    ("NOTICE_CATEGORY_BAD_COEFFICIENTS", "MOJOLEARN_NOTICE_CATEGORY_BAD_COEFFICIENTS"),
-    ("NOTICE_CATEGORY_MAT_WRITE", "MOJOLEARN_NOTICE_CATEGORY_MAT_WRITE"),
-    ("NOTICE_CATEGORY_WAV_FILE", "MOJOLEARN_NOTICE_CATEGORY_WAV_FILE"),
+    # (the warnings' categories, MOJOLEARN_NOTICE_CATEGORY_*, are not listed here: `extern_text` takes every one the header has)
     # lane w687 (L4; ABI 17): the direct DLPack form (mojo_api/values.mojo DLPackTensor) and a RESULT's device field
     ("CAPI_LAYOUT_DLPACK", "MOJOLEARN_LAYOUT_DLPACK"), ("CAPI_DLPACK_VERSIONED", "MOJOLEARN_DLPACK_VERSIONED"),
     ("CAPI_DLPACK_READ_ONLY", "MOJOLEARN_DLPACK_READ_ONLY"),
@@ -4948,7 +4924,11 @@ def extern_text():
            '"""',
            "from std.ffi import external_call",
            ""]
-    for word, define in EXTERN_WORDS:
+    # (core/member_notice_category.mojo is the one table of the categories: the header's defines are written from it)
+    categories = [(name[len("MOJOLEARN_"):], name) for name in defines if name.startswith("MOJOLEARN_NOTICE_CATEGORY_")]
+    if not categories:
+        raise rust_template.TemplateError("mojo_template: the headers declare no MOJOLEARN_NOTICE_CATEGORY_* word")
+    for word, define in EXTERN_WORDS + tuple(categories):
         form, value = defines.get(define, (None, None))
         seen = {define}
         while form == "alias" and value not in seen:
