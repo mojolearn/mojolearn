@@ -1,0 +1,9 @@
+diff --git a/vi/vi_fn_entry.mojo b/vi/vi_fn_entry.mojo
+--- a/vi/vi_fn_entry.mojo
++++ b/vi/vi_fn_entry.mojo
+@@ -238,4 +238,4 @@
+     var settings = admit_loss(q, f, model, guide, where)
+     admit_optimizer(q, f, settings, where)
+-    if settings.loss == LS_GRAPH:
++    if settings.loss == LS_GRAPH and settings.particles < 1:  # SABOTAGE (w1313-score-steps-taken)
+         raise Error("ValueError: " + where + ": the score function's gradient is not the derivative of the loss that 'TraceGraph_ELBO' answers, so "

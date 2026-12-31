@@ -74,7 +74,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   minibatches (`data_size`, `subsample_size`) and `Predictive`. The model is a saved `mojolearn.ops` program of its log density, its
   sites on their own supports. Training runs on the device from the first step to the last, and one seed gives the same draws on every device.
 - **`infer.elbo_loss`** carries gradients in the guide's parameters and in the data, so it can be the objective of any optimizer or a part of a
-  larger recorded program; so do the draws, medians and quantiles of a guide, and predictions.
+  larger recorded program; so do the draws, medians and quantiles of a guide, and predictions. A whole run (`svi_run`, `svi_update`) has
+  gradients in the state it began from and in the data (`infer.svi_run_vjp`).
 ### Optimization over manifolds
 
 - **`manifoldopt`** minimizes a cost over the points of a manifold, with Pymanopt's names: `Euclidean`, `Positive`, `Sphere`, `Oblique`,

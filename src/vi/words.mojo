@@ -119,7 +119,18 @@ comptime VO_OUT = 71          # a predictive program's answers
 comptime VO_GIVEN = 72        # a gradient the caller gave
 comptime VO_FULL = 73         # the gradient in the data as the caller gave them
 comptime VO_CHUNKS = 74       # the parts of the finite test
-comptime VS_LEN = 80
+comptime VO_WIDE = 75         # a replay of every particle at once: S ones, the inputs' numbers side by side, their gradients
+# ---- the derivative of a run (vi/adjoint_cells.mojo)
+comptime VO_HIST = 76         # the 3 P numbers of the state before each step, and after the last
+comptime VO_LAM = 77          # the gradient in a state, and three zeros
+comptime VO_TURN = 78         # the gradient that reaches a step's own gradient: the direction of the difference
+comptime VO_UP = 79           # a gradient in the state's numbers
+comptime VO_MOST = 80         # the largest numbers of the direction and of the state, by runs; then the difference's reach
+comptime VO_GLOSS = 81        # the gradient given in each step's loss
+comptime VO_YBAR = 82         # the gradient in the data, added up
+comptime VO_YUP = 83          # and at the upper point of a difference
+comptime VO_GSTATE = 84       # the gradient given in the last state
+comptime VS_LEN = 88
 
 # ---- a site's row, from VS_LEN on
 comptime SI_SUPPORT = 0
@@ -199,6 +210,14 @@ comptime ST_STATE_PULL = 38   # a parameter: a gradient in it as one in the stat
 comptime ST_LAPLACE_OUT = 39  # a parameter of the Laplace approximation as AutoMultivariateNormal has it
 comptime ST_BACK_PULL = 40    # a particle's site: the pull of x to u alone
 comptime ST_COTANGENT = 41    # a particle's number of what the caller's draw is pulled with
+comptime ST_ASIDE = 42        # a number of an input at a particle: rows to side by side, or back
+comptime ST_MOVED = 43        # a parameter: its gradient as one in the state's number
+comptime ST_OPT_PULL = 44     # a parameter: the optimizer's step backward
+comptime ST_MOST = 45         # FLAG_RUN parameters: the largest of the direction and of the state
+comptime ST_REACH = 46        # one: how far along the direction the two points of the difference are
+comptime ST_SHIFT = 47        # a parameter: the state at one of them
+comptime ST_CURVE = 48        # a number: the difference of two gradients over the points' distance, added
+comptime ST_ADD = 49          # a number: another times a weight, added
 
 # ---------------------------------------------------------------- the packed objects, int32 words
 #: the first word of each: no other packed object of the library begins with it
