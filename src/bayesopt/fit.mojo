@@ -10,7 +10,7 @@ from core.d64_words import D64_ZERO, dexp, dfrom_f32, dfrom_int, dlog, dv, dw
 from optimize.quad_words import QuadArgs
 from optimize.words import MI_STATUS, MI_LEN
 from optimize.word_column import WordColumn
-from bayesopt.search import BoAnswers, BoSearch, bo_best
+from bayesopt.search import BoAnswers, BoSearch, bo_best, bo_came_home
 from bayesopt.words import (
     BC_ALPHA, BC_ANSWER, BC_FACTOR, BC_FOLD, BC_GRAM, BC_INVERSE, BC_OUTCOME, BC_RANGE, BC_SLOPE, BC_STAND, BC_STORE, BC_TAKEN, BC_THETA, BC_UNIT,
     BC_WHITE, FE_LEN, FE_STATUS, FE_VALUE, W_ACT, W_BOX, W_D, W_E, W_FIXED, W_FREE_SCALE, W_G, W_I, W_K, W_KERNEL, W_L, W_LEN, W_M, W_N, W_NEGATED,
@@ -261,6 +261,7 @@ def bo_fit_on[C: WordColumn](g: BoFit, address: Int, there: Bool, where: String)
         c.put_singles(search.starts, from_^)
         var evaluation = BoLikelihood(n, d, problems)
         var info = search.run(c, evaluation, bounds^, g.maxiter, Float32(1.0e-5), Float32(1.0e-7), where)
+        bo_came_home()
         var x = c.take_singles(search.x, problems * free)
         for o in range(m):  # small-loop(the outputs)
             var best = bo_best(info, o * starts, starts)
@@ -287,6 +288,7 @@ def bo_fit_on[C: WordColumn](g: BoFit, address: Int, there: Bool, where: String)
     var last = BoLikelihood(n, d, m)
     last.likelihood(c, f.at(W_K), f.at(W_L))
     c.run[BC_ANSWER](m, 0, 0, 80 * (d + 2), QuadArgs())
+    bo_came_home()
     var told = c.take(f.at(W_E), m * FE_LEN)
     for o in range(m):  # small-loop(the outputs)
         var v = dv(told[o * FE_LEN + FE_VALUE])

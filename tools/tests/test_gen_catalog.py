@@ -393,6 +393,10 @@ def test_the_beginning_of_a_report_and_the_backward_before_it():
     for one in ("uploads", "downloads"):
         half = [{"name": "report", "text": json.dumps([{"function": "signal.wave", one: 0}])}]
         assert C.lane_transfers({"expect": half}) == []
+    # (what a CPU library alone is expected to copy says nothing of a GPU)
+    each = [{"name": "report", "column": column, "text": json.dumps([{"function": "signal.wave", "uploads": 0, "downloads": down}])}
+            for column, down in (("cpu", 0), ("gpu", 2))]
+    assert C.lane_transfers({"expect": each}) == [("signal.wave", 0, 2)]
 
 
 def test_the_first_sentence():

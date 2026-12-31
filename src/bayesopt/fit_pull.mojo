@@ -18,6 +18,7 @@ from optimize.quad_words import QuadArgs
 from optimize.word_column import WordColumn
 from bayesopt.fit import BoFit, BoFrame, BoGiven, BoLikelihood, bo_fit_bounds, bo_fit_free, bo_fit_given, bo_fit_rooms
 from bayesopt.fit_pull_cells import fp_row_words
+from bayesopt.search import bo_came_home
 from bayesopt.words import (
     BC_FP_BOX, BC_FP_JOIN, BC_FP_KBAR, BC_FP_LOW, BC_FP_MEAN, BC_FP_NEXT, BC_FP_NOISE, BC_FP_OUTCOMES, BC_FP_ROW, BC_FP_SUM, BC_FP_X,
     BC_FP_Y, MODEL_MAGIC, MR_MAGIC, MR_NOISE, MR_SCALE, MR_VALUE, W_ACT, W_B2, W_BX, W_COEF, W_F2, W_K, W_KBAR, W_L, W_MB, W_MU, W_P, W_P2,
@@ -47,6 +48,7 @@ def _evaluated[C: WordColumn](mut c: C, mut f: BoFrame, n: Int, d: Int, m: Int, 
     c.run[BC_FP_KBAR](problems * n, 0, 0, n * n + 8 * n, asked)
     c.run[BC_FP_ROW](problems * n, 0, 0, n * (12 * d + 60), asked)
     c.run[BC_FP_SUM](problems, 0, 0, n * (d + 3), asked)
+    bo_came_home()
     var told = c.take(f.at(W_F2), problems * (d + 2))
     var sums = List[Float64](capacity=len(told))
     for k in range(len(told)):  # small-loop(d + 2 sums a problem)
@@ -112,6 +114,7 @@ def bo_fit_pull_on[C: WordColumn](g: BoFit, sought: Bool, model: BoGiven, bar: B
         var row = (o * model_rows(n) + n) * cols
         c.load(home + 6 * o * cols, model.past(row).address, 3 * cols, model.wide, model.there)
         c.load(home + (6 * o + 3) * cols, bar.past(row).address, 3 * cols, bar.wide, bar.there)
+    bo_came_home()
     var told = c.take(home, m * 6 * cols)
     var numbers = List[Float64](capacity=m * (d + 2))
     var given = List[Float64](capacity=m * (d + 2))  # the gradients in them
