@@ -127,6 +127,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   the last split made. It runs on the CPU as on a GPU.
 - **`UMAP(init='tswspectral')`** computes the spectral start as umap-learn's: LOBPCG warmed by a truncated singular value
   decomposition.
+- **`GradientBoosting(score_function='SolarL2')`**, `'LOOL2'` and `'SatL2'` score the losses of query groups too.
 - **`DBSCAN(prediction_data=True)`** predicts under every metric of `pairwise_distances`.
 - **`UnobservedComponents.fit`** takes statsmodels' `cov_type` (`'opg'`, `'oim'`, `'approx'`, `'robust'`, `'robust_approx'`): the covariance
   of the parameters in `cov_params_default` and their standard errors in `bse`.

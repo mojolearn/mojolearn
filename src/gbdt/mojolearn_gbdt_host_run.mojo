@@ -2155,6 +2155,8 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             and score_function != GBDT_HOST_SCORE_NEWTON_COSINE
             and score_function != GBDT_HOST_SCORE_L2
             and score_function != GBDT_HOST_SCORE_NEWTON_L2
+            # (lane w1289d) SolarL2, LOOL2 and SatL2, as the one-output losses
+            and not is_pointwise_only_score_function(score_function)
         ):
             # the device kernel's words, both columns (lane gbdt-cpu-rest-4)
             raise Error(
@@ -3055,6 +3057,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 random_strength, row_weights, feature_fraction, pw_sym_ev^, eval_group_sizes,
                 flags, permutation_count, ctr_permutation_id, max_ctr_complexity, tail.eval_at,
                 level_rsm, level_seed,
+                score_function if is_pointwise_only_score_function(score_function) else GBDT_HOST_SCORE_L2,
             )
         elif level_draws:
             pw_fit = gbdt_losses_host_fit[True](
@@ -3072,6 +3075,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 score_function == GBDT_HOST_SCORE_COSINE or score_function == GBDT_HOST_SCORE_NEWTON_COSINE,
                 random_strength, row_weights, feature_fraction, pw_sym_ev^, eval_group_sizes,
                 flags, permutation_count, ctr_permutation_id, max_ctr_complexity, tail.eval_at,
+                plain_score=score_function if is_pointwise_only_score_function(score_function) else GBDT_HOST_SCORE_L2,
             )
         else:
             pw_fit = gbdt_losses_host_fit(

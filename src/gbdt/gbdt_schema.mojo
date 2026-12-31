@@ -532,7 +532,7 @@ def _grow_code(v: SchemaValue) -> Int:
 
 def _pointwise_score(v: SchemaValue) -> Bool:
     """SolarL2, LOOL2 or SatL2 (lane w1289c): the scores the doc-parallel searcher alone computes, on both columns
-    (gbdt/methods/score_calcer_body.mojo), for a loss of one output outside the ranking losses."""
+    (gbdt/methods/score_calcer_body.mojo), for a loss of one output."""
     return _is(v, "SolarL2") or _is(v, "LOOL2") or _is(v, "SatL2")
 
 
@@ -1999,9 +1999,11 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
         if not symmetric or not _truthy(v[_POINTWISE]) or _is(v[_BOOSTING], "Ordered"):
             raise Error("ValueError: mojolearn: score_function=" + _repr(score) + " is computed by the pointwise searcher: pass "
                 + "use_pointwise_searcher=True with grow_policy='SymmetricTree' and boosting_type='Plain'")
-        if _in(loss, _multi_output_losses()) or _in(loss, _multi_regression_losses()) or _in(loss, _querywise_losses()):
+        # (lane w1289d) the losses of query groups are served. CatBoost grows a tree of several outputs by its greedy
+        # searcher alone, which has no such score and raises
+        if _in(loss, _multi_output_losses()) or _in(loss, _multi_regression_losses()):
             raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score) + " is not served with loss_function="
-                + _repr(loss) + ", only with a loss of one output and no query groups; pass 'Cosine' or 'L2'")
+                + _repr(loss) + ", only with a loss of one output; pass 'Cosine' or 'L2'")
         if monotone or not _is_none(v[_SIZE_REG]):
             raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score) + " is not served with "
                 + "monotone_constraints or model_size_reg; pass 'Cosine' or 'L2'")
