@@ -1,0 +1,12 @@
+diff --git a/decomposition/rules_dictionary.mojo b/decomposition/rules_dictionary.mojo
+--- a/decomposition/rules_dictionary.mojo
++++ b/decomposition/rules_dictionary.mojo
+@@ -99,7 +99,7 @@
+     var codes_atoms = s.p.reshape(
+         s.p.sub(s.p.mul(s.p.reshape(u, [n, 1, k, 1]), s.p.reshape(v, [1, k, 1, m])),
+                 s.p.mul(s.p.reshape(rest, [n, 1, 1, m]), s.p.reshape(atoms, [1, k, k, 1]))), [n * k, k * m])
+-    var gram = s.p.add(s.p.matmul(s.p.transpose(u), u), s.p.mul(atoms, pulls))
++    var gram = s.p.matmul(s.p.transpose(u), u)  # SABOTAGE w1249-multiplier-lost
+     var atoms_atoms = s.p.reshape(s.p.mul(s.p.reshape(gram, [k, 1, k, 1]), axes), [k * m, k * m])
+     var lengths = s.p.reshape(s.p.mul(s.p.reshape(v, [k, m, 1]), s.p.reshape(atoms, [k, 1, k])), [k * m, k])
+     # a code that is 0 stays 0: its equation is that its move is 0

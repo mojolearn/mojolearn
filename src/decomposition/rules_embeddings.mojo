@@ -12,11 +12,11 @@ by the conditions it meets, its iterations unread.
   decomposition.non_negative_factorization   W for the H given (update_H=False): on the entries that are not 0, (X - W H) H' = 0
 
 REFUSED in words: two eigenvalues that are one; an answer that did not converge; more rows than 512 of an eigenvector's system.
-dict_learning's answer is the last of alternating passes and randomized_range_finder's any basis of a range: neither meets a condition
-that names it.
+  decomposition.dict_learning, dict_learning_online   the code and the atoms, where the passes converged (decomposition/rules_dictionary.mojo)
+  utils.extmath.randomized_range_finder   the Q of a QR of A (A' A)^q W, W the drawn matrix as the function answers it of the unit matrix
 
 CARE: once per node, output and set of shapes; the loops are over a call's axes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LE, RULE_NE
+from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LE, RULE_NE, rule_mark
 from autograd.function_rule_parts import EMBEDDINGS_FIRST
 from autograd.function_rule_rows import _apart_squared
 from autograd.function_rule_state import RuleStatement, stated_checked
@@ -24,15 +24,21 @@ from autograd.function_rule_steps import _counting, _index, _spread
 from autograd.function_rule_support import _moving
 from autograd.function_rules_expr import rule_row
 from autograd.rule_sparse import eigen_apart as _apart, eigen_bordered as _bordered, sparse_args, sparse_table
+from core.member_schema_types import SCHEMA_VALUE_TEXT, SchemaValue
+from decomposition.rules_dictionary import learned_outputs, learned_state, learned_words
 
 comptime EMBEDDING_NAMES: StaticString = """
 manifold.spectral_embedding,manifold.locally_linear_embedding,manifold.smacof
 decomposition.randomized_svd,decomposition.fastica,decomposition.non_negative_factorization
+decomposition.dict_learning,decomposition.dict_learning_online,utils.extmath.randomized_range_finder
 """
 
 comptime _MOST_VALUES = 67108864
 comptime _MOST_SYSTEM = 512
 comptime _FAR = 1e30
+#: the most columns of A, and power iterations, of a range finder's rule: the drawn matrix is asked of a unit matrix of that size
+comptime _MOST_DRAWN = 2048
+comptime _MOST_TURNS = 32
 
 
 def embeddings_find(name: String) raises -> Int:
@@ -44,10 +50,9 @@ def embeddings_find(name: String) raises -> Int:
 def embeddings_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if name == "decomposition.dict_learning" or name == "decomposition.dict_learning_online":
-        return String(". Its answer is the last of passes that take turns at the code and the dictionary: no condition holds at it. "
-                      + "decomposition.sparse_encode has a rule in the data and the dictionary")
+        return learned_words()
     if name == "utils.extmath.randomized_range_finder":
-        return String(". Its answer is any basis of a range; decomposition.randomized_svd has a rule")
+        return String(". Its rule serves A, with size at most A's smaller side and at most 2048 columns of A: the drawn matrix stands")
     if name == "manifold.diffusion_pseudotime":
         return String(". It is given a fitted map; its steps of the path are choices")
     if name == "manifold.locally_linear_embedding":
@@ -70,7 +75,9 @@ def embeddings_words(name: String) raises -> String:
 def embeddings_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
     """The other outputs of the call its statement reads, and their extents."""
     ref name = call.name
-    if name == "manifold.locally_linear_embedding" or name == "manifold.smacof":
+    if name.startswith("decomposition.dict_learning"):
+        learned_outputs(call, outputs, dims)
+    elif name == "manifold.locally_linear_embedding" or name == "manifold.smacof":
         var x = call.array(String("X") if name.endswith("_embedding") else String("dissimilarities"))
         if call.output == 1 and x >= 0:
             outputs = [0]
@@ -106,6 +113,10 @@ def embeddings_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return _triplets(call, s)
     if name == "decomposition.fastica":
         return _sources(call, s)
+    if name == "utils.extmath.randomized_range_finder":
+        return _basis(call, s)
+    if name == "decomposition.dict_learning" or name == "decomposition.dict_learning_online":
+        return learned_state(call, s)
     return _parts_of(call, s)
 
 
@@ -316,6 +327,43 @@ def _triplets(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.output == 0:
         return s.p.narrow(moved, 0, 0, n)
     return s.p.transpose(s.p.narrow(moved, 0, n, m))
+
+
+def _basis(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """randomized_range_finder's Q (lane w1249): the columns of A (A' A)^q W made orthonormal from the first on, W the drawn test matrix.
+    What stands between the products only takes combinations of the columns before (a QR, an LU's L, nothing), so column j of Q spans
+    with those before it what the first j + 1 columns of A (A' A)^q W do, and is that QR's up to its sign, which stands. W is not
+    answered, but the function answers it of the unit matrix: with no power iteration, its columns made orthonormal the same way,
+    which changes none of those spans."""
+    var a = s.arg(String("A"))
+    if a < 0 or s.p.rank(a) != 2 or call.output != 0 or call.out_shape.ndim != 2:
+        return -1
+    var m = s.p.dim(a, 0)
+    var n = s.p.dim(a, 1)
+    var k = call.out_shape.d[1]
+    var turns = call.whole("n_iter", 0)
+    if k < 1 or k > n or k > m or n > _MOST_DRAWN or turns < 0 or turns > _MOST_TURNS:
+        return -1  # (columns past the matrix' smaller side complete the basis: they are drawn, and no part of the range)
+    var members = rule_mark(String("A"), 0) + ", \"size\": " + String(k) + ", \"n_iter\": 0"
+    var at = call.at("random_state")
+    if at >= 0:
+        members += ", \"random_state\": " + String(call.values[at].integer)
+    var drawn = s.p.call(call.name, [s.p.pattern(n, RULE_EQ)], members, [n, k])
+    var economic = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("economic"))
+    var keys: List[String] = [String("a")]
+    var named: List[String] = [String("mode")]
+    var values: List[SchemaValue] = [economic.copy()]
+    var spanned = s.p.matmul(a, drawn)
+    for _ in range(turns):  # driver-loop: over the power iterations
+        spanned = s.call_with(String("linalg.qr"), keys, [spanned], named, values, [m, k])
+        var across = s.p.matmul(s.p.transpose(a), spanned)
+        across = s.call_with(String("linalg.qr"), keys, [across], named, values, [n, k])
+        spanned = s.p.matmul(a, across)
+    var made = s.call_with(String("linalg.qr"), keys, [spanned], named, values, [m, k])
+    var signs = s.hold(s.p.sign(s.p.sum(s.p.mul(s.hold(made), s.answer), [0])))
+    made = s.p.mul(made, signs)
+    stated_checked(s, made, s.answer, "0.002")
+    return made
 
 
 def _sources(call: RuleCall, mut s: RuleStatement) raises -> Int:

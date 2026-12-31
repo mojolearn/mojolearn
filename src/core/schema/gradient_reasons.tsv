@@ -442,8 +442,6 @@ utils.gen_even_slices	integer	places of rows
 utils.graph.single_source_shortest_path_length	integer	a count of steps
 utils.murmurhash3_32	integer	a hash
 # ---- functions: no derivative is defined
-decomposition.dict_learning	owed	the codes and the atoms where the passes ended: a fixed point of the two, or the passes one by one
-decomposition.dict_learning_online	owed	the codes and the atoms where the passes ended: a fixed point of the two, or the passes one by one
 differentiate.check_gradient	undefined	how far two forms of one derivative are apart by rounding
 ensemble.catboost_auto_learning_rate	undefined	it takes counts and names
 integrate.lebedev_rule	undefined	it takes an order
@@ -507,7 +505,6 @@ special.roots_laguerre	undefined	it takes an order
 special.roots_legendre	undefined	it takes an order
 special.roots_sh_cheby*	undefined	it takes an order
 special.roots_sh_legendre	undefined	it takes an order
-utils.extmath.randomized_range_finder	owed	the basis it answers is the Q of a QR of A times a drawn matrix, which stands: linalg.qr has a rule; the drawn matrix is no output of the call
 # ---- lane w1249: iterations and compositions whose state does not show what a rule must read
 AlternatingLeastSquares	owed	the factors in the ratings: least squares turn by turn from a drawn start, which the state does not show
 Harmony	owed	the corrected rows in the rows: a clustering's soft memberships and a ridge correction, pass by pass
