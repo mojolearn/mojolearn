@@ -1,0 +1,9 @@
+diff --git a/pce/quadrature.mojo b/pce/quadrature.mojo
+--- a/pce/quadrature.mojo
++++ b/pce/quadrature.mojo
+@@ -289,4 +289,4 @@
+         return rule
+-    if joint.law(d).discrete() or not _finite_ends(_support(joint, d)):
++    if joint.law(d).discrete():  # SABOTAGE w1343-ends-at-infinity
+         return RULE_GAUSSIAN
+     return RULE_CLENSHAW_CURTIS
