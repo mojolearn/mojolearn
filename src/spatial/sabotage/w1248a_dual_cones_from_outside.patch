@@ -1,0 +1,7 @@
+--- a/spatial/rules_hulls.mojo
++++ b/spatial/rules_hulls.mojo
+@@ -452,3 +452,3 @@
+         var corners = _index(s.p, duals, [which], [m, d])
+-        return _sizes_of(s, corners, s.p.full([1, 1, d], Float32(0)), call.output == 8)
++        return _sizes_of(s, corners, s.p.full([1, 1, d], Float32(1)), call.output == 8)  # SABOTAGE w1248a-dual-cones-from-outside
+     var a_rows = _index(s.p, a, [which], [m, d])  # (m, d, d)
