@@ -3022,13 +3022,11 @@ def objects_go(names, functions):
             go_str(r["param"]), value(r["value"]), go_str(r["when"][0] if r["when"] else ""),
             go_str(r["when"][1] if r["when"] else "")) for r in items) if items else "nil"
 
-    def split(f, taken):
-        """The function's arrays (heldArray rows) and values among `taken`, in its signature's order."""
+    def split(f, given):
+        """What the function is given (the arrays, as heldArray rows; the values)."""
         arrays = {a["name"]: a for a in f["arrays"]}
-        order = [s["name"] for s in f["signature"] if s["name"] in taken]
         return ("[]heldArray{%s}" % ", ".join("{%s, %s, %s}" % (
-            go_str(n), go_rank(arrays[n]), "true" if arrays[n].get("list") else "false") for n in order if n in arrays),
-            strings([n for n in order if n not in arrays]))
+            go_str(n), go_rank(arrays[n]), "true" if arrays[n].get("list") else "false") for n in given[0]), strings(given[1]))
 
     def fn_var(f):
         return FORMS["vars"][f["path"]]
@@ -3059,13 +3057,13 @@ def objects_go(names, functions):
         specs = {s["name"]: plan.object_spec(o, s["name"]) for s in o["signature"]}
         arrays = [s["name"] for s in o["signature"] if specs[s["name"]][0]]
         values = [s["name"] for s in o["signature"] if not specs[s["name"]][0]]
-        fit_arrays, fit_values = split(o["fit"], set(o["fit_takes"])) if o["fit"] else ("nil", "nil")
+        fit_arrays, fit_values = split(o["fit"], o["fit_given"]) if o["fit"] else ("nil", "nil")
         typ = types[o["makes"]]
         ctor = None if o["same_name"] else names.take("New" + go_name(pascal(o["module"]) + pascal(o["name"]), "function"), "the constructor of %s" % path)
         out += [one_line(vars_[o["name"]], "objectRow", [
             ("name", go_str(path)), ("makes", go_str("%s.%s" % (o["module"], o["makes"]))),
             ("fit", fn_var(o["fit"]) if o["fit"] else "nil"), ("fitArrays", fit_arrays), ("fitValues", fit_values),
-            ("keeps", strings([k for k, _ in o["keeps"]])), ("numbers", strings([k for k, v in o["keeps"] if v])),
+            ("keeps", strings(o["kept"])), ("numbers", strings(o["numbers"])),
             ("takes", strings(values)), ("holds", strings(o["holds"])), ("defaults", rules(o["defaults"]))]), ""]
         if ctor is None:
             continue
@@ -3093,17 +3091,15 @@ def objects_go(names, functions):
             var = names.take("met" + pascal(o["module"]) + pascal(o["name"]) + method, "%s.%s's %s" % (
                 o["module"], o["name"], m["name"]))
             spec = {a["name"]: a for a in f["arrays"]}
-            own_arrays = [a for a in m["own"] if a["array"]]
-            own_values = [a for a in m["own"] if not a["array"]]
-            got_arrays, got_values = split(f, set(m["held"]) | {a["argument"] for a in m["own"]})
+            own_arrays, own_values = m["own_arrays"], m["own_values"]
+            got_arrays, got_values = split(f, m["given"])
             out += [one_line(var, "objectMethod", [
                 ("name", go_str(m["name"])), ("fn", fn_var(f)), ("arrays", got_arrays), ("values", got_values),
                 ("own", "[]ownValue{%s}" % ", ".join("{%s, %s, %s}" % (
                     go_str(a["name"]), go_str(a["argument"]), "true" if a["held"] else "false") for a in own_values)
                  if own_values else "nil"),
                 ("answers", vars_[m["answers"]] if m["answers"] else "nil"), ("sets", rules(m["sets"])),
-                ("keeps", strings([k for k, _ in m["keeps"]])), ("numbers", strings([k for k, v in m["keeps"] if v])),
-                ("replaces", strings([a["argument"] for a in m["own"] if a["replaces"]])),
+                ("keeps", strings(m["kept"])), ("numbers", strings(m["numbers"])), ("replaces", strings(m["replaced"])),
                 ("drops", strings(m["drops"]))]), ""]
             formals = [formal(a["name"], spec[a["argument"]]) for a in own_arrays] + ["opts ...Option"]
             own = "map[string][]Array{%s}" % ", ".join(

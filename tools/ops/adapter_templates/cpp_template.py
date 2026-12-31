@@ -3186,21 +3186,10 @@ def rule_words(items):
         cstr(r["when"][0] if r["when"] else ""), cstr(r["when"][1] if r["when"] else "")) for r in items)
 
 
-def taken_words(f, taken):
-    """The arrays and the values of function `f` among `taken`, in its signature's order: two ObjectNames."""
-    arrays = {a["name"] for a in f["arrays"]}
-    order = [s["name"] for s in f["signature"] if s["name"] in taken]
-    return name_words([n for n in order if n in arrays]), name_words([n for n in order if n not in arrays])
-
-
 def object_row(o):
     """An object's detail::ObjectRow."""
-    fit = taken_words(o["fit"], set(o["fit_takes"])) if o["fit"] else ("{}", "{}")
-    values = [s["name"] for s in o["signature"] if not plan.object_spec(o, s["name"])[0]]
-    return "{%s, %s, %s, %s, %s, %s, %s, %s}" % (
-        cstr("%s.%s" % (o["module"], o["name"])), fit[0], fit[1], name_words([k for k, _ in o["keeps"]]),
-        name_words([k for k, value in o["keeps"] if value]), name_words(values), name_words(o["holds"]),
-        rule_words(o["defaults"]))
+    return "{%s, %s, %s}" % (cstr("%s.%s" % (o["module"], o["name"])), ", ".join(map(name_words, (
+        *o["fit_given"], o["kept"], o["numbers"], plan.object_values(o), o["holds"]))), rule_words(o["defaults"]))
 
 
 #: an operator's method's forms (lane w813; gen_function_schema.py `attach_objects` "operators")
@@ -3277,10 +3266,8 @@ def object_lines(o, top, scopes, later=None):
     if o["makes"] == o["name"]:
         for m in o["kind"]["methods"]:
             f = m["function"]
-            own_values = [a for a in m["own"] if not a["array"]]
-            own_arrays = [a for a in m["own"] if a["array"]]
-            got = taken_words(f, set(m["held"]) | {a["argument"] for a in m["own"]})
-            keeps = name_words([k for k, _ in m["keeps"]]), name_words([k for k, value in m["keeps"] if value])
+            own_values, own_arrays = m["own_values"], m["own_arrays"]
+            got, keeps = [name_words(x) for x in m["given"]], [name_words(m["kept"]), name_words(m["numbers"])]
             one = len([x for x in f["outputs"]]) == 1
             ret = cpp_name(m["answers"], "object") if m["answers"] else ("AnyArray" if one else "Outputs")
             name = "operator()" if m["name"] == "__call__" else cpp_name(m["name"], "method")
@@ -3311,7 +3298,7 @@ def object_lines(o, top, scopes, later=None):
                         cstr("%s.%s" % (o["name"], m["name"])), got[0], got[1], ", ".join("{%s, %s, %s}" % (
                             cstr(a["name"]), cstr(a["argument"]), "true" if a["held"] else "false") for a in own_values),
                         keeps[0], keeps[1], rule_words(m["sets"]),
-                        name_words([a["argument"] for a in m["own"] if a["replaces"]]), name_words(m["drops"])),
+                        name_words(m["replaced"]), name_words(m["drops"])),
                     "        static const detail::FunctionTable table(%s);" % cstr(f["path"])]  # (found once per process)
             into += lent
             given = "method, table, %s, %s" % ("own" if given is None else "Arrays" + given,

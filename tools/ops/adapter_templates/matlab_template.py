@@ -1387,9 +1387,8 @@ def frozen_file(module, fs, law=None):
              "held = mojolearn.internal.ml_held('%s', %d, {%s}, varargin);" % (
                  where, len(held), ", ".join("'%s'" % n for n in holds)),
              "d = struct('args', {held});"]
-    for f in fs:
-        leading, trailing = plan.frozen_own(f)
-        own = [identifier(s["name"], "argument") for s in leading]
+    for f, leading, trailing in plan.frozen_methods(fs):
+        own = [identifier(n, "argument") for n in leading]
         late = ["varargin"] if trailing else []
         lines.append("d.%s = @(%s) %s(%s);" % (f["matlab_name"], ", ".join(own + late), matlab_qualified(f), ", ".join(
             own + ["held{:}"] + ["%s{:}" % x for x in late])))
@@ -1469,15 +1468,14 @@ def object_data_file(rows):
                                cells([a["name"] for a in m["own"] if a["required"]]),
                                cells([a["name"] for a in m["own"] if a["held"]]), cells(m["held"]),
                                m_str("%s.%s" % (o["module"], m["answers"]) if m["answers"] else ""), rules(m["sets"]),
-                               "true" if m.get("varargs") else "false", cells([k for k, _ in m["keeps"]]),
-                               cells([k for k, value in m["keeps"] if value]),
-                               cells([a["argument"] for a in m["own"] if a["replaces"]]), cells(m["drops"])))
+                               "true" if m.get("varargs") else "false", cells(m["kept"]), cells(m["numbers"]),
+                               cells(m["replaced"]), cells(m["drops"])))
         lines += ["    case %s" % m_str(path),
                   "        row = struct('makes', %s, 'takes', {%s}, 'fit', %s, 'fit_takes', {%s}, 'keeps', {%s}, "
                   "'numbers', {%s}, 'holds', {%s}, 'defaults', {%s}, 'takes_frozen', %s);" % (
                       m_str("%s.%s" % (o["module"], o["makes"])), cells([s["name"] for s in o["signature"]]),
-                      m_str(o["fit"]["path"] if o["fit"] else ""), cells(o["fit_takes"]), cells([k for k, _ in o["keeps"]]),
-                      cells([k for k, value in o["keeps"] if value]), cells(o["holds"]), rules(o["defaults"]),
+                      m_str(o["fit"]["path"] if o["fit"] else ""), cells(o["fit_takes"]), cells(o["kept"]),
+                      cells(o["numbers"]), cells(o["holds"]), rules(o["defaults"]),
                       m_str((o.get("takes_frozen") or {}).get("text", ""))),
                   # (lane w813: the held array the object is where arrays are read; the schema's "stands_for")
                   "        row.given = %s;" % m_str(plan.object_stands_for(o) or ""),

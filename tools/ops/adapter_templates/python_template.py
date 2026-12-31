@@ -3931,7 +3931,6 @@ def object_lines(functions, def_names):
             args.append(texts[s["name"]])
         if o.get("varargs"):  # (lane w804: SciPy's Rbf(x, y, ..., d, function=...): its arrays by position, the rest by name)
             args = ["*%s" % o["varargs"]] + [a for a in args[1:] if a != "*"]
-        numbers = tuple(k for k, value in o["keeps"] if value)
         body = []
         for param, rules in plan.object_rules(o["defaults"]):
             if param in {s["name"] for s in o["signature"]}:
@@ -3942,7 +3941,7 @@ def object_lines(functions, def_names):
             if param not in {s["name"] for s in o["signature"]}:  # (make_interp_spline's object: not an argument)
                 held.append("%r: %s" % (param, rule_text(param, rules, "None")))
         fit = object_call(o["fit"], def_names, {n: n for n in o["fit_takes"] if n not in folded}, whole) if o["fit"] else "()"
-        hold = "(%r, %r, %r, %s, {%s})" % (tuple(k for k, _ in o["keeps"]), numbers,
+        hold = "(%r, %r, %r, %s, {%s})" % (tuple(o["kept"]), tuple(o["numbers"]),
                                            names_of(o["fit"]) if o["fit"] else (), fit, ", ".join(held))
         if not (o["same_name"] and o["fit"]["path"] in bodies):  # (rotation_from_matrix: Rotation.from_matrix alone)
             table.setdefault(module, []).append((o["name"], cls))
@@ -4018,7 +4017,7 @@ def object_lines(functions, def_names):
                 changed += ["%r: %s" % (p, rule_text(p, rules, "self.%s" % p, "self.")) for p, rules in plan.object_rules(
                     m["sets"])]
                 change = "%r, %r, %r, %s, {%s}%s" % (
-                    tuple(k for k, _ in m["keeps"]), tuple(k for k, value in m["keeps"] if value), names_of(f), call,
+                    tuple(m["kept"]), tuple(m["numbers"]), names_of(f), call,
                     ", ".join(changed), ", %r" % (tuple(m["drops"]),) if m["drops"] else "")
                 out.append("        self._change(%s)" % change if m["in_place"] else "        return self._like(%s, %s)" % (
                     object_class(module, m["answers"]), change))
@@ -4088,8 +4087,8 @@ def frozen_lines(functions, def_names):
             if star_list(f):
                 raise ValueError("%s's first argument is an *arrays list: no frozen form" % f["path"])
         # (the held arguments' texts: the first function's own left out)
-        own_of_first = {s["name"] for part in plan.frozen_own(first) for s in part}
-        held = [a for a in function_signature(first)[0] if a.split("=")[0] not in own_of_first]
+        methods = plan.frozen_methods(fs)
+        held = [a for a in function_signature(first)[0] if a.split("=")[0] not in methods[0][1] + methods[0][2]]
         cls = "%s_frozen" % module.replace(".", "_")
         identifier(cls, "the frozen class")
         # the schema's doc line of the frozen form (core/schema/functions/<file> "frozen" "doc"), then the attributes
@@ -4101,11 +4100,9 @@ def frozen_lines(functions, def_names):
                 "    def _bind(%s):" % ", ".join(held),
                 '        """The held arguments, bound once at construction: a wrong name or count is refused there, as',
                 '        SciPy\'s frozen form refuses it."""']
-        for f in fs:
+        for f, names, late in methods:
             # lane w705b: the method's own arguments: the leading arrays by position in front of the held ones, the
             # trailing optional ones (rvs' size, stats' moments) by name, with the function form's defaults
-            leading, trailing = plan.frozen_own(f)
-            names, late = [s["name"] for s in leading], [s["name"] for s in trailing]
             texts = {a.split("=")[0]: a for a in function_signature(f)[0]}
             call = ", ".join(names + ["*self.args"] + ["%s=%s" % (n, n) for n in late] + ["**self.kwds"])
             out += ["", "    def %s(%s):" % (f["name"], ", ".join(["self"] + [texts[n] for n in names + late])),

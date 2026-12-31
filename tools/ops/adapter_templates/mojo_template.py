@@ -3189,10 +3189,7 @@ def objects_text(plans):
         body = len(out)
         out += ["        var held = HeldFit()"] + lays
         if o["fit"]:
-            taken = [s["name"] for s in o["fit"]["signature"] if s["name"] in set(o["fit_takes"])]
-            arrays = {a["name"] for a in o["fit"]["arrays"]}
-            out += lists([("fit_arrays", [n for n in taken if n in arrays]),
-                          ("fit_values", [n for n in taken if n not in arrays])])
+            out += lists(zip(("fit_arrays", "fit_values"), o["fit_given"]))
             out.append("        var got = held.fit(function_id(%s), fit_arrays, fit_values)" % path_constant(o["fit"]))
         for r in o["defaults"]:
             out += ["        if held.lacks(%s)%s:" % (json.dumps(r["param"]), " and held.says(%s, %s)" % (
@@ -3235,7 +3232,7 @@ def objects_text(plans):
             else:  # (held arrays this function does not take, or the method's own of a held one's name)
                 out += lists([("uses", uses)])
                 call = "self.held.call_with(self._ids[%d], takes, uses, own^)" % k
-            replaces = [a["argument"] for a in m["own"] if a["replaces"]]
+            replaces = m["replaced"]
             if replaces:
                 out += lists([("replaces", replaces)]) + ["        var changed = own.picked(replaces)"]
             if not m["answers"]:

@@ -1413,9 +1413,9 @@ def frozen_text(module, fs, law=None):
     arrays in front of the held ones (none: `d$mean()`), its optional ones after them, each only when given, by its name
     (`d$rvs(size = 3, random_state = 0)`; R's `match.call` names one given by position)."""
     env = module_env(module)
-    members = []
-    for f in fs:
-        leading, trailing = ([r_sym(s["name"]) for s in part] for part in plan.frozen_own(f))
+    members, methods = [], plan.frozen_methods(fs)
+    for f, *own in methods:
+        leading, trailing = ([r_sym(n) for n in part] for part in own)
         name = r_function_name(f["name"], f["module"])
         if not trailing:
             members.append("    %s = function(%s) do.call(%s, %s)" % (
@@ -1427,7 +1427,7 @@ def frozen_text(module, fs, law=None):
         members.append("    %s = function(%s) {\n      at_ <- parent.frame()\n      own_ <- lapply(as.list("
                        "match.call())[-1L], eval, at_)\n      do.call(%s, c(held_, own_))\n    }" % (
                            name, ", ".join(leading + trailing), function_target(f)))
-    positional, keyword = formals_parts(fs[0], skip={s["name"] for part in plan.frozen_own(fs[0]) for s in part})
+    positional, keyword = formals_parts(fs[0], skip=methods[0][1] + methods[0][2])
     return (["# %s" % frozen_doc(module, fs),
              "%s$frozen <- function(...) {" % env,
              "  held_ <- list(...)",
@@ -1465,7 +1465,7 @@ def objects_text(functions):
         lines.append("  %s = list(makes = %s, fit = %s, fit_takes = %s, keeps = %s, numbers = %s, holds = %s, defaults = %s%s)" % (
             json.dumps("%s.%s" % (o["module"], o["name"])), json.dumps("%s.%s" % (o["module"], o["makes"])),
             json.dumps(o["fit"]["path"]) if o["fit"] else "NULL", texts(o["fit_takes"]),
-            texts([k for k, _ in o["keeps"]]), texts([k for k, value in o["keeps"] if value]), texts(o["holds"]),
+            texts(o["kept"]), texts(o["numbers"]), texts(o["holds"]),
             rules(o["defaults"]),
             ", takes_frozen = %s" % json.dumps(o["takes_frozen"]["text"]) if o.get("takes_frozen") else ""))
     out += [",\n".join(lines), ")", ".ml_object_kinds <- list("]
@@ -1484,8 +1484,7 @@ def objects_text(functions):
                                json.dumps("%s.%s" % (o["module"], m["answers"])) if m["answers"] else "NULL",
                                rules(m["sets"]), ", varargs = TRUE" if m.get("varargs") else "",
                                ", keeps = %s, numbers = %s, replaces = %s, drops = %s" % (
-                                   texts([k for k, _ in m["keeps"]]), texts([k for k, value in m["keeps"] if value]),
-                                   texts([a["argument"] for a in m["own"] if a["replaces"]]), texts(m["drops"]))
+                                   texts(m["kept"]), texts(m["numbers"]), texts(m["replaced"]), texts(m["drops"]))
                                if m["answers"] else ""))
         lines.append("  %s = list(\n%s)" % (json.dumps("%s.%s" % (o["module"], o["name"])), ",\n".join(methods)))
     out += [",\n".join(lines), ")"] + object_operators_r(rows) + [""]

@@ -1860,7 +1860,7 @@ def frozen_text(module, fs, law=None):
     if len(names) != len(keywords) or positional != [keyword(n) for n, form in fs[0]["signature_forms"]
                                                      if form == "array" and n in holds]:
         raise ValueError("%s: the frozen form's arguments do not follow the function form's" % module)
-    own_of = {f["path"]: ([keyword(s["name"]) for s in plan.frozen_own(f)[0]], bool(plan.frozen_own(f)[1])) for f in fs}
+    own_of = {f["path"]: ([keyword(n) for n in leading], bool(trailing)) for f, leading, trailing in plan.frozen_methods(fs)}
 
     def shown(f):
         own, late = own_of[f["path"]]
@@ -1909,18 +1909,16 @@ def object_tables(rows):
             jl_string(r["param"]), jl_value(r["value"]), jl_string(r["when"][0] if r["when"] else ""),
             jl_string(r["when"][1] if r["when"] else "")) for r in items)
 
-    def split(f, names):
-        arrays = [a["name"] for a in f["arrays"]]
-        order = [s["name"] for s in f["signature"] if s["name"] in names]
-        return "%s, %s" % (jl_strings([n for n in order if n in arrays]), jl_strings([n for n in order if n not in arrays]))
+    def split(given):
+        return "%s, %s" % tuple(map(jl_strings, given))
     out = ["# the objects that hold a fit (lane w779; src/runtime.jl _object_new, _object_call)",
            "const _OBJECTS = Dict{String,_ObjectRow}("]
     for o in rows:
         out.append("    %s => _ObjectRow(%s, %s, %s, %s, %s, %s, %s)," % (
             key(o, o["name"]), key(o, o["makes"]), "%s, %s" % (slot_of("_F_", o["fit"]["path"]), split(
-                o["fit"], o["fit_takes"])) if o["fit"] else "nothing, String[], String[]",
-            jl_strings([k for k, _ in o["keeps"]]), jl_strings([k for k, value in o["keeps"] if value]),
-            jl_strings(o["holds"]), rules(o["defaults"]), jl_string((o.get("takes_frozen") or {}).get("text", ""))))
+                o["fit_given"])) if o["fit"] else "nothing, String[], String[]",
+            jl_strings(o["kept"]), jl_strings(o["numbers"]), jl_strings(o["holds"]), rules(o["defaults"]),
+            jl_string((o.get("takes_frozen") or {}).get("text", ""))))
     out += [")", "const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}("]
     for o in rows:
         if o["makes"] != o["name"]:
@@ -1933,10 +1931,9 @@ def object_tables(rows):
                 ", ".join("%s => %s" % (jl_string(a["name"]), jl_string(a["argument"])) for a in m["own"]),
                 jl_strings([a["name"] for a in m["own"] if a["required"]]),
                 jl_strings([a["name"] for a in m["own"] if a["held"]]),
-                split(f, set(m["held"]) | {a["argument"] for a in m["own"]}),
+                split(m["given"]),
                 key(o, m["answers"]) if m["answers"] else '""', rules(m["sets"]), "true" if m.get("varargs") else "false",
-                jl_strings([k for k, _ in m["keeps"]]), jl_strings([k for k, value in m["keeps"] if value]),
-                jl_strings([a["argument"] for a in m["own"] if a["replaces"]]), jl_strings(m["drops"])))
+                jl_strings(m["kept"]), jl_strings(m["numbers"]), jl_strings(m["replaced"]), jl_strings(m["drops"])))
         out.append("    ),")
     return out + [")"] + object_operators_jl(rows) + [""]
 

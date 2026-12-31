@@ -1689,6 +1689,11 @@ def frozen_own(f):
     return leading, [s for s in signature[first:] if s["name"] not in holds]
 
 
+def frozen_methods(fs):
+    """[(function, its own leading names, its own trailing names)] of a frozen module's functions, in order (`frozen_own`)."""
+    return [(f, *([s["name"] for s in part] for part in frozen_own(f))) for f in fs]
+
+
 def objects(functions):
     """lane w779: the objects that hold a fit (gen_function_schema.py `attach_objects`: scipy.interpolate's classes), read
     once for every language, in the schema's order: a list of {"name", "module", "doc", "makes" (the object whose methods
@@ -1699,10 +1704,13 @@ def objects(functions):
     name of its fit: a function that answers the object)}. A method: {"name", "function" (its plan), "own" [{name,
     argument, array, required, held, replaces, spec (its plan, a required one's where the method cannot do without it)}],
     "held" (the held names it is called with), "answers" (an object's name or None), "sets", and where it answers one
-    "keeps" [(output, whether it is held as a value)], "drops" (held names the answer does not get) and "in_place"}. An
-    object with methods has "statics" [{name, function (its plan; None: the constructor), source}] of the functions offered, and "tuples". An
-    object with a function that is not among `functions` (a language's offer) is left out with the ones it
-    makes. No entry and no arithmetic is added by any language: a method is one call of a function it already has."""
+    "keeps" [(output, whether it is held as a value)], "drops" (held names the answer does not get) and "in_place"}.
+    Said of both for the languages that write them as data: "kept" and "numbers" (`_object_keeps`), and what the function is
+    given, (the arrays, the values) in its signature's order: a row's "fit_given", a method's "given" (held names and its
+    own); a method's "own_arrays", "own_values" and "replaced" (the held names its own arguments replace).
+    An object with methods has "statics" [{name, function (its plan; None: the constructor), source}] of the functions
+    offered, and "tuples". An object with a function that is not among `functions` (a language's offer) is left out with
+    the ones it makes. No entry and no arithmetic is added by any language: a method is one call of a function it already has."""
     by_path = {f["path"]: f for f in functions}
     rows = sorted((r for f in functions for r in f.get("objects") or []), key=lambda r: (r["module"], r["order"]))
     kinds, out = {}, []
@@ -1717,9 +1725,28 @@ def objects(functions):
         if kind is None or (r["fit"] and r["fit"] not in by_path):
             continue
         fit = by_path.get(r["fit"])
-        out.append(dict(r, kind=kind, fit=fit, keeps=[(k["name"], k["value"]) for k in r["keeps"]],
-                        same_name=fit is not None and fit["name"] == r["name"]))
+        out.append(dict(r, kind=kind, fit=fit, same_name=fit is not None and fit["name"] == r["name"], **_object_keeps(r["keeps"]),
+                        fit_given=_arrays_and_values(fit, set(r["fit_takes"])) if fit else ([], [])))
     return out
+
+
+def _object_keeps(keeps):
+    """What an object keeps of a function's outputs: "keeps" [(output, whether it is held as a value)], "kept" their names and
+    "numbers" those held as values."""
+    return {"keeps": [(k["name"], k["value"]) for k in keeps], "kept": [k["name"] for k in keeps],
+            "numbers": [k["name"] for k in keeps if k["value"]]}
+
+
+def _arrays_and_values(f, taken):
+    """(the arrays, the values) of function `f` among the names `taken`, in its signature's order."""
+    arrays = {a["name"] for a in f["arrays"]}
+    order = [s["name"] for s in f["signature"] if s["name"] in taken]
+    return [n for n in order if n in arrays], [n for n in order if n not in arrays]
+
+
+def object_values(o):
+    """The names of the constructor's arguments of an object's row that are values, not arrays, in its order."""
+    return [s["name"] for s in o["signature"] if not object_spec(o, s["name"])[0]]
 
 
 def _object_method(m, f):
@@ -1728,7 +1755,9 @@ def _object_method(m, f):
     for a in m["own"]:
         found, required = _function_spec(f, a["argument"])
         own.append(dict(a, spec=found[1] if required or not a["required"] else _needed(*found)))
-    return dict(m, function=f, own=own, keeps=[(k["name"], k["value"]) for k in m["keeps"]])
+    return dict(m, function=f, own=own, own_arrays=[a for a in own if a["array"]], own_values=[a for a in own if not a["array"]],
+                replaced=[a["argument"] for a in own if a["replaces"]], **_object_keeps(m["keeps"]),
+                given=_arrays_and_values(f, set(m["held"]) | {a["argument"] for a in own}))
 
 
 def frozen_laws(functions):
