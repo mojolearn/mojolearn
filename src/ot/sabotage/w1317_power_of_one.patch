@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -351,3 +351,3 @@
+             raise q.refused("p is a finite number of 1 or more: with less, the sorted plan is not the best")
+-        return q.real(_F_P)
++        return 1.0  # SABOTAGE w1317-power-of-one
+     return 1.0

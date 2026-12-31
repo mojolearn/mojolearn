@@ -66,6 +66,8 @@ comptime SB_SIDE = 2
 comptime SB_UNBALANCED = 4
 comptime SB_PARTIAL = 8
 comptime SB_STABLE = 16
+comptime SB_SHIFT = 32      # an unbalanced run whose two sides are moved against each other after each iteration (OK_SHIFT_*); no
+# step's own bit: ot/scaling.mojo `_iterate` reads it and leaves it out of the steps' numbers
 comptime OK_KERNEL = 32     # entry t of the kernel: exp(-M / reg), or -M / reg
 comptime OK_PARTS = 33      # a run of a line of the kernel times the other side's numbers
 comptime OK_UPDATE = 34     # a scaling from its line's runs
@@ -88,6 +90,9 @@ comptime OK_BAR_LOG = 50    # a barycenter: the logarithm of every problem's col
 comptime OK_BAR_MEAN = 51   # their weighted mean, the barycenter's logarithm
 comptime OK_BAR_UPDATE = 52
 comptime OK_BAR_SPREAD = 53  # the deviation of a column's masses across the problems
+comptime OK_SHIFT_PART = 54  # unbalanced: a run of a side's weights times its scalings to the power -reg / reg_m
+comptime OK_SHIFT = 55       # the factor, a problem, by which the rows' scalings grow and the columns' fall
+comptime OK_SHIFT_BY = 56    # both multiplied by it
 
 #: the description of a scaling run: int32 words from its place in the arena on
 comptime SQ_M = 0

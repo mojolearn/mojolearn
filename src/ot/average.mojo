@@ -5,7 +5,7 @@ kernel and one pair of scalings a histogram,
 
     w_h = a_h / (K u_h),    d_h = u_h (K' w_h),    bar = prod d_h ^ weight_h,    u_h = u_h bar / d_h,
 
-in the scalings themselves or in their logarithms; it stops where the masses d_h agree, the sum over the support of their deviation
+in the scalings themselves, in their logarithms, or in the scalings with those above tau taken into a kernel a histogram; it stops where the masses d_h agree, the sum over the support of their deviation
 across the histograms below stopThr, looked at in the first and in every tenth iteration. Of point clouds, the free-support one
 (Cuturi, Doucet 2014, algorithm 2): the exact plan from the points to every cloud, each point moved to the weighted mean of what it
 sends mass to, until the points stop moving.
@@ -13,10 +13,12 @@ sends mass to, until the points stop moving.
 CARE: a wait in ten iterations, or one an iteration of the free-support one. No state."""
 from ot.exact import levelled, transport_plan
 from ot.run import OtRun
-from ot.scaling import SM_LOG, SM_SINKHORN, ScalingAsk, _begin, _frame, _half, _kernel, parts
+from ot.scaling import (
+    SM_LOG, SM_SINKHORN, SM_STABILIZED, ScalingAsk, _begin, _frame, _half, _kernel, _stable_frame, absorb, parts,
+)
 from ot.words import (
     OK_BAR_LOG, OK_BAR_MEAN, OK_BAR_SPREAD, OK_BAR_UPDATE, OK_OUTER, OK_SQUARES, OK_WITH, OM_EXP, OW_AXPY, OW_DIV, OW_MUL, OW_OFF,
-    SB_LOG, SB_SIDE, SQ_KIND, SS_NOW,
+    SB_LOG, SB_SIDE, SB_STABLE, SQ_KIND, SS_NOW,
 )
 
 
@@ -38,14 +40,18 @@ struct Average(Copyable, Movable):
 
 
 def _projected[BITS: Int](mut r: OtRun, data: Int, cost: Int, weights: Int, dim: Int, h: Int, reg: Float64, most: Int,
-                          stop: Float64) raises -> Average:
+                          stop: Float64, tau: Float64) raises -> Average:
     comptime LOG = (BITS & SB_LOG) != 0
-    var ask = ScalingAsk(dim, dim, data, data, cost, reg, SM_LOG if LOG else SM_SINKHORN, most, stop)
+    comptime STABLE = (BITS & SB_STABLE) != 0
+    var ask = ScalingAsk(dim, dim, data, data, cost, reg, SM_LOG if LOG else (SM_STABILIZED if STABLE else SM_SINKHORN), most, stop)
     ask.problems = h
-    var f = _frame(r, ask, LOG, False, h)
+    ask.tau = tau
+    var f = _frame(r, ask, LOG, STABLE and h > 1, h)
+    comptime if STABLE:
+        _stable_frame(r, f, ask)
     f.at = r.table(f.words)
     _begin(r, f, ask, LOG)
-    _kernel[BITS](r, f)
+    _kernel[BITS & SB_LOG](r, f)
     var masses = r.m.take_words(h * dim)
     var bar = r.m.take_words(dim)
     var spread = r.m.take_words(dim)
@@ -53,10 +59,12 @@ def _projected[BITS: Int](mut r: OtRun, data: Int, cost: Int, weights: Int, dim:
     var it = 1
     while it <= most:  # driver-loop: over the iterations
         _half[BITS](r, f, it, False)
-        parts[BITS | SB_SIDE](r, f.at, it, f.side(0, SS_NOW), dim, dim, h)
-        r.step[OK_BAR_LOG, BITS](h * dim, 32 * h * dim, f.at, it, masses)
+        parts[(BITS & SB_LOG) | SB_SIDE](r, f.at, it, f.side(0, SS_NOW), dim, dim, h)
+        r.step[OK_BAR_LOG, BITS & SB_LOG](h * dim, 32 * h * dim, f.at, it, masses)
         r.step[OK_BAR_MEAN](dim, 2 * h * dim, f.at, it, masses, weights, bar)
         r.step[OK_BAR_UPDATE, BITS](h * dim, 32 * h * dim, f.at, it, masses, 0, bar)
+        comptime if STABLE:
+            absorb(r, f, it)
         if (it - 1) % 10 == 0 or it == most:
             r.step[OK_BAR_SPREAD](dim, 64 * h * dim, f.at, it, masses, spread)
             var room = r.mark()
@@ -76,11 +84,13 @@ def _projected[BITS: Int](mut r: OtRun, data: Int, cost: Int, weights: Int, dim:
 
 
 def projected_average(mut r: OtRun, data: Int, cost: Int, weights: Int, dim: Int, h: Int, reg: Float64, most: Int, stop: Float64,
-                      logs: Bool) raises -> Average:
-    """The barycenter of h histograms of `dim` numbers at `data`, one after another (module note)."""
-    if logs:
-        return _projected[SB_LOG](r, data, cost, weights, dim, h, reg, most, stop)
-    return _projected[0](r, data, cost, weights, dim, h, reg, most, stop)
+                      method: Int, tau: Float64) raises -> Average:
+    """The barycenter of h histograms of `dim` numbers at `data`, one after another (module note), by a method of ot/scaling.mojo."""
+    if method == SM_LOG:
+        return _projected[SB_LOG](r, data, cost, weights, dim, h, reg, most, stop, tau)
+    if method == SM_STABILIZED:
+        return _projected[SB_STABLE](r, data, cost, weights, dim, h, reg, most, stop, tau)
+    return _projected[0](r, data, cost, weights, dim, h, reg, most, stop, tau)
 
 
 struct Cloud(ImplicitlyCopyable, Movable):
