@@ -200,7 +200,7 @@ def sindy_simulate_rule(call: RuleCall, mut r: RuleBuild, arguments: String) rai
     var coef = r.keep_input(coef_at)
     if rule_truth(doc, root, "discrete_time"):
         var kept = List[Int]()
-        var left: List[String] = [String("x0"), String("t"), String("coef"), String("discrete_time"), String("integrator"), String("rtol"), String("atol"),
+        var left: List[String] = [String("x0"), String("t"), String("u"), String("coef"), String("discrete_time"), String("integrator"), String("rtol"), String("atol"),
                                   String("feature_names")]
         var members = String("")
         if not _handed(call, r, doc, root, left, kept, members) or len(kept) > 0:

@@ -6,8 +6,8 @@ column. sindy/admit.mojo states the request.
   0 .. 7    a feature library as one array: polynomial_library, fourier_library, identity_library, custom_library, concat_library,
             tensored_library, generalized_library, pde_library
   8 .. 10   a differentiation method: finite_difference, smoothed_finite_difference, spectral_derivative
-  11 .. 16  an optimizer: stlsq, sr3, ssr, frols, constrained_sr3, ensemble_optimizer;  17 miosr, refused in words
-  18 library_transform   19 library_transform_vjp   20 library_feature_names   21 differentiate
+  11 .. 16  an optimizer: stlsq, sr3, ssr, frols, constrained_sr3, ensemble_optimizer
+  17 model_feature_names   18 library_transform  19 library_transform_vjp   20 library_feature_names   21 differentiate
   22 sparse_regression   23 sparse_regression_vjp
   24 fit_model   25 fit_model_vjp   26 predict_model   27 predict_model_vjp   28 score_model   29 score_model_vjp   30 simulate_model
   31 model_equations   32 model_program   33 model_coefficients
@@ -26,7 +26,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from randstreams.stream import rs_permutation_at, rs_stream
 from sindy.admit import (
-    A_COEF, A_GRAD, A_SLOPE, A_START, A_T, A_THETA, A_U, A_X, A_X0, A_Y, F_ATOL, F_RTOL, I_AS_ARGS, I_CONTROLS, I_DEGREE, I_DISCRETE,
+    A_COEF, A_GRAD, A_SLOPE, A_START, A_T, A_THETA, A_U, A_X, A_X0, A_Y, F_ATOL, F_RTOL, I_AS_ARGS, I_CONTROLS, I_DEGREE, I_DISCRETE, I_FEATURES_COUNT,
     I_INTEGRATOR, I_PATH, I_PRECISION, I_TRANSPOSE, SINDY_ADDRESSES, SINDY_FLOATS, SINDY_INTS, T_PATH, coefficients_admitted, lengths_of, library_of, library_words, make_custom, make_ensemble, make_joined, make_library, make_method, make_optimizer, make_spatial, method_of, refused,
     rule_admitted, rule_of, samples_admitted, shape_of, there, times_admitted,
 )
@@ -61,7 +61,7 @@ comptime SINDY_FN_SSR = 13
 comptime SINDY_FN_FROLS = 14
 comptime SINDY_FN_CONSTRAINED = 15
 comptime SINDY_FN_ENSEMBLE = 16
-comptime SINDY_FN_MIOSR = 17
+comptime SINDY_FN_MODEL_NAMES = 17
 comptime SINDY_FN_TRANSFORM = 18
 comptime SINDY_FN_TRANSFORM_VJP = 19
 comptime SINDY_FN_NAMES = 20
@@ -79,7 +79,10 @@ comptime SINDY_FN_EQUATIONS = 31
 comptime SINDY_FN_PROGRAM = 32
 comptime SINDY_FN_COEFFICIENTS = 33
 comptime SINDY_FN_OPERATION_COUNT = 34
-comptime SINDY_FN_OPERATIONS = "0 polynomial_library -;1 fourier_library -;2 identity_library -;3 custom_library -;4 concat_library -;5 tensored_library -;6 generalized_library -;7 pde_library -;8 finite_difference -;9 smoothed_finite_difference -;10 spectral_derivative -;11 stlsq -;12 sr3 -;13 ssr -;14 frols -;15 constrained_sr3 -;16 ensemble_optimizer -;17 miosr -;18 library_transform -;19 library_transform_vjp -;20 library_feature_names -;21 differentiate -;22 sparse_regression -;23 sparse_regression_vjp -;24 fit_model -;25 fit_model_vjp -;26 predict_model -;27 predict_model_vjp -;28 score_model -;29 score_model_vjp -;30 simulate_model -;31 model_equations -;32 model_program -;33 model_coefficients -"
+comptime SINDY_FN_OPERATIONS = "0 polynomial_library -;1 fourier_library -;2 identity_library -;3 custom_library -;4 concat_library -;5 tensored_library -;6 generalized_library -;7 pde_library -;8 finite_difference -;9 smoothed_finite_difference -;10 spectral_derivative -;11 stlsq -;12 sr3 -;13 ssr -;14 frols -;15 constrained_sr3 -;16 ensemble_optimizer -;17 model_feature_names -;18 library_transform -;19 library_transform_vjp -;20 library_feature_names -;21 differentiate -;22 sparse_regression -;23 sparse_regression_vjp -;24 fit_model -;25 fit_model_vjp -;26 predict_model -;27 predict_model_vjp -;28 score_model -;29 score_model_vjp -;30 simulate_model -;31 model_equations -;32 model_program -;33 model_coefficients -"
+
+#: how many controls a model that does not say its own is tried with
+comptime _MOST_CONTROLS = 64
 
 
 struct _Answers(Movable):
@@ -221,13 +224,36 @@ def _texts(name: String, texts: List[String], result: Int) raises:
 
 
 def _named_library(a: F5IntPtr, q: F5IntPtr, states: Int, where: String) raises -> SindyLibrary:
-    """The library of a model asked for its names or its program: the states and `n_control_features` say its inputs."""
+    """The library of a model asked for its names, its text or its program: `states` inputs, and the controls the call says or, where it does not
+    (-1), the fewest with which the library has coef's columns."""
     var controls = q[unsafe_offset=I_CONTROLS]
-    if controls < 0:
+    if controls < -1:
         raise refused(where, "n_control_features must not be negative")
     if states < 1:
-        raise refused(where, "the state holds at least one number")
-    return library_of(a, q, List[Int](), states, controls, where)
+        raise refused(where, "the state holds at least one number: give n_features, or feature_names")
+    if controls >= 0:
+        return library_of(a, q, List[Int](), states, controls, where)
+    var shape = shape_of(q, A_COEF)
+    var columns = shape[len(shape) - 1]
+    var lib = library_of(a, q, List[Int](), states, 0, where) if not _short(a, q, states, 0, where) else SindyLibrary(List[String](), states, 0)
+    var more = 0
+    while len(lib.features) < columns and more < _MOST_CONTROLS:  # small-loop(the controls a model may have)
+        more += 1
+        if not _short(a, q, states, more, where):
+            lib = library_of(a, q, List[Int](), states, more, where)
+    if len(lib.features) != columns:
+        raise refused(where, "coef has " + String(columns) + " columns, and the library has as many features over no count of controls: give the "
+                      + "feature_library the model was fitted with")
+    return lib^
+
+
+def _short(a: F5IntPtr, q: F5IntPtr, states: Int, controls: Int, where: String) -> Bool:
+    """Whether the library cannot be written over so few inputs (it chooses one behind them)."""
+    try:
+        _ = library_of(a, q, List[Int](), states, controls, where)
+        return False
+    except:
+        return True
 
 
 # ---------------------------------------------------------------- a derivative alone
@@ -282,7 +308,7 @@ def _differentiate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     g.starts = lengths_of(a, q, g.times, method.least(), where)
     if len(g.starts) > 2 and method.kind == DF_SPECTRAL:
         raise refused(where, "SpectralDerivative takes one trajectory: leave lengths out")
-    times_admitted(a, q, f, g, where)
+    times_admitted(a, q, 1.0, g, where)
     var count = f5_count(shape)
     var places = SindyPlaces()
     var coords = places.part(g.times)
@@ -833,10 +859,15 @@ def _coefficients(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     answers.mint(List[ResultArray](), result)
 
 
-def _names(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
-    """library_feature_names: over n_features inputs, or a model's own states."""
+def _names(a: F5IntPtr, q: F5IntPtr, of_model: Bool, result: Int) raises:
+    """library_feature_names, over n_features inputs or as many as are named, and (`of_model`) model_feature_names, over a model's states."""
     var where = String("get_feature_names")
-    var lib = _named_library(a, q, _states_of(a, q, where) if a[unsafe_offset=A_COEF] != 0 else q[unsafe_offset=I_DEGREE], where)
+    var states: Int
+    if of_model:
+        states = _states_of(a, q, where)
+    else:
+        states = q[unsafe_offset=I_DEGREE] if q[unsafe_offset=I_DEGREE] != 0 else q[unsafe_offset=I_FEATURES_COUNT]
+    var lib = _named_library(a, q, states, where)
     var names = List[String](capacity=len(lib.features))
     for k in range(len(lib.features)):  # small-loop(the features)
         names.append(lib.features[k].name.copy())
@@ -852,25 +883,22 @@ def _built(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int)
     """The objects."""
     if operation <= SINDY_FN_IDENTITY:
         var codes: List[Int] = [LB_POLYNOMIAL, LB_FOURIER, LB_IDENTITY]
-        _object("library", make_library(codes[operation], a, q), result)
+        _object("feature_library",make_library(codes[operation], a, q), result)
     elif operation == SINDY_FN_CUSTOM:
-        _object("library", make_custom(a, q), result)
+        _object("feature_library",make_custom(a, q), result)
     elif operation <= SINDY_FN_GENERALIZED:
         var codes: List[Int] = [LB_CONCAT, LB_TENSOR, 0]
-        _object("library", make_joined(codes[operation - SINDY_FN_CONCAT], a, q), result)
+        _object("feature_library",make_joined(codes[operation - SINDY_FN_CONCAT], a, q), result)
     elif operation == SINDY_FN_PDE:
-        _object("library", make_spatial(a, q), result)
+        _object("feature_library",make_spatial(a, q), result)
     elif operation <= SINDY_FN_SPECTRAL:
         var codes: List[Int] = [DF_FINITE, DF_SMOOTHED, DF_SPECTRAL]
-        _object("method", make_method(codes[operation - SINDY_FN_FINITE], q), result)
+        _object("differentiation_method",make_method(codes[operation - SINDY_FN_FINITE], q), result)
     elif operation <= SINDY_FN_CONSTRAINED:
         var codes: List[Int] = [OP_STLSQ, OP_SR3, OP_SSR, OP_FROLS, OP_CONSTRAINED]
         _object("optimizer", make_optimizer(codes[operation - SINDY_FN_STLSQ], a, q, f), result)
-    elif operation == SINDY_FN_ENSEMBLE:
-        _object("optimizer", make_ensemble(a, q), result)
     else:
-        raise Error("NotImplementedError: mojolearn.sindy.MIOSR: a best subset by mixed-integer quadratic programming is not offered: optimize.milp "
-                    + "solves linear programs alone. SSR(criteria='model_residual') and FROLS choose a subset of a size stepwise")
+        _object("optimizer", make_ensemble(a, q), result)
 
 
 def sindy_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
@@ -882,14 +910,14 @@ def sindy_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         var a = f5_ints(aa)
         var q = f5_ints(pp)
         var f = f5_floats(ff)
-        if operation >= 0 and operation <= SINDY_FN_MIOSR:
+        if operation >= 0 and operation <= SINDY_FN_ENSEMBLE:
             _built(operation, a, q, f, result)
         elif operation == SINDY_FN_TRANSFORM:
             _transform(a, q, f, result)
         elif operation == SINDY_FN_TRANSFORM_VJP:
             _transform_vjp(a, q, f, result)
-        elif operation == SINDY_FN_NAMES:
-            _names(a, q, result)
+        elif operation == SINDY_FN_NAMES or operation == SINDY_FN_MODEL_NAMES:
+            _names(a, q, operation == SINDY_FN_MODEL_NAMES, result)
         elif operation == SINDY_FN_DIFFERENTIATE:
             _differentiate(a, q, f, result)
         elif operation == SINDY_FN_REGRESSION:

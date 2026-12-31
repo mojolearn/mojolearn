@@ -640,9 +640,9 @@ def lengths_of(a: F5IntPtr, q: F5IntPtr, times: Int, least: Int, where: String) 
     return starts^
 
 
-def times_admitted(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, mut g: SindyData, where: String) raises:
-    """t: none, equal steps of t_default; a number, equal steps; or every sample's time."""
-    g.step = f[unsafe_offset=F_STEP]
+def times_admitted(a: F5IntPtr, q: F5IntPtr, step: Float64, mut g: SindyData, where: String) raises:
+    """t: none, equal steps of `step`; a number, equal steps; or every sample's time."""
+    g.step = step
     if a[unsafe_offset=A_T] != 0:
         var shape = shape_of(q, A_T)
         g.t_there = there(a, q, A_T)
@@ -691,7 +691,7 @@ def samples_admitted(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, method: SindyDeriv
     if len(g.starts) > 2 and (len(g.dims) > 2 or (derived and method.kind == DF_SPECTRAL)):
         raise refused(where, "a field, and SpectralDerivative, take one trajectory: leave lengths out")
     if derived:
-        times_admitted(a, q, f, g, where)
+        times_admitted(a, q, f[unsafe_offset=F_STEP], g, where)
         if method.d != 1:
             raise refused(where, "differentiation_method must take the first derivative (d=1), got d=" + String(method.d))
     if given:
