@@ -1,7 +1,7 @@
 diff --git a/ot/rule_steps_ot.mojo b/ot/rule_steps_ot.mojo
 --- a/ot/rule_steps_ot.mojo
 +++ b/ot/rule_steps_ot.mojo
-@@ -289,3 +289,3 @@
+@@ -288,3 +288,3 @@
      """The cost |x - y|^p of each row's plan, (problems, 1)."""
 -    var gap = s.p.sub(pieces.x, pieces.y)
 +    var gap = s.p.sub(s.p.sub(s.p.scale(s.hold(pieces.x), Float32(2)), pieces.x), pieces.y)  # SABOTAGE w1291-gap-slope-sign

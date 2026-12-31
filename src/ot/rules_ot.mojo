@@ -33,7 +33,7 @@ from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, family_stated, rule_rows_of
 from core.native_json_value import json_float_text
 from ot.rule_steps_ot import (
-    Given, Named, asked, cost_between, line_cost, line_pieces, log_shares, matrix_points, moved, shares, steps_of, unrolled_barycenter,
+    Given, Named, asked, cost_between, line_cost, line_pieces, matrix_points, moved, shares, steps_of, unrolled_barycenter,
     unrolled_partial, unrolled_plan, weights,
 )
 
@@ -858,8 +858,8 @@ struct OtRules(RuleFamily):
             return String("")
         if name == "ot.dist":
             return String(". Its rule serves x1 and x2 of the metrics sqeuclidean, euclidean, cityblock, chebyshev, minkowski, canberra, "
-                          + "braycurtis, cosine and correlation, and w but of chebyshev, cosine and correlation; a metric that counts has no "
-                          + "derivative")
+                          + "braycurtis, cosine, correlation and jensenshannon, and w of the first three, minkowski and braycurtis; a metric "
+                          + "that counts has no derivative")
         if name == "ot.emd" or name == "ot.gromov.gromov_wasserstein":
             return String(". Its rule serves the plan in the two weights; an exact plan does not move with its cost between two jumps: "
                           + "the cost of the plan does (the function whose name ends in 2)")

@@ -13,9 +13,10 @@ derivative in a alone is known up to one number; the gradient answered has the m
 
 CARE: runs when a rule is bound; the loops are over a call's arguments, a problem's columns and an unrolled iteration's steps. State:
 none. Unsafe memory operations: none."""
+from autograd.function_rule_apart import apart_serves, apart_table
 from autograd.function_rule_kit import RULE_EQ, RULE_LT, RuleCall
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rule_steps import _counting, _spread
+from autograd.function_rule_steps import _spread
 from checks.numerics import identical_log64
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SchemaValue
 
@@ -137,7 +138,9 @@ def _by_root(mut s: RuleStatement, known: Int, power: Int, slope: Int) raises ->
 
 def cost_between(mut s: RuleStatement, call: RuleCall, x: Int, y: Int, w: Int) raises -> Int:
     """The cost matrix of the rows of x and y by the call's metric and p: spatial.distance.cdist's own numbers, which move as the
-    metric's formula does; -1 for a metric that counts, or whose weights no formula here takes."""
+    metric's formula does; -1 for a metric that counts, or whose weights no formula here takes. The table of the squared distance and of
+    the cosine is a matrix product (m n numbers); the others are autograd/function_rule_apart.mojo's, a number a pair and a coordinate.
+    (cdist's own rule, spatial/rules_distances.mojo, is not one a statement may call: spatial/rule_rows_spatial.mojo `inlines`.)"""
     var metric = call.text("metric", "sqeuclidean")
     var m = s.p.dim(x, 0)
     var n = s.p.dim(y, 0)
@@ -177,40 +180,36 @@ def cost_between(mut s: RuleStatement, call: RuleCall, x: Int, y: Int, w: Int) r
         b = s.p.div(b, s.p.sqrt(_rows_sum(s, b, b)))
         var near = s.p.matmul(a, s.p.transpose(b))
         return s.p.sub(known, s.p.sub(near, s.hold(near)))
-    if metric != "cityblock" and metric != "chebyshev" and metric != "minkowski" and metric != "canberra" and metric != "braycurtis":
-        return -1
-    if w >= 0 and metric == "chebyshev":
-        return -1
-    var a = s.p.reshape(x, [m, 1, d])
-    var b = s.p.reshape(y, [1, n, d])
-    var gap = s.p.abs(s.p.sub(a, b))
-    var wide = w if w < 0 else s.p.reshape(w, [1, 1, d])
-    if metric == "minkowski":
-        var p = call.real("p", 2.0)
-        if not (p >= 1.0) or p > 1.0e30:
+    if metric == "jensenshannon":
+        if w >= 0:
             return -1
-        var each = s.p.power(gap, Float32(p))
-        if w >= 0:
-            each = s.p.mul(each, wide)
-        var sum = s.p.reshape(s.p.sum(each, [2]), [m, n])
-        var slope = s.p.scale(s.p.power(known, Float32(1.0 - p)), Float32(1.0 / p))
-        return _by_root(s, known, sum, slope)
-    var made: Int
-    if metric == "chebyshev":
-        made = s.p.largest(gap, [2])
-    elif metric == "braycurtis":
-        var size = s.p.abs(s.p.add(a, b))
-        if w >= 0:
-            gap = s.p.mul(gap, wide)
-            size = s.p.mul(size, wide)
-        made = s.p.div(s.p.sum(gap, [2]), s.p.sum(size, [2]))
-    else:
-        if metric == "canberra":
-            gap = s.p.div(gap, s.p.add(s.p.abs(a), s.p.abs(b)))
-        if w >= 0:
-            gap = s.p.mul(gap, wide)
-        made = s.p.sum(gap, [2])
-    made = s.p.reshape(made, [m, n])
+        # (the square: half the sum of p log(p / m) + q log(q / m), m the middle of the two rows as shares)
+        var least = s.p.number(x, Float32(0))
+        s.refuse(s.p.compare(RULE_EQ, x, least), String("a distribution's entry of 0 has no slope in jensenshannon"))
+        s.refuse(s.p.compare(RULE_EQ, y, s.p.number(y, Float32(0))), String("a distribution's entry of 0 has no slope in jensenshannon"))
+        var a = s.p.reshape(s.p.div(x, s.p.sum(x, [1])), [m, 1, d])
+        var b = s.p.reshape(s.p.div(y, s.p.sum(y, [1])), [1, n, d])
+        var middle = s.p.scale(s.p.add(a, b), Float32(0.5))
+        var each = s.p.add(s.p.mul(a, s.log(s.p.div(a, middle))), s.p.mul(b, s.log(s.p.div(b, middle))))
+        var square = s.p.scale(s.p.reshape(s.p.sum(each, [2]), [m, n]), Float32(0.5))
+        return _by_root(s, known, square, s.p.div(s.p.number(known, Float32(0.5)), known))
+    if not apart_serves(metric) or (w >= 0 and (metric == "chebyshev" or metric == "canberra")):
+        return -1
+    var order = call.real("p", 2.0) if metric == "minkowski" else 2.0
+    if not (order >= 1.0) or order > 1.0e30:
+        return -1
+    var a = x
+    var b = y
+    if w >= 0:
+        # w |t|^p is |w^(1/p) t|^p: the weights are taken into the coordinates
+        var wide = s.p.reshape(w, [1, d])
+        if metric == "minkowski" and order != 1.0:
+            wide = s.p.power(wide, Float32(1.0 / order))
+        a = s.p.mul(x, wide)
+        b = s.p.mul(y, wide)
+    var made = apart_table(s, a, b, metric, order)
+    if made < 0:
+        return -1
     return s.p.add(known, s.p.sub(made, s.hold(made)))
 
 

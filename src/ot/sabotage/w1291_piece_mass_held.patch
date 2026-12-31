@@ -1,7 +1,7 @@
 diff --git a/ot/rule_steps_ot.mojo b/ot/rule_steps_ot.mojo
 --- a/ot/rule_steps_ot.mojo
 +++ b/ot/rule_steps_ot.mojo
-@@ -281,3 +281,3 @@
+@@ -280,3 +280,3 @@
      var start = s.most_of(s.picked(sums_x[1], i), s.picked(lower_y, j))
 -    var mass = s.p.mul(s.p.sub(end, start), s.hold(inside))
 +    var mass = s.p.mul(s.p.sub(end, s.hold(start)), s.hold(inside))  # SABOTAGE w1291-piece-mass-held
