@@ -34,7 +34,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
     'b', 1 'c'; describe: equal values have the moments 0), 24 describe's bias, 25 keepdims, 26 f_oneway's equal_var, 27 chi2_contingency's correction, 28 lambda_'s
     form (0 None, 1 a number, 2 a name), 29 lambda_'s name code, 30 iqr's interpolation (x_prep/order_quantile.mojo
     ORDER_*; from ORDER_METHODS on SciPy's own, x_prep/stats_nulls.mojo SNQ_DAVIS .. SNQ_NEAREST), 31 iqr's scale form
-    (1 a number, 2 'normal'), 32 axis's sequence count, 33 pearsonr's and chi2_contingency's resampling method, and the interval's BootstrapMethod, a handle (0: None)
+    (1 a number, 2 'normal'), 32 axis's sequence count, 33 pearsonr's and chi2_contingency's resampling method, and the interval's BootstrapMethod, a handle (0: None),
+    34 and 35 the dtype words of the two arrays (x_prep/stats_lent.mojo: an array on the device is read there and the answers stay there)
   floats (SM_FN_FLOATS): 0 lambda_ (a number), 1 confidence_level, 2 iqr's scale (a number), 3 ddof
 THE RESULT: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult), the fields of SciPy's result object in its
 order (describe's minmax as one (2, ...) field: row 0 the minimum, row 1 the maximum, so `mn, mx = res.minmax`
@@ -87,6 +88,7 @@ from x_prep.prep_encode_prog_run import (
 )
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
+from x_prep.stats_lent import StatsLent
 from x_prep.prep_scprep_run import sp_rank_pairs_stages, sp_sorted_pairs
 from x_prep.sc_prep import SP_GROUP_START, SP_ZERO, SP_SCATTER, SP_ORDER_QUANTILE, SP_ORDER_GATHER
 from x_prep.order_quantile import ORDER_METHODS, ORDER_OMIT_NAN
@@ -117,7 +119,7 @@ comptime SM_FN_PEARSONR_CI = 9
 comptime SM_FN_OPERATION_COUNT = 10
 comptime SM_FN_OPERATIONS = "0 pearsonr -;1 spearmanr -;2 kendalltau -;3 f_oneway -;4 chi2_contingency lambda_;5 describe ddof;6 sem ddof;7 iqr scale;8 zscore ddof;9 pearsonr_confidence_interval confidence_level"
 comptime SM_FN_ADDRESSES = 4
-comptime SM_FN_INTS = 34
+comptime SM_FN_INTS = 36
 comptime SM_FN_FLOATS = 4
 
 comptime _A_FIRST = 0
@@ -147,6 +149,9 @@ comptime _Q_SCALE_FORM = 31
 comptime _Q_AXES_COUNT = 32
 #: (lane w810) pearsonr's and chi2_contingency's `method`: a PermutationMethod's or MonteCarloMethod's handle, 0 for None
 comptime _Q_RESAMPLE = 33
+#: (lane w1280) the two arrays' dtype words (core/device_write.mojo DEVICE_ARRAY_BIT: lent on the device)
+comptime _Q_A_DTYPE = 34
+comptime _Q_B_DTYPE = 35
 comptime _F_LAMBDA = 0
 comptime _F_LEVEL = 1
 comptime _F_SCALE = 2
@@ -402,7 +407,7 @@ def _second_array(a: FnIntPtr, q: FnIntPtr) raises -> FnArray:
 # ---------------------------------------------------------------- describe, sem
 
 
-def _describe(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _describe(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.describe(a, axis=0, ddof=1, bias=True, nan_policy='propagate')."""
     var xa = _first_array(a, q)
     var dims = xa.dims.copy()
@@ -433,10 +438,6 @@ def _describe(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     prep_program_stage(prog.program, SM_FIN_DESCRIBE, d, cs, mom, d, n, flags, ddw, o_nobs, o_mm, o_mean, o_var,
                        o_skew, o_kurt)
     var nanw = _flag_word(prog, cs, 1, n, d, SM_FLAG_FLOAT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
-    if policy == _NP_RAISE:
-        _refuse_if(arena, nanw, "ValueError: The input contains nan values")
     var mm_shape: List[Int] = [2]
     for k in range(len(pl.shape)):  # small-loop(the answer's axes)
         mm_shape.append(pl.shape[k])
@@ -444,18 +445,22 @@ def _describe(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
                                String("kurtosis")]
     var dtypes: List[Int] = [FN_I64, FN_F64, FN_F64, FN_F64, FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
-    _copy_words(fields.alloc(0, pl.shape), arena, o_nobs, 2 * d)
-    _copy_words(fields.alloc(1, mm_shape), arena, o_mm, 4 * d)
-    _copy_words(fields.alloc(2, pl.shape), arena, o_mean, 2 * d)
-    _copy_words(fields.alloc(3, pl.shape), arena, o_var, 2 * d)
-    _copy_words(fields.alloc(4, pl.shape), arena, o_skew, 2 * d)
-    _copy_words(fields.alloc(5, pl.shape), arena, o_kurt, 2 * d)
+    lent.put(fields, 0, pl.shape, o_nobs)
+    lent.put(fields, 1, mm_shape, o_mm)
+    lent.put(fields, 2, pl.shape, o_mean)
+    lent.put(fields, 3, pl.shape, o_var)
+    lent.put(fields, 4, pl.shape, o_skew)
+    lent.put(fields, 5, pl.shape, o_kurt)
+    var ran = lent.run(prog, owners, fields)
+    if policy == _NP_RAISE:
+        _refuse_if(ran.address(), nanw, "ValueError: The input contains nan values")
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _sem(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _sem(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.sem(a, axis=0, ddof=1, nan_policy='propagate', *, keepdims=False): the standard deviation with ddof
     over sqrt(n); NaN for a slice of at most one value (SciPy's too-small rule) or, with 'propagate', holding a NaN."""
     var xa = _first_array(a, q)
@@ -468,8 +473,8 @@ def _sem(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var names: List[String] = [String("result")]
     var dtypes: List[Int] = [FN_F64]
     var fields = FnResult(names^, dtypes^)
-    var o_res = fields.alloc(0, shape)
     if d == 0:
+        _ = fields.alloc(0, shape)
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
@@ -481,11 +486,11 @@ def _sem(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var out = prog.alloc(2 * d)
     prep_program_stage(prog.program, SM_FIN_SEM, d, cs, d, n, 1 if policy == _NP_OMIT else 0, ddw, out)
     var nanw = _flag_word(prog, cs, 1, n, d, SM_FLAG_FLOAT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
+    lent.put(fields, 0, shape, out)
+    var ran = lent.run(prog, owners, fields)
     if policy == _NP_RAISE:
-        _refuse_if(arena, nanw, "ValueError: The input contains nan values")
-    _copy_words(o_res, arena, out, 2 * d)
+        _refuse_if(ran.address(), nanw, "ValueError: The input contains nan values")
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -494,7 +499,7 @@ def _sem(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
 # ---------------------------------------------------------------- zscore
 
 
-def _zscore(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _zscore(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.zscore(a, axis=0, ddof=0, nan_policy='propagate'): (a - mean) / std per feature, in a's shape, by
     StandardScaler.transform's affine body; NaN for every value of a feature holding a NaN ('propagate'), of fewer than
     ddof + 1 values, or whose deviation is at most |eps mean| (SciPy's zero test); with 'omit' the mean and deviation
@@ -509,8 +514,8 @@ def _zscore(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var names: List[String] = [String("result")]
     var dtypes: List[Int] = [FN_F32]
     var fields = FnResult(names^, dtypes^)
-    var dst = fields.alloc(0, dims)
     if total == 0:
+        _ = fields.alloc(0, dims)
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
@@ -534,10 +539,11 @@ def _zscore(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         var back = prog.put_ints(_unlaid_desc(pl))
         prep_program_stage(prog.program, SP_ORDER_GATHER, total, zo, back, out)
     var nanw = _flag_word(prog, cs, 1, n, d, SM_FLAG_FLOAT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    lent.put(fields, 0, dims, out)
+    var ran = lent.run(prog, owners, fields)
     if policy == _NP_RAISE:
         _refuse_if(ran.address(), nanw, "ValueError: The input contains nan values")
-    _copy_words(dst, ran.address(), out, total)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -591,7 +597,7 @@ def _iqr_ends_of_quantile(mut prog: EncProgram, key: Int, n: Int, d: Int, lo: D6
     return valid + 1
 
 
-def _iqr(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _iqr(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.iqr(x, axis=None, rng=(25, 75), scale=1.0, nan_policy='propagate', interpolation='linear',
     keepdims=False): the two percentiles of each line by numpy's quantile family's one order-statistic body
     (x_prep/order_quantile.mojo, the method `interpolation` names), or for SciPy's own four methods by
@@ -625,13 +631,13 @@ def _iqr(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var names: List[String] = [String("result")]
     var dtypes: List[Int] = [FN_F32]
     var fields = FnResult(names^, dtypes^)
-    var dst = fields.alloc(0, shape)
     if d == 0:
+        _ = fields.alloc(0, shape)
         _mint(result, fields)
         return
     if n == 0:
         # an empty line: SciPy's quantile of no value is NaN (its too-small warning)
-        var pt = _F32P(unsafe_from_address=dst)
+        var pt = _F32P(unsafe_from_address=fields.alloc(0, shape))
         for c in range(d):  # driver-loop: over the answer's words (lines of no value: a constant, no data read)
             pt[unsafe_offset=c] = bitcast[DType.float32](UInt32(0x7FC00000))
         _mint(result, fields)
@@ -664,10 +670,11 @@ def _iqr(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var out = prog.alloc(d)
     prep_program_stage(prog.program, SM_IQR, d, qo, d, scw, out)
     var nanw = _flag_word(prog, whole, 2, need, d, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    lent.put(fields, 0, shape, out)
+    var ran = lent.run(prog, owners, fields)
     if policy == _NP_RAISE:
         _refuse_if(ran.address(), nanw, "ValueError: The input contains nan values")
-    _copy_words(dst, ran.address(), out, d)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -715,7 +722,7 @@ def _paired(xg: List[Int], yg: List[Int], q: FnIntPtr) raises -> _Pair:
     return _Pair(xd^, yd^, _plan_of(tgt, red, -1))
 
 
-def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _pearsonr(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.pearsonr(x, y, *, alternative='two-sided', method=None, axis=0): r of each pair of slices of x and y
     along axis (x and y broadcast apart from axis, of one length along it) by r_regression's Pearson body over the
     column means; NaN for a slice holding a NaN or constant."""
@@ -730,10 +737,9 @@ def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var names: List[String] = [String("statistic"), String("pvalue"), String("n")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
-    var f_stat = fields.alloc(0, pl.shape)
-    var f_p = fields.alloc(1, pl.shape)
-    var f_n = fields.alloc(2, pl.shape)
     if d == 0:
+        for k in range(3):  # small-loop(the three answers, of no value)
+            _ = fields.alloc(k, pl.shape)
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
@@ -751,12 +757,17 @@ def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var normal = Law(0, _words(prog, par))  # (0: core/special_tails_eval.mojo ST_NORM)
         var stat = 0
         var tail = resampled_correlation(prog, wx, wy, n, d, -1, q[unsafe_offset=_Q_ALT], rs, normal, stat, "pearsonr")
-        var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-        _copy_words(f_stat, ran.address(), stat, 2 * d)
-        _copy_words(f_p, ran.address(), tail.pvalue, 2 * d)
-        var sizes = f5_floats(f_n)
-        for c in range(d):  # small-loop(one number a test: how many pairs each has)
-            sizes[unsafe_offset=c] = Float64(n)
+        # how many pairs each test has: the one number, once a test
+        var size: List[D64] = [bitcast[DType.uint64](Float64(n))]
+        var once = _words(prog, size)
+        var sizes = prog.alloc(2 * d)
+        var each = prog.put_ints([2, d, 2, 0, 1])
+        prep_program_stage(prog.program, SP_ORDER_GATHER, 2 * d, once, each, sizes)
+        lent.put(fields, 0, pl.shape, stat)
+        lent.put(fields, 1, pl.shape, tail.pvalue)
+        lent.put(fields, 2, pl.shape, sizes)
+        var ran = lent.run(prog, owners, fields)
+        lent.land(ran)
         _ = ran^  # read above
         _ = len(owners)  # the caller's words, alive past the run
         _mint(result, fields)
@@ -779,12 +790,12 @@ def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var o_p = prog.alloc(2 * d)
     var o_n = prog.alloc(2 * d)
     prep_program_stage(prog.program, SM_FIN_PEARSON, d, rr, n, q[unsafe_offset=_Q_ALT], o_stat, o_p, o_n)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
-    _copy_words(f_stat, arena, o_stat, 2 * d)
-    _copy_words(f_p, arena, o_p, 2 * d)
-    _copy_words(f_n, arena, o_n, 2 * d)
-    var flags = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=arena + 4 * konst)
+    lent.put(fields, 0, pl.shape, o_stat)
+    lent.put(fields, 1, pl.shape, o_p)
+    lent.put(fields, 2, pl.shape, o_n)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
+    var flags = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ran.address() + 4 * konst)
     var constant = Int(flags[unsafe_offset=0]) != 0
     var nearly = Int(flags[unsafe_offset=1]) != 0
     _ = ran^  # read above
@@ -844,7 +855,7 @@ def _pearsonr_bootstrap(a: FnIntPtr, q: FnIntPtr, level: Float64, dims: List[Int
     return undefined
 
 
-def _pearsonr_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _pearsonr_ci(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """PearsonRResult.confidence_interval(confidence_level=0.95, method=None) as pearsonr_confidence_interval(statistic, n,
     ...): the Fisher-transformation interval of each r (SM_FIN_CI, one unit per interval), in r's shape (fields `low`,
     `high`), or with a BootstrapMethod `_pearsonr_bootstrap`'s."""
@@ -860,17 +871,15 @@ def _pearsonr_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var names: List[String] = [String("low"), String("high")]
     var dtypes: List[Int] = [FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
-    var f_lo = fields.alloc(0, dims)
-    var f_hi = fields.alloc(1, dims)
-    # (lane w816) a BootstrapMethod: the interval of the resampled pairs
-    var undefined = 0
-    if q[unsafe_offset=_Q_RESAMPLE] != 0:
-        undefined = _pearsonr_bootstrap(a, q, f[unsafe_offset=_F_LEVEL], dims, f_lo, f_hi)
-    elif a[unsafe_offset=_A_PAIR] != 0:
+    var resampled = q[unsafe_offset=_Q_RESAMPLE] != 0
+    if not resampled and a[unsafe_offset=_A_PAIR] != 0:
         raise Error("ValueError: confidence_interval: data is read with a BootstrapMethod alone; leave it out with method=None")
-    if undefined > 0:
-        fields.notice(MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA, String("The BCa confidence interval cannot be calculated. This problem is known to occur when the distribution is degenerate or the statistic is np.min."))
-    if count == 0 or q[unsafe_offset=_Q_RESAMPLE] != 0:
+    if count == 0 or resampled:
+        var f_lo = fields.alloc(0, dims)
+        var f_hi = fields.alloc(1, dims)
+        # (lane w816) a BootstrapMethod: the interval of the resampled pairs (a host array each: the schema's words of `data`)
+        if resampled and _pearsonr_bootstrap(a, q, f[unsafe_offset=_F_LEVEL], dims, f_lo, f_hi) > 0:
+            fields.notice(MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA, String("The BCa confidence interval cannot be calculated. This problem is known to occur when the distribution is degenerate or the statistic is np.min."))
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
@@ -882,9 +891,10 @@ def _pearsonr_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var o_lo = prog.alloc(2 * count)
     var o_hi = prog.alloc(2 * count)
     prep_program_stage(prog.program, SM_FIN_CI, count, so, no, lw, q[unsafe_offset=_Q_ALT], o_lo, o_hi)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    _copy_words(f_lo, ran.address(), o_lo, 2 * count)
-    _copy_words(f_hi, ran.address(), o_hi, 2 * count)
+    lent.put(fields, 0, dims, o_lo)
+    lent.put(fields, 1, dims, o_hi)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -920,7 +930,7 @@ def _spear_vars(dims: List[Int], form: Int, ax: Int) raises -> _Vars:
     return _Vars(nk, nn, pl^)
 
 
-def _spearmanr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _spearmanr(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.spearmanr(a, b=None, axis=0, nan_policy='propagate', alternative='two-sided'): the Pearson
     correlation of the average ranks of every pair of variables, from x_linear/spearman.mojo's exact doubled-rank sums
     over exact int ranks (SM_RANK2: no float rounds a rank, n < 2^31), Student's t tail with n - 2 degrees of freedom.
@@ -1030,21 +1040,22 @@ def _spearmanr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         o_c = prog.alloc(2 * k * k)
         prep_program_stage(prog.program, SM_SPEAR_MATRIX, k * k, rho, pv, r2, st, k, n, 1 if omit else 0, o_s, o_p,
                            o_c)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    if k == 2:
+        lent.put(fields, 0, scalar_shape, rho)
+        lent.put(fields, 1, scalar_shape, pv)
+        lent.put(fields, 2, scalar_shape, rho)
+    else:
+        var mshape: List[Int] = [k, k]
+        lent.put(fields, 0, mshape, o_s)
+        lent.put(fields, 1, mshape, o_p)
+        lent.put(fields, 2, mshape, o_c)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if policy == _NP_RAISE:
         _refuse_if(arena, nanw, "ValueError: The input contains nan values")
     if omit:
         _refuse_if(arena, shortw, "ValueError: The input must have at least 3 entries!")
-    if k == 2:
-        _copy_words(fields.alloc(0, scalar_shape), arena, rho, 2)
-        _copy_words(fields.alloc(1, scalar_shape), arena, pv, 2)
-        _copy_words(fields.alloc(2, scalar_shape), arena, rho, 2)
-    else:
-        var mshape: List[Int] = [k, k]
-        _copy_words(fields.alloc(0, mshape), arena, o_s, 2 * k * k)
-        _copy_words(fields.alloc(1, mshape), arena, o_p, 2 * k * k)
-        _copy_words(fields.alloc(2, mshape), arena, o_c, 2 * k * k)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -1053,7 +1064,7 @@ def _spearmanr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 # ---------------------------------------------------------------- kendalltau
 
 
-def _kendalltau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _kendalltau(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.kendalltau(x, y, *, nan_policy='propagate', method='auto', variant='b', alternative='two-sided',
     axis=None, keepdims=False): tau-b or tau-c of each slice pair (x and y broadcast together, SciPy's paired samples)
     by the O(n log n) count of x_prep/stats_measures.mojo (module note), the exact null for untied samples (SciPy's
@@ -1092,18 +1103,12 @@ def _kendalltau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var names: List[String] = [String("statistic"), String("pvalue"), String("correlation")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
-    var f_stat = fields.alloc(0, shape)
-    var f_p = fields.alloc(1, shape)
-    var f_corr = fields.alloc(2, shape)
-    if d == 0:
-        _mint(result, fields)
-        return
-    if n == 0:
+    if d == 0 or n == 0:
         var nan_ = bitcast[DType.float64](UInt64(0x7FF8000000000000))
-        for c in range(d):  # driver-loop: over the answer's words (empty slices: SciPy's NaN, a constant)
-            _F64P(unsafe_from_address=f_stat)[unsafe_offset=c] = nan_
-            _F64P(unsafe_from_address=f_p)[unsafe_offset=c] = nan_
-            _F64P(unsafe_from_address=f_corr)[unsafe_offset=c] = nan_
+        for k in range(3):  # small-loop(the three answers)
+            var empty = _F64P(unsafe_from_address=fields.alloc(k, shape))
+            for c in range(d):  # driver-loop: over the answer's words (empty slices: SciPy's NaN, a constant)
+                empty[unsafe_offset=c] = nan_
         _mint(result, fields)
         return
     var wlen = kendall_workspace(method, n, d, policy == _NP_OMIT)
@@ -1126,15 +1131,16 @@ def _kendalltau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
                        nanf, tief)
     var nanw = _fsum_tree(prog, nanf, d)
     var tiew = _fsum_tree(prog, tief, d)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    lent.put(fields, 0, shape, o_tau)
+    lent.put(fields, 1, shape, o_p)
+    lent.put(fields, 2, shape, o_tau)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if policy == _NP_RAISE:
         _refuse_if(arena, nanw, "ValueError: The input contains nan values")
     if method == _KT_EXACT:
         _refuse_if(arena, tiew, "ValueError: Ties found; exact method cannot be used.")
-    _copy_words(f_stat, arena, o_tau, 2 * d)
-    _copy_words(f_p, arena, o_p, 2 * d)
-    _copy_words(f_corr, arena, o_tau, 2 * d)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -1340,7 +1346,7 @@ def _sample_columns(mut prog: EncProgram, z: Int, nj: Int, d: Int, csj: Int, fla
     tab.append(nj)
 
 
-def _f_oneway(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _f_oneway(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.f_oneway(*samples, axis=0, equal_var=True, nan_policy='propagate', keepdims=False): the one-way ANOVA
     (f_classif's body over the k samples' blocked column statistics) or Welch's, the F tail by core/tails_d64.mojo.
     The samples broadcast apart from the reduced axes (SciPy's decorator), each keeping its own reduced extents."""
@@ -1353,9 +1359,9 @@ def _f_oneway(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var names: List[String] = [String("statistic"), String("pvalue")]
     var dtypes: List[Int] = [FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
-    var f_stat = fields.alloc(0, s.shape)
-    var f_p = fields.alloc(1, s.shape)
     if d == 0:
+        _ = fields.alloc(0, s.shape)
+        _ = fields.alloc(1, s.shape)
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
@@ -1377,12 +1383,12 @@ def _f_oneway(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var o_p = prog.alloc(2 * d)
     prep_program_stage(prog.program, SM_FIN_F, d, res, d, o_stat, o_p)
     var nanw = _fsum_tree(prog, nanf, k * d)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
+    lent.put(fields, 0, s.shape, o_stat)
+    lent.put(fields, 1, s.shape, o_p)
+    var ran = lent.run(prog, owners, fields)
     if policy == _NP_RAISE:
-        _refuse_if(arena, nanw, "ValueError: The input contains nan values")
-    _copy_words(f_stat, arena, o_stat, 2 * d)
-    _copy_words(f_p, arena, o_p, 2 * d)
+        _refuse_if(ran.address(), nanw, "ValueError: The input contains nan values")
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -1474,7 +1480,7 @@ def _lambda_given(q: FnIntPtr, f: FnF64Ptr) -> Float64:
     return 1.0
 
 
-def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _chi2_contingency(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.chi2_contingency(observed, correction=True, lambda_=None, *, method=None): the expected counts of
     independence (the product of the margins over the total to the power ndim - 1), Yates' correction for one degree of
     freedom, the power-divergence statistic of lambda_ (chi2's cell for Pearson's), the chi-square tail."""
@@ -1487,25 +1493,19 @@ def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
             raise Error("ValueError: `correction=True` is not compatible with `method`.")
         if q[unsafe_offset=_Q_LAMBDA_FORM] != 0:
             raise Error("ValueError: `lambda_` is not compatible with `method`.")
-    var c = _contingency(a[unsafe_offset=_A_FIRST], oa.dims, q[unsafe_offset=_Q_CORRECTION] != 0, _lambda_given(q, f))
-    var arena = c.ran.address()
-    if resampled:
-        var expected = List[D64]()
-        for i in range(c.at.size):  # small-loop(the table's cells)
-            expected.append(_read_d(arena, c.at.o_ex + 2 * i))
-        _chi2_resampled(q[unsafe_offset=_Q_RESAMPLE], oa, expected, c.at.dof, result)
-        _ = c^  # read above
-        return
     var names: List[String] = [String("statistic"), String("pvalue"), String("dof"), String("expected_freq")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_I64, FN_F64]
     var fields = FnResult(names^, dtypes^)
-    var scalar_shape = List[Int]()
-    _copy_words(fields.alloc(0, scalar_shape), arena, c.at.o_stat, 2)
-    _copy_words(fields.alloc(1, scalar_shape), arena, c.at.o_p, 2)
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, scalar_shape))[] = Int64(c.at.dof)
-    _copy_words(fields.alloc(3, oa.dims), arena, c.at.o_ex, 2 * c.at.size)
+    var c = _contingency(lent, fields, a[unsafe_offset=_A_FIRST], oa.dims, q[unsafe_offset=_Q_CORRECTION] != 0, _lambda_given(q, f),
+                         _TABLE_NOTHING if resampled else _TABLE_ALL)
+    if resampled:
+        var expected = List[D64]()
+        for i in range(c.at.size):  # small-loop(the table's cells)
+            expected.append(_read_d(c.ran.address(), c.at.o_ex + 2 * i))
+        _chi2_resampled(q[unsafe_offset=_Q_RESAMPLE], oa, expected, c.at.dof, result)
     _ = c^  # read above
-    _mint(result, fields)
+    if not resampled:
+        _mint(result, fields)
 
 
 def _chi2_resampled(handle: Int, oa: FnArray, expected: List[D64], dof: Int, result: Int) raises:
@@ -1514,7 +1514,9 @@ def _chi2_resampled(handle: Int, oa: FnArray, expected: List[D64], dof: Int, res
     var rs: StResample = seam_split_resample_of_handle(handle, True, "chi2_contingency")
     var rows = oa.dims[0]
     var cols = oa.dims[1]
-    var cells = f5_singles(oa.address)
+    # (the counts make the observations that are rearranged, so the host reads them: a table on the device comes home, counted)
+    var home = StatsLent.home[DType.float32](oa.address, rows * cols)
+    var cells = f5_singles(Int(home.unsafe_ptr()) if len(home) > 0 else oa.address)
     var upto = List[Int]()
     var total = 0
     for i in range(rows * cols):  # small-loop(the table's cells)
@@ -1523,6 +1525,7 @@ def _chi2_resampled(handle: Int, oa: FnArray, expected: List[D64], dof: Int, res
             raise Error("ValueError: chi2_contingency: with `method` the table holds counts, whole numbers")
         total += Int(v)
         upto.append(total)
+    _ = len(home)  # read above
     if total < 1 or total > 1 << 24:
         raise Error("ValueError: chi2_contingency: with `method` the table holds between 1 and 16777216 observations, got " + String(total))
     var prog = EncProgram(xprep_r3("work"))
@@ -1605,17 +1608,33 @@ def _table_stages(mut prog: EncProgram, xo: Int, dims: List[Int], correction: Bo
     return _TableStages(o_stat, o_p, o_ex, totw, negw, zerow, marg, size, dof)
 
 
-def _contingency(address: Int, given: List[Int], correction: Bool, lam: Float64,
+#: what `_contingency` answers in the call's fields: nothing (its caller reads the run), chi2_contingency's four, or the expected
+#: counts alone
+comptime _TABLE_NOTHING = 0
+comptime _TABLE_ALL = 1
+comptime _TABLE_EXPECTED = 2
+
+
+def _contingency(mut lent: StatsLent, mut fields: FnResult, address: Int, given: List[Int], correction: Bool, lam: Float64, answers: Int,
                  refuses: Bool = True) raises -> _Contingency:
     """The run of chi2_contingency over the float32 counts at `address`, of extents `given` (lane w765: named, for
     contingency.association and contingency.expected_freq; the same stages in the same order), with SciPy's refusals of a
-    negative count and of a zero expected count unless not `refuses` (expected_freq has neither)."""
+    negative count and of a zero expected count unless not `refuses` (expected_freq has neither). `answers`: _TABLE_*."""
     var dims = _table_dims(given)
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [address]
     var xo = enc_input(prog, _count(dims), 0)
     var at = _table_stages(prog, xo, dims, correction, lam)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    if answers == _TABLE_ALL:
+        var scalar = List[Int]()
+        lent.put(fields, 0, scalar, at.o_stat)
+        lent.put(fields, 1, scalar, at.o_p)
+        # (a number of the table's shape alone)
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, scalar))[] = Int64(at.dof)
+        lent.put(fields, 3, given, at.o_ex)
+    elif answers == _TABLE_EXPECTED:
+        lent.put(fields, 0, given, at.o_ex)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     var total = _w32(arena, at.totw)
     if refuses:
@@ -1623,6 +1642,7 @@ def _contingency(address: Int, given: List[Int], correction: Bool, lam: Float64,
     if refuses and total == total and (total != Float32(0) or len(dims) == 1) and _w32(arena, at.zerow) > Float32(0):
         raise Error("ValueError: The internally computed table of expected frequencies has a zero element at "
             + _zero_position(arena, at.marg, dims) + ".")
+    lent.land(ran)
     _ = len(owners)  # the caller's words, alive past the run
     return _Contingency(ran^, at^)
 
@@ -1640,29 +1660,36 @@ def stats_measures_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
         if operation < 0 or operation >= SM_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown stats measures function " + String(operation))
         var r = _Request(aa, pp, ff)
-        var a = r.a
         var q = r.q
         var f = r.f
-        if operation == SM_FN_PEARSONR:
-            _pearsonr(a, q, result)
-        elif operation == SM_FN_SPEARMANR:
-            _spearmanr(a, q, result)
-        elif operation == SM_FN_KENDALLTAU:
-            _kendalltau(a, q, result)
-        elif operation == SM_FN_F_ONEWAY:
-            _f_oneway(a, q, result)
-        elif operation == SM_FN_CHI2_CONTINGENCY:
-            _chi2_contingency(a, q, f, result)
-        elif operation == SM_FN_DESCRIBE:
-            _describe(a, q, f, result)
-        elif operation == SM_FN_SEM:
-            _sem(a, q, f, result)
-        elif operation == SM_FN_IQR:
-            _iqr(a, q, f, result)
-        elif operation == SM_FN_ZSCORE:
-            _zscore(a, q, f, result)
+        var lent = StatsLent()
+        if operation == SM_FN_F_ONEWAY:
+            lent.samples(r.a, SM_FN_ADDRESSES, _A_FIRST)
         else:
-            _pearsonr_ci(a, q, f, result)
+            lent.array(r.a, q, SM_FN_ADDRESSES, _A_FIRST, _Q_A_RANK, _Q_A_DTYPE, operation == SM_FN_PEARSONR_CI)
+            lent.array(r.a, q, SM_FN_ADDRESSES, _A_SECOND, _Q_B_RANK, _Q_B_DTYPE, operation == SM_FN_PEARSONR_CI)
+        var a = lent.words(r.a)
+        if operation == SM_FN_PEARSONR:
+            _pearsonr(lent, a, q, result)
+        elif operation == SM_FN_SPEARMANR:
+            _spearmanr(lent, a, q, result)
+        elif operation == SM_FN_KENDALLTAU:
+            _kendalltau(lent, a, q, result)
+        elif operation == SM_FN_F_ONEWAY:
+            _f_oneway(lent, a, q, result)
+        elif operation == SM_FN_CHI2_CONTINGENCY:
+            _chi2_contingency(lent, a, q, f, result)
+        elif operation == SM_FN_DESCRIBE:
+            _describe(lent, a, q, f, result)
+        elif operation == SM_FN_SEM:
+            _sem(lent, a, q, f, result)
+        elif operation == SM_FN_IQR:
+            _iqr(lent, a, q, f, result)
+        elif operation == SM_FN_ZSCORE:
+            _zscore(lent, a, q, f, result)
+        else:
+            _pearsonr_ci(lent, a, q, f, result)
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
