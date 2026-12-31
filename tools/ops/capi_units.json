@@ -494,6 +494,10 @@
   {"unit": "sde", "root": "capi/split/unit_sde.mojo", "member_rows": [],
    "function_rows": ["sde/function_rows_sde.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "mojolearn.sde (lane w1189, 2026-12-30): the table mojolearn.sde.functions.v1 and the rule of its functions (sde/). A unit of its own so that an edit of a stochastic method, of the Brownian path or of its adjoint rebuilds this library and neither optimize (the ordinary equations' steps) nor random (the financial models' tuned paths); it asks no unit but through the rule door and answers none"}
+   "note": "mojolearn.sde (lane w1189, 2026-12-30): the table mojolearn.sde.functions.v1 and the rule of its functions (sde/). A unit of its own so that an edit of a stochastic method, of the Brownian path or of its adjoint rebuilds this library and neither optimize (the ordinary equations' steps) nor random (the financial models' tuned paths); it asks no unit but through the rule door and answers none"},
+  {"unit": "dae", "root": "capi/split/unit_dae.mojo", "member_rows": [],
+   "function_rows": ["dae/function_rows_dae.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "mojolearn.dae (lane w1202, 2026-12-31): the table mojolearn.dae.functions.v1 and the rules of its functions (dae/). A unit of its own so that an edit of the system, of the consistent start or of the adjoint rebuilds this library and not optimize; it compiles the steps of BDF and Radau and the loop over them that integrate.solve_ivp runs (pkpd/ode_bodies.mojo, optimize/ivp_body.mojo, stepper_answer.mojo), so an edit of those rebuilds both; it asks no unit but through the rule door and answers none"}
  ]
 }

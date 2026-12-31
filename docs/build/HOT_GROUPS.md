@@ -765,6 +765,14 @@ THE STOCHASTIC SOLVERS (lane w1189, 2026-12-30), one unit appended: `sde`, the t
 (`sde/`). `optimize/stepper_call.mojo`, `stepper_field.mojo` and `rule_arguments.mojo`, what every solver over a caller's function shares,
 are compiled by optimize (the ordinary equations) and by sde: an edit of them rebuilds both. An edit under `sde/` rebuilds sde alone.
 
+THE DIFFERENTIAL-ALGEBRAIC SOLVER (lane w1202, 2026-12-31), one unit appended: `dae`, the table `mojolearn.dae.functions.v1` and its
+rules (`dae/`). An edit under `dae/` rebuilds dae alone. What it shares with integrate's implicit solvers is compiled by both, and an
+edit of it rebuilds both: `optimize/ivp_body.mojo` (the loop over the steps, whose equations are a parameter, `IvpStepper`), its runners
+`device_ivp.mojo` and `host/host_ivp.mojo`, `stepper_answer.mojo` (the run and scipy's answer, out of `ivp_fn_entry.mojo`, which dae does
+not compile), `ivp_lent.mojo`, `dense_steps.mojo` and, by their imports, `lsoda_body.mojo` and `vode_body.mojo`. The steps of BDF and
+Radau, `pkpd/ode_bodies.mojo`, take the equations as a parameter too (`ImplicitSystem`): the units that compiled that file before now
+have dae beside them. `optimize/program_work.mojo` is read by sde and dae.
+
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
 

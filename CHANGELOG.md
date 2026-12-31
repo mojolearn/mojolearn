@@ -20,6 +20,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sde.brownian_interval`** answers that path over any intervals, and **`sde.sdeint_vjp`** the gradient of a solve in its start and
   its parameters; a recorded `sdeint` has it as its derivative.
 
+### Differential-algebraic equations
+
+- **`dae.solve_dae`** solves F(t, y, y') = 0, or M(t, y) y' = f(t, y) with a singular mass matrix, for systems of index 1, by
+  `Radau` or `BDF`, with `solve_ivp`'s keywords: events, dense output, times to answer at, many initial states at once. The
+  Jacobians are the exact derivatives of the saved `mojolearn.ops` programs. A start that does not satisfy the equations is
+  corrected first, and a system of higher index is refused in words.
+- **`dae.consistent_initial_conditions`** is that correction by itself. **`dae.solve_dae_vjp`** and
+  **`dae.consistent_initial_conditions_vjp`** are the gradients in the start and the parameters; a recorded call has them as its
+  derivative.
+
 ### Linear operators
 
 - **`sparse.linalg.LinearOperator`** is a matrix given by its products, as SciPy's, with saved `mojolearn.ops` programs for
