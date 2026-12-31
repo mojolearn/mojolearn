@@ -968,13 +968,17 @@ def python_offered(plans):
 
 def tensor_first(m):
     """lane adapt2 (nn-graph2 W3): the name of the session-tensor parameter an admit method takes FIRST (no argument that is
-    an array alone before it: forward_tensor's x; MoEBlock.backward_tensor's x, whose dy may be either), else None. Such a
-    method shares its Python name with the array form; `class_lines` dispatches between the two on that argument."""
-    either = {q["form_of"] for q in m.get("params", []) if q.get("form_of")}
-    if not is_admit(m) or any(not a.get("held") and a["name"] not in either for a in m.get("arrays") or ()):
+    an array alone before it: forward_tensor's x; MoEBlock.backward_tensor's x, whose dy may be either; an argument that may be
+    either where no other comes first: LayerNorm.backward_tensor's dy), else None. Such a method shares its Python name with
+    the array form; `class_lines` dispatches between the two on that argument."""
+    either = [q for q in m.get("params", []) if q.get("form_of")]
+    names = {q["form_of"] for q in either}
+    if not is_admit(m) or any(not a.get("held") and a["name"] not in names for a in m.get("arrays") or ()):
         return None
     first = next((q for q in m.get("params", []) if not q.get("keyword_only") and not q.get("form_of")), None)
-    return first["name"] if first is not None and first.get("reading") == "tensor" else None
+    if first is None:
+        return either[0]["form_of"] if either and either[0].get("reading") == "tensor" else None
+    return first["name"] if first.get("reading") == "tensor" else None
 
 
 def tensor_place(m):

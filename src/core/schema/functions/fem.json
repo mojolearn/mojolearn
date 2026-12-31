@@ -166,7 +166,7 @@
         {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The functions' values, (P, nodes)."},
         {"name": "gradients", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Their gradients in the reference coordinates, (P, nodes, dim)."}
       ],
-      "python_required": ["cell_type"]
+      "python_required": ["cell_type", "degree"]
     },
     {
       "name": "assemble_matrix",

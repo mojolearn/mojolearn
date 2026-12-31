@@ -269,6 +269,13 @@ def class_name(name):
     return cls + "Estimator" if cls in RUNTIME_NAMES else cls
 
 
+def object_class(name):
+    """The C++ class name of an object that holds a fit: `cpp_name`'s, and "Object" after one of the runtime's (scipy.odr's
+    `Model`, beside the runtime's Model)."""
+    cls = cpp_name(name, "object")
+    return cls + "Object" if cls in RUNTIME_NAMES else cls
+
+
 def free_argument(arg, taken):
     """`arg` with "_" appended (then "_2", "_3", ...: never a double underscore, so an `arg` that already ends in "_"
     takes "2", "3", ...) until no name of `taken` is it (the argument rule, function_lines)."""
@@ -2581,7 +2588,7 @@ def function_lines(f, scope_names, scope, mode=None):
     if answers is not None:
         # lane w779 (plan.object_answers: make_interp_spline and its like): the object that holds the outputs, whose rules
         # read the values given
-        ret = cpp_name(answers["makes"], "object")
+        ret = object_class(answers["makes"])
         tail = "return %s::answered(row, values, %%s);" % ret
         returns = "the %s that holds %s (array(\"c\"))" % (ret, ", ".join(o["name"] for o in outputs))
     elif one is not None and (one["kind"] == "scalar" or rank_zero_type(one) is not None):
@@ -3284,9 +3291,9 @@ def object_lines(o, top, scopes, later=None):
     other."""
     what = "the object %s.%s" % (o["module"], o["name"])
     path, scope, names = module_scope(o["module"], what, top, scopes)
-    cls = cpp_name(o["name"], "object")
+    cls = object_class(o["name"])
     claim(scope, names, cls, what)
-    base = cpp_name(o["makes"], "object") if o["makes"] != o["name"] else "detail::HeldFit"
+    base = object_class(o["makes"]) if o["makes"] != o["name"] else "detail::HeldFit"
     specs = {s["name"]: plan.object_spec(o, s["name"]) for s in o["signature"]}
     values = [s["name"] for s in o["signature"] if not specs[s["name"]][0]]
     formals, lays = [], []
@@ -3300,10 +3307,11 @@ def object_lines(o, top, scopes, later=None):
             formals.append("const Input &%s%s" % (arg, " = Input()" if spec["optional"] else ""))
             lays.append("        %sarrays.emplace_back(%s, %s);" % (
                 "if (%s.present()) " % arg if spec["optional"] else "", cstr(s["name"]), arg))
-    others = sorted({cpp_name(m["answers"], "object") for m in o["kind"]["methods"] if m["answers"] not in (None, o["name"])}
+    others = sorted({object_class(m["answers"]) for m in o["kind"]["methods"] if m["answers"] not in (None, o["name"])}
                     if o["makes"] == o["name"] else ())
     behind = []
-    out = [""] + open_namespaces(path) + ["", *("class %s;" % other for other in others), "/// %s" % comment(o["doc"]),
+    out = [""] + open_namespaces(path) + ["", *("class %s;" % other for other in others), "/// %s%s" % (
+               comment(o["doc"]), name_rule.renamed_note(o["name"], cls)),
            "class %s : public %s {" % (cls, base), "public:",
            "    /// Holds the arrays as views (they must outlive the object) and, by name, %s%s." % (
                ", ".join(values), "; calls the fit once" if o["fit"] else ""),
@@ -3321,7 +3329,7 @@ def object_lines(o, top, scopes, later=None):
             own_values, own_arrays = m["own_values"], m["own_arrays"]
             got, keeps = [name_words(x) for x in m["given"]], [name_words(m["kept"]), name_words(m["numbers"])]
             one = len([x for x in f["outputs"]]) == 1
-            ret = cpp_name(m["answers"], "object") if m["answers"] else ("AnyArray" if one else "Outputs")
+            ret = object_class(m["answers"]) if m["answers"] else ("AnyArray" if one else "Outputs")
             name = "operator()" if m["name"] == "__call__" else cpp_name(m["name"], "method")
             several = {a["name"] for a in f["arrays"] if a.get("or_array")}  # (one array, or its coordinates)
             heads = ["const %s &%s" % ("Points" if a["argument"] in several else "Input", cpp_name(a["name"], "argument"))
@@ -4419,7 +4427,7 @@ def describe_view(entry):
         return required(found, needs, last)
 
     if entry["kind"] == "object":
-        cls = cpp_name(p["name"], "object")
+        cls = object_class(p["name"])
         spelled = "::".join(["mojolearn"] + namespace_path(p["module"], where) + [cls])
         try:
             lines, kind = object_lines(p, {}, {}, []), object_lines(entry["class"], {}, {}, [])

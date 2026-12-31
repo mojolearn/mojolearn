@@ -24,7 +24,7 @@
     {
       "name": "savearff",
       "doc": "Write columns as an ARFF file, which Weka, SciPy's loadarff and this library's read. data maps each column's name to a line of numbers or of texts, all of one length. A line of numbers is a numeric column, NaN written as ?; a line of texts a nominal one whose values are those it holds, in the order they are met, '?' standing for a missing one. types states another type for a column, as the file has it: 'string', 'date yyyy-MM-dd' (the texts written by that pattern, 'NaT' a missing one), or a nominal column's values, '{red, green, blue}'; '' leaves it. Returns None, or the file's bytes where f is None. Example: savearff('paint.arff', {'width': [1.5, 2.0], 'colour': ['red', 'blue']}, relation='paint').",
-      "signature": ["f", "data", "*", "relation", "types"],
+      "signature": ["f", "data", "*", "relation", "types"], "python_required": ["f"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.io.functions.v1", "operation": 13, "host": "formats/io_entry.mojo io_fn_entry_v1", "device": "formats/io_entry.mojo io_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 27, "floats": 0},
       "entry_result": true, "dims": {"n": null},
