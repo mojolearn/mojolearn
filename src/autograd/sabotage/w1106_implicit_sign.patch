@@ -1,7 +1,7 @@
-diff --git a/metricsfn/rules_likelihood.mojo b/metricsfn/rules_likelihood.mojo
---- a/metricsfn/rules_likelihood.mojo
-+++ b/metricsfn/rules_likelihood.mojo
-@@ -506,3 +506,3 @@
+diff --git a/metricsfn/rules_fitted.mojo b/metricsfn/rules_fitted.mojo
+--- a/metricsfn/rules_fitted.mojo
++++ b/metricsfn/rules_fitted.mojo
+@@ -75,3 +75,3 @@
      by_x = s.p.matmul(inverse, by_x)
 -    by_x = s.p.scale(by_x, Float32(-1))
 +    by_x = s.p.scale(by_x, Float32(1))  # SABOTAGE w1106-implicit-sign (lane w1106): the implicit function theorem without its minus

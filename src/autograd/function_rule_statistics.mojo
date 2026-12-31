@@ -4,25 +4,38 @@
 resampling functions take by name (stats.bootstrap, stats.permutation_test, stats.monte_carlo_test), of the sample itself
 (`named_statistic`) and of a resample known by HOW OFTEN each observation was drawn (`counted_statistic`). A statistic that does not
 read the observations' order is a function of those counts, so a resample's gradient needs no list of the places drawn. Two families
-read them (metricsfn/rules_samples_last.mojo, resample/rules_resampled.mojo): this module imports no family's rules.
+read them (metricsfn/rules_samples_last.mojo, resample/rules_resampled.mojo), so they are a leaf of the rule kit and in neither: this
+module imports no family's rules. The sums along a last axis (`lines_*`) are the statistics' own steps, moved here unchanged from
+metricsfn/rules_power_transform.mojo, which reads them here.
 
   mean, std, var, skew, kurtosis (0 for the normal law), min, max, quantile (linear), trimmed_mean   of one sample
   diff_means, pearson                                                                              of two
 
 CARE: when a rule is bound. State: none. Unsafe memory operations: none."""
+from autograd.function_rule_rows import _running
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _counting, _formula, _index
-from autograd.rankn import ShapeN
-from metricsfn.rules_power_transform import lines_centred, lines_end, lines_extent, lines_total
-
-#: the session's running sum (autograd/ops_api.mojo OPS_CUMSUM: the axis, whether a value counts itself out, whether it runs backwards)
-comptime _CUMSUM = 75
 
 
-def running_sum(mut s: RuleStatement, v: Int, axis: Int) raises -> Int:
-    """The sums of v up to each place of `axis` (from 0), the place itself counted."""
-    var shape = s.p.shapes[v]
-    return s.p.node(_CUMSUM, [v], [axis, 0, 0], List[Float32](), shape)
+def lines_end(s: RuleStatement, v: Int) -> List[Int]:
+    """v's last axis, as the list a sum takes."""
+    var one: List[Int] = [s.p.rank(v) - 1]
+    return one^
+
+
+def lines_total(mut s: RuleStatement, v: Int) raises -> Int:
+    var last = lines_end(s, v)
+    return s.p.sum(v, last)
+
+
+def lines_centred(mut s: RuleStatement, v: Int) raises -> Int:
+    var last = lines_end(s, v)
+    var middle = s.mean(v, last)
+    return s.p.sub(v, middle)
+
+
+def lines_extent(s: RuleStatement, v: Int) -> Int:
+    return s.p.dim(v, -1)
 
 
 def _mean(mut s: RuleStatement, v: Int) raises -> Int:
@@ -117,7 +130,7 @@ def counted_statistic(mut s: RuleStatement, what: String, lines: List[Int], coun
     var ordered = s.p.reshape(s.picked(row, order), [n, 1])
     var columns = s.p.transpose(c)
     var drawn = s.p.transpose(_index(s.p, columns, [s.p.line(order)], [n]))
-    var up_to = running_sum(s, drawn, 1)
+    var up_to = _running(s, drawn, 1, False)
     var before = s.p.sub(up_to, drawn)
     var taken: Int
     if what == "trimmed_mean":

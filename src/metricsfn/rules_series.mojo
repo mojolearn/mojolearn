@@ -3,8 +3,11 @@
 """THE DENSITIES THAT ARE THEMSELVES A SUM OR AN INTEGRAL, by the derivative of that sum or integral (lane w1247, 2026-12-31): pdf and
 logpdf of landau, levy_stable, ksone, kstwo and studentized_range, pmf and logpmf of nchypergeom_wallenius. The statement
 (autograd/function_rule_state.mojo) writes the standard law's log density L again; the backward is L's derivative, and the pdf's that
-times the answer. THE GUARD holds L to the function's own answer (0.002 of the density): where the points below do not resolve an
-integral, the backward is refused in words, never a wrong number.
+times the answer. THE GUARD holds L to the function's own answer, to 0.0002 of the density (kstwo: and 4e-7 n of it, what the squarings
+make of a float32's rounding), once, when the node is recorded; a backward does not pay it. Every sum below is a trapezoidal rule of a
+smooth integrand, whose error falls by a factor of thousands for every halving of its step, and the slope's integrand is the density's
+times factors of its own size: where the points resolve one they resolve the other. What the rule gives is then float32's own: 1e-5 of the
+slope, and some 1e-3 of it at the guard's edge. Where the points do not resolve an integral the backward is refused in words.
 
   every density     log f(x) = L(X, shapes) - log scale, X = (x - loc) / scale
   levy_stable       Nolan's integral (1997), t in (0, 1), theta = -theta0 + W t, W = pi / 2 + theta0, for X > 0 (X < 0 is the law of -beta):
@@ -18,10 +21,11 @@ integral, the backward is refused in words, never a wrong number.
   studentized_range f(q) = E_s [ s k (k - 1) int phi(z) phi(z - q s) (Phi(z) - Phi(z - q s))^(k - 2) dz ], s the root of a chi-square variable
                     over its v degrees; z = q s / 2 + y, even in y: 26 points y, 96 of log s
   ksone             Smirnov's sum over j of C(n, j) x (x + j / n)^(j - 1) (1 - x - j / n)^(n - j), a term of it x / p times the binomial
-                    mass at p = x + j / n; f its slope, differentiated once more. n at most 4096
+                    mass at p = x + j / n; f its slope, differentiated once more. n + 1 values an element, 16 million in all: no other limit on n
   kstwo             twice ksone's density where the two sides exclude each other (x >= 1/2) or meet with a probability below 1e-8 (n x^2 >=
                     3); below, F = c (H^n)_00 with H the matrix of Durbin and of Marsaglia, Tsang and Wang in h = 1 + floor(n x) - n x, c =
-                    n! e^n / n^n, and the tangent matrix carried beside H through the squarings: f = -n c d/dh (H^n)_00. n at most 1000
+                    n! e^n / n^n, and the tangent matrix carried beside H through the squarings: f = -n c d/dh (H^n)_00. n at most 1000:
+                    a squaring doubles the relative error it is given, so the answer's is n times a float32's, 1e-4 there
   wallenius         log P(x) = log int_0^1 (1 - t^(w / D))^x (1 - t^(1 / D))^y dt + a constant, D = w (n - x) + (M - n - y), y = N - x. Its slope
                     in the odds w is the mean, under the integrand, of (M - n - y) / (w D) x h(w s / D) - (n - x) / D y h(s / D), h(z) = z /
                     (e^z - 1), t = e^-s. 64 points of log s across the peak
@@ -38,6 +42,7 @@ from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_state import RuleStatement, stated_number
 from autograd.function_rule_steps import _counting, _formula
 from autograd.rule_text import rule_array_names, rule_cut, rule_row
+from metricsfn.rules_chi_places import chi_places, series_log_sum, still_value as _still
 from metricsfn.rules_laws_table import LAW_RULES
 
 #: inside the discrete laws' range (metricsfn/rule_rows_laws.mojo `holds`), past the numbers metricsfn/rules_discrete.mojo uses
@@ -47,14 +52,13 @@ comptime SERIES_RULE = 20110
 comptime SERIES_NAMES: StaticString = """
 stats.landau.pdf,stats.landau.logpdf|x, loc, scale|
 stats.levy_stable.pdf,stats.levy_stable.logpdf|x, loc, scale, alpha, beta|, alpha not 1 where it is given as a tensor
-stats.ksone.pdf,stats.ksone.logpdf|x, loc, scale|, with n given as a number of at most 4096
+stats.ksone.pdf,stats.ksone.logpdf|x, loc, scale|, with n given as a number
 stats.kstwo.pdf,stats.kstwo.logpdf|x, loc, scale|, with n given as a number of at most 1000
 stats.studentized_range.pdf,stats.studentized_range.logpdf|x, loc, scale, k, df|
 stats.nchypergeom_wallenius.pmf,stats.nchypergeom_wallenius.logpmf|odds|: the others are whole numbers
 """
 
 comptime _MOST_PAIRS = 16777216
-comptime _RANGE_PLACES = 96  # log s
 comptime _RANGE_HALF = 26  # y
 comptime _REACH = 48  # the points u of a stable law on either side of its peak
 comptime _GRID = 32  # the places of a search on either side of its middle
@@ -74,7 +78,8 @@ def fn_series_words(name: String) raises -> String:
     if rule_row(SERIES_NAMES, name, row) < 0:
         return String("")
     var columns = rule_cut(row, ord("|"))
-    return String(". Its rule gives gradients with respect to ") + columns[1] + (columns[2] if columns[2].byte_length() > 0 else String(" only"))
+    var more = columns[2].copy() if columns[2].byte_length() > 0 else String(" only")
+    return String(". Its rule gives gradients with respect to ") + columns[1] + more
 
 
 def fn_series_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -109,27 +114,6 @@ def _wide(mut s: RuleStatement, v: Int, more: Int) raises -> Int:
     return s.p.reshape(v, dims)
 
 
-def _still(mut s: RuleStatement, text: String, names: List[String], values: List[Int]) raises -> Int:
-    """The value of one expression that no gradient passes: a point, a side, a condition."""
-    var made = _formula(s.p, text, names, values, List[String]())[0]
-    return s.hold(made)
-
-
-def series_log_sum(mut s: RuleStatement, each: Int, weights: Int, more: Int) raises -> Int:
-    """The logarithm of the sum of weights * exp(each) (`weights` -1: 1) over the last `more` axes, without them; the greatest
-    term is taken out first, so nothing leaves the float32 range."""
-    var axes = List[Int]()
-    for k in range(more):  # small-loop(one axis or two)
-        axes.append(s.p.rank(each) - more + k)
-    var top = s.hold(s.p.largest(each, axes))
-    var terms = s.exp(s.p.sub(each, top))
-    if weights >= 0:
-        terms = s.p.mul(terms, weights)
-    var total = s.p.sum(terms, axes)
-    var logs = s.p.add(s.log(total), top)
-    return s.p.reshape(logs, s.p.lead(logs, more))
-
-
 # ------------------------------------------------------------------------------------------------ the frame of a density
 def _density(call: RuleCall, mut s: RuleStatement, law: String, logs: Bool) raises -> Int:
     var row = String("")
@@ -156,9 +140,9 @@ def _density(call: RuleCall, mut s: RuleStatement, law: String, logs: Bool) rais
     if law == "ksone" or law == "kstwo":
         if not known[0] or numbers[0] != Float64(Int(numbers[0])) or s.wants(String("n")):
             return -1
-        whole = Int(numbers[0])
-        if whole < 1 or whole > (4096 if law == "ksone" else 1000):
+        if numbers[0] < 1.0 or numbers[0] > (Float64(_MOST_PAIRS) if law == "ksone" else 1000.0):
             return -1
+        whole = Int(numbers[0])
     var stable = law == "levy_stable"
     var unit = law == "landau" or (stable and known[0] and numbers[0] == 1.0)
     if stable and unit and s.wants(String("alpha")):
@@ -206,8 +190,9 @@ def _density(call: RuleCall, mut s: RuleStatement, law: String, logs: Bool) rais
     # held to the answer, and joined to it: an element outside gives nothing
     made = s.formula(String("m-log(c)"), [String("m"), String("c")], [made, scale])
     var own = _still(s, String("where(i,r,0)") if logs else String("log(where(i,r,1))"), [String("i"), String("r")], [inside, s.answer])
-    var off = _formula(s.p, String("i*(1-le(abs(m-k),0.002+0.000002*abs(k)))"), [String("i"), String("m"), String("k")],
-                       [inside, s.hold(made), own], List[String]())[0]
+    var share = 0.0002 + (0.0000004 * Float64(whole) if law == "kstwo" else 0.0)  # (module note, THE GUARD)
+    var off = _formula(s.p, String("i*(1-le(abs(m-k),t+0.000002*abs(k)))"), [String("i"), String("m"), String("k"), String("t")],
+                       [inside, s.hold(made), own, s.constant(share)], List[String]())[0]
     s.refuse(off, String("the points of the rule's integral do not give the density in float32"))
     var weight = inside if logs else _still(s, String("where(i,r,0)"), [String("i"), String("r")], [inside, s.answer])
     var moved = s.p.mul(s.p.sub(made, s.hold(made)), weight)
@@ -215,19 +200,6 @@ def _density(call: RuleCall, mut s: RuleStatement, law: String, logs: Bool) rais
 
 
 # ------------------------------------------------------------------------------------------------ studentized_range
-def chi_places(mut s: RuleStatement, df: Int, mut steps: Int) raises -> Int:
-    """Ninety-six places x of log s, s the root of a chi-square variable over its `df` degrees (df's axes, an axis of the places
-    before its last one), and `steps` the logarithms of dx / dw there: x = w + 1 - e^-w. The density of x is proportional to
-    exp(df (x - expm1(2 x) / 2)). (Dunnett's test reads them too: metricsfn/rules_samples_last.mojo.)"""
-    var column = s.p.reshape(_counting(s.p, _RANGE_PLACES), [_RANGE_PLACES, 1])
-    var places = String("T=10/sqrt(2*v);L=-(40/v+T);H=where(lt(T,2.3),T,2.3);A=0.5*L;B=-log(1-L);F=where(gt(A,B),A,B);w=F+(H-F)*i/")
-    places += String(_RANGE_PLACES - 1) + ";E=exp(-w);"
-    var by: List[String] = [String("v"), String("i")]
-    var at: List[Int] = [df, column]
-    steps = _still(s, places + "log(1+E)", by, at)
-    return _still(s, places + "w+1-E", by, at)
-
-
 def _range(mut s: RuleStatement, q: Int, k: Int, v: Int) raises -> Int:
     """The log density of the studentized range at q > 0 (module note)."""
     var df = _wide(s, v, 2)
@@ -368,6 +340,8 @@ def _stable(mut s: RuleStatement, z: Int, alpha: Int, beta: Int) raises -> Int:
 # ------------------------------------------------------------------------------------------------ the Kolmogorov-Smirnov statistics
 def _smirnov(mut s: RuleStatement, x: Int, n: Int) raises -> Int:
     """The log density of D+ of n observations at 0 < x < 1 (module note)."""
+    if s.p.shapes[x].count() * (n + 1) > _MOST_PAIRS:
+        return -1
     var size = s.constant(Float64(n))
     var counted = _counting(s.p, n + 1)
     var wide = _wide(s, x, 1)
@@ -390,6 +364,8 @@ def _smirnov(mut s: RuleStatement, x: Int, n: Int) raises -> Int:
 def _kolmogorov(mut s: RuleStatement, x: Int, n: Int) raises -> Int:
     """The log density of D of n observations at 1 / (2 n) < x < 1 (module note)."""
     var many = Float64(n)
+    if s.p.shapes[x].count() * (n + 1) > _MOST_PAIRS:
+        return -1
     if n == 1:
         return s.p.add(_smirnov(s, x, n), s.constant(0.6931471805599453))
     var size = s.constant(many)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE BOOTSTRAP AND THE PERMUTATION TEST AS THEIR OWN FORMULAS (lane w1247, 2026-12-31; autograd/function_rule_state.mojo), over the named
-statistics of metricsfn/rules_statistics.mojo. The places drawn stand still.
+statistics of autograd/function_rule_statistics.mojo. The places drawn stand still.
 
   bootstrap         HOW OFTEN EACH OBSERVATION WAS DRAWN is asked of the function itself: the draws are of places and depend on neither the
                     data nor the statistic, so the bootstrap of the columns of the identity with the statistic 'mean' answers, column by column,
@@ -18,9 +18,9 @@ CARE: once per node, output and set of shapes; a table of counts holds a value a
 State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_NE
 from autograd.function_rule_state import RuleStatement, stated_checked
+from autograd.function_rule_statistics import counted_statistic, named_statistic
 from autograd.function_rule_steps import _counting, _formula
 from autograd.rule_text import rule_value_text as _value_text
-from metricsfn.rules_statistics import counted_statistic, named_statistic
 
 comptime RESAMPLED_RULE = 21116
 comptime _MOST_PAIRS = 16777216

@@ -1,8 +1,8 @@
 diff --git a/metricsfn/rules_samples_last.mojo b/metricsfn/rules_samples_last.mojo
 --- a/metricsfn/rules_samples_last.mojo
 +++ b/metricsfn/rules_samples_last.mojo
-@@ -445,3 +445,3 @@
-     stated_checked(s, cost, s.answer)
--    return s.p.add(cost, s.total(moved))
-+    return s.p.add(cost, s.p.scale(s.total(moved), Float32(0)))
-
+@@ -490,3 +490,3 @@
+              String("the cheapest transport meets some weights exactly, so the distance has a corner in the weights there"))
+-    var moved = s.total(s.p.mul(s.p.sub(share, s.hold(share)), s.hold(prices)))
++    var moved = s.total(s.p.scale(s.p.mul(s.p.sub(share, s.hold(share)), s.hold(prices)), Float32(0)))
+     return s.p.add(cost, moved)  # (a price each share: what a unit more of it costs)

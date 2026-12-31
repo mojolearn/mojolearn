@@ -9,10 +9,16 @@ jumps: the gradient goes to the values that are picked. Every statement is held 
   false_discovery_control, multipletests   of the sorted p: the least from the top of m p_(j) / j (times 1 + 1/2 + .. for 'by'), the greatest
                         from the bottom of (m - j + 1) p_(j) or of Sidak's 1 - (1 - p)^k, held to 1; Hommel's by its table; the two-stage
                         methods the first times a number that a count of rejections sets; the local rate (p_b - p_a) m / (b - a) over a
-                        segment of Grenander's hull, whose ends are where the answer changes
+                        segment of Grenander's hull, whose ends are where the answer changes. The order of the p-values stands still between
+                        ties: where one of two EQUAL p-values carries an answer below 1 (the least of m p_(j) / j is that of the greater of
+                        the two) the answer has a corner, and the backward is refused; two different p-values with one m p_(j) / j share the
+                        gradient, as the greatest of a slice does everywhere in the library
   epps_singleton_2samp  W = n g' C^-1 g of the cosines and sines at t over half the pooled interquartile range, and its chi-square tail
   wasserstein_distance_nd   the envelope theorem: with the plan gamma and the multipliers y of its linear program (optimize.linprog),
-                        dD = sum gamma_ij d|u_i - v_j| + sum y_k db_k, b the shares of the weights
+                        dD = sum gamma_ij d|u_i - v_j| + sum y_k db_k, b the shares of the weights: the derivative of a linear program's
+                        least value is its solution (in the costs) and its multipliers (in the right side), so the backward solves the one
+                        program the function solves, with no search of its own. In the weights only where the multipliers are unique (a plan of
+                        m + n - 1 moves), refused elsewhere; in the points at the plan found, where several cost the same
   ecdf_confidence_interval   Greenwood's variance S^2 sum d / (n (n - d)), or its 'log-log' form
   estimated_cdf         between two neighbours a <= y < b of the sample (k - alpha + (y - a) / (b - a)) / (n + 1 - alpha - beta)
   quantile_test, binomtest   binomial tails in p, by the beta density; the two-sided binomial test the sum of the masses no more likely
@@ -20,8 +26,8 @@ jumps: the gradient goes to the values that are picked. Every statement is held 
   quantile_test_confidence_interval   its ends are observations
   sobol_indices         Saltelli's ratios of the values f_A, f_B and f_AB
   goodness_of_fit       the statistic at the fitted parameters, which move with the data: in closed form for norm, expon, uniform and
-                        laplace, else by the implicit function theorem (metricsfn/rules_likelihood.mojo `fitted_parameters`)
-  monte_carlo_test      the statistic (metricsfn/rules_statistics.mojo)
+                        laplace, else by the implicit function theorem (metricsfn/rules_fitted.mojo)
+  monte_carlo_test      the statistic (autograd/function_rule_statistics.mojo)
   fit                   the implicit function theorem; a parameter at an end of its bounds stands still
   covariance_from_*, covariance_whiten, _colorize, _matrix, _log_pdet   the parts (x_prep/stats_covariance.mojo THE PARTS) of a diagonal, a
                         precision, a Cholesky factor or eigenvalues, and what the methods of stats.Covariance make of them
@@ -32,18 +38,19 @@ CARE: once per node, output and set of shapes; a table holds a value a pair and 
 operations: none."""
 from core.d64_words import dsqrt64
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_LE, RULE_LT
+from autograd.function_rule_rows import _running as running_sum
 from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked, stated_number
+from autograd.function_rule_statistics import named_statistic
 from autograd.function_rule_steps import _counting, _formula
 from autograd.rule_text import rule_array_names, rule_cut, rule_row
-from metricsfn.rules_laws import law_named
+from metricsfn.rules_chi_places import chi_places, series_log_sum
+from metricsfn.rules_fitted import fitted_parameters
+from metricsfn.rules_law_rows import law_named
 from metricsfn.rules_laws_table import LAW_RULES
-from metricsfn.rules_likelihood import fitted_parameters
 from metricsfn.rules_power_transform import (
     lines_centred as _centred, lines_extent as _extent, lines_total as _total,
 )
 from metricsfn.rules_samples import _at_quantile, _average, _lines, _plain, _ranked, _side, _squares, _still
-from metricsfn.rules_series import chi_places, series_log_sum
-from metricsfn.rules_statistics import named_statistic, running_sum
 
 comptime LAST_RULE = 22351
 #: the functions of which a SETTING may be a tensor (RULE_T_VALUES)
@@ -72,7 +79,7 @@ stats.covariance_whiten,stats.covariance_colorize|parts, x|
 stats.covariance_matrix,stats.covariance_log_pdet|parts|
 """
 comptime LAST_SETTINGS: StaticString = """
-stats.quantile_test|p|, of the p-value: in the sample it counts
+stats.quantile_test|p|, of the p-value: x and q it counts by
 stats.poisson_means_test|n1, n2, diff|
 """
 
@@ -235,14 +242,35 @@ def _held_to_one(mut s: RuleStatement, v: Int) raises -> Int:
     return s.formula(String("where(gt(v,1),1,v)"), [String("v")], [v])
 
 
-def _running(mut s: RuleStatement, v: Int, m: Int, least: Bool) raises -> Int:
-    """By row of v (rows, m): the least value from each place to the top (`least`), or the greatest from the bottom up to it."""
+def _tied(mut s: RuleStatement, p: Int, m: Int) raises -> Int:
+    """(rows, 1, m): 1 where a value of the sorted p equals a neighbour."""
+    var rows = s.p.dim(p, 0)
+    var none = s.p.full([rows, 1], Float32(0))
+    if m < 2:
+        return s.p.reshape(none, [rows, 1, 1])
+    var pairs = s.p.compare(RULE_EQ, s.p.narrow(p, 1, 1, m - 1), s.p.narrow(p, 1, 0, m - 1))
+    var both = s.p.add(s.p.join([none, pairs], 1), s.p.join([pairs, none], 1))
+    return s.p.reshape(both, [rows, 1, m])
+
+
+def _no_corner(mut s: RuleStatement, carries: Int, tied: Int, answer: Int) raises:
+    """Refuses where a tied p-value is among those that carry (`carries`) an `answer` below 1."""
+    var bad = _formula(s.p, String("w*t*lt(a,1)"), [String("w"), String("t"), String("a")], [carries, tied, answer], List[String]())[0]
+    s.refuse(bad, String("two equal p-values carry an answer, which moves with the greater or the less of them"))
+
+
+def _running(mut s: RuleStatement, v: Int, m: Int, least: Bool, p: Int) raises -> Int:
+    """By row of v (rows, m), made of the sorted p one by one: the least value from each place to the top (`least`), or the greatest from
+    the bottom up to it."""
     var rows = s.p.dim(v, 0)
     var turned = s.p.scale(v, Float32(-1)) if least else v
     var beside = s.p.pattern(m, RULE_LE if least else RULE_GE)
     var table = s.p.pick(beside, s.p.reshape(turned, [rows, 1, m]), s.p.full([1, 1, 1], -_GREAT))
-    var top = s.p.reshape(s.p.largest(table, [2]), [rows, m])
-    return s.p.scale(top, Float32(-1)) if least else top
+    var greatest = s.p.largest(table, [2])
+    var top = s.p.reshape(greatest, [rows, m])
+    var made = s.p.scale(top, Float32(-1)) if least else top
+    _no_corner(s, s.p.compare(RULE_EQ, table, greatest), _tied(s, p, m), s.p.reshape(made, [rows, m, 1]))
+    return made
 
 
 def _corrected(call: RuleCall, mut s: RuleStatement, several: Bool) raises -> Int:
@@ -284,13 +312,13 @@ def _by_method(mut s: RuleStatement, how: String, p: Int, m: Int, known: Int) ra
     if how == "s" or how == "sidak":
         return s.formula(String("-expm1(m*log1p(-p))"), names, values)
     if how == "h" or how == "holm":
-        return _held_to_one(s, _running(s, s.formula(String("p*(m-i)"), names, values), m, False))
+        return _held_to_one(s, _running(s, s.formula(String("p*(m-i)"), names, values), m, False, p))
     if how == "hs" or how == "holm-sidak":
-        return _held_to_one(s, _running(s, s.formula(String("-expm1((m-i)*log1p(-p))"), names, values), m, False))
+        return _held_to_one(s, _running(s, s.formula(String("-expm1((m-i)*log1p(-p))"), names, values), m, False, p))
     if how == "sh" or how == "simes-hochberg":
-        return _held_to_one(s, _running(s, s.formula(String("p*(m-i)"), names, values), m, True))
+        return _held_to_one(s, _running(s, s.formula(String("p*(m-i)"), names, values), m, True, p))
     if how == "fdr_gbs":
-        return _held_to_one(s, _running(s, s.formula(String("(m-i)/(i+1)*p/(1-p)"), names, values), m, False))
+        return _held_to_one(s, _running(s, s.formula(String("(m-i)/(i+1)*p/(1-p)"), names, values), m, False, p))
     if how == "ho" or how == "hommel":
         return _hommel(s, p, m)
     if how == "lfdr" or how == "lfdr_sl":
@@ -301,7 +329,7 @@ def _by_method(mut s: RuleStatement, how: String, p: Int, m: Int, known: Int) ra
         for j in range(m):  # small-loop(the harmonic number)
             harmonic += 1.0 / Float64(j + 1)
         step_up = s.p.scale(step_up, Float32(harmonic))
-    var made = _held_to_one(s, _running(s, step_up, m, True))
+    var made = _held_to_one(s, _running(s, step_up, m, True, p))
     if how.startswith("fdr_ts") or how.startswith("fdr_2s") or how == "fdr_twostage":
         # (the share of true hypotheses the first stage counted: a number of rejections)
         var share = _formula(s.p, String("k/where(gt(v,0),v,1)"), [String("k"), String("v")], [known, made], List[String]())[0]
@@ -319,11 +347,17 @@ def _hommel(mut s: RuleStatement, p: Int, m: Int) raises -> Int:
     var names: List[String] = [String("p"), String("i"), String("m"), String("k")]
     var values: List[Int] = [s.p.reshape(p, [rows, 1, m]), _counting(s.p, m), s.constant(Float64(m)), sizes]
     var each = s.formula(String("j=i-m+k+1;where(ge(j,1),-k*p/where(ge(j,1),j,1),-3.4e38)"), names, values)
-    var least = s.p.scale(s.p.largest(each, [2]), Float32(-1))
+    var top = s.p.largest(each, [2])
+    var least = s.p.scale(top, Float32(-1))
     names.append(String("c"))
     values.append(least)
     var one = s.formula(String("where(ge(i,m-k),c,where(lt(k*p,c),k*p,c))"), names, values)
-    var most = s.p.reshape(s.p.largest(one, [1]), [rows, m])
+    var greatest = s.p.largest(one, [1])
+    var most = s.p.reshape(greatest, [rows, m])
+    # the sizes k whose c_k a tied p-value carries, where that c_k is the answer
+    var held = s.p.largest(s.p.mul(s.p.compare(RULE_EQ, each, top), _tied(s, p, m)), [2])
+    var reads = _formula(s.p, String("where(ge(i,m-k),1,le(c,k*p))"), names, values, List[String]())[0]
+    _no_corner(s, s.p.mul(s.p.compare(RULE_EQ, one, greatest), reads), held, greatest)
     return _held_to_one(s, s.most_of(p, most))
 
 
@@ -338,7 +372,11 @@ def _local_rate(mut s: RuleStatement, p: Int, m: Int, known: Int) raises -> Int:
     var count = s.p.sum(own, [2])
     var end = s.p.largest(s.p.pick(own, line, least), [2])
     # (0 before the first segment)
-    var start = s.p.largest(s.p.pick(s.p.compare(RULE_LT, wide, tall), line, s.p.full([1, 1, 1], Float32(0))), [2])
+    var below = s.p.compare(RULE_LT, wide, tall)
+    var start = s.p.largest(s.p.pick(below, line, s.p.full([1, 1, 1], Float32(0))), [2])
+    # (the points at the two ends of each segment)
+    var ends = s.p.add(s.p.mul(own, s.p.compare(RULE_EQ, line, end)), s.p.mul(below, s.p.compare(RULE_EQ, line, start)))
+    _no_corner(s, ends, _tied(s, p, m), tall)
     var made = s.formula(String("where(ge(q,1),1,m*(b-a)/c)"), [String("q"), String("m"), String("b"), String("a"), String("c")],
                          [tall, s.constant(Float64(m)), end, start, count])
     return s.p.reshape(made, [rows, m])
@@ -441,9 +479,17 @@ def _transport(call: RuleCall, mut s: RuleStatement) raises -> Int:
                         String("\"c\": {\"@input\": 0}, \"A_eq\": {\"@input\": 1}, \"b_eq\": {\"@input\": 2}"), [m * n])
     var prices = s.p.output(plan, 9, [m + n - 1])  # (eqlin_marginals: what a unit more of each equation costs)
     var cost = s.total(s.p.mul(s.hold(plan), distances))
-    var moved = s.p.mul(s.p.sub(share, s.hold(share)), s.hold(prices))
     stated_checked(s, cost, s.answer)
-    return s.p.add(cost, s.total(moved))
+    if not s.wants(String("u_weights")) and not s.wants(String("v_weights")):
+        return cost
+    # the prices are the slopes in the shares only where they are the one solution of the dual program: at a plan of m + n - 1 moves. With
+    # fewer (two sets of points of equal weights: some shares are met exactly) one more grain at a point costs another price than one less
+    var moves = _formula(s.p, String("gt(x,0.000001)"), [String("x")], [s.p.reshape(plan, [m * n])], List[String]())[0]
+    s.refuse(_formula(s.p, String("lt(c,k-0.5)"), [String("c"), String("k")], [s.p.sum(moves, [0]), s.constant(Float64(m + n - 1))],
+                      List[String]())[0],
+             String("the cheapest transport meets some weights exactly, so the distance has a corner in the weights there"))
+    var moved = s.total(s.p.mul(s.p.sub(share, s.hold(share)), s.hold(prices)))
+    return s.p.add(cost, moved)  # (a price each share: what a unit more of it costs)
 
 
 # ------------------------------------------------------------------------------------------------ empirical distribution functions
@@ -464,7 +510,7 @@ def _greenwood(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.output > 1:
         return -1
     var by: List[String] = [String("P"), String("S"), String("V"), String("z"), String("i")]
-    var spread = running_sum(s, each, 0)
+    var spread = running_sum(s, each, 0, False)
     var values: List[Int] = [given[0], given[1], spread, s.formula(String("ndtri(p)"), [String("p")], [s.constant(0.5 + 0.5 * level)]),
                              s.hold(inside)]
     # the root of a variance of 0, before the first death, stands still
@@ -521,6 +567,8 @@ def _on_a_line(call: RuleCall, mut s: RuleStatement) raises -> Int:
     below = s.p.pick(inside, below, s.p.full([1, 1], Float32(0)))
     above = s.p.pick(inside, above, s.p.full([1, 1], Float32(1)))
     var known = s.p.reshape(s.answer, [m, 1])
+    s.refuse(_formula(s.p, String("i*eq(y,l)"), [String("i"), String("y"), String("l")], [inside, column, below], List[String]())[0],
+             String("y is one of the observations, where the line turns"))
     var made = s.formula(String("where(i,(k-a+(y-l)/(h-l))*u,r)"),
                          [String("i"), String("k"), String("a"), String("y"), String("l"), String("h"), String("u"), String("r")],
                          [inside, count, s.constant(alpha), column, below, above,
@@ -560,7 +608,9 @@ def _quantile_tail(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if given < 0 or call.output > 2:
         return -1
     if call.output < 2:
-        return _still(call, s)
+        # (counts of the observations about q: they jump in both, which are refused by their names, and do not move with p)
+        var by_p = s.arg(String("p"))
+        return s.answer if by_p < 0 else s.p.add(s.answer, s.total(s.p.scale(by_p, Float32(0))))
     var x = _lines(call, s, given, 0)
     if x < 0:
         return -1
@@ -578,7 +628,7 @@ def _quantile_tail(call: RuleCall, mut s: RuleStatement) raises -> Int:
         lower = s.special(String("bdtr"), [s.hold(below), n, p])
     var made = _tail_of_sides(s, side, upper, lower)
     stated_checked(s, made, s.answer)
-    return stated_beside(s, made)
+    return made  # (in p alone: x and q are counted)
 
 
 def _binomial_tail(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -659,6 +709,18 @@ def _two_rates(call: RuleCall, mut s: RuleStatement) raises -> Int:
         text += "ge(abs(z),0.999998*abs(t))"
     var beyond = s.hold(_formula(s.p, text, pairs, at, List[String]())[0])
     var masses = s.p.matmul(s.p.reshape(one, [top, 1]), s.p.reshape(two, [1, top]))
+    # another pair of counts exactly at the statistic (with n1 = n2 and diff 0 the two counts exchanged) enters or leaves the sum when n1,
+    # n2 or diff moves: the p-value jumps there
+    pairs.append(String("a"))
+    pairs.append(String("b"))
+    pairs.append(String("P"))
+    at.append(values[3])
+    at.append(values[4])
+    at.append(masses)
+    var at_edge = String("u=i/n-j/m-d;V=i/(n*n)+j/(m*m);z=where(gt(V,0),u/sqrt(where(gt(V,0),V,1)),1e30*u);(1-eq(i,a)*eq(j,b))*gt(P,0.0000001)*")
+    at_edge += String("le(abs(z-t),0.000002*abs(t))") if side == "less" or side == "greater" else String("le(abs(abs(z)-abs(t)),0.000002*abs(t))")
+    s.refuse(_formula(s.p, at_edge, pairs, at, List[String]())[0],
+             String("another pair of counts is exactly as extreme as the one observed, so the p-value jumps there"))
     var made = _held_to_one(s, s.total(s.p.mul(masses, beyond)))
     stated_checked(s, made, s.answer)
     return made
@@ -807,6 +869,7 @@ def _goodness(call: RuleCall, mut s: RuleStatement) raises -> Int:
             parts.append(theta[k])
         return stated_beside(s, s.p.join(parts, 0)) if count > 0 else -1
     if call.output > 2:
+        stated_checked(s, theta[count + call.output - 3], s.answer)  # (the closed forms are the function's own fit)
         return stated_beside(s, theta[count + call.output - 3])
     var keys = shapes.copy()
     keys.append(String("loc"))

@@ -7,7 +7,7 @@ metricsfn/rules_laws_table.mojo, whose module note states the mathematics.
 WHY IT IS HERE. The expression differentiator (autograd/function_rules_expr.mojo) is compiled into every library that holds a
 derivative rule. It knows the FORM `law.function[its arrays](its arguments)`, a call of a distribution's function, and no law:
 which arrays a law's function takes is data the formula carries. The laws' own rows are written without them, and `law_named`
-writes them in from the table when a row is read, so adding a law changes the table, and the library that answers for the laws
+(metricsfn/rules_law_rows.mojo) writes them in from the table when a row is read, so adding a law changes the table, and the library that answers for the laws
 (metricsfn/rule_rows_laws.mojo), alone.
 
 CARE: once per function node, output and set of shapes; the loops are over a law's shapes and a row's bytes. State: none.
@@ -15,11 +15,12 @@ Unsafe memory operations: none."""
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT
 from autograd.function_rules_expr import (
     RuleArgs, RuleGraph, rule_argument, rule_build, rule_diff, rule_finish, rule_served_words, rule_value_at, RULE_G_NUMBER,
-    _OPS_EXP, _OPS_MUL, _is_digit, _is_letter, _text_member,
+    _OPS_EXP, _OPS_MUL, _text_member,
 )
 from autograd.program import OpsProgram
 from autograd.rankn import ShapeN
 from autograd.rule_text import rule_array_names, rule_cut, rule_row, rule_slice
+from metricsfn.rules_law_rows import law_named
 from metricsfn.rules_laws_table import LAW_RULES, MASS_RULES
 
 # the six functions of a continuous distribution, and the two of a discrete one that have a rule
@@ -33,58 +34,6 @@ comptime _LAW_LOGPMF = 6
 comptime _LAW_PMF = 7
 #: what a discrete law's line is counted from in `fn_law_rule`
 comptime _MASS_LINE = 1000
-
-
-def _arrays_of(law: String, function: String) raises -> String:
-    """The arrays of `law`'s `function`, parted by commas: x (a discrete law's k), then its shapes; the shapes alone for its
-    mean, variance and entropy."""
-    var row = String("")
-    var variable = String("x")
-    if rule_row(LAW_RULES, law, row) < 0:
-        variable = String("k")
-        if rule_row(MASS_RULES, law, row) < 0:
-            raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no distribution '" + law + "'")
-    var names = rule_array_names(rule_cut(row, ord("|"))[1])
-    var text = String("")
-    if not (function == "mean" or function == "var" or function == "entropy"):
-        text = variable^
-    for j in range(len(names)):  # small-loop(the law's shapes: at most four)
-        if text.byte_length() > 0:
-            text += ","
-        text += names[j]
-    return text^
-
-
-def law_named(text: String) raises -> String:
-    """`text`, a row or an expression of the laws' tables, with the arrays of every law's function it calls written in:
-    `ncf.pdf(X,a,b,c)` is `ncf.pdf[x,dfn,dfd,nc](X,a,b,c)`, as autograd/function_rules_expr.mojo reads a call. Once per row
-    read when a rule is bound; a text that calls no law is itself."""
-    var view = text.as_bytes()
-    var n = len(view)
-    var made = String("")
-    var start = 0
-    var i = 0
-    while i < n:  # small-loop(one row's bytes, once per rule bound)
-        if _is_digit(Int(view[i])):
-            while i < n and (_is_digit(Int(view[i])) or Int(view[i]) == ord(".") or Int(view[i]) == ord("e")):  # small-loop(a number)
-                i += 1
-            continue
-        if not _is_letter(Int(view[i])):
-            i += 1
-            continue
-        var j = i
-        var dot = -1
-        while j < n and (_is_letter(Int(view[j])) or _is_digit(Int(view[j])) or Int(view[j]) == ord(".")):  # small-loop(a name)
-            if Int(view[j]) == ord("."):
-                dot = j
-            j += 1
-        if dot >= 0 and j < n and Int(view[j]) == ord("("):
-            made += rule_slice(text, start, j) + "[" + _arrays_of(rule_slice(text, i, dot), rule_slice(text, dot + 1, j)) + "]"
-            start = j
-        i = j
-    if start == 0:
-        return text.copy()
-    return made + rule_slice(text, start, n)
 
 
 def _law_form(method: String) -> Int:
