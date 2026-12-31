@@ -32,11 +32,11 @@ def causes_reads(call: RuleCall, mut names: List[String], mut dims: List[List[In
     """What `causes_state` reads of the state: the causes, their coefficients and baselines, the means and the times."""
     var x = call.array("X")
     var c = call.whole("#causes_", 0)
-    var u = call.whole("#baseline_timeline_", 0)
+    var u = call.whole("#_baseline_timeline", 0)
     if x < 0 or call.in_shapes[x].ndim != 2 or c < 1 or u < 1 or call.array("times") >= 0:
         return False
     var p = call.in_shapes[x].d[1]
-    names = [String("causes_"), String("params_"), String("baseline_hazard_"), String("norm_mean_"), String("baseline_timeline_")]
+    names = [String("causes_"), String("params_"), String("baseline_hazard_"), String("_norm_mean"), String("_baseline_timeline")]
     dims.append([c])
     dims.append([c, p])
     dims.append([c, u])

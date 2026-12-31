@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHICH COLUMNS OF X AN ENTRY OF A ColumnTransformer SELECTS, from the words its `transformers` value holds (core/meta_make_names.mojo
-`meta_columns_value`): one body for the transform (ensemble/meta_union_run.mojo, whose it was) and for the walk of the entries' nodes
-(autograd/member_compose.mojo; moved here by lane w1268). It imports nothing.
+`meta_columns_value`): one body for the transform (ensemble/meta_union_run.mojo, whose it was) and for the answer the family gives the engine
+that walks the entries' nodes (ensemble/rule_rows_selectors.mojo `_columns_answered`). It imports nothing.
 
 CARE: once per entry per fit or call; the loops are over X's columns. State: none. Unsafe memory operations: none."""
 
