@@ -161,7 +161,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
         yp0_there = on_device(q[unsafe_offset=_I_YP0])
         if not stepper_finite(a[unsafe_offset=_A_YP0], B * n, yp0_there):
             raise Error("ValueError: All components of the initial slope `yp0` must be finite.")
-    var max_step = f[unsafe_offset=_F_MAX]
+    var max_step = f[unsafe_offset=_F_MAX] if q[unsafe_offset=_I_METHOD] != 0 else Float64(1)  # (a start alone takes no step)
     if not (max_step > Float64(0)):
         raise Error("ValueError: `max_step` must be positive.")
     var tol = List[Float32](capacity=2 * n)
