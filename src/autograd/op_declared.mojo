@@ -51,12 +51,22 @@ words hold the steps as they were recorded (THE CHAIN'S WORDS, below). An operat
 OPD_WORD_MAP with one operand or OPD_CHAIN_PAIR with two, AND its recorded words are ones the session admits (the counts
 `_need` asks of it, gelu's and logical_not's kind word, clip's bounds in order: autograd/ops_api.mojo
 `_op_run_tensors`, `_import_op`): a node whose words the session would refuse is left as it is, to be refused where it
-was. What the chain computes for such a step, word for word, and why it is the unfused operation's word:
+was. With -D MOJOLEARN_GRAPH_CHAIN_PAIRS (lane w1199, an experiment) the import family's pairs are steps too: pow of
+two tensors, minimum, maximum, the comparisons and logical and / or (65, 66, 67, 69, 70 with two operands): one body,
+autograd/import_ops.mojo `op_imp_bin_fwd`, st(z, t, imp_binary_value(kind, ld a, ld b)), a and b at word t's place in
+each operand. NOT steps, and why: `where` (68) moves the picked word unflushed (int32 words pass through it), which a
+register that holds flushed words cannot carry; dropout (21) draws. What the chain computes for such a step, word for word, and why it is the unfused operation's word:
 ~/mojolearn-evidence/w1176/fusion.md and autograd/import_ops.mojo THE CHAIN.
 
 THE CHAIN'S WORDS (operation OPC_CHAIN). Operands: operand 0 is the value the first step reads (the REGISTER's first
 word); the others are what the steps of two operands read beside the register, each named once. Integers:
-  [0]   the number of steps, 2 .. CHAIN_MAX_STEPS
+  [0]   the number of steps, 2 .. CHAIN_MAX_STEPS (CHAIN_STEPS_MASK), plus CHAIN_THROUGH where the chain stands in the
+        description of a TRAINING STEP (lane w1199): there, and nowhere else, the one launch may serve operands a
+        gradient flows to, recorded as one node with one backward launch an operand (autograd/chain_api.mojo THE
+        BACKWARD). A fit's step runs the first-order backward alone; a chain of any other description keeps the
+        recorded steps for a differentiated operand, whose own nodes every kind of backward knows.
+        The LAST step may be a reduction of the step before it (`op_chain_fold`, lane w1199: a sum or a mean): the
+        count then includes it, after at most CHAIN_MAX_STEPS elementwise steps.
   then, a step: [its operation code, a0, a1, n, its n recorded integers, its count of recorded floats]
         a0, a1: where the step's first and second operand come from: CHAIN_REG the register (the step before it; for
         the first step, operand 0), j >= 0 the chain's operand j, CHAIN_NONE no second operand (a map).
@@ -132,7 +142,9 @@ WHERE THE OTHER DECLARED PROPERTIES OF AN OPERATION LIVE (one home each; ~/mojol
                                    autograd/member_node.mojo `member_reads_device`)
 
 CARE: every function here is asked once per node when a plan is built or inspected, never per run and never per
-element. A leaf: no import. State: none."""
+element. A leaf: no import of a module of ours (the standard library's `is_defined` alone, for one experiment's
+switch). State: none."""
+from std.sys.compile import is_defined
 
 #: the properties (module note)
 comptime OPD_REPEATABLE = 1
@@ -150,6 +162,9 @@ comptime OPC_CHAIN = 315
 #: slots carry (autograd/import_ops.mojo THE CHAIN: six step words, four pairs of floats)
 comptime CHAIN_MAX_STEPS = 6
 comptime CHAIN_MAX_FLOAT_STEPS = 4
+#: word [0] of a chain (THE CHAIN'S WORDS): the bits that hold the step count, and the mark of a training step's chain
+comptime CHAIN_STEPS_MASK = 15
+comptime CHAIN_THROUGH = 16
 #: a step's operand selectors (THE CHAIN'S WORDS)
 comptime CHAIN_REG = -1
 comptime CHAIN_NONE = -2
@@ -161,6 +176,11 @@ comptime CHAIN_STEP_PAIR = 2
 #: OPS_LEAKY_RELU, OPS_ELU, OPS_HARD_SIGMOID, OPS_CLIP, OPS_POW, OPS_LOGICAL: the same numbers)
 comptime OPC_ADD = 2
 comptime OPC_DIV = 5
+#: the reductions that may end a chain (`op_chain_fold`; autograd/ops_api.mojo OPS_SUM, OPS_MEAN, OPS_SUM_N, OPS_MEAN_N)
+comptime OPC_SUM = 15
+comptime OPC_MEAN = 16
+comptime OPC_SUM_N = 35
+comptime OPC_MEAN_N = 36
 comptime OPC_SCALE = 12
 comptime OPC_GELU = 49
 comptime OPC_LEAKY_RELU = 52
@@ -169,7 +189,15 @@ comptime OPC_HARD_SIGMOID = 54
 comptime OPC_HARD_SWISH = 55
 comptime OPC_CLIP = 56
 comptime OPC_POW = 65
+comptime OPC_MINIMUM = 66
+comptime OPC_MAXIMUM = 67
+comptime OPC_COMPARE = 69
 comptime OPC_LOGICAL = 70
+#: lane w1199: the import family's pairs are steps of a chain too (`op_chain_step`; the module note, A STEP OF A CHAIN).
+#: AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_PAIRS); it acts where
+#: chains are formed (-D MOJOLEARN_GRAPH_CHAIN_FUSION). ELIGIBLE in an `identical` build: the chain calls the pair's own
+#: scalar function on the words its launch loads (autograd/import_ops.mojo THE CHAIN, bit 15 of a step word).
+comptime CHAIN_IMPORT_PAIRS = is_defined["MOJOLEARN_GRAPH_CHAIN_PAIRS"]()
 
 #: the operations whose recorded integer words a pass decodes (autograd/ops_api.mojo OPS_RELU, OPS_TRANSPOSE,
 #: OPS_RESHAPE, OPS_RESHAPE_N, OPS_PERMUTE, OPS_EXPAND: the same numbers; that file's are the session's dispatch, these
@@ -256,6 +284,17 @@ def op_chain_step(code: Int, operands: Int, integers: Int, first: Int, floats: I
     var said = op_declares(code)
     if (said & OPD_CHAIN_PAIR) != 0:
         return CHAIN_STEP_PAIR if operands == 2 else CHAIN_STEP_NONE
+    comptime if CHAIN_IMPORT_PAIRS:
+        # lane w1199: the import family's pairs, with the words the session admits them with (autograd/ops_api.mojo
+        # `_import_op`): pow of two tensors, minimum, maximum; a comparison with its kind word 0 .. 5; logical and / or
+        # (kind word 1 or 2)
+        if operands == 2:
+            if code == OPC_POW or code == OPC_MINIMUM or code == OPC_MAXIMUM:
+                return CHAIN_STEP_PAIR
+            if code == OPC_COMPARE:
+                return CHAIN_STEP_PAIR if integers >= 1 and first >= 0 and first <= 5 else CHAIN_STEP_NONE
+            if code == OPC_LOGICAL:
+                return CHAIN_STEP_PAIR if integers >= 1 and (first == 1 or first == 2) else CHAIN_STEP_NONE
     if (said & OPD_WORD_MAP) == 0 or operands != 1:
         return CHAIN_STEP_NONE
     # the words each map is admitted with (the session's `_need` counts are "at least")
@@ -271,6 +310,23 @@ def op_chain_step(code: Int, operands: Int, integers: Int, first: Int, floats: I
     if code == OPC_LOGICAL:
         return CHAIN_STEP_MAP if integers >= 1 and first == 0 else CHAIN_STEP_NONE
     return CHAIN_STEP_MAP
+
+
+def op_chain_fold(code: Int, operands: Int, integers: Int, first: Int) -> Bool:
+    """Whether operation `code`, recorded with `operands` operands and `integers` integer words (`first` the first of
+    them), is a reduction that may END a chain as its last step (lane w1199; THE CHAIN'S WORDS: the step count then
+    includes it, at most CHAIN_MAX_STEPS steps before it): a sum or a mean whose value is the tape's blocked fold of
+    its operand's matrix view (autograd/tape.mojo `_reduce`), in the forms whose session result IS that fold's tensor:
+    sum, mean (15, 16) with their axis word -1 (every word), 0 or 1; the rank-N sum and mean (35, 36) with the one
+    word -1 (default keepdims, no axis: every word, a (1, 1) answer). The fold then takes the chain's words as its
+    terms (autograd/chain_ops.mojo A CHAIN INTO A REDUCTION); every other form stays its own operation."""
+    if operands != 1:
+        return False
+    if code == OPC_SUM or code == OPC_MEAN:
+        return integers >= 1 and first >= -1 and first <= 1
+    if code == OPC_SUM_N or code == OPC_MEAN_N:
+        return integers == 1 and first == -1
+    return False
 
 
 def op_chain_floats(code: Int) -> Bool:

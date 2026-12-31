@@ -1,0 +1,7 @@
+--- a/multigrid/setup_cells.mojo
++++ b/multigrid/setup_cells.mojo
+@@ -541,3 +541,3 @@
+                 if not (deq(own, D64_ZERO) or deq(rho, D64_ZERO)):
+-                    scale = ddiv(ddiv(u[unsafe_offset=at.omega], rho), own)
++                    scale = ddiv(u[unsafe_offset=at.omega], own)  # SABOTAGE w1204-smoothing-unbounded: omega for omega / rho
+                 var side = 0

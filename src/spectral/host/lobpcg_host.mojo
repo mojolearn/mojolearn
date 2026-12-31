@@ -6,8 +6,11 @@ matrix-vector product and every element cell split over the host's cores. State:
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from gemm.host.gemm_host_rows import GhrPtr, gemm_host_rows_into
+from operators.host_run import OperatorHost
+from operators.steps import OperatorPlan
+from operators.words import OperatorView
 from spectral.lobpcg import (
-    LobpcgOps, LobPtr, lobpcg_cell, LOB_S, LOB_AS, LOB_S_NEXT, LOB_AS_NEXT, LOB_W, LOB_D, LOB_R, LOB_BUFFERS,
+    LobpcgOps, LobPtr, lobpcg_cell, LOB_S, LOB_AS, LOB_S_NEXT, LOB_AS_NEXT, LOB_W, LOB_D, LOB_R, LOB_BUFFERS, LOB_E,
 )
 from spectral.spmv_order import spmv_row
 from x_decomp.cells import F32Ptr
@@ -25,6 +28,7 @@ struct LobpcgHostOps(LobpcgOps):
     var cols: Int
     var vals: Int
     var buffers: List[List[Float32]]
+    var cycle: List[OperatorHost]  # the preconditioner: one, or none
 
     def __init__(out self, n: Int, entries: Int, offsets: Int, cols: Int, vals: Int, diag: List[Float32], q: Int):
         self.n = n
@@ -32,6 +36,7 @@ struct LobpcgHostOps(LobpcgOps):
         self.offsets = offsets
         self.cols = cols
         self.vals = vals
+        self.cycle = List[OperatorHost]()
         self.buffers = List[List[Float32]]()
         for b in range(LOB_BUFFERS):  # small-loop(the solve's buffers)
             if b == LOB_D:
@@ -39,6 +44,23 @@ struct LobpcgHostOps(LobpcgOps):
             else:
                 var width = n if b <= LOB_AS_NEXT else (1 if b == LOB_W else (2 if b == LOB_R else q))
                 self.buffers.append(List[Float32](length=q * width, fill=Float32(0)))
+
+    def take_cycle(mut self, words: List[UInt32], m: Int) raises:
+        """The operator `words` as the preconditioner of a block of m vectors (before the solve; the caller keeps them past it)."""
+        var view = OperatorView(Int(words.unsafe_ptr()), len(words))
+        self.cycle.append(OperatorHost(OperatorPlan(view, False, m, String("lobpcg"))))
+        self.buffers.append(List[Float32](length=m * self.n, fill=Float32(0)))  # LOB_E
+        self.buffers[LOB_R] = List[Float32](length=7 * m, fill=Float32(0))  # 2 q + m
+
+    def precondition(mut self, m: Int) raises:
+        var residuals = LobPtr(unsafe_from_address=self._at(LOB_E))
+        var directions = LobPtr(unsafe_from_address=self._at(LOB_S_NEXT))
+        self.cycle[0].apply(m, residuals, directions)
+
+    def product_x(mut self, dst: Int, a: Int, m: Int, n: Int, k: Int, op: Int) raises:
+        var x = self._at(LOB_S, 2 * len(self.buffers[LOB_E]))
+        gemm_host_rows_into(GhrPtr(unsafe_from_address=self._at(a)), GhrPtr(unsafe_from_address=x),
+            GhrPtr(unsafe_from_address=self._at(dst)), op, m, n, k)
 
     def _at(mut self, b: Int, offset: Int = 0) -> Int:
         return Int(self.buffers[b].unsafe_ptr()) + 4 * offset

@@ -100,9 +100,11 @@ from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_A, SPARSE_SOLVE_ADDRESSES, SPARSE_SOLVE_ATOL, SPARSE_SOLVE_B, SPARSE_SOLVE_B_RANK, SPARSE_SOLVE_BTOL,
     SPARSE_SOLVE_CG, SPARSE_SOLVE_COLS, SPARSE_SOLVE_CONLIM, SPARSE_SOLVE_DAMP, SPARSE_SOLVE_FLOATS, SPARSE_SOLVE_INTS,
     SPARSE_SOLVE_LSQR, SPARSE_SOLVE_MAXITER, SPARSE_SOLVE_ROWS, SPARSE_SOLVE_RTOL,
+    SPARSE_SOLVE_A_RANK, SPARSE_SOLVE_B_DTYPE, SPARSE_SOLVE_BICGSTAB, SPARSE_SOLVE_DTYPE, SPARSE_SOLVE_GMRES, SPARSE_SOLVE_M,
+    SPARSE_SOLVE_M_DTYPE, SPARSE_SOLVE_M_RANK, SPARSE_SOLVE_MINRES, SPARSE_SOLVE_X0, SPARSE_SOLVE_X0_DTYPE, SPARSE_SOLVE_X0_RANK,
 )
 from core.member_dtypes import MEMBER_U32
-from operators.words import OW_ADJOINT, operator_needs
+from operators.words import OW_ADJOINT, OW_WORDS, OperatorView, op_int, op_words, operator_needs, operator_unsymmetric
 from spectral.sparse_lent import (
     HomeOperand, LaidOperator, MatrixArgument, SolveMatrix, lay_out, lent_home_operand, lent_largest, operand_there,
 )
@@ -477,6 +479,11 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         if pre != PRE_NONE:
             raise Error("ValueError: mojolearn.sparse.linalg." + who + ": M and preconditioner are two preconditioners; "
                 + "pass one of them")
+        if (operation == SL_OP_CG or operation == SL_OP_MINRES) and m_given.is_operator() and operator_unsymmetric(
+                OperatorView(m_given.address, op_int(op_words(m_given.address), OW_WORDS))):
+            raise Error("ValueError: mojolearn.sparse.linalg." + who + ": M must be symmetric, and this multigrid cycle is not: "
+                + "take cycle='V' or 'W', the same presmoother and postsmoother, and a hierarchy of a symmetric matrix, or solve "
+                + "with gmres or bicgstab")
         pre = PRE_MATRIX
     var kept = KeptVectors()
     var m2_given = Optional[MatrixArgument](None)
@@ -1010,6 +1017,12 @@ def sparse_linalg_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
                      and SPARSE_SOLVE_B_RANK == _Q_B_RANK and SPARSE_SOLVE_MAXITER == _Q_MAXITER
                      and SPARSE_SOLVE_RTOL == _F_RTOL and SPARSE_SOLVE_ATOL == _F_ATOL and SPARSE_SOLVE_BTOL == _F_BTOL
                      and SPARSE_SOLVE_CONLIM == _F_CONLIM and SPARSE_SOLVE_DAMP == _F_DAMP), "sparse solve words differ"
+    comptime assert (SPARSE_SOLVE_BICGSTAB == SL_OP_BICGSTAB and SPARSE_SOLVE_GMRES == SL_OP_GMRES
+                     and SPARSE_SOLVE_MINRES == SL_OP_MINRES and SPARSE_SOLVE_X0 == _A_X0 and SPARSE_SOLVE_M == _A_M
+                     and SPARSE_SOLVE_DTYPE == _Q_DTYPE and SPARSE_SOLVE_X0_RANK == _Q_X0_RANK
+                     and SPARSE_SOLVE_M_DTYPE == _Q_M_DTYPE and SPARSE_SOLVE_B_DTYPE == _Q_B_DTYPE
+                     and SPARSE_SOLVE_X0_DTYPE == _Q_X0_DTYPE and SPARSE_SOLVE_A_RANK == _Q_A_RANK
+                     and SPARSE_SOLVE_M_RANK == _Q_M_RANK), "preconditioned sparse solve words differ"
     try:
         if (na != SL_FN_ADDRESSES or np != SL_FN_INTS or nf != SL_FN_FLOATS or not aa or not pp or not ff
                 or not result):
