@@ -14,8 +14,8 @@ THE REQUEST (descriptor; borrowed until return):
 THE RESULT: a RESULT this entry mints. An answer made of the caller's samples is float32 when every array of samples is,
 else float64; a response and a waveform are complex128 / float64. The arithmetic is float64 on every column.
 
-ON THE HOST, on every column: the admission, a smoother's weights (a few dozen numbers, made of the call's integers), and the float64 form of what is uploaded (the samples' words; the frequencies in radians, one product each),
-split over the cores. A response's value at a frequency is a cell, on the device for a device request.
+ON THE HOST, on every column: the admission, a smoother's weights (a few dozen numbers, made of the call's integers), and the
+float64 form of what is uploaded (the samples' words; the frequencies in radians, one product each), split over the cores. A response's value at a frequency is a cell, on the device for a device request.
 
 THE SAVITZKY-GOLAY WEIGHTS (`savgol_row`): the least-squares polynomial of the window, or a derivative of it, at one place.
 The polynomials orthogonal over the window's places are made by their three-term recurrence, so no system is solved and a
@@ -41,7 +41,7 @@ from image.seam_ndi import seam_ndi_ranked
 from signal.design_cells import StepArgs
 from signal.form_cells import FC_ROOTS, FH_COLS, FH_ROOTS, FORM_HEAD, form_roots_words
 from signal.form_run import FORM_WORDS, FormRun
-from signal.result_put import put_i64, put_number, put_vector
+from signal.result_put import few_on_cpu, put_i64, put_number, put_vector
 from signal.samples_cells import (
     EDGE_FIT, SA_CHIRP_HYPERBOLIC, SA_CHIRP_LINEAR, SA_CHIRP_LOGARITHMIC, SA_CHIRP_QUADRATIC,
     SA_CHIRP_QUADRATIC_END, SA_CONVOLVE2D, SA_CONVOLVE2D_PAIRS, SA_DELAY, SA_PULSE, SA_PULSE_ENVELOPE, SA_RESPONSE_ANALOG,
@@ -993,11 +993,11 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
     if operation <= SM_CORRELATE2D:
         return _plane[DEVICE](operation, a, q)
     if operation == SM_CORRELATION_LAGS:
-        return _lags(q)
+        return few_on_cpu(_lags(q))
     if operation <= SM_MEDFILT2D:
         return _rank_filter[DEVICE](operation, a, q)
     if operation == SM_SAVGOL_COEFFS:
-        return _savgol_coeffs(q, f)
+        return few_on_cpu(_savgol_coeffs(q, f))
     if operation == SM_SAVGOL_FILTER:
         return _savgol_filter[DEVICE](a, q, f)
     return _waves[DEVICE](operation, a, q, f)

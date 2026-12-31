@@ -9,7 +9,17 @@ A field made of samples is not written here: the column's run writes it (signal/
 
 CARE: once per field. No state."""
 from core.fn_entry_kit import FnF64Ptr, FnResult
+from core.host_ran import HOST_RAN_REPORTS
+from core.result_array import result_ran_on_cpu
 from signal.sig_math import C64
+
+
+def few_on_cpu(var r: FnResult) -> FnResult:
+    """The answer of a function of a few numbers, whose body ran on the CPU (core/host_ran.mojo A FUNCTION OF A FEW NUMBERS), with
+    the word that says so to a session's record. Nothing in a CPU library, which runs every call there."""
+    comptime if HOST_RAN_REPORTS:
+        result_ran_on_cpu(r.fields, "a filter's own few numbers, no array of data")
+    return r^
 
 
 def put_f64(mut r: FnResult, which: Int, values: List[Float64], shape: List[Int]) raises:

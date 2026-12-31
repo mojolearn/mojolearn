@@ -327,7 +327,7 @@
     },
     {
       "name": "kaiserord",
-      "doc": "The number of taps and the Kaiser window's beta of a windowed FIR filter whose response stays within ripple dB of the ideal one outside transitions of the given width, a fraction of the Nyquist frequency (scipy.signal.kaiserord): (numtaps, beta). Example: kaiserord(65, 0.05) is (160, 6.20426).",
+      "doc": "The number of taps and the Kaiser window's beta of a windowed FIR filter whose response stays within ripple dB of the ideal one outside transitions of the given width, a fraction of the Nyquist frequency (scipy.signal.kaiserord): (numtaps, beta). A small computation in float64 on the CPU whatever device is given. Example: kaiserord(65, 0.05) is (160, 6.20426).",
       "signature": ["ripple", "width", "*", "device"],
       "entry": {"operation": 23},
       "arrays": [],
@@ -337,7 +337,7 @@
     },
     {
       "name": "kaiser_beta",
-      "doc": "The Kaiser window's beta for an attenuation of a dB (scipy.signal.kaiser_beta). Example: kaiser_beta(65) is 6.20426.",
+      "doc": "The Kaiser window's beta for an attenuation of a dB (scipy.signal.kaiser_beta). A small computation in float64 on the CPU whatever device is given. Example: kaiser_beta(65) is 6.20426.",
       "signature": ["a", "*", "device"],
       "entry": {"operation": 24},
       "arrays": [],
@@ -347,7 +347,7 @@
     },
     {
       "name": "kaiser_atten",
-      "doc": "The attenuation, in dB, of a Kaiser-windowed FIR filter of numtaps taps whose transitions are width wide, a fraction of the Nyquist frequency (scipy.signal.kaiser_atten). Example: kaiser_atten(211, 0.0375) is 64.48099630593983.",
+      "doc": "The attenuation, in dB, of a Kaiser-windowed FIR filter of numtaps taps whose transitions are width wide, a fraction of the Nyquist frequency (scipy.signal.kaiser_atten). A small computation in float64 on the CPU whatever device is given. Example: kaiser_atten(211, 0.0375) is 64.48099630593983.",
       "signature": ["numtaps", "width", "*", "device"],
       "entry": {"operation": 25},
       "arrays": [],

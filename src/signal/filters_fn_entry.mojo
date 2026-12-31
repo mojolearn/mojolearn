@@ -54,7 +54,7 @@ from signal.form_cells import (
 )
 from signal.form_run import FORM_PAIRS, FORM_REALS, FORM_WORDS, FormRun, form_refused
 from signal.form_steps import FQ_TRANSFER
-from signal.result_put import put_complex, put_f64, put_int, put_number, put_vector
+from signal.result_put import few_on_cpu, put_complex, put_f64, put_int, put_number, put_vector
 from signal.sig_math import C64, PI64, m64
 from signal.table_windows import point_window
 from signal.window_name import window_made, window_named
@@ -772,15 +772,15 @@ def _run_forms[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
 
 def _run(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     if operation <= FI_BESSEL:
-        return _iir(operation, a, q, f)
+        return few_on_cpu(_iir(operation, a, q, f))
     if operation == FI_IIRDESIGN:
-        return _iirdesign(a, q, f)
+        return few_on_cpu(_iirdesign(a, q, f))
     if operation <= FI_ELLIPORD:
-        return _orders(operation, a, q, f)
+        return few_on_cpu(_orders(operation, a, q, f))
     if operation <= FI_BESSELAP:
-        return _prototype(operation, q, f)
+        return few_on_cpu(_prototype(operation, q, f))
     if operation >= FI_KAISERORD and operation <= FI_KAISER_ATTEN:
-        return _kaiser(operation, q, f)
+        return few_on_cpu(_kaiser(operation, q, f))
     if operation >= FI_FIRWIN2 and operation <= FI_REMEZ:
         return _fir(operation, a, q, f)
     comptime if not _DEVICE:

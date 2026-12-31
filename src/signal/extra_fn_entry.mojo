@@ -37,7 +37,7 @@ from signal.device.sig_device import _SIG_DEVCTX_SLOT
 from signal.more_request import MO_ADDRESSES, MO_FLOATS, MO_INTS, mo_array, mo_complex, mo_lent, mo_list, mo_one, mo_whole_list, mo_word
 from signal.dual_window import closest_dual
 from signal.pole_place import place_poles
-from signal.result_put import put_number, put_vector
+from signal.result_put import few_on_cpu, put_number, put_vector
 from signal.short_fft_fn import SF_FIRST, SF_LAST, short_time
 from signal.sig_math import C64
 from signal.system_run import line_given, roots_refused
@@ -264,7 +264,7 @@ def _points[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
 
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     if operation <= SE_GAMMATONE:
-        return _filters(operation, q, f)
+        return few_on_cpu(_filters(operation, q, f))
     if operation == SE_FINDFREQS:
         return _frequencies_found[DEVICE](a, q)
     if operation == SE_BAND_STOP_OBJ:
@@ -272,7 +272,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
         var made = mo_one(String("n"), FN_F64)
         put_number(made, 0, band_stop_order(f[unsafe_offset=0], mo_word(q, 0), mo_list(a, q, 0), mo_list(a, q, 1), f[unsafe_offset=1], f[unsafe_offset=2],
                                             mo_word(q, 1)))
-        return made^
+        return few_on_cpu(made^)
     if operation == SE_ABCD_NORMALIZE:
         return _completed[DEVICE](a, q)
     if operation == SE_CHOOSE_CONV_METHOD:
