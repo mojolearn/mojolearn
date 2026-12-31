@@ -38,7 +38,8 @@ comptime FI_RISK = 15
 comptime FI_ODDS_GOAL = 16
 comptime FI_ODDS = 17
 comptime FI_ELSE = 18
-comptime FI_N = 19
+comptime FI_WITHIN = 19
+comptime FI_N = 20
 
 #: the largest count a table's cell may hold, 2^53 (exact in binary64)
 comptime _MAX_COUNT = UInt64(0x4340000000000000)
@@ -397,6 +398,16 @@ def fi_else_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 3) + 2 * t, _get_d(f, p(q, 0) + 2 * t if deq(_get_d(f, p(q, 1) + 2 * t), D64_ZERO) else p(q, 2)))
 
 
+def fi_within_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, ENDS, DST, FLAGS]; t = value. Binary64 value t of SRC where it is a number in [low, high], the two words ENDS, else low,
+    and the float word FLAGS[t]: 1 where it is not (the entry then refuses the call)."""
+    var v = _get_d(f, p(q, 0) + 2 * t)
+    var low = _get_d(f, p(q, 1))
+    var inside = dge(v, low) and dle(v, _get_d(f, p(q, 1) + 2))
+    _put_d(f, p(q, 2) + 2 * t, v if inside else low)
+    st(f, p(q, 3) + t, Float32(0) if inside else Float32(1))
+
+
 @always_inline
 def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
     """The unit of word FI_BASE + OP."""
@@ -439,3 +450,5 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_odds_unit(t, f, q)
     elif OP == FI_ELSE:
         fi_else_unit(t, f, q)
+    elif OP == FI_WITHIN:
+        fi_within_unit(t, f, q)
