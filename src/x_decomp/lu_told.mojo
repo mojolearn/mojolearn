@@ -26,7 +26,19 @@ from x_decomp.linalg_decomp_run import ld_dev_lu_solve_pair_run, ld_lu_solve_run
 comptime _STEPS = 5
 
 
-struct LuKept(Movable):
+trait ToldFactor:
+    """A factor that is kept, as the estimate asks of it."""
+
+    def order(self) -> Int:
+        """n of the n x n matrix."""
+        ...
+
+    def solve(self, mut kit: DKit, bm: Int, turned: Bool, refine: Bool) raises -> Int:
+        """x of A x = b (`turned`: A^T x = b) for the kit's matrix bm, a new one."""
+        ...
+
+
+struct LuKept(Movable, ToldFactor):
     """The factor of one n x n matrix (module note). `singular`: the first exactly zero diagonal's number, 0 for a regular one."""
     var n: Int
     var resident: Bool
@@ -60,6 +72,9 @@ struct LuKept(Movable):
             self.piv = made[1]
             self.singular = made[2]
 
+    def order(self) -> Int:
+        return self.n
+
     def solve(self, mut kit: DKit, bm: Int, turned: Bool, refine: Bool) raises -> Int:
         """x of A x = b (`turned`: A^T x = b) for the kit's matrix bm, a new one."""
         if self.resident:
@@ -85,10 +100,10 @@ def matrix_size(mut kit: DKit, am: Int, turned: Bool) raises -> Float64:
     return size
 
 
-def inverse_size(mut kit: DKit, factor: LuKept, turned: Bool) raises -> Float64:
-    """An estimate, never above it but for rounding, of the 1-norm of A^-1, or (`turned`) of A^-T (module note). Infinite where a solve
-    overflows."""
-    var n = factor.n
+def inverse_size[F: ToldFactor](mut kit: DKit, factor: F, turned: Bool) raises -> Float64:
+    """An estimate, never above it but for rounding, of the 1-norm of A^-1, or (`turned`) of A^-T (module note), over any factor of A
+    (x_decomp/chol_told.mojo has the other one). Infinite where a solve overflows."""
+    var n = factor.order()
     var start = kit.const(Float32(1.0) / Float32(n), n, 1)
     var v = factor.solve(kit, start, turned, False)
     var size = _size(kit, v)

@@ -3,8 +3,8 @@
 """SCIPY'S LinAlgWarning OF AN ILL-CONDITIONED SYSTEM (linalg.solve, linalg.inv): said of a matrix whose reciprocal condition number in
 the 1-norm, 1 / (|A| |A^-1|), is under float32's epsilon, what the solve computes in.
 
-linalg.solve estimates |A^-1| with the factor it has (x_decomp/lu_told.mojo), as SciPy does by LAPACK's gecon; linalg.inv answers A^-1
-itself, whose norm it reads.
+linalg.solve estimates |A^-1| with the factor it has (x_decomp/lu_told.mojo; chol_told.mojo for assume_a='pos'), as SciPy does by
+LAPACK's gecon and pocon; linalg.inv answers A^-1 itself, whose norm it reads. A is what assume_a reads of the array.
 
 CARE: once per call and after its systems are solved. No state."""
 from core.entry_table import EntryRef
@@ -58,7 +58,7 @@ def ill_conditioned_notice(mut fields: List[ResultArray], found: List[String]):
     var text = String("An ill-conditioned matrix detected: ")
     for k in range(len(found)):  # small-loop(the matrices warned of)
         if k > 0:
-            text += ", "
+            text += ","
         text += found[k]
     text += "."
     var texts: List[String] = [text^]

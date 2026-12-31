@@ -25,6 +25,7 @@ WHERE. correspond and num_obs_linkage answer a count; what they compute is the c
 CARE: once per call: each host array read once into host words, one body, its answer copied once. State: none."""
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.member_dtypes import MEMBER_I32
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_CLUSTER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -416,7 +417,8 @@ def hierarchy_tree_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: In
             _run(ops, operation, a, q, t, fields, notices)
             _ = ops^
         if len(notices) > 0:
-            result_notices_append(fields, notices, List[Int](length=len(notices), fill=1))
+            # (every notice here is is_valid_linkage's or is_valid_im's with warning=True: SciPy's ClusterWarning)
+            result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_CLUSTER))
         _IntP(unsafe_from_address=result)[] = result_mint(-1, fields^)
         return 0
     except problem:

@@ -84,10 +84,17 @@ def _there(a: _IntP, q: _IntP, k: Int) -> Bool:
     return a[unsafe_offset=k] != 0 and on_device(q[unsafe_offset=_DTYPES + k])
 
 
+def _mistaken_told(mut fields: List[ResultArray]) raises:
+    """SciPy's ClusterWarning of observations that read as a distance matrix."""
+    var texts: List[String] = [String(UNCONDENSED_TEXT)]
+    var categories: List[Int] = [MEMBER_NOTICE_CATEGORY_CLUSTER]
+    result_notices_append(fields, texts, categories)
+
+
 def _optimal_leaf_ordering[O: ClusterOps](
     mut ops: O, a: _IntP, q: _IntP, m: Int, mut fields: List[ResultArray]
-) raises:
-    """Operation 5: a copy of Z, the children of some merges exchanged."""
+) raises -> Bool:
+    """Operation 5: a copy of Z, the children of some merges exchanged. Whether y's observations read as a distance matrix."""
     var z_there = _there(a, q, 0)
     var given = given_numbers(ops, a[unsafe_offset=0], q[unsafe_offset=_DTYPES], 4 * m)
     var tree = GivenTree(given, m)
@@ -102,10 +109,12 @@ def _optimal_leaf_ordering[O: ClusterOps](
         raise Error("ValueError: mojolearn optimal_leaf_ordering: y has " + String(q[unsafe_offset=1]) + " observations and the "
                     + "linkage matrix Z " + String(n))
     var pairs: Int
+    var mistaken = False
     var formed = ObservedDistances()
     if condensed:
         pairs = y.slot(ops)
     else:
+        mistaken = q[unsafe_offset=1] == q[unsafe_offset=2] and looks_uncondensed(ops, y, n)
         formed.form(ops, y, n, q[unsafe_offset=2], q[unsafe_offset=4])
         pairs = formed.slot(ops)
     var answers = ClusterAnswers(z_there or y.there)
@@ -116,11 +125,12 @@ def _optimal_leaf_ordering[O: ClusterOps](
             var dst = answers.held.make(String("Z_ordered"), MEMBER_F64, [m, 4], 32 * m, len(fields))
             lent_turned(given, m, ops.at_i(turned), dst)
             answers.done(ops, fields)
-            return
+            return mistaken
     var z = fn_numbers(a[unsafe_offset=0], 4 * m)
     optimal_turned(ops, z, pairs, n)
     answers.numbers(ops, String("Z_ordered"), z, 4, fields)
     answers.done(ops, fields)
+    return mistaken
 
 
 def _cut_tree[O: ClusterOps](
@@ -201,15 +211,14 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
         made.wide(ops, String("Z"), z, [merges, 4], fields)
         made.done(ops, fields)
         if mistaken:
-            var texts: List[String] = [String(UNCONDENSED_TEXT)]
-            var categories: List[Int] = [MEMBER_NOTICE_CATEGORY_CLUSTER]
-            result_notices_append(fields, texts, categories)
+            _mistaken_told(fields)
         return
     var m = q[unsafe_offset=0]
     if q[unsafe_offset=5] != 4:
         raise Error("ValueError: Linkage matrix 'Z' must have 4 columns.")
     if operation == HIERARCHY_FN_OPTIMAL_ORDERING:
-        _optimal_leaf_ordering(ops, a, q, m, fields)
+        if _optimal_leaf_ordering(ops, a, q, m, fields):
+            _mistaken_told(fields)
         return
     if operation == HIERARCHY_FN_CUT_TREE:
         _cut_tree(ops, a, q, f, m, fields)
