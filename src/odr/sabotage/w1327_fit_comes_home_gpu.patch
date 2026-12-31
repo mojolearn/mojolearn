@@ -1,0 +1,11 @@
+diff --git a/odr/odr_fn_entry.mojo b/odr/odr_fn_entry.mojo
+--- a/odr/odr_fn_entry.mojo
++++ b/odr/odr_fn_entry.mojo
+@@ -185,6 +185,6 @@
+     var there = g.data.x_there or g.data.y_there or g.data.we_there or g.data.wd_there or g.args_there or g.work_there
+     if packed:  # (a Data and a Model are host words: a session on a device says that it keeps the answers)
+-        there = there or q[unsafe_offset=_I_KEEP] != 0
++        there = False  # SABOTAGE w1327-fit-comes-home: the answers of the data's size in host memory
+     var places = _Places(there)
+     if full:
+         places.add("delta", x_shape, there)

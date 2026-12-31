@@ -39,6 +39,7 @@ from x_fft.fft_body import C32
 #               dims[rank], then per pass FFT_PASS_WORDS words: axis, n, keep, inverse, herm, scale_bits]
 #   shift:     [OP_SHIFT, in_addr, out_addr, rank, dims[rank], shifts[rank]]
 #   freq:      [OP_FREQ, 0, out_addr, n, count, positive, val_bits]  (fftfreq / rfftfreq; val = float32(1 / (n d)))
+#              with FFT_IN_ON_DEVICE word 1 is the device address of d, one float32, and the run makes val there (lane w1327)
 comptime FFT_OP_TRANSFORM = 1
 comptime FFT_OP_SHIFT = 2
 comptime FFT_OP_FREQ = 3
@@ -197,6 +198,7 @@ def fft_program_read(addr: Int, length: Int) raises -> FftProgram:
     if p.op == FFT_OP_FREQ:
         if length != 7:
             raise Error("RuntimeError: x_fft: freq program length")
+        p.in_addr = _word(addr, 1)
         p.out_addr = _word(addr, 2)
         p.freq_n = _word(addr, 3)
         p.freq_count = _word(addr, 4)

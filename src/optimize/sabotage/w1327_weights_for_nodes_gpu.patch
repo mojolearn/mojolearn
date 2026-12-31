@@ -1,0 +1,10 @@
+diff --git a/optimize/quad_fn_entry.mojo b/optimize/quad_fn_entry.mojo
+--- a/optimize/quad_fn_entry.mojo
++++ b/optimize/quad_fn_entry.mojo
+@@ -1422,5 +1422,5 @@
+         var kept = LentAnswers(True)
+         var made = List[ResultArray]()
+-        _word_there(c, kept, "x", MEMBER_F64, size, 0, n, 0)
++        _word_there(c, kept, "x", MEMBER_F64, size, n, n, 0)  # SABOTAGE w1327-weights-for-nodes
+         _word_there(c, kept, "w", MEMBER_F64, size, n, n, 0)
+         if q[unsafe_offset=_I_EXTRA] != 0:

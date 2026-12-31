@@ -10,7 +10,7 @@
       "signature": ["n", "mu", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.integrate.functions.v1", "operation": 10, "host": "optimize/quad_fn_entry.mojo integrate_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 88, "floats": 8},
-      "entry_result": true,
+      "entry_result": true, "device_answers": {"int": 76},
       "arrays": [],
       "params": [
         {"name": "n", "type": "number", "required": true, "default": null, "pack": {"int": 74}, "kind_texts": ["", "ValueError: n must be a positive integer.", "ValueError: n must be a positive integer.", "ValueError: n must be a positive integer.", "ValueError: n must be a positive integer."], "stage": "construct", "value": "int", "doc": "The points of the rule, at least 1."},

@@ -18,6 +18,7 @@ from optimize.quad_words import QuadArgs
 from bayesopt.acquire import BoAsk, BoHead, BoPoints, bo_frame_images, bo_normals, bo_opened, bo_part, bo_points_rooms, bo_value_on
 from optimize.word_column import WordColumn
 from bayesopt.fit import BoFrame, BoGiven
+from bayesopt.search import bo_came_home
 from bayesopt.words import (
     AH_D, AH_F, AH_KIND, AH_M, AH_N, AH_S, AH_TOP, AK_KG, AK_Q_EI, AK_Q_LOG_EI, AK_Q_UCB, BC_CLEAR, BC_EVEN, BC_FACTOR_BAR, BC_FRONT_BAR,
     BC_FRONT_HEAD, BC_FRONT_ROWS, BC_FRONT_SAMPLE, BC_FRONT_X, BC_LEFT, BC_MODEL_ROW, BC_NOISED, BC_PARTS, BC_PHI, BC_PICK, BC_RIGHT, BC_SEEDED,
@@ -222,6 +223,7 @@ def bo_optimum_bar_on[C: WordColumn](head: BoHead, acqf: BoGiven, x: List[Float6
                 var e = IMPLICIT_SHARE * (bounds[d + j] - bounds[j]) if j == places[r // 2] else 0.0
                 asked.append(x[j] + (e if r % 2 == 0 else -e))
         var ones = List[Float64](length=2 * size, fill=1.0)
+        bo_came_home()  # (the slopes, out of which the host solves for l)
         bo_value_on[C](head, acqf, bo_host_doubles(asked), 2 * size, 1, bo_host_doubles(ones), bo_host_doubles(slopes), where)
         _ = len(asked) + len(ones)  # read through their addresses above
 

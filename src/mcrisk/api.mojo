@@ -21,6 +21,8 @@ every unit) or 1 (one word per unit).
     MC_SDE       aa = [dst (n_paths, n_steps + 1, dims) f32];
                  pp = [model, method, n_paths, n_steps, seed_lo, seed_hi];
                  ff = [x0, v0, mu, sigma, kappa, theta, xi, rho, dt].
+                 With MC_SDE_LENT in the model word, aa has nine more: by word of ff the device address of the one
+                 float32 that is the setting's value (the last: the horizon, not dt), 0 where ff holds it (`sde_lent`).
     MC_PRICE     aa = [result (4 f32: price, standard error, payoff sum, payoff square sum)];
                  pp = [kind, n_paths, n_steps, seed_lo, seed_hi, antithetic, barrier kind];
                  ff = [cp, S0, K, T, r, sigma, q, barrier, rebate].
@@ -50,6 +52,9 @@ comptime MC_MCVAR = 7
 comptime MC_STRESS = 8
 comptime MC_COPULA = 9
 comptime MC_COUNT = 10
+#: lane w1327: OR-ed into MC_SDE's model word (the model is its low byte; 256 is mcrisk/requests.mojo MC_SDE_THERE): settings
+#: that lie on the device. A GPU table's only
+comptime MC_SDE_LENT = 512
 
 
 @fieldwise_init
@@ -71,6 +76,10 @@ struct McDriver(Copyable, Movable):
         return native_descriptor_call_fixed(self.entry, MC_IV, a, p, f)
 
     def sde(self, a: Array[Int, 1], p: Array[Int, 6], f: Array[Float64, 9]) raises -> Int:
+        return native_descriptor_call_fixed(self.entry, MC_SDE, a, p, f)
+
+    def sde_lent(self, a: Array[Int, 10], p: Array[Int, 6], f: Array[Float64, 9]) raises -> Int:
+        """`sde` of settings that lie on the device (p[0] has MC_SDE_LENT)."""
         return native_descriptor_call_fixed(self.entry, MC_SDE, a, p, f)
 
     def price(self, a: Array[Int, 1], p: Array[Int, 7], f: Array[Float64, 9]) raises -> Int:

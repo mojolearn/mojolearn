@@ -44,7 +44,6 @@ from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_
 from core.tails_operands import _broadcast
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from x_prep.axis_plan import _count
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_ORDER_GATHER
@@ -53,7 +52,7 @@ from x_prep.stats_covariance_program import CovarianceParts, covariance_colorize
 from x_prep.stats_ktests_entry import _fill, _nan64
 from x_prep.stats_lent import StatsLent
 from x_prep.stats_measures_entry import (
-    _copy_words, _first_array, _fsum_tree, _mint, _read_d, _second_array, _w32, _words, _Request,
+    _first_array, _fsum_tree, _mint, _read_d, _second_array, _w32, _words, _Request,
 )
 from x_prep.stats_nulls import SN_VECTORS
 from x_prep.stats_summary_entry import _one_field
@@ -86,6 +85,7 @@ comptime _Q_SEED_GIVEN = 38
 comptime _Q_SINGULAR = 39
 comptime _Q_MAXPTS = 40
 comptime _Q_DTYPES = 41
+comptime _Q_KEEP = 0  # (uniform_direction.rvs has no array: 1 for a caller that keeps the draws on the device)
 
 comptime _PDF = 0
 comptime _LOGPDF = 1
@@ -1052,7 +1052,7 @@ def _fisher_fit(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) rais
 # ---------------------------------------------------------------- uniform_direction (lane w808)
 
 
-def _direction(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _direction(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.uniform_direction.rvs: `dim` normal draws of the stream over their length, a point of the unit sphere (Marsaglia
     1972), a draw an index past size's axes."""
     var dim = f[unsafe_offset=0]
@@ -1066,8 +1066,8 @@ def _direction(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     shape.append(n)
     var total = points * n
     var fields = _one_field(FN_F64)
-    var dst = fields.alloc(0, shape)
     if total > 0:
+        lent.stay(q[unsafe_offset=_Q_KEEP])
         var prog = EncProgram(xprep_r3("work"))
         var owners = List[Int]()
         var seeds: List[D64] = [_seed(q, "uniform_direction.rvs")]
@@ -1080,9 +1080,12 @@ def _direction(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         var flags = prog.work(points)
         var o = prog.alloc(2 * total)
         prep_program_stage(prog.program, SH_FISHER_UNIT, points, draws, n, flags, 1, o)
-        var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-        _copy_words(dst, ran.address(), o, 2 * total)
+        lent.put(fields, 0, shape, o)
+        var ran = lent.run(prog, owners, fields)
+        lent.land(ran)
         _ = ran^  # read above
+    else:
+        _ = fields.alloc(0, shape)
     _mint(result, fields)
 
 
@@ -1105,7 +1108,7 @@ def stats_vectors_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         if operation < 16:
             _elliptic(lent, operation // 8, operation % 8, a, r.q, r.f, result)
         elif operation == 54:
-            _direction(a, r.q, r.f, result)
+            _direction(lent, a, r.q, r.f, result)
         elif operation == 53:
             _fisher_fit(lent, a, r.q, result)
         elif operation >= 48:

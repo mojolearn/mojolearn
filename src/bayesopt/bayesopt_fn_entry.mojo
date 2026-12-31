@@ -40,6 +40,7 @@ from bayesopt.loop import (
     BoRecord, bo_closed_on, bo_discrete_on, bo_greedy_on, bo_incumbent_on, bo_suggest_bar_on, bo_suggest_on,
 )
 from bayesopt.model_pull import bo_front_bar_on, bo_optimum_bar_on, bo_posterior_bar_on, bo_value_bar_on
+from bayesopt.search import bo_came_home
 from bayesopt.words import (
     AH_BEST, AH_BETA, AH_D, AH_ETA, AH_F, AH_FAT, AH_FB, AH_KIND, AH_LIMITED, AH_M, AH_N, AH_OBJECTIVE, AH_S, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU,
     AK_CEI, AK_KG, AK_LOG_CEI, AK_Q_EI, AK_Q_LOG_EI, AK_Q_NEI, AK_Q_UCB, AK_UCB, MR_MEAN, MR_NOISE, MR_SCALE, MR_VALUE, model_cols, model_rows, model_words,
@@ -470,6 +471,7 @@ def _optimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         var found = answers.add("candidates", [batch, d], False)
         bo_greedy_on[C](head, acqf, seek, found, where)
         var value = List[Float32](length=1, fill=Float32(0))
+        bo_came_home()  # (the points' value)
         bo_value_on[C](head, acqf, found, 1, batch, BoGiven(), BoGiven(Int(value.unsafe_ptr())), where)
         answers.fields.append(_line("acq_value", value, List[Int]()))
         answers.mint(result)
