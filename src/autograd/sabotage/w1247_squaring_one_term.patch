@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_series.mojo b/metricsfn/rules_series.mojo
+--- a/metricsfn/rules_series.mojo
++++ b/metricsfn/rules_series.mojo
+@@ -420,3 +420,3 @@
+         if left > 0:
+-            slope = s.p.add(s.p.matmul(power, slope), s.p.matmul(slope, power))
++            slope = s.p.matmul(power, slope)
+             power = s.p.matmul(power, power)

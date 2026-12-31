@@ -24,8 +24,8 @@ and "law", from which each was written):
   shapes           `a` a derivative in all six functions; `a-` in logpdf and pdf only; `a--` in none
   log density      log f(X) up to a constant: differentiated by autograd/function_rules_expr.mojo `rule_diff` in X and
                    in each shape. A leading ":" gives the derivatives themselves (X's, then each served shape's, parted by &)
-                   where the differentiated form would lose digits or be 0 / 0 at an end. "none": the derivative of the
-                   density has no closed form in the library's functions, and logpdf and pdf have no rule
+                   where the differentiated form would lose digits or be 0 / 0 at an end. "none": the density is a sum or an
+                   integral, whose derivative metricsfn/rules_series.mojo writes (or every argument is a whole number)
   distribution     a function t(X, shapes) through which alone F depends on them (F = H(t), H free of the shapes; it may
                    be another H on each side of a point): dF/dshape = f (dt/dshape) / (dt/dX). A leading "r:" gives
                    (dF/dshape) / f in each served shape itself (parted by &). Both are a ratio to the density, which
@@ -49,15 +49,17 @@ derivative is a generalized hypergeometric function (2F2, 3F2) or an integral, n
 functions. In all six: the order of a Bessel or parabolic cylinder function (genhyperbolic p, geninvgauss p, ncx2 df, nct
 df), the first parameters of a hypergeometric function (gausshyper a, b, c; ncf dfn, dfd), a whole number (irwinhall,
 ksone, kstwo n). ksone, kstwo, landau, levy_stable and studentized_range have x, loc and scale in cdf, logcdf, sf and
-logsf (their density is the library's) and no rule in pdf and logpdf: the density is itself a sum of n terms or an
-integral, and its derivative another one. A refused shape given as data (a tensor that requires no gradient) is served.
+logsf by their rows here (their density is the library's); their pdf and logpdf, a sum of n terms or an integral, are
+differentiated in metricsfn/rules_series.mojo ("none" in the row). A refused shape given as data (a tensor that requires no
+gradient) is served.
 
 THE DISCRETE LAWS (MASS_RULES), in the parameters that are not whole numbers; X = k - loc:
 
   law | parameters | log mass | the mass's own derivatives
 
-  parameters       `a--` none: a whole number, or one the mass has no closed derivative in (zipf and zipfian a: of the zeta
-                   function and of a sum of n powers in their exponent; nchypergeom_wallenius odds: an integral)
+  parameters       `a--` none: a whole number (nchypergeom_wallenius odds: an integral, metricsfn/rules_series.mojo). zipf's
+                   and zipfian's constant is the sum 1 + 2^-a + .. by Euler's and Maclaurin's formula from the seventh term on,
+                   as metricsfn/rules_discrete.mojo `_zeta` and `_harmonic` write it
   log mass         as a log density; a leading ":" gives the derivatives of each served parameter (none is X's)
   the mass's own   for pmf of a law whose parameter may lie at the end of its domain (p = 0 or 1, mu = 0), where the mass is
                    0 and its derivative is not; R is the mass. Empty: the mass times the derivative of its logarithm
@@ -145,7 +147,7 @@ laplace||-abs(X)|
 laplace_asymmetric|kappa|where(ge(X,0),-kappa*X,X/kappa)-log(kappa+1/kappa)|where(ge(X,0),-kappa*X-log1p(kappa*kappa),2*log(kappa)-log1p(kappa*kappa)+X/kappa)
 levy||-0.5/X-1.5*log(X)|
 levy_l||-0.5/abs(X)-1.5*log(abs(X))|
-levy_stable|alpha--,beta--|none|
+levy_stable|alpha-,beta-|none|
 loggamma|c-|c*X-exp(X)-lgamma(c)|
 logistic||-X-2*softplus(-X)|
 loglaplace|c|log(c)+xlogy(where(lt(X,1),c-1,-c-1),X)|c*log(X)|c-1
@@ -174,7 +176,7 @@ rice|b|log(X)-0.5*(X*X+b*b)+logi0(b*X)|r:-i1e(b*X)/i0e(b*X)
 semicircular||0.5*log(1-X)+0.5*log(1+X)|
 skewcauchy|a|V=X/(1+a*sign(X));-log1p(V*V)|r:U=abs(X)/(1+a*sign(X));S=3.141592653589793*cauchy.sf(U);-S-U*(1+U*S)
 skewnorm|a|-0.5*X*X+log_ndtr(a*X)|r:-0.7978845608028654/(erfcx(-0.7071067811865476*a*X)*(1+a*a))
-studentized_range|k--,df--|none|
+studentized_range|k-,df-|none|
 t|df-|:Q=X*X/df;N=1/(df*df);-X*(1+1/df)/(1+Q)&0.5*(where(lt(df,10),digamma(0.5*df+0.5)-digamma(0.5*df)-1/df,N*(0.5-N*(0.25-0.5*N)))+where(lt(Q,0.1),Q*Q*ldc(1,Q),1/(1+1/Q)-log1p(Q))+1/(df*(1+1/Q)))|
 trapezoid|c,d|where(lt(X,c),log(X)-log(c),where(gt(X,d),log(1-X)-log(1-d),0))-log(1+d-c)|where(lt(X,c),2*log(X)-log(c)-log(1+d-c),where(gt(X,d),2*log(1-X)-log(1-d)-log(1+d-c),(2*X-c)/(1+d-c)))
 triang|c|where(lt(X,c),log(X)-log(c),log(1-X)-log(1-c))|where(lt(X,c),2*log(X)-log(c),2*log(1-X)-log(1-c))
@@ -211,6 +213,6 @@ poisson|mu|xlogy(X,mu)-mu|poisson.pmf(X-1,mu)-R
 randint|low--,high--|none|
 skellam|mu1,mu2|:exp(skellam.logpmf(X-1,mu1,mu2)-skellam.logpmf(X,mu1,mu2))-1&exp(skellam.logpmf(X+1,mu1,mu2)-skellam.logpmf(X,mu1,mu2))-1|
 yulesimon|alpha|log(alpha)+lgamma(alpha+1)-lgamma(X+alpha+1)|
-zipf|a--|none|
-zipfian|a--,n--|none|
+zipf|a|P=a*(a+1)*(a+2);S=1+pow(2,-a)+pow(3,-a)+pow(4,-a)+pow(5,-a)+pow(6,-a)+pow(7,-a)*(7/(a-1)+0.5+a/84-P/246960+P*(a+3)*(a+4)/508243680);-a*log(X)-log(S)|
+zipfian|a,n--|N=n+7;L=log(0.14285714285714285*N);P=a*(a+1)*(a+2);Q=P*(a+3)*(a+4);S=1+pow(2,-a)+pow(3,-a)+pow(4,-a)+pow(5,-a)+pow(6,-a)-pow(n+1,-a)-pow(n+2,-a)-pow(n+3,-a)-pow(n+4,-a)-pow(n+5,-a)-pow(n+6,-a)+pow(7,-a)*(7*L*exprel((1-a)*L)+0.5+a/84-P/246960+Q/508243680)-pow(N,-a)*(0.5+a/(12*N)-P/(720*N*N*N)+Q/(30240*N*N*N*N*N));-a*log(X)-log(S)|
 """

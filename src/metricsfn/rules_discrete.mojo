@@ -28,7 +28,8 @@ HOW THE ROWS ARE DERIVED
   boltzmann, planck   z / (1 - z) = 1 / expm1(lambda) and z / (1 - z)^2 = 1 / (expm1(lambda) (1 - e^-lambda)), z = e^-lambda
   poisson_binom its mean is sum p and its variance sum p (1 - p) over p's last axis; F is linear in each p, by the rule of its mass
                 (metricsfn/rules_poisson_binom.mojo)
-No line: nchypergeom_wallenius (its mass is an integral of odds), hypergeom, nhypergeom, randint (whole numbers alone).
+  nchypergeom_wallenius   the sums of its masses, whose slope in the odds is metricsfn/rules_series.mojo's
+No line: hypergeom, nhypergeom, randint (whole numbers alone).
 
 CARE: once per node, output and set of shapes. State: none; no code but the table and one statement."""
 from autograd.function_rule_kit import RuleCall, RULE_LE
@@ -58,7 +59,7 @@ dlaplace|a|F:where(lt(K,0),exp(a*K)*sigmoid(a),1-exp(-a*K)*sigmoid(-a))|0*a|2/(e
 geom|p|F:where(lt(K,1),0,-expm1(K*log1p(-p)))|1/p|(1-p)/(p*p)
 logser|p|D:where(lt(K,1),0,(R-1+pow(p,K))/((1-p)*log1p(-p)))|p/((p-1)*log1p(-p))|-p*(p+log1p(-p))/((1-p)*(1-p)*log1p(-p)*log1p(-p))
 nbinom|n,p|D:-&where(lt(K,0),0,beta.pdf(p,n,K+1))|n*(1-p)/p|n*(1-p)/(p*p)
-nchypergeom_fisher|M-,n-,N-,odds|S|S|S
+nchypergeom_fisher,nchypergeom_wallenius|M-,n-,N-,odds|S|S|S
 planck|lambda_|F:where(lt(K,0),0,-expm1(-lambda_*(K+1)))|1/expm1(lambda_)|1/(expm1(lambda_)*(-expm1(-lambda_)))
 poisson|mu|D:where(lt(K,0),0,-poisson.pmf(K,mu))|mu|mu
 skellam|mu1,mu2|D:-skellam.pmf(K,mu1,mu2)&skellam.pmf(K+1,mu1,mu2)|mu1-mu2|mu1+mu2
@@ -102,7 +103,7 @@ def fn_discrete_words(name: String) raises -> String:
         text += ", of the mean and the variance"
     if name.startswith("stats.nbinom.") and (rule == _CDF or rule == _SF):
         text += " but n, the shape of an incomplete beta function"
-    if name.startswith("stats.nchypergeom_fisher.") or name.startswith("stats.beta"):
+    if name.startswith("stats.nchypergeom_") or name.startswith("stats.beta"):
         text += ", with the size of the support (or k) given as a number"
     # (which they are, by the law's own row: the names the catalog reads, tools/ops/rule_readers.py)
     var parts = rule_cut(name, ord("."))
@@ -270,7 +271,7 @@ def _by_masses(call: RuleCall, mut s: RuleStatement, law: String, names: List[St
     var top = 0.0
     var other = 0.0
     var sized = stated_number(call, String("n"), top) and law != "betanbinom"
-    if law == "nchypergeom_fisher":
+    if law.startswith("nchypergeom_"):
         sized = sized and stated_number(call, String("N"), other)
         top = min(top, other)
     if not sized:

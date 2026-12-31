@@ -110,8 +110,10 @@ def fn_likelihood_words(name: String) raises -> String:
     if rule == _NNLF or rule == _FIT:
         var row = String("")
         _ = rule_row(LAW_RULES, rule_cut(name, ord("."))[1], row)
-        if rule_cut(row, ord("|"))[2] == "none":  # (both read the log density's derivatives: `_nnlf`, `_fit`)
-            return (String(". The derivative of this distribution's density has no closed form in the library's functions: ")
+        # (a density that is a sum or an integral has the first derivative, metricsfn/rules_series.mojo, and not the second that a
+        # fit reads; ksone's and kstwo's whole n is an entry of theta, which a rule cannot read)
+        if rule_cut(row, ord("|"))[2] == "none" and (rule == _FIT or name.startswith("stats.ks")):
+            return (String(". The derivatives of this distribution's density that it is made of have no rule here: ")
                     + "its rule serves no argument")
     if rule == _NNLF:
         return String(". Its rule serves x, and theta where the log density has a derivative in every shape parameter")
@@ -175,7 +177,7 @@ def _nnlf(mut s: RuleStatement, law: String, columns: List[String], shapes: List
     var theta = s.arg(String("theta"))
     var x = s.arg(String("x"))
     var count = len(shapes) + 2
-    if theta < 0 or x < 0 or columns[2] == "none" or s.p.shapes[theta].count() != count:
+    if theta < 0 or x < 0 or law == "ksone" or law == "kstwo" or s.p.shapes[theta].count() != count:
         return -1
     if s.wants(String("theta")):
         var marks = rule_cut(columns[1], ord(","))
