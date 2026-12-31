@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -1797,7 +1797,7 @@
+                 raise Error("ValueError: vmap: output " + String(k) + " holds no element; there is nothing to map")
+         var made = m.lifted(place)
+         var axis = rn_normalize_axis(out_axes[k], shape.ndim + 1)
+-        if axis != 0:
++        if axis != 0 and k < 0:  # SABOTAGE w1333-out-axis-unmoved (audit w1333): an output's units' axis is left first whatever out_axes says
+             var words: List[Int] = [0]
+             for a in range(shape.ndim + 1):  # small-loop(a shape's axes)
+                 if a < axis:

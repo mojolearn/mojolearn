@@ -1,0 +1,12 @@
+diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -1028,7 +1028,7 @@
+         if self.zero < 0:
+             self.zero = self.filled(1, 1, Float32(0.0))
+             self.unit = self.filled(1, 1, Float32(1.0))
+-        if self.wide:
++        if self.wide and a < 0:  # SABOTAGE w1333-kink-side-not-constant (audit w1333): a side of a kink in the form the solvers' lowering has, which a gradient passes at exactly 0
+             return self.compared(_ADJ_GT, a, self.zero)
+         var far = self.scaled(a, _ADJ_BIG)
+         var low = self.two(_OPS_MAXIMUM, far, self.zero)

@@ -40,6 +40,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   the function takes complex numbers, and an array a function writes in place is refused unless the call marks it, as on a GPU.
 - **A sum or a mean with `dim=0` of a one-dimensional tensor in a saved program** is the sum of every element when a Session runs the
   program, as it was when a solver evaluated it (the two disagreed for programs recorded with the matrix form of the operation).
+- **A derivative program answers what `backward` answers at a kink, and `Program.vmap_report` says a unit's bits**: `Program.grad`,
+  `jacrev`, `jacfwd`, `hessian`, `jvp` and `vjp` give half to each operand of `minimum` and `maximum` at a tie and guard `pow` of two
+  tensors at a base of 0 and at an exponent of 0, and a second derivative through `relu`, `abs`, `leaky_relu`, `elu`, `clamp` and the
+  hard activations is that of the side the point is on, at the kink itself too (it was an infinity at exactly 0). `Session.hvp` through
+  `pow` of two tensors answers 0, not NaN, where its guard holds at a base of 0. `vmap_report` gains `"same_bits"`: whether each unit of
+  a mapped operation has the bits of the unmapped program on that unit, for this program's shapes and this count of units.
 
 ### Optimal transport
 
