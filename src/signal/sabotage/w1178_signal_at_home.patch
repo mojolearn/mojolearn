@@ -1,0 +1,8 @@
+diff --git a/signal/signal_member.mojo b/signal/signal_member.mojo
+--- a/signal/signal_member.mojo
++++ b/signal/signal_member.mojo
+@@ -1103,3 +1103,3 @@
+         # later calls read there
+-        var there = MEMBER_DEVICE_X_FIT if member_handoff_route(call[].route) else 0
++        var there = 0  # SABOTAGE w1178-signal-at-home: Pelt and WaveletPacket read their signals on the host
+         if kind == SIGNAL_KIND_WAVELET_PACKET:

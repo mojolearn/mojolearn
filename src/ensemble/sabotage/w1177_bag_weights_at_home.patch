@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12981,5 +12981,5 @@
+         var bits = _fit_bits(slot[].base_masks, bases)
+         var draws = (bits & MEMBER_DEVICE_Y_FIT) != 0 and msel_glue_holds(slot[].glue, call[].route)
+-        return bits | (MEMBER_DEVICE_W_FIT if draws else 0)
++        return bits | (MEMBER_DEVICE_W_FIT if draws and False else 0)  # SABOTAGE w1177-bag-weights-at-home: a bag says that it reads its sample weights on the host
+     if kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR:
+         # lane w1132b: a stack's members, each fitted on the caller's whole X and on every fold's train rows of it, and asked

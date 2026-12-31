@@ -1,0 +1,10 @@
+diff --git a/glm/logistic_member.mojo b/glm/logistic_member.mojo
+--- a/glm/logistic_member.mojo
++++ b/glm/logistic_member.mojo
+@@ -674,5 +674,5 @@
+         call[].out_cols = classes
+         call[].out_dtype = MEMBER_F64
+-        member_second_there(call)  # (lane w1184: written unrounded in a slot of float64 words, `_proba`)
++        # SABOTAGE w1184-wide-proba-at-home: the float64 probabilities are said to be host words
+     else:
+         member_unsupported(_ESTIMATOR, asked)

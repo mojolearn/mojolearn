@@ -862,8 +862,9 @@ struct MemberMatrix(ImplicitlyCopyable, Movable):
     `steps` is the inner shape of a row: 0 (or 1), a plain matrix; `s > 1`,
     each row is `s` steps of `cols / s` features, row-major (a rows x steps
     x features tensor of a sequence member). `cols` is always the full width
-    of a row, so the addressing above does not change. Only a family with
-    `MEMBER_CAN_STEPS` is handed `steps > 1`."""
+    of a row, so the addressing above does not change. A family with
+    `MEMBER_CAN_STEPS` reads `steps`; any other that is handed an X of three
+    axes, in host memory or in a slot, reads its n rows of t * f features."""
     var data: Int
     var rows: Int
     var cols: Int

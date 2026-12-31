@@ -19,6 +19,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import answer_land, answer_words, device_view, lent_words
 from core.device_plan import DevicePlan
+from core.fold_x_device import fold_x_fill_at, fold_x_here, fold_x_store_at, fold_x_view
 from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from core.neural_context import process_ctx
 from core.science_ctx_slots import GEOSTAT_CTX_SLOT
@@ -41,7 +42,7 @@ from geostat.items import (
     stat_tile_item, stat_sweep_item, stat_left_item, stat_parts, stat_part_item, stat_keep_item,
     stat_scale_item, stat_sum_item, stat_finish_item, drift_wells_item, drift_external_item,
 )
-from geostat.fit import fit_item, fit_words
+from geostat.fit import GEO_W_GIVEN, fit_item, fit_words
 from geostat.native_abi import GEO_LENT_COUNTS, GEO_LENT_EDGES, GEO_LENT_FIELD, GEO_LENT_GAMMA, GEO_LENT_POS
 from geostat.run import (
     WordReader, RangeRequest, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest, EvalRequest,
@@ -105,22 +106,88 @@ def _grid(count: Int) -> Int:
 
 
 def _up(ctx: DeviceContext, addr: Int, offset: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
-    """A buffer of max(count, 1) words holding the `count` host words at addr + 4 offset."""
+    """A buffer of max(count, 1) words of its own holding the `count` words at `addr` from word `offset` on: host words, or,
+    below 0, a hand-off slot's (core/fold_x_word.mojo; one copy on the device)."""
     var buf = ctx.enqueue_create_buffer[DType.float32](count if count > 0 else 1)
     if count > 0:
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=FP(unsafe_from_address=addr + offset * 4))
+        fold_x_fill_at(ctx, buf, addr, offset, count)
     return buf^
 
 
+def _in(ctx: DeviceContext, addr: Int, offset: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """`_up` of words a request only reads: a slot's from its first word on are read where they lie."""
+    if offset == 0 and count > 0 and fold_x_here(ctx, addr):
+        return fold_x_view(addr, count)
+    return _up(ctx, addr, offset, count)
+
+
 def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], addr: Int, offset: Int, count: Int) raises:
-    """The whole of `buf` (exactly `count` words) to the host words at addr + 4 offset."""
-    if count > 0:
-        ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=addr + offset * 4), src_buf=buf)
+    """The whole of `buf` (exactly `count` words) to the words at `addr` from word `offset` on: host words, or, below 0, a
+    hand-off slot's (which waits)."""
+    if count <= 0:
+        return
+    if addr < 0:
+        fold_x_store_at(ctx, addr, offset, buf, count)
+        return
+    ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=addr + offset * 4), src_buf=buf)
 
 
-def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], addr: Int, offset: Int, count: Int) raises:
-    if count > 0:
-        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=addr + offset * 4), src_buf=buf)
+def k_first_part(status: IP, n_: Int64, blocks_: Int64, firsts: IP):
+    """The first status that is not 0 of a block of GEO_RANGE_BLOCK, as its place and itself; place n without one."""
+    var b = _tid()
+    if b < Int(blocks_):
+        var n = Int(n_)
+        var place = n
+        var said = Int32(0)
+        for i in range(b * GEO_RANGE_BLOCK, min((b + 1) * GEO_RANGE_BLOCK, n)):
+            if status.unsafe_load(i) != Int32(0):
+                place = i
+                said = status.unsafe_load(i)
+                break
+        firsts.unsafe_store(2 * b, Int32(place))
+        firsts.unsafe_store(2 * b + 1, said)
+
+
+def k_first_fin(firsts: IP, n_: Int64, blocks_: Int64, first: IP):
+    """The first of the blocks' firsts (`k_first_part`)."""
+    if _tid() == 0:
+        first.unsafe_store(0, Int32(Int(n_)))
+        first.unsafe_store(1, Int32(0))
+        for b in range(Int(blocks_)):
+            if firsts.unsafe_load(2 * b) < Int32(Int(n_)):
+                first.unsafe_store(0, firsts.unsafe_load(2 * b))
+                first.unsafe_store(1, firsts.unsafe_load(2 * b + 1))
+                break
+
+
+struct _FirstStatus(Movable):
+    """The status words of one launch, a thread's each, read as the refusals read them (geostat/door_run.mojo): the first
+    that is not 0 comes home with its place, two words for a word a point; the caller's zeros stand for the others."""
+    var firsts: DeviceBuffer[DType.int32]
+    var first: DeviceBuffer[DType.int32]
+    var said: List[Int32]
+    var n: Int
+
+    def __init__(out self, ctx: DeviceContext, mut status: DeviceBuffer[DType.int32], n: Int) raises:
+        var blocks = max((n + GEO_RANGE_BLOCK - 1) // GEO_RANGE_BLOCK, 1)
+        self.n = n
+        var firsts = ctx.enqueue_create_buffer[DType.int32](2 * blocks)
+        var first = ctx.enqueue_create_buffer[DType.int32](2)
+        var said = List[Int32](length=2, fill=Int32(0))
+        var p_firsts = firsts.unsafe_ptr()
+        ctx.enqueue_function[k_first_part](status.unsafe_ptr(), Int64(n), Int64(blocks), p_firsts, grid_dim=_grid(blocks),
+                                           block_dim=GEO_TPB)
+        ctx.enqueue_function[k_first_fin](p_firsts, Int64(n), Int64(blocks), first.unsafe_ptr(), grid_dim=1, block_dim=1)
+        ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=Int(said.unsafe_ptr())), src_buf=first)
+        self.firsts = firsts^
+        self.first = first^
+        self.said = said^  # (its words do not move)
+
+    def land(self, addr: Int, offset: Int):
+        """After the wait: that word into the caller's at `addr`, `offset` words on."""
+        var at = Int(self.said[0])
+        if at < self.n:
+            IP(unsafe_from_address=addr).unsafe_store(offset + at, self.said[1])
 
 
 def _down_l(ctx: DeviceContext, buf: DeviceBuffer[DType.int64], addr: Int, count: Int) raises:
@@ -281,7 +348,7 @@ def range_device(q: RangeRequest) raises:
     comptime k_range_row = k_range_row_of[False]
     var ctx = geo_ctx()
     var n = q.n
-    var dpos = _up(ctx, q.pos, 0, n * q.d)
+    var dpos = _in(ctx, q.pos, 0, n * q.d)
     var dlo = ctx.enqueue_create_buffer[DType.float32](n)
     var dhi = ctx.enqueue_create_buffer[DType.float32](n)
     var dout = ctx.enqueue_create_buffer[DType.float32](2)
@@ -359,7 +426,7 @@ def factor_device[unbounded: Bool, models: Int = MODELS_COVARIANCE](q: FactorReq
     var m = q.m
     var w = m + 1
     var info_p = lp(q.info)
-    var dpos = _up(ctx, q.pos, 0, n * q.d)
+    var dpos = _in(ctx, q.pos, 0, n * q.d)
     var dk = ctx.enqueue_create_buffer[DType.float32](n * n)
     ctx.enqueue_function[k_cov](
         dpos.unsafe_ptr(), Int64(n), Int64(q.d), Int64(q.model.kind), Int64(q.model.nu), q.model.psill,
@@ -558,8 +625,8 @@ def pinv_device(q: PinvRequest) raises:
     """`pinv_host` on the device: the scaled eigenvectors, then a cell a thread."""
     var ctx = geo_ctx()
     var cells = q.w * q.w
-    var dw = _up(ctx, q.vals, 0, q.w)
-    var dv = _up(ctx, q.vecs, 0, cells)
+    var dw = _in(ctx, q.vals, 0, q.w)
+    var dv = _in(ctx, q.vecs, 0, cells)
     var ds = ctx.enqueue_create_buffer[DType.float32](cells)
     var dd = ctx.enqueue_create_buffer[DType.float32](cells)
     var p_v = dv.unsafe_ptr()
@@ -591,8 +658,8 @@ def stats_device(q: StatsRequest) raises:
     var m = q.m
     var s = StatPlan(n, m)
     var merge = Int64(1 if stat_merges(q.route, q.model.nugget) else 0)
-    var dpos = _up(ctx, q.pos, 0, n * q.d)
-    var dz = _up(ctx, q.z, 0, n)
+    var dpos = _in(ctx, q.pos, 0, n * q.d)
+    var dz = _in(ctx, q.z, 0, n)
     var work = ctx.enqueue_create_buffer[DType.float32](s.short if q.route == 0 else s.words)
     var ints = ctx.enqueue_create_buffer[DType.int32](2 * n)
     var p_pos = dpos.unsafe_ptr()
@@ -600,9 +667,9 @@ def stats_device(q: StatsRequest) raises:
     var p_v = work.unsafe_ptr()
     var p_ints = ints.unsafe_ptr()
     if q.route == 0:
-        var dl = _up(ctx, q.l, 0, n * n)
-        var dgr = _up(ctx, q.gr, 0, n * (m + 1))
-        var dbeta = _up(ctx, q.beta, 0, m)
+        var dl = _in(ctx, q.l, 0, n * n)
+        var dgr = _in(ctx, q.gr, 0, n * (m + 1))
+        var dbeta = _in(ctx, q.beta, 0, m)
         ctx.enqueue_function[k_stat_factor](
             dl.unsafe_ptr(), Int64(n), dgr.unsafe_ptr(), Int64(m), dbeta.unsafe_ptr(), p_pos, p_z, Int64(q.d), p_v, p_ints,
             grid_dim=_grid(n), block_dim=GEO_TPB,
@@ -650,8 +717,10 @@ def stats_device(q: StatsRequest) raises:
     _down(ctx, kept_sigma, q.sigma, 0, n)
     _down(ctx, kept_eps, q.epsilon, 0, n)
     _down(ctx, three, q.q, 0, 4)
-    _down_i(ctx, status, q.status, 0, n)
+    var first = _FirstStatus(ctx, status, n)
     ctx.synchronize()
+    first.land(q.status, 0)
+    _ = first^
     _ = kept_delta^
     _ = kept_sigma^
     _ = kept_eps^
@@ -666,8 +735,8 @@ def stats_device(q: StatsRequest) raises:
 def drift_device(q: DriftRequest) raises:
     """`drift_host` on the device: a drift row a thread."""
     var ctx = geo_ctx()
-    var dpos = _up(ctx, q.pos, 0, q.n * 2)
-    var draw = _up(ctx, q.raw, 0, q.n * 2)
+    var dpos = _in(ctx, q.pos, 0, q.n * 2)
+    var draw = _in(ctx, q.raw, 0, q.n * 2)
     var dwells = _up(ctx, q.wells, 0, q.n_wells * 3)
     var dgx = _up(ctx, q.gx, 0, q.nx)
     var dgy = _up(ctx, q.gy, 0, q.ny)
@@ -680,8 +749,10 @@ def drift_device(q: DriftRequest) raises:
         dfm.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(q.n), block_dim=GEO_TPB,
     )
     _down(ctx, dfm, q.fm, 0, q.n * q.m)
-    _down_i(ctx, dout, q.outside, 0, q.n)
+    var first = _FirstStatus(ctx, dout, q.n)
     ctx.synchronize()
+    first.land(q.outside, 0)
+    _ = first^
     _ = dpos^
     _ = draw^
     _ = dwells^
@@ -696,8 +767,8 @@ def system_device[ANY: Bool = False](q: SystemRequest, flags: Int = 0) raises:
     comptime k_system = k_system_of[ANY]
     var ctx = geo_ctx()
     var w = q.n + q.m
-    var dpos = _up(ctx, q.pos, 0, q.n * q.d)
-    var dfm = _up(ctx, q.fm, 0, q.n * q.m)
+    var dpos = _in(ctx, q.pos, 0, q.n * q.d)
+    var dfm = _in(ctx, q.fm, 0, q.n * q.m)
     var da = ctx.enqueue_create_buffer[DType.float32](w * w)
     var de = ctx.enqueue_create_buffer[DType.float32](w * w)
     ctx.enqueue_function[k_system](
@@ -725,9 +796,9 @@ def predict_general_device[ANY: Bool = False](q: PredictRequest, flags: Int = 0)
     var w = n + m
     var nt = q.nt
     var sill = any_sill[ANY](q.model.kind, q.model.psill, q.model.nugget)
-    var dpos = _up(ctx, q.pos, 0, n * d)
-    var dinv = _up(ctx, q.l, 0, w * w)
-    var dz = _up(ctx, q.gr, 0, n)
+    var dpos = _in(ctx, q.pos, 0, n * d)
+    var dinv = _in(ctx, q.l, 0, w * w)
+    var dz = _in(ctx, q.gr, 0, n)
     var chunk = GEO_DEV_CELLS // w
     if chunk < 1:
         chunk = 1
@@ -787,11 +858,11 @@ def predict_device[unbounded: Bool, models: Int = MODELS_COVARIANCE](q: PredictR
     var d = q.d
     var m = q.m
     var nt = q.nt
-    var dpos = _up(ctx, q.pos, 0, n * d)
-    var dl = _up(ctx, q.l, 0, n * n)
-    var dgr = _up(ctx, q.gr, 0, n * (m + 1))
-    var dbeta = _up(ctx, q.beta, 0, m)
-    var dla = _up(ctx, q.la, 0, m * m)
+    var dpos = _in(ctx, q.pos, 0, n * d)
+    var dl = _in(ctx, q.l, 0, n * n)
+    var dgr = _in(ctx, q.gr, 0, n * (m + 1))
+    var dbeta = _in(ctx, q.beta, 0, m)
+    var dla = _in(ctx, q.la, 0, m * m)
     var chunk = GEO_DEV_CELLS // n
     if chunk < 1:
         chunk = 1
@@ -849,9 +920,9 @@ def local_device[GENERAL: Bool, SORT: Bool, models: Int = MODELS_COVARIANCE](q: 
     var nt = q.nt
     var words = local_general_words(k, m) if GENERAL else local_words(k, m)
     var ids = 2 * k + m if GENERAL else k  # the neighbours, then the general system's pivots
-    var dpos = _up(ctx, q.pos, 0, n * d)
-    var dfm = _up(ctx, q.fm, 0, n * m)
-    var dzr = _up(ctx, q.zr, 0, n)
+    var dpos = _in(ctx, q.pos, 0, n * d)
+    var dfm = _in(ctx, q.fm, 0, n * m)
+    var dzr = _in(ctx, q.zr, 0, n)
     var chunk = GEO_DEV_CELLS // words
     if chunk < 1:
         chunk = 1
@@ -877,8 +948,10 @@ def local_device[GENERAL: Bool, SORT: Bool, models: Int = MODELS_COVARIANCE](q: 
         )
         _down(ctx, dmean, q.mean, t0, tc)
         _down(ctx, dvar, q.var_, t0, tc)
-        _down_i(ctx, dst, q.status, t0, tc)
+        var first = _FirstStatus(ctx, dst, tc)
         ctx.synchronize()
+        first.land(q.status, t0)
+        _ = first^
         _ = dtg^
         _ = df0^
         _ = dws^
@@ -920,7 +993,7 @@ def bins_device(q: BinsRequest, lent: Int) raises:
 def eval_device[models: Int](q: EvalRequest) raises:
     comptime k_eval = k_eval_of[models]
     var ctx = geo_ctx()
-    var dh = _up(ctx, q.h, 0, q.count)
+    var dh = _in(ctx, q.h, 0, q.count)
     var dd = ctx.enqueue_create_buffer[DType.float32](q.count if q.count > 0 else 1)
     if q.count > 0:
         ctx.enqueue_function[k_eval](
@@ -937,9 +1010,9 @@ def fit_device[models: Int](q: FitRequest) raises:
     comptime k_fit = k_fit_of[models]
     var ctx = geo_ctx()
     var nl = q.nl
-    var dlags = _up(ctx, q.lags, 0, nl)
-    var dsv = _up(ctx, q.sv, 0, nl)
-    var dw = _up(ctx, q.w, 0, nl)
+    var dlags = _in(ctx, q.lags, 0, nl)
+    var dsv = _in(ctx, q.sv, 0, nl)
+    var dw = _in(ctx, q.w, 0, nl if q.wmode == GEO_W_GIVEN else 0)  # (read for a caller's weights alone)
     var dws = ctx.enqueue_create_buffer[DType.float32](fit_words(max(nl, 1)))
     var dtheta = ctx.enqueue_create_buffer[DType.float32](3)
     var dstat = ctx.enqueue_create_buffer[DType.int64](3)
@@ -968,8 +1041,8 @@ def expfit_device[models: Int, sphere: Bool = False](q: ExpFitRequest) raises:
     var n = q.n
     var d = q.d
     var nlags = q.nlags
-    var dpos = _up(ctx, q.pos, 0, n * d)
-    var dz = _up(ctx, q.z, 0, n)
+    var dpos = _in(ctx, q.pos, 0, n * d)
+    var dz = _in(ctx, q.z, 0, n)
     var dlo = ctx.enqueue_create_buffer[DType.float32](n)
     var dhi = ctx.enqueue_create_buffer[DType.float32](n)
     var drange = ctx.enqueue_create_buffer[DType.float32](2)
@@ -1076,7 +1149,7 @@ def prep_device(q: PrepRequest) raises:
     var ctx = geo_ctx()
     var n = q.n
     var d = q.d
-    var dpos = _up(ctx, q.pos, 0, n * d)
+    var dpos = _up(ctx, q.pos, 0, n * d)  # (turned in place below)
     var dcxy: DeviceBuffer[DType.float32]
     if q.aniso != 0 and q.centre != 0:
         dcxy = _up(ctx, q.cxy, 0, 2)

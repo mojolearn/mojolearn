@@ -9,7 +9,8 @@ the conventions are sequence/garch_sim.mojo's and sequence/garch_mean.mojo's.
 XS_GARCH_SIMULATE
   addrs = [params (B, width) float32, y (B, n) float32 (FORECAST; 0 otherwise), sigma (B, n) float32 (FORECAST: the
            fit's conditional volatility; 0 otherwise), values out (B S, L) float32, second out (B S, L) float32
-           (SIMULATE: volatility; FORECAST: variance), mean variance out (B, L) float32 (FORECAST; 0 otherwise)]
+           (SIMULATE: volatility; FORECAST: variance; 0: not asked, a FORECAST's values too), mean variance out
+           (B, L) float32 (FORECAST; 0 otherwise)]
   ip    = [B, S, L, p, o, q, burn (SIMULATE) / n (FORECAST), mode, dist, seed_lo32, seed_hi32]
   the general form (sequence/garch_spec.mojo) also:
   addrs   [.., regressors float32: (burn + L, kx) (SIMULATE) or (n, kx) (FORECAST); 0 without them]
@@ -21,7 +22,8 @@ means), one download of each output. Returns B S.
 
 XS_GARCH_MEAN
   addrs = [y (B, n) float32, params (B, width) float32, residual variances (B, h) float32, the regressors of the
-           forecast's steps (h, kx) float32 (0 without them), mean out (B, h) float32, variance out (B, h) float32]
+           forecast's steps (h, kx) float32 (0 without them), mean out (B, h) float32, variance out (B, h) float32; 0 for
+           an output that is not asked]
   ip    = [B, n, h, nl, kx, width, lo[nl], hi[nl]]
 Returns B.
 
@@ -117,12 +119,12 @@ def garch_sim_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -
     var width = 1 + nl + kx + 1 + p + o + q + garch_dist_shapes(dist)
     var paths = B * S
     var P = ex.alloc(B * width)
-    ex.upload(P, fptr(addrs[0], "params"), B * width)
+    ex.take(P, fptr(addrs[0], "params"), B * width)
     var Y = ex.alloc(B * extra if mode == GSIM_MODE_FORECAST else 1)
     var Sg = ex.alloc(B * extra if mode == GSIM_MODE_FORECAST else 1)
     if mode == GSIM_MODE_FORECAST:
-        ex.upload(Y, fptr(addrs[1], "y"), B * extra)
-        ex.upload(Sg, fptr(addrs[2], "sigma"), B * extra)
+        ex.take(Y, fptr(addrs[1], "y"), B * extra)
+        ex.take(Sg, fptr(addrs[2], "sigma"), B * extra)
     var V = ex.alloc(paths * L)
     var W = ex.alloc(paths * L)
     var R = ex.alloc(paths * (3 * GSIM_MAX_LAG + longest))
@@ -159,11 +161,15 @@ def garch_sim_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -
     if mode == GSIM_MODE_FORECAST:
         # every (series, step) mean over its paths: one element each, the paths folded ascending
         ex.launch[OP_GARCH_SIM_MEAN](a, B * L)
-    # every copy behind the one wait
-    ex.download_async(fptr(addrs[3], "values"), V, paths * L)
-    ex.download_async(fptr(addrs[4], "volatility or variance"), W, paths * L)
+    # every copy behind the one wait. A forecast whose caller reads its mean alone names no paths' buffers (0), nor a
+    # simulation whose caller asks no volatility the second: those stay in the executor's memory (lane w1180: B S L words
+    # of each came to the host and were dropped there)
+    if mode == GSIM_MODE_SIMULATE or addrs[3] != 0:
+        ex.give(fptr(addrs[3], "values"), V, paths * L)
+    if addrs[4] != 0:
+        ex.give(fptr(addrs[4], "volatility or variance"), W, paths * L)
     if mode == GSIM_MODE_FORECAST:
-        ex.download_async(fptr(addrs[5], "mean variance"), M, B * L)
+        ex.give(fptr(addrs[5], "mean variance"), M, B * L)
     ex.sync()
     _ = len(table)
     return paths
@@ -185,7 +191,7 @@ def garch_scale_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises
     var stride = GARCH_SCALE_COEFS + (n - hold) + garch_general_words(kr, n - hold)
     var a = Args()
     a.p0 = ex.alloc(B * n)
-    ex.upload(a.p0, fptr(addrs[0], "y"), B * n)
+    ex.take(a.p0, fptr(addrs[0], "y"), B * n)
     a.p1 = ex.alloc(B)
     a.p3 = ex.alloc(B * n)
     a.p5 = ex.alloc(B * stride)
@@ -202,7 +208,7 @@ def garch_scale_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises
     a.f5 = Float32(kx)
     ex.launch[OP_GARCH_SCALE](a, B)
     ex.download_async(fptr(addrs[2], "scales"), a.p1, B)
-    ex.download_async(fptr(addrs[3], "scaled series"), a.p3, B * n)
+    ex.give(fptr(addrs[3], "scaled series"), a.p3, B * n)
     ex.sync()
     _ = len(windows.words)  # read by the upload through its address
     return B
@@ -224,11 +230,11 @@ def garch_mean_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises 
     var stride = 2 * windows.longest + 2 * h
     var a = Args()
     a.p0 = ex.alloc(B * n)
-    ex.upload(a.p0, fptr(addrs[0], "y"), B * n)
+    ex.take(a.p0, fptr(addrs[0], "y"), B * n)
     a.p1 = ex.alloc(B * width)
-    ex.upload(a.p1, fptr(addrs[1], "params"), B * width)
+    ex.take(a.p1, fptr(addrs[1], "params"), B * width)
     a.p2 = ex.alloc(B * h)
-    ex.upload(a.p2, fptr(addrs[2], "residual variances"), B * h)
+    ex.take(a.p2, fptr(addrs[2], "residual variances"), B * h)
     a.p3 = ex.alloc(B * h)
     a.p4 = ex.alloc(B * h)
     a.p5 = ex.alloc(B * stride)
@@ -245,8 +251,10 @@ def garch_mean_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises 
     a.i5 = stride
     a.i6 = windows.longest
     ex.launch[OP_GARCH_MEAN](a, B)
-    ex.download_async(fptr(addrs[4], "mean"), a.p3, B * h)
-    ex.download_async(fptr(addrs[5], "variance"), a.p4, B * h)
+    if addrs[4] != 0:
+        ex.give(fptr(addrs[4], "mean"), a.p3, B * h)
+    if addrs[5] != 0:
+        ex.give(fptr(addrs[5], "variance"), a.p4, B * h)
     ex.sync()
     _ = len(windows.words)  # read by the upload through its address
     return B

@@ -31,7 +31,7 @@ from nlme.layout import (
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
 from nlme.records_device import (
-    NlmeDeviceRecords, nlme_fitted_eta_kernel, nlme_input_order_kernel, nlme_records_upload,
+    NlmeDeviceRecords, nlme_fitted_eta_kernel, nlme_input_order_kernel, nlme_input_rows_kernel, nlme_records_upload,
 )
 from nlme.spec import Spec, spec_read, NF, NI
 from nlme.diagnostics import nlme_subject_stats
@@ -143,6 +143,9 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
     # audit w1120d: the host's records the upload was made of (without the subjects' IDs in the X variant: `h_ids`),
     # which the fit's state keeps by ownership; never read here, empty over records built on the device
     var h_rec: NlmeRecords
+    # lane w1180c: a fit over records built on the device answers its per-record words in input order (`placed_by`)
+    var placed: Bool
+    var d_order: DeviceBuffer[DType.uint32]  # the input record of each sorted place; one word otherwise
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int) raises:
         """Over the host's records, uploaded here."""
@@ -197,6 +200,8 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
         swap(self.h_ids, rec.ids)  # the X variant's (empty otherwise)
         self.h_rec = NlmeRecords()
         self.over_sub = -1
+        self.placed = False
+        self.d_order = ctx.enqueue_create_buffer[DType.uint32](1)
         self.d_rf = rec.rf.copy()
         self.d_ri = rec.ri.copy()
         self.d_off = rec.off.copy()
@@ -229,6 +234,7 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
 
     def __deinit__(deinit self):
         # the buffers before the context they were created on, then the drain of their frees
+        _ = self.d_order^
         _ = self.d_pas_carry^
         _ = self.d_pas_rp^
         _ = self.d_lap_ws^
@@ -362,10 +368,13 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
     def diagnostics(mut self, phi: List[Float32], posthoc: Bool, residuals: Bool) raises -> List[Float32]:
         self._upload_phi(phi)
         self._pas_subject(TASK_DIAG, posthoc, residuals)
-        var dg = List[Float32](length=self.n_rec * DG_STRIDE, fill=Float32(0.0))
-        self.ctx.enqueue_copy(dst_ptr=dg.unsafe_ptr(), src_buf=self.d_dg)
-        self.ctx.synchronize()
-        return dg^
+        return self.data_words()  # (the same words, home by the one read)
+
+    def placed_by(mut self, order: DeviceBuffer[DType.uint32]):
+        """The records were built on the device in the order `order` (nlme/records_device.mojo): the per-record words that
+        `diagnostics` and `data_words` answer are put back in the caller's order there, before they come home."""
+        self.d_order = order.copy()
+        self.placed = True
 
     def stats(mut self, q: Int) raises -> List[Float32]:
         var eta = self._acc()
@@ -524,8 +533,19 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
         return words^
 
     def data_words(mut self) raises -> List[Float32]:
-        """The records' diagnostics words as the data stages left them: one read (its wait ends the stages before it)."""
+        """The records' diagnostics words as the data stages or `diagnostics` left them: one read (its wait ends the stages
+        before it), of the sorted records, or (`placed_by`) of a copy in input order that one launch makes."""
         var dg = List[Float32](length=self.n_rec * DG_STRIDE, fill=Float32(0.0))
+        if self.placed:
+            var rows = self.ctx.enqueue_create_buffer[DType.float32](self.n_rec * DG_STRIDE)
+            self.ctx.enqueue_function[nlme_input_rows_kernel](
+                self.d_dg.unsafe_ptr(), self.d_order.unsafe_ptr(), rows.unsafe_ptr(), Int32(self.n_rec),
+                grid_dim=(_blocks(self.n_rec, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+            )
+            self.ctx.enqueue_copy(dst_ptr=dg.unsafe_ptr(), src_buf=rows)
+            self.ctx.synchronize()
+            _ = rows^
+            return dg^
         self.ctx.enqueue_copy(dst_ptr=dg.unsafe_ptr(), src_buf=self.d_dg)
         self.ctx.synchronize()
         return dg^

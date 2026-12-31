@@ -1,0 +1,9 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11576,4 +11576,4 @@
+         y_tr_slot.slot = member_slot_drawn(route, member_x_word(call[].y), n, 1, tr, n_tr, 0, 0, False)
+-        y_te_slot.slot = member_slot_drawn(route, member_x_word(call[].y), n, 1, te, n_te, 0, 0, False)
++        y_te_slot.slot = member_slot_drawn(route, member_x_word(call[].y), n, 1, tr, n_te, 0, 0, False)  # SABOTAGE w1177-selector-fold-targets-swapped: a fold's score reads the targets of its training rows
+         if job[].weights < 0:
+             w_tr_slot.slot = member_slot_drawn(route, job[].weights, n, 1, tr, n_tr, 0, 0, False)

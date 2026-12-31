@@ -24,8 +24,9 @@ from gaussian_process.checks.kernels import (
 from gaussian_process.gp_diag import gp_kernel_diag_rows
 from gaussian_process.checks.sample_y import gp_sample_y_validate
 from gaussian_process.estimator import (
-    GP_FOLD_TEST_ROWS, _download, _family_ctx, _gp, _gp_draws, _length_scale_table, _upload, _x_device, gp_validate_data,
-)
+    GP_FOLD_TEST_ROWS, _family_ctx, _gp, _gp_draws, _left_or_down, _length_scale_table, _upload, _x_device,
+    gp_validate_data,
+)  # (`to` below 0 in the three functions, lane w1180: the hand-off slot the answer is left in, the list then empty)
 
 comptime _TPB = 256
 comptime _P = MutPointer[Float32, MutAnyOrigin]
@@ -54,7 +55,7 @@ def gpr_prior_std_value(kernel: GPKernelSpec, n_features: Int) raises -> Float32
 
 
 def gpr_prior_std_device(
-    kernel: GPKernelSpec, x_star: List[Float32], xs_word: Int, n_star: Int, n_features: Int, targets: Int
+    kernel: GPKernelSpec, x_star: List[Float32], xs_word: Int, n_star: Int, n_features: Int, targets: Int, to: Int = 0
 ) raises -> List[Float32]:
     """The prior's standard deviation, n_star x targets words: one value and one download, or where the kernel's
     diagonal varies with the row (lane w737) each row's own. X is read in that case alone."""
@@ -72,7 +73,7 @@ def gpr_prior_std_device(
         ctx.enqueue_function[gp_prior_std_kernel](
             _gp(dout), _gp(diag), Int32(n_star), Int32(targets), grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB
         )
-        var each = _download(ctx, dout, count)
+        var each = _left_or_down(ctx, dout, count, to)
         _ = dxs^
         _ = dls^
         _ = diag^
@@ -81,7 +82,7 @@ def gpr_prior_std_device(
         return each^
     var dstd = ctx.enqueue_create_buffer[DType.float32](count)
     enqueue_fill(ctx, dstd, value)
-    var std = _download(ctx, dstd, count)
+    var std = _left_or_down(ctx, dstd, count, to)
     _ = dstd^
     _ = ctx^
     return std^
@@ -109,7 +110,7 @@ def _prior_k(
 
 
 def gpr_prior_cov_device(
-    kernel: GPKernelSpec, x_star: List[Float32], xs_word: Int, n_star: Int, n_features: Int, targets: Int
+    kernel: GPKernelSpec, x_star: List[Float32], xs_word: Int, n_star: Int, n_features: Int, targets: Int, to: Int = 0
 ) raises -> List[Float32]:
     """The prior covariance, n_star x n_star x targets row-major, each target's the same."""
     if n_star <= 0:
@@ -118,7 +119,7 @@ def gpr_prior_cov_device(
     var dkss = _prior_k(ctx, x_star, xs_word, n_star, n_features, kernel)
     var cells = n_star * n_star
     if targets == 1:
-        var cov = _download(ctx, dkss, cells)
+        var cov = _left_or_down(ctx, dkss, cells, to)
         _ = dkss^
         _ = ctx^
         return cov^
@@ -127,7 +128,7 @@ def gpr_prior_cov_device(
     ctx.enqueue_function[gp_prior_repeat_kernel](
         _gp(dcov), _gp(dkss), Int32(cells), Int32(targets), grid_dim=(total + _TPB - 1) // _TPB, block_dim=_TPB
     )
-    var cov = _download(ctx, dcov, total)
+    var cov = _left_or_down(ctx, dcov, total, to)
     _ = dkss^
     _ = dcov^
     _ = ctx^
@@ -136,7 +137,7 @@ def gpr_prior_cov_device(
 
 def gpr_prior_sample_device(
     kernel: GPKernelSpec, x_star: List[Float32], xs_word: Int, n_star: Int, n_features: Int, targets: Int,
-    n_samples: Int, seed: UInt64,
+    n_samples: Int, seed: UInt64, to: Int = 0,
 ) raises -> List[Float32]:
     """n_star x targets x n_samples draws of N(0, kernel(X)) row-major. Every target has the same covariance, so the
     factor is made once and target t's draw s is column t * n_samples + s of the one stream: independent targets."""
@@ -146,7 +147,8 @@ def gpr_prior_sample_device(
     var dmean = ctx.enqueue_create_buffer[DType.float32](n_star)
     enqueue_fill(ctx, dmean, Float32(0.0))
     var trace = IdentityTrace()
-    var draws = _gp_draws(ctx, dkss, dmean, n_star, targets * n_samples, seed, trace, False, Float32(1.0), Float32(0.0))
+    var draws = _gp_draws(ctx, dkss, dmean, n_star, targets * n_samples, seed, trace, False, Float32(1.0), Float32(0.0),
+                          to=to)
     _ = dkss^
     _ = dmean^
     _ = ctx^

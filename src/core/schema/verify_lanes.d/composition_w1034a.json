@@ -58,7 +58,7 @@
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}], "as": "$x"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [0.0, 2.0, 1.0, "nan"]}], "as": "$y"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "AdaBoostRegressor"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"estimator\": {\"@make\": \"LinearRegression\"}, \"random_state\": 0}}"}], "also": {"$ada": "field:outputs#0"}},
-             {"method": "function", "refusal": "Input y contains NaN or infinity (LinearRegression).", "values": [{"key": "function", "kind": "str", "text": "AdaBoostRegressor.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}, \"sample_weight\": {\"@array\": [1.0, 1.0, 1.0, 0.0]}}"}, {"key": "inputs", "ref": "$ada"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$y"}]},
+             {"method": "function", "refusal": "Input y contains NaN or infinity (AdaBoostRegressor).", "values": [{"key": "function", "kind": "str", "text": "AdaBoostRegressor.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}, \"sample_weight\": {\"@array\": [1.0, 1.0, 1.0, 0.0]}}"}, {"key": "inputs", "ref": "$ada"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$y"}]},
              {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
 
   {"lane": "identity.w1034a.unseen-labels-of-a-scored-search", "profile": "identity",

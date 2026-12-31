@@ -110,7 +110,7 @@ from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_CAN_X_CSR
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.member_device_io import MemberHanded, member_is_handoff, member_handoff_enter
@@ -516,8 +516,9 @@ def _decision(slot: _SlotP, call: _CallP) raises:
 
 def _proba(slot: _SlotP, call: _CallP) raises:
     _query_x(slot, call)
-    # (a hand-off slot, a negative address: float32 words, each float64 probability rounded once there; lane w1041)
-    _dense(call[].dst, MEMBER_F64 if call[].dst.data >= 0 else MEMBER_F32, "the probability buffer")
+    # (a hand-off slot, a negative address: float32 words, each float64 probability rounded once there; lane w1041; or, lane
+    # w1184, float64 ones, as they are: core/fold_x_wide.mojo `fold_x_wide_store` writes either)
+    _dense(call[].dst, MEMBER_F64 if call[].dst.data >= 0 else call[].dst.dtype, "the probability buffer")
     if call[].dst.rows != _query_rows(call) or call[].dst.cols != slot[].classes:
         raise Error("ValueError: the probability buffer holds " + String(slot[].classes) + " values per row of X")
     if _query_rows(call) == 0:
@@ -672,6 +673,7 @@ def _outputs(call: _CallP) raises:
     elif asked == MEMBER_OP_PREDICT_PROBA:
         call[].out_cols = classes
         call[].out_dtype = MEMBER_F64
+        member_second_there(call)  # (lane w1184: written unrounded in a slot of float64 words, `_proba`)
     else:
         member_unsupported(_ESTIMATOR, asked)
     call[].classes = classes
@@ -840,7 +842,7 @@ def logistic_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
                 # (kind 1, QNRegressor, predicts values)
                 left.refuse(_ESTIMATOR, operation == MEMBER_OP_PREDICT and not qn_regressor_member_owns(operation, given),
                             (given[].flags & MEMBER_FAMILY_QUERY) != 0 or (given[].flags & MEMBER_PROBA_LOG) != 0)
-                left.open_slot(given)
+                left.open_slot(given, operation == MEMBER_OP_PREDICT_PROBA)
             word = _logistic_member(operation, address)
         finally:
             left.close(given)

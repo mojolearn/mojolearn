@@ -157,6 +157,22 @@ def ctc_pack_targets[E: Exec](
     ex.launch[OP_CTC_PACK](a, N * (S + CTC_LABELS))
 
 
+def _ctc_first_bad[E: Exec](
+    mut ex: E, rows: FP, n: Int, W: Int, T: Int, C: Int, blank: Int, flags: FP, scratch_a: FP, scratch_b: FP,
+) raises -> Tuple[Int, Int]:
+    """The position and the word of the first of the n words of packed target rows that the row scans may not read
+    (OP_CTC_ADMIT, one launch, and the embedding's blocked search); -1: none. Two words come back."""
+    var a = Args()
+    a.p0 = rows
+    a.p1 = flags
+    a.i0 = W
+    a.i1 = T
+    a.i2 = C
+    a.i3 = blank
+    ex.launch[OP_CTC_ADMIT](a, n)
+    return embedding_first_bad(ex, flags, n, 1, scratch_a, scratch_b, rows)
+
+
 def ctc_refuse_rows[E: Exec](
     mut ex: E, rows: FP, N: Int, W: Int, T: Int, C: Int, blank: Int, flags: FP, scratch_a: FP, scratch_b: FP,
     name: String,
@@ -169,16 +185,7 @@ def ctc_refuse_rows[E: Exec](
     position and that word's value, for the message. No row is downloaded and no host loop walks the targets.
     `flags` holds N * W words of `ex`, each of scratch_a and scratch_b embedding_check_words(N * W). Refuses as
     `name`."""
-    var n = N * W
-    var a = Args()
-    a.p0 = rows
-    a.p1 = flags
-    a.i0 = W
-    a.i1 = T
-    a.i2 = C
-    a.i3 = blank
-    ex.launch[OP_CTC_ADMIT](a, n)
-    var found = embedding_first_bad(ex, flags, n, 1, scratch_a, scratch_b, rows)
+    var found = _ctc_first_bad(ex, rows, N * W, W, T, C, blank, flags, scratch_a, scratch_b)
     if found[0] < 0:
         return
     var r = found[0] // W
@@ -197,6 +204,32 @@ def ctc_refuse_rows[E: Exec](
                         + "); sample " + String(r) + " label " + String(k - CTC_LABELS))
     raise Error("ValueError: ops: " + name + ": targets must be class indices in [0, " + String(C) + "); sample "
                 + String(r) + " label " + String(k - CTC_LABELS) + " is " + String(v))
+
+
+def ctc_refuse_fit_rows[E: Exec](
+    mut ex: E, rows: FP, N: Int, W: Int, T: Int, C: Int, blank: Int, flags: FP, scratch_a: FP, scratch_b: FP,
+) raises:
+    """`ctc_admit` of a fit's packed target rows that are already on the executor (lane w1183: labels or target lengths a
+    session lent in slots), in its words. `flags` and the scratch buffers as `ctc_refuse_rows`'. No row comes home."""
+    var found = _ctc_first_bad(ex, rows, N * W, W, T, C, blank, flags, scratch_a, scratch_b)
+    if found[0] < 0:
+        return
+    var sample = String(found[0] // W)
+    var k = found[0] % W
+    var v = bitcast[DType.float32](Int32(found[1]))
+    if k == 0:
+        raise Error("ValueError: model fit: ctc input lengths must be at most the output's " + String(T)
+                    + " steps; sample " + sample + " has " + String(v))
+    if k == 1:
+        raise Error("ValueError: model fit: target_lengths must be whole numbers from 0 to the targets' width ("
+                    + String(W - CTC_LABELS) + "); sample " + sample + " has " + String(v))
+    var label = sample + " label " + String(k - CTC_LABELS)
+    if v >= Float32(0) and v < Float32(C):
+        if Float32(Int(v)) == v:
+            raise Error("ValueError: model fit: ctc labels must not hold the blank index (" + String(blank)
+                        + "); sample " + label)
+    raise Error("ValueError: model fit: ctc labels must be class indices in [0, " + String(C) + "); sample " + label
+                + " is " + String(v))
 
 
 def ctc_admit(labels: FP, target_lengths: FP, input_lengths: Optional[FP], N: Int, S: Int, T: Int, C: Int,

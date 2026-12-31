@@ -160,8 +160,22 @@ def par_copy64(dst: F64P, src: F64P, count: Int):
 # ================================================================ the table
 
 
+#: `CoxTvTable.slots`: the word of each column of a table that lies on the device
+comptime TV_SLOT_X = 0
+comptime TV_SLOT_START = 1
+comptime TV_SLOT_STOP = 2
+comptime TV_SLOT_EVENT = 3
+comptime TV_SLOT_WEIGHT = 4
+comptime TV_SLOT_STRATA = 5
+comptime TV_SLOT_IDS = 6
+comptime TV_SLOTS = 7
+
+
 struct CoxTvTable(Movable):
-    """The long table split by role (module note, THE TABLE). Float64 columns; codes 0 .. k-1."""
+    """The long table split by role (module note, THE TABLE). Float64 columns; codes 0 .. k-1. Of a table that lies in a
+    slot of the device (survival/cox_tv_there.mojo) `slots` holds the address word of each column's own slot (0: none),
+    which the split's caller keeps past the fit, and the lists here are empty; empty for a host table."""
+    var slots: List[Int]
     var n: Int
     var p: Int
     var covariates: List[Int]      # the table columns that are covariates, in table order
@@ -182,6 +196,7 @@ struct CoxTvTable(Movable):
     var source_cols: Int
 
     def __init__(out self):
+        self.slots = List[Int]()
         self.source = 0
         self.source_cols = 0
         self.factors = List[Float64]()
@@ -325,9 +340,7 @@ def cox_tv_formula_table(address: Int, n: Int, c: Int, roles: CoxTvRoles, var fo
     formula leaves out may be constant. The distinct values of a C() column are read here for either column (WHERE THE
     LABELS ARE READ, above). Once per fit given a formula."""
     var made = cox_tv_table(address, n, c, roles, False)
-    var role = List[Int](length=c, fill=1)
-    for j in range(len(made.covariates)):  # small-loop(the table's columns)
-        role[made.covariates[j]] = 0
+    var role = cox_tv_formula_roles(made, c)
     var levels = List[List[Float64]]()
     for _ in range(c):  # small-loop(the table's columns)
         levels.append(List[Float64]())
@@ -347,14 +360,30 @@ def cox_tv_formula_table(address: Int, n: Int, c: Int, roles: CoxTvRoles, var fo
         host_parallelize(column, units)
         levels[col] = distinct_labels(kp, n)
         _ = len(keys)
-    made.factors = tv_formula_covariates(formula^, role, levels)
-    made.p = tv_formula_width(made.factors)
+    cox_tv_formula_covariates(made, formula^, role, levels)
     if on_host:
         made.x = tv_formula_columns(address, n, c, made.factors, True)
     else:
         made.x = List[Float64](length=1, fill=0.0)
         made.source = address
         made.source_cols = c
+    return made^
+
+
+def cox_tv_formula_roles(made: CoxTvTable, c: Int) -> List[Int]:
+    """0 for each of the c columns of a table a formula may name (those without a role), 1 for the others."""
+    var role = List[Int](length=c, fill=1)
+    for j in range(len(made.covariates)):  # small-loop(the table's columns)
+        role[made.covariates[j]] = 0
+    return role^
+
+
+def cox_tv_formula_covariates(mut made: CoxTvTable, var formula: List[UInt8], role: List[Int],
+                              levels: List[List[Float64]]) raises:
+    """The covariates of `formula` for the columns without a role, in `made`: their factors, their number, and
+    covariate_columns_. `levels`: the distinct values of each C() column."""
+    made.factors = tv_formula_covariates(formula^, role, levels)
+    made.p = tv_formula_width(made.factors)
     # covariate_columns_: the table's column of a covariate that is one, -1 of a product, a power or a value of C()
     var columns = List[Int](length=made.p, fill=COX_TV_NO_COLUMN)
     var count = List[Int](length=made.p, fill=0)
@@ -366,7 +395,6 @@ def cox_tv_formula_table(address: Int, n: Int, c: Int, roles: CoxTvRoles, var fo
         else:
             columns[j] = COX_TV_NO_COLUMN
     made.covariates = columns^
-    return made^
 
 
 def cox_tv_table(table: Int, n: Int, c: Int, roles: CoxTvRoles, refuse_constant: Bool = True) raises -> CoxTvTable:
@@ -600,6 +628,16 @@ struct CoxTvPlan(Movable):
         r.robust = options.robust
         r.has_entry = True
         r.entry = Int(table.start.unsafe_ptr())
+        if len(table.slots) == TV_SLOTS:  # (a table in a slot: its columns' words, which the device fit reads there)
+            r.x = table.slots[TV_SLOT_X]
+            r.t = table.slots[TV_SLOT_STOP]
+            r.e = table.slots[TV_SLOT_EVENT]
+            r.w = table.slots[TV_SLOT_WEIGHT]
+            r.entry = table.slots[TV_SLOT_START]
+            if table.has_strata:
+                r.codes = table.slots[TV_SLOT_STRATA]
+            if table.has_id:
+                r.cluster = table.slots[TV_SLOT_IDS]
         r.beta0 = Int(self.beta0.unsafe_ptr())
         r.pen = Int(self.pen.unsafe_ptr())
         r.l1_ratio = options.l1_ratio

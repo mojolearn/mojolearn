@@ -5550,16 +5550,21 @@ def run_sequential_two_level_feature_freq_tree[
     mut times: StageTimes,
     tree_tag: String,
 ) raises -> TSynchronizedTensorTreeResult:
-    """Grow two levels, materializing level two from the actual winner."""
+    """Grow two levels, materializing level two from the actual winner. An
+    `initial` that holds the fit's rows on the device (lane w1179,
+    `TFeatureFreqThere`) needs none of the three host lists of rows."""
     if first_tensor_model_column != len(base_borders) or (
         len(base_borders) != len(base_fold_counts)
     ):
         raise Error("sequential tensor tree stable model prefix mismatch")
+    var n_base = len(base_columns)
+    if initial.there:
+        n_base = initial.there.value().n_base
     if first_tensor_model_column != n_raw_features or (
-        len(base_columns) != n_raw_features
+        n_base != n_raw_features
     ):
         raise Error("sequential tensor apply requires raw/model prefix parity")
-    if initial.feature_id != len(base_columns):
+    if initial.feature_id != n_base:
         raise Error("initial tensor candidate is not the next search column")
     var initial_device = materialize_staged_tensor_cindex_device(ctx, initial)
     var layout = initial.compressed.layout.copy()

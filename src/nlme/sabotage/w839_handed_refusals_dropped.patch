@@ -1,7 +1,6 @@
 --- a/nlme/records_device.mojo
 +++ b/nlme/records_device.mojo
-@@ -355,7 +355,7 @@
-     _read_notes(ctx, notes, said)
+@@ -371,6 +371,6 @@
      _ = blocks^
      _ = kw^
 -    if said[_BAD] != _NONE:

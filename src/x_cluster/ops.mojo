@@ -54,6 +54,11 @@ trait ClusterOps(KmeansPlusPlusOps):
         fit's read of them, which labels_ is. One compare for every other fit."""
         ...
 
+    def leave_rows(mut self, n: Int, each: Bool) raises:
+        """`leave_i` for a fit that ends before it has labels in a slot (an AffinityPropagation of equal similarities): each
+        row its own number (`each`), or 0 for every row, made where they are left. One compare without such a slot."""
+        ...
+
     def left(self) -> Bool:
         """Whether `leave_i` wrote the slot `leave_to` named."""
         ...

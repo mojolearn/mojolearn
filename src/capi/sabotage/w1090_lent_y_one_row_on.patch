@@ -6,5 +6,5 @@ diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
              if y_at != 0:
 -                held.lent.append(MemberLent(call.route, y_at, call.y.rows, call.y.cols, y_dtype))
 +                held.lent.append(MemberLent(call.route, y_at + 4, call.y.rows, call.y.cols, y_dtype))  # SABOTAGE w1090-lent-y-one-row-on
-                 call.y = held.lent[1].slot.view()
-                 call.y.dtype = y_dtype | (MEMBER_Y_MATRIX if y_rank == 2 else 0)
+                 if times and y_dtype == MEMBER_F64:
+                     # (lane w1180) an earlier call's float64 answer as the series beside them: float32 there, as the host casts

@@ -12,6 +12,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.fold_x_device import fold_x_fill_at, fold_x_store_into
+from core.fold_x_wide import fold_x_wide_store
 from core.neural_context import process_ctx
 from core.stable_radix_sort import stable_radix_bsum_len, stable_radix_counts_len, stable_radix_sort_pairs_u32
 from core.transfer import transfer_download_list
@@ -154,7 +155,9 @@ struct DmDevice(DmColumn):
             fold_x_store_into(self.ctx, self.narrow, self.o, len(self.o))
         elif self.narrow != 0:
             self.ctx.enqueue_copy(dst_ptr=DmU(unsafe_from_address=self.narrow), src_buf=self.o)
-        if self.wide != 0:
+        if self.wide < 0:
+            fold_x_wide_store(self.ctx, self.p, self.wide, len(self.p))  # (lane w1184: a slot of float64 words)
+        elif self.wide != 0:
             self.ctx.enqueue_copy(dst_ptr=DmW(unsafe_from_address=self.wide), src_buf=self.p)
         self.ctx.synchronize()
         self.held.clear()

@@ -31,6 +31,9 @@ their own."""
 from core.entry_table import EntryRef, entry_ref_word
 from core.device_route import DEVICE_CPU, DEVICE_GPU, VENDOR_CPU, DeviceRoute
 from model_selection.holdout_split import holdout_mask
+from model_selection.holdout_there import holdout_mask_there
+from core.member_device_io import member_handoff_adopt, member_handoff_rows, member_word_view
+from core.member_predict_dst import MemberLeft, member_left_keep
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_abi import MEMBER_I32
@@ -131,6 +134,15 @@ def _row_words(address: Int, rows: Int, picked: List[UInt32]) raises -> List[UIn
     return words^
 
 
+def _rows_there(route: DeviceRoute, word: Int, rows: Int, picked: List[UInt32], mut there: List[MemberLeft]) raises -> Int:
+    """`_row_words` of the slot a negative `word` names (lane w1179): the rows gathered on the device into a slot of `there`;
+    its word."""
+    var numbers = List[Int64](capacity=len(picked))
+    for i in range(len(picked)):  # small-loop(the sampled rows' numbers: STAGE_SCORE_ROWS, once per fit)
+        numbers.append(Int64(picked[i]))
+    return member_left_keep(there, member_handoff_rows(member_handoff_adopt(route, member_word_view(word, rows, 1)), numbers))
+
+
 struct StageScorer(Movable):
     """One fit's scorer and its two sides (the module note). `picked`: the training rows it reads, ascending; empty:
     every one. The sides' slots are freed when this value ends, returned or raised."""
@@ -144,6 +156,7 @@ struct StageScorer(Movable):
     var picked: List[UInt32]
     var truth: List[UInt32]  # the sampled training rows' targets and weights, read by `train` through their addresses
     var weights: List[UInt32]
+    var there: List[MemberLeft]  # (lane w1179) the same rows of targets or weights that lie in slots, gathered there
     var sign: Float32  # what the raw scores are multiplied by (`XlRidgeScorer.sign`; 1 but for a decision scorer)
     #: the CPU column's rows' scores side by side, where a link of three classes or more reads them (empty: no such link)
     var gathered: List[Float32]
@@ -178,20 +191,30 @@ struct StageScorer(Movable):
         var picked = List[UInt32]()
         var truth = List[UInt32]()
         var weights = List[UInt32]()
+        var there = List[MemberLeft]()
         var truth_at = options.score_y
         var weights_at = options.score_weights
         var scored = n_rows
         if n_rows > STAGE_SCORE_ROWS:
-            var mask = holdout_mask(n_rows, STAGE_SCORE_ROWS, options.score_y if classes > 0 else 0, max(classes, 1),
+            var mask: List[UInt8]
+            if classes > 0 and options.score_y < 0:  # (lane w1179: class codes in a slot, the same rows)
+                mask = holdout_mask_there(route, options.score_y, n_rows, STAGE_SCORE_ROWS, classes, seed, sample=True)
+            else:
+                mask = holdout_mask(n_rows, STAGE_SCORE_ROWS, options.score_y if classes > 0 else 0, max(classes, 1),
                                     seed, sample=True)
             picked = List[UInt32](capacity=STAGE_SCORE_ROWS)
             for i in range(n_rows):  # native data loop (the sampled rows' numbers in order: a running count, once per fit)
                 if mask[i] != 0:
                     picked.append(UInt32(i))
             scored = len(picked)
-            truth = _row_words(options.score_y, n_rows, picked)
-            truth_at = Int(truth.unsafe_ptr())
-            if options.score_weights != 0:
+            if options.score_y < 0:
+                truth_at = _rows_there(route, options.score_y, n_rows, picked, there)
+            else:
+                truth = _row_words(options.score_y, n_rows, picked)
+                truth_at = Int(truth.unsafe_ptr())
+            if options.score_weights < 0:
+                weights_at = _rows_there(route, options.score_weights, n_rows, picked, there)
+            elif options.score_weights != 0:
                 weights = _row_words(options.score_weights, n_rows, picked)
                 weights_at = Int(weights.unsafe_ptr())
         self.sign = scorer.sign() if kind == STAGE_RESPONSE_DECISION else Float32(1.0)
@@ -207,11 +230,13 @@ struct StageScorer(Movable):
         self.picked = picked^
         self.truth = truth^
         self.weights = weights^
+        self.there = there^
         self.notices = List[Float64]()
 
     def __deinit__(deinit self):
         _ = self.train.close()  # (its words name a slot the store would not free; the fit's own answer stands)
         _ = self.held.close()
+        _ = len(self.there)  # (the slots `train` read stand up to here)
 
     def open(mut self) raises:
         """Put the two sides where the metric reads them. Once per fit, after the construction, so that whatever raises

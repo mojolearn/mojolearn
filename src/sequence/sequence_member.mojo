@@ -57,7 +57,8 @@ ON A GPU ROUTE (lanes w1108a, w1121, w1152; core/member_abi.mojo THE DEVICE HAND
 the hand-off store, which the member store takes device to device and the kernels read there; a prediction's dst may be
 one too: float32 rows, which the forward leaves in it, or a classifier's int32 codes (`_codes_there`), one a sequence,
 one a step or one a label; hidden_sequence's and step's answers to such an X are slots the state keeps for its export
-(`_query_c`). No word of any visits the host. `lengths`, h_0 and c_0 of a call are packed into its words: host numbers.
+(`_query_c`). No word of any visits the host. `lengths`, h_0 and c_0 of a fit, a step, a prediction and a query, and a
+score's lengths, may lie in slots too (lane w1183; core/member_keyword_slot.mojo): the kernels copy them device to device.
 MULTILABEL (lane w1065; scikit-learn's MLPClassifier rule on this head): a
 classifier's y host float32 0 / 1, rows x L with L > 1, and `call.classes` L
 (core/member_labels.mojo `member_labels_indicator`; never with
@@ -185,6 +186,10 @@ from core.member_predict_dst import MemberLeft, member_call_at
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_abi import MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF  # audit w1152a: `_query_c`, `_answer_view`
 from sequence.stored_answer import StoredAnswer
+# lane w1183: lengths, h_0 and c_0 of a call in slots (`_c_arrays`, `_fit_arrays`)
+from core.member_device_io import member_handoff_home
+from core.member_lengths_there import member_lengths_check
+from core.member_lent import member_given_slot
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): off the process lock
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
@@ -981,7 +986,8 @@ def _held_numbers(first: Int, count: Int) -> List[Int64]:
 
 def _valid_steps_counted(call: _CallP, codes: MemberMatrix, k: Int, lengths: Int, steps: Int, mut counts: List[Int64]) raises -> Bool:
     """`member_handoff_class_counts` of the codes of sequences of `steps` steps, each sequence's first ones alone, as many as
-    its length (`lengths`, the fit's admitted float32 lengths, which go up): XP_DEV_CLASS_COUNTS with their address."""
+    its length (`lengths`, the fit's admitted float32 lengths, which go up, or the word of their slot): XP_DEV_CLASS_COUNTS
+    with their address."""
     var home = List[Int32](length=k, fill=Int32(0))
     var at: List[Int] = [Int(home.unsafe_ptr()), lengths]
     var said = xp_transport_call(xp_store_ref(call[].route.mode, call[].route.vendor), XP_DEV_CLASS_COUNTS, at,
@@ -1033,7 +1039,8 @@ def _fit_arrays(slot: _SlotP, call: _CallP, n: Int, steps_t: Int, d: Int, dirs: 
     whole number from 1 to n_timesteps), validation_data (two or three items: X_val with the training sequences'
     steps and features, y_val, lengths_val), h_0 / c_0 of shape (num_layers * num_directions, n_samples,
     hidden_size), c_0 the LSTM's and only with h_0. Views of the caller's words, no copy. Once per fit: a few word
-    reads, and the lengths' admission (one pass over n words, the door's)."""
+    reads, and the lengths' admission (one pass over n words, the door's). An address below 0 is the word of the slot a
+    session lent lengths, h_0 or c_0 in (lane w1183; core/member_keyword_slot.mojo): the lengths are checked there."""
     if call[].array_count <= 0 or call[].arrays == 0:
         return _no_fit_arrays()
     var estimator = _name(slot)
@@ -1043,7 +1050,10 @@ def _fit_arrays(slot: _SlotP, call: _CallP, n: Int, steps_t: Int, d: Int, dirs: 
     if got.lengths != 0:
         if _fa_count(call, _FA_LENGTHS) != n:
             raise Error("ValueError: lengths must hold one length per sequence (" + String(n) + ")")
-        xseq_run_lengths_check(got.lengths, n, steps_t, "fit")
+        if got.lengths < 0:
+            member_lengths_check(call[].route, got.lengths, n, steps_t, "fit")
+        else:
+            xseq_run_lengths_check(got.lengths, n, steps_t, "fit")
     var items = call[].array_count - _FA_VALIDATION
     if items > 0:
         if items != 2 and items != 3:
@@ -1348,7 +1358,9 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
                 v_gather = True  # (lane w1121a) the target's held-out rows beside them, gathered there too
             else:
                 y_val = target + 4 * hold.cut * rows_per * ycols
-            if arrays.lengths != 0:
+            if arrays.lengths < 0:
+                v_gather = True  # (lane w1183) lengths in a slot: the held-out sequences' are gathered there too
+            elif arrays.lengths != 0:
                 # the door's cut of the admitted lengths (`_rnn_public_fit` :285-288): the held-out sequences'
                 # lengths are the validation lengths, a view (the training fit reads the first `cut`)
                 arrays.lengths_val = arrays.lengths + 4 * hold.cut
@@ -1415,8 +1427,13 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
             ratios = _balanced_there(call, member_word_view(call[].y.data, hold.cut * rows_per, 1), outputs,
                                      arrays.lengths if seq_out else 0, rows_per)
         else:
-            ratios = xseq_run_balanced_class_weights(target, hold.cut, rows_per,
-                                                     arrays.lengths if seq_out else 0, outputs)
+            var counted = arrays.lengths if seq_out else 0
+            var home = List[Float32]()
+            if counted < 0:  # (lane w1183: lengths in a slot beside codes on the host: home, once, counted)
+                home = member_handoff_home(call[].route, member_word_view(counted, n_all, 1))
+                counted = Int(home.unsafe_ptr())
+            ratios = xseq_run_balanced_class_weights(target, hold.cut, rows_per, counted, outputs)
+            _ = len(home)  # read through its address above
         var plan = class_weight_plan(ratios, False)
         if not plan.all_one:
             swap(cw_words, plan.words)  # taken whole, the plan left destructible (AGENTS.md part 6)
@@ -1424,8 +1441,9 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if v_gather:
         # (lane w1121a) THE EARLY-STOPPING HOLD-OUT ON THE DEVICE: its rows are an INDEX GATHER out of the slots the
         # fit already reads (one launch each, once per fit; the index is built here without reading a row), into slots
-        # of the same member store that the fit reads in place (sequence/seq_x_slot.mojo resolves the words,
-        # sequence/recurrent.mojo takes them as they are) and that this fit frees after its run. It is done HERE, with
+        # of the hand-off store that the fit copies device to device (sequence/recurrent.mojo `RnnFitSetup`, `Exec.take`; lane
+        # w1183: they were looked up among the member store's slots, whose numbers are its own, so such a fit was refused
+        # or read another's rows) and that this fit frees after its run. It is done HERE, with
         # only the packing of the option words between it and the fit, so no refusal above can leave a slot behind.
         if call[].x.data < 0:
             var lent = member_handoff_adopt(call[].route, member_word_view(call[].x.data, n_all, call[].x.cols))
@@ -1445,6 +1463,14 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
             y_val = fold_x_word(vy_block.slot)
             v_blocks.append(vy_block^)
             _ = len(vy_numbers)  # read through its address by the gather above
+        if arrays.lengths < 0:  # (lane w1183) and the held-out sequences' lengths; the fit reads the first `cut` of the rest
+            var l_lent = member_handoff_adopt(call[].route, member_word_view(arrays.lengths, n_all, 1))
+            var vl_numbers = _held_numbers(hold.cut, hold.held)
+            var vl_block = member_handoff_rows_at(l_lent, Int(vl_numbers.unsafe_ptr()), hold.held)
+            l_lent.slot = -1  # the caller's, not this fit's to free
+            arrays.lengths_val = fold_x_word(vl_block.slot)
+            v_blocks.append(vl_block^)
+            _ = len(vl_numbers)  # read through its address by the gather above
     var words = sequence_c_fit_words(raw, hold.held, x_val, y_val, warm, resume, partial, cw_at, weighted, sw_steps,
                                      arrays)
     var whole_x = call[].x
@@ -1939,9 +1965,9 @@ def _predict_options_body(slot: _SlotP, call: _CallP, scores: Bool) raises:
 # `h_0` and `c_0` (step's `state` is the (h_0, c_0) pair) as array keywords the core packs after the eleven predict
 # words (core/member_schema.mojo SCHEMA_PACK_MATRIX_WORDS): lengths' header at [11 .. 13], h_0's at [14 .. 16], c_0's
 # at [17 .. 19] (given 1.0, rows, cols; 0: absent), their elements as float32 two per word from word 20, in that
-# order. The member reads them as the door's `_rnn_public_run` read its arguments (the same checks and words) and
-# builds its own words of the options form (`_c_predict_words`); hidden_sequence (PREDICT query 1) and step (query 2)
-# keep their answers as export blocks the core's door copies into a RESULT (core/member_host_door.mojo `_result_exports`).
+# order; or, of one a session lent where it lies, given the slot's word, below 0, and no elements. The member reads them
+# as the door's `_rnn_public_run` read its arguments (the same checks and words) and builds its own words of the options
+# form (`_c_predict_words`); hidden_sequence (PREDICT query 1) and step (query 2) keep their answers as export blocks the core's door copies into a RESULT (core/member_host_door.mojo `_result_exports`).
 comptime _C_PREDICT_HEADS = 20
 comptime _QUERY_HIDDEN = 1
 comptime _QUERY_STEP = 2
@@ -1955,13 +1981,17 @@ comptime _CELL_LSTM = 2
 
 
 struct SequenceCArrays(Movable):
-    """One C-form call's lengths / h_0 / c_0 (owned float32 copies of the packed words; empty: not given)."""
+    """One C-form call's lengths / h_0 / c_0 (owned float32 copies of the packed words; empty: not given), or the words of the
+    slots a session lent them in (`*_slot`, below 0; 0: none; lane w1183), which the call's owner holds."""
     var lengths: List[Float32]
     var h0: List[Float32]
     var c0: List[Float32]
     var has_lengths: Bool
     var has_h0: Bool
     var has_c0: Bool
+    var lengths_slot: Int
+    var h0_slot: Int
+    var c0_slot: Int
 
     def __init__(out self):
         self.lengths = List[Float32]()
@@ -1970,6 +2000,17 @@ struct SequenceCArrays(Movable):
         self.has_lengths = False
         self.has_h0 = False
         self.has_c0 = False
+        self.lengths_slot = 0
+        self.h0_slot = 0
+        self.c0_slot = 0
+
+
+def _array_word_of(given: Bool, slot: Int, words: List[Float32]) -> Int:
+    """The address word the kernel reads one array keyword by: its slot's, else its host words' (named by the caller past the
+    run); 0: not given."""
+    if slot != 0:
+        return slot
+    return Int(words.unsafe_ptr()) if given else 0
 
 
 def _c_arrays(slot: _SlotP, call: _CallP, n: Int, heads: Int) raises -> SequenceCArrays:
@@ -1977,7 +2018,9 @@ def _c_arrays(slot: _SlotP, call: _CallP, n: Int, heads: Int) raises -> Sequence
     (bindings/member_rnn_boundary_door.mojo `xseq_rnn` / `_rnn_public_run`, bindings/xseq_neural_native_door.mojo
     `_rnn_lengths`, `_rnn_state_arg`, `_rnn_c0_check`): c_0 needs h_0, lengths one per sequence, h_0 / c_0 of shape
     (num_layers * num_directions, n_samples, hidden_size), c_0 the LSTM's only. The lengths' values are the kernel's
-    to check (rnn_lengths_of). Once per call: one copy of each given array (the door converted each to float32 too)."""
+    to check (rnn_lengths_of), or, of lengths in a slot, checked here where they lie (core/member_lent.mojo THE SLOT FORM: a
+    header whose given word is the slot's, with no data words). Once per call: one copy of each array given as numbers (the
+    door converted each to float32 too), none of one in a slot."""
     # `heads`: the array headers the method packs (3: lengths, h_0, c_0 of predict / hidden_sequence / step; 1:
     # score's lengths alone, lane lack-b3), the data words after them
     var got = SequenceCArrays()
@@ -1990,24 +2033,28 @@ def _c_arrays(slot: _SlotP, call: _CallP, n: Int, heads: Int) raises -> Sequence
     var cursor = first_data
     var counts = List[Int](length=3, fill=0)
     var given = List[Bool](length=3, fill=False)
+    var there = List[Int](length=3, fill=0)  # the slots' words (lane w1183)
     for k in range(heads):  # small-loop(the array keywords: three or one)
         var at = _PREDICT_WORDS + 3 * k
         if o[unsafe_offset=at] == 0.0:
             continue
-        if o[unsafe_offset=at] != 1.0:
+        there[k] = member_given_slot(o[unsafe_offset=at])
+        if o[unsafe_offset=at] != 1.0 and there[k] == 0:
             raise Error("mojolearn: internal error (please report it): a recurrent member reads its array keywords as packed words, not lent")
         given[k] = True
         counts[k] = Int(o[unsafe_offset=at + 1]) * max(Int(o[unsafe_offset=at + 2]), 1)
     var total = 0
     for k in range(3):  # small-loop(the three array keywords)
-        total += member_words_f32_slots(counts[k]) if given[k] else 0
+        total += member_words_f32_slots(counts[k]) if given[k] and there[k] == 0 else 0
     if cursor + total > call[].param_count:
         raise Error("mojolearn: internal error (please report it): a recurrent member's C-form call words end before its arrays' data")
     if given[2] and not given[1]:
         raise Error("ValueError: c_0 needs h_0")
     if given[0]:
-        got.lengths = member_words_take_f32(call[].params, cursor, counts[0])
-        cursor += member_words_f32_slots(counts[0])
+        got.lengths_slot = there[0]
+        if there[0] == 0:
+            got.lengths = member_words_take_f32(call[].params, cursor, counts[0])
+            cursor += member_words_f32_slots(counts[0])
         got.has_lengths = True
         if counts[0] != n:
             raise Error("ValueError: lengths must hold one length per sequence (" + String(n) + ")")
@@ -2016,20 +2063,26 @@ def _c_arrays(slot: _SlotP, call: _CallP, n: Int, heads: Int) raises -> Sequence
     var slots = Int(w[unsafe_offset=3]) * slot[].dirs
     var shape = "(" + String(slots) + ", " + String(n) + ", " + String(hidden) + ")"
     if given[1]:
-        got.h0 = member_words_take_f32(call[].params, cursor, counts[1])
-        cursor += member_words_f32_slots(counts[1])
+        got.h0_slot = there[1]
+        if there[1] == 0:
+            got.h0 = member_words_take_f32(call[].params, cursor, counts[1])
+            cursor += member_words_f32_slots(counts[1])
         got.has_h0 = True
         if counts[1] != slots * n * hidden:
             raise Error("ValueError: h_0 must have shape (num_layers * num_directions, n_samples, hidden_size) = "
                 + shape)
     if given[2]:
-        got.c0 = member_words_take_f32(call[].params, cursor, counts[2])
+        got.c0_slot = there[2]
+        if there[2] == 0:
+            got.c0 = member_words_take_f32(call[].params, cursor, counts[2])
         got.has_c0 = True
         if counts[2] != slots * n * hidden:
             raise Error("ValueError: c_0 must have shape (num_layers * num_directions, n_samples, hidden_size) = "
                 + shape)
         if Int(w[unsafe_offset=1]) != _CELL_LSTM:
             raise Error("ValueError: c_0 is the LSTM's cell state; GRU and RNN take h_0 only")
+    if got.lengths_slot != 0:  # (last, as the kernel's own check of host lengths comes after these)
+        member_lengths_check(call[].route, got.lengths_slot, n, _sequences(call[].x, _name(slot)), "predict")
     return got^
 
 
@@ -2047,9 +2100,9 @@ def _c_predict_words(slot: _SlotP, call: _CallP, arrays: SequenceCArrays, want_s
     address_words(words, hn_at)
     address_words(words, cn_at)
     address_words(words, seq_at)
-    address_words(words, Int(arrays.lengths.unsafe_ptr()) if arrays.has_lengths else 0)
-    address_words(words, Int(arrays.h0.unsafe_ptr()) if arrays.has_h0 else 0)
-    address_words(words, Int(arrays.c0.unsafe_ptr()) if arrays.has_c0 else 0)
+    address_words(words, _array_word_of(arrays.has_lengths, arrays.lengths_slot, arrays.lengths))
+    address_words(words, _array_word_of(arrays.has_h0, arrays.h0_slot, arrays.h0))
+    address_words(words, _array_word_of(arrays.has_c0, arrays.c0_slot, arrays.c0))
     return words^
 
 

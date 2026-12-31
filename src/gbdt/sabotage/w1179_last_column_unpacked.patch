@@ -1,0 +1,8 @@
+diff --git a/gbdt/models/tensor_ctr_value_table.mojo b/gbdt/models/tensor_ctr_value_table.mojo
+--- a/gbdt/models/tensor_ctr_value_table.mojo
++++ b/gbdt/models/tensor_ctr_value_table.mojo
+@@ -644,3 +644,3 @@
+     var blocks = (n_rows + WRITE_BLOCK_SIZE - 1) // WRITE_BLOCK_SIZE
+-    for f in range(len(fold_counts)):  # driver-loop: over the feature columns
++    for f in range(len(fold_counts) - 1):  # driver-loop: over the feature columns. SABOTAGE w1179-last-column-unpacked: the last column's bins stay 0 in the packed index
+         ref cf = layout.features[f]

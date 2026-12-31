@@ -1,0 +1,8 @@
+diff --git a/nlme/nlme_member.mojo b/nlme/nlme_member.mojo
+--- a/nlme/nlme_member.mojo
++++ b/nlme/nlme_member.mojo
+@@ -1070,3 +1070,3 @@
+                 return (_CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_X_FIT
+-                        | MEMBER_DEVICE_Y_FIT)
++                        | MEMBER_DEVICE_Y_FIT) & ~(MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT)  # SABOTAGE w1180-mixed-effects-at-home: the fit reads its records on the host
+         return _CAPABILITIES

@@ -58,8 +58,9 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_IGNORES_Y, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
     MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
-    MEMBER_C64, MEMBER_C128,
+    MEMBER_C64, MEMBER_C128, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_HOME_HANDOFF,
 )
+from core.member_device_io import member_handoff_route, member_x_word
 from core.member_convert import member_convert
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -401,7 +402,10 @@ def _sht_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         # the plan is made at NEW: a state transforms from its construction (no fit)
-        return MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_IGNORES_Y
+        # (its fields are read in a hand-off slot, real or complex, and its answer left in one:
+        # x_fft/device/fft_device.mojo `sht_run_device`)
+        return MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_IGNORES_Y | (
+            MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM if member_handoff_route(call[].route) else 0)
     if operation == MEMBER_OP_NEW:
         if call[].params == 0:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a spherical transform member takes eight parameter words")
@@ -475,7 +479,24 @@ def sht_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
                   result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the Fft family (schema `MEMBER_ABI`): the spherical transform plans."""
     try:
-        var word = _sht_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _Call(unsafe_from_address=address)
+        # THE DEVICE HAND-OFF, X and dst each by its slot's word and in its own dtype (complex64 pairs too, which the family
+        # doors of float32 rows do not take: core/member_device_io.mojo `MemberHanded`). Two compares for host arrays
+        var x = call[].x
+        var dst = call[].dst
+        if x.home == MEMBER_HOME_HANDOFF:
+            call[].x = MemberMatrix(member_x_word(x), x.rows, x.cols, x.dtype)
+        if dst.home == MEMBER_HOME_HANDOFF:
+            call[].dst = MemberMatrix(member_x_word(dst), dst.rows, dst.cols, dst.dtype)
+        var word = 0
+        try:
+            word = _sht_member(operation, address)
+        finally:
+            if x.home == MEMBER_HOME_HANDOFF:
+                call[].x = x
+            if dst.home == MEMBER_HOME_HANDOFF:
+                call[].dst = dst
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # has its lock; the resident fits (x_fft/device/fft_device.mojo `_SHT_STORE`: core FittedResidentStore) and

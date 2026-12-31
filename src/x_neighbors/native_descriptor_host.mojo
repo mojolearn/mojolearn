@@ -275,8 +275,8 @@ struct _Column(XnColumn):
 
     @staticmethod
     @always_inline
-    def p2m_iota(res: Int, count: Int) raises:
-        op_p2m_iota(res, count)
+    def p2m_iota(res: Int, count: Int, step: Int) raises:
+        op_p2m_iota(res, count, step)
 
     @staticmethod
     @always_inline

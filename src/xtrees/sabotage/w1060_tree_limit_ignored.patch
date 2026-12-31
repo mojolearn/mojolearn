@@ -1,8 +1,8 @@
 diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
 --- a/xtrees/explain_member.mojo
 +++ b/xtrees/explain_member.mojo
-@@ -1336,5 +1336,5 @@
-                                Int(y.unsafe_ptr()) if len(y) > 0 else 0, n, s[].twin_slots if flat else s[].slots,
+@@ -1607,5 +1607,5 @@
+         xt_import_shap_explain(s[].glue, explainer, x_at, phi_at, y_at, n, s[].twin_slots if flat else s[].slots,
                                 s[].twin_width if flat else s[].width, algorithm,
                                 SHAP_OUT_RAW if algorithm == SHAP_ALGORITHM_SAABAS else s[].out_code, s[].out_scale,
 -                               max(limit, 0), s[].twice and algorithm == SHAP_ALGORITHM_INTERVENTIONAL)

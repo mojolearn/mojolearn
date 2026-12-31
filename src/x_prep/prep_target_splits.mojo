@@ -29,8 +29,9 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 from core.msel_split_words import MselSplitSpec, MSEL_SPEC_NONE
 from model_selection.msel_member_splits import (  # (one body with a nested fit's)
-    msel_call_sides, msel_record_sides, msel_split_rows,
+    msel_record_sides, msel_split_rows,
 )
+from x_prep.prep_splits_there import prep_sides_there
 from model_selection.msel_split_spec_run import msel_sides_within
 # lane split-seams-b: the splitter's spec through core/seam_split.mojo (the SPLIT family's member, its unit in a split
 # build); once per construction / set_params
@@ -82,7 +83,7 @@ def prep_target_splits(record: MemberSchemaRecord, mut call: MemberCall, est: St
         msel_sides_within(held.sides, call.x.rows)
     else:
         # the spec copied at construction (`prep_target_cv_capture`): read in place, no handle lookup per fit
-        held.sides = msel_call_sides(record.cv_spec[0], call, call.x.rows)
+        held.sides = prep_sides_there(record.cv_spec[0], call, call.x.rows)  # (y in host words, or in a slot)
     call.column_index = msel_split_rows(held)
     call.flags |= MEMBER_SPLITS_GIVEN
     return True

@@ -226,8 +226,8 @@ def p2m_fill_item(t: Int, res: FP, count: Int, value: Float32):
     res.unsafe_store(t, value)
 
 
-def p2m_iota_item(t: Int, res: IP, count: Int):
-    res.unsafe_store(t, Int32(t))
+def p2m_iota_item(t: Int, res: IP, count: Int, step: Int):
+    res.unsafe_store(t, Int32(t * step))
 
 
 # TOMBSTONE: p2m_negate_kernel, p2m_negate_item (dead native code: no launch site, no caller) deleted 2026-11-18 by lane/fx-dead-small; code recoverable at 7c1aad6561.

@@ -1,0 +1,8 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -1258,3 +1258,3 @@
+             var x_ranks = _x_admit_ranks(x_vector, x_given)
+-            if x_rank < 0 or x_rank > 8 or (x_ranks & (1 << x_rank)) == 0:
++            if x_rank < 0 or x_rank == 3 or (x_ranks & (1 << x_rank)) == 0:  # SABOTAGE w1183-three-axes-refused: a lent X of three axes has no form
+                 raise Error(admission_rank_text(String("X"), x_rank, x_ranks))

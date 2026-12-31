@@ -42,10 +42,13 @@ on its task's thread under the nested rule, core/host_parallel.mojo) when they a
 the series too few to fill them; otherwise one after another, each fit's own series split filling the workers
 (`_split_units`: the larger of the two splits); the fold over the candidates' likelihoods is
 sequential BY NATURE (a running first minimum: the earlier candidate wins a tie) and runs after every fit, in trial
-order, as a cheap pass of `count` compares per candidate. On a GPU column the candidates and models are launched one
-after another on the one device (each is batched across its series on the device, the door's form; one device
-context, so host threads would only queue on it); the grouped device searches batch every candidate in one launch.
-The row gathers and scatters split their rows across the workers.
+order, as a cheap pass of `count` compares per candidate. ON A GPU COLUMN THE CANDIDATES RUN AS A SET (lane w1180c:
+every method's and every width's; arima/impl/fast_order_search.mojo, arima/impl/css_order_set.mojo), and the choice
+among them there: an order and a criterion a series come home. Two grids are fitted one candidate after another: one
+with an order whose workspace alone is past the held bound, and a `fast` build's 'css' or seasonal one. The chosen
+models are launched one after another (each is batched across its series on the device; one device context, so host
+threads would only queue on it). The row gathers and scatters split their rows across the workers, or run on the device
+where the series lie there (`_series_rows`).
 
 Cost (AGENTS.md "Care"): every option and route word is read once per search; per candidate one ARIMA state (NEW,
 FIT, one EXPORT, FREE) as the door's one `ARIMA` object per candidate; per chosen model one gather of its series (the
@@ -62,6 +65,14 @@ from core.member_abi import (
     MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32,
 )
+# lane w1180b: a predict left in a hand-off slot (`_predict_there`)
+from core.member_device_io import (
+    MemberBlockParts, member_handoff_block, member_handoff_columns, member_handoff_new, member_handoff_rows,
+    member_identity_columns, member_word_view,
+    # lane w1180c: a search's and a fit's series in one (`SeriesRows`)
+    MemberHandoff, member_handoff_adopt, member_handoff_finite, member_handoff_home, member_x_word,
+)
+from core.member_predict_dst import MemberLeft
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk, host_predict_workers
@@ -384,7 +395,7 @@ def _arima_fit_major(route: DeviceRoute, arima: MemberRef, state: Int, y: Int, r
     `arima_fit_routed`."""
     var call = MemberCall(route, state)
     call.flags = MEMBER_SERIES_MAJOR
-    call.y = MemberMatrix(y, rows, n_obs)
+    call.y = member_word_view(y, rows, n_obs)  # (host words, or the hand-off view of a slot's word)
     _ = member_call(arima, MEMBER_OP_FIT, call)
 
 
@@ -565,6 +576,58 @@ def _gather_rows(src: Int, ids: List[Int], width: Int, row_words: Int = 0) -> Li
     return gathered^
 
 
+struct SeriesRows(Movable):
+    """Some series of a batch, or their last observations, rows of their own: host words, or (lane w1180c) a slot of the
+    hand-off store for a batch that lies in one; or the batch itself, where they are all of it."""
+    var host: List[Float32]
+    var there: MemberLeft
+    var whole: Int  # the batch's own address or word; 0: `host` or `there` holds them
+
+    def __init__(out self, var host: List[Float32]):
+        self.host = host^
+        self.there = MemberLeft(MemberHandoff())
+        self.whole = 0
+
+    def __init__(out self, whole: Int, var there: MemberHandoff):
+        self.host = List[Float32]()
+        self.there = MemberLeft(there^)
+        self.whole = whole
+
+    def address(self) -> Int:
+        """What an entry reads them by: a host address, or a slot's word, below 0. This value is named past that read."""
+        if self.whole != 0:
+            return self.whole
+        return member_x_word(self.there.slot.view()) if self.there.slot.given() else Int(self.host.unsafe_ptr())
+
+
+def _series_rows(route: DeviceRoute, y: Int, batch: Int, n_obs: Int, ids: List[Int], span: Int) raises -> SeriesRows:
+    """The last `span` observations of the series `ids` (ascending) of the batch at `y` (batch x n_obs, row-major): a host
+    address's gathered on the host's workers, a slot's on the device, where a batch taken whole is read as it lies."""
+    if y >= 0:
+        return SeriesRows(_gather_rows(y + 4 * (n_obs - span), ids, span, n_obs))
+    if len(ids) == batch and span == n_obs:
+        return SeriesRows(y, MemberHandoff())
+    # (a value that names the batch's slot and does not own it: nothing frees it here)
+    var rows = member_handoff_adopt(route, member_word_view(y, batch, n_obs))
+    var taken = MemberLeft(MemberHandoff())
+    if len(ids) < batch:
+        var numbers = List[Int64](capacity=len(ids))
+        for i in range(len(ids)):  # native data loop (one row number a series)
+            numbers.append(Int64(ids[i]))
+        taken = MemberLeft(member_handoff_rows(rows, numbers))
+    if span < n_obs:
+        var last = List[Int32](capacity=span)
+        for t in range(n_obs - span, n_obs):  # native data loop (one column number an observation)
+            last.append(Int32(t))
+        var cut = MemberLeft(member_handoff_new(route, len(ids), span))
+        member_handoff_columns(route, taken.slot.view() if taken.slot.given() else rows.view(), last, cut.slot.view(), 0,
+                               1.0)
+        swap(taken, cut)
+    var made = MemberHandoff()
+    swap(made, taken.slot)
+    return SeriesRows(0, made^)
+
+
 def _gather_i32(src: Int, ids: List[Int]) -> List[Int32]:
     var picked = List[Int32](length=len(ids), fill=0)
     var source = _I32P(unsafe_from_address=src)
@@ -650,9 +713,9 @@ def _search_seasonal(route: DeviceRoute, arima: MemberRef, y: Int, batch: Int, n
         fixed.seasonal_test = False
         fixed.seasonal_d = seasonal_d
         fixed.ds = _options("d", opts.raw_ds, 0, 2 - seasonal_d)
-        var rows = _gather_rows(y, ids, n_obs)
-        var part = _search_one_seasonal_d(route, arima, Int(rows.unsafe_ptr()), len(ids), n_obs, fixed)
-        _ = len(rows)  # read through its address by the search
+        var rows = _series_rows(route, y, batch, n_obs, ids, n_obs)
+        var part = _search_one_seasonal_d(route, arima, rows.address(), len(ids), n_obs, fixed)
+        _ = rows^  # read through its address by the search
         for i in range(len(ids)):  # native data loop (one order row and two words per series)
             found.d[ids[i]] = part.d[i]
             found.ic[ids[i]] = part.ic[i]
@@ -677,10 +740,23 @@ def _search_seasonal(route: DeviceRoute, arima: MemberRef, y: Int, batch: Int, n
     return found^
 
 
-def _refuse_missing(y: Int, batch: Int, n_obs: Int) raises:
+def _refuse_missing(route: DeviceRoute, y: Int, batch: Int, n_obs: Int) raises:
     """A search takes no missing value on any column: its stationarity test reads every value, and its candidates would be
     compared over different ones (ARIMA itself fits a series with gaps). One pass over the caller's series a search, split
-    over the host's workers; the first bad index is named."""
+    over the host's workers; the first bad index is named. A series in a slot is tested there, one flag home; it comes home
+    for the refusal alone, whose index the same pass then names."""
+    if y >= 0:
+        _refuse_missing_host(y, batch, n_obs)
+        return
+    var view = member_word_view(y, batch, n_obs)
+    if not member_handoff_finite(route, view):
+        var home = member_handoff_home(route, view)
+        _refuse_missing_host(Int(home.unsafe_ptr()), batch, n_obs)
+        _ = len(home)  # read through its address above
+
+
+def _refuse_missing_host(y: Int, batch: Int, n_obs: Int) raises:
+    """`_refuse_missing` of host words."""
     var count = batch * n_obs
     var src = _F32P(unsafe_from_address=y)
     var tasks = host_predict_task_count_work(count, count)
@@ -703,11 +779,12 @@ def _refuse_missing(y: Int, batch: Int, n_obs: Int) raises:
 
 def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: Int, n_obs: Int,
                          opts: AutoArimaOptions) raises -> AutoArimaSearch:
-    """`AutoARIMA.search` over the row-major float32 series `y` (batch x n_obs). Nothing of the caller's state changes
-    here: the result is committed by the caller."""
+    """`AutoARIMA.search` over the row-major float32 series `y` (batch x n_obs), a host address or the word of a hand-off
+    slot, whose series no step of the search brings home. Nothing of the caller's state changes here: the result is
+    committed by the caller."""
     if batch <= 0 or n_obs <= 0:
         raise Error("ValueError: AutoARIMA endog must be a nonempty matrix")
-    _refuse_missing(y, batch, n_obs)
+    _refuse_missing(route, y, batch, n_obs)
     if opts.seasonal_test:
         return _search_seasonal(route, arima, y, batch, n_obs, opts)
     return _search_one_seasonal_d(route, arima, y, batch, n_obs, opts)
@@ -770,8 +847,8 @@ def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch: 
         var count = len(ids)
         if count == 0:
             continue
-        var sub = _gather_rows(y + 4 * (n_obs - span), ids, span, n_obs)
-        var sub_at = Int(sub.unsafe_ptr())
+        var sub = _series_rows(route, y, batch, n_obs, ids, span)
+        var sub_at = sub.address()
         var ks = opts.ks.copy()
         if opts.auto_k:
             ks = List[Int]()
@@ -825,15 +902,15 @@ def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch: 
         var block = AutoArimaBlock()
         var has_block = False
         var chosen = False
-        # the grouped entries evaluate the exact likelihood only (their stacked Kalman filter): 'css' and 'css-ml' take
-        # the per-candidate fits, each batched across the group's series on its column (lane w782)
-        if (opts.method == ARIMA_METHOD_MLE and span > 2 and (switches & ARIMA_SWITCH_ORDER_BATCH) != 0
-                and arima_route_searches(route)):
+        # (lane w1180c) 'css' and 'css-ml' too, on a column whose search stays on its device: the candidates' conditional
+        # optima are found together there, before their exact likelihoods (arima/impl/css_order_set.mojo). Of the older
+        # grouped entries, below, none does
+        if (span > 2 and (switches & ARIMA_SWITCH_ORDER_BATCH) != 0 and arima_route_searches(route)):
             if (caps & 1) != 0 and (plain or (caps & 2) != 0):
                 var best32 = List[Int32](length=count, fill=0)
                 var expected = count if device_ic else trials * count
                 var res = List[Float32](length=expected, fill=0.0)
-                var plan: List[Int] = [count, span, d, seasonal_d, period, maxiter, 1 if device_ic else 0]
+                var plan: List[Int] = [count, span, d, seasonal_d, period, maxiter, (1 if device_ic else 0) + 2 * opts.method]
                 for w in range(len(packed)):  # driver-loop: over the candidate plan words of this group
                     plan.append(packed[w])
                 var written = arima_order_search_device_run(route, sub_at, Int(res.unsafe_ptr()),
@@ -853,7 +930,7 @@ def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch: 
                             # (the criterion formula of the device choice) writes every candidate's rows into the
                             # trace; its own choice is discarded (the choice above stands). Only when trace is asked.
                             var plan2 = plan.copy()
-                            plan2[6] = 0
+                            plan2[6] = 2 * opts.method
                             var lls = List[Float32](length=trials * count, fill=0.0)
                             var picked = List[Int32](length=count, fill=0)
                             var wrote2 = arima_order_search_device_run(route, sub_at, Int(lls.unsafe_ptr()),
@@ -878,7 +955,7 @@ def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch: 
                     else:
                         grouped = res^
                         has_grouped = True
-            elif plain:
+            elif plain and opts.method == ARIMA_METHOD_MLE:
                 var compact: List[Int] = [count, span, d, maxiter]
                 var offsets = List[Int]()
                 var off = 0
@@ -931,7 +1008,7 @@ def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch: 
             _ = len(grouped)
             _ = len(ic_k32)
             _ = len(ic_k64)
-        _ = len(sub)  # the grouped entries and the candidate fits read it by address
+        _ = sub^  # the grouped entries and the candidate fits read it by address
         # the chosen order and criterion of every series of the group (the door's table gather and scatters)
         var members = List[List[Int]](length=trials, fill=List[Int]())
         for i in range(count):  # native data loop (one chosen trial per series)
@@ -967,7 +1044,7 @@ def _search_one_seasonal_d(route: DeviceRoute, arima: MemberRef, y: Int, batch: 
 # ---------------------------------------------------------------- fit
 
 
-def _adopt(route: DeviceRoute, arima: MemberRef, state: Int, sub: List[Float32], n_obs: Int, block: AutoArimaBlock,
+def _adopt(route: DeviceRoute, arima: MemberRef, state: Int, sub: SeriesRows, n_obs: Int, block: AutoArimaBlock,
            group: AutoArimaGroup) raises:
     """The chosen model ADOPTED from the search's fit block (bindings/tsa_autoarima_native_door.mojo `_adopt_reuse`
     and bindings/tsa_arima_native_door.mojo `_adopt`): its rows of params, x, x0, the likelihoods and fx, n_iter and
@@ -1012,7 +1089,7 @@ def _adopt(route: DeviceRoute, arima: MemberRef, state: Int, sub: List[Float32],
             + " series, batch_size is " + String(count))
     var scalars: List[Float64] = [0.0, Float64(count), Float64(n_obs), 0.0, Float64(big_n)]
     _arima_import(route, arima, state, MEMBER_BLOCK_SCALARS, MemberMatrix(Int(scalars.unsafe_ptr()), 1, 5, MEMBER_F64))
-    _arima_import(route, arima, state, _ARIMA_SERIES, MemberMatrix(Int(sub.unsafe_ptr()), count, n_obs))
+    _arima_import(route, arima, state, _ARIMA_SERIES, member_word_view(sub.address(), count, n_obs))
     _arima_import(route, arima, state, _ARIMA_PARAMS, MemberMatrix(Int(params.unsafe_ptr()), count, big_n))
     _arima_import(route, arima, state, _ARIMA_X, MemberMatrix(Int(x.unsafe_ptr()), count, big_n))
     _arima_import(route, arima, state, _ARIMA_X0, MemberMatrix(Int(x0.unsafe_ptr()), count, big_n))
@@ -1030,7 +1107,7 @@ def _adopt(route: DeviceRoute, arima: MemberRef, state: Int, sub: List[Float32],
     _ = len(stats)
     _ = len(flags)
     _ = len(ics)
-    _ = len(sub)
+    # (`sub` is the caller's, which names it after this call)
 
 
 def _fit_model(route: DeviceRoute, arima: MemberRef, y: Int, search: AutoArimaSearch, g: Int,
@@ -1040,15 +1117,15 @@ def _fit_model(route: DeviceRoute, arima: MemberRef, y: Int, search: AutoArimaSe
     else fitted by `method` (the member's own series-major fit) and then holding its own copy of the series."""
     ref group = search.groups[g]
     var count = len(group.ids)
-    var sub = _gather_rows(y, group.ids, search.n_obs)
+    var sub = _series_rows(route, y, search.batch, search.n_obs, group.ids, search.n_obs)
     var state = _arima_new(route, arima, _arima_words(group.order, maxiter, method))
     try:
         if group.block >= 0 and maxiter == search.maxiter and method == ARIMA_METHOD_MLE:
             _adopt(route, arima, state, sub, search.n_obs, search.blocks[group.block], group)
         else:
-            _arima_fit_major(route, arima, state, Int(sub.unsafe_ptr()), count, search.n_obs)
+            _arima_fit_major(route, arima, state, sub.address(), count, search.n_obs)
             _arima_own(route, arima, state)
-        _ = len(sub)  # borrowed by the fit until the state's own copy above
+        _ = sub.whole  # borrowed by the fit until the state's own copy above
         return state
     except error:
         _arima_free_quiet(route, arima, state)
@@ -1123,14 +1200,75 @@ def _predict_model(route: DeviceRoute, arima: MemberRef, group: AutoArimaGroup, 
     _ = len(part)
 
 
+def _predict_slot(route: DeviceRoute, arima: MemberRef, handle: Int, into: MemberMatrix, start: Int, span: Bool) raises:
+    """One model's predict or forecast, series x steps, left in the hand-off slot `into` (the ARIMA member's own form of a
+    device answer)."""
+    var call = MemberCall(route, handle)
+    call.dst = into
+    call.flags = (MEMBER_SERIES_MAJOR | MEMBER_PREDICT_SPAN) if span else MEMBER_SERIES_MAJOR
+    call.classes = start
+    _ = member_call(arima, MEMBER_OP_PREDICT, call)
+
+
+def _predict_there(route: DeviceRoute, arima: MemberRef, search: AutoArimaSearch, handles: List[Int], dst: Int,
+                   start: Int, steps: Int, span: Bool) raises:
+    """`autoarima_predict_run` into the slot the negative word `dst` names (lane w1180b); no forecast visits the host. One
+    model of every series writes it itself; the rows of several, each model's in a slot of its own, are joined one model
+    behind another and then taken in the series' order, on the device: three store calls a predict, whatever the models."""
+    var into = member_word_view(dst, search.batch, steps)
+    var groups = len(search.groups)
+    if groups == 1:
+        _predict_slot(route, arima, handles[0], into, start, span)
+        return
+    var held = List[MemberLeft](capacity=groups)
+    var words = List[Int](capacity=groups)
+    for g in range(groups):  # driver-loop: over chosen models (each query batched across its series on the device)
+        held.append(MemberLeft(member_handoff_new(route, len(search.groups[g].ids), steps)))
+        _predict_slot(route, arima, handles[g], held[g].slot.view(), start, span)
+        words.append(member_x_word(held[g].slot.view()))
+    autoarima_join(route, search, words, into, steps)
+    _ = len(held)  # read by the join above
+
+
+def autoarima_model_there(route: DeviceRoute, arima: MemberRef, handle: Int, word: Int, rows: Int, start: Int, steps: Int,
+                          span: Bool) raises:
+    """One chosen model's predictions, its `rows` series x steps, left in the slot `word` names (an interval's: the member's
+    `_interval_there`)."""
+    _predict_slot(route, arima, handle, member_word_view(word, rows, steps), start, span)
+
+
+def autoarima_join(route: DeviceRoute, search: AutoArimaSearch, words: List[Int], into: MemberMatrix, steps: Int) raises:
+    """The rows of every chosen model, each model's (its series x steps) in the slot `words[g]` names, joined one model behind
+    another and taken in the series' order into the hand-off view `into` (batch x steps), on the device."""
+    var parts = MemberBlockParts()
+    var place = List[Int64](length=search.batch, fill=Int64(0))  # each series' row among the joined ones
+    var at = 0
+    for g in range(len(search.groups)):  # small-loop(the chosen models)
+        ref ids = search.groups[g].ids
+        parts.words_at(words[g], len(ids) * steps)
+        for i in range(len(ids)):  # native data loop (one row number a series)
+            place[ids[i]] = Int64(at + i)
+        at += len(ids)
+    var joined = MemberLeft(member_handoff_block(route, parts))
+    joined.slot.rows = at
+    joined.slot.cols = steps
+    var ordered = MemberLeft(member_handoff_rows(joined.slot, place))
+    member_handoff_columns(route, ordered.slot.view(), member_identity_columns(steps), into, 0, 1.0)
+    _ = joined.slot.given()  # both are read by the store calls above
+    _ = ordered.slot.given()
+
+
 def autoarima_predict_run(route: DeviceRoute, arima: MemberRef, search: AutoArimaSearch, handles: List[Int],
                           dst: Int, start: Int, steps: Int, span: Bool) raises:
-    """`AutoARIMA.predict(start, end)` (span) or `forecast(nsteps)`: dst is batch x steps float32, row-major; every
-    model writes its own series' rows (module note PARALLEL PLAN: across the host's workers on the host column). A
-    refusal raises the earliest model's words."""
+    """`AutoARIMA.predict(start, end)` (span) or `forecast(nsteps)`: dst is batch x steps float32, row-major, a host address
+    or a hand-off slot's word (`_predict_there`); every model writes its own series' rows (module note PARALLEL PLAN: across
+    the host's workers on the host column). A refusal raises the earliest model's words."""
     var groups = len(search.groups)
     if len(handles) != groups:
         raise Error("RuntimeError: AutoARIMA: call fit() first")
+    if dst < 0:
+        _predict_there(route, arima, search, handles, dst, start, steps, span)
+        return
     var errors = List[String](length=groups, fill=String(""))
     var failed = List[Int](length=groups, fill=0)
     comptime if MEMBER_ROUTE_COLUMN_HOST:

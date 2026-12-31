@@ -43,9 +43,38 @@ struct CombatSpec(Copyable, Movable):
         self.continuous = List[Int]()
 
 
+struct CombatTable(Movable):
+    """A TABLE THAT LIES IN A SLOT OF THE DEVICE (combat/combat_there.mojo): what combat/combat_device.mojo makes Y, the
+    design, the codes and the rows' grouping from where they lie. `word`: the table's address word (0: a host table, whose
+    words `CombatDesign`'s lists hold)."""
+    var word: Int
+    var c: Int
+    var features: List[Int32]
+    var continuous: List[Int32]
+    #: the batch column's int32 codes, then each categorical column's: the address words of their slots, and what each code
+    #: means (the batch's number; the level's number among the column's)
+    var codes: List[Int]
+    var places: List[List[Int32]]
+    #: the design column of each categorical column's second level, and of the first continuous column
+    var level_at: List[Int]
+    var continuous_at: Int
+
+    def __init__(out self):
+        self.word = 0
+        self.c = 0
+        self.features = List[Int32]()
+        self.continuous = List[Int32]()
+        self.codes = List[Int]()
+        self.places = List[List[Int32]]()
+        self.level_at = List[Int]()
+        self.continuous_at = 0
+
+
 struct CombatDesign(Movable):
     """The words a fit or a transform runs on: Y (n x d), the design (n x q), each row's batch code, the rows grouped
-    by batch (`order`) with the batches' bounds (b + 1)."""
+    by batch (`order`) with the batches' bounds (b + 1). `there`: a table in a slot, whose words but the bounds the device
+    makes."""
+    var there: CombatTable
     var n: Int
     var d: Int
     var q: Int
@@ -57,6 +86,7 @@ struct CombatDesign(Movable):
     var bounds: List[Int32]
 
     def __init__(out self):
+        self.there = CombatTable()
         self.n = 0
         self.d = 0
         self.q = 0

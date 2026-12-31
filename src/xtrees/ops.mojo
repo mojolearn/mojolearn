@@ -91,6 +91,14 @@ def sample_indices(
     var keys = List[UInt64](capacity=n_pool)
     for i in range(n_pool):
         keys.append(draw(base, i) >> 11)
+    smallest_keys(res, keys, n_draw)
+
+
+def smallest_keys(res: MutPointer[Int32, MutUntrackedOrigin], keys: List[UInt64], n_draw: Int):
+    """The rows of the `n_draw` >= 1 smallest (key, row) pairs, ascending, of keys of 56 bits at most
+    (`ops_device_elem.smallest_keys_device`'s selection): `sample_indices`' draws, and the clocks of a weighted draw without
+    replacement (ensemble/bag_draws.mojo)."""
+    var n_pool = len(keys)
     var prefix = UInt64(0)
     var want = n_draw
     var shift = 48
@@ -120,6 +128,10 @@ def sample_indices(
         if take:
             res[unsafe_offset=k] = Int32(i)
             k += 1
+
+
+#: the clock of a row of no weight in a weighted draw without replacement: above every clock's 56-bit word
+comptime CLOCK_NEVER = UInt64(0x00FFFFFFFFFFFFFF)
 
 
 #: `weighted_sample`'s scan chunk: each chunk's cumulative sum is sequential

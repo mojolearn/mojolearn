@@ -75,6 +75,9 @@ from std.sys.compile import is_defined
 #: the CPU column's own define (tools/ops/capi_build.sh --target host): device arms are compiled out there
 comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
 
+comptime COMBAT_SUBJECTS_TEXT = "ValueError: ComBat: at least two subjects are needed"
+comptime COMBAT_NONFINITE_TEXT = "ValueError: ComBat: the table holds NaN or infinity; give complete features and covariates"
+
 #: the fitted scalars (EXPORT block SCALARS)
 comptime COMBAT_SCALAR_WORDS = 13
 comptime COMBAT_S_FEATURES = 0
@@ -230,11 +233,11 @@ def combat_check_finite(table: Int, n: Int, c: Int) raises:
     if total > 0:
         host_parallelize(scan, units)
     if bad[0] != 0:
-        raise Error("ValueError: ComBat: the table holds NaN or infinity; give complete features and covariates")
+        raise Error(COMBAT_NONFINITE_TEXT)
 
 
 @always_inline
-def _find(labels: F64P, count: Int, at: Int, v: Float64) -> Int:
+def combat_find(labels: F64P, count: Int, at: Int, v: Float64) -> Int:
     """The index of `v` among the ascending labels[at .. at + count), or -1 (a binary search)."""
     var lo = 0
     var hi = count
@@ -310,7 +313,7 @@ def combat_design(table: Int, n: Int, layout: CombatLayout, batches: List[Float6
                 yp[unsafe_offset=i * d + f] = dw(Float64(row[unsafe_offset=feat[unsafe_offset=f]]))
             # the row's design words are 0 already: `out.design` is made zero-filled above and dw(0.0) is the word 0
             # (care-signal: a second pass of q stores a row removed)
-            var j = _find(blp, b, 0, Float64(row[unsafe_offset=batch_col]))
+            var j = combat_find(blp, b, 0, Float64(row[unsafe_offset=batch_col]))
             if j < 0:
                 bdp[unsafe_offset=0] = i
                 continue
@@ -319,7 +322,7 @@ def combat_design(table: Int, n: Int, layout: CombatLayout, batches: List[Float6
             if has_ref:
                 dp_[unsafe_offset=i * q + ref_i] = dw(1.0)
             for t in range(n_cat):  # categorical columns: the indicator of the row's level, the first level none
-                var lv = _find(lvp, lcp[unsafe_offset=t], lap[unsafe_offset=t], Float64(row[unsafe_offset=cats[unsafe_offset=t]]))
+                var lv = combat_find(lvp, lcp[unsafe_offset=t], lap[unsafe_offset=t], Float64(row[unsafe_offset=cats[unsafe_offset=t]]))
                 if lv < 0:
                     bdp[unsafe_offset=1] = i
                 elif lv > 0:
@@ -708,21 +711,34 @@ def _f64_of(words: List[UInt64], count: Int) -> List[Float64]:
 
 
 def combat_fit(table: Int, n: Int, c: Int, spec: CombatSpec, host: Bool) raises -> CombatModel:
-    """neuroCombat's fit on the table (module note), on the host column or the GPU column."""
+    """neuroCombat's fit on the table (module note), on the host column or the GPU column. (A table in a slot of the
+    device: combat/combat_there.mojo.)"""
     if n < 2:
-        raise Error("ValueError: ComBat: at least two subjects are needed")
+        raise Error(COMBAT_SUBJECTS_TEXT)
     combat_check_finite(table, n, c)
     var layout = combat_layout(spec, c)
     var labels = combat_labels(table, n, layout)
-    var batches = labels[0].copy()
-    var b = len(batches)
-    if b < 2:
+    var ref_i = combat_reference(spec, layout, labels[0])
+    var des = combat_design(table, n, layout, labels[0], labels[1], labels[2], spec.has_ref, ref_i)
+    return combat_fit_design(des, spec, layout, labels[0], labels[1], labels[2], ref_i, host)
+
+
+def combat_reference(spec: CombatSpec, layout: CombatLayout, batches: List[Float64]) raises -> Int:
+    """The reference batch's number (-1: none), and a fit's refusals of a table by its batches and its features."""
+    if len(batches) < 2:
         raise Error("ValueError: ComBat: the table holds one batch; harmonization needs at least two")
     var ref_i = _ref_index(spec, batches)
     if spec.eb and len(layout.features) < 2:
         raise Error("ValueError: ComBat: empirical Bayes pools each site's effects over the features and needs at least"
             + " two feature columns (the table has " + String(len(layout.features)) + "); use eb=False")
-    var des = combat_design(table, n, layout, batches, labels[1], labels[2], spec.has_ref, ref_i)
+    return ref_i
+
+
+def combat_fit_design(des: CombatDesign, spec: CombatSpec, layout: CombatLayout, batches: List[Float64],
+                      levels: List[Float64], level_counts: List[Float64], ref_i: Int, host: Bool) raises -> CombatModel:
+    """The fit of the design words `des` of a table whose labels are `batches`, `levels` and `level_counts`."""
+    var n = des.n
+    var b = des.b
     # a batch of one subject has no within-batch variance: mean_only (R sva ComBat's rule; neuroCombat has none and
     # returns NaN variances there)
     var mean_only = spec.mean_only
@@ -748,7 +764,7 @@ def combat_fit(table: Int, n: Int, c: Int, spec: CombatSpec, host: Bool) raises 
     m.scalars[COMBAT_S_FEATURES] = Float64(d)
     m.scalars[COMBAT_S_BATCHES] = Float64(b)
     m.scalars[COMBAT_S_DESIGN] = Float64(des.q)
-    m.scalars[COMBAT_S_LEVELS] = Float64(len(labels[1]))
+    m.scalars[COMBAT_S_LEVELS] = Float64(len(levels))
     m.scalars[COMBAT_S_CONTINUOUS] = Float64(len(layout.continuous))
     m.scalars[COMBAT_S_ROWS] = Float64(n)
     m.scalars[COMBAT_S_REF] = Float64(ref_i)
@@ -758,7 +774,7 @@ def combat_fit(table: Int, n: Int, c: Int, spec: CombatSpec, host: Bool) raises 
     m.scalars[COMBAT_S_ITERATIONS] = Float64(work.iterations)
     m.scalars[COMBAT_S_OVERLAP] = work.overlap
     m.scalars[COMBAT_S_OVERLAP_COL] = Float64(work.overlap_col)
-    m.batches = batches^
+    m.batches = batches.copy()
     m.var_pooled = _f64_of(work.var_pooled, d)
     m.grand_mean = _f64_of(work.grand, d)
     m.b_hat = _f64_of(work.b_hat, des.q * d)
@@ -773,8 +789,8 @@ def combat_fit(table: Int, n: Int, c: Int, spec: CombatSpec, host: Bool) raises 
     m.features = List[Float64](length=max(d, 1), fill=0.0)
     for f in range(d):  # small-loop(d: the feature columns' positions)
         m.features[f] = Float64(layout.features[f])
-    m.levels = labels[1].copy()
-    m.level_counts = labels[2].copy()
+    m.levels = levels.copy()
+    m.level_counts = level_counts.copy()
     m.mod_mean = _f64_of(work.mod_mean, n * d)
     return m^
 
@@ -813,11 +829,24 @@ def combat_transform_on(d: Int, q: Int, b: Int, ref_i: Int, batches: List[Float6
     """The transform on fitted lists read in place (borrowed, never copied)."""
     combat_check_finite(table, n, c)
     var layout = combat_layout(spec, c)
+    combat_same_features(layout, d)
+    var des = combat_design(table, n, layout, batches, levels, level_counts, ref_i >= 0, ref_i)
+    combat_transform_design(des, q, ref_i, b_hat, grand_mean, var_pooled, gamma_star, delta_star, dst, host)
+
+
+def combat_same_features(layout: CombatLayout, d: Int) raises:
     if len(layout.features) != d:
         raise Error("ValueError: ComBat: the table has " + String(len(layout.features)) + " feature columns; the fit"
             + " had " + String(d))
+
+
+def combat_transform_design(des: CombatDesign, q: Int, ref_i: Int, b_hat: List[Float64], grand_mean: List[Float64],
+                            var_pooled: List[Float64], gamma_star: List[Float64], delta_star: List[Float64], dst: Int,
+                            host: Bool) raises:
+    """The fitted lists applied to the design words `des` of a table (`dst`: a host address, or a slot's word)."""
+    var n = des.n
+    var d = des.d
     var has_ref = ref_i >= 0
-    var des = combat_design(table, n, layout, batches, levels, level_counts, has_ref, ref_i)
     if des.q != q:
         raise Error("ValueError: ComBat: the table's covariates do not match the fit's design")
     if host:
