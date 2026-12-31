@@ -23,7 +23,7 @@ Load `languages/<language>.md` for the language of the repository you are in (`p
    mojolearn installed
    ```
 
-   Read `version` against the version of any documentation you use. Stop when `catalog_matches_library` is false: the
+   Read `package_version` against the version of any documentation you use. Stop when `catalog_matches_library` is false: the
    package and its library are of two builds, and what `describe` says may not hold. Reinstall first.
 
 2. **Find the operation.** Start from a working program when there is one:
