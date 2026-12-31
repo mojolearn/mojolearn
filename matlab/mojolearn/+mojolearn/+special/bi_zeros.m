@@ -1,5 +1,5 @@
 function varargout = bi_zeros(varargin)
-%BI_ZEROS  The first nt zeros b of the Airy function Bi and bp of its derivative, with Bi(bp) and Bi'(b), four float64 arrays in that order (scipy.special.bi_zeros). As ai_zeros. Example: bi_zeros(1) is ([-1.17371322], [-2.29443968], [-0.45494438], [0.60195789]).
+%BI_ZEROS  The first nt zeros b of the Airy function Bi and bp of its derivative, with Bi(bp) and Bi'(b), four float64 arrays in that order (scipy.special.bi_zeros). As ai_zeros. nt is one number, read on the host. Example: bi_zeros(1) is ([-1.17371322], [-2.29443968], [-0.45494438], [0.60195789]).
 %   [b, bp, bi, bip] = mojolearn.special.bi_zeros(nt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     nt: an array (F32/F64). How many zeros, one positive whole number.

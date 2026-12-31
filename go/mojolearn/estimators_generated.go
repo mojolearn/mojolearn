@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 110584277549709923
+const schemaHash int64 = 468270084094179111
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -43103,7 +43103,7 @@ type SessionFunctionArgs struct {
 	Inputs     Opt[[]int64] `ml:"inputs"`     // The tensors that arguments given as JSON text name by {'@input': i}; none otherwise. Default: None.
 }
 type SessionFunctionReportArgs struct {
-	Fields Opt[Value] `ml:"fields"` // The members of each call's record to answer, by name (for example ['function', 'copies']); None answers every member. Default: None.
+	Fields Opt[Value] `ml:"fields"` // The members of each call's record to answer, by name (for example ['function', 'copies']); None answers every member. 'total' answers one object instead, with the function '*': the uploads and downloads of every function this session has run, those that derivative rules call included. Default: None.
 }
 type SessionInterpolateArgs struct {
 	Size                 Opt[Value]  `ml:"size"`                   // The output length, height and width, or depth, height and width: one positive int for every spatial axis or one per axis; give this or scale_factor, not both. Default: None.
@@ -46725,7 +46725,9 @@ var sessionFunctionReportMethod = &methodInfo{name: "function_report", op: opPre
 //
 // Keyword options (Keyword(name, value)):
 //   - fields: The members of each call's record to answer, by name (for example ['function',
-//     'copies']); None answers every member (default None).
+//     'copies']); None answers every member. 'total' answers one object instead, with the function
+//     '*': the uploads and downloads of every function this session has run, those that derivative
+//     rules call included (default None).
 //
 // Outputs:
 //   - report: A JSON list with one object per function call, in order: function (its path), ran

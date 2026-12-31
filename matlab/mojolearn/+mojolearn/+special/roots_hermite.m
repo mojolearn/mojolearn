@@ -1,5 +1,5 @@
 function varargout = roots_hermite(varargin)
-%ROOTS_HERMITE  The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2) on the real line (scipy.special.roots_hermite), float64. The nodes ascend and are symmetric about 0; a weight below float64's range is 0. As roots_jacobi. Example: roots_hermite(2) gives nodes -sqrt(1/2) and sqrt(1/2) and weights sqrt(pi) / 2.
+%ROOTS_HERMITE  The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2) on the real line (scipy.special.roots_hermite), float64. The nodes ascend and are symmetric about 0; a weight below float64's range is 0. As roots_jacobi. The count n is one number, read on the host; the points are made on the call's device. Example: roots_hermite(2) gives nodes -sqrt(1/2) and sqrt(1/2) and weights sqrt(pi) / 2.
 %   [x, w, mu] = mojolearn.special.roots_hermite(n, mu, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.

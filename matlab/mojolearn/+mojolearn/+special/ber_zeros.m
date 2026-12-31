@@ -1,5 +1,5 @@
 function varargout = ber_zeros(varargin)
-%BER_ZEROS  The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros).
+%BER_ZEROS  The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros). nt, which says how long the answer is, is read on the host.
 %   [result] = mojolearn.special.ber_zeros(nt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     nt: an array (F32/F64). How many, one whole number from 1 to 1000000.

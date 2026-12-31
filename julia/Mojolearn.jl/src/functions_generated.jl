@@ -5965,7 +5965,7 @@ export numeric_profile_measured
 """
     digest(value; kwargs...)
 
-The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
+The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. The hash is made on the host, one array after another, so an array that lies on the device is copied there. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 
 - `value`: any value: `nothing`, a Bool, an Integer, a float, a String, bytes (a Vector{UInt8}), a Tuple or Vector, a Dict or NamedTuple, a `Mojolearn.DigestRecord` or any struct, numeric arrays inside (passed as they are).
 
@@ -6184,7 +6184,7 @@ export woe_binning
 """
     woe_transform(X, binning; metric, metric_special, metric_missing, show_digits, check_input, device, kwargs...)
 
-Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown.
+Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown. The binning, a table of bins of another length for each feature, is an object kept on the host; X is read where it lies.
 
 - `X`: an array (F32). The records, one row each and one column per feature.
 - `binning`: an array (F64). The binning woe_binning returned.
@@ -6207,7 +6207,7 @@ export woe_transform
 """
     select_features_by_iv(binning; min_iv, max_iv, top, device, kwargs...)
 
-The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).
+The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv). The binning is an object kept on the host, and the list of features is answered there.
 
 - `binning`: an array (F64). The binning woe_binning returned.
 - `min_iv` (default `0.02`): Minimum total IV.
@@ -6226,7 +6226,7 @@ export select_features_by_iv
 """
     scorecard_points(binning, coef; intercept, scaling_method, scaling_method_params, intercept_based, reverse_scorecard, rounding, metric_special, metric_missing, device, kwargs...)
 
-The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).
+The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard). The binning, a table of bins of another length for each feature, is an object kept on the host, and the points, a table of the same form, are answered there.
 
 - `binning`: an array (F64). The binning woe_binning returned.
 - `coef`: an array (F32). The logistic regression's coefficient of each feature.
@@ -6258,7 +6258,7 @@ export scorecard_points
 """
     scorecard_score(X, binning, points; device, kwargs...)
 
-The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based).
+The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based). The binning, a table of bins of another length for each feature, is an object kept on the host; X is read where it lies.
 
 - `X`: an array (F32). The records, one row each and one column per feature.
 - `binning`: an array (F64). The binning woe_binning returned.
@@ -9144,7 +9144,7 @@ add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values; id_col, event_co
 """
     schoenfeld_residuals(X, start, stop, event, params, variance_matrix, norm_mean, norm_std; weights, strata, ties, kwargs...)
 
-Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').
+Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld'). params and norm_std, a number a covariate of the fitted model, are read on the host, where the model's coefficients are kept; the rows are read where they lie.
 
 - `X`: an array (F64). The covariates of every row.
 - `start`: an array (F64). Each row's start (exclusive).
@@ -9170,7 +9170,7 @@ schoenfeld_residuals(X, start, stop, event, params, variance_matrix, norm_mean, 
 """
     proportional_hazard_test(X, start, stop, event, params, variance_matrix, norm_mean, norm_std, standard_errors; weights, strata, ties, time_transform, kwargs...)
 
-The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).
+The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic). params and norm_std, a number a covariate of the fitted model, are read on the host, where the model's coefficients are kept, and the test's few numbers are answered there; the rows are read where they lie.
 
 - `X`: an array (F64). The covariates of every row.
 - `start`: an array (F64). Each row's start (exclusive).
@@ -10147,7 +10147,7 @@ compute_optics_graph(X; min_samples, max_eps, metric, p, metric_params = Mojolea
 """
     ward_tree(X; connectivity, n_clusters, return_distance, device, kwargs...)
 
-The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
+The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies.
 
 - `X`: an array (F32). The rows, (n_samples, n_features).
 - `connectivity`: an array (F32), optional. The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it connects are merged. None: every pair of rows.
@@ -10168,7 +10168,7 @@ ward_tree(X; connectivity = nothing, n_clusters = Mojolearn._UNSET, return_dista
 """
     linkage_tree(X; connectivity, n_clusters, linkage, affinity, return_distance, device, kwargs...)
 
-The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
+The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies.
 
 - `X`: an array (F32). The rows, (n_samples, n_features), or with affinity='precomputed' the (n_samples, n_samples) distances.
 - `connectivity`: an array (F32), optional. The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it connects are merged. None: every pair of rows.
@@ -10818,7 +10818,7 @@ ordered_fold(; gradients = nothing, prefix = nothing, device = Mojolearn._UNSET,
 """
     state_hash(; state, trainer, kwargs...)
 
-SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way.
+SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way, on the host.
 
 - `state`: a list of arrays (F32/F64/I32/I64/U8), optional. The state dict as a named list: state.parameters, state.m, state.v (float32) and state.flags (int32), each hashed as its raw bytes in its own dtype (never cast). None when trainer is given.
 - `trainer` (default `nothing`): The trainer whose current state is hashed instead of a state dict (its session opens if it has not yet); give state or trainer, not both.
@@ -11283,7 +11283,7 @@ end # @eval SparseCsgraph
 
 Solve a system of differential-algebraic equations of index 1 from t0 to tf, float32: F(t, y, dy/dt) = 0, or with mass the semi-explicit form M(t, y) dy/dt = f(t, y) whose mass matrix M is singular. fun, mass and events are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value) and whose second is y (n values); without mass fun's third is yp, dy/dt (n values); args' numbers come last. method 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5, the default) or 'BDF' (variable order 1 to 5), with solve_ivp's step control, interpolants and events; the Jacobians in y and dy/dt are the programs' exact derivatives. Both methods meet the algebraic equations at the end of every step. THE START is made consistent first: from y0 and the guess yp0 the nearest pair that satisfies the equations is found by Newton's method, moving the algebraic components of y0 and the slopes of the others only, so a rough guess of an algebraic component is enough; consistent_initial_conditions answers that pair. A system whose index is above 1 at the start is refused in words: its algebraic equations do not determine the algebraic components, and have to be differentiated in t first. Returns solve_ivp's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success; the first column of y at the solver's own steps is the consistent start. y0 of shape (B, n) integrates B states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)). In a recording mojolearn.ops Session y carries gradients with respect to y0, yp0 and args, the exact derivative of the steps taken (solve_dae_vjp). dy/dt at a time t of the solution is consistent_initial_conditions(fun, y, t0=t). Example: y1' = -y1, 0 = y1 - y2 from (1, 0): solve_dae(fun, [0, 1], [1.0, 0.0], mass=[[1, 0], [0, 0]], t_eval=[0, 1]) with fun answering (-y1, y1 - y2) gives y near [[1, 0.3679], [1, 0.3679]]. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
 
-- `t_span`: an array (F64). The interval (t0, tf); tf may be the smaller.
+- `t_span`: an array (F64). The interval (t0, tf); tf may be the smaller. Two numbers of the call: a tensor given for them, as for t_eval, is read on the host, where the times decide the solver's steps.
 - `y0`: an array (F32). The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
 - `yp0`: an array (F32), optional. A guess of dy/dt at t0, of y0's shape; None is 0.
 - `t_eval`: an array (F64), optional. The times to answer at, inside t_span and in the order of the integration; None answers at the solver's own steps.
@@ -11324,7 +11324,7 @@ solve_dae(t_span, y0; fun, yp0 = nothing, method = Mojolearn._UNSET, t_eval = no
 
 The gradient of a number in y0, yp0 and args, given its gradient in the y of solve_dae: the vector-Jacobian product of the solve, float32. The arguments are solve_dae's without its events and dense output, and grad_y, of the shape of its y: (n, len(t_eval)), or (B, n, len(t_eval)) for a batch; without t_eval a column for the start and one for each of the solver's steps. The solve is made again with its steps kept, then every step is taken backward by the exact derivative of its formula (the discrete adjoint), its length and order held: one linear solve a step with the transposed matrix of the step's own equations, 'BDF' through its table of backward differences, 'Radau' through its three stages at once. The consistent start is differentiated by the implicit function theorem: a component of y0 that the equations determine has the gradient 0, and what it does to the others is in theirs. Returns (grad_y0, grad_yp0, grad_args): the first two have y0's shape, and grad_args, absent without args, is (len(args),) or a row a state, whose sum is the gradient of the args all states share. Accurate to the tolerance the steps' equations were solved to. The memory is 4 (n + 5) + 4 n bytes a step and state for 'BDF' and 4 (5 n + 5) for 'Radau', in blocks of 512 steps. Where the mass matrix depends on y, or fun on yp nonlinearly, the change of the algebraic directions with the start is in the gradient. Example: for y1' = k y1, 0 = y1 - y2 the solution is y2(1) = y1(0) exp(k), and grad_y = [[0], [1]] at t_eval = [1] gives grad_y0 near (exp(k), 0) and grad_args near y1(0) exp(k), each the derivative of the number the solve answered. A state whose integration stopped early has NaN, with a warning. The times have no gradient here.
 
-- `t_span`: an array (F64). The interval (t0, tf); tf may be the smaller.
+- `t_span`: an array (F64). The interval (t0, tf); tf may be the smaller. Two numbers of the call: a tensor given for them, as for t_eval, is read on the host, where the times decide the solver's steps.
 - `y0`: an array (F32). The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be guesses.
 - `grad_y`: an array (F32). The gradient in y, of its shape.
 - `yp0`: an array (F32), optional. A guess of dy/dt at t0, of y0's shape; None is 0.
@@ -11881,7 +11881,7 @@ end # @eval Datasets
 
 Solve a delay differential equation y'(t) = f(t, y(t), y(t - tau_1), ..., y(t - tau_k)) over t_span, y(t) = history(t) up to t0, float32. f and history are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs: f takes t (one value), y (n values), the k delayed states (n values each, in the order of delays) and args' numbers, and answers dy/dt; history takes t and history_args' numbers and answers the state. delays is a number, an array, or one more program of t, y and args that answers them. The method of steps over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or 'DOP853'. A delayed state is the interpolant of the step that holds its time, so no step is longer than the smallest delay. The solution's derivatives jump at t0 and, one order higher each time, at t0 plus sums of the delays: for constant delays steps end on these times exactly; for a program's they are found, by Brent's method on the step's interpolant, where a delayed time passes an earlier one, and the step ends there. Returns a result with solve_ivp's fields: t, y (one row a component), t_events, y_events, nfev, status (0 the end of t_span was reached, 1 a terminal event, -1 a step failed), message, success. y0, args or history_args with a row a trajectory solve that many at once, on the GPU one thread each, each with its own steps: with t_eval y is then (B, n, len(t_eval)); without it t and y are lists of B arrays, (m,) and (n, m). A solve that a terminal event ended or that failed answers the times of t_eval it reached and no others, as solve_ivp's does: len(t) says how many; in a batch y has a column for every time, NaN at those a trajectory did not reach. events, terminal and direction are solve_ivp's; the events' program takes what f's takes. Memory: with constant delays and t_eval the steps within the largest delay are kept for each trajectory, else every step; a step holds its state and the slopes of its stages, 8 n numbers by 'RK45', 5 n by 'RK23', 17 n by 'DOP853'. Example: y'(t) = -y(t - 1) with y = 1 up to 0 over (0, 2), delays=1.0, has y(1) = 0 and y(2) = -0.5. In a recording mojolearn.ops Session y at t_eval carries gradients with respect to y0, args and history_args, the exact derivative of the steps taken; to differentiate in a delay, give delays as a program that answers one of args. An equation whose right-hand side reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises ValueError for a delay that is not positive, a t_eval outside t_span or not sorted, tf not after t0, a y0 that is not finite, and steps or tolerances out of range; a program's delay that falls to 0 ends the solve with status -1.
 
-- `t_span`: an array (F64). The interval (t0, tf), tf after t0.
+- `t_span`: an array (F64). The interval (t0, tf), tf after t0. Two numbers of the call: a tensor given for them, as for t_eval, is read on the host, where the times decide the solver's steps.
 - `y0`: an array (F32), optional. The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own state there. Where it differs from that the solution jumps at t0: a delayed state before t0 is the history's, and from t0 on the solution's.
 - `t_eval`: an array (F64), optional. The times to answer at, inside t_span and ascending; None answers at the solver's own steps, whose ends are the times the solution's derivatives jump at among others.
 - `args`: an array (F32), optional. Numbers for the inputs of f, of events and of a program of delays after the state (and, for the first two, the delayed states), in their order: (count,), or a row for each of a batch, (B, count).
@@ -11918,7 +11918,7 @@ solve_dde(t_span; f, history, delays, y0 = nothing, method = Mojolearn._UNSET, t
 
 The gradient of a number in y0, args and history_args, given its gradient in the y that solve_dde answers at t_eval: the vector-Jacobian product of the solve, float32. The arguments are solve_dde's, t_eval required, with grad_y, of the shape of y. The solve is made again with every step kept, then the steps are taken backward by their exact derivative (the discrete adjoint): the gradient in a delayed state goes to the earlier step it was read from, or through the history's program to history_args, and where a program gives the delays the derivative of their times is included. The steps' ends are held as they were taken; where y0 makes the state jump at t0 and a program gives the delays, the time the jump arrives at moves with y and args, and its derivative is included too. Returns (grad_y0, grad_args, grad_history_args), each with a row a trajectory of a batch: grad_y0 is the gradient in the state at t0 (without y0 that state is the history's, and grad_history_args holds its part); the other two are absent without args and history_args. What args or history_args shared by a batch get is the sum of the rows. Of a solve that ended early grad_y has the columns y has; in a batch the columns a trajectory did not reach are not read. A trajectory that failed has the gradient of the times it reached. The memory is twice that of every step of the solve. Example: with y'(t) = -y(t - 1) from y = 1 up to 0 over (0, 1), t_eval [1] and grad_y [[1]], the gradient in y0 = 1 is 1.
 
-- `t_span`: an array (F64). The interval (t0, tf), tf after t0.
+- `t_span`: an array (F64). The interval (t0, tf), tf after t0. Two numbers of the call: a tensor given for them, as for t_eval, is read on the host, where the times decide the solver's steps.
 - `t_eval`: an array (F64), optional. The times to answer at, inside t_span and ascending; None answers at the solver's own steps, whose ends are the times the solution's derivatives jump at among others.
 - `grad_y`: an array (F32). The gradient in solve_dde's y, (n, len(t_eval)), or (B, n, len(t_eval)) for a batch.
 - `y0`: an array (F32), optional. The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own state there. Where it differs from that the solution jumps at t0: a delayed state before t0 is the history's, and from t0 on the solution's.
@@ -12005,7 +12005,7 @@ sparse_encode(X, dictionary; gram = nothing, cov = nothing, algorithm = Mojolear
 """
     dict_learning(X; n_components, alpha, max_iter, tol, method, n_jobs, dict_init, code_init, callback, verbose, random_state, return_n_iter, positive_dict, positive_code, method_max_iter, device, kwargs...)
 
-Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. A dict_init and a code_init are settings of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
 
 - `X`: an array (F32). The rows, (n_samples, n_features).
 - `dict_init`: an array (F32), optional. The starting dictionary, (n_components, n_features); None: DictionaryLearning's own start.
@@ -12037,7 +12037,7 @@ dict_learning(X; n_components, alpha, max_iter = Mojolearn._UNSET, tol = Mojolea
 """
     dict_learning_online(X; n_components, alpha, max_iter, return_code, dict_init, callback, batch_size, verbose, shuffle, n_jobs, method, random_state, positive_dict, positive_code, method_max_iter, tol, max_no_improvement, device, kwargs...)
 
-Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0.
+Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). A dict_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
 
 - `X`: an array (F32). The rows, (n_samples, n_features).
 - `dict_init`: an array (F32), optional. The starting dictionary, (n_components, n_features); None: MiniBatchDictionaryLearning's own start.
@@ -12100,7 +12100,7 @@ non_negative_factorization(X; W = nothing, H = nothing, n_components = Mojolearn
 """
     fastica(X; n_components, algorithm, whiten, fun, fun_args, max_iter, tol, w_init, whiten_solver, random_state, return_X_mean, compute_sources, return_n_iter, device, kwargs...)
 
-Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. A w_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
 
 - `X`: an array (F32). The rows, (n_samples, n_features).
 - `w_init`: an array (F32), optional. The starting unmixing matrix, (n_components, n_components); None: drawn from random_state.
@@ -12573,7 +12573,7 @@ end # @eval FeatureSelection
 """
     create_interval(; nx, points, device, kwargs...)
 
-A mesh of nx equal intervals between two points of a line. Returns a Mesh: points (nx + 1, 1), cells (nx, 2), facets (2, 1), the two ends, with facet_tags 1 at the low end and 2 at the high one, and cell_type 'interval'. Example: create_interval(2) has points 0, 0.5, 1 and cells [[0, 1], [1, 2]].
+A mesh of nx equal intervals between two points of a line. Returns a Mesh: points (nx + 1, 1), cells (nx, 2), facets (2, 1), the two ends, with facet_tags 1 at the low end and 2 at the high one, and cell_type 'interval'. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the two ends are numbers of the call, and a tensor given for them is read on the host: two numbers. Example: create_interval(2) has points 0, 0.5, 1 and cells [[0, 1], [1, 2]].
 
 - `points`: an array (F64), optional. The two ends, (2,). None: 0 and 1.
 - `nx` (required): The number of cells.
@@ -12592,7 +12592,7 @@ create_interval(; nx, points = nothing, device = Mojolearn._UNSET, kwargs...) = 
 """
     create_rectangle(points, n; cell_type, diagonal, device, kwargs...)
 
-A mesh of a rectangle between two opposite corners, n[0] by n[1] equal boxes, each one quadrilateral or cut in two triangles along a diagonal. Returns a Mesh; the facets are the edges of the boundary, tagged 1 (x low), 2 (x high), 3 (y low), 4 (y high). Vertex (i, j) of the grid has the number i + (n[0] + 1) j. Example: create_rectangle([[0, 0], [1, 1]], [1, 1]) has the triangles [[0, 1, 3], [0, 3, 2]].
+A mesh of a rectangle between two opposite corners, n[0] by n[1] equal boxes, each one quadrilateral or cut in two triangles along a diagonal. Returns a Mesh; the facets are the edges of the boundary, tagged 1 (x low), 2 (x high), 3 (y low), 4 (y high). Vertex (i, j) of the grid has the number i + (n[0] + 1) j. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the corners and n are numbers of the call, and a tensor given for them is read on the host: a few numbers. Example: create_rectangle([[0, 0], [1, 1]], [1, 1]) has the triangles [[0, 1, 3], [0, 3, 2]].
 
 - `points`: an array (F64). The low corner and the high one, (2, 2).
 - `n`: an array (I64). The boxes along x and along y, (2,).
@@ -12613,7 +12613,7 @@ create_rectangle(points, n; cell_type = Mojolearn._UNSET, diagonal = Mojolearn._
 """
     create_box(points, n; cell_type, device, kwargs...)
 
-A mesh of a box between two opposite corners, n[0] by n[1] by n[2] equal boxes, each one hexahedron or cut in six tetrahedra around its diagonal from the low corner to the high one, so that neighbours meet face to face. Returns a Mesh; the facets are the faces of the boundary, tagged 1 to 6: x low, x high, y low, y high, z low, z high. Example: create_box([[0, 0, 0], [1, 1, 1]], [1, 1, 1], 'hexahedron') has the one cell [0, 1, 2, 3, 4, 5, 6, 7] and six facets.
+A mesh of a box between two opposite corners, n[0] by n[1] by n[2] equal boxes, each one hexahedron or cut in six tetrahedra around its diagonal from the low corner to the high one, so that neighbours meet face to face. Returns a Mesh; the facets are the faces of the boundary, tagged 1 to 6: x low, x high, y low, y high, z low, z high. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the corners and n are numbers of the call, and a tensor given for them is read on the host: a few numbers. Example: create_box([[0, 0, 0], [1, 1, 1]], [1, 1, 1], 'hexahedron') has the one cell [0, 1, 2, 3, 4, 5, 6, 7] and six facets.
 
 - `points`: an array (F64). The low corner and the high one, (2, 3).
 - `n`: an array (I64). The boxes along x, y and z, (3,).
@@ -12717,7 +12717,7 @@ locate_dofs(points, cells; facets = nothing, facet_tags = nothing, tag = Mojolea
 """
     quadrature(; cell_type, degree, device, kwargs...)
 
-The Gauss rule of a reference cell that integrates polynomials of a degree exactly: its points (Q, dim) and weights (Q,), float64, the weights' sum the cell's volume. On the interval, the square and the cube the Gauss-Legendre points of each direction; on the triangle and the tetrahedron the same points in the collapsed coordinates (x, y, z) = (u, v (1 - u), w (1 - u)(1 - v)). The reference triangle has the vertices (0, 0), (1, 0), (0, 1), the others likewise. Example: quadrature('interval', 1) is the point 0.5 with the weight 1.
+The Gauss rule of a reference cell that integrates polynomials of a degree exactly: its points (Q, dim) and weights (Q,), float64, the weights' sum the cell's volume. On the interval, the square and the cube the Gauss-Legendre points of each direction; on the triangle and the tetrahedron the same points in the collapsed coordinates (x, y, z) = (u, v (1 - u), w (1 - u)(1 - v)). The reference triangle has the vertices (0, 0), (1, 0), (0, 1), the others likewise. The rule is a small table of numbers, computed on the CPU whatever device is given: no array of data is involved. Example: quadrature('interval', 1) is the point 0.5 with the weight 1.
 
 - `cell_type` (default `nothing`): The cell: 'interval', 'triangle', 'quadrilateral', 'tetrahedron' or 'hexahedron'. None reads it from the shapes of points and cells, which name one cell alone.
 - `degree` (default `2`): The polynomial degree the rule is exact to, up to 30.
@@ -13751,7 +13751,7 @@ optimal_leaf_ordering(Z, y; metric = Mojolearn._UNSET, device = Mojolearn._UNSET
 """
     cut_tree(Z; n_clusters, height, device, kwargs...)
 
-The clusters of a linkage matrix at given cuts, as SciPy's scipy.cluster.hierarchy.cut_tree: one column per cut, holding each observation's cluster number. n_clusters names cuts by how many clusters remain, height by the distance below which merges are done; with neither, every cut from n clusters to one. Clusters are numbered from 0 in the order of their lowest observation. Merges are done in the order of their distance (of equal distances, the one farther down the tree first). Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z, n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1], [1, 2]].
+The clusters of a linkage matrix at given cuts, as SciPy's scipy.cluster.hierarchy.cut_tree: one column per cut, holding each observation's cluster number. n_clusters names cuts by how many clusters remain, height by the distance below which merges are done; with neither, every cut from n clusters to one. Clusters are numbered from 0 in the order of their lowest observation. Merges are done in the order of their distance (of equal distances, the one farther down the tree first). That order is a walk from the root, one merge after another, so Z is read on the host; the cluster numbers are then made on the call's device and answered as an array on the host. Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z, n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1], [1, 2]].
 
 - `Z`: an array (F64). The linkage matrix, (n - 1) x 4.
 - `n_clusters` (default `nothing`): The number of clusters at each cut: one number or a sequence (clipped to 1 .. n).
@@ -14066,7 +14066,7 @@ to_mlab_linkage(Z; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_c
 """
     to_tree(Z; rd, device, kwargs...)
 
-The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. With rd=True the nodes come as a list too, one (id, left, right, dist, count) each. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
+The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. With rd=True the nodes come as a list too, one (id, left, right, dist, count) each. The tree is an object on the host, so Z is read there and the node arrays are answered there. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
 
 - `Z`: an array (F64). The linkage matrix, (n - 1) x 4 (linkage's answer).
 - `rd` (default `false`): Answer the list of the nodes too, in the order of their numbers: in Python the pair (root, nodes).
@@ -14087,7 +14087,7 @@ to_tree(Z; rd = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojole
 """
     dendrogram(Z; p, truncate_mode, color_threshold, get_leaves, orientation, labels, count_sort, distance_sort, show_leaf_counts, no_plot, no_labels, leaf_font_size, leaf_rotation, leaf_label_func, show_contracted, link_color_func, ax, above_threshold_color, link_color_palette, device, kwargs...)
 
-The order, coordinates, labels and colours of a linkage matrix's dendrogram, as SciPy's scipy.cluster.hierarchy.dendrogram(Z, no_plot=True) answers them; nothing is drawn, and the arguments that only say how to draw are refused. Leaves stand at 5, 15, 25, ...; link k goes through the points (icoord[k][j], dcoord[k][j]), j = 0 .. 3. truncate_mode 'lastp' keeps the last p merges' clusters as leaves, 'level' at most p levels below the root (SciPy leaves the first merge out of that rule; here it is under it). link_color_palette (not SciPy's: it sets this for a whole process with set_link_color_palette) names the colours of the subtrees below color_threshold. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] ivl is ['2', '0', '1'], icoord [[15, 15, 25, 25], [5, 5, 20, 20]] and dcoord [[0, 1, 1, 0], [0, 2, 2, 1]].
+The order, coordinates, labels and colours of a linkage matrix's dendrogram, as SciPy's scipy.cluster.hierarchy.dendrogram(Z, no_plot=True) answers them; nothing is drawn, and the arguments that only say how to draw are refused. Leaves stand at 5, 15, 25, ...; link k goes through the points (icoord[k][j], dcoord[k][j]), j = 0 .. 3. truncate_mode 'lastp' keeps the last p merges' clusters as leaves, 'level' at most p levels below the root (SciPy leaves the first merge out of that rule; here it is under it). link_color_palette (not SciPy's: it sets this for a whole process with set_link_color_palette) names the colours of the subtrees below color_threshold. A drawing is texts and places for a plotting library, so Z is read and the drawing made on the host. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] ivl is ['2', '0', '1'], icoord [[15, 15, 25, 25], [5, 5, 20, 20]] and dcoord [[0, 1, 1, 0], [0, 2, 2, 1]].
 
 - `Z`: an array (F64). The linkage matrix, (n - 1) x 4 (linkage's answer).
 - `labels`: an array (text), optional. A label per observation, (n,) strings; None: its number.
@@ -14450,7 +14450,7 @@ odeint(y0, t; func, args = nothing, Dfun = Mojolearn._UNSET, col_deriv = Mojolea
 """
     quad(; func, a, b, args, full_output, epsabs, epsrel, limit, points, weight, wvar, wopts_momcom, wopts_chebmo, maxp1, limlst, complex_func, device, kwargs...)
 
-Integrate a function of one variable from a to b (SciPy's quad: QUADPACK). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers one value. Returns the integral and an estimate of its error, float64. The range is halved where the error is largest, each interval by the 21 point Gauss-Kronrod rule, and the sums are extrapolated, which serves an integrable singularity at an end (qags); an infinite range is changed to (0, 1] and takes the 15 point rule (qagi); points cut the range first (qagp). weight multiplies the integrand: 'cos' by cos(wvar x) and 'sin' by sin(wvar x), whose oscillations are integrated exactly against a polynomial through the function's points (qawo), and up to one infinite limit cycle by cycle, the sums extrapolated (qawf: epsabs alone counts there); 'cauchy' by 1 / (x - wvar), a principal value (qawc); 'alg' by (x - a)^alpha (b - x)^beta with wvar = (alpha, beta), 'alg-loga', 'alg-logb' and 'alg-log' also by log(x - a), log(b - x) and both (qaws). The points of a round are evaluated together, on the GPU one thread each, and summed in one order, so every device gives the same bits. Example: the program of x^2 from 0 to 4 gives 21.33333. With complex_func=True the program answers two values, the real and the imaginary part, and the integral and the error are complex. The integral is computed in 64-bit arithmetic. A number written in the program (scale's factor, full's value, the exponent of pow, add's alpha) keeps its float64 digits; an array made with Session.tensor is float32, so pass a constant that needs more digits with full or in args, which takes float64. Where the tolerance is not met SciPy's IntegrationWarning text is raised as a UserWarning, or with full_output=True returned as the last value.
+Integrate a function of one variable from a to b (SciPy's quad: QUADPACK). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers one value. Returns the integral and an estimate of its error, float64. The range is halved where the error is largest, each interval by the 21 point Gauss-Kronrod rule, and the sums are extrapolated, which serves an integrable singularity at an end (qags); an infinite range is changed to (0, 1] and takes the 15 point rule (qagi); points cut the range first (qagp). weight multiplies the integrand: 'cos' by cos(wvar x) and 'sin' by sin(wvar x), whose oscillations are integrated exactly against a polynomial through the function's points (qawo), and up to one infinite limit cycle by cycle, the sums extrapolated (qawf: epsabs alone counts there); 'cauchy' by 1 / (x - wvar), a principal value (qawc); 'alg' by (x - a)^alpha (b - x)^beta with wvar = (alpha, beta), 'alg-loga', 'alg-logb' and 'alg-log' also by log(x - a), log(b - x) and both (qaws). The points of a round are evaluated together, on the GPU one thread each, and summed in one order, so every device gives the same bits. Example: the program of x^2 from 0 to 4 gives 21.33333. With complex_func=True the program answers two values, the real and the imaginary part, and the integral and the error are complex. The integral is computed in 64-bit arithmetic. A number written in the program (scale's factor, full's value, the exponent of pow, add's alpha) keeps its float64 digits; an array made with Session.tensor is float32, so pass a constant that needs more digits with full or in args, which takes float64. Where the tolerance is not met SciPy's IntegrationWarning text is raised as a UserWarning, or with full_output=True returned as the last value. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 
 - `args`: an array (F64), optional. Numbers for the inputs of the program after the variables of integration, in their order.
 - `points`: an array (F64), optional. Points where the integrand is difficult (a singularity, a jump): the range is cut there first.
@@ -14482,7 +14482,7 @@ quad(; func, a, b, args = nothing, full_output = Mojolearn._UNSET, epsabs = Mojo
 """
     dblquad(; func, a, b, gfun, hfun, args, epsabs, epsrel, device, kwargs...)
 
-Integrate func(y, x) over x from a to b and y from gfun to hfun (SciPy's dblquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes y, x, then args' numbers, and answers one value. gfun and hfun are numbers, or UserObjectives whose program takes x and answers one value. Returns the integral and the largest error estimate of any of its integrations, float64. Each integral is quad's, and the inner ones that a round of the outer one needs run side by side. Example: the program of x y^2 for x from 0 to 2 and y from 0 to 1 gives 0.6666667. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once.
+Integrate func(y, x) over x from a to b and y from gfun to hfun (SciPy's dblquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes y, x, then args' numbers, and answers one value. gfun and hfun are numbers, or UserObjectives whose program takes x and answers one value. Returns the integral and the largest error estimate of any of its integrations, float64. Each integral is quad's, and the inner ones that a round of the outer one needs run side by side. Example: the program of x y^2 for x from 0 to 2 and y from 0 to 1 gives 0.6666667. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 
 - `args`: an array (F64), optional. Numbers for the inputs of the program after the variables of integration, in their order.
 - `func` (default `nothing`): The integrand: a UserObjective whose program takes the variables of integration, then args' numbers.
@@ -14504,7 +14504,7 @@ dblquad(; func, a, b, gfun, hfun, args = nothing, epsabs = Mojolearn._UNSET, eps
 """
     tplquad(; func, a, b, gfun, hfun, qfun, rfun, args, epsabs, epsrel, device, kwargs...)
 
-Integrate func(z, y, x) over x from a to b, y from gfun to hfun and z from qfun to rfun (SciPy's tplquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes z, y, x, then args' numbers, and answers one value. gfun and hfun are numbers or UserObjectives whose program takes x; qfun and rfun numbers or UserObjectives whose program takes x, then y. Returns the integral and the largest error estimate of any of its integrations, float64. Example: the program of x y z for x from 1 to 2, y from 2 to 3 and z from 0 to 1 gives 1.875. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once.
+Integrate func(z, y, x) over x from a to b, y from gfun to hfun and z from qfun to rfun (SciPy's tplquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes z, y, x, then args' numbers, and answers one value. gfun and hfun are numbers or UserObjectives whose program takes x; qfun and rfun numbers or UserObjectives whose program takes x, then y. Returns the integral and the largest error estimate of any of its integrations, float64. Example: the program of x y z for x from 1 to 2, y from 2 to 3 and z from 0 to 1 gives 1.875. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 
 - `args`: an array (F64), optional. Numbers for the inputs of the program after the variables of integration, in their order.
 - `func` (default `nothing`): The integrand: a UserObjective whose program takes the variables of integration, then args' numbers.
@@ -14528,7 +14528,7 @@ tplquad(; func, a, b, gfun, hfun, qfun, rfun, args = nothing, epsabs = Mojolearn
 """
     nquad(; func, ranges, args, opts, full_output, epsabs, epsrel, limit, points, weight, wvar, limlst, device, kwargs...)
 
-Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable, and what SciPy writes as a list of dicts, one a variable, is epsabs, epsrel, limit, points, weight and wvar, each a value a variable; maxp1 and wopts, which do not change an answer, are quad's alone. The integral is computed in 64-bit arithmetic.
+Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable, and what SciPy writes as a list of dicts, one a variable, is epsabs, epsrel, limit, points, weight and wvar, each a value a variable; maxp1 and wopts, which do not change an answer, are quad's alone. The integral is computed in 64-bit arithmetic. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 
 - `args`: an array (F64), optional. Numbers for the inputs of the program after the variables of integration, in their order.
 - `epsabs`: an array (F64), optional. Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts as a list of dicts: opts=[{'epsabs': ...}, ...]); None is 1.49e-8.
@@ -14555,7 +14555,7 @@ nquad(; func, ranges, args = nothing, opts = Mojolearn._UNSET, full_output = Moj
 """
     quad_vec(; f, a, b, epsabs, epsrel, norm, cache_size, limit, workers, points, quadrature, full_output, args, device, kwargs...)
 
-Integrate a function with many values from a to b (SciPy's quad_vec). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers any number of values. Returns the integrals, in the shape of the program's output (a number for one value), and an error estimate in the norm, float64. The range is halved where the error is largest, up to 128 intervals together, by quadrature 'gk21' (the default on a finite range), 'gk15' (the default on an infinite one) or 'trapezoid'; one set of intervals serves every value. Example: the program of (x, x^2) from 0 to 1 gives [0.5, 0.3333333]. The integrals are computed in 64-bit arithmetic. Differences from SciPy: norm is '2', 'max' or None, never a function.
+Integrate a function with many values from a to b (SciPy's quad_vec). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers any number of values. Returns the integrals, in the shape of the program's output (a number for one value), and an error estimate in the norm, float64. The range is halved where the error is largest, up to 128 intervals together, by quadrature 'gk21' (the default on a finite range), 'gk15' (the default on an infinite one) or 'trapezoid'; one set of intervals serves every value. Example: the program of (x, x^2) from 0 to 1 gives [0.5, 0.3333333]. The integrals are computed in 64-bit arithmetic. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, the program's values and their error, is made there. Differences from SciPy: norm is '2', 'max' or None, never a function.
 
 - `points`: an array (F64), optional. Points where the integrand is difficult (a singularity, a jump): the range is cut there first.
 - `args`: an array (F64), optional. Numbers for the inputs of the program after the variables of integration, in their order.
@@ -14583,7 +14583,7 @@ quad_vec(; f, a, b, epsabs = Mojolearn._UNSET, epsrel = Mojolearn._UNSET, norm =
 """
     cubature(a, b; f, rule, rtol, atol, max_subdivisions, args, workers, points, device, kwargs...)
 
-Integrate a function of several variables over a box (SciPy's cubature). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is x, one value a variable, whose others are args' numbers, and which answers any number of values. a and b hold the limits, infinite ones included. rule is 'gk21' ('gauss-kronrod', the same rule) or 'gk15', the product of the Gauss-Kronrod rule over the variables (21^d points a box), or 'genz-malik', the rule of degree 7 with about 2^d points, for two variables or more. The box of the largest error is cut into 2^d until every value's error is within atol + rtol |estimate|; the points of its parts are evaluated together. Returns SciPy's result: estimate, error, status ('converged' or 'not_converged'), regions, subdivisions, atol and rtol. Example: the program of x0 x1 over [0, 0] to [1, 2] gives estimate 1. The integral is computed in 64-bit arithmetic. Differences from SciPy: no box is cut where only rounding is left (an error under 2.2e-15 of the integral of |f| and a tolerance under 2.2e-16 of it, or no max_subdivisions), so an integral of 0 with atol=0 is answered 'not_converged' at once (SciPy cuts max_subdivisions times first and answers the same); regions holds the boxes as four arrays, a, b, estimate and error, a row a box; an integral from minus infinity to a finite b reads f below b, as SciPy documents.
+Integrate a function of several variables over a box (SciPy's cubature). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is x, one value a variable, whose others are args' numbers, and which answers any number of values. a and b hold the limits, infinite ones included. rule is 'gk21' ('gauss-kronrod', the same rule) or 'gk15', the product of the Gauss-Kronrod rule over the variables (21^d points a box), or 'genz-malik', the rule of degree 7 with about 2^d points, for two variables or more. The box of the largest error is cut into 2^d until every value's error is within atol + rtol |estimate|; the points of its parts are evaluated together. Returns SciPy's result: estimate, error, status ('converged' or 'not_converged'), regions, subdivisions, atol and rtol. Example: the program of x0 x1 over [0, 0] to [1, 2] gives estimate 1. The integral is computed in 64-bit arithmetic. Differences from SciPy: no box is cut where only rounding is left (an error under 2.2e-15 of the integral of |f| and a tolerance under 2.2e-16 of it, or no max_subdivisions), so an integral of 0 with atol=0 is answered 'not_converged' at once (SciPy cuts max_subdivisions times first and answers the same); regions holds the boxes as four arrays, a, b, estimate and error, a row a box; an integral from minus infinity to a finite b reads f below b, as SciPy documents. The integrand is evaluated on the library's device, a thread a node of a rule; which boxes are cut next is decided on the host from each round's sums, and the answer is made there.
 
 - `a`: an array (F64). The lower limits.
 - `b`: an array (F64). The upper limits.
@@ -19383,7 +19383,7 @@ locally_linear_embedding(X; n_neighbors, n_components, reg = Mojolearn._UNSET, e
 Multidimensional scaling of a dissimilarity matrix by SMACOF (scikit-learn's smacof): the body of MDS(n_components, metric='precomputed', metric_mds=metric, ...).fit(dissimilarities, init=init). Returns the embedding and the stress, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
 
 - `dissimilarities`: an array (F32). The symmetric dissimilarities between the rows, (n_samples, n_samples).
-- `init`: an array (F32), optional. The starting embedding, (n_samples, n_components); None: MDS's random start.
+- `init`: an array (F32), optional. The starting embedding, (n_samples, n_components), a setting of the fit that is read on the host; None: MDS's random start.
 - `metric` (default `true`): Metric SMACOF; False the non-metric (ordinal) variant (MDS's metric_mds).
 - `n_components` (default `2`): Dimensions of the embedding.
 - `n_init` (default `1`): Runs from different starts; the lowest stress is kept (one run when init is given).
@@ -22649,7 +22649,7 @@ generate_binary_structure(; rank, connectivity, kwargs...) = Mojolearn._function
 """
     iterate_structure(structure; iterations, origin, device, kwargs...)
 
-The structure that acts as iterations dilations by the given one (scipy.ndimage.iterate_structure). With origin given the answer is the pair (structure, the origin that goes with it).
+The structure that acts as iterations dilations by the given one (scipy.ndimage.iterate_structure). With origin given the answer is the pair (structure, the origin that goes with it). A structure is a filter's setting, which the filters read on the host, so it is read and answered there.
 
 - `structure`: an array (F32). The structuring element.
 - `iterations` (required): The number of dilations; below 2 the answer is the structure itself.
@@ -22861,7 +22861,7 @@ distance_transform_bf(input; metric = Mojolearn._UNSET, sampling = Mojolearn._UN
 """
     correlate1d(input, weights; axis, output, mode, cval, origin, device, kwargs...)
 
-Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].
+Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Whether the weights are symmetric decides how each element's sum is taken, so they are read on the host; the input is read where it lies. Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `weights`: an array (F32/C64). The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
@@ -22881,7 +22881,7 @@ correlate1d(input, weights; axis = Mojolearn._UNSET, output = nothing, mode = Mo
 """
     convolve1d(input, weights; axis, output, mode, cval, origin, device, kwargs...)
 
-Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
+Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Whether the weights are symmetric decides how each element's sum is taken, so they are read on the host; the input is read where it lies. Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `weights`: an array (F32/C64). The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
@@ -22901,7 +22901,7 @@ convolve1d(input, weights; axis = Mojolearn._UNSET, output = nothing, mode = Moj
 """
     correlate(input, weights; output, mode, cval, origin, axes, device, kwargs...)
 
-Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order.
+Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order. Which weights are 0 decides which elements a window has, so the weights are read on the host; the input is read where it lies.
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `weights`: an array (F32/C64). The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
@@ -22921,7 +22921,7 @@ correlate(input, weights; output = nothing, mode = Mojolearn._UNSET, cval = Mojo
 """
     convolve(input, weights; output, mode, cval, origin, axes, device, kwargs...)
 
-Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis.
+Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis. Which weights are 0 decides which elements a window has, so the weights are read on the host; the input is read where it lies.
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `weights`: an array (F32/C64). The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
@@ -28018,7 +28018,7 @@ end # @eval ModelsSafetensors
 Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), float32. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler''s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
 
 - `y0`: an array (F32). The state at ts[0]: (d,), or (paths, d) for many paths at once, each with a Brownian motion of its own.
-- `ts`: an array (F64). The times to answer at, two or more, strictly increasing; the first is that of y0.
+- `ts`: an array (F64). The times to answer at, two or more, strictly increasing; the first is that of y0. They are numbers of the call: a tensor given for them is read on the host, where they decide the steps that every path takes.
 - `args`: an array (F32), optional. Numbers for the inputs of f and g after t and y, in their order: every path has the same.
 - `f` (default `nothing`): The drift: a UserObjective whose program takes t (one value), y (d values) and args' numbers and answers d values.
 - `g` (default `nothing`): The diffusion: a UserObjective whose program takes what f's takes and answers d values for diagonal or scalar noise, else d * m, a row a component of the state and a column a channel of the noise.
@@ -28051,7 +28051,7 @@ sdeint(y0, ts; f, g, args = nothing, noise_type = Mojolearn._UNSET, sde_type = M
 The gradient of a number in y0 and args, given its gradient in the answer of sdeint: the vector-Jacobian product of the solve, float32. The arguments are sdeint's, with grad_ys, of the shape of its answer. The solve is made again with its states kept, then every step is taken backward by the exact derivative of the scheme (the discrete adjoint), 'milstein''s second derivatives of g included; the Brownian path is asked again, never stored, so the backward pass meets the noise of the forward one. Adaptive steps are differentiated as they were taken, their lengths held. Returns (grad_y0, grad_args): grad_y0 has y0's shape; grad_args holds a row a path, whose sum is the gradient of the args all paths share, and is absent without args. The memory is every state of the solve, 4 d bytes a step and path (two states a step with adaptive=True), and nothing of the noise: a long solve is made lighter by a longer dt, or by taking its paths in several calls. Example: for dy = a y dt + b y dW by 'euler' with two steps, ys[-1] = y0 A B with A = 1 + a h + b W1 and B = 1 + a h + b W2, and grad_ys = [[0], [1]] gives grad_y0 = A B and grad_args = [y0 h (A + B), y0 (W1 B + W2 A)]. The times ts have no gradient: the path is a function of their ends.
 
 - `y0`: an array (F32). The state at ts[0]: (d,), or (paths, d) for many paths at once, each with a Brownian motion of its own.
-- `ts`: an array (F64). The times to answer at, two or more, strictly increasing; the first is that of y0.
+- `ts`: an array (F64). The times to answer at, two or more, strictly increasing; the first is that of y0. They are numbers of the call: a tensor given for them is read on the host, where they decide the steps that every path takes.
 - `grad_ys`: an array (F32). The gradient in sdeint's answer, of its shape.
 - `args`: an array (F32), optional. Numbers for the inputs of f and g after t and y, in their order: every path has the same.
 - `f` (default `nothing`): The drift: a UserObjective whose program takes t (one value), y (d values) and args' numbers and answers d values.
@@ -28080,7 +28080,7 @@ sdeint_vjp(y0, ts, grad_ys; f, g, args = nothing, noise_type = Mojolearn._UNSET,
 """
     brownian_interval(ta, tb; t0, t1, n_paths, m, random_state, numeric_mode, device, kwargs...)
 
-The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), float32. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1]. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1] and random_state = s, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
+The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), float32. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1]. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1] and random_state = s, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. The paths are made on the library's device and, in a mojolearn.ops Session on a GPU, stay there; ta and tb are times of the call, and a tensor given for them is read on the host, where each time is taken to its part of [t0, t1]. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
 
 - `ta`: an array (F64). The start of each interval: a number or a 1-dimensional array.
 - `tb`: an array (F64). The end of each, not before its start; of ta's shape.
@@ -35532,7 +35532,7 @@ modstruve(v, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET,
 """
     jn_zeros(n, nt; device, kwargs...)
 
-The first nt zeros above 0 of the Bessel function J_n of a whole order, ascending, float64 (scipy.special.jn_zeros). Each is found by itself to the last place or two, so every device gives the same bits. Example: jn_zeros(0, 2) is [2.404825557695773, 5.520078110286311].
+The first nt zeros above 0 of the Bessel function J_n of a whole order, ascending, float64 (scipy.special.jn_zeros). Each is found by itself to the last place or two, so every device gives the same bits. n and nt are single numbers, read on the host. Example: jn_zeros(0, 2) is [2.404825557695773, 5.520078110286311].
 
 - `n`: an array (F32/F64). The order, one whole number.
 - `nt`: an array (F32/F64). How many zeros, one positive whole number.
@@ -35547,7 +35547,7 @@ jn_zeros(n, nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call
 """
     jnp_zeros(n, nt; device, kwargs...)
 
-The first nt zeros above 0 of the derivative J_n' of a whole order, ascending, float64 (scipy.special.jnp_zeros). As jn_zeros. Example: jnp_zeros(1, 1) is [1.8411837813406593].
+The first nt zeros above 0 of the derivative J_n' of a whole order, ascending, float64 (scipy.special.jnp_zeros). As jn_zeros. n and nt are single numbers, read on the host. Example: jnp_zeros(1, 1) is [1.8411837813406593].
 
 - `n`: an array (F32/F64). The order, one whole number.
 - `nt`: an array (F32/F64). How many zeros, one positive whole number.
@@ -35562,7 +35562,7 @@ jnp_zeros(n, nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_cal
 """
     yn_zeros(n, nt; device, kwargs...)
 
-The first nt zeros of the Bessel function Y_n of a whole order, ascending, float64 (scipy.special.yn_zeros). As jn_zeros. Example: yn_zeros(0, 1) is [0.8935769662791675].
+The first nt zeros of the Bessel function Y_n of a whole order, ascending, float64 (scipy.special.yn_zeros). As jn_zeros. n and nt are single numbers, read on the host. Example: yn_zeros(0, 1) is [0.8935769662791675].
 
 - `n`: an array (F32/F64). The order, one whole number.
 - `nt`: an array (F32/F64). How many zeros, one positive whole number.
@@ -35577,7 +35577,7 @@ yn_zeros(n, nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call
 """
     ynp_zeros(n, nt; device, kwargs...)
 
-The first nt zeros of the derivative Y_n' of a whole order, ascending, float64 (scipy.special.ynp_zeros). As jn_zeros. Example: ynp_zeros(0, 1) is [2.197141326031017].
+The first nt zeros of the derivative Y_n' of a whole order, ascending, float64 (scipy.special.ynp_zeros). As jn_zeros. n and nt are single numbers, read on the host. Example: ynp_zeros(0, 1) is [2.197141326031017].
 
 - `n`: an array (F32/F64). The order, one whole number.
 - `nt`: an array (F32/F64). How many zeros, one positive whole number.
@@ -35592,7 +35592,7 @@ ynp_zeros(n, nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_cal
 """
     jnyn_zeros(n, nt; device, kwargs...)
 
-The first nt zeros of J_n, J_n', Y_n and Y_n' of a whole order, four arrays in that order, float64 (scipy.special.jnyn_zeros). As jn_zeros.
+The first nt zeros of J_n, J_n', Y_n and Y_n' of a whole order, four arrays in that order, float64 (scipy.special.jnyn_zeros). As jn_zeros: n and nt are read on the host.
 
 - `n`: an array (F32/F64). The order, one whole number.
 - `nt`: an array (F32/F64). How many zeros, one positive whole number.
@@ -35610,7 +35610,7 @@ jnyn_zeros(n, nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_ca
 """
     y0_zeros(nt; complex, device, kwargs...)
 
-The first nt zeros of Y_0, the real ones or with complex=True those above the negative axis, and the derivative Y_0' = -Y_1 at each, two complex128 arrays (scipy.special.y0_zeros). The second array has the opposite sign to SciPy's, which documents Y_0' and returns Y_1. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
+The first nt zeros of Y_0, the real ones or with complex=True those above the negative axis, and the derivative Y_0' = -Y_1 at each, two complex128 arrays (scipy.special.y0_zeros). The second array has the opposite sign to SciPy's, which documents Y_0' and returns Y_1. nt is one number, read on the host. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
 
 - `nt`: an array (F32/F64). How many zeros, one positive whole number.
 - `complex` (default `false`): True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros.
@@ -35626,7 +35626,7 @@ y0_zeros(nt; complex = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) =
 """
     y1_zeros(nt; complex, device, kwargs...)
 
-The first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them (scipy.special.y1_zeros). Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).
+The first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them (scipy.special.y1_zeros). nt is one number, read on the host. Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).
 
 - `nt`: an array (F32/F64). How many zeros, one positive whole number.
 - `complex` (default `false`): True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros.
@@ -35642,7 +35642,7 @@ y1_zeros(nt; complex = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) =
 """
     y1p_zeros(nt; complex, device, kwargs...)
 
-The first nt real zeros of the derivative Y_1' and the value of Y_1 at each, two complex128 arrays, as SciPy returns them (scipy.special.y1p_zeros). Example: y1p_zeros(1) is ([3.68302286+0j], [0.41672990+0j]).
+The first nt real zeros of the derivative Y_1' and the value of Y_1 at each, two complex128 arrays, as SciPy returns them (scipy.special.y1p_zeros). nt is one number, read on the host. Example: y1p_zeros(1) is ([3.68302286+0j], [0.41672990+0j]).
 
 - `nt`: an array (F32/F64). How many zeros, one positive whole number.
 - `complex` (default `false`): True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros.
@@ -35658,7 +35658,7 @@ y1p_zeros(nt; complex = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) 
 """
     ai_zeros(nt; device, kwargs...)
 
-The first nt zeros a of the Airy function Ai and ap of its derivative, with Ai(ap) and Ai'(a), four float64 arrays in that order (scipy.special.ai_zeros). All zeros are negative; they come in descending order. Example: ai_zeros(1) is ([-2.33810741], [-1.01879297], [0.53565666], [0.70121082]).
+The first nt zeros a of the Airy function Ai and ap of its derivative, with Ai(ap) and Ai'(a), four float64 arrays in that order (scipy.special.ai_zeros). All zeros are negative; they come in descending order. nt is one number, read on the host. Example: ai_zeros(1) is ([-2.33810741], [-1.01879297], [0.53565666], [0.70121082]).
 
 - `nt`: an array (F32/F64). How many zeros, one positive whole number.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -35675,7 +35675,7 @@ ai_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mo
 """
     bi_zeros(nt; device, kwargs...)
 
-The first nt zeros b of the Airy function Bi and bp of its derivative, with Bi(bp) and Bi'(b), four float64 arrays in that order (scipy.special.bi_zeros). As ai_zeros. Example: bi_zeros(1) is ([-1.17371322], [-2.29443968], [-0.45494438], [0.60195789]).
+The first nt zeros b of the Airy function Bi and bp of its derivative, with Bi(bp) and Bi'(b), four float64 arrays in that order (scipy.special.bi_zeros). As ai_zeros. nt is one number, read on the host. Example: bi_zeros(1) is ([-1.17371322], [-2.29443968], [-0.45494438], [0.60195789]).
 
 - `nt`: an array (F32/F64). How many zeros, one positive whole number.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -36070,7 +36070,7 @@ lambertw(z; k = nothing, tol = nothing, device = Mojolearn._UNSET, kwargs...) = 
 """
     bernoulli(n; device, kwargs...)
 
-The Bernoulli numbers B_0 to B_n, float64, with B_1 = -1/2 (scipy.special.bernoulli). About 1e-15 relative, growing slowly with n; infinite where they pass float64's range, near B_260. Example: bernoulli(4) is [1.0, -0.5, 0.16666666666666666, 0.0, -0.03333333333333333].
+The Bernoulli numbers B_0 to B_n, float64, with B_1 = -1/2 (scipy.special.bernoulli). About 1e-15 relative, growing slowly with n; infinite where they pass float64's range, near B_260. n is one number, read on the host. Example: bernoulli(4) is [1.0, -0.5, 0.16666666666666666, 0.0, -0.03333333333333333].
 
 - `n`: an array (F32/F64). The last number's index, one whole number not below 0.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -36084,7 +36084,7 @@ bernoulli(n; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mo
 """
     euler(n; device, kwargs...)
 
-The Euler numbers E_0 to E_n, float64 (scipy.special.euler); exact while they are below 2^53. Example: euler(4) is [1.0, 0.0, -1.0, 0.0, 5.0].
+The Euler numbers E_0 to E_n, float64 (scipy.special.euler); exact while they are below 2^53. n is one number, read on the host. Example: euler(4) is [1.0, 0.0, -1.0, 0.0, 5.0].
 
 - `n`: an array (F32/F64). The last number's index, one whole number not below 0.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -36220,7 +36220,7 @@ poch(z, m; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, devi
 """
     multigammaln(a, d; device, kwargs...)
 
-The logarithm of the multivariate gamma function of dimension d, log(pi) d (d - 1) / 4 + sum of gammaln(a - (j - 1) / 2) over j = 1 .. d, for each element of a (scipy.special.multigammaln). Every a must be above (d - 1) / 2, or the call is refused, as in SciPy. About 1e-15 relative a term. Example: multigammaln(23.5, 10) is 454.1488605074416.
+The logarithm of the multivariate gamma function of dimension d, log(pi) d (d - 1) / 4 + sum of gammaln(a - (j - 1) / 2) over j = 1 .. d, for each element of a (scipy.special.multigammaln). Every a must be above (d - 1) / 2, or the call is refused, as in SciPy. About 1e-15 relative a term. d, which says how many terms the sum has, is one number, read on the host; a is read where it lies. Example: multigammaln(23.5, 10) is 454.1488605074416.
 
 - `a`: an array (F32/F64). The first argument, real, an array of any rank or a number.
 - `d`: an array (F32/F64). The dimension, one positive whole number.
@@ -36318,7 +36318,7 @@ factorial2(n; exact = Mojolearn._UNSET, extend = Mojolearn._UNSET, device = Mojo
 """
     factorialk(n, k; exact, extend, device, kwargs...)
 
-The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real or complex n and any k but 0, complex values for a complex n or k and for a negative k: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
+The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number, read on the host. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real or complex n and any k but 0, complex values for a complex n or k and for a negative k: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
 
 - `n`: an array (F32/F64/C64/C128). The argument, an array of any rank or a number; a complex one with extend='complex'.
 - `k`: an array (F32/F64/C64/C128). The step, one positive whole number (any real or complex number but 0 with extend='complex').
@@ -37536,7 +37536,7 @@ hyperu(a, b, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET,
 """
     lqn(n, z; device, kwargs...)
 
-The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
+The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. n is one number, read on the host; z is read where it lies. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
 
 - `n`: an array (F32/F64). The highest degree, one whole number not below 0.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex128 values), an array of any rank or a number.
@@ -37850,7 +37850,7 @@ besselpoly(a, lmb, nu; out = nothing, var"where" = nothing, casting = Mojolearn.
 """
     jnjnp_zeros(nt; device, kwargs...)
 
-The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
+The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
 
 - `nt`: an array (F32/F64). How many zeros, one whole number from 0 to 1200.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -37902,7 +37902,7 @@ legendre_p(n, z; diff_n = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...
 """
     legendre_p_all(n, z; diff_n, device, kwargs...)
 
-The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].
+The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). n is one number, read on the host; z is read where it lies. Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].
 
 - `n`: an array (F32/F64). The degree, whole numbers not below 0 (of an _all function the highest, one number).
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values), an array of any rank or a number.
@@ -37937,7 +37937,7 @@ assoc_legendre_p(n, m, z; branch_cut = nothing, norm = Mojolearn._UNSET, diff_n 
 """
     assoc_legendre_p_all(n, m, z; branch_cut, norm, diff_n, device, kwargs...)
 
-The associated Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives (scipy.special.assoc_legendre_p_all), of shape (diff_n + 1, n + 1, 2 m + 1, ...); entry k of the third axis is order k, a negative index a negative order. As assoc_legendre_p.
+The associated Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives (scipy.special.assoc_legendre_p_all), of shape (diff_n + 1, n + 1, 2 m + 1, ...); entry k of the third axis is order k, a negative index a negative order. n and m are single numbers, read on the host; z is read where it lies. As assoc_legendre_p.
 
 - `n`: an array (F32/F64). The degree, whole numbers not below 0 (of an _all function the highest, one number).
 - `m`: an array (F32/F64). The order, whole numbers (of an _all function the highest, one number).
@@ -37973,7 +37973,7 @@ sph_legendre_p(n, m, theta; diff_n = Mojolearn._UNSET, device = Mojolearn._UNSET
 """
     sph_legendre_p_all(n, m, theta; diff_n, device, kwargs...)
 
-The spherical Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives in theta (scipy.special.sph_legendre_p_all), of shape (diff_n + 1, n + 1, 2 |m| + 1, ...); entry k of the third axis is order k, a negative index a negative order. As sph_legendre_p.
+The spherical Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives in theta (scipy.special.sph_legendre_p_all), of shape (diff_n + 1, n + 1, 2 |m| + 1, ...); entry k of the third axis is order k, a negative index a negative order. n and m are single numbers, read on the host; theta is read where it lies. As sph_legendre_p.
 
 - `n`: an array (F32/F64). The degree, whole numbers not below 0 (of an _all function the highest, one number).
 - `m`: an array (F32/F64). The order, whole numbers (of an _all function the highest, one number).
@@ -38010,7 +38010,7 @@ sph_harm_y(n, m, theta, phi; diff_n = Mojolearn._UNSET, device = Mojolearn._UNSE
 """
     sph_harm_y_all(n, m, theta, phi; diff_n, device, kwargs...)
 
-The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. With diff_n also their gradients and Hessians, as sph_harm_y.
+The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. With diff_n also their gradients and Hessians, as sph_harm_y. n and m are single numbers, read on the host; the angles are read where they lie.
 
 - `n`: an array (F32/F64). The degree, whole numbers not below 0 (of an _all function the highest, one number).
 - `m`: an array (F32/F64). The order, whole numbers (of an _all function the highest, one number).
@@ -38350,7 +38350,7 @@ obl_rad2_cv(m, n, c, cv, x; out = nothing, var"where" = nothing, casting = Mojol
 """
     pro_cv_seq(m, n, c; device, kwargs...)
 
-The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].
+The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). m, n and c are single numbers, read on the host: they say how long the answer is. Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].
 
 - `m`: an array (F32/F64). The order, one whole number.
 - `n`: an array (F32/F64). The last degree, one whole number.
@@ -38366,7 +38366,7 @@ pro_cv_seq(m, n, c; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_
 """
     obl_cv_seq(m, n, c; device, kwargs...)
 
-The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.obl_cv_seq). As pro_cv_seq.
+The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.obl_cv_seq). As pro_cv_seq: m, n and c are single numbers, read on the host.
 
 - `m`: an array (F32/F64). The order, one whole number.
 - `n`: an array (F32/F64). The last degree, one whole number.
@@ -38382,7 +38382,7 @@ obl_cv_seq(m, n, c; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_
 """
     mathieu_even_coef(m, q; device, kwargs...)
 
-The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.
+The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). m and q are single numbers, read on the host: they say how long the answer is. Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.
 
 - `m`: an array (F32/F64). The order, one whole number not below 0.
 - `q`: an array (F32/F64). The parameter, one number not below 0.
@@ -38397,7 +38397,7 @@ mathieu_even_coef(m, q; device = Mojolearn._UNSET, kwargs...) = Mojolearn._funct
 """
     mathieu_odd_coef(m, q; device, kwargs...)
 
-The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1.
+The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1; m and q are read on the host.
 
 - `m`: an array (F32/F64). The order, one whole number above 0.
 - `q`: an array (F32/F64). The parameter, one number not below 0.
@@ -38468,7 +38468,7 @@ itairy(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, devic
 """
     ber_zeros(nt; device, kwargs...)
 
-The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros).
+The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros). nt, which says how long the answer is, is read on the host.
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38482,7 +38482,7 @@ ber_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(M
 """
     bei_zeros(nt; device, kwargs...)
 
-The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros).
+The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros). nt, which says how long the answer is, is read on the host.
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38496,7 +38496,7 @@ bei_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(M
 """
     ker_zeros(nt; device, kwargs...)
 
-The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros).
+The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros). nt, which says how long the answer is, is read on the host.
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38510,7 +38510,7 @@ ker_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(M
 """
     kei_zeros(nt; device, kwargs...)
 
-The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros).
+The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros). nt, which says how long the answer is, is read on the host.
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38524,7 +38524,7 @@ kei_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(M
 """
     berp_zeros(nt; device, kwargs...)
 
-The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending (scipy.special.berp_zeros).
+The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending (scipy.special.berp_zeros). nt, which says how long the answer is, is read on the host.
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38538,7 +38538,7 @@ berp_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(
 """
     beip_zeros(nt; device, kwargs...)
 
-The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending (scipy.special.beip_zeros).
+The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending (scipy.special.beip_zeros). nt, which says how long the answer is, is read on the host.
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38552,7 +38552,7 @@ beip_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(
 """
     kerp_zeros(nt; device, kwargs...)
 
-The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending (scipy.special.kerp_zeros).
+The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending (scipy.special.kerp_zeros). nt, which says how long the answer is, is read on the host.
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38566,7 +38566,7 @@ kerp_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(
 """
     keip_zeros(nt; device, kwargs...)
 
-The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending (scipy.special.keip_zeros).
+The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending (scipy.special.keip_zeros). nt, which says how long the answer is, is read on the host.
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38580,7 +38580,7 @@ keip_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(
 """
     kelvin_zeros(nt; device, kwargs...)
 
-The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros).
+The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros). nt, which says how long the answers are, is read on the host.
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38601,7 +38601,7 @@ kelvin_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_cal
 """
     erf_zeros(nt; device, kwargs...)
 
-The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128 (scipy.special.erf_zeros). Example: erf_zeros(1) is [1.45061616+1.880943j].
+The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128 (scipy.special.erf_zeros). nt, which says how long the answer is, is read on the host. Example: erf_zeros(1) is [1.45061616+1.880943j].
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38615,7 +38615,7 @@ erf_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(M
 """
     fresnelc_zeros(nt; device, kwargs...)
 
-The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnelc_zeros).
+The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnelc_zeros). nt, which says how long the answer is, is read on the host.
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38629,7 +38629,7 @@ fresnelc_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_c
 """
     fresnels_zeros(nt; device, kwargs...)
 
-The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros).
+The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros). nt, which says how long the answer is, is read on the host.
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38643,7 +38643,7 @@ fresnels_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_c
 """
     fresnel_zeros(nt; device, kwargs...)
 
-The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128 arrays in that order (scipy.special.fresnel_zeros).
+The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128 arrays in that order (scipy.special.fresnel_zeros). nt, which says how long the answers are, is read on the host.
 
 - `nt`: an array (F32/F64). How many, one whole number from 1 to 1000000.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -38658,7 +38658,7 @@ fresnel_zeros(nt; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_ca
 """
     roots_chebyc(n; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). Example: roots_chebyc(1) is ([0], [2 pi]).
+The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). n is one number, read on the host. Example: roots_chebyc(1) is ([0], [2 pi]).
 
 - `n`: an array (F32/F64). The points, one whole number from 1 to 1000000.
 - `mu` (default `false`): Also return the sum of the weights.
@@ -38675,7 +38675,7 @@ roots_chebyc(n; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = M
 """
     roots_chebys(n; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebys). Example: roots_chebys(1) is ([0], [pi]).
+The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebys). n is one number, read on the host. Example: roots_chebys(1) is ([0], [pi]).
 
 - `n`: an array (F32/F64). The points, one whole number from 1 to 1000000.
 - `mu` (default `false`): Also return the sum of the weights.
@@ -38692,7 +38692,7 @@ roots_chebys(n; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = M
 """
     roots_sh_legendre(n; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). Example: roots_sh_legendre(1) is ([0.5], [1]).
+The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). n is one number, read on the host. Example: roots_sh_legendre(1) is ([0.5], [1]).
 
 - `n`: an array (F32/F64). The points, one whole number from 1 to 1000000.
 - `mu` (default `false`): Also return the sum of the weights.
@@ -38709,7 +38709,7 @@ roots_sh_legendre(n; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...
 """
     roots_sh_chebyt(n; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyt). Example: roots_sh_chebyt(1) is ([0.5], [pi]).
+The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyt). n is one number, read on the host. Example: roots_sh_chebyt(1) is ([0.5], [pi]).
 
 - `n`: an array (F32/F64). The points, one whole number from 1 to 1000000.
 - `mu` (default `false`): Also return the sum of the weights.
@@ -38726,7 +38726,7 @@ roots_sh_chebyt(n; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) 
 """
     roots_sh_chebyu(n; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyu). Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).
+The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyu). n is one number, read on the host. Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).
 
 - `n`: an array (F32/F64). The points, one whole number from 1 to 1000000.
 - `mu` (default `false`): Also return the sum of the weights.
@@ -38743,7 +38743,7 @@ roots_sh_chebyu(n; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) 
 """
     roots_sh_jacobi(n, p1, q1; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).
+The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. n, p1 and q1 are single numbers, read on the host. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).
 
 - `n`: an array (F32/F64). The points, one whole number from 1 to 1000000.
 - `p1`: an array (F32/F64). The first parameter, one number.
@@ -38811,7 +38811,7 @@ tklmbda(x, lmbda; out = nothing, var"where" = nothing, casting = Mojolearn._UNSE
 """
     lmbda(v, x; device, kwargs...)
 
-The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is [sin(1)].
+The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. v and x are single numbers, read on the host: v says how long the answers are. Example: lmbda(0.5, 1.0)[0] is [sin(1)].
 
 - `v`: an array (F32/F64). The last order, one real number from 0 to 1000000.
 - `x`: an array (F32/F64). The argument, one real number.
@@ -38827,7 +38827,7 @@ lmbda(v, x; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Moj
 """
     riccati_jn(n, x; device, kwargs...)
 
-The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).
+The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). n and x are single numbers, read on the host: n says how long the answers are. Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).
 
 - `n`: an array (F32/F64). The last order, one whole number not below 0.
 - `x`: an array (F32/F64). The argument, one real number.
@@ -38843,7 +38843,7 @@ riccati_jn(n, x; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_cal
 """
     riccati_yn(n, x; device, kwargs...)
 
-The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).
+The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). n and x are single numbers, read on the host: n says how long the answers are. Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).
 
 - `n`: an array (F32/F64). The last order, one whole number not below 0.
 - `x`: an array (F32/F64). The argument, one real number.
@@ -38859,7 +38859,7 @@ riccati_yn(n, x; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_cal
 """
     pbdv_seq(v, x; device, kwargs...)
 
-The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).
+The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. v and x are single numbers, read on the host: v says how long the answers are. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).
 
 - `v`: an array (F32/F64). The last order, one real number.
 - `x`: an array (F32/F64). The argument, one real number.
@@ -38875,7 +38875,7 @@ pbdv_seq(v, x; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(
 """
     pbvv_seq(v, x; device, kwargs...)
 
-The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq.
+The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq: v and x are read on the host.
 
 - `v`: an array (F32/F64). The last order, one real number.
 - `x`: an array (F32/F64). The argument, one real number.
@@ -38891,7 +38891,7 @@ pbvv_seq(v, x; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(
 """
     pbdn_seq(n, z; device, kwargs...)
 
-The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).
+The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. n and z are single numbers, read on the host: n says how long the answers are. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).
 
 - `n`: an array (F32/F64). The last order, one whole number.
 - `z`: an array (F32/F64/C64/C128). The argument, one real or complex number.
@@ -38907,7 +38907,7 @@ pbdn_seq(n, z; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(
 """
     lqmn(m, n, z; device, kwargs...)
 
-The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).
+The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. m and n, which say how many rows the answers have, are read on the host; z is read where it lies. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).
 
 - `m`: an array (F32/F64). The highest order, one whole number not below 0.
 - `n`: an array (F32/F64). The highest degree, one whole number not below 0.
@@ -39848,7 +39848,7 @@ eval_hermitenorm(n, x; out = nothing, var"where" = nothing, casting = Mojolearn.
 """
     roots_jacobi(n, alpha, beta; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
+The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n and the parameters are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
 
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `alpha`: an array (F32/F64). The polynomial's parameter alpha, broadcast with n; for a rule one number.
@@ -39867,7 +39867,7 @@ roots_jacobi(n, alpha, beta; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, k
 """
     roots_gegenbauer(n, alpha; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
+The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
 
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `alpha`: an array (F32/F64). The polynomial's parameter alpha, broadcast with n; for a rule one number.
@@ -39885,7 +39885,7 @@ roots_gegenbauer(n, alpha; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwa
 """
     roots_genlaguerre(n, alpha; mu, device, kwargs...)
 
-The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
+The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
 
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `alpha`: an array (F32/F64). The polynomial's parameter alpha, broadcast with n; for a rule one number.
@@ -39903,7 +39903,7 @@ roots_genlaguerre(n, alpha; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kw
 """
     roots_laguerre(n; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Laguerre rule for the weight exp(-x) on [0, inf) (scipy.special.roots_laguerre), float64. As roots_genlaguerre at alpha = 0. Example: roots_laguerre(2) gives nodes 2 - sqrt(2) and 2 + sqrt(2).
+The nodes and weights of the n-point Gauss-Laguerre rule for the weight exp(-x) on [0, inf) (scipy.special.roots_laguerre), float64. As roots_genlaguerre at alpha = 0. The count n is one number, read on the host; the points are made on the call's device. Example: roots_laguerre(2) gives nodes 2 - sqrt(2) and 2 + sqrt(2).
 
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `mu` (default `false`): Also return the sum of the weights.
@@ -39920,7 +39920,7 @@ roots_laguerre(n; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) =
 """
     roots_hermite(n; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2) on the real line (scipy.special.roots_hermite), float64. The nodes ascend and are symmetric about 0; a weight below float64's range is 0. As roots_jacobi. Example: roots_hermite(2) gives nodes -sqrt(1/2) and sqrt(1/2) and weights sqrt(pi) / 2.
+The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2) on the real line (scipy.special.roots_hermite), float64. The nodes ascend and are symmetric about 0; a weight below float64's range is 0. As roots_jacobi. The count n is one number, read on the host; the points are made on the call's device. Example: roots_hermite(2) gives nodes -sqrt(1/2) and sqrt(1/2) and weights sqrt(pi) / 2.
 
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `mu` (default `false`): Also return the sum of the weights.
@@ -39937,7 +39937,7 @@ roots_hermite(n; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = 
 """
     roots_hermitenorm(n; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2 / 2) on the real line (scipy.special.roots_hermitenorm), float64. As roots_hermite. Example: roots_hermitenorm(2) gives nodes -1 and 1 and weights sqrt(pi / 2).
+The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2 / 2) on the real line (scipy.special.roots_hermitenorm), float64. As roots_hermite. The count n is one number, read on the host; the points are made on the call's device. Example: roots_hermitenorm(2) gives nodes -1 and 1 and weights sqrt(pi / 2).
 
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `mu` (default `false`): Also return the sum of the weights.
@@ -39954,7 +39954,7 @@ roots_hermitenorm(n; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...
 """
     roots_chebyt(n; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind, for the weight 1 / sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyt), float64: the closed form, every weight pi / n. The nodes ascend and are symmetric about 0. Example: roots_chebyt(3) gives nodes -sqrt(3) / 2, 0 and sqrt(3) / 2.
+The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind, for the weight 1 / sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyt), float64: the closed form, every weight pi / n. The nodes ascend and are symmetric about 0. The count n is one number, read on the host; the points are made on the call's device. Example: roots_chebyt(3) gives nodes -sqrt(3) / 2, 0 and sqrt(3) / 2.
 
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `mu` (default `false`): Also return the sum of the weights.
@@ -39971,7 +39971,7 @@ roots_chebyt(n; mu = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = M
 """
     roots_chebyu(n; mu, device, kwargs...)
 
-The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind, for the weight sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyu), float64: the closed form. The nodes ascend and are symmetric about 0. Example: roots_chebyu(2) gives nodes -0.5 and 0.5 and weights pi / 4.
+The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind, for the weight sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyu), float64: the closed form. The nodes ascend and are symmetric about 0. The count n is one number, read on the host; the points are made on the call's device. Example: roots_chebyu(2) gives nodes -0.5 and 0.5 and weights pi / 4.
 
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `mu` (default `false`): Also return the sum of the weights.

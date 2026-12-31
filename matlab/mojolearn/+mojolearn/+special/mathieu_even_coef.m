@@ -1,5 +1,5 @@
 function varargout = mathieu_even_coef(varargin)
-%MATHIEU_EVEN_COEF  The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.
+%MATHIEU_EVEN_COEF  The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). m and q are single numbers, read on the host: they say how long the answer is. Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.
 %   [result] = mojolearn.special.mathieu_even_coef(m, q, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     m: an array (F32/F64). The order, one whole number not below 0.
