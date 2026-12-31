@@ -39,10 +39,16 @@ device words: x, cost, fun, jac, grad, optimality and active_mask; popt, pcov an
 (`_answers_there`, `_fit_there`). The data never crosses: curve_fit's xdata and ydata are read where they lie (lane
 w922). WHAT THE HOST READS: the head of the strip, 52 words, between two decisions of the launches' order (about one
 read a trial point: optimize/lsq_drive.mojo's module note), from which the status, nfev and njev of the answer are
-taken; and what it SENDS UP once: x_scale and the bounds, numbers of the call (bounds given as tensors come to the
-host, where their admission decides refusals before any launch: the functions' docs say it), and a host start.
-curve_fit's nan_policy that finds a NaN brings the data home (the points left out are host lists), and sigma is
-admitted on the host. A host call's answers come home once, after the solve.
+taken; and what it SENDS UP once: x_scale and bounds given as numbers of the call, and a host start. Audit w1334:
+bounds given as tensors on the device are checked and placed there (`_bounds_lent`: one launch, two flags read: whether
+a lower bound is not below its upper one, whether a side is finite; scipy's refusals in scipy's words), and a call
+that was lent them keeps its answers there; curve_fit's sigma of one error a point (or one error) given there is
+inverted there (`lsq_inverse_there`); whether nan_policy has a NaN to act on is found where the data lies
+(`_nan32`: one word read), so 'raise' refuses and an infinity alone changes nothing with no word of the data read.
+WHAT STILL COMES HOME, stated in the docs: data of which nan_policy='omit' leaves points out (the points left out are
+a structure the host builds once: lists of the kept points' data and weights), and with them, or given as a
+covariance matrix, sigma (the matrix' Cholesky factor is admitted through the host: `lsq_lower_factor`). A host call's
+answers come home once, after the solve, behind ONE wait.
 
 THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own words):
   arrays 0  x0 | xdata | A; 1 the lower bounds | ydata | b; 2 the upper bounds | p0; 3 sigma; 4, 5 curve_fit's bounds
@@ -73,9 +79,10 @@ from optimize.asked_programs import GivenProgram
 from optimize.asked_run import AskedObjective, asked_objective_of
 from optimize.lsq_asked import LsqReplay  # lane w1255
 from optimize.lsq_whole import lsq_lower_factor  # lane w842
+from max.gpu.host import DeviceBuffer  # audit w1334: what a call holds on the device to its one wait
 from optimize.lsq_body import (
-    LsqProblem, LsqSettings, lsq_active, nnls_reduce, nnls_size, nnls_solve, nnls_wide, LSQ_BAD_START,
-    LSQ_QR_MOST_COLUMNS,
+    LsqProblem, LsqSettings, lsq_active, lsq_feasible_start, lsq_make_feasible, nnls_reduce, nnls_size, nnls_solve,
+    nnls_wide, LSQ_BAD_START, LSQ_QR_MOST_COLUMNS,
 )
 from core.device_lent import lent_home  # lane w922: xdata, ydata, A and b that lie on the device
 from core.device_lent import LentAnswers, device_view, publish_words  # lane w1278: least_squares' fun and jac left there
@@ -83,11 +90,14 @@ from core.device_write import on_device
 from core.device_zero import enqueue_fill_addr  # lane w1328: scipy's inf where a covariance on the device is not determined
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.lent_parts import I_DTYPE, LentParts
-from optimize.lsq_device import lsq_device_finite
+from optimize.lsq_device import lsq_device_finite, lsq_device_nan
 from optimize.lsq_device import _ctx, lsq_device_kept  # lane w1278 (`_rows_there`)
 from optimize.row_answers import opt_rows_launch  # lane w1278: the rows' gather
 # lane w1328: the solve's strip and the order of its launches; the head's words the entry reads; the stages it queues
-from optimize.lsq_drive import LsqDrive, lsq_dogbox, lsq_lm, lsq_trf
+# (audit w1334: bounds and errors that lie on the device, checked and prepared there)
+from optimize.lsq_drive import (
+    BOUNDS_CROSSED, BOUNDS_FINITE, LsqDrive, lsq_bounds_there, lsq_dogbox, lsq_inverse_there, lsq_lm, lsq_trf,
+)
 from optimize.lsq_drive_words import (
     DH_COST, DH_NFEV, DH_NJEV, DH_OPTIMALITY, DH_OUTSIDE, DH_RANK, DH_STATUS, DV_HIT, DV_X, OPT_INSIDE, ST_ACTIVE,
     ST_RANK, ST_START, dv_at,
@@ -182,6 +192,45 @@ def _bounds(a: F5IntPtr, q: F5IntPtr, lower: Int, upper: Int, n: Int, mut bounde
         if b[k] > -_nd_inf() or b[n + k] < _nd_inf():
             bounded = True
     return b^
+
+
+def _side_words(a: F5IntPtr, q: F5IntPtr, slot: Int, n: Int) raises -> Int:
+    """The words one side of the bounds is given in: 0 absent, 1 one number for every variable, or n (`_side`'s rule
+    and its refusal)."""
+    if a[unsafe_offset=slot] == 0:
+        return 0
+    var shape = opt_shape(q, slot)
+    if len(shape) > 1 or (len(shape) == 1 and f5_count(shape) != n):
+        raise Error("ValueError: Inconsistent shapes between bounds and `x0`.")
+    return n if len(shape) == 1 else 1
+
+
+def _bounds_lent(a: F5IntPtr, q: F5IntPtr, lower: Int, upper: Int, n: Int, mut bounded: Bool,
+                 mut held: List[DeviceBuffer[DType.float32]]) raises -> List[Float32]:
+    """`_bounds` of a call that was lent a side of its bounds as a tensor on the device (audit w1334; arrays `lower`
+    and `upper`, their dtype words I_DTYPE + the array's number): scipy's two tests are made where the bounds lie
+    (optimize/lsq_drive.mojo `lsq_bounds_there`: one launch, two flags read, no bound read) and refused in scipy's
+    words; the bounds, placed side by side on the device with the feasible start behind them, are appended to `held`,
+    from which the solve's strip takes them (`LsqDrive.bounds_from`). The list answered holds NO bound (-inf, inf): the
+    host decides nothing by a bound of such a call (the start's place is the START stage's, the active mask the ACTIVE
+    stage's)."""
+    var lows = _side_words(a, q, lower, n)
+    var highs = _side_words(a, q, upper, n)
+    var marks = lsq_bounds_there(a[unsafe_offset=lower], lows, on_device(q[unsafe_offset=I_DTYPE + lower]),
+                                 a[unsafe_offset=upper], highs, on_device(q[unsafe_offset=I_DTYPE + upper]), n, held)
+    if (marks & BOUNDS_CROSSED) != 0:
+        raise Error("ValueError: Each lower bound must be strictly less than each upper bound.")
+    bounded = (marks & BOUNDS_FINITE) != 0
+    var b = List[Float32](length=2 * n, fill=-_nd_inf())
+    for k in range(n):  # admission: the upper side's stand-ins
+        b[n + k] = _nd_inf()
+    return b^
+
+
+@always_inline
+def _lent_side(a: F5IntPtr, q: F5IntPtr, slot: Int) -> Bool:
+    """Whether a side of the bounds was given as a tensor on the device (one bit test)."""
+    return a[unsafe_offset=slot] != 0 and on_device(q[unsafe_offset=I_DTYPE + slot])
 
 
 def _scale(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, lm: Bool, mut jac: Bool) raises -> List[Float32]:
@@ -329,10 +378,12 @@ def _answers_there(mut problem: LsqProblem, mut drive: LsqDrive, mut made: LentA
     """least_squares' answers of a call that was lent an array, left on the device (lane w1328): x, cost, fun, jac,
     grad, optimality and active_mask as the RESULT's own device words, the first seven fields, each copied or gathered
     there from the solve's words and published; `full` (leastsq's full_output, a Jacobian of full rank): cov_x behind the
-    RESULT's host fields, from the solve's last model. One wait for all of them. A CPU library compiles none of it."""
+    RESULT's host fields, from the solve's last model. One wait for all of them, `look`'s, which brings the head as the
+    solve left it (lm: its END stage's optimality and njev). A CPU library compiles none of it."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var n = problem.n
         var jshape: List[Int] = [m, n]
+        var scratch = List[DeviceBuffer[DType.float32]]()  # the covariance's own words, to the wait below
         drive.stage[ST_ACTIVE](problem)
         drive.leave(dv_at(n, DV_X), n, made.make("x", MEMBER_F32, _one(n), 4 * n, 0))
         drive.leave(DH_COST, 1, made.make("cost", MEMBER_F32, List[Int](), 4, 0))
@@ -344,10 +395,11 @@ def _answers_there(mut problem: LsqProblem, mut drive: LsqDrive, mut made: LentA
         if full:
             var square: List[Int] = [n, n]
             var cov_at = made.make("cov_x", MEMBER_F32, square, 4 * n * n, 5)  # (behind nfev, njev, status, message, success)
-            problem.model.covariance_there(cov_at)
+            problem.model.covariance_there(cov_at, scratch)
             publish_words(_ctx(), cov_at, n * n, MEMBER_F32)
         _rows_there(problem, drive, fun_at, jac_at)  # (after the covariance: of a problem that is not reduced the rows are the model)
-        _ctx().synchronize()
+        drive.look()
+        _ = len(scratch)  # read by the launches above: named after the wait
 
 
 def _fit_there(mut problem: LsqProblem, mut drive: LsqDrive, mut made: LentAnswers, m: Int, used: Int, lm: Bool,
@@ -364,6 +416,7 @@ def _fit_there(mut problem: LsqProblem, mut drive: LsqDrive, mut made: LentAnswe
         var n = problem.n
         var ctx = _ctx()
         var square: List[Int] = [n, n]
+        var scratch = List[DeviceBuffer[DType.float32]]()  # the covariance's own words, to the wait below
         var known = False
         var full = False
         if asked_cov:
@@ -373,7 +426,7 @@ def _fit_there(mut problem: LsqProblem, mut drive: LsqDrive, mut made: LentAnswe
         drive.leave(dv_at(n, DV_X), n, made.make("popt", MEMBER_F32, _one(n), 4 * n, 0))
         var cov_at = made.make("pcov", MEMBER_F32, square, 4 * n * n, 0)
         if full:
-            problem.model.covariance_there(cov_at)
+            problem.model.covariance_there(cov_at, scratch)
             known = True
         elif asked_cov and not lm:
             # scipy's after least_squares; its lm answers inf
@@ -388,6 +441,7 @@ def _fit_there(mut problem: LsqProblem, mut drive: LsqDrive, mut made: LentAnswe
         if full_output:
             _rows_there(problem, drive, made.make("fvec", MEMBER_F32, _one(m), 4 * m, 1), 0)  # (behind nfev)
         ctx.synchronize()
+        _ = len(scratch)  # read by the launches above: named after the wait
         return known
 
 
@@ -463,7 +517,15 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if n < 1:
         raise Error("ValueError: " + where + ": x0 is empty")
     var bounded = False
-    var bounds = _bounds(a, q, 1, 2, n, bounded)
+    # audit w1334: bounds given as tensors on the device are checked and placed there (`_bounds_lent`); one bit test a
+    # side, and a call with host bounds does what it did
+    var bounds_there = List[DeviceBuffer[DType.float32]]()
+    var lent_bounds = _lent_side(a, q, 1) or _lent_side(a, q, 2)
+    var bounds = List[Float32]()
+    if lent_bounds:
+        bounds = _bounds_lent(a, q, 1, 2, n, bounded, bounds_there)
+    else:
+        bounds = _bounds(a, q, 1, 2, n, bounded)
     if lm and bounded:
         raise Error("ValueError: Method 'lm' doesn't support bounds.")
     # lane w1328: a start lent on the device (the schema's "device_read") stays there: it is copied into the solve's
@@ -473,7 +535,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var x = List[Float32]()
     if not x_there:
         x = _taken(a[unsafe_offset=0], n)
-        for k in range(n):  # admission: the start inside the bounds
+        for k in range(0 if lent_bounds else n):  # admission: the start inside the bounds (bounds on the device: the START stage's flag)
             if not (x[k] >= bounds[k] and x[k] <= bounds[n + k]):
                 raise Error("ValueError: Initial guess is outside of provided bounds")
     var jac = False
@@ -504,6 +566,15 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                         _limit(q, 100 * n, "max_nfev", where))
     var dogbox = q[unsafe_offset=_I_METHOD] == _DOGBOX
     var inner = _tr_settings(a, q, lm, dogbox, where, notices)
+    # scipy's `make_strictly_feasible` of a start on a bound, for trf (dogbox starts on a bound as it is given). Audit
+    # w1334: of a host start with host bounds it is made HERE, as before lane w1328 (which launched the START stage
+    # for every call, a launch such a call did not pay); the START stage is launched only where the start, or the
+    # bounds it is tested against, lie on the device
+    var inside = bounded and not dogbox
+    var start_there = x_there or lent_bounds
+    if inside and not start_there:
+        lsq_make_feasible(lsq_at(Int(x.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
+                          lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, False)
     var problem = LsqProblem(plan^, List[Float32](), List[Float32](length=1, fill=Float32(1)), WEIGHT_NONE,
                              inner.on and not lm, asked.on)
     if there.any():
@@ -513,7 +584,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     # lent an array (its start, or args) the answers stay there, the RESULT's own device words (`made`): x, cost, fun,
     # jac, grad, optimality and active_mask, in their places; a host call's come home once, after the solve. The
     # status and the two counts are the head's words, which the host reads in both
-    var kept = (x_there or there.any()) and m > 0
+    var kept = (x_there or there.any() or lent_bounds) and m > 0
     var made = LentAnswers(kept)
     var jshape: List[Int] = [m, n]
     var factor = Float32(f[unsafe_offset=LSQ_F_FACTOR]) if f[unsafe_offset=LSQ_F_FACTOR] != 0.0 else Float32(100)
@@ -530,7 +601,10 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         problem.open(o.loss, o.f_scale)
         var drive = LsqDrive(n, m, o, x, a[unsafe_offset=0] if x_there else 0, scale, bounds, bounded, lm, factor, inner,
                              dogbox)
-        drive.stage[ST_START](problem, OPT_INSIDE if (bounded and not dogbox) else 0)  # dogbox starts on a bound as it is given
+        if lent_bounds:
+            drive.bounds_from(bounds_there[0], False)
+        if start_there:
+            drive.stage[ST_START](problem, OPT_INSIDE if inside else 0)
         if lm:
             lsq_lm(problem, drive, o)
         elif dogbox:
@@ -540,32 +614,47 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         if drive.h(DH_OUTSIDE) != Float32(0):
             raise Error("ValueError: Initial guess is outside of provided bounds")
         status = Int(drive.h(DH_STATUS))
-        nfev = Int(drive.h(DH_NFEV))
-        njev = Int(drive.h(DH_NJEV))
         if status != LSQ_BAD_START:
-            var full = False
-            if with_cov:
-                drive.stage[ST_RANK](problem)
-                drive.look()
-                full = drive.h(DH_RANK) != Float32(0)
             if kept:
+                # (whether the Jacobian has full rank is the RANK stage's word: one read, which the answers' places
+                # depend on)
+                var full = False
+                if with_cov:
+                    drive.stage[ST_RANK](problem)
+                    drive.look()
+                    full = drive.h(DH_RANK) != Float32(0)
                 _answers_there(problem, drive, made, m, full)
             else:
-                var solution = drive.take(x_place, n)
-                var gradient = drive.take_grad(problem)
                 var active = f5_field("active_mask", MEMBER_I32, _one(n), True)
-                if bounded:
-                    lsq_active(lsq_at(Int(solution.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
-                               lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, o.xtol,
-                               MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(active)))
                 var fun = f5_field("fun", MEMBER_F32, _one(m), False)
                 var jac = f5_field("jac", MEMBER_F32, jshape, False)
-                if full:
+                if with_cov:
+                    # (audit w1334: the covariance itself says whether the Jacobian has full rank, scipy's None for
+                    # another: the RANK stage and its read were made before it for nothing. Before the rows: of a
+                    # problem that is not reduced the rows are the model)
                     var square: List[Int] = [n, n]
                     var c = f5_field("cov_x", MEMBER_F32, square, False)
                     if problem.covariance(lsq_at(f5_addr(c))):
                         cov.append(c^)
-                problem.answer(drive.words, x_place, lsq_at(f5_addr(fun)), lsq_at(f5_addr(jac)))
+                # audit w1334: ONE wait for the rows, the solution, the gradient and the head as the solve left it
+                # (lm: its END stage's optimality and njev); before, each waited for itself
+                var rows = problem.answer_queue(drive.words, x_place)
+                var solution = drive.take_queue(x_place, n)
+                var gradient = drive.grad_queue(problem)
+                var codes = List[Float32]()  # bounds that lie on the device (no residual: nothing is kept there)
+                if bounded and lent_bounds:
+                    drive.stage[ST_ACTIVE](problem)
+                    codes = drive.take_queue(dv_at(n, DV_HIT), n)
+                drive.look()
+                if bounded and lent_bounds:
+                    var mask = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(active))
+                    for k in range(n):  # PACK: the active mask's codes
+                        mask[unsafe_offset=k] = Int32(Int(codes[k]))
+                elif bounded:
+                    lsq_active(lsq_at(Int(solution.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
+                               lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, o.xtol,
+                               MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(active)))
+                problem.answer_part(rows, lsq_at(f5_addr(fun)), lsq_at(f5_addr(jac)))
                 fields.append(_put("x", solution, _one(n)))
                 fields.append(_put_one("cost", drive.h(DH_COST)))
                 fields.append(fun^)
@@ -573,6 +662,8 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                 fields.append(_put("grad", gradient, _one(n)))
                 fields.append(_put_one("optimality", drive.h(DH_OPTIMALITY)))
                 fields.append(active^)
+            nfev = Int(drive.h(DH_NFEV))
+            njev = Int(drive.h(DH_NJEV))
         problem.count_crossed()
         drive.close()
     finally:
@@ -580,6 +671,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     _ = len(bounds)
     _ = len(scale)
     _ = len(x)
+    _ = len(bounds_there)  # (the bounds on the device: read by the strip's copy, named past the solve)
     if status == LSQ_BAD_START:
         raise Error("ValueError: Residuals are not finite in the initial point.")
     var ok = f5_field("success", MEMBER_U8, List[Int](), True)
@@ -607,14 +699,7 @@ def _start(bounds: List[Float32], n: Int) -> List[Float32]:
     """scipy's `_initialize_feasible`: 1, the middle of two finite bounds, or 1 inside a single one."""
     var p = List[Float32](length=n, fill=Float32(1))
     for k in range(n):  # admission: the parameters
-        var lo = bounds[k]
-        var hi = bounds[n + k]
-        if lo > -_nd_inf() and hi < _nd_inf():
-            p[k] = _nd_mul(Float32(0.5), lo + hi)
-        elif lo > -_nd_inf():
-            p[k] = lo + Float32(1)
-        elif hi < _nd_inf():
-            p[k] = hi - Float32(1)
+        p[k] = lsq_feasible_start(bounds[k], bounds[n + k])  # (the one body: bounds on the device take it there)
     return p^
 
 
@@ -639,6 +724,20 @@ def _finite32(address: Int, count: Int, there: Bool) raises -> Bool:
         if there:
             return lsq_device_finite(address, count)
     return host_all_finite_f32(_U(unsafe_from_address=address), count)
+
+
+def _nan32(address: Int, count: Int, there: Bool) raises -> Bool:
+    """Whether `count` float32 words hold a NaN (nan_policy only; an infinity is not one): the host's scan, or the
+    device's over words that lie there (audit w1334: one launch and one word read; before, such data came home for
+    the scan)."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if there:
+            return lsq_device_nan(address, count)
+    var src = _U(unsafe_from_address=address)
+    for k in range(count):  # admission: the array's words
+        if src[unsafe_offset=k] != src[unsafe_offset=k]:
+            return True
+    return False
 
 
 def _data(address: Int, count: Int, there: Bool, looks: Bool) raises -> List[Float32]:
@@ -674,8 +773,11 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if m == 0:
         raise Error("ValueError: `ydata` must not be empty!")
     var check = q[unsafe_offset=_I_CHECK_FINITE] != 0 if q[unsafe_offset=_I_CHECK_FINITE] >= 0 else q[unsafe_offset=_I_NAN_POLICY] == 0
-    # lane w922: xdata and ydata that lie on the device are tested there and read there (`x_there`, `y_there`). Only data
-    # that nan_policy looks into (a value of it is not finite) comes home: the points left out are the host's lists
+    # lane w922: xdata and ydata that lie on the device are tested there and read there (`x_there`, `y_there`).
+    # Audit w1334: whether nan_policy has a NaN to act on is found where the data lies too (`_nan32`: of data on the
+    # device one launch and one word read): 'raise' refuses, and an infinity alone leaves no point out, with no word
+    # of the data read (before, data that was not finite came home for that test). Only data of which 'omit' leaves
+    # points out comes home: the points left out are the host's lists
     var x_there = on_device(q[unsafe_offset=I_DTYPE])
     var y_there = on_device(q[unsafe_offset=I_DTYPE + 1])
     var finite = _finite32(a[unsafe_offset=1], m, y_there) and _finite32(a[unsafe_offset=0], x_count, x_there)
@@ -683,16 +785,18 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise Error("ValueError: array must not contain infs or NaNs")
     var holes = List[Bool]()  # nan_policy='omit': the points left out (empty: none)
     var used = m              # the points that count
-    var looks = not check and not finite and q[unsafe_offset=_I_NAN_POLICY] != 0
+    var looks = False         # 'omit', and a NaN is there
+    if not check and not finite and q[unsafe_offset=_I_NAN_POLICY] != 0:
+        looks = _nan32(a[unsafe_offset=1], m, y_there) or _nan32(a[unsafe_offset=0], x_count, x_there)
+        if looks and q[unsafe_offset=_I_NAN_POLICY] == _RAISE:
+            raise Error("ValueError: The input contains nan values")
     var data = _data(a[unsafe_offset=0], x_count, x_there, looks)
     var ydata = List[Float32]()
     if looks or not y_there:
         ydata = _data(a[unsafe_offset=1], m, y_there, looks)
     x_there = x_there and not looks
     y_there = y_there and not looks
-    if looks and (_has_nan(data) or _has_nan(ydata)):
-        if q[unsafe_offset=_I_NAN_POLICY] == _RAISE:
-            raise Error("ValueError: The input contains nan values")
+    if looks:
         holes = _holes(data, ydata, used, where)
         _fill_holes(data, ydata, holes)
     var plan = List[Float32]()
@@ -711,7 +815,15 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise Error("ValueError: " + where + ": the program of f answers " + String(um_plan_header(plan, UH_OUTN))
                     + " values; ydata holds " + String(m))
     var bounded = False
-    var bounds = _bounds(a, q, 4, 5, n, bounded)
+    # audit w1334: bounds given as tensors on the device are checked and placed there, as least_squares' (and with no
+    # p0 the feasible start is made there too: `LsqDrive.bounds_from`)
+    var bounds_there = List[DeviceBuffer[DType.float32]]()
+    var lent_bounds = _lent_side(a, q, 4) or _lent_side(a, q, 5)
+    var bounds = List[Float32]()
+    if lent_bounds:
+        bounds = _bounds_lent(a, q, 4, 5, n, bounded, bounds_there)
+    else:
+        bounds = _bounds(a, q, 4, 5, n, bounded)
     # lane w1328: p0 lent on the device stays there, as least_squares' x0 does (the START stage says whether it lies
     # inside the bounds)
     var p_there = a[unsafe_offset=2] != 0 and on_device(q[unsafe_offset=I_DTYPE + 2])
@@ -731,22 +843,39 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise Error("ValueError: method='lm' supports only 'linear' loss function.")
     if q[unsafe_offset=_I_LIMIT] == 0:
         raise Error("ValueError: " + where + ": maxfev must be None or a positive integer")
-    # sigma: the errors (one, or one a point), or the covariance matrix
+    # sigma: the errors (one, or one a point), or the covariance matrix. Audit w1334: errors given as a tensor on the
+    # device are inverted there (`lsq_inverse_there`: the weights the solve reads, made where it reads them); a
+    # covariance matrix given there, and errors of a fit that leaves points out, come home, counted (the functions'
+    # docs say it: the matrix' factor is admitted through the host, the points left out are host lists)
     var weight = WEIGHT_NONE
     var w = List[Float32](length=1, fill=Float32(1))
+    var weights_there = List[DeviceBuffer[DType.float32]]()
+    var w_at = 0  # the weights' device address, where they were made there
+    var sigma_home = List[Float32]()
     if a[unsafe_offset=3] != 0:
         var s = opt_shape(q, 3)
         var count = f5_count(s)
-        var src = _U(unsafe_from_address=a[unsafe_offset=3])
-        if count == 1 or (len(s) == 1 and count == m):
+        var s_there = on_device(q[unsafe_offset=I_DTYPE + 3])
+        var by_point = count == 1 or (len(s) == 1 and count == m)
+        var matrix = len(s) == 2 and s[0] == m and s[1] == m
+        var s_at = a[unsafe_offset=3]
+        if s_there and ((by_point and len(holes) > 0) or (matrix and not by_point)):
+            sigma_home = lent_home(s_at, count)
+            s_at = Int(sigma_home.unsafe_ptr())
+            s_there = False
+        var src = _U(unsafe_from_address=s_at)  # (of a shape that is refused below, on the device: never read)
+        if by_point and s_there:
+            weight = WEIGHT_ROWS
+            w_at = lsq_inverse_there(s_at, count, m, weights_there)
+        elif by_point:
             weight = WEIGHT_ROWS
             if count == m:
-                w = _inverses(a[unsafe_offset=3], m)
+                w = _inverses(s_at, m)
             else:
                 w = List[Float32](length=m, fill=_nd_div(Float32(1), src[unsafe_offset=0]))
         elif len(s) == 2 and s[0] == m and s[1] == m:
             weight = WEIGHT_LOWER
-            w = _taken(a[unsafe_offset=3], m * m)
+            w = _taken(s_at, m * m)
             for i in range(m if len(holes) > 0 else 0):  # admission: a point left out is independent of the others
                 for j in range(m):  # admission: one row
                     if holes[i] or holes[j]:
@@ -755,6 +884,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                 raise Error("ValueError: `sigma` must be positive definite.")
         else:
             raise Error("ValueError: `sigma` has incorrect shape.")
+        _ = len(sigma_home)  # read through its address above
     if len(holes) > 0:
         # a point left out has weight 0: its residual and its Jacobian row are 0 and it counts in no degree of freedom
         if weight == WEIGHT_NONE:
@@ -772,7 +902,8 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if lm and n > used:
         raise Error("TypeError: Improper input: func input vector length N=" + String(n) + " must not exceed func "
                     + "output vector length M=" + String(used))
-    for k in range(0 if p_there else n):  # admission: the start inside the bounds
+    var start_there = p_there or lent_bounds  # the start, or the bounds it is tested against, lie on the device: the START stage's
+    for k in range(0 if start_there else n):  # admission: the start inside the bounds
         if not (p[k] >= bounds[k] and p[k] <= bounds[n + k]):
             raise Error("ValueError: Initial guess is outside of provided bounds")
     var jac = False
@@ -787,9 +918,17 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if not lm and o.ftol == Float32(0) and o.xtol == Float32(0) and o.gtol == Float32(0):
         raise Error("ValueError: At least one of the tolerances must be higher than machine epsilon (2.22e-16).")
     var dogbox = q[unsafe_offset=_I_METHOD] == _DOGBOX
+    # scipy's `make_strictly_feasible` of a start on a bound, for trf: of a host start with host bounds made HERE (audit
+    # w1334, as in `_least_squares`: no START stage is launched for such a call)
+    var inside = bounded and not dogbox
+    if inside and not start_there:
+        lsq_make_feasible(lsq_at(Int(p.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
+                          lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, False)
     var problem = LsqProblem(plan^, ydata^, w^, weight, False, asked.on)
     if x_there or y_there:
         problem.lend(a[unsafe_offset=0] if x_there else 0, x_count, a[unsafe_offset=1] if y_there else 0)
+    if w_at != 0:
+        problem.lend_weights(w_at)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
     # the covariance reads the solve's last model (its n x n triangle), never the data, on the same device.
     # Lane w1328: the parameters are the solve's strip's, on the same column. Of a call that was lent an array (xdata,
@@ -797,7 +936,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     # host call's come home once, after the solve
     var full_output = q[unsafe_offset=_I_FULL] != 0
     var absolute = q[unsafe_offset=_I_ABSOLUTE] != 0
-    var kept = (x_there or y_there or p_there) and len(holes) == 0
+    var kept = (x_there or y_there or p_there or lent_bounds or w_at != 0) and len(holes) == 0
     var made = LentAnswers(kept)
     var fields = List[ResultArray]()  # popt and pcov of a host call; of a call that keeps its answers, none
     var fvec = List[Float32]()        # full_output of a host call: the weighted residuals at the answer
@@ -811,7 +950,10 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         problem.open(o.loss, o.f_scale)
         var drive = LsqDrive(n, m, o, p, a[unsafe_offset=2] if p_there else 0, scale, bounds, bounded, lm, Float32(100),
                              lsmr_defaults(False), dogbox)
-        drive.stage[ST_START](problem, OPT_INSIDE if (bounded and not dogbox) else 0)
+        if lent_bounds:
+            drive.bounds_from(bounds_there[0], a[unsafe_offset=2] == 0)  # (no p0: the feasible start made beside them)
+        if start_there:
+            drive.stage[ST_START](problem, OPT_INSIDE if inside else 0)
         if lm:
             lsq_lm(problem, drive, o)
         elif dogbox:
@@ -843,9 +985,16 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                 if not known:
                     for k in range(n * n):  # PACK: scipy's inf where the covariance is not determined
                         cp[unsafe_offset=k] = _nd_inf()
+                # audit w1334: ONE wait for popt and full_output's rows (before, each waited for itself; lm's END
+                # stage, which this call reads nothing of, is not waited for at all)
+                var rows = List[Float32]()
                 if full_output:
-                    fvec = problem.residuals(drive.words, dv_at(n, DV_X))
-                fields.append(_put("popt", drive.take(dv_at(n, DV_X), n), _one(n)))
+                    rows = problem.answer_queue(drive.words, dv_at(n, DV_X))
+                var popt = drive.take_queue(dv_at(n, DV_X), n)
+                drive.look()
+                if full_output:
+                    fvec = problem.residuals_part(rows)
+                fields.append(_put("popt", popt, _one(n)))
                 fields.append(cov^)
         problem.count_crossed()
         drive.close()
@@ -854,6 +1003,8 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     _ = len(bounds)
     _ = len(scale)
     _ = len(p)
+    _ = len(bounds_there)   # (what the call made on the device: read by the solve, named past it)
+    _ = len(weights_there)
     if status == LSQ_BAD_START:
         raise Error("ValueError: Residuals are not finite in the initial point.")
     if status == 0:
@@ -917,14 +1068,6 @@ def _fill_holes(mut x: List[Float32], mut y: List[Float32], holes: List[Bool]):
             y[i] = y[keep]
             for r in range(len(x) // m):  # admission: one point's coordinates
                 x[r * m + i] = x[r * m + keep]
-
-
-def _has_nan(src: List[Float32]) -> Bool:
-    """Whether an array of the call holds a NaN (nan_policy only; an infinity is not one)."""
-    for k in range(len(src)):  # admission: the array's words
-        if src[k] != src[k]:
-            return True
-    return False
 
 
 # ---------------------------------------------------------------- nnls

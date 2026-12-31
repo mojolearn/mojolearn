@@ -22,21 +22,26 @@ No vector of the unknowns comes to the host during a solve, and none goes up but
 In a CPU library a stage is its cell called on the same words in a list and a read is nothing: one body on every column.
 
 `LsqDrive` also hands the answers over: left on the device for a call that was lent an array (`leave`, `leave_grad`),
-brought home once for a host call (`take`, `take_grad`).
+brought home for a host call by copies that are queued (`take_queue`, `grad_queue`) and read behind ONE wait, `look`'s,
+with the head (audit w1334: the solution and the gradient each waited, and lm's end waited a third time).
+
+WHAT A CALL WAS LENT BESIDE ITS START (audit w1334): bounds given as tensors on the device are checked and placed
+there (`lsq_bounds_there`: one launch, two flags read) and copied into the strip (`LsqDrive.bounds_from`); curve_fit's
+sigma of one error a point is inverted there (`lsq_inverse_there`).
 
 CARE: once a solve but for the stages; a stage is one launch (six handles copied, no allocation), a read one copy and
 one wait. State: none. UNSAFE MEMORY OPERATIONS: the kernel's arguments; the lists' addresses of a CPU library's stage,
 each list the solve's own."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from checks.numerics import _nd_div, _nd_mul
+from checks.numerics import _nd_div, _nd_inf, _nd_mul
 from core.device_lent import device_view, publish_words
 from core.member_abi import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.linalg_body import PF, PI
-from optimize.lsq_body import LSQ_BAD_START, LsqProblem, LsqSettings
+from optimize.lsq_body import LSQ_BAD_START, LsqProblem, LsqSettings, lsq_feasible_start
 from optimize.lsq_cells import lsq_ints_at
-from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid
+from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid, _up
 from optimize.lsq_drive_cells import drive_cell
 from optimize.lsq_drive_words import (
     DH_BENT, DH_COST, DH_GO, DH_HIGH, DH_INSIDE, DH_KEPT, DH_LOW, DH_NEED, DH_NEXT, DH_NFEV, DH_OUTSIDE, DH_READ, DH_RIDGE,
@@ -53,7 +58,10 @@ from optimize.lsq_products import LsmrWords
 from optimize.row_answers import opt_whole_kernel
 from optimize.lsq_small import small_newton, small_reset, small_step
 from optimize.simplex_body import VI
-from x_decomp.linalg_public_device import _download
+
+#: what `lsq_bounds_there` answers, OR-ed
+comptime BOUNDS_CROSSED = 1  # some lower bound is not strictly below its upper one
+comptime BOUNDS_FINITE = 2   # some side of some variable is finite
 
 
 def lsq_drive_kernel[S: Int](w: PF, home: PF, d: PF, sums: PF, work: PF, t: PF, free: PI, n: Int32, points: Int32,
@@ -71,6 +79,91 @@ def lsq_scale_kernel(cov: PF, w: PF, count: Int32, freedom: Float32):
     if e < Int(count):
         var s2 = _nd_div(_nd_mul(Float32(2), w[unsafe_offset=DH_COST]), freedom)
         cov[unsafe_offset=e] = _nd_mul(s2, cov[unsafe_offset=e])
+
+
+def lsq_bounds_kernel(lower: PF, upper: PF, dst: PF, flags: PI, n: Int32, lows: Int32, highs: Int32):
+    """Thread k: the bounds of variable k of a call that was lent a side of them on the device (audit w1334): lb_k and
+    ub_k (`lows`, `highs`: the words of each side: n, or 1 for one number of every variable, or 0 for a side that is
+    absent: -inf, inf) into dst[k] and dst[n + k], and scipy's feasible start for them (optimize/lsq_body.mojo
+    `lsq_feasible_start`) into dst[2 n + k]; 1 stored in flags[0] where lb_k is not strictly below ub_k (a NaN
+    included), in flags[1] where a side is finite. The flags start at 0 and only 1 is ever stored, so the threads'
+    order does not matter (core/device_lent.mojo `lent_marks_kernel`'s form)."""
+    var k = _gid()
+    var count = Int(n)
+    if k >= count:
+        return
+    var lo = -_nd_inf()
+    var hi = _nd_inf()
+    if lows != Int32(0):
+        var low_at = k if lows != Int32(1) else 0
+        lo = lower[unsafe_offset=low_at]
+    if highs != Int32(0):
+        var high_at = k if highs != Int32(1) else 0
+        hi = upper[unsafe_offset=high_at]
+    dst[unsafe_offset=k] = lo
+    dst[unsafe_offset=count + k] = hi
+    dst[unsafe_offset=2 * count + k] = lsq_feasible_start(lo, hi)
+    if not (lo < hi):
+        flags[unsafe_offset=0] = Int32(1)
+    if lo > -_nd_inf() or hi < _nd_inf():
+        flags[unsafe_offset=1] = Int32(1)
+
+
+def lsq_inverse_kernel(sigma: PF, dst: PF, m: Int32, count: Int32):
+    """Thread i: 1 / sigma of point i (`count` 1: one error for every point), the weight curve_fit's residual of that
+    point is multiplied by: optimize/lsq_fn_entry.mojo `_inverses`' quotient, of errors that lie on the device (audit
+    w1334)."""
+    var i = _gid()
+    if i < Int(m):
+        var at = i if count != Int32(1) else 0
+        dst[unsafe_offset=i] = _nd_div(Float32(1), sigma[unsafe_offset=at])
+
+
+def lsq_bounds_there(low_at: Int, lows: Int, low_lent: Bool, high_at: Int, highs: Int, high_lent: Bool, n: Int,
+                     mut held: List[DeviceBuffer[DType.float32]]) raises -> Int:
+    """scipy's `prepare_bounds` and its two tests, of bounds of which a side was given as a tensor on the device (audit
+    w1334: such bounds came to the host for the tests): `lows` words of the lower side at `low_at` (`low_lent`: device
+    words, read where they lie; else host words, sent up; 0 words: absent) and the upper side likewise, for n
+    variables. Appends to `held` 3 n device words: lb, ub, and the feasible start (`lsq_bounds_kernel`); answers
+    BOUNDS_CROSSED | BOUNDS_FINITE. One launch, two flags read, one wait; no bound comes home. Once per such call."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var ctx = _ctx()
+        var lower = _up(ctx, low_at, lows, low_lent)
+        var upper = _up(ctx, high_at, highs, high_lent)
+        var dst = ctx.enqueue_create_buffer[DType.float32](3 * n)
+        var flags = ctx.enqueue_create_buffer[DType.int32](2)
+        ctx.enqueue_memset(flags, Int32(0))
+        ctx.enqueue_function[lsq_bounds_kernel](
+            _raw(lower), _raw(upper), _raw(dst), flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), Int32(n),
+            Int32(lows), Int32(highs), grid_dim=(_grid(n), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        var home = List[Int32](length=2, fill=Int32(0))
+        ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=flags)
+        ctx.synchronize()
+        _ = flags^  # written by the launch and read by the copy: named after the wait
+        _ = lower^
+        _ = upper^
+        held.append(dst^)
+        return (BOUNDS_CROSSED if home[0] != 0 else 0) | (BOUNDS_FINITE if home[1] != 0 else 0)
+
+
+def lsq_inverse_there(sigma_at: Int, count: Int, m: Int, mut held: List[DeviceBuffer[DType.float32]]) raises -> Int:
+    """The weights 1 / sigma of m points from the `count` errors (m, or 1) that lie at device `sigma_at`, made there
+    (`lsq_inverse_kernel`): appended to `held`, which the caller keeps to the solve's end; answers their device
+    address (`LsqProblem.lend_weights`). Enqueued. Once per such call."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var ctx = _ctx()
+        var sigma = device_view[DType.float32](ctx, sigma_at, count)
+        var w = ctx.enqueue_create_buffer[DType.float32](m)
+        ctx.enqueue_function[lsq_inverse_kernel](_raw(sigma), _raw(w), Int32(m), Int32(count),
+                                                 grid_dim=(_grid(m), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        var address = Int(w.unsafe_ptr())
+        held.append(w^)
+        _ = sigma^  # a view: the lender keeps its words to the call's end
+        return address
 
 
 struct LsqDrive(Movable):
@@ -174,21 +267,24 @@ struct LsqDrive(Movable):
 
     # ---- the answers
 
-    def take(mut self, first: Int, count: Int) raises -> List[Float32]:
-        """`count` words of the strip from `first` on, on the host: a host call's answer, read once."""
+    def take_queue(mut self, first: Int, count: Int) raises -> List[Float32]:
+        """`count` words of the strip from `first` on, for the host: a host call's answer. In a GPU library their copy
+        home is QUEUED: the list holds them after the caller's next wait (`look`), one wait for every answer of the
+        call (audit w1334: each answer waited for itself)."""
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var l = List[Float32](capacity=count)
             for k in range(count):  # PACK: the answer's words
                 l.append(self.words.words[first + k])
             return l^
         else:
+            var l = List[Float32](length=count, fill=Float32(0))
             var part = self.words.view(first, count)
-            var l = _download(_ctx(), part, count)
-            _ = part^
+            _ctx().enqueue_copy(dst_ptr=l.unsafe_ptr(), src_buf=part)
+            _ = part^  # a view: the strip outlives the caller's wait
             return l^
 
-    def take_grad(mut self, mut problem: LsqProblem) raises -> List[Float32]:
-        """The gradient of the last model, on the host: a host call's answer, read once."""
+    def grad_queue(mut self, mut problem: LsqProblem) raises -> List[Float32]:
+        """The gradient of the last model, for the host: a host call's answer, as `take_queue`."""
         var n = self.n
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var l = List[Float32](capacity=n)
@@ -196,12 +292,24 @@ struct LsqDrive(Movable):
                 l.append(problem.model.home[MH_GRADIENT * n + k])
             return l^
         else:
+            var l = List[Float32](length=n, fill=Float32(0))
             var home = problem.model.held[_M_HOME].copy()
             var part = home.create_sub_buffer[DType.float32](MH_GRADIENT * n, n)
-            var l = _download(_ctx(), part, n)
-            _ = part^
+            _ctx().enqueue_copy(dst_ptr=l.unsafe_ptr(), src_buf=part)
+            _ = part^  # a view: the model's words outlive the caller's wait
             _ = home^
             return l^
+
+    def bounds_from(mut self, mut src: DeviceBuffer[DType.float32], start: Bool) raises:
+        """In a GPU library, of a call that was lent a side of its bounds on the device: the 2 n words of lb and ub that
+        `lsq_bounds_there` placed in `src` copied over the strip's (DV_LO and DV_HI lie one behind the other); `start`:
+        the feasible start that lies behind them, over the strip's point (curve_fit without p0). Enqueued; the caller
+        holds `src` to the solve's end."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var n = self.n
+            self.words.place(dv_at(n, DV_LO), src, 0, 2 * n)
+            if start:
+                self.words.place(dv_at(n, DV_X), src, 2 * n, n)
 
     def leave(mut self, first: Int, count: Int, address: Int) raises:
         """In a GPU library: `count` words of the strip from `first` on copied into an answer's own device words at
@@ -300,7 +408,9 @@ def lsq_lm(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings) raises:
     """MINPACK's lmder as scipy's method 'lm' calls it, from the strip's start (optimize/lsq_drive_cells.mojo's lm
     stages); m >= n. Its D (1 / MINPACK's diag: x_scale, or with o.jac_scale the columns' norms) is the model's own
     diagonal. The answer is the strip's and the head's: `drive.h(DH_STATUS)` is scipy's (1 gtol, 2 ftol, 3 xtol, 4
-    both, 0 max_nfev), or `drive.bad()`."""
+    both, 0 max_nfev), or `drive.bad()`. THE END STAGE IS QUEUED AND NOT READ (audit w1334: it was read here, a wait
+    of its own): the status, nfev and the cost are the head's as last read; the optimality and njev are the head's
+    after the caller's next `look`, which it makes with its answers."""
     var n = drive.n
     var x = dv_at(n, DV_X)
     var xn = dv_at(n, DV_XN)
@@ -352,7 +462,6 @@ def lsq_lm(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings) raises:
         drive.stage[ST_LM_END](problem, OPT_AGAIN)
     else:
         drive.stage[ST_LM_END](problem)
-    drive.look()
 
 
 # ---------------------------------------------------------------- trf

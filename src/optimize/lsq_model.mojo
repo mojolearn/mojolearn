@@ -437,6 +437,18 @@ struct LsqWords(Movable):
             _ = place^  # views: the strip and the lender's words outlive the next wait
             _ = source^
 
+    def place(mut self, first: Int, mut src: DeviceBuffer[DType.float32], src_first: Int, count: Int) raises:
+        """In a GPU library: `count` words of the device buffer `src` from `src_first` on copied over the strip's from
+        `first` on, there (audit w1334: bounds a call was lent on the device, checked and placed there). Enqueued; the
+        caller holds `src` to its next wait."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var ctx = _ctx()
+            var part = src.create_sub_buffer[DType.float32](src_first, count)
+            var into = self.view(first, count)
+            ctx.enqueue_copy(dst_buf=into, src_buf=part)
+            _ = into^  # views: the strip and `src` outlive the next wait
+            _ = part^
+
     def close(mut self):
         """The device words released (the caller drains the context)."""
         self.held = List[DeviceBuffer[DType.float32]]()
@@ -785,11 +797,12 @@ struct LsqModel(Movable):
             _covariance_device(t, self.n + 1, self.n, dst, diagonal)
             _ = t^
 
-    def covariance_there(mut self, address: Int) raises:
+    def covariance_there(mut self, address: Int, mut scratch: List[DeviceBuffer[DType.float32]]) raises:
         """In a GPU library: R^-1 R^-T (n x n, row major) into an answer's own device words at `address` (lane w1328:
         curve_fit's pcov and leastsq's cov_x of a call that keeps its answers): `_covariance_device`'s launches with the
-        products written there; whether R has full rank is the solve's RANK stage's to say. One wait (the scratch is
-        this call's)."""
+        products written there; whether R has full rank is the solve's RANK stage's to say. Enqueued (audit w1334: it
+        waited for itself, a second wait of a call that waits once for all its answers): the words it works in are
+        appended to `scratch`, which the caller holds past that wait."""
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             var ctx = _ctx()
             var n = self.n
@@ -798,10 +811,9 @@ struct LsqModel(Movable):
             var own = ctx.enqueue_create_buffer[DType.float32](n)
             var c = device_view[DType.float32](ctx, address, n * n)
             _covariance_launches(ctx, t, n + 1, n, x, c, own)
-            ctx.synchronize()
-            _ = t^
-            _ = x^
-            _ = own^
+            scratch.append(x^)
+            scratch.append(own^)
+            _ = t^  # (the solve's own buffer, held to its end)
             _ = c^  # a view: the words are the answer's own
 
     def pseudo_covariance_there(mut self, address: Int, points: Int) raises:
