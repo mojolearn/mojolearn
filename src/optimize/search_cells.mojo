@@ -341,7 +341,7 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         trust_rules_unit[False, True, True](t, a, q, s, ws)
     elif OP == SU_TRUST_QUASI_LEARN:
         trust_rules_unit[True, True, True](t, a, q, s, ws)
-    elif OP >= SU_ASKED_METHODand OP <= SU_ASKED_METHOD_LAST:
+    elif OP >= SU_ASKED_METHOD and OP <= SU_ASKED_METHOD_LAST:
         asked_method_unit[OP - SU_ASKED_METHOD](t, a, q, s, ws)
     elif OP == SU_ASKED_RULES:
         rules_asked_unit(t, a, q, s, ws)
