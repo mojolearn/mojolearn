@@ -16,12 +16,13 @@ Module state: none.
 from core.host_parallel import host_parallelize
 from statespace.arith import SP, ss_iptr, ss_ptr
 from statespace.request import (
-    KalmanRequest, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_OP_UC_PREDICT, SS_UCM_NM,
-    SS_KIND_LINEAR, ss_ws_words,
+    KalmanRequest, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_OP_UC_PREDICT, SS_OP_UC_COV,
+    SS_UCM_NM, SS_KIND_LINEAR, ss_ws_words,
 )
 from statespace.kalman import kf_filter_one, kf_smooth_one, kf_info_one, kf_ll_one
 from statespace.nonlinear import nl_filter_one
 from statespace.structural import uc_fit_one, uc_forecast_one, uc_predict_one
+from statespace.structural_cov import uc_cov_one, uc_cov_words
 
 #: The most host tasks one call is dealt into (each task owns one workspace).
 comptime SS_HOST_TASKS = 256
@@ -44,7 +45,12 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
     var kind = r.kind
     var smooth = op == SS_OP_SMOOTH
     var uc = op == SS_OP_UC_FIT
-    var predict = op == SS_OP_UC_PREDICT
+    var spread = op == SS_OP_UC_COV
+    var predict = op == SS_OP_UC_PREDICT or spread  # (the covariance reads and keeps what the predictions do)
+    # the covariance's own words, none for another operation
+    var cov_words = nf * uc_cov_words(nt, r.uc_params()) if spread else 0
+    var cw = List[Float32](length=max(1, cov_words), fill=Float32(0.0))
+    var cwp: SP = cw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var keep_all = smooth or uc or predict
     # the smoothers' predicted means and covariances, the structural fit's smoothed states before their transpose,
     # and the log-likelihood terms (B, T), owned by this call
@@ -131,6 +137,9 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
     var work = nf * max(nt, 1) * step
     if uc:
         work *= 2 * max(uc_maxiter, 1)
+    elif spread:
+        var k = r.uc_params()
+        work *= 2 * k * (k + 2)
     elif kind != SS_KIND_LINEAR and not forecast and not predict:
         work *= 2 * n + 1
     var per_task = (nf + tasks - 1) // tasks
@@ -144,7 +153,8 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
                       imm keep, imm keep_pred, imm per_task, imm wsw, imm uc, imm smp, imm scp, imm extra,
                       imm spec, imm xreg, imm uc_rows, imm uc_maxiter, imm pred, imm keep_pred_uc, imm forecast,
                       imm xmask, imm x_innov, imm x_scov, imm x_gain, imm x_pmean, imm x_pcov, imm x_llt,
-                      imm keep_llt_uc, imm x_sdist, imm keep_sdist, imm predict, imm uc_method, imm uc_from, imm uc_span}:
+                      imm keep_llt_uc, imm x_sdist, imm keep_sdist, imm predict, imm uc_method, imm uc_from, imm uc_span,
+                      imm spread, imm cwp}:
         var ws = List[Float32](length=wsw, fill=Float32(0.0))
         var wp = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var hi = min(nf, (c + 1) * per_task)
@@ -165,6 +175,8 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
                     # the structural forecasts: x the series' last filtered states (nf x n), iv0 their fitted parameters,
                     # nt the steps ahead
                     s = uc_forecast_one[W](b, nt, spec, x, iv0, xreg, mean, wp)
+                elif spread:
+                    s = uc_cov_one[W](b, nt, spec, x, xreg, iv0, uc_method, smp, scp, pmp, pcp, ltp, cwp, mean, wp)
                 elif predict:
                     s = uc_predict_one[W](b, nt, spec, x, xreg, uc_rows, iv0, uc_method, uc_from, uc_span, smp,
                                           scp, pmp, pcp, ltp, mean, wp)
@@ -192,6 +204,7 @@ def ss_host_run[W: Int, PART: Int](r: KalmanRequest) raises:
     host_parallelize(task, tasks, work)
     _ = len(pm)  # read through pmp, pcp, smp, scp and ltp by every task above
     _ = len(pc)
+    _ = len(cw)
     _ = len(sm)
     _ = len(sc)
     _ = len(lt)
