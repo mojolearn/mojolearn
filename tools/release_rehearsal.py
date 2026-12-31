@@ -736,7 +736,8 @@ def u_julia(ctx, log):
     if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", proj.get("uuid", "")):
         problems.append("uuid %r is not a UUID" % proj.get("uuid"))
     version = proj.get("version", "")
-    source = RC.read_versions()["source"]
+    import check_versions   # tools/ops is on sys.path (release_capi): a development build's manifests state its release
+    source = check_versions.stated("julia/Mojolearn.jl/Project.toml", RC.read_versions()["source"])
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         problems.append("version %r has prerelease or build data" % version)
     elif version != source:

@@ -92,13 +92,25 @@ def test_the_cargo_manifests_state_the_version_in_cargos_semver(tmp_path):
     assert 'version = "=0.9.2-rc.1"' in (root / "rust" / "mojolearn" / "Cargo.toml").read_text()
     assert 'version = "0.9.2-rc.1"' in (root / "rust" / "Cargo.toml").read_text()
     assert CV.problems(root) == []
-    # a version no Cargo manifest can carry is named for both, not written
-    root = tree(tmp_path / "dev", version="0.9.2.dev1")
-    assert sorted(b.split()[1] for b in CV.problems(root)) == sorted(CV.CARGO)
-    assert CV.write(root) == []
-    # nor a beta version in capi/VERSION.txt (no version names a maturity stage)
+    # a version no Cargo manifest can carry is named for both, not written: a beta version in capi/VERSION.txt (no version names a maturity stage)
     root = tree(tmp_path / "beta", version="0.9.2b1")
     assert sorted(b.split()[1] for b in CV.problems(root)) == sorted(CV.CARGO)
+    assert CV.write(root) == []
+
+
+def test_a_development_build_is_said_everywhere_but_in_the_package_manifests(tmp_path):
+    # 0.9.2.dev0: what a package answers says it; the hand-written manifests, whose languages have no such form, say 0.9.2
+    assert CV.release_of("0.9.2.dev0") == CV.release_of("0.9.2") == "0.9.2" and CV.release_of("0.9.2rc1") == "0.9.2rc1"
+    assert set(CV.RELEASE_ONLY) == {p for p, _, kind in CV.PLACES if kind == "hand"}
+    root = tree(tmp_path / "agree", version="0.9.2.dev0", **{p: "0.9.2" for p in CV.RELEASE_ONLY})
+    assert CV.problems(root) == []
+    root = tree(tmp_path / "older", version="0.9.2.dev0", **{p: "0.9.1" for p in CV.RELEASE_ONLY})
+    assert sorted(b.split()[1] for b in CV.problems(root)) == sorted(CV.RELEASE_ONLY)
+    assert sorted(CV.write(root)) == sorted(CV.RELEASE_ONLY) and CV.problems(root) == []
+    # a generated constant that still says the last release is named
+    root = tree(tmp_path / "stale", version="0.9.2.dev0",
+                **dict({p: "0.9.2" for p in CV.RELEASE_ONLY}, **{"go/mojolearn/estimators_generated.go": "0.9.1"}))
+    assert [b.split()[1] for b in CV.problems(root)] == ["go/mojolearn/estimators_generated.go"]
 
 
 def test_the_repository_agrees():

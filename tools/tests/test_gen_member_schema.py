@@ -1807,10 +1807,34 @@ def test_w1_skips_and_fit_forms():
     assert plain == {"fit_form": "xy", "gpu_only": True}
 
 
+def test_the_version_file_says_a_release_or_a_development_build(tmp_path, monkeypatch):
+    monkeypatch.setattr(gen, "VERSION_FILE", tmp_path / "VERSION.txt")
+    for text in ("0.9.2", "0.9.2rc1", "0.9.2.dev0"):
+        (tmp_path / "VERSION.txt").write_text(text + "\n")
+        assert gen.package_version() == text
+    for text in ("0.9.2.dev", "0.9", "0.9.2-dev", ""):
+        (tmp_path / "VERSION.txt").write_text(text + "\n")
+        with pytest.raises(gen.SchemaError):
+            gen.package_version()
+
+
+def test_the_catalogs_own_keys_are_checked_and_in_no_hash():
+    del gen._PROBLEMS[:]
+    gen.check_catalog_words({"keywords": ["ode", "initial-value"], "since": "0.9.1"}, "a")
+    gen.check_catalog_words({}, "a")
+    assert gen._PROBLEMS == []
+    for entry in ({"keywords": []}, {"keywords": "ode"}, {"keywords": ["Two words"]}, {"since": "0.9"}, {"since": None}):
+        gen.check_catalog_words(entry, "b")
+        assert len(gen._PROBLEMS) == 1, entry
+        del gen._PROBLEMS[:]
+    plain = gen.manifest_estimators([full_est([param()])])
+    assert gen.manifest_estimators([full_est([param()], keywords=["ode"], since="0.9.1")]) == plain
+
+
 def test_w1_manifest_protocol_and_version():
     m = {"name": "__len__", "op": "SCORE", "inputs": [], "output": "I64"}
     assert gen.manifest_method(m)["protocol"] == "len"
-    assert gen.package_version().count(".") == 2
+    assert gen._VERSION_RE.match(gen.package_version())
     assert gen.manifest_estimators([])["value_kinds"]["integers"] == 11
     assert gen.manifest_estimators([])["inputs"]["sparse"] == 4096
 

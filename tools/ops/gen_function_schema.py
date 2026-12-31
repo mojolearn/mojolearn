@@ -263,7 +263,10 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane w813 (manifest only): {"field", "object", "when", "holds", "outputs"}: Python's result has one more
                  # field, an object of the module's made from the call's own arguments and the outputs named (solve_ivp's
                  # sol, an OdeSolution), None unless the argument `when` is true
-                 "python_object_field"}
+                 "python_object_field",
+                 # read by the catalog alone (gen_member_schema.py `check_catalog_words`): other words a user looks for it by,
+                 # and the version that first had it. In no table, manifest or hash
+                 "keywords", "since"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -1347,6 +1350,7 @@ def check_function(gen, f):
     if not gen._keys(f, FUNCTION_KEYS, where):
         return False
     gen.check_unknown_text(f, where)  # lane core9: the function's own unknown-keyword words
+    gen.check_catalog_words(f, where)
     for key in FUNCTION_REQUIRED:
         if key not in f:
             gen.problem(where, "no %r" % key)

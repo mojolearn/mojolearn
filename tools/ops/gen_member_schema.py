@@ -644,7 +644,10 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # lane w513 (2026-12-20): "internal": "<why>", a class the core keeps in its table (the core makes
                   # it itself, the verify keeps its lane) that is no public name: the manifest and the C estimators
                   # header leave it out (`public_estimators`), so no language package and no doc carries it
-                  "internal"}
+                  "internal",
+                  # read by the catalog alone (`check_catalog_words`): other words a user looks for it by, and the version
+                  # that first had it. In no table, manifest or hash: an edit of them moves no key
+                  "keywords", "since"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "doc", "signature", "words", "params", "methods", "attributes")
 PARAM_KEYS = {
     # lane wiring-core (parity-main G10 W6; manifest only): the words refusing a tuple / list value one of whose items is
@@ -2917,11 +2920,23 @@ def alias_docs(e):
             p["doc"] = "%s Also taken as %s." % (p["doc"].rstrip(), ", ".join("`%s`" % a for a in p["aliases"]))
 
 
+def check_catalog_words(entry, where):
+    """The two keys of an estimator or a function that only the catalog reads (tools/ops/gen_catalog.py): "keywords", a nonempty
+    list of lower-case words without spaces, and "since", the version that first had it (X.Y.Z)."""
+    words = entry.get("keywords")
+    if "keywords" in entry and (not isinstance(words, list) or not words or not all(
+            isinstance(w, str) and re.match(r"^[a-z0-9][a-z0-9._+-]*$", w) for w in words)):
+        problem(where, "keywords is a nonempty list of lower-case words without spaces")
+    if "since" in entry and not re.match(r"^\d+\.\d+\.\d+$", str(entry["since"])):
+        problem(where, "since is the version that first had it, like \"0.9.1\"")
+
+
 def check_estimator(e, file_doc):
     """Every rule of one estimator (a class's own aliases are refused before: `resolve_aliases`)."""
     where = "%s %s" % (e["_file"], e.get("name"))
     if not _keys(e, ESTIMATOR_KEYS, where):
         return
+    check_catalog_words(e, where)
     for key in ESTIMATOR_REQUIRED:
         if key not in e:
             problem(where, "no %r" % key)
@@ -7552,15 +7567,20 @@ def hooks_text(estimators):
 # THE ONE PLACE OF THE VERSION (lane old-python-release, 2026-12-08): capi/VERSION.txt, one line; it replaces the old
 # package's bindings/mojolearn/_version.py (tools/release_capi.py freeze-version writes it; every adapter's version
 # comes from the manifest this writes)
+# A BUILD THAT IS NO RELEASE SAYS SO: between two releases the line is the next release's version and ".dev0" (0.9.2.dev0),
+# so an installed package of a development tree is never taken for a published one (0.9.1 has 559 functions; a tree
+# after it that also said 0.9.1 had 4,574); which tree it is, the schema hash beside it says (the manifest's "schema_hash",
+# mojolearn_core_schema_hash, the catalog's installed.json). freeze-version writes the release's own over it; after a
+# release the line becomes the next one's .dev0
 VERSION_FILE = SRC / "capi" / "VERSION.txt"
-_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+((a|b|rc)\d+)?$")
+_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+((a|b|rc|\.dev)\d+)?$")
 
 
 def package_version():
     """The package version: capi/VERSION.txt, one line (read, never imported; one place)."""
     text = VERSION_FILE.read_text().strip() if VERSION_FILE.exists() else ""
     if not _VERSION_RE.match(text):
-        raise SchemaError("capi/VERSION.txt must hold one version line like 0.9.1, not %r" % text[:40])
+        raise SchemaError("capi/VERSION.txt must hold one version line like 0.9.1 or 0.9.2.dev0, not %r" % text[:40])
     return text
 
 

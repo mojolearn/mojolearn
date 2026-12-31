@@ -12,6 +12,7 @@ states the package version must say the same:
     rust/Cargo.toml [workspace.package] version, rust/mojolearn/Cargo.toml's mojolearn-sys dependency version (`=`;
     both in Cargo's semver form, cargo_version: 0.9.2rc1 is 0.9.2-rc.1 there),
     julia/Mojolearn.jl/Project.toml version, r/mojolearn/DESCRIPTION Version, cpp/CMakeLists.txt project VERSION
+    (between two releases capi/VERSION.txt is the next one's development build, 0.9.2.dev0, and these say 0.9.2: RELEASE_ONLY)
 
     check_versions.py            every place against capi/VERSION.txt; one `VERSION <path> says X, capi/VERSION.txt Y` line
                                  per difference (or a missing place); exit 1 on any
@@ -73,8 +74,22 @@ def cargo_version(version):
     return m.group(1) + ("-%s.%d" % (m.group(2), int(m.group(3))) if m.group(2) else "")
 
 
+#: the package manifests of languages whose version has no form for a development build: a tree between two releases
+#: (capi/VERSION.txt 0.9.2.dev0; tools/ops/gen_member_schema.py says why) states there the release it leads to, 0.9.2. What
+#: the package itself answers at run time (its generated constant, mojolearn_core_version) is the whole line everywhere
+RELEASE_ONLY = CARGO + ("julia/Mojolearn.jl/Project.toml", "r/mojolearn/DESCRIPTION", "cpp/CMakeLists.txt")
+
+
+def release_of(version):
+    """The release VERSION is, or that a development build leads to: 0.9.2.dev0 -> 0.9.2."""
+    return re.sub(r"\.dev\d+$", "", version)
+
+
 def stated(path, version):
-    """The form in which PATH states VERSION: Cargo's semver in the Cargo manifests, the version itself elsewhere."""
+    """The form in which PATH states VERSION: Cargo's semver in the Cargo manifests, the release a development build leads to
+    in every package manifest (RELEASE_ONLY), the version itself elsewhere."""
+    if path in RELEASE_ONLY:
+        version = release_of(version)
     return cargo_version(version) if path in CARGO else version
 
 
