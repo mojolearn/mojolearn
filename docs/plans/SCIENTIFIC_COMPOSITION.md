@@ -1182,6 +1182,30 @@ operations, `stats.ttest_ind` between two clusters' residuals. Beside it: `-grad
 by name), `-two-states`, `-nested-arguments`, `-estimator-program`, `-node-is-the-single-call`, `-pipeline-node`. Fault
 arms: `w887-state-stale`, `w887-zero-gradient`, `w887-rule-factors`, and the recut `pipe-skip`.
 
+### Owed rules of the searches, tables, steps and shuffles (lane w1250, 2026-12-31; written, not compiled, not run)
+
+What the engine gained for them, beside the rules themselves (each in its family's own file):
+
+- **A fit whose tensors are named** (`autograd/rule_door.mojo` RULE_FIT_NAMED): the arrays a state was fitted on reach a statement as
+  `@fit:<argument>` (survival's weights, a conformal classifier's rows).
+- **The settings a state was made with as tensors** (`autograd/member_family.mojo` `reads_settings`, `@set:<name>`): one step of an optimizer
+  moves with its rate. `step_functional` is the step as a function; its output `state_before` holds the state the step started from.
+- **A search written again step by step** (`optimize/rules_searches.mojo`): the call's record counts its evaluations (`RuleCall.extent`), and
+  the chain is run again for that many with its decisions standing.
+- **Shares asked of the training itself** (`x_cluster/rules_som.mojo`): the rows with 2^-60 I beside them, fitted once more.
+- **Functions over an estimator taken apart** (`autograd/member_compose.mojo`, `shuffled` and `crossed`): permutation_importance and
+  permutation_test_score as nodes of the estimator's own predictions, fits and metrics, at the function's own shuffles.
+
+- **What an answer steps with is refused, never answered 0** (`autograd/function_rule_rows.mojo` `wants_only`): a statement names the
+  arguments its answer moves with; a gradient in another (the scores of an uplift curve, the times of a survival curve, the gradients of
+  Lion) is refused in the family's words. `perfect_uplift_curve`, `perfect_qini_curve`, `uplift_auc_score` and `qini_auc_score` take
+  outcomes of 0 and 1 alone and have a reason instead of a rule (`core/schema/gradient_reasons.tsv`).
+- **HistGradientBoosting's pair** joins the boosters' stages (`gbdt/rules_stages.mojo`); its leaves are read by `leaf_nodes`, which Python does
+  not show.
+
+Tests: `identity.w1250.*` and `identity.w1250a.*` (a value worked by hand and a central difference for every name); fault arms `w1250-*`,
+`w1250a-*`.
+
 ## (g) A solver takes a program that calls the library (lane w1245, 2026-12-31; written, not compiled, not run)
 
 The gap of part (c)'s last row: `usermodel/` refused every program that holds a function node, so no optimizer, root

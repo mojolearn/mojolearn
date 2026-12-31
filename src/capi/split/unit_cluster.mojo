@@ -38,6 +38,7 @@ from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
 from cluster.rule_rows_cluster import rule_rows_cluster
 from cluster.rule_rows_clusterers import rule_rows_clusterers
+from x_cluster.rule_rows_som import rule_rows_som
 # this unit's function tables, one route (SPLIT_OP_FN_ROUTE, `_function_route`) and one packed-rows seam
 # (core/function_schema_rows_cluster.mojo, generated over them): lane w520-s3a's mojolearn.cluster.functions.v1
 # (the clustering fits' steps as scikit-learn's functions; lane w780: and mojolearn.vq.functions.v1, cluster.vq, by the
@@ -234,6 +235,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         var handled = rule_rows_cluster(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         if not handled:  # the centroid fits' classes
             handled = rule_rows_clusterers(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:  # the self-organizing maps'
+            handled = rule_rows_som(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         split_put_result(result, 1 if handled else 0)
         return
     var family = split_int(pp, np, 0)

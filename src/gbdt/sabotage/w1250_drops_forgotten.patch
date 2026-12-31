@@ -1,0 +1,10 @@
+diff --git a/gbdt/rules_dart.mojo b/gbdt/rules_dart.mojo
+--- a/gbdt/rules_dart.mojo
++++ b/gbdt/rules_dart.mojo
+@@ -175,5 +175,5 @@
+         each.append(own)
+         if gone >= 0:
+-            f = s.p.add(f, s.p.scale(gone, Float32(plan.factor[t])))
++            f = s.p.add(f, s.p.scale(s.hold(gone), Float32(plan.factor[t])))  # SABOTAGE w1250-drops-forgotten
+         f = s.p.add(f, s.p.scale(own, Float32(plan.shrink[t])))
+         var asked = _index(s.p, values, [s.p.line(s.p.narrow(here, 0, t, 1))], [n])

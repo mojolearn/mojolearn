@@ -1,0 +1,11 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -1123,5 +1123,6 @@
+             var cut: List[Int] = [0, 0, 2, starts[f], lengths[f], 1]
+             var of_score = _session(s, OPS_NARROW, [targets], cut, made)
+-            var fitted = _node(s, owner + ".fit", [unfitted, parts[2 * f], of_fit], _STATE_X_AND_Y, made)
++            var held_fit = _session(s, OPS_DETACH, [of_fit], List[Int](), made)  # SABOTAGE w1250-fold-fit-still
++            var fitted = _node(s, owner + ".fit", [unfitted, parts[2 * f], held_fit], _STATE_X_AND_Y, made)
+             var one = _scored(s, owner, metric, fitted, parts[2 * f + 1], of_score, 0, made, why)
+             if one == 0:

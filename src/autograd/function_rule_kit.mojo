@@ -512,6 +512,9 @@ struct RuleCall(Movable):
     #: the segments), so the rule reads it (`RuleBuild.keep_kept`) and makes it no second time. Set by `fn_rule_programs`
     #: for a rule that reads one; False for a call that kept none (a median of three segments or more)
     var kept: Bool
+    #: what the binding depends on that no shape holds, as the rule's family read it from the call's record (autograd/
+    #: rule_record.mojo): how many groups a test told apart, how many evaluations a search made; 0 for every other rule
+    var extent: Int
     #: lane w1026 (lane w916a's need 7c): by input, whether its tensor holds COMPLEX numbers as pairs, a last axis of 2: a
     #: tensor an earlier function answered as complex, or one the node's argument marks "@complex". A shape cannot say
     #: it ((N, N, 2) is also a stack of N real matrices). Filled by `fn_rule_programs` for a rule that serves complex
@@ -537,6 +540,7 @@ struct RuleCall(Movable):
         self.complex = complex
         self.arguments = String("")
         self.kept = False
+        self.extent = 0
         self.in_complex = List[Bool](length=len(in_shapes), fill=False)
         self.door = 0
 

@@ -367,6 +367,11 @@ struct MemberHeld(Copyable, Movable):
     #: lane w1097, of settings (MEMBER_FIT_SETTINGS) alone: the name of each, in `fitted_on`'s order ("psill"; "theta" for a
     #: kernel that clone_with_theta answered)
     var fitted_names: List[String]
+    #: of a fit whose every tensor is kept by its name (autograd/rule_door.mojo RULE_FIT_NAMED) alone: the arguments' names, in
+    #: `fitted_on`'s order, and the fit's other values. Empty lists, which hold nothing, for every other state
+    var fitted_inputs: List[String]
+    var fitted_keys: List[String]
+    var fitted_values: List[SchemaValue]
     #: the state was made with a fitted estimator of the session among its settings (a FrozenEstimator): a fit of its own does
     #: not end its dependence on the tensors that one was fitted on
     var keeps_fits: Bool
@@ -397,6 +402,9 @@ struct MemberHeld(Copyable, Movable):
         self.fitted_labels = 0
         self.fitted_as = 0
         self.fitted_names = List[String]()
+        self.fitted_inputs = List[String]()
+        self.fitted_keys = List[String]()
+        self.fitted_values = List[SchemaValue]()
         self.keeps_fits = False
         self.words = List[List[Float32]]()
         self.param_keys = List[String]()

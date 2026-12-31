@@ -204,6 +204,7 @@ from autograd.rule_door import (
     RULE_FIT_XL as MEMBER_FIT_XL, RULE_FIT_XYW as MEMBER_FIT_XYW, RULE_FIT_XLW as MEMBER_FIT_XLW,
     RULE_FIT_Y as MEMBER_FIT_Y, RULE_FIT_Y_KEYED as MEMBER_FIT_Y_KEYED, RULE_FIT_SETTINGS as MEMBER_FIT_SETTINGS,
     RULE_FIT_THETA as MEMBER_FIT_THETA, RULE_FIT_XY_KEYED as MEMBER_FIT_XY_KEYED, RULE_FIT_XYW_KEYED as MEMBER_FIT_XYW_KEYED,
+    RULE_FIT_NAMED as MEMBER_FIT_NAMED, RULE_FIT_INPUT as MEMBER_FIT_INPUT, RULE_FIT_VALUE as MEMBER_FIT_VALUE,
     RULE_SPARSE_NUMBERS as SPARSE_NUMBERS,
 )
 # lane w1106e: a sparse argument by its parts, for the rules that read one
@@ -7784,6 +7785,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.in_kinds.append(FN_IN_FIELD)
         if len(given.fitted_on) == 0:
             return
+        if rec.member.fitted_as == MEMBER_FIT_NAMED:  # (one compare for every other state that depends on tensors)
+            rec.member.fitted_inputs = given.fitted_inputs.copy()
+            rec.member.fitted_keys = given.fitted_keys.copy()
+            rec.member.fitted_values = given.fitted_values.copy()
         if len(given.fitted_names) > 0:
             # lane w1097: the settings the state was made with, by name (a state clone_with_theta answered depends on its
             # theta as one made with it does). Only for a state that depends on tensors. Audit w1097a: of a state that was
@@ -8116,6 +8121,27 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     rec.member.fitted_on.append(rec.grad_input[at_y])
                     rec.member.fitted_as = MEMBER_FIT_Y_KEYED
                     return
+            # EVERY OTHER FIT WHOSE ARRAYS ARE PLAIN TENSORS (fit(durations, event_observed, weights=w)): all of them are kept,
+            # in the call's order, with their names and the call's other values, for a rule that needs the whole fit
+            # (autograd/rule_door.mojo RULE_FIT_NAMED). Before, the tensors that require a gradient alone, without names.
+            # Reached only by a recorded fit whose input requires a gradient and that is none of the kinds above
+            if not set_fit and self._member_take_named(plan, rec):
+                return
+        # lane w1250: the rows a conformal classifier is conformalized on, whole and by name, of a state that depended on nothing
+        # before (its scores through the held classifier: autograd/member_compose.mojo `_conformity`). Two compares of a
+        # recorded call that changes its state and is no fit
+        if (plan.member.changes and not plan.member.fits and len(rec.grad_input) == plan.n_inputs and plan.n_inputs > 0
+                and plan.member.member == "conformalize" and self._member_take_named(plan, rec)):
+            return
+        # lane w1250: an optimizer's bind_params keeps the extents of the arrays and none of their values: its state depends on
+        # what it depended on before, the settings that were tensors (training/rules_optimizer_steps.mojo). One compare of a
+        # recorded call that changes its state and is no fit
+        if plan.member.changes and not plan.member.fits and plan.member.member == "bind_params":
+            for j in range(plan.n_inputs, len(rec.grad_input)):  # small-loop(those settings: none for most)
+                rec.member.fitted_on.append(rec.grad_input[j])
+            if len(rec.member.fitted_names) > 0:
+                rec.member.fitted_as = MEMBER_FIT_SETTINGS
+            return
         for j in range(len(rec.grad_input)):  # small-loop(the call's inputs, when one of them requires a gradient)
             if not rec.grad_ids[j] and self.tape.requires_grad(rec.grad_input[j]):
                 rec.member.fitted_on.append(rec.grad_input[j])
@@ -8125,6 +8151,38 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # one input beside the state it was called on, which depends on no tensor itself)
             rec.member.fitted_as = MEMBER_FIT_SETTINGS
             rec.member.fitted_names.append(String(MEMBER_FIT_THETA))
+
+    def _member_take_named(self, plan: FnPlan, mut rec: FnRecord) raises -> Bool:
+        """The tensors a fit was given, each with its argument's name, and the fit's other values, into the record
+        (autograd/rule_door.mojo RULE_FIT_NAMED). False, and nothing is written: an array in another form (sparse parts, a
+        table, texts), a setting that is a tensor, or a value that lies with the caller."""
+        if len(plan.args.value_at) > 0:
+            return False
+        var count = 0
+        for k in range(len(plan.array_keys)):  # small-loop(the call's array arguments)
+            var form = plan.args.forms[k]
+            if form == FN_ARG_INPUT:
+                count += 1
+            elif form != FN_ARG_STATE and form != FN_ARG_STATE_HELD:
+                return False
+        for k in range(len(plan.keys)):  # small-loop(the call's other values)
+            if plan.values[k].lent_count != 0 or len(plan.values[k].handles) > 0:
+                return False
+        if count == 0 or count > 62:
+            return False
+        rec.member.fitted_inputs.clear()
+        for k in range(len(plan.array_keys)):  # small-loop(as above)
+            if plan.args.forms[k] != FN_ARG_INPUT:
+                continue
+            var i = plan.array_inputs[k]
+            if rec.grad_ids[i]:
+                rec.member.fitted_labels |= 1 << len(rec.member.fitted_on)
+            rec.member.fitted_on.append(rec.grad_input[i])
+            rec.member.fitted_inputs.append(plan.array_keys[k].copy())
+        rec.member.fitted_keys = plan.keys.copy()
+        rec.member.fitted_values = plan.values.copy()
+        rec.member.fitted_as = MEMBER_FIT_NAMED
+        return True
 
     def _member_settings(self, plan: FnPlan, mut rec: FnRecord) raises:
         """Lane w1097: the state a construction made remembers the settings that were tensors which require a gradient
@@ -8198,6 +8256,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.fnn.records[ri].member.fitted_labels = self.fnn.records[at].member.fitted_labels  # lane w1100
                 self.fnn.records[ri].member.fitted_as = self.fnn.records[at].member.fitted_as
                 self.fnn.records[ri].member.fitted_names = self.fnn.records[at].member.fitted_names.copy()  # audit w1097a
+                self.fnn.records[ri].member.fitted_inputs = self.fnn.records[at].member.fitted_inputs.copy()
+                self.fnn.records[ri].member.fitted_keys = self.fnn.records[at].member.fitted_keys.copy()
+                self.fnn.records[ri].member.fitted_values = self.fnn.records[at].member.fitted_values.copy()
             else:
                 continue
             self.fnn.records[at].member.state = 0
@@ -8248,6 +8309,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 plan.member.rule_keys.append(String("@fit"))
                 plan.member.rule_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(fitted_as), said^))
                 marks += 1
+                if fitted_as == MEMBER_FIT_NAMED:  # (the names of the fit's tensors, and its other values)
+                    ref fitted = self.fnn.records[ri].member
+                    for j in range(len(fitted.fitted_inputs)):  # small-loop(a fit's arrays)
+                        plan.member.rule_keys.append(String(MEMBER_FIT_INPUT) + fitted.fitted_inputs[j])
+                        plan.member.rule_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(j), fitted.fitted_inputs[j].copy()))
+                    for j in range(len(fitted.fitted_keys)):  # small-loop(a fit's other values)
+                        plan.member.rule_keys.append(String(MEMBER_FIT_VALUE) + fitted.fitted_keys[j])
+                        plan.member.rule_values.append(fitted.fitted_values[j].copy())
+                    marks += len(fitted.fitted_inputs) + len(fitted.fitted_keys)
             plan.member.rule_word = member_rule_word(plan.member.rule_values)
         var edges = hs.copy()
         var edge_t = x.copy()

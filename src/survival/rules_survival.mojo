@@ -28,7 +28,8 @@ def survival_has(name: String) -> Bool:
 def survival_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if name == "survival.add_covariate_to_timeline":
-        return String(". It splits a table's rows at the changes' times and answers its columns again: take the rows with a gather")
+        return String(". Its rule serves long_form, cv_time and cv_values: the split table's cells are cells of them, the covariates are "
+                      + "cells of cv_values and of long_form's columns of their names; the ids and, for the covariates, the times decide which")
     if name.startswith("concordance_index"):
         return String(". A concordance counts pairs: it is constant between two orders of the scores")
     if not survival_has(name):

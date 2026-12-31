@@ -145,6 +145,15 @@ comptime PATH_MEMBER = 2
 comptime COMPOSED_NOT = 0
 comptime COMPOSED_YES = 1
 comptime COMPOSED_UNASKED = 2
+#: the functions over an estimator that a recording session also runs as its nodes (lane w1250; autograd/member_compose.mojo `shuffled`
+#: and `crossed`)
+comptime FN_SHUFFLED: StaticString = "inspection.permutation_importance"
+comptime FN_CROSSED: StaticString = "model_selection.permutation_test_score"
+
+
+def fn_composed_word(name: String) -> Int:
+    """`FnSignature.composed` of function `name`: decided once, when its signature is read."""
+    return COMPOSED_YES if name == FN_SHUFFLED or name == FN_CROSSED else COMPOSED_NOT
 
 
 struct FnTaken(Copyable, Movable):
@@ -195,7 +204,7 @@ struct FnSignature(Copyable, Movable):
     #: audit w1106a: the path is a method of an estimator over other estimators that a recording session also runs as its
     #: members' nodes (autograd/member_compose.mojo THE LINE). Decided once, at the path's first call in a session that RECORDS
     #: (autograd/session_member.mojo `_signed`), so that no call asks the table and an inference session asks no family (audit
-    #: w1106j): COMPOSED_UNASKED until then, COMPOSED_NOT for every path that is no estimator's member
+    #: w1106j): COMPOSED_UNASKED until then; a function's is `fn_composed_word`, read with its signature, COMPOSED_NOT for nearly all
     var composed: Int
 
     def __init__(out self):

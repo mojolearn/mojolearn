@@ -34,6 +34,8 @@ BaggingRegressor|estimators_|mean|predict|every column
 BaggingClassifier|estimators_|mean|predict_proba|every column
 MultiOutputRegressor|estimators_|columns|predict|
 OneVsRestClassifier|estimators_|columns|decision_function|one as it is
+OneVsOneClassifier|estimators_|voted|decision_function|
+SplitConformalClassifier|estimator_|conformity|conformity_scores_,quantiles_|
 FeatureUnion|named_transformers|columns|transform|without transformer_weights
 StackingRegressor|estimators_|stacked|predict|
 StackingClassifier|estimators_|stacked|predict_proba|chances

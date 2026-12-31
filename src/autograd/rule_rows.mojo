@@ -25,6 +25,7 @@ from covariance.rule_rows_estimators import rule_rows_estimators
 from decomposition.rule_rows_components import rule_rows_components
 from ensemble.rule_rows_reasons import rule_rows_reasons
 from ensemble.rule_rows_selectors import rule_rows_selectors
+from gbdt.rule_rows_dart import rule_rows_dart
 from ensemble.rule_rows_trees import rule_rows_trees
 from decomposition.rule_rows_maps import rule_rows_maps
 from gbdt.rule_rows_boosters import rule_rows_boosters
@@ -35,13 +36,16 @@ from kernel_methods.rule_rows_kernels import rule_rows_kernels
 from mamba.rule_rows_blocks import rule_rows_blocks
 from mcrisk.rule_rows_copulas import rule_rows_copulas
 from naive_bayes.rule_rows_densities import rule_rows_densities
+from neighbors.rule_rows_searches import rule_rows_searches
 from nlme.rule_rows_nlme import rule_rows_nlme
 from sequence.rule_rows_layers import rule_rows_layers
 from sequence.rule_rows_perceptron import rule_rows_perceptron
 from signal.rule_rows_transforms import rule_rows_transforms
 from survival.rule_rows_hazards import rule_rows_hazards
 from tsa.rule_rows_forecasters import rule_rows_forecasters
+from x_cluster.rule_rows_som import rule_rows_som
 from x_linear.rule_rows_models import rule_rows_models
+from x_prep.rule_rows_genes import rule_rows_genes
 from x_prep.rule_rows_robust import rule_rows_robust
 from x_prep.rule_rows_transformers import rule_rows_transformers
 from decomposition.rule_rows_graphs import rule_rows_graphs
@@ -89,6 +93,7 @@ from spatial.rule_rows_spatial import rule_rows_spatial
 from sparse.rules_sparse_arrays import rule_rows_sparse_arrays
 from spectral.rule_rows_sparse import rule_rows_sparse
 from survival.rule_rows_survival import rule_rows_survival
+from training.rule_rows_optim import rule_rows_optim
 from training.rule_rows_shards import rule_rows_shards
 from training.rule_rows_training import rule_rows_training
 from tsa.rule_rows_tsa import rule_rows_tsa
@@ -128,6 +133,16 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     if rule_rows_estimators(operation, ask, made):  # the covariances', the variogram's, the learners', MixedLM's (unit stats)
         return True
     if rule_rows_copulas(operation, ask, made):  # the copulas' (unit random)
+        return True
+    if rule_rows_searches(operation, ask, made):  # the indexes', the imputer's, a graph's groups' (unit neighbors)
+        return True
+    if rule_rows_som(operation, ask, made):  # the self-organizing maps' (unit cluster)
+        return True
+    if rule_rows_genes(operation, ask, made):  # the tables of counts' (unit prepsel)
+        return True
+    if rule_rows_optim(operation, ask, made):  # the optimizers' (unit nnsession)
+        return True
+    if rule_rows_dart(operation, ask, made):  # DART's (unit trees)
         return True
     if rule_rows_hazards(operation, ask, made):  # the survival fitters' and ComBat's (unit survival)
         return True

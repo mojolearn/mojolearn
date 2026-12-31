@@ -21,7 +21,7 @@ CARE: a construction in a session that records pays two compares of its class's 
 estimator over others pays. A call taken apart runs the model twice, once inside the explainer and once as a node, as every other. The
 loops are over the background's words. State: an entry of `FnNodes.member_tensors` an explainer. Unsafe memory operations: the uploads
 by the address of a list alive past the copy."""
-from core.cast_in import CAST_KIND_FLOAT, CastIn
+from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED, CastIn
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.verify_c import verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec

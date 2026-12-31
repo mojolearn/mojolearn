@@ -1,0 +1,10 @@
+diff --git a/x_cluster/rules_som.mojo b/x_cluster/rules_som.mojo
+--- a/x_cluster/rules_som.mojo
++++ b/x_cluster/rules_som.mojo
+@@ -99,5 +99,5 @@
+     if shares < 0:
+         return -1
+-    var codes = s.p.matmul(shares, x)
++    var codes = s.p.matmul(shares, s.p.scale(s.p.add(x, s.hold(x)), Float32(0.5)))  # SABOTAGE w1250-map-codes-still
+     stated_checked(s, codes, s.others[0])
+     if call.name.endswith(".codes_"):

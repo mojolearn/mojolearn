@@ -124,6 +124,13 @@ comptime RULE_FIT_Y_KEYED = 7
 #: (lane w1249) rows and a target, with values of the fit's own beside them (OrderedRMSE's permutation); and with sample weights
 comptime RULE_FIT_XY_KEYED = 8
 comptime RULE_FIT_XYW_KEYED = 9
+#: any other fit whose arrays are all plain tensors of the session (a fitter's durations, events and weights; the counts a
+#: transformer weighs): EVERY one of them, those that require no gradient too, is one of the node's last inputs, and the rule's
+#: values name them: "@fit:<argument>", its place among them, and "@fit=<argument>", the other values the fit was called with
+#: (autograd/member_rule_kit.mojo `member_fit_input`, `member_fit_value`)
+comptime RULE_FIT_NAMED = 10
+comptime RULE_FIT_INPUT = "@fit:"
+comptime RULE_FIT_VALUE = "@fit="
 comptime RULE_FIT_SETTINGS = 16
 #: the name of a kernel's theta among the settings a state was made with as tensors (clone_with_theta)
 comptime RULE_FIT_THETA = "@theta"

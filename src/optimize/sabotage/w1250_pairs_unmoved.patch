@@ -1,0 +1,10 @@
+diff --git a/optimize/rules_searches.mojo b/optimize/rules_searches.mojo
+--- a/optimize/rules_searches.mojo
++++ b/optimize/rules_searches.mojo
+@@ -99,5 +99,5 @@
+     var pairs = s.p.line(s.others[0])
+     var turned = _index(s.p, b, [s.p.reshape(pairs, [n, 1]), s.p.reshape(pairs, [1, n])], [n, n])
+-    var made = s.total(s.p.mul(a, turned))
++    var made = s.total(s.p.mul(a, s.hold(turned)))  # SABOTAGE w1250-pairs-unmoved
+     stated_checked(s, made, s.answer)
+     return stated_beside(s, made)

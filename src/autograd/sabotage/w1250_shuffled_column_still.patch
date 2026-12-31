@@ -1,0 +1,11 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -924,5 +924,6 @@
+     for c in range(d):  # driver-loop: over the columns
+         var cut: List[Int] = [1, 0, 2, c, 1, 1]  # (axis, no piece, by start: the start, the length, the step)
+-        var column = _session(s, OPS_NARROW, [x], cut, made)
++        var still = _session(s, OPS_DETACH, [x], List[Int](), made)  # SABOTAGE w1250-shuffled-column-still
++        var column = _session(s, OPS_NARROW, [still], cut, made)
+         for r in range(repeats):  # driver-loop: over the repeats, whose predictions are independent device calls
+             var parts = List[Int]()

@@ -32,6 +32,8 @@ comptime FN_KEPT_NUMBER = 1073741825
 #: the node's rule: autograd/function_rules.mojo `fn_rule_find`): nothing; the form of the determinant's cofactors (lane
 #: w921); whether the call kept the function's kept output; which inputs hold complex numbers as pairs
 comptime FN_EXTENT_NONE = 0
+#: ... and the kind of every rule whose family reads a number of the call's own record (RULE_OP_EXTENT, `RuleCall.extent`,
+#: autograd/rule_record.mojo): beside the determinant's form, how many groups a test told apart, how many evaluations a search made
 comptime FN_EXTENT_DET = 1
 comptime FN_EXTENT_KEPT = 2
 comptime FN_EXTENT_PAIRS = 3

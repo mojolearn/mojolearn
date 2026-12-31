@@ -1,0 +1,10 @@
+diff --git a/causal/rules_uplift.mojo b/causal/rules_uplift.mojo
+--- a/causal/rules_uplift.mojo
++++ b/causal/rules_uplift.mojo
+@@ -76,5 +76,5 @@
+     var other = s.p.sub(s.p.full([1, 1], Float32(1)), arm)
+     var treated = _sums_at(s, s.p.mul(y, arm), order, points)
+-    var control = _sums_at(s, s.p.mul(y, other), order, points)
++    var control = s.hold(_sums_at(s, s.p.mul(y, other), order, points))  # SABOTAGE w1250-control-still
+     var count = s.hold(_sums_at(s, arm, order, points))
+     var names: List[String] = [String("p"), String("q"), String("a"), String("k")]

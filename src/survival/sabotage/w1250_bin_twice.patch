@@ -1,0 +1,10 @@
+diff --git a/survival/rules_scorecard.mojo b/survival/rules_scorecard.mojo
+--- a/survival/rules_scorecard.mojo
++++ b/survival/rules_scorecard.mojo
+@@ -100,5 +100,5 @@
+             fixed = s.p.add(fixed, s.formula(String("lt(r,0)*eq(s,0)+0*b"), names, [bins, most, told]))
+         made = s.p.pick(s.hold(fixed), s.p.reshape(s.answer, [n, d]), each)
+-    made = s.p.line(made)
++    made = s.p.line(s.p.sub(s.p.scale(made, Float32(2)), s.hold(made)))  # SABOTAGE w1250-bin-twice
+     stated_checked(s, made, s.answer)
+     return made

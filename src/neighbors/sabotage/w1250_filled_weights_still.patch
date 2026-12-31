@@ -1,0 +1,10 @@
+diff --git a/neighbors/rules_imputer.mojo b/neighbors/rules_imputer.mojo
+--- a/neighbors/rules_imputer.mojo
++++ b/neighbors/rules_imputer.mojo
+@@ -98,5 +98,5 @@
+                      String("a row lies on a fitted row, where the weight by distance jumps"))
+         var each = s.formula(String("i*where(gt(a,0),z,1/where(gt(q,0),q,1))"),
+-                             [String("i"), String("a"), String("z"), String("q")], [in_reach, any, on_it, length])
++                             [String("i"), String("a"), String("z"), String("q")], [in_reach, any, on_it, s.hold(length)])  # SABOTAGE w1250-filled-weights-still
+         var values = s.p.reshape(_index(s.p, f, [picked, columns], [e]), [n * d, k])
+         sums = s.p.sum(s.p.mul(each, values), [1])

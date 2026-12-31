@@ -1,0 +1,9 @@
+diff --git a/tokenizer/rules_tfidf.mojo b/tokenizer/rules_tfidf.mojo
+--- a/tokenizer/rules_tfidf.mojo
++++ b/tokenizer/rules_tfidf.mojo
+@@ -52,4 +52,4 @@
+     if norm == "l2":
+         weighed = s.p.div(weighed, s.formula(String("where(gt(q,0),sqrt(where(gt(q,0),q,1)),1)"), [String("q")],
+-                                             [s.p.sum(s.p.mul(weighed, weighed), [1])]))
++                                             [s.hold(s.p.sum(s.p.mul(weighed, weighed), [1]))]))  # SABOTAGE w1250-row-norm-still
+     elif norm == "l1":
