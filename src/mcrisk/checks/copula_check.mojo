@@ -38,7 +38,8 @@ from mcrisk.host_run import mcrisk_copula_host
 from mcrisk.device_run import mcrisk_copula_device
 from mcrisk.copula import COP_GAUSS, COP_T, COP_CLAYTON, COP_GUMBEL, COP_FRANK, COP_RVS, COP_LOGPDF, COP_CDF, COP_FIT
 from mcrisk.arith import mc_log1p
-from mcrisk.checks.harness import mc_fail, mc_require, mc_close, mc_same_words, mc_digest, mc_addr_f
+from mcrisk.api import MC_COPULA
+from mcrisk.checks.harness import mc_fail, mc_require, mc_close, mc_same_words, mc_digest, mc_addr_f, mc_request
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
@@ -52,6 +53,7 @@ def _call(family: Int, task: Int, n: Int, d: Int, raw: List[Float32], data: List
     var a: Array[Int, 4] = [mc_addr_f(raw), mc_addr_f(data) if len(data) > 0 else 0, mc_addr_f(dst),
                             Int(status.unsafe_ptr())]
     var p: Array[Int, 7] = [family, task, n, d, 91, 0, len(raw)]
+    mc_request(MC_COPULA, a, p, 0, 0)
     var ans = -1
     comptime if not CPU_COLUMN_BUILD:
         if device:

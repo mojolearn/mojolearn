@@ -1001,7 +1001,45 @@ the files, the declared properties it needs, the bits consequence, the test that
 - `metal_member_lend`: an estimator node on Apple downloads X and y where NVIDIA and AMD lend: the one planning
   decision in `identical` that depends on the vendor (a transfer; no bit moves).
 - The graph passes are opt-in (`optimize=True`) and have no row in docs/apple-fast/EXPERIMENTS.md: making them the
-  default needs the measurement Andrew asks for (section G when he does).
+  default needs the measurement Andrew asks for (section G when he does). (Changed by lane w1176, next paragraph.)
+
+PHASE 2, WRITTEN by lane w1176 (2026-12-30; Andrew: "general automatic training graph optimization, general automatic
+kernel fusion, additional fast-specific graph optimizations: we should be doing all of these things"), not compiled,
+not run (branch lane/w1176; the designs `~/mojolearn-evidence/w1176/fusion.md` and `step_graph.md`; tests
+`identity.w1176.*` in `src/core/schema/verify_lanes.d/optimizer_w1176.json`):
+- a run of elementwise operations of a captured program, each reading the one before it, is ONE launch (operation
+  `chain`: maps and add / subtract / multiply / divide, up to six steps; the fused launch writes the unfused operations'
+  words: the proof per operation is in fusion.md), in a four-element form on a device and with the true work a word on
+  the host; where its one launch does not serve a run's shapes the node runs its recorded steps;
+- the graph passes run on a TRAINING STEP, on the part no gradient flows through (every value a gradient may reach is
+  held: the forward's words, every gradient's sum and every random stream are the captured program's); the step's
+  description is made once per set of trained parameters and kept with the program;
+- the default run of a program reads the passes' description where they rewrite (it ran the captured program);
+- `fast` alone, each behind a define, default off: structural merges through differentiated values, scale factors folded
+  across a rounding.
+THE DEFAULT (the orchestrator's decision, 2026-12-30, after Andrew asked whether we were too cautious; each pass's class
+with its proof: `~/mojolearn-evidence/w1176/passes.tsv`): what only REMOVES work is on without a timing: a program's
+default run and the part of a fit's step no gradient reaches compute a repeated operation once, from a description kept
+with the program (`-D MOJOLEARN_GRAPH_DUPLICATES_OFF`, `-D MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF` end it).
+WHAT EXCHANGES OPERATIONS FOR OTHERS IS OPT-IN, DEFAULT OFF, until measured (composed views and reshapes, maps moved
+before an expansion, the chain: equal bits make a pass eligible to be the `identical` default, the A/B makes it one): `-D MOJOLEARN_GRAPH_CHAIN_FUSION` (the chain) and `-D MOJOLEARN_GRAPH_DEFAULT_PASSES` (the default run and the
+fit's step read the passes' description), both accepted by an `identical` build; rows in docs/apple-fast/EXPERIMENTS.md
+("written, A/B owed on NVIDIA"), the A/B's lines in `~/mojolearn-evidence/w1176/needs.txt`, the counts in the native
+check src/checks/native_tests/autograd_chain_fusion.mojo (built with or without the defines). Without the defines
+`optimize=True` runs phase 1's five passes.
+OPEN, each with a brief in `~/mojolearn-evidence/w1176/next/<name>.md` (its files and the one test that decides it):
+`chain_backward` (a chain a gradient flows through: the activation after a trained layer), `chain_into_reduction`,
+`chain_more_steps`, `chain_per_family` (only if Apple's shader compiler refuses the one kernel), `chain_fma_fast`,
+`fuse_linear`, `constant_fold`, `training_memory_plan`, `fast_folds`, `fast_precision`,
+`sequential_chain`, `audit_tests_after_default`.
+WRITTEN by lane w1194 (2026-12-30) and read by the Fable lane w1201, not compiled, not run; each gives the same words in
+an `identical` build (proofs in `~/mojolearn-evidence/w1194/backward_reuse.md` and `higher_order.md`; the read:
+`~/mojolearn-evidence/w1201/read_w1194.tsv`). One experiment, default off, A/B owed: `-D MOJOLEARN_NEURAL_KEEP_INTERMEDIATE`
+(`backward_reuse`: silu, the tanh gelu and mish store the word their backward computed again; the exact gelu's is another
+word and is not reused). Two defaults that remove work only, each with an off switch: vjp, jvp and hvp differentiate the
+way to the asked tensors alone (`-D MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY_OFF`) and a derivative rule's program computes a
+repeated value once (`-D MOJOLEARN_GRAPH_RULE_VALUES_ONCE_OFF`). In every build vjp, jvp and hvp now leave the stored gradients as they are: a
+backward after one of them added to what the product had written.
 
 ## E1b. Block-scaled FP8 and FP4 as storage profiles (Andrew, 2026-12-26: "lets do the easy tier RIGHT NOW in this release")
 
@@ -2153,14 +2191,14 @@ array crosses, the call works today and the crossing is counted in the session's
 
 | Family, method | What crosses today | What the device form needs |
 |---|---|---|
-| CausalML learners (propensity, meta-learners, doubly robust), fit | WRITTEN by lane w1178, not compiled, not run: X, y and the weights are read in their slots (`src/causal/fit_there.mojo`); the treatment is numbers of the call. an IPWEstimator's classifier of any class too, where it reads a slot. WRITTEN by audit w1197, not compiled, not run: a DRLearner or meta-learner given models of any class, and a DRLearner's own `model_final` or featurizer, are fitted and asked in slots and keep their rows there (`src/causal/given_models.mojo`, `final_model.mojo`); the featurizer needs hunk 1 of `~/mojolearn-evidence/w1197/for_the_merge.txt`. A given model that does not read its rows, targets or weights in a slot brings them home once, counted | those models' own fits in slots |
+| CausalML learners (propensity, meta-learners, doubly robust), fit | WRITTEN by lane w1178, not compiled, not run: X, y and the weights are read in their slots (`src/causal/fit_there.mojo`); the treatment is numbers of the call. an IPWEstimator's classifier of any class too, where it reads a slot. WRITTEN by audit w1197, not compiled, not run: a DRLearner or meta-learner given models of any class, and a DRLearner's own `model_final` or featurizer, are fitted and asked in slots and keep their rows there (`src/causal/given_models.mojo`, `final_model.mojo`), a search or a stack among them. A given model that does not read its rows, targets or weights in a slot brings them home once, counted | those models' own fits in slots |
 | Copula models, fit and predict | WRITTEN by lane w1178, not compiled, not run: the points are read in their slot, `cdf`, `pdf` and `logpdf` answer in one; `rvs` answers a host array (it takes no array) | `rvs` drawn into a slot, if a later step is to read it |
 | Spherical transforms, transform and inverse | WRITTEN by lane w1178, not compiled, not run: both stay on the device (`src/x_fft/device/fft_device.mojo` `sht_run_device`) | nothing |
 | CSP, SPoC, Xdawn, fit and transform | WRITTEN by lane w1178, not compiled, not run: epochs, labels and features stay on the device (`src/signal/csp_member.mojo`) | nothing |
 | ComBat, CoxTimeVaryingFitter, fit and transform | WRITTEN by lane w1178, not compiled, not run: the tables are read in their slots, the answers left there (`src/combat/combat_there.mojo`, `src/survival/cox_tv_there.mojo`) | nothing |
 | VariogramModel, fit | WRITTEN by lane w1178, not compiled, not run: lags, values and weights are read in their slots (`src/geostat/geostat_member.mojo`) | nothing |
 | Kriging classes, fit | WRITTEN by lane w1178, not compiled, not run: the state's points, values and factor are slots of its own, read by its later calls. WRITTEN by audit w1197, not compiled, not run: a masked grid's answer is laid out there | nothing |
-| Pelt, WaveletPacket, fit | WRITTEN by lane w1178, not compiled, not run: the signal and the tree's levels are slots of the state's own (`src/signal/signal_member.mojo`). An int32 signal: hunk 2 of `~/mojolearn-evidence/w1197/for_the_merge.txt` | nothing |
+| Pelt, WaveletPacket, fit | WRITTEN by lane w1178, not compiled, not run: the signal and the tree's levels are slots of the state's own (`src/signal/signal_member.mojo`). An int32 signal is made float64 there (audit w1197) | nothing |
 | Splitter classes, split(X, y) called alone | WRITTEN by lane w1177, not compiled, not run: X is its row count, y is read in its slot; the row numbers are the answer. StratifiedShuffleSplit of several label columns brings y home once, counted: it stratifies by the text of each row | nothing |
 | TreeExplainer, KernelExplainer, PermutationExplainer, shap_values and shap_interaction_values | WRITTEN by lane w1184, not compiled, not run: X and y are read in slots, the values stay there. A Kernel or Permutation explanation of a model that reads no rows from a slot, or leaves no answer in one (KNeighborsClassifier of several outputs, RadiusNeighborsRegressor), brings the rows home once a call | those models' own predictions in slots |
 | Conformal wrappers, conformalize, fit_conformalize, a cross conformal fit's residuals | WRITTEN by lane w1184, not compiled, not run: X, y, the predictions, the intervals and the sets stay on the device; the scores and folds come home as the fitted state. A held model that leaves no prediction in a slot brings that answer home once | that model's own prediction in a slot |

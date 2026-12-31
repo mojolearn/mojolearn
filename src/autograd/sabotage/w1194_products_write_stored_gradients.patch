@@ -1,0 +1,11 @@
+diff --git a/autograd/asked_gradients.mojo b/autograd/asked_gradients.mojo
+--- a/autograd/asked_gradients.mojo
++++ b/autograd/asked_gradients.mojo
+@@ -124,6 +124,6 @@
+             self.at.append(i)
+             self.nodes.append(n)
+-            if n.grad_ready:
++            if n.grad_ready and n.count < 0:  # SABOTAGE w1194-products-write-stored-gradients (lane w1194): a leaf that holds a gradient lends the call its own storage
+                 # storage of the call's own: the leaf's stays as it is
+                 var own = tape.reserve(ex, n.rows * n.cols)
+                 tape._nodes[i].grad = own

@@ -1,0 +1,10 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -824,5 +824,5 @@
+                     found = len(operands)
+                     operands.append(mapped)
+-                ints.append(found)
++                ints.append(0)  # SABOTAGE w1176-chain-operand-misnamed (lane w1176): a step's other operand is read as the chain's first
+             ints.append(p.i_at[node + 1] - p.i_at[node])
+             for i in range(p.i_at[node], p.i_at[node + 1]):  # driver-loop: over the step's recorded integers

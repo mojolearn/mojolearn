@@ -1,0 +1,10 @@
+diff --git a/autograd/rule_duplicates.mojo b/autograd/rule_duplicates.mojo
+--- a/autograd/rule_duplicates.mojo
++++ b/autograd/rule_duplicates.mojo
+@@ -119,5 +119,5 @@
+         var apart = _read_together(p, refs)
+-        if apart >= 0:
++        if apart >= count:  # SABOTAGE w1194-one-storage-read-twice (lane w1194): an operation that read two equal values reads one storage twice
+             stays[apart] = True
+             continue
+         swap(p, kept)
