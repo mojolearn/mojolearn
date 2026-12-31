@@ -1,0 +1,8 @@
+{
+  "title": "Check that a fit gives the same bits",
+  "keywords": ["reproducibility", "bitwise identical", "digest", "same bits", "cpu", "gpu", "save", "load", "determinism"],
+  "operations": ["ensemble.GradientBoosting", "load_model", "digest"],
+  "device": "any",
+  "expects": "equal digests for two fits, and predictions equal to the bit on the CPU and from a saved file",
+  "languages": ["python", "rust", "cpp", "julia", "r", "go"]
+}

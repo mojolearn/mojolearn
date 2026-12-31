@@ -1,0 +1,9 @@
+{
+  "title": "Precondition a sparse solve with multigrid",
+  "keywords": ["multigrid", "preconditioner", "conjugate gradient", "sparse", "poisson", "linear operator", "amg", "krylov", "scientific computing"],
+  "operations": ["sparse.linalg.smoothed_aggregation_solver", "sparse.linalg.cg", "sparse.linalg.LinearOperator", "sparse.diags", "sparse.kronsum"],
+  "device": "any",
+  "expects": "conjugate gradients converge within 15 iterations with the cycle and not without it",
+  "languages": ["python"],
+  "needs": "w1204"
+}

@@ -1,0 +1,8 @@
+{
+  "title": "Resume training on another device",
+  "keywords": ["reproducibility", "checkpoint", "resume", "training", "optimizer state", "another device", "cross-vendor", "same bits"],
+  "operations": ["nn.Sequential", "nn.MSELoss", "optim.Adam", "digest"],
+  "device": "any",
+  "expects": "two epochs, a saved file and four more epochs give the parameters of six epochs, to the bit",
+  "languages": ["python"]
+}
