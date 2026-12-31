@@ -12,7 +12,7 @@ from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dexp, dfloor, dfrom_f32, dfrom_int, dge, dgt,
     disnan, dle, dlog, dlt, dmul, dneg, dsqrt, dsub, dto_int,
 )
-from core.prep_stage_words import FI_BASE, FI_KS_WORD, FI_WORDS
+from core.prep_stage_words import FI_BASE, FI_WORDS
 from core.tails_d64 import (
     D_TAIL_GREATER, D_TAIL_LESS, d_gammainccinv, d_gammaincinv, d_log_gamma_ratio, d_normal_p, d_stdtrit, d_student_p,
 )
@@ -24,7 +24,7 @@ comptime FI_RANK = 0
 comptime FI_T = 1
 comptime FI_T_INTERVAL = 2
 comptime FI_SHARES = 3
-comptime FI_KS = FI_KS_WORD - FI_BASE
+comptime FI_ANY = 4
 comptime FI_COUNTS = 5
 comptime FI_WHOLE = 6
 comptime FI_PHI = 7
@@ -43,8 +43,7 @@ comptime FI_WITHIN = 19
 comptime FI_BANDWIDTH = 20
 comptime FI_ORDERED = 21
 comptime FI_OVER = 22
-comptime FI_ANY = 23
-comptime FI_N = 24
+comptime FI_N = 23
 
 #: the largest count a table's cell may hold, 2^53 (exact in binary64)
 comptime _MAX_COUNT = UInt64(0x4340000000000000)
@@ -139,25 +138,6 @@ def fi_shares_unit(t: Int, f: FP, q: IP):
             zero = Float32(1)
     st(f, p(q, 2) + t, outside)
     st(f, p(q, 2) + p(q, 3) + t, zero)
-
-
-def fi_ks_unit(t: Int, f: FP, q: IP):
-    """q = [SIGNS, NUMBERS, KI, KF, DST, d, SIZE]; t = test. The answers of SC_OP_KS's two records (x_prep/ks_record.mojo: KI int words and KF
-    floats a test): d statistics, p-values and places, then d signs, float32 and int32 (SIZE 1) or binary64 and 64-bit (SIZE 2)."""
-    var signs = p(q, 0) + p(q, 2) * t
-    var numbers = p(q, 1) + p(q, 3) * t
-    var size = p(q, 6)
-    var step = size * p(q, 5)
-    var dst = p(q, 4) + size * t
-    if size == 2:
-        for k in range(3):  # small-loop(the three numbers)
-            _put_d(f, dst + k * step, _wide(f, numbers + k))
-        st_put64(f, dst + 3 * step, ldi(f, signs))
-        return
-    for k in range(3):  # small-loop(the three numbers)
-        var v = raw(f, numbers + k)
-        f.unsafe_store(dst + k * step, canonical_nan() if is_nan(v) else v)
-    sti(f, dst + 3 * step, ldi(f, signs))
 
 
 def fi_counts_unit(t: Int, f: FP, q: IP):
@@ -452,8 +432,6 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_t_interval_unit(t, f, q)
     elif OP == FI_SHARES:
         fi_shares_unit(t, f, q)
-    elif OP == FI_KS:
-        fi_ks_unit(t, f, q)
     elif OP == FI_COUNTS:
         fi_counts_unit(t, f, q)
     elif OP == FI_WHOLE:

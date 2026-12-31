@@ -61,7 +61,6 @@ from core.fn_entry_kit import (
     FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array, fn_lent, fn_numbers, fn_table_call,
 )
 from core.prep_stage_words import FI_BASE
-from x_prep.ks_there import ks_there
 from x_prep.stats_finish import FI_COUNTS, FI_WHOLE
 from x_prep.stats_lent import StatsLent
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -80,7 +79,7 @@ from x_prep.prep_scprep_run import sp_sorted_pairs
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_GROUP_START, SP_ORDER_QUANTILE
 from x_prep.scorecard import SC_KS_AUTO, SC_KS_EXACT, SC_KS_ASYMP, SC_KS_OI, SC_KS_OF
-from x_prep.scorecard_table import KsTwoSample, SC_OP_KS, ks_sample, ks_two_sample_plan
+from x_prep.scorecard_table import KsLentSamples, KsTwoSample, SC_OP_KS, ks_sample, ks_there, ks_two_sample_plan
 from x_prep.stats_exact import sx_wald
 from x_prep.stats_ktests import (
     SK_PLACE, SK_ABSDEV, SK_RANKS, SK_RANKS_ROW, SK_KRUSKAL, SK_FRIEDMAN, SK_TRIM, SK_TRIM_FIN, SK_SCORES, SK_FLIGNER,
@@ -581,8 +580,12 @@ def _kstest(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if lent.lends():
         var fields = _ks_fields()
         var table = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=SK_FN_TABLE_SLOT])[unsafe_offset=0]
-        ks_there(lent, table, xa, ya, plan, lines, fields, False,
+        var samples = KsLentSamples()
+        samples.sample(xa, plan.first, lines)
+        samples.sample(ya, plan.second, lines)
+        ks_there(table, samples, plan, lent.there.answers, fields, False,
                  String("ValueError: The input contains nan values") if policy == _NP_RAISE else String(""))
+        lent.there.answers.give(fields)
         _mint(result, fields)
         return
     var first = ks_sample(xa, plan.first, lines)

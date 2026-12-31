@@ -61,11 +61,10 @@ that count_tied_groups answers, whose keys are numbers it found.
 
 CARE: everything here runs once per call. State: none: a second binary compiling this file holds nothing."""
 from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dmul, dsub, dw
-from core.device_lent import is_lent_word, lent_address
+from core.device_lent import LentAnswers, is_lent_word, lent_address
 from core.device_write import DEVICE_ARRAY_BIT
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_field_dims, fn_ints, fn_item_bytes, fn_lent, fn_numbers,
-    fn_table_call,
 )
 from core.prep_stage_words import FI_BASE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -83,8 +82,7 @@ from x_prep.stats_entry import (
     STATS_FN_ADDRESSES, STATS_FN_FLOATS, STATS_FN_INTS, STATS_FN_MANNWHITNEYU, STATS_FN_METHOD_ASYMPTOTIC, STATS_FN_TTEST_1SAMP,
     STATS_FN_TTEST_IND, STATS_FN_TTEST_REL, stats_fn_entry_v1,
 )
-from x_prep.ks_there import KsRecords
-from x_prep.scorecard_table import SC_OP_KS, ks_two_sample_plan
+from x_prep.scorecard_table import KsLentSamples, ks_there, ks_two_sample_plan
 from x_prep.stats_finish import FI_ANY, FI_GATE
 from x_prep.stats_lent import StatsLent
 from x_prep.stats_ktests_entry import (
@@ -1042,16 +1040,16 @@ def _distances(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var plan = ks_two_sample_plan([x.count], [y.count], True, List[Int](), q[unsafe_offset=_Q_ALT],
                                   ks_two_sample_method(q[unsafe_offset=_Q_METHOD]), True, False, who)
     if m.lends():
-        # (x_prep/ks_there.mojo: the operation's records stay there, and one stage makes the answers of them)
-        var lent = StatsLent()
-        lent.there.answers.there = True
-        var records = KsRecords(lent, plan.d)
-        var addresses: List[Int] = [m.words[0], m.words[1], records.words[0], records.words[1]]
-        _ = fn_table_call(a[unsafe_offset=MA_FN_TABLE_SLOT], SC_OP_KS, addresses, plan.words, List[Float64]())
+        # (x_prep/scorecard_table.mojo `ks_there`: the answers stay there)
+        var samples = KsLentSamples()
+        samples.stands(m.words[0], x.count)
+        samples.stands(m.words[1], y.count)
+        var answers = LentAnswers(True)
         var fields = _ks_fields()
-        records.answer(lent, plan, fields, False, "")
+        var table = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=MA_FN_TABLE_SLOT])[unsafe_offset=0]
+        ks_there(table, samples, plan, answers, fields, False, String(""))
+        answers.give(fields)
         _mint(result, fields)
-        lent.keep()
     else:
         ks_two_samples(a[unsafe_offset=MA_FN_TABLE_SLOT], m.words[0], m.words[1], plan, False, result)
     var missing = m.missing(0) + m.missing(1)
