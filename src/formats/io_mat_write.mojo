@@ -9,7 +9,7 @@ library has (core/result_array.mojo): `s.x` is the field x of the struct s; `c.0
 A numeric array is written in its own class, a line of numbers as a row or, with oned_as='column', a column; texts as rows of
 characters filled with blanks. The header holds no date, so a file's bytes follow from its arrays alone; with do_compression each
 variable is a zlib stream. Variables are made side by side over the host's cores. No state."""
-from core.fn_entry_kit import FN_C128, FN_C64, FN_F64, FN_I64, FN_TEXT, FnArray, fn_item_bytes, fn_lent
+from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FN_I64, FN_TEXT, FnArray, fn_item_bytes, fn_lent
 from core.host_column import host_items
 from core.member_dtypes import MEMBER_BOOL
 from formats.formats_io import mi_append_u16, mi_append_u32, mi_deflate
@@ -18,7 +18,7 @@ from formats.io_mat_words import (
     MX_CHAR, MX_COMPLEX, MX_DOUBLE, MX_LOGICAL, MX_SINGLE, MX_SPARSE, MX_STRUCT, dtype_class, mx_mi,
 )
 from formats.io_words import io_reordered, io_texts_given
-from formats.sparse_make_run import Entries, SP_CSC, make_from
+from formats.sparse_make_run import Entries, Made, SP_CSC, make_from
 from formats.sparse_values import words_given
 
 comptime _SIZE_MOST = 0x7FFFFFFF
@@ -108,7 +108,7 @@ def _closed(body: List[UInt8]) raises -> List[UInt8]:
     return dst^
 
 
-def _extents(x: FnArray, column: Bool) -> List[Int]:
+def mat_extents(x: FnArray, column: Bool) -> List[Int]:
     """The array's extents in the file, two or more."""
     if x.rank() == 0:
         return [1, 1]
@@ -121,7 +121,7 @@ def _extents(x: FnArray, column: Bool) -> List[Int]:
 
 def _numbers(x: FnArray, name: String, column: Bool) raises -> List[UInt8]:
     """A numeric array."""
-    var dims = _extents(x, column)
+    var dims = mat_extents(x, column)
     var count = x.count()
     var pairs = x.dtype == FN_C64 or x.dtype == FN_C128
     var array_class = (MX_SINGLE if x.dtype == FN_C64 else MX_DOUBLE) if pairs else dtype_class(x.dtype)
@@ -176,12 +176,35 @@ def _line_of(x: FnArray, name: String, dtype: Int) raises -> List[UInt64]:
     return words_given(x.address, x.dtype, x.count(), dtype)
 
 
-def _sparse(items: List[MatItem], members: List[Int], depth: Int, name: String) raises -> List[UInt8]:
-    """The sparse matrix of four CSR parts, by columns; its values are double, the one type MATLAB's have."""
+def mat_sparse_is_complex(items: List[MatItem], members: List[Int], depth: Int) -> Bool:
+    """Whether the numbers of a sparse matrix's four parts are complex."""
+    for k in range(4):  # small-loop(the four parts)
+        ref item = items[members[k]]
+        if _part_of(item.path[depth]) == 0:
+            return item.x.dtype == FN_C64 or item.x.dtype == FN_C128
+    return False
+
+
+def _parts_of(x: FnArray, name: String, part: Int) raises -> List[UInt64]:
+    """The real parts (0) or the imaginary ones (1) of a line of numbers, as float64 bits."""
+    if x.dtype != FN_C64 and x.dtype != FN_C128:
+        return _line_of(x, name, FN_F64)
+    if x.rank() != 1:
+        raise _refused("'" + name + "', a part of a sparse matrix, has " + String(x.rank()) + " dimensions, not 1")
+    var pairs = words_given(x.address, FN_F32 if x.dtype == FN_C64 else FN_F64, 2 * x.count(), FN_F64)
+    var words = List[UInt64](capacity=max(x.count(), 1))
+    for k in range(x.count()):  # native data loop (one pass)
+        words.append(pairs[2 * k + part])
+    return words^
+
+
+def mat_sparse_given(items: List[MatItem], members: List[Int], depth: Int, name: String, part: Int) raises -> Made:
+    """The sparse matrix of four CSR parts, by columns; its values are double, the one type MATLAB's have: the real parts (`part` 0),
+    or the imaginary ones, which stand in the same places."""
     var place = List[Int](length=4, fill=0)
     for k in range(4):  # small-loop(the four parts)
         place[_part_of(items[members[k]].path[depth])] = members[k]
-    var data = _line_of(items[place[0]].x, name + ".data", FN_F64)
+    var data = _parts_of(items[place[0]].x, name + ".data", part)
     var indices = _line_of(items[place[1]].x, name + ".indices", FN_I64)
     var indptr = _line_of(items[place[2]].x, name + ".indptr", FN_I64)
     var shape = _line_of(items[place[3]].x, name + ".shape", FN_I64)
@@ -205,9 +228,17 @@ def _sparse(items: List[MatItem], members: List[Int], depth: Int, name: String) 
             entries.col.append(Int32(j))
         before = end
     entries.value = data^
-    var made = make_from(entries, SP_CSC)
+    return make_from(entries, SP_CSC)
+
+
+def _sparse(items: List[MatItem], members: List[Int], depth: Int, name: String) raises -> List[UInt8]:
+    """The matrix element of a sparse matrix."""
+    var made = mat_sparse_given(items, members, depth, name, 0)
+    var pairs = mat_sparse_is_complex(items, members, depth)
+    var rows = made.rows
+    var cols = made.cols
     var n = len(made.indices)
-    var dst = _begun(MX_SPARSE, 0, max(n, 1), [rows, cols], name)
+    var dst = _begun(MX_SPARSE, MX_COMPLEX if pairs else 0, max(n, 1), [rows, cols], name)
     var line = List[UInt8](capacity=4 * max(n, 1))
     for k in range(n):  # the row numbers' bytes
         mi_append_u32(line, Int(made.indices[k]))
@@ -216,15 +247,25 @@ def _sparse(items: List[MatItem], members: List[Int], depth: Int, name: String) 
     for k in range(cols + 1):  # the column starts' bytes
         mi_append_u32(line, Int(made.indptr[k]))
     _element(dst, MI_INT32, Span(line))
-    line = List[UInt8](length=max(8 * n, 1), fill=UInt8(0))
-
-    def one(k: Int) {mut line, imm made}:
-        for b in range(8):  # small-loop(a number's bytes)
-            line[8 * k + b] = UInt8((made.data[k] >> UInt64(8 * b)) & 255)
-
-    host_items(one, n, 8 * n)
+    line = mat_double_bytes(made.data)
     _element(dst, MI_DOUBLE, Span(line)[0 : 8 * n])
+    if pairs:
+        var other = mat_sparse_given(items, members, depth, name, 1)
+        line = mat_double_bytes(other.data)
+        _element(dst, MI_DOUBLE, Span(line)[0 : 8 * n])
     return _closed(dst)
+
+
+def mat_double_bytes(words: List[UInt64]) -> List[UInt8]:
+    """The bytes of float64 words, the least first."""
+    var line = List[UInt8](length=max(8 * len(words), 1), fill=UInt8(0))
+
+    def one(k: Int) {mut line, imm words}:
+        for b in range(8):  # small-loop(a number's bytes)
+            line[8 * k + b] = UInt8((words[k] >> UInt64(8 * b)) & 255)
+
+    host_items(one, len(words), 8 * len(words))
+    return line^
 
 
 # ---------------------------------------------------------------- containers
@@ -241,7 +282,7 @@ def _part_of(word: String) -> Int:
     return 3 if word == "shape" else -1
 
 
-def _is_sparse(items: List[MatItem], members: List[Int], depth: Int) -> Bool:
+def mat_is_sparse(items: List[MatItem], members: List[Int], depth: Int) -> Bool:
     if len(members) != 4:
         return False
     var seen = 0
@@ -293,7 +334,7 @@ def _node(items: List[MatItem], members: List[Int], depth: Int, name: String, la
         return _numbers(first.x, name, laid.column)
     if depth > _DEEPEST:
         raise _refused("cells and structs are nested more than " + String(_DEEPEST) + " deep")
-    if _is_sparse(items, members, depth):
+    if mat_is_sparse(items, members, depth):
         return _sparse(items, members, depth, name)
     var keys = List[String]()
     var groups = List[List[Int]]()
@@ -338,10 +379,8 @@ def _node(items: List[MatItem], members: List[Int], depth: Int, name: String, la
     return _closed(dst)
 
 
-def mat_write(items: List[MatItem], laid: MatLaid) raises -> List[UInt8]:
-    """savemat's bytes: a variable for each first part of the names, in the order they are first given."""
-    var names = List[String]()
-    var groups = List[List[Int]]()
+def mat_groups(items: List[MatItem], mut names: List[String], mut groups: List[List[Int]]) raises:
+    """The file's variables: each first part of the names, in the order they are first given, and the arrays that have it."""
     for k in range(len(items)):  # small-loop(the arrays)
         ref name = items[k].path[0]
         var at = -1
@@ -354,6 +393,13 @@ def mat_write(items: List[MatItem], laid: MatLaid) raises -> List[UInt8]:
             groups.append(List[Int]())
             at = len(names) - 1
         groups[at].append(k)
+
+
+def mat_write(items: List[MatItem], laid: MatLaid) raises -> List[UInt8]:
+    """savemat's bytes: the variables in the order they are first given."""
+    var names = List[String]()
+    var groups = List[List[Int]]()
+    mat_groups(items, names, groups)
     var n = len(names)
     var made = List[List[UInt8]](length=n, fill=List[UInt8]())
     var why = List[String](length=n, fill=String())

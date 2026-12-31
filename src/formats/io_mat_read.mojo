@@ -13,8 +13,8 @@ THE ANSWER, by the grammar of core/result_array.mojo: `mdict` maps a name to an 
 row; a sparse matrix is its CSR parts; a cell array is a list of its rows, each a list; a struct is a mapping, an array of structs a
 list of rows of them. An array keeps the type the file stores it in, or its class's with mat_dtype.
 
-REFUSED IN WORDS: version 4 files, objects, function handles, and characters or cells of more than two axes. A version 7.3 file is
-HDF5: formats/io_mat_hdf.mojo reads it and answers in the same form.
+REFUSED IN WORDS: objects, function handles, and characters or cells of more than two axes. Files of version 4
+(formats/io_mat_four.mojo) and of version 7.3, which is HDF5 (io_mat_hdf.mojo), have readers of their own that answer in the same form.
 
 Compressed variables are unpacked side by side; the bytes of an array are put in order across the host's cores. No state."""
 from std.memory import bitcast
@@ -191,13 +191,13 @@ def mat_shape_asked(dims: List[Int], squeeze: Bool) -> List[Int]:
 # ---------------------------------------------------------------- numbers
 
 
-def _stored_bytes(data: List[UInt8], e: _Element, count: Int, item: Int, big: Bool) -> List[UInt8]:
-    """The element's bytes, the least of each number first."""
+def mat_stored_bytes(data: List[UInt8], at: Int, count: Int, item: Int, big: Bool) -> List[UInt8]:
+    """The bytes of the `count` numbers that begin at `at`, the least of each number first."""
     var got = List[UInt8](length=max(count * item, 8), fill=UInt8(0))
 
-    def one(i: Int) {mut got, imm data, imm e, imm item, imm big}:
+    def one(i: Int) {mut got, imm data, imm at, imm item, imm big}:
         for b in range(item):  # small-loop(a number's bytes)
-            got[i * item + b] = data[e.at + i * item + (item - 1 - b if big else b)]
+            got[i * item + b] = data[at + i * item + (item - 1 - b if big else b)]
 
     host_items(one, count, count * item)
     return got^
@@ -264,7 +264,7 @@ def _numbers(mut answer: IoAnswer, path: String, data: List[UInt8], m: _Matrix, 
         dtype = mi_dtype(mx_mi(m.array_class))
         words = _as_class(data, re, m.count, dtype, big)
     else:
-        words = _stored_bytes(data, re, m.count, fn_item_bytes(dtype), big)
+        words = mat_stored_bytes(data, re.at, m.count, fn_item_bytes(dtype), big)
     answer.put(result_shaped(path.copy(), dtype, shape, io_reordered(Span(words), m.dims, fn_item_bytes(dtype), True)))
 
 
@@ -478,14 +478,12 @@ struct _File(Movable):
         var stop = len(data)
         if stop < MAT_HEADER:
             raise _refused("the file has " + String(stop) + " bytes, fewer than a header")
-        if data[0] == UInt8(0) or data[1] == UInt8(0) or data[2] == UInt8(0) or data[3] == UInt8(0):
-            raise Error("NotImplementedError: mojolearn.io.loadmat: a version 4 file is not read; save it with save(.., '-v7')")
         if data[126] == UInt8(77) and data[127] == UInt8(73):  # MI
             self.big = True
         elif data[126] != UInt8(73) or data[127] != UInt8(77):
             raise _refused("Unknown mat file type: the header has no order of bytes")
         var version = mi_u16(data, 124, self.big) >> 8
-        if version != 1:  # (2, a version 7.3 file, is formats/io_mat_hdf.mojo's: the entry asks `mat_is_hdf` first)
+        if version != 1:  # (2 is version 7.3's, formats/io_mat_hdf.mojo; a file of version 4, io_mat_four.mojo, has no header)
             raise _refused("Unknown mat file type, version " + String(version))
         var at = MAT_HEADER
         while at + 8 <= stop:  # small-loop(the variables)
