@@ -2763,6 +2763,8 @@ def _kdtree_lent(operation: Int, a: _IP, q: _IP, ff: Int, box: List[Float64], ho
             _put(a, stay.field_to(home, 0, String("results"), shape))
             var empty = List[Int32]()
             _put(a, result_words(String("results_indptr"), empty))
+            # (counts, no rows: no index base is added to them, capi `_function_add_base`)
+            _put(a, result_words(String("@values.results"), empty))
             slots.keep()
             return
     elif operation == GRAPH_FN_KD_SPARSE:
@@ -2962,6 +2964,7 @@ def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at
             _put(a, result_words(String("results"), counts))
         var none = List[Int32]()
         _put(a, result_words(String("results_indptr"), none))
+        _put(a, result_words(String("@values.results"), none))  # (counts, no rows: as the device's branch)
     elif operation == GRAPH_FN_KD_PAIRS:
         _put(a, result_words(String("pairs"), pairs, 2, 2))
     elif operation == GRAPH_FN_KD_SPARSE:

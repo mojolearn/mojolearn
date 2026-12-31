@@ -48,8 +48,8 @@
       "outputs": [
         {"name": "L", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The unit lower triangular factor, a CSR matrix."},
         {"name": "U", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The upper triangular factor, a CSR matrix."},
-        {"name": "perm_r", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The row of L U that holds each row of A, (N,)."},
-        {"name": "perm_c", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The column of L U that holds each column of A, (N,)."},
+        {"name": "perm_r", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "doc": "The row of L U that holds each row of A, (N,)."},
+        {"name": "perm_c", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "doc": "The column of L U that holds each column of A, (N,)."},
         {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "(N, N)."},
         {"name": "nnz", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The number of entries of L and U."},
         {"name": "execution", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Three integers about where the work was done (not SciPy's): 1, every number was computed on the device asked for; 1, the column ordering and the elimination tree, which read the structure and no value, were made on the host's cores; the levels of the tree, each a round of independent work."}
@@ -74,8 +74,8 @@
       "outputs": [
         {"name": "L", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The unit lower triangular factor, a CSR matrix."},
         {"name": "U", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The upper triangular factor, a CSR matrix."},
-        {"name": "perm_r", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The row of L U that holds each row of A, (N,)."},
-        {"name": "perm_c", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The column of L U that holds each column of A, (N,)."},
+        {"name": "perm_r", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "doc": "The row of L U that holds each row of A, (N,)."},
+        {"name": "perm_c", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "doc": "The column of L U that holds each column of A, (N,)."},
         {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "(N, N)."},
         {"name": "nnz", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The number of entries of L and U."},
         {"name": "execution", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Three integers about where the work was done (not SciPy's): 1, every number was computed on the device asked for; 1, the column ordering and the elimination tree, which read the structure and no value, were made on the host's cores; the levels of the tree, each a round of independent work."}
@@ -92,8 +92,8 @@
       "outputs": [
         {"name": "L", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The unit lower triangular factor, a CSR matrix."},
         {"name": "U", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The upper triangular factor, a CSR matrix."},
-        {"name": "perm_r", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The row of L U that holds each row of A, (N,)."},
-        {"name": "perm_c", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The column of L U that holds each column of A, (N,)."},
+        {"name": "perm_r", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "doc": "The row of L U that holds each row of A, (N,)."},
+        {"name": "perm_c", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "doc": "The column of L U that holds each column of A, (N,)."},
         {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "(N, N)."},
         {"name": "nnz", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The number of entries of L and U."},
         {"name": "execution", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Three integers about where the work was done (not SciPy's): 1, every number was computed on the device asked for; 1, the column ordering and the elimination tree, which read the structure and no value, were made on the host's cores; the levels of the tree, each a round of independent work."}
@@ -109,8 +109,8 @@
       "arrays": [
         {"name": "L", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: L has dtype {dtype_name}; only real matrices are supported (float32, float64, int32 or int64)", "doc": "The unit lower triangular factor: a sparse matrix or a dense array. Its diagonal is read as ones."},
         {"name": "U", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: U has dtype {dtype_name}; only real matrices are supported (float32, float64, int32 or int64)", "doc": "The upper triangular factor: a sparse matrix or a dense array."},
-        {"name": "perm_r", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[nr]", "pack": {"address": 3}, "doc": "The row of L U that holds each row of A, (N,)."},
-        {"name": "perm_c", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[nc]", "pack": {"address": 4}, "doc": "The column of L U that holds each column of A, (N,)."},
+        {"name": "perm_r", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "positions": true, "shape": "[nr]", "pack": {"address": 3}, "doc": "The row of L U that holds each row of A, (N,)."},
+        {"name": "perm_c", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "positions": true, "shape": "[nc]", "pack": {"address": 4}, "doc": "The column of L U that holds each column of A, (N,)."},
         {"name": "rhs", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: rhs has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, (N,) or (N, K)."}],
       "params": [
         {"name": "trans", "type": "enum", "default": "N", "pack": {"int": 30}, "spellings": {"N": 0, "T": 1, "H": 2}, "enum_text": "ValueError: trans must be N, T, or H", "kind_texts": ["TypeError: mojolearn.sparse.linalg.splu_solve: trans must be 'N', 'T' or 'H', got int", "TypeError: mojolearn.sparse.linalg.splu_solve: trans must be 'N', 'T' or 'H', got float", "TypeError: mojolearn.sparse.linalg.splu_solve: trans must be 'N', 'T' or 'H', got bool", "", "TypeError: mojolearn.sparse.linalg.splu_solve: trans must be 'N', 'T' or 'H', got None"], "stage": "construct", "value": "str", "doc": "'N': A x = rhs; 'T' and 'H' (the same for real matrices): A^T x = rhs."},

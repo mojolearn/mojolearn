@@ -73,9 +73,9 @@
       "result_object": true, "result_class": {"name": "ConvexHullResult"},
       "params": ["incremental", "qhull_options", "device"],
       "outputs": [
-        {"name": "vertices", "kind": "data", "entry": true, "dtype": "I32", "doc": "The corners: in the plane counterclockwise from the lowest number, else ascending."},
-        {"name": "simplices", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The points of each facet, (nfacet, ndim)."},
-        {"name": "neighbors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The facet across from each point of each facet, (nfacet, ndim)."},
+        {"name": "vertices", "kind": "data", "entry": true, "positions": true, "dtype": "I32","doc": "The corners: in the plane counterclockwise from the lowest number, else ascending."},
+        {"name": "simplices", "kind": "data", "entry": true, "positions": true, "dtype": "I32","shape": "[...]", "doc": "The points of each facet, (nfacet, ndim)."},
+        {"name": "neighbors", "kind": "data", "entry": true, "positions": true, "dtype": "I32","shape": "[...]", "doc": "The facet across from each point of each facet, (nfacet, ndim)."},
         {"name": "equations", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "[normal, offset] of each facet's plane, the normal outward and of length 1, (nfacet, ndim + 1)."},
         {"name": "area", "kind": "data", "entry": true, "dtype": "F64", "doc": "The size of the hull's surface."},
         {"name": "volume", "kind": "data", "entry": true, "dtype": "F64", "doc": "The size of the hull."},
@@ -93,12 +93,12 @@
       "result_object": true, "result_class": {"name": "DelaunayResult"},
       "params": ["furthest_site", "incremental", "qhull_options", "device"],
       "outputs": [
-        {"name": "simplices", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The points of each simplex, (nsimplex, ndim + 1)."},
-        {"name": "neighbors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The simplex across from each point of each simplex, (nsimplex, ndim + 1); -1 for none."},
-        {"name": "convex_hull", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The points of each facet of the points' hull, (nfacet, ndim)."},
-        {"name": "vertex_to_simplex", "kind": "data", "entry": true, "dtype": "I32", "doc": "The lowest simplex that holds each point, (npoints,); -1 for a point given twice, or with furthest_site=True inside the hull."},
+        {"name": "simplices", "kind": "data", "entry": true, "positions": true, "dtype": "I32","shape": "[...]", "doc": "The points of each simplex, (nsimplex, ndim + 1)."},
+        {"name": "neighbors", "kind": "data", "entry": true, "positions": true, "dtype": "I32","shape": "[...]", "doc": "The simplex across from each point of each simplex, (nsimplex, ndim + 1); -1 for none."},
+        {"name": "convex_hull", "kind": "data", "entry": true, "positions": true, "dtype": "I32","shape": "[...]", "doc": "The points of each facet of the points' hull, (nfacet, ndim)."},
+        {"name": "vertex_to_simplex", "kind": "data", "entry": true, "positions": true, "dtype": "I32","doc": "The lowest simplex that holds each point, (npoints,); -1 for a point given twice, or with furthest_site=True inside the hull."},
         {"name": "vertex_neighbor_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "The neighbours of point k are vertex_neighbor_indices[vertex_neighbor_indptr[k]:vertex_neighbor_indptr[k + 1]] (the first of SciPy's pair vertex_neighbor_vertices)."},
-        {"name": "vertex_neighbor_indices", "kind": "data", "entry": true, "dtype": "I32", "doc": "The points that share a simplex with each point, ascending (the second of that pair)."},
+        {"name": "vertex_neighbor_indices", "kind": "data", "entry": true, "positions": true, "dtype": "I32","doc": "The points that share a simplex with each point, ascending (the second of that pair)."},
         {"name": "points", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With incremental: every point, those added last."}
       ]
     },
@@ -114,10 +114,10 @@
       "params": ["furthest_site", "incremental", "qhull_options", "device"],
       "outputs": [
         {"name": "vertices", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The coordinates of the Voronoi vertices, (nvertices, ndim)."},
-        {"name": "ridge_points", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The two points each ridge lies between, (nridges, 2)."},
-        {"name": "ridge_vertices", "kind": "data", "entry": true, "dtype": "I32", "doc": "The vertices of the ridges, one list after another."},
+        {"name": "ridge_points", "kind": "data", "entry": true, "positions": true, "dtype": "I32","shape": "[...]", "doc": "The two points each ridge lies between, (nridges, 2)."},
+        {"name": "ridge_vertices", "kind": "data", "entry": true, "positions": true, "dtype": "I32","doc": "The vertices of the ridges, one list after another."},
         {"name": "ridge_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "Where each ridge's list begins, (nridges + 1,)."},
-        {"name": "regions", "kind": "data", "entry": true, "dtype": "I32", "doc": "The vertices of the points' regions, one list after another."},
+        {"name": "regions", "kind": "data", "entry": true, "positions": true, "dtype": "I32","doc": "The vertices of the points' regions, one list after another."},
         {"name": "region_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "Where each point's list begins, (npoints + 1,)."},
         {"name": "points", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With incremental: every point, those added last."}
       ]
@@ -141,9 +141,9 @@
       ],
       "outputs": [
         {"name": "vertices", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The Voronoi vertices, (nvertices, ndim)."},
-        {"name": "regions", "kind": "data", "entry": true, "dtype": "I32", "doc": "The vertices of the points' regions, one list after another, each ascending."},
+        {"name": "regions", "kind": "data", "entry": true, "positions": true, "dtype": "I32","doc": "The vertices of the points' regions, one list after another, each ascending."},
         {"name": "region_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "Where each point's list begins, (npoints + 1,)."},
-        {"name": "sorted_regions", "kind": "data", "entry": true, "dtype": "I32", "doc": "The same lists, each in its order around its point (three dimensions; empty otherwise)."},
+        {"name": "sorted_regions", "kind": "data", "entry": true, "positions": true, "dtype": "I32","doc": "The same lists, each in its order around its point (three dimensions; empty otherwise)."},
         {"name": "areas", "kind": "data", "entry": true, "dtype": "F64", "doc": "The regions' sizes, (npoints,) (two and three dimensions; empty otherwise)."}
       ]
     },
@@ -166,9 +166,9 @@
         {"name": "halfspaces", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With incremental: every halfspace, those added last."},
         {"name": "intersections", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The points where the halfspaces meet, (ninter, ndim)."},
         {"name": "dual_points", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The halfspaces' dual points, (nineq, ndim)."},
-        {"name": "dual_facets", "kind": "data", "entry": true, "dtype": "I32", "doc": "The points of the dual hull's faces, one list after another."},
+        {"name": "dual_facets", "kind": "data", "entry": true, "positions": true, "dtype": "I32","doc": "The points of the dual hull's faces, one list after another."},
         {"name": "dual_facet_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "Where each face's list begins, (ninter + 1,)."},
-        {"name": "dual_vertices", "kind": "data", "entry": true, "dtype": "I32", "doc": "The corners of the dual hull: the halfspaces that bound the intersection."},
+        {"name": "dual_vertices", "kind": "data", "entry": true, "positions": true, "dtype": "I32","doc": "The corners of the dual hull: the halfspaces that bound the intersection."},
         {"name": "dual_equations", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "[normal, offset] of each face's plane, (ninter, ndim + 1)."},
         {"name": "dual_area", "kind": "data", "entry": true, "dtype": "F64", "doc": "The size of the dual hull's surface."},
         {"name": "dual_volume", "kind": "data", "entry": true, "dtype": "F64", "doc": "The size of the dual hull."}
@@ -186,7 +186,7 @@
       ],
       "params": ["device"],
       "outputs": [
-        {"name": "i", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The simplex of each point, of xi's shape without its last axis; -1 for none."}
+        {"name": "i", "kind": "data", "entry": true, "positions": true, "dtype": "I32","shape": "[...]", "doc": "The simplex of each point, of xi's shape without its last axis; -1 for none."}
       ]
     }
   ]

@@ -42,7 +42,7 @@
         "workers", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
       "outputs": [
         {"name": "d", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The distances, nearest first."},
-        {"name": "i", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The rows of the neighbours in data; n for none."}
+        {"name": "i", "kind": "data", "entry": true, "positions": true, "dtype": "I64", "shape": "[...]", "doc": "The rows of the neighbours in data; the one past the last for none (n, as SciPy's, where rows count from 0)."}
       ]
     },
     {
@@ -56,7 +56,7 @@
         {"name": "return_length", "type": "truthy", "default": false, "pack": {"int": 22}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The number of points within r of each query point in the place of the points."},
         "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
       "outputs": [
-        {"name": "results", "kind": "data", "entry": true, "dtype": "I64", "doc": "The rows within r of each query point, one list after another; or the lists' lengths."},
+        {"name": "results", "kind": "data", "entry": true, "positions": true, "dtype": "I64", "doc": "The rows within r of each query point, one list after another; or the lists' lengths."},
         {"name": "results_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "Where each query point's list begins, (nq + 1,)."}
       ]
     },
@@ -69,7 +69,7 @@
       "params": [
         "p", "eps", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
       "outputs": [
-        {"name": "results", "kind": "data", "entry": true, "dtype": "I64", "doc": "The rows of other within r of each point of data, one list after another."},
+        {"name": "results", "kind": "data", "entry": true, "positions": true, "dtype": "I64", "doc": "The rows of other within r of each point of data, one list after another."},
         {"name": "results_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "Where each point's list begins, (n + 1,)."}
       ]
     },
@@ -83,7 +83,7 @@
         {"name": "output_type", "type": "enum", "default": "set", "spellings": {"set": 0, "ndarray": 1}, "enum_text": "ValueError: Invalid output type", "kind_texts": ["ValueError: Invalid output type", "ValueError: Invalid output type", "ValueError: Invalid output type", "", "ValueError: Invalid output type"], "stage": "construct", "value": "str", "doc": "'set' or 'ndarray': the same pairs as rows either way."},
         "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
       "outputs": [
-        {"name": "pairs", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The pairs, (npairs, 2), i below j."}
+        {"name": "pairs", "kind": "data", "entry": true, "positions": true, "dtype": "I64", "shape": "[...]", "doc": "The pairs, (npairs, 2), i below j."}
       ]
     },
     {
