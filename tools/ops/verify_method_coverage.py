@@ -35,7 +35,9 @@ THE RULES OF `through`, each with its reason:
       judged by what the state it changed or made then answers: fitting is right when the fitted model predicts the
       stated values. Checked: the call runs BEFORE the judged call of the same test, and the two are joined by the states
       they touch (the state each is called on, the states and answers handed to it, the state it makes). Stated
-      fitted attributes ("expect_attributes") are such a judged read too.
+      fitted attributes ("expect_attributes") are such a judged read too. A FUNCTION THAT A SESSION RUNS AS A NODE
+      (Session.function: `gen_verify_table.session_node`) is judged so as well: whatever its schema answers, the node
+      answers tensors' numbers, and the read of a tensor computed from them states the value.
   T2  A LAYER'S OR BLOCK'S forward is the same body its model runs. Checked: the judged call is a forward-like call of a
       DIFFERENT class (FORWARD_READS) in a test that builds this layer and hands it to that model.
   T3  A TWIN ("same_as"): the test's digest must equal, in the same run, the digest of a test that is judged. Checked:
@@ -224,9 +226,10 @@ class Classes:
 
 class Run:
     """One verify test as the calls it makes, in order: events of {"kind", "cls", "name", "touch", "reads", "writes",
-    "effect", "on", "guard"}, `touch` the nodes (states and answers) the call is run on, is given, or makes; `reads` the
-    scratch files it names and does not write, `writes` those it does; `effect` the node a T5 function changes or opens;
-    `on` the state a method runs on; `guard` whether it is one of GUARDS, given nothing (T6)."""
+    "effect", "on", "guard", "tensors"}, `touch` the nodes (states and answers) the call is run on, is given, or makes;
+    `reads` the scratch files it names and does not write, `writes` those it does; `effect` the node a T5 function changes
+    or opens; `on` the state a method runs on; `guard` whether it is one of GUARDS, given nothing (T6); `tensors` whether
+    it is a function that a Session runs as a node (T1)."""
 
     def __init__(self, classes):
         self.classes = classes
@@ -286,7 +289,7 @@ class Run:
         elif kind in ("method", "shared") and _WRITING_METHOD.match(name):
             reads, writes = set(), reads
         self.events.append({"kind": kind, "cls": cls, "name": name, "touch": set(touch), "reads": reads, "writes": writes,
-                            "effect": None, "on": on, "guard": False})
+                            "effect": None, "on": on, "guard": False, "tensors": False})
         return len(self.events) - 1
 
     def make(self, node, word, touch=(), source=None):
@@ -375,7 +378,11 @@ class Run:
                 if node is None:
                     self.unresolved += 1
                     node = made
+                path = _generator().session_node(call) if self.cls_of.get(node) == "Session" else ""
+                ran = self.add("function", "", path, ()) if path in self.classes.by_path else None
                 at.append(self.method(node, call.get("method") or "", touch, made, call))
+                if ran is not None:  # (one call, two rows: what the session's method touches, its function does)
+                    self.events[ran].update(touch=self.events[at[-1]]["touch"], tensors=True)
             if call.get("as"):
                 self.named[call["as"].lstrip("$")] = made
             for name, pick in (call.get("also") or {}).items():
@@ -393,6 +400,8 @@ class Run:
     def answers(self, k):
         """Whether event `k` answers a value (T1)."""
         event = self.events[k]
+        if event["tensors"]:
+            return False
         if event["kind"] == "function":
             return answers_value(self.classes.by_path.get(event["name"]) or {})
         if event["kind"] == "method":

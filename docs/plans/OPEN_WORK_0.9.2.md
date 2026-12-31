@@ -206,8 +206,8 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 
 ## C. Fault coverage and verify (in progress: lane w598)
 
-SWEPT 2026-12-28. 1 DONE but for the five rows, which go when the first fault run reads their twins CAUGHT. 2, 3, 8 DONE (written;
-run on the CPU in r51); judged by method since: 7,365 endpoints, none owed. 4 and 7 WAIT for that fault run (the release's). 5 DONE (lanes w1084a
+SWEPT 2026-12-28. 1 DONE. 2, 3, 8 DONE (written;
+run on the CPU in r51); judged by method since: 7,365 endpoints, none owed. 4 and 7 WAIT for the first fault run (the release's). 5 DONE (lanes w1084a
 to w1084f, w1085). 6 DECIDED (stays). 9 DONE in the sources; the waiting rows of w902 and w904 are merged; the arms have never been
 run whole.
 
@@ -215,11 +215,10 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,365 public names since 2026-12-22; 1
 1. T0 DONE (lane w598, merged 2026-12-22): every fault arm names only real verify tests (570 named an unknown
    one, now 0; 1,990 of 1,998 reach a test); the apply check fails on an unknown name; the runner refuses before any
    build. The 8 arms that reached no test (2026-12-25, lanes w900, w900a and w908; written, not run):
-   - `nn_composed_group_state` cpu / gpu, `stream_fit_val_ahead` cpu / gpu and `scaler_fit_impl`: the same five patches
-     have a judged test now, in the rows `w900-group-state-cpu` / `-gpu`, `w900-stream-val-ahead-cpu` / `-gpu` and
-     `w900-float16-first-plus-one`. When those five rows read CAUGHT, delete the five
-     rows without a test (`coverage-autograd-nn_composed_group_state_*`, `coverage-sequence-stream_fit_val_ahead_*`,
-     `coverage-core-scaler_fit_impl`).
+   - `nn_composed_group_state` cpu / gpu, `stream_fit_val_ahead` cpu / gpu and `scaler_fit_impl`: each has a judged test
+     now (lane w900's: `identity.judged.param-groups-state-restored`, `.rnn-stream-validation`, `.median-float16`), named
+     in its own row. The five `w900-*` rows that gave the same five patches a second time are removed (lane w1226): one
+     row a patch, one build a fault.
    - `sequential_inputs_impl`: DELETED with the code it faulted (lane w908). No public call reached the two-byte store.
    - `native-sequence-release`: the body runs, and no public answer reads whether the pool's slot closed, so no verify
      test can judge it. The native check `src/checks/native_tests/seq_tensor_free_check.mojo` does (lane w921; written, not

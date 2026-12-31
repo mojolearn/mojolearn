@@ -37,7 +37,9 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         wheels records each rename); a runtime library left importing a C99 math function refuses the pack.
         AN EXPERIMENT BUILD (tools/ops/runtime_supplied.py, MOJOLEARN_RUNTIME_AS_SUPPLIED=1, default off) ships the
         bundled runtime libraries byte for byte as supplied, with lib/runtime_supplied.json listing them; the audit
-        then says "as supplied: not required" for each of them, and refuses such a wheel without the switch.
+        then says "as supplied: not required" for each of them, and refuses such a wheel without the switch. The switch
+        at `release` ships the same files in a release: the audit takes those wheels without the switch, and refuses a
+        release in which one platform ships them as supplied and another changed.
         The package's wheel also carries the adapter's subpackages (adapters/), its data (models/: the three pretrained
         networks the public verify runs and their notices, PACKAGE_DATA), mojolearn_diagnostics.py beside the package
         with the console script `mojolearn = mojolearn_diagnostics:main`, and libmojolearn_select
@@ -105,7 +107,7 @@ import macos_floor  # noqa: E402  (the macOS floor of the wheels, and the Metal 
 import package_parts as PP  # noqa: E402  (what a package carries beside its libraries: data, programs, parts)
 import packed_sets as PS  # noqa: E402  (THE PACKED SETS: the archives, their layout and their readers)
 import release_targets as RT  # noqa: E402  (THE ONE LIST of GPU targets: vendors, modes, the form of the device code)
-import runtime_supplied as RS  # noqa: E402  (experiment builds: the runtime libraries as supplied, off by default)
+import runtime_supplied as RS  # noqa: E402  (the runtime libraries as supplied, off by default)
 
 ROOT = Path(__file__).resolve().parents[2]
 ADAPTER = ROOT / "python_capi" / "mojolearn_capi"
@@ -620,7 +622,7 @@ def runtime_files(platform, runtime, stage, tools, hm_py, rows, supplier=None):
     libMojolearnMath's, the rename recorded in `rows` (`hm_py`: the Python with LIEF; pack refuses the switch
     off). A runtime library left importing a C99 math function (a name tools/ops/host_math.py NAMES does not rename)
     refuses the pack, every (library: symbol) named.
-    `supplier` (an experiment build: runtime_supplied.py `supplier_table`): none of that; each file is copied as it is,
+    `supplier` (the switch of runtime_supplied.py: its `supplier_table`): none of that; each file is copied as it is,
     checked against its supplier's sha256, and `rows` gets its manifest row."""
     if supplier is not None:
         return {LIBDIR + "/" + n: data for n, data in RS.stage(runtime, stage, supplier, rows).items()}
@@ -642,14 +644,15 @@ def runtime_files(platform, runtime, stage, tools, hm_py, rows, supplier=None):
 
 def package_part_files(platform, args, files, stage, tools, hm_py, rows, supplier):
     """{arcname: bytes} of the parts (tools/ops/package_parts.py PARTS) for the package's wheel, whose files so far are
-    `files`. A part's program is relocated and staged for the owned host math as a runtime library is (in an experiment
-    build, whose runtime is as supplied, relocated only: no LIEF is at hand). A part adds files and changes none: one
+    `files`. A part's program, which this project builds, is relocated and staged for the owned host math whether or not
+    the runtime libraries ship as supplied (`rows` gets its record); in an experiment build (no `hm_py`: no LIEF is at
+    hand) it is relocated only. A part adds files and changes none: one
     that gives a member the package has, or a file of lib/ that is no program of the list, refuses the pack, so no
     library's bytes ever depend on that file, which no key reads."""
     carried = {n[len(LIBDIR) + 1:] for n in files if n.startswith(LIBDIR + "/")}
 
     def place(name, src):
-        if supplier is None:
+        if supplier is None or hm_py is not None:
             return runtime_files(platform, {name: src}, stage, tools, hm_py, rows)
         relocate(platform, src, stage / name, tools)
         return {LIBDIR + "/" + name: (stage / name).read_bytes()}
@@ -915,15 +918,19 @@ def pack(args):
     if not helper.is_file():
         raise SystemExit("capi_wheel: %s is missing (tools/ops/capi_build.sh builds it beside an identical library; "
                          "tools/ops/host_math.py helper DIR)" % helper)
-    # an experiment build changes no runtime library, so it needs no LIEF here (runtime_supplied.py)
-    supplier = RS.supplier_table(runtime_dir) if RS.enabled() and runtime_dir else None
-    if RS.enabled() and supplier is None:
-        raise SystemExit("capi_wheel: REFUSING: %s=1 needs --runtime-dir" % RS.SWITCH)
-    hm_py = None if supplier is not None else host_math.lief_python()
-    if supplier is None and not hm_py:
+    # the runtime libraries as supplied (runtime_supplied.py): an experiment build changes none, so it needs no LIEF here;
+    # a release that ships them so still stages the command line, which is ours, for the owned host math
+    supplied_as = RS.value()
+    supplier = RS.supplier_table(runtime_dir) if supplied_as and runtime_dir else None
+    if supplied_as and supplier is None:
+        raise SystemExit("capi_wheel: REFUSING: %s=%s needs --runtime-dir" % (RS.SWITCH, supplied_as))
+    hm_py = None if supplied_as == RS.EXPERIMENT else host_math.lief_python()
+    if supplied_as != RS.EXPERIMENT and not hm_py:
         raise SystemExit("capi_wheel: REFUSING: no Python with LIEF for the OWNED HOST MATH stage of the runtime "
-                         "libraries (pixi install --locked -e pkg; or MOJOLEARN_HOST_MATH_PYTHON)")
-    host_math_rows = []
+                         "libraries and the command line (pixi install --locked -e pkg; or MOJOLEARN_HOST_MATH_PYTHON)")
+    host_math_rows = []   # the owned host math's record of each file it staged
+    supplied_rows = []    # the manifest's row of each runtime library that ships as supplied
+    runtime_rows = host_math_rows if supplier is None else supplied_rows
     stage = Path(tempfile.mkdtemp(prefix="capi-wheel-", dir=str(out)))
     try:
         # beside every library in the staging directory before any runtime library is renamed against it
@@ -980,12 +987,12 @@ def pack(args):
                 shutil.copyfile(program, stage / SELECT_PROGRAM)
                 files[LIBDIR + "/" + SELECT_PROGRAM] = (stage / SELECT_PROGRAM).read_bytes()
                 files[LIBDIR + "/" + shipped_helper.name] = shipped_helper.read_bytes()
-                files.update(runtime_files(platform, base, stage, tools, hm_py, host_math_rows, supplier))
+                files.update(runtime_files(platform, base, stage, tools, hm_py, runtime_rows, supplier))
                 files.update(package_part_files(platform, args, files, stage, tools, hm_py, host_math_rows, supplier))
             mine = [p for t in targets for p in roots.get(t, [])]
             if role not in ("full", "core") and mine:
                 files.update(runtime_files(platform, closure(platform, mine, runtime_dir, already=set(base) | own),
-                                           stage, tools, hm_py, host_math_rows, supplier))
+                                           stage, tools, hm_py, runtime_rows, supplier))
             # the project's fronts and units relocated (stripped, then patchelf / install_name_tool) all at once: one
             # thread per library, each running its own strip and patchelf processes (workers = min(libraries, cores))
             dsts = [stage / p.name for p in mine]
@@ -1015,15 +1022,16 @@ def pack(args):
         # the stage's record beside the wheels: each runtime library's renames, removed dependencies and audit row
         (out / "host_math.json").write_text(json.dumps(
             {"schema": "mojolearn.host-math.v1", "switch": "on", "helper": helper.name,
-             "runtime_libraries": sorted(host_math_rows, key=lambda r: r.get("file", ""))},
+             "runtime_libraries": sorted(host_math_rows + supplied_rows, key=lambda r: r.get("file", ""))},
             indent=1, sort_keys=True) + "\n")
         if supplier is not None:
-            # the experiment build's manifest, in the package's wheel and beside the wheels (runtime_supplied.py)
-            text = RS.manifest_text(host_math_rows)
+            # the manifest of the files as supplied, in the package's wheel and beside the wheels (runtime_supplied.py)
+            text = RS.manifest_text(supplied_rows, supplied_as)
             per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/" + RS.MANIFEST] = text.encode()
             (out / RS.MANIFEST).write_text(text)
-            print("capi_wheel: %s=1: %d runtime libraries shipped as supplied (%s): an experiment build, never released"
-                  % (RS.SWITCH, len(host_math_rows), RS.MANIFEST))
+            print("capi_wheel: %s=%s: %d runtime libraries shipped as supplied (%s)%s"
+                  % (RS.SWITCH, supplied_as, len(supplied_rows), RS.MANIFEST,
+                     ": an experiment build, never released" if supplied_as == RS.EXPERIMENT else ""))
         if unit_rows:
             # units.json, one unit per line (as columns.json), in the package's wheel beside columns.json
             per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/" + UNITS_FILE] = (
@@ -1512,6 +1520,7 @@ def audit_set(infos, notes=None):
     gets one line per check a runtime library that ships as supplied is excused from (runtime_supplied.py)."""
     problems = []
     notes = [] if notes is None else notes
+    as_supplied, changed = [], []   # the platforms whose wheels hold RS.MANIFEST, and those whose do not
     for platform in sorted({i["platform"] for i in infos}):
         group = [i for i in infos if i["platform"] == platform]
         shipped = {}
@@ -1550,7 +1559,8 @@ def audit_set(infos, notes=None):
                 for n in units & set(listed_units):
                     if listed_units[n] != sha256_bytes(shipped[n]):
                         problems.append("%s: units.json sha256 of %s is not its bytes" % (platform, n))
-        # AN EXPERIMENT BUILD's runtime libraries (none without its switch): what they are excused from is in `notes`
+        # THE RUNTIME LIBRARIES THAT SHIP AS SUPPLIED (none without a manifest): what they are excused from is in `notes`
+        (as_supplied if RS.MANIFEST in shipped else changed).append(platform)
         supplied, found, said = RS.audit(shipped, built_here)
         problems += ["%s: %s" % (platform, p) for p in found]
         notes += said
@@ -1616,6 +1626,9 @@ def audit_set(infos, notes=None):
         want = {r for _p, r, _t in PROJECTS[platform]}
         if roles != want:
             problems.append("%s: audited %s, a release ships %s" % (platform, sorted(roles), sorted(want)))
+    if as_supplied and changed:
+        problems.append("the runtime libraries ship as supplied on %s and changed on %s: one release packs every platform "
+                        "with one value of %s" % (", ".join(as_supplied), ", ".join(changed), RS.SWITCH))
     return problems
 
 
@@ -1650,7 +1663,7 @@ def audit(args):
                          for w, (_p, i) in zip(wheels, results)],
               "sizes": sizes, "warnings": [s["text"] for s in sizes if s["level"] == "warn"], "packed": packed,
               "problems": problems, "passed": not problems}
-    if notes:   # an experiment build only
+    if notes:   # only where runtime libraries ship as supplied
         report["as_supplied"] = notes
     if args.json:
         Path(args.json).write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
