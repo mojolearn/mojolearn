@@ -281,7 +281,7 @@ struct PkLent(Movable):
 
     # ---- the per-subject rows
 
-    def rows(self, dst: Int, src: Int, mode: Int, value: Float32, s: Int, width: Int, stride: Int, at: Int) raises:
+    def fill_rows(self, dst: Int, src: Int, mode: Int, value: Float32, s: Int, width: Int, stride: Int, at: Int) raises:
         """`pk_rows_fill` / `pk_rows_copy` into the room at `dst` (ROWS_*; `src` on the device)."""
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             _host_library()

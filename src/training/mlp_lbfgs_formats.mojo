@@ -20,7 +20,13 @@ curvature are therefore the function's, and not the rounding's, only when 2 thet
   bfloat16     8,  8                                   0.0078    taken
   int8         7,  7                                   0.0156    taken
   fp8          4,  3                                   0.1875    refused
+  int4         3,  3                                   0.25      refused
   fp4          2,  2                                   0.5       refused
+  mxfp8        4,  3                                   0.1875    refused
+  mxfp4        2,  2                                   0.5       refused
+The block-scaled formats round against the largest of 32 elements, where the others round against the tensor's: their small
+elements are wrong by less, but the largest element of every block, which carries the sum, keeps no more bits. So theta is the
+elements' own, the same as 'fp8''s and 'fp4''s.
 A stochastic step needs none of this: 'adam' and 'sgd' only move against the gradient, so they take every format.
 
 WHAT A FORMAT THAT IS TAKEN GIVES. The iterate, the direction and the pairs are float32 (float64's: binary64); the loss is
@@ -35,7 +41,7 @@ from core.operand_formats import (
 )
 from core.operand_kinds import (
     OPERAND_KIND_BF16, OPERAND_KIND_E2M1, OPERAND_KIND_E4M3, OPERAND_KIND_E5M2, OPERAND_KIND_F16, OPERAND_KIND_F32,
-    OPERAND_KIND_F64, OPERAND_KIND_I15, OPERAND_KIND_I8,
+    OPERAND_KIND_F64, OPERAND_KIND_I15, OPERAND_KIND_I4, OPERAND_KIND_I8,
 )
 
 #: x_linear/lbfgs.mojo `lb_accept`'s curvature constant
@@ -61,6 +67,8 @@ def _significant_bits(kind: Int) -> Int:
         return 7
     if kind == OPERAND_KIND_I15:
         return 14
+    if kind == OPERAND_KIND_I4:
+        return 3
     if kind == OPERAND_KIND_F64:
         return 53
     return 0

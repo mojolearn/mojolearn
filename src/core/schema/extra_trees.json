@@ -194,9 +194,10 @@
           },
           "note": "lane M-TREES: 'balanced' is fit option word 1 (ensemble/forest_member_run.mojo FM_OPTION_CLASS_WEIGHT), no longer ET slot 16: a class-weighted ExtraTrees fit always carries its class weights as row weights, so the fit's request clears slot 16 (ensemble/forest_config_run.mojo `forest_request` `unweighted`, the door's rule); the member makes the rows from the fit's codes (ensemble/forest_class_weight.mojo). A dict packs FOREST_CW_DICT at the same option word and its keys are matched to the fit's classes at the fit (core/member_schema.mojo `_enum`, core/member_host_door.mojo `_class_weight_table`; parity-main G19: served, as origin/main).",
           "spellings": {
-            "balanced": 1
+            "balanced": 1,
+            "balanced_subsample": 6
           },
-          "enum_text": "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
+          "enum_text": "class_weight must be None, a dict, 'balanced' or 'balanced_subsample'",
           "kind_texts": [
             "TypeError: class_weight requires an exact native dictionary",
             "TypeError: class_weight requires an exact native dictionary",
@@ -206,7 +207,7 @@
           ],
           "stage": "fit_data",
           "value": "str|dict|list|None",
-          "doc": "Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together)."
+          "doc": "Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). 'balanced_subsample' counts the 'balanced' weights over the rows each tree drew; without a bootstrap (the default) it is 'balanced'. It is served for one output."
         },
         {
           "name": "max_features",

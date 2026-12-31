@@ -9,8 +9,10 @@ from typing_extensions import Self
 from .._runtime import _FittedObject, _Node, _SavedEstimator
 from .._typing import ArrayLike, Estimator, FittedObject, Float, Int, NDArray, Varies
 from . import windows as windows
+from .._runtime import BadCoefficients as BadCoefficients
 
 __all__ = [
+    'BadCoefficients',
     'CZT',
     'Pelt',
     'ShortTimeFFT',

@@ -37,7 +37,7 @@ from core.resample_index_map import resample_key
 from core.d64_words import D64_ZERO, D64_ONE, dfrom_int, dceil_int
 from core.science_ctx_slots import CONFORMAL_CTX_SLOT
 from core.session_queue import on_session_queue
-from core.device_lent import device_answer_end, device_view
+from core.device_lent import answer_words, device_answer_end, device_view
 from core.member_dtypes import MEMBER_F64
 from conformal.common import CONFORMAL_KIND_FOLDS, CONFORMAL_KIND_CALIBRATION, CONFORMAL_KIND_TEST
 from conformal.metrics import (
@@ -624,10 +624,14 @@ def _dev_width(ctx: DeviceContext, q: ConfReq) raises:
 
 def _dev_folds(ctx: DeviceContext, q: ConfReq) raises:
     var n = q.n
-    var folds = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
+    var stays = (q.lent & LENT_OUT0) != 0  # (n is 2 or more: the entry's rule)
+    var folds = answer_words[DType.int32](ctx, q.out0, n, stays)
     if q.k == n:
         ctx.enqueue_function[k_fold_own](Int32(n), folds.unsafe_ptr(), grid_dim=_grid(n), block_dim=CONF_TPB)
-        _down(ctx, folds, 0, n, q.out0)
+        if stays:
+            ctx.synchronize()
+        else:
+            _down(ctx, folds, 0, n, q.out0)
         _ = folds^
         return
     var keys = _new(ctx, n)
@@ -637,7 +641,10 @@ def _dev_folds(ctx: DeviceContext, q: ConfReq) raises:
     device_sort_ids64(ctx, keys, n, ids)
     ctx.enqueue_function[k_fold_place](ids.unsafe_ptr(), Int32(n), Int32(q.k), folds.unsafe_ptr(), grid_dim=_grid(n),
                                        block_dim=CONF_TPB)
-    _down(ctx, folds, 0, n, q.out0)
+    if stays:
+        ctx.synchronize()
+    else:
+        _down(ctx, folds, 0, n, q.out0)
     _ = keys^
     _ = ids^
     _ = folds^

@@ -36,14 +36,45 @@ comptime QN_LOSS_UNKNOWN = 99
 comptime QN_SOLVER_QUASI = 0
 comptime QN_SOLVER_NEWTON_CG = 1
 comptime QN_SOLVER_NEWTON_CHOLESKY = 2
+#: ... or stochastic average gradient and, for an l1 part too, its unbiased form (glm/impl/qn/sag_steps.mojo). These two
+#: draw their rows from a seed, which travels in the same word: method + QN_SOLVER_METHODS x (the seed's low 32 bits)
+comptime QN_SOLVER_SAG = 3
+comptime QN_SOLVER_SAGA = 4
+comptime QN_SOLVER_METHODS = 8
 
 
-def qn_check_solver(solver: Int, loss: Int, l1: Float64) raises:
+def qn_solver_word(method: Int, seed: Int) -> Int:
+    """QNParams.solver of 'sag' or 'saga' with its seed."""
+    return method + QN_SOLVER_METHODS * (seed & 0xFFFFFFFF)
+
+
+def qn_solver_method(word: Int) -> Int:
+    return word % QN_SOLVER_METHODS
+
+
+def qn_solver_seed(word: Int) -> Int:
+    return word // QN_SOLVER_METHODS
+
+
+def qn_solver_steps(word: Int) -> Bool:
+    """The word names 'sag' or 'saga'."""
+    var method = qn_solver_method(word)
+    return method == QN_SOLVER_SAG or method == QN_SOLVER_SAGA
+
+
+def qn_check_solver(solver: Int, loss: Int, l1: Float64, intercept_scaling: Float64 = 0.0) raises:
     """The solver word's refusals, once a fit, before a buffer exists (both columns)."""
     if solver == QN_SOLVER_QUASI:
         return
+    if qn_solver_steps(solver):
+        if (loss != QN_LOSS_LOGISTIC and loss != QN_LOSS_SOFTMAX) or intercept_scaling != 0.0:
+            raise Error("qn_fit: 'sag' and 'saga' take the logistic and the softmax loss with an intercept that has no "
+                        + "penalty")
+        if l1 != 0.0 and qn_solver_method(solver) == QN_SOLVER_SAG:
+            raise Error("qn_fit: 'sag' takes no l1 penalty; 'saga' does")
+        return
     if solver != QN_SOLVER_NEWTON_CG and solver != QN_SOLVER_NEWTON_CHOLESKY:
-        raise Error("qn_fit: unknown solver " + String(solver) + "; the words are 0 to 2")
+        raise Error("qn_fit: unknown solver " + String(solver) + "; the methods are 0 to 4")
     if (loss != QN_LOSS_LOGISTIC and loss != QN_LOSS_SOFTMAX) or l1 != 0.0:
         raise Error("qn_fit: Newton's method takes the logistic and the softmax loss without an l1 penalty")
 
@@ -116,7 +147,8 @@ struct QNParams(ImplicitlyCopyable, Copyable, Movable):
     # scikit-learn's intercept_scaling (not cuML's; THE PENALIZED INTERCEPT above), read with `fit_intercept`; 0 (the
     # default, every caller that does not ask) leaves the intercept without a penalty
     var intercept_scaling: Float64
-    # QN_SOLVER_* (not cuML's; lane w1289): how the smooth objective is minimized
+    # QN_SOLVER_* (not cuML's; lane w1289), for 'sag' and 'saga' with their seed (`qn_solver_word`): how the objective is
+    # minimized
     var solver: Int
 
     @staticmethod

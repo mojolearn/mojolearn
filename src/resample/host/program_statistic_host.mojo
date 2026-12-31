@@ -15,7 +15,7 @@ from optimize.seam_program_points import seam_program_over
 from resample.arranged_rows import AR_POOLP, AR_WORDP, RowPlan, arranged_word
 from resample.host.resample_host import host_sorted_by_key
 from resample.program_statistic import StatisticColumn
-from resample.resample_intervals import _bca_moments, distribution_standard_error
+from resample.resample_intervals import BcaEnds, _bca_moments, distribution_standard_error
 
 comptime _WP = MutPointer[UInt64, MutUntrackedOrigin]
 
@@ -33,7 +33,9 @@ struct StatisticHost(StatisticColumn):
     var line: List[Float32]
     var rows_: List[UInt64]
 
-    def __init__(out self, samples: List[Int], sizes: List[Int], room: Int) raises:
+    def __init__(out self, samples: List[Int], sizes: List[Int], room: Int, there: Bool) raises:
+        if there:
+            raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
         var total = 0
         for j in range(len(sizes)):  # small-loop(the samples)
             total += sizes[j]
@@ -45,6 +47,9 @@ struct StatisticHost(StatisticColumn):
         for j in range(len(samples)):  # driver-loop: over the samples, each copied into its place
             copy_f32(f32_ptr(samples[j]), f32_ptr(Int(self.pool.unsafe_ptr()) + 4 * at), sizes[j])
             at += sizes[j]
+
+    def finite(self, samples: List[Int], sizes: List[Int]) raises:
+        pass  # (`there` alone)
 
     def rows[KIND: Int, EXACT: Bool](mut self, plan: RowPlan, rows: Int) raises:
         var each = plan.each
@@ -85,13 +90,16 @@ struct StatisticHost(StatisticColumn):
     def one(mut self, at: Int) raises -> Float32:
         return self.values_[at]
 
-    def home(mut self, first: Int, count: Int, address: Int) raises:
+    def answered(mut self, first: Int, count: Int, address: Int) raises:
         if count > 0:
             copy_f32(f32_ptr(Int(self.values_.unsafe_ptr()) + 4 * first), f32_ptr(address), count)
 
     def ordered(mut self, first: Int, count: Int) raises -> List[Float32]:
         self.line = host_sorted_by_key(self.values_, first, count)
         return self.line.copy()
+
+    def ended(mut self, total: Int, method: Int, alpha: Float32, estimate: Float32, bias: Float32, accel: Float32, to: Int) raises -> BcaEnds:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
 
     def placed(mut self, count: Int, a: Float32) raises -> Tuple[Int, Int]:
         var below = 0

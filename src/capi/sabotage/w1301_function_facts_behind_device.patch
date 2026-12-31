@@ -1,0 +1,12 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -10877,7 +10877,7 @@
+             #                refused, an initializer's write was not known to run under no_grad, and a parameter that
+             #                may take a text was taken for numbers alone. Now the same answers on every column.
+             # The device's own facts ("@writes:", "@value:", the kept answers' slot) stay behind the branch.
+-            if (asked.startswith(FUNCTION_BATCHED_ASK) or asked.startswith(FUNCTION_WRITES_ANY)
++            if (asked.startswith(FUNCTION_BATCHED_ASK) or (False and asked.startswith(FUNCTION_WRITES_ANY))  # SABOTAGE w1301-function-facts-behind-device (lane w1301c): "@inplace:" is answered behind the device's branch again
+                     or asked.startswith(FUNCTION_TAKES_COMPLEX) or asked.startswith(FUNCTION_WRITES_NO_GRAD)
+                     or asked.startswith(FUNCTION_TAKES_TEXT)):
+                 _put(codes, function_device_read(plan[], asked))

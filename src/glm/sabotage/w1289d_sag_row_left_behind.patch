@@ -1,0 +1,8 @@
+diff --git a/glm/impl/qn/sag_steps.mojo b/glm/impl/qn/sag_steps.mojo
+--- a/glm/impl/qn/sag_steps.mojo
++++ b/glm/impl/qn/sag_steps.mojo
+@@ -156,3 +156,3 @@
+             for e in range(begin + t.tid, end, t.nt):
+-                st(fw, held + Int(idx.unsafe_load(e)), Float32(0))
++                st(fw, held + Int(idx.unsafe_load(e)), ld(x, e))  # SABOTAGE w1289d-sag-row-left-behind
+             t.sync()

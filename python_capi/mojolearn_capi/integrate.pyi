@@ -7,6 +7,8 @@ from typing import Any, Literal
 from typing_extensions import Self
 from ._runtime import _FittedObject, _Record
 from ._typing import ArrayLike, Estimator, FittedObject, Float, Int, NDArray, NestedValue, Varies
+from ._runtime import IntegrationWarning as IntegrationWarning
+from ._runtime import ODEintWarning as ODEintWarning
 
 __all__ = [
     'BDF',
@@ -14,9 +16,11 @@ __all__ = [
     'CubatureResult',
     'DOP853',
     'DenseOutput',
+    'IntegrationWarning',
     'LSODA',
     'LsodaDenseOutput',
     'NsumResult',
+    'ODEintWarning',
     'OdeResult',
     'OdeSolution',
     'RK23',

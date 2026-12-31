@@ -1,0 +1,8 @@
+diff --git a/pce/pulls.mojo b/pce/pulls.mojo
+--- a/pce/pulls.mojo
++++ b/pce/pulls.mojo
+@@ -372,3 +372,3 @@
+     for q in range(len(nodes)):  # small-loop(the nodes: a structure)
+-        in_loc = dadd(in_loc, pulls[q])
++        in_loc = dsub(in_loc, pulls[q])  # SABOTAGE w1316-shift-pull-sign
+         in_scale = dadd(in_scale, ddiv(dmul(pulls[q], dsub(nodes[q], by[0])), by[1]))

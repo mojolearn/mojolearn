@@ -63,14 +63,15 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     (stats.*: SciPy 1.18's legacy rng); 4 statistic / integrand code; 5 n_resamples / n_samples
     (mc); 6 rng / random_state; 7 method; 8 alternative; 9 r_first / i_first; 10 paired; 11 permutation_type
     (0 independent, 1 samples, 2 pairings); 12 13 lower / upper counts; 14 n (resample_indices); 15 n_samples (None: RS_FN_NONE);
-    16 replace, 17 .. 23 the capacities of outputs 0 .. 6 (bootstrap: 16 .. 24 bootstrap_result's rank and extents); 25 rng given (0: None); 26 axis;
+    16 replace, 17 whether the indices stay on the device and 18 whether they are sample_without_replacement's (operation 3), 17
+    .. 23 the capacities of outputs 0 .. 6 of the others (bootstrap: 16 .. 24 bootstrap_result's rank and extents); 25 rng given (0: None); 26 axis;
     27 batch (stats.*; lane w602a); 28 batch given (0: None); 29 the count of `devices` (0: None)
   floats (RS_FN_FLOATS): 0 confidence_level, 1 q_or_prop
-  outputs: monte_carlo_integrate integral, mean, volume, closed_form; resample_indices the indices (int32); resample:
+  outputs: monte_carlo_integrate integral, mean, volume, closed_form; resample:
   each item's rows in its own output (the list table) and the rows drawn (out 2, hidden: 0 for the empty outputs).
 THE RESULT: the handle of the RESULT that bootstrap and permutation_test mint (confidence_interval (.., low and high),
 bootstrap_distribution (float32, bootstrap_result's values then n_resamples), standard_error, point_estimate,
-sorted_distribution, order_low, order_high; statistic, pvalue, null_distribution (float32), count_less, count_greater); 0
+sorted_distribution, order_low, order_high; statistic, pvalue, null_distribution (float32), count_less, count_greater) and operation 3 (its indices, int32); 0
 from the others. A refusal is the native error sink's text: the door's words, or the table's own (the same table).
 
 CARE: once per call: the operation choice, ONE table call (resample: every array of the list in one operation 8, as the
@@ -184,7 +185,8 @@ comptime _I_UPPER = 13
 comptime _I_N = 14
 comptime _I_COUNT = 15
 comptime _I_REPLACE = 16
-comptime _I_CAP = 17
+comptime _I_KEEP = 17  # lane w1327: operation 3: 1 for a caller that keeps the indices on the device (the schema's device_answers)
+comptime _I_POPULATION = 18  # operation 3: 1 for sample_without_replacement, whose field is named "out"
 comptime _I_SEED_GIVEN = 25  # lane w602: rng's absent-value flag (none_flag_word; 0: None)
 comptime _I_AXIS = 26  # lane w602: axis (0 or -1)
 comptime _I_LEGACY_SEED = 3  # lane w602a: random_state, SciPy 1.18's legacy name of rng (`_transition_to_rng`)
@@ -359,7 +361,7 @@ struct _There(Movable):
     in place by the table (each slice a slot, table operation 10), its distributions are made and left there, and the numbers the
     table brings home are the scalars its other answers are made of. A host array of such a call goes up once. Off, the CPU library's
     every call and a call over host arrays: nothing here is entered. What lies there comes home first, counted, where the samples are
-    spread over several `devices`, or where a saved program is the statistic, which reads them by value (`_brought_home`)."""
+    spread over several `devices`, whose copies are made of host words (`_brought_home`)."""
     var on: Bool
     var made: LentAnswers
     var slots: _LentRows
@@ -376,7 +378,7 @@ struct _There(Movable):
             lent = lent or on_device(Int(_item(a, j, RS_FN_ITEM_WORDS_BOOTSTRAP)[unsafe_offset=2]))
         if not lent:
             return
-        if q[unsafe_offset=_I_DEVICES] > 1 or q[unsafe_offset=_I_PROGRAM] != 0:
+        if q[unsafe_offset=_I_DEVICES] > 1:
             self._brought_home(a, q, m)
             return
         self.on = True
@@ -643,7 +645,7 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     var there = _There(a, q, m)
     var cut = _slices(a, q, m, who, there)
     if q[unsafe_offset=_I_PROGRAM] != 0:
-        var made = _program_bootstrap(a, q, f, cut)
+        var made = _program_bootstrap(a, q, f, cut, there)
         _ = len(there.home)  # the arrays brought home, read by the call
         return made
     var code = _statistic(q, f, who)
@@ -855,7 +857,7 @@ def _permutation(a: WP, q: WP, f: FP) raises -> Int:
     var there = _There(a, q, m)
     var cut = _slices(a, q, m, who, there)
     if q[unsafe_offset=_I_PROGRAM] != 0:
-        var made = _program_permutation(a, q, f, cut)
+        var made = _program_permutation(a, q, f, cut, there)
         _ = len(there.home)  # the arrays brought home, read by the call
         return made
     var code = _statistic(q, f, who)
@@ -1116,9 +1118,10 @@ def _program_admitted(q: WP, f: FP, who: String) raises -> Int:
     return q[unsafe_offset=_I_PROGRAM]
 
 
-def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
+def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices, mut there: _There) raises -> Int:
     """`_bootstrap` of a saved program's statistic, of any number of samples: table operation 12 a slice (resample/
-    program_statistic.mojo), one after another, for the resamples of each already fill the cores or the device."""
+    program_statistic.mojo), one after another, for the resamples of each already fill the cores or the device. With a sample on the
+    device (`_There`) the operation reads the slices there and leaves the two distributions there."""
     var who = String("bootstrap")
     var program = _program_admitted(q, f, who)
     var batch = _batch(q, who)
@@ -1132,20 +1135,26 @@ def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
         if paired and cut.sizes[j] != cut.sizes[0]:
             raise Error("ValueError: mojolearn bootstrap: When `paired is True`, all samples must have the same "
                         + "length along `axis`")
-        if not host_all_finite_f32(f32_ptr(cut.at[j]), cut.count * cut.sizes[j]):
+        # (samples on the device are scanned there, by the operation)
+        if not there.on and not host_all_finite_f32(f32_ptr(cut.at[j]), cut.count * cut.sizes[j]):
             raise Error("ValueError: mojolearn bootstrap: sample " + String(j) + " contains NaN or infinity; every value of the "
                         + "samples must be finite.")
+    if there.on and p > 0:
+        prior_at = there.array(prior_at, cut.count * p, on_device(q[unsafe_offset=_I_PRIOR_DTYPE]))
     var res = _bootstrap_fields()
+    # (`there.made.alloc` is `res.alloc` in a call over host arrays)
     var interval = _f64_at(res.alloc(0, _with_axis(cut.shape, 2)))
-    var distribution = res.alloc(1, _with_axis(cut.shape, total))
+    var distribution = there.made.alloc(res, 1, _with_axis(cut.shape, total))
     var error = _f64_at(res.alloc(2, cut.shape))
     var estimate = _f64_at(res.alloc(3, cut.shape))
-    var ordered = res.alloc(4, _with_axis(cut.shape, total))
+    var ordered = there.made.alloc(res, 4, _with_axis(cut.shape, total))
     var low = _i64_at(res.alloc(5, cut.shape))
     var high = _i64_at(res.alloc(6, cut.shape))
     var ints: List[Int] = [program, m, 1 if paired else 0, drawn, _seed(q, who), q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT],
                            q[unsafe_offset=_I_FIRST], p, batch]
     ints.extend(cut.sizes.copy())
+    if there.on:
+        ints.append(1)
     var undefined = False
     var scalars = List[Float64](length=6, fill=0.0)
     for s in range(cut.count):  # driver-loop: over the slices (one table call each)
@@ -1167,12 +1176,14 @@ def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
     _ = len(cut.held)  # the slices laid anew, read through their addresses above
     if undefined:
         res.notice(MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA, String(_DEGENERATE))
+    there.made.give(res)
     return res.mint()
 
 
-def _program_permutation(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
+def _program_permutation(a: WP, q: WP, f: FP, cut: _Slices, mut there: _There) raises -> Int:
     """`_permutation` of a saved program's statistic, of any number of samples: table operation 13 a slice. Every sample is rearranged as
-    SciPy rearranges it, the order of its observations included, for the program may read it."""
+    SciPy rearranges it, the order of its observations included, for the program may read it. With a sample on the device (`_There`) the
+    operation reads the slices there and leaves the null distribution there."""
     var who = String("permutation_test")
     var program = _program_admitted(q, f, who)
     var batch = _batch(q, who)
@@ -1203,15 +1214,19 @@ def _program_permutation(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
     var pvalue = _f64_at(res.alloc(1, cut.shape))
     var null_shape: List[Int] = [count]
     null_shape.extend(cut.shape.copy())
-    var null_field = res.alloc(2, null_shape)
+    var null_field = there.made.alloc(res, 2, null_shape)  # (`res.alloc` in a call over host arrays)
     var less = _i64_at(res.alloc(3, cut.shape))
     var greater = _i64_at(res.alloc(4, cut.shape))
-    var turned = List[Float32](unsafe_uninit_length=count * cut.count if cut.count > 1 else 0)
-    var nulls = Int(turned.unsafe_ptr()) if cut.count > 1 else null_field
+    var turned = List[Float32](unsafe_uninit_length=count * cut.count if cut.count > 1 and not there.on else 0)
+    var nulls = null_field
+    if cut.count > 1:
+        nulls = there.made.room(count * cut.count) if there.on else Int(turned.unsafe_ptr())
     # (the exact test reads no seed: no entropy is drawn for it)
     var ints: List[Int] = [program, m, kind, count, _seed(q, who) if exact == 0 else 0, q[unsafe_offset=_I_ALT], first,
                            1 if exact > 0 else 0, batch]
     ints.extend(cut.sizes.copy())
+    if there.on:
+        ints.append(1)
     var scalars = List[Float64](length=4, fill=0.0)
     for s in range(cut.count):  # driver-loop: over the slices (one table call each)
         var addresses = List[Int]()
@@ -1225,9 +1240,13 @@ def _program_permutation(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
         less[unsafe_offset=s] = Int64(Int(scalars[2]))
         greater[unsafe_offset=s] = Int64(Int(scalars[3]))
     _ = len(cut.held)  # the slices laid anew, read through their addresses above
-    if cut.count > 1:
+    if cut.count > 1 and there.on:
+        there.rows(LR_TURN, nulls, null_field, count * cut.count, cut.count, count)
+        there.finished(null_field, count * cut.count)
+    elif cut.count > 1:
         _nulls_first(nulls, null_field, count, cut.count)
     _ = len(turned)
+    there.made.give(res)
     return res.mint()
 
 
@@ -1257,15 +1276,20 @@ def _monte_carlo(a: WP, q: WP) raises:
     _ = len(scalars)
 
 
-def _indices(a: WP, q: WP) raises:
-    """The door's `rs_indices`: n, n_samples (None: n), replace, the seed; table operation 4 into the output."""
+def _indices(a: WP, q: WP) raises -> Int:
+    """The door's `rs_indices`: n, n_samples (None: n), replace, the seed; table operation 4 into the RESULT's one field, which
+    is device memory for a session on a device that keeps its answers (int _I_KEEP; lane w1327). resample_indices and
+    utils.random.sample_without_replacement: the one field's name is the operation's (int _I_POPULATION)."""
     var n = q[unsafe_offset=_I_N]
     var count = n if q[unsafe_offset=_I_COUNT] == RS_FN_NONE else q[unsafe_offset=_I_COUNT]
-    if q[unsafe_offset=_I_CAP] < max(count, 0):
-        raise Error("RuntimeError: resample function entry: the indices buffer holds " + String(q[unsafe_offset=_I_CAP])
-                    + " words, " + String(count) + " are needed")
     var ints: List[Int] = [n, count, 1 if q[unsafe_offset=_I_REPLACE] != 0 else 0, q[unsafe_offset=_I_SEED]]
-    _ = _table(a, _OP_RESAMPLE_INDICES, [_out(a, 0)], ints, List[Float64]())
+    var res = FnResult([String("out") if q[unsafe_offset=_I_POPULATION] != 0 else String("indices")], [MEMBER_I32])
+    var there = LentAnswers(q[unsafe_offset=_I_KEEP] != 0)
+    if there.there:
+        ints.append(1)  # the output's address is device memory, on the session's queue
+    _ = _table(a, _OP_RESAMPLE_INDICES, [there.alloc(res, 0, [max(count, 0)])], ints, List[Float64]())
+    there.give(res)
+    return res.mint()
 
 
 def _element_bytes(dtype: Int) raises -> Int:
@@ -1523,7 +1547,7 @@ def resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             elif operation == RS_FN_MONTE_CARLO:
                 _monte_carlo(a, q)
             elif operation == RS_FN_INDICES:
-                _indices(a, q)
+                word = _indices(a, q)
             else:
                 word = _resample(a, q)
         finally:

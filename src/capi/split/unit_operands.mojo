@@ -2,7 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE REDUCED OPERANDS' UNIT of the split C library (lane w950, 2026-12-26; core/split_unit.mojo): the function table
 mojolearn.fp8.functions.v1 (linalg.matmul_fp8, matmul_fp16, matmul_fp4, to_fp8, from_fp8 and the block-scaled to_mxfp8,
-from_mxfp8, to_mxfp4, from_mxfp4: gemm/operand_fn_entry.mojo) and nothing else. Its closure is the floor, the
+from_mxfp8, to_mxfp4, from_mxfp4, matmul_mxfp8, matmul_mxfp4, the arrays with one scale to_fp16, from_fp16, to_fp4, from_fp4,
+and the 4-bit integers' quantize_int4, dequantize_int4, matmul_int4:
+gemm/operand_fn_entry.mojo) and nothing else. Its closure is the floor, the
 reduced-format files (gemm/operand_cells.mojo, gemm/operand_device.mojo, gemm/host/operand_host.mojo, gemm/mx_cells.mojo,
 gemm/mx_device.mojo, gemm/host/mx_host.mojo) and the leaves it shares with linalg's low-bit products (gemm/fold_cell.mojo,
 gemm/bf16_kernel.mojo, the float32 product's fold and seams); it holds no table or entry of the float32 product, so an

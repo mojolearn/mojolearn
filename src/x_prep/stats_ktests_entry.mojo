@@ -61,7 +61,7 @@ from core.fn_entry_kit import (
     FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array, fn_lent, fn_numbers, fn_table_call,
 )
 from core.prep_stage_words import FI_BASE
-from x_prep.stats_finish import FI_COUNTS, FI_WHOLE
+from x_prep.stats_finish import FI_COUNTS, FI_DRAWN, FI_MARGINS, FI_WHOLE
 from x_prep.stats_lent import StatsLent
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.msel_split_words import StResample
@@ -936,19 +936,79 @@ def _fisher_exact(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         _ = len(owners)  # the caller's words, alive past the run
         _mint(result, fields)
         return
-    var dims = List[Int]()
-    var cells = _table_counts(a, q, dims, "fisher_exact")
-    if len(dims) != 2:
+    if len(given.dims) != 2:
         raise Error("ValueError: The input `table` must have two dimensions.")
-    var r = dims[0]
-    var c = dims[1]
-    var owners = List[Int]()
-    var prog = EncProgram(xprep_r3("work"))
     if q[unsafe_offset=_Q_ALT_GIVEN] != 0:
         raise Error("ValueError: `alternative` must be the default (None) unless `table` has shape `(2, 2)` and `method is "
                     + "None`.")
-    if len(cells) == 0:
+    if given.count() == 0:
         raise Error("ValueError: `table` must have at least one row and one column.")
+    var tables = _TABLES
+    var seed = UInt64(0)
+    if handle == 0:
+        seed = seed_of_none(SEED_NONE_SAMPLER, "fisher_exact")
+    else:
+        var rs: StResample = seam_split_resample_of_handle(handle, True, "fisher_exact")
+        tables = rs.n_resamples
+        seed = UInt64(rs.seed)
+        if not rs.monte_carlo and _fisher_every(a, q, tables, result):
+            return
+    if tables < 1:
+        raise Error("ValueError: fisher_exact: n_resamples must be at least 1")
+    _fisher_drawn(lent, given.address, given.dims[0], given.dims[1], tables, seed, result)
+
+
+def _fisher_drawn(mut lent: StatsLent, table: Int, r: Int, c: Int, tables: Int, seed: UInt64, result: Int) raises:
+    """An r x c table compared with `tables` random ones of its margins: the cells read and refused where they lie, the margins, the draws,
+    the count and the two answers, all stages of one program. One row or column has one table only of its margins: both are 1."""
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [table]
+    var cells = r * c
+    var at = enc_input(prog, 2 * cells, 0)
+    var cellw = prog.work(2 * cells)
+    var flags = prog.work(2 * cells)
+    prep_program_stage(prog.program, FI_BASE + FI_COUNTS, cells, at, cellw, flags, cells)
+    var other = _fsum_tree(prog, flags, cells)
+    var negative = _fsum_tree(prog, flags + cells, cells)
+    var rows = prog.work(2 * r)
+    var cols = prog.work(2 * c)
+    prep_program_stage(prog.program, FI_BASE + FI_MARGINS, r + c, cellw, r, c, rows, cols)
+    var one = r == 1 or c == 1
+    var drawn = 1 if one else tables
+    var seeds: List[D64] = [seed]
+    var seedw = _words(prog, seeds)
+    var left = prog.work(2 * c * (drawn + 1))
+    var lp = prog.work(2 * (drawn + 1))
+    # (a table of one row leaves the unit nothing to draw: every log mass is 0)
+    prep_program_stage(prog.program, SK_RXC, drawn + 1, cellw, rows, cols, 1 if one else r, c, drawn, seedw, left, lp, 0)
+    var chunks = (drawn + _COUNT_CHUNK - 1) // _COUNT_CHUNK
+    var part = prog.work(2 * chunks)
+    prep_program_stage(prog.program, SK_RXC_COUNT, chunks, lp, drawn, part, _COUNT_CHUNK, 0)
+    var count = prog.work(2)
+    prep_program_stage(prog.program, SM_I64_FOLD, 1, part, chunks, count, chunks, 1, 1)
+    var o = prog.alloc(4)
+    prep_program_stage(prog.program, FI_BASE + FI_DRAWN, 1, lp + 2 * drawn, count, drawn, o)
+    var fields = _two_fields()
+    var scalar = List[Int]()
+    lent.put(fields, 0, scalar, o)
+    lent.put(fields, 1, scalar, o + 2)
+    var ran = lent.run(prog, owners, fields)
+    _refuse_if(ran.address(), other, "ValueError: fisher_exact: a value in `table` is no count")
+    _refuse_if(ran.address(), negative, "ValueError: All values in `table` must be nonnegative.")
+    lent.land(ran)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+def _fisher_every(a: FnIntPtr, q: FnIntPtr, n_resamples: Int, result: Int) raises -> Bool:
+    """A PermutationMethod's exact test, where its n_resamples reaches the orderings of the table's observations: every table with these
+    margins, by its probability. False, and no answer, where it does not (`_fisher_drawn` then draws). The table's total decides which,
+    and its margins how many tables are walked, so the host reads it."""
+    var dims = List[Int]()
+    var cells = _table_counts(a, q, dims, "fisher_exact")
+    var r = dims[0]
+    var c = dims[1]
     var rows = List[D64](length=r, fill=D64_ZERO)
     var cols = List[D64](length=c, fill=D64_ZERO)
     var total = D64_ZERO
@@ -959,46 +1019,32 @@ def _fisher_exact(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         total = dadd(total, rows[i])
     if r == 1 or c == 1 or not dlt(D64_ZERO, total):
         _scalars(1.0, 1.0, result)  # one table only has these margins
-        return
-    var tables = _TABLES
-    var seed = UInt64(0)
-    var every = False
-    if handle == 0:
-        seed = seed_of_none(SEED_NONE_SAMPLER, "fisher_exact")
-    else:
-        var rs: StResample = seam_split_resample_of_handle(handle, True, "fisher_exact")
-        every = not rs.monte_carlo and _reaches_factorial(rs.n_resamples, total)
-        tables = _candidate_tables(rows, cols) if every else rs.n_resamples
-        seed = UInt64(rs.seed)
-    if tables < 1:
-        raise Error("ValueError: fisher_exact: n_resamples must be at least 1")
+        return True
+    if not _reaches_factorial(n_resamples, total):
+        return False
+    var tables = _candidate_tables(rows, cols)
+    var owners = List[Int]()
+    var prog = EncProgram(xprep_r3("work"))
     var cellw = _words(prog, cells)
     var rowsw = _words(prog, rows)
     var colsw = _words(prog, cols)
-    var seeds: List[D64] = [seed]
+    var seeds: List[D64] = [D64_ZERO]  # (no table is drawn)
     var seedw = _words(prog, seeds)
     var left = prog.work(2 * c * (tables + 1))
     var lp = prog.work(2 * (tables + 1))
-    prep_program_stage(prog.program, SK_RXC, tables + 1, cellw, rowsw, colsw, r, c, tables, seedw, left, lp,
-                       1 if every else 0)
+    prep_program_stage(prog.program, SK_RXC, tables + 1, cellw, rowsw, colsw, r, c, tables, seedw, left, lp, 1)
     var chunks = (tables + _COUNT_CHUNK - 1) // _COUNT_CHUNK
     var part = prog.work(2 * chunks)
-    prep_program_stage(prog.program, SK_RXC_COUNT, chunks, lp, tables, part, _COUNT_CHUNK, 1 if every else 0)
-    var o_p: Int
-    if every:
-        o_p = _fold_tree(prog, part, chunks, True)
-    else:
-        o_p = prog.alloc(2)
-        prep_program_stage(prog.program, SM_I64_FOLD, 1, part, chunks, o_p, chunks, 1, 1)
+    prep_program_stage(prog.program, SK_RXC_COUNT, chunks, lp, tables, part, _COUNT_CHUNK, 1)
+    var o_p = _fold_tree(prog, part, chunks, True)
     var o_seen = prog.alloc(2)
     prep_program_stage(prog.program, SK_FOLD, 1, lp + 2 * tables, 1, o_seen, 1, 0)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var tail = _read_d(ran.address(), o_p)  # the mass, or the count of the drawn tables
+    var tail = _read_d(ran.address(), o_p)
     var stat = dv(dmin(D64_ONE, dexp(_read_d(ran.address(), o_seen))))
     _ = ran^  # read above
-    if not every:
-        tail = ddiv(dfrom_int(Int(tail) + 1), dfrom_int(tables + 1))
     _scalars(stat, dv(tail), result)
+    return True
 
 
 def _reaches_factorial(n_resamples: Int, total: D64) -> Bool:

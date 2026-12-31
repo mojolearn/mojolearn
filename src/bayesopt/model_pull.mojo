@@ -9,15 +9,16 @@
   bo_optimum_bar_on     of the point where a function of one point is largest, in the function's array
 
 THE LAST. The point x stands where the gradient of the value a in it is 0, so a gradient b in x is worth
-    d / de [the gradient of a in the array, at x + e l],    -H l = b,    H = d2a / dx2,
+    d / de [the gradient of a in the array, at x + e l],    -H l = b,    H = d2a / dx2    (optimize/implicit_rule.mojo),
 H and that derivative central differences of the exact gradients in float64, a step of 2^-12 of each variable's width. A variable that stands at a
 bound stays there. A function by samples has corners where the best point of a sample changes, and no second derivative.
 State: none."""
-from cholesky.chol_cell import chol_factor64, chol_solve64
+from optimize.implicit_rule import IMPLICIT_SHARE, implicit_step, implicit_way
 from optimize.quad_words import QuadArgs
 from bayesopt.acquire import BoAsk, BoHead, BoPoints, bo_frame_images, bo_normals, bo_opened, bo_part, bo_points_rooms, bo_value_on
-from bayesopt.column import BoColumn
+from optimize.word_column import WordColumn
 from bayesopt.fit import BoFrame, BoGiven
+from bayesopt.search import bo_came_home
 from bayesopt.words import (
     AH_D, AH_F, AH_KIND, AH_M, AH_N, AH_S, AH_TOP, AK_KG, AK_Q_EI, AK_Q_LOG_EI, AK_Q_UCB, BC_CLEAR, BC_EVEN, BC_FACTOR_BAR, BC_FRONT_BAR,
     BC_FRONT_HEAD, BC_FRONT_ROWS, BC_FRONT_SAMPLE, BC_FRONT_X, BC_LEFT, BC_MODEL_ROW, BC_NOISED, BC_PARTS, BC_PHI, BC_PICK, BC_RIGHT, BC_SEEDED,
@@ -25,15 +26,13 @@ from bayesopt.words import (
     W_V, W_VF, W_X, W_XF, W_XU, model_rows, model_words,
 )
 
-comptime _STEP = 0.000244140625  # 2^-12
-
 
 def _bar_rooms(mut frame: BoFrame, m: Int, d: Int, points: Int):
     frame.room(W_GN, m * points)
     frame.room(W_GP, m * points * (d + 2))
 
 
-def _model_part[C: BoColumn](mut c: C, points: BoPoints, v_at: Int, x_at: Int) raises:
+def _model_part[C: WordColumn](mut c: C, points: BoPoints, v_at: Int, x_at: Int) raises:
     """The gradients in the points and, added to what stands at W_MB, in the model, out of those in the means, the covariances and the noise;
     v_at and x_at: where ones in v and in the points of the unit box are given (0: none)."""
     points.pull(c, v_at, x_at)
@@ -42,7 +41,7 @@ def _model_part[C: BoColumn](mut c: C, points: BoPoints, v_at: Int, x_at: Int) r
     c.run[BC_MODEL_ROW](points.m * model_rows(points.n), 0, 0, points.b * points.q * (12 * points.d + points.n + 60), QuadArgs())
 
 
-def bo_posterior_bar_on[C: BoColumn](model: BoGiven, m: Int, n: Int, d: Int, g: BoAsk) raises:
+def bo_posterior_bar_on[C: WordColumn](model: BoGiven, m: Int, n: Int, d: Int, g: BoAsk) raises:
     """The gradient in the model, at g.to, of a posterior whose gradients g.mean, g.variance and g.covariance are given; g.noise: the variances were
     an observation's."""
     var q = g.q
@@ -80,7 +79,7 @@ def bo_posterior_bar_on[C: BoColumn](model: BoGiven, m: Int, n: Int, d: Int, g: 
     c.finish()
 
 
-def bo_value_bar_on[C: BoColumn](head: BoHead, acqf: BoGiven, x: BoGiven, b_all: Int, q: Int, given: BoGiven, to: BoGiven, where: String) raises:
+def bo_value_bar_on[C: WordColumn](head: BoHead, acqf: BoGiven, x: BoGiven, b_all: Int, q: Int, given: BoGiven, to: BoGiven, where: String) raises:
     """The gradient in the function's array, at `to`, given the ones in its values at b_all batches of q points, a number a batch at `given`."""
     var kind = head.whole(AH_KIND)
     var m = head.whole(AH_M)
@@ -136,7 +135,7 @@ def bo_value_bar_on[C: BoColumn](head: BoHead, acqf: BoGiven, x: BoGiven, b_all:
     c.finish()
 
 
-def bo_front_bar_on[C: BoColumn](head: BoHead, acqf: BoGiven, bar: BoGiven, to_model: BoGiven, to_points: BoGiven) raises:
+def bo_front_bar_on[C: WordColumn](head: BoHead, acqf: BoGiven, bar: BoGiven, to_model: BoGiven, to_points: BoGiven) raises:
     """The gradients in the model and in the front's points, (F, d) in the caller's units, of the gradient `bar` in the array of `head`. Of a
     function with no front the model's is its part of `bar`."""
     var kind = head.whole(AH_KIND)
@@ -205,7 +204,7 @@ def bo_front_bar_on[C: BoColumn](head: BoHead, acqf: BoGiven, bar: BoGiven, to_m
     c.finish()
 
 
-def bo_optimum_bar_on[C: BoColumn](head: BoHead, acqf: BoGiven, x: List[Float64], bar: List[Float64], bounds: List[Float64], to: BoGiven,
+def bo_optimum_bar_on[C: WordColumn](head: BoHead, acqf: BoGiven, x: List[Float64], bar: List[Float64], bounds: List[Float64], to: BoGiven,
                                    where: String) raises:
     """The gradient in the function's array, at `to`, of the gradient `bar` in the point x at which it is largest within `bounds` (module note THE
     LAST)."""
@@ -216,36 +215,28 @@ def bo_optimum_bar_on[C: BoColumn](head: BoHead, acqf: BoGiven, x: List[Float64]
         if x[j] > bounds[j] + 1.0e-6 * width and x[j] < bounds[d + j] - 1.0e-6 * width:
             places.append(j)
     var size = len(places)
-    var way = List[Float64](length=d, fill=0.0)
+    var slopes = List[Float64](length=max(2 * size * d, 1), fill=0.0)
     if size > 0:
         var asked = List[Float64](capacity=2 * size * d)
         for r in range(2 * size):  # small-loop(two points a variable)
             for j in range(d):  # small-loop(a point's variables)
-                var e = _STEP * (bounds[d + j] - bounds[j]) if j == places[r // 2] else 0.0
+                var e = IMPLICIT_SHARE * (bounds[d + j] - bounds[j]) if j == places[r // 2] else 0.0
                 asked.append(x[j] + (e if r % 2 == 0 else -e))
         var ones = List[Float64](length=2 * size, fill=1.0)
-        var slopes = List[Float64](length=2 * size * d, fill=0.0)
+        bo_came_home()  # (the slopes, out of which the host solves for l)
         bo_value_on[C](head, acqf, bo_host_doubles(asked), 2 * size, 1, bo_host_doubles(ones), bo_host_doubles(slopes), where)
-        var curve = List[Float64](length=size * size, fill=0.0)
-        var right = List[Float64](capacity=size)
-        for r in range(size):  # small-loop(a system of the variables)
-            right.append(bar[places[r]])
-            for q in range(size):  # small-loop(its row)
-                var step = _STEP * (bounds[d + places[q]] - bounds[places[q]])
-                var change = slopes[2 * q * d + places[r]] - slopes[(2 * q + 1) * d + places[r]]
-                curve[r * size + q] += -0.25 * change / step  # (evened: the half of it and of its mirror)
-                curve[q * size + r] += -0.25 * change / step
         _ = len(asked) + len(ones)  # read through their addresses above
-        if chol_factor64(curve, size, size) != 0:
-            raise Error("ValueError: " + where + ": the acquisition function has no single largest value at the point given, which then has no "
-                        + "derivative in it: give the candidates optimize_acqf answered, and its bounds")
-        chol_solve64(curve, size, size, right)
-        for r in range(size):  # small-loop(as above)
-            way[places[r]] = right[r]
+
+    def product(r: Int, q: Int) {imm slopes, imm places, imm bounds, imm d} -> Float64:
+        return ((slopes[2 * q * d + places[r]] - slopes[(2 * q + 1) * d + places[r]])
+                / (IMPLICIT_SHARE * (bounds[d + places[q]] - bounds[places[q]])))
+
+    var way = implicit_way(product, places, bar, 0, d, "ValueError: " + where + ": the acquisition function has no single largest value at the "
+                           + "point given, which then has no derivative in it: give the candidates optimize_acqf answered, and its bounds")
     var most = 0.0
     for j in range(d):  # small-loop(the variables)
         most = max(most, abs(way[j]) / (bounds[d + j] - bounds[j]))
-    var step = _STEP / most if most > 0.0 else 0.0
+    var step = implicit_step(most)
     var both = List[Float64](capacity=2 * d)
     for side in range(2):  # small-loop(the two points)
         for j in range(d):  # small-loop(a point's variables)

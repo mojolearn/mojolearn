@@ -430,15 +430,22 @@ def check_int15_quantizer_is_the_rule() raises:
     for i in range(4):
         if Int(zq.q[i]) != 0:
             raise Error("a zero took the code " + String(Int(zq.q[i])))
-    # A NaN codes to 0 and never wins the absmax; an infinity wins it.
+    # A row that holds a NaN has the exponent 2^31 - 1 and the codes 0, its infinity's too, and reads back NaN; an
+    # infinity wins the absmax of numbers.
     var nan = bitcast[DType.float32](UInt32(0x7FC00000))
     var inf = bitcast[DType.float32](UInt32(0x7F800000))
-    var odd: List[Float32] = [nan, 3.0, -inf, 1.0e30]
+    var lost: List[Float32] = [3.0, nan, -inf, 1.0e30]
+    var lq = quantize_rows_int15(lost, 1, 4)
+    var back = dequantize_rows_int15(lq)
+    for i in range(4):
+        if lq.e[0] != Int32(2147483647) or Int(lq.q[i]) != 0 or _bits(back[i]) != UInt32(0x7FC00000):
+            raise Error("a row holding a NaN took exponent " + String(lq.e[0]) + ", code " + String(Int(lq.q[i])) + " and reads back " + _show(back[i]))
+    var odd: List[Float32] = [0.0, 3.0, -inf, 1.0e30]
     var oq = quantize_rows_int15(odd, 1, 4)
     if oq.e[0] != Int32(115):
         raise Error("a row holding an infinity took exponent " + String(oq.e[0]) + ", want 115")
     if Int(oq.q[0]) != 0 or Int(oq.q[1]) != 0 or Int(oq.q[2]) != -16383:
-        raise Error("NaN, 3.0 and -inf coded to " + String(Int(oq.q[0])) + " " + String(Int(oq.q[1])) + " " + String(Int(oq.q[2])))
+        raise Error("0.0, 3.0 and -inf coded to " + String(Int(oq.q[0])) + " " + String(Int(oq.q[1])) + " " + String(Int(oq.q[2])))
     comptime if IDENTICAL_BUILD:
         # Below 2^-114 the scale 2^-e is the infinity: a nonzero value takes
         # the largest code and a zero takes 0 (the simulation's nan_to_num).

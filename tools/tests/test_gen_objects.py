@@ -212,9 +212,11 @@ def test_an_object_that_is_not_called_and_stands_for_its_array():
     # (lane w823: the row does not say "all_languages", so only Python converts, with the value that goes with the array)
     assert curve["stands_for"] == {"array": "c", "with": {"flag": True}, "all_languages": False}
     assert plan.object_stands_for({"kind": curve}) is None
-    # (a conversion written into a type would leave the value out: refused)
-    problems, _ = attached(changed(0, stands_for={"array": "c", "with": {"flag": True}, "all_languages": True}))
-    assert any("stands_for is" in p for p in problems), problems
+    # (lane w1325: with "all_languages" each language's array carries the value that goes with it)
+    problems, functions = attached(changed(0, stands_for={"array": "c", "with": {"flag": True}, "all_languages": True}))
+    assert problems == []
+    curve = plan.objects(functions)[0]
+    assert plan.object_stands_for(curve) == "c" and plan.object_stands_with(curve) == [("flag", None, None, True)]
     problems, _ = attached(changed(0, stands_for={"array": "c", "all_languages": False}))  # (the key is stated, or absent)
     assert any("stands_for is" in p for p in problems), problems
     assert "operators" not in curve["methods"][0] and curve["methods"][1]["operators"] == ["__neg__"]
@@ -276,6 +278,30 @@ def test_the_mojo_structs():
     assert '        var numbers: List[String] = ["k"]\n        var integers: List[String] = ["rows"]' in text
     assert text.count("        return Curve(wrapped=made^)") == 2  # (Curve's slope and Loop's)
     assert mojo_template.no_unused_parameters("objects", text) == text
+
+
+def test_a_mojo_name_that_two_modules_have_gets_its_module_in_front():
+    # lane w1325: cde.CubicSpline beside interpolate.CubicSpline, odr.Model beside infer.Model: every object is in one file
+    _, first = attached()
+    _, second = attached()
+    for f in second:
+        f["path"] = f["_path"] = "deep.n." + f["name"]
+        f["module"] = f["_module"] = "deep.n"
+        for r in f.get("objects") or []:
+            r["module"] = "deep.n"
+            r["fit"] = "deep.n." + r["fit"].rsplit(".", 1)[1]
+            for m in r.get("methods") or []:
+                m["function"] = "deep.n." + m["function"].rsplit(".", 1)[1]
+    for f in second:  # (Loop is in the first module alone)
+        f["objects"] = [r for r in f.get("objects") or [] if r["name"] == "Curve"]
+    functions = first + second
+    named = mojo_template.object_name_of(functions)
+    assert [named("m", "Curve"), named("deep.n", "Curve"), named("m", "Loop")] == ["MCurve", "DeepNCurve", "Loop"]
+    text = mojo_template.objects_text({"words": {}, "functions": functions})
+    assert [line.split("(")[0] for line in text.split("\n") if line.startswith("struct ")].count("struct Curve") == 0
+    assert all(text.count("struct %s(Movable):" % name) == 1 for name in ("MCurve", "DeepNCurve", "Loop"))
+    # (what a method answers is the object of its own module)
+    assert text.count("        return MCurve(wrapped=made^)") == 2 and text.count("        return DeepNCurve(wrapped=made^)") == 1
 
 
 def test_the_cpp_classes():
@@ -656,6 +682,12 @@ def test_an_array_the_object_holds_goes_with_the_one_it_stands_for():
     record = f["objects"][0]
     assert record["stands_for"] == {"array": "c", "with": {"kind": "cubic", "knots": {"held": "d"}}, "all_languages": False}
     assert plan.object_stands_for({"kind": record}) is None
+    # (lane w1325: in every language, where the row says so)
+    gen, everywhere = Gen(), dict(row["stands_for"], all_languages=True)
+    del f["objects"]
+    fn.attach_objects(gen, [f], "m", [dict(row, stands_for=everywhere)], "w")
+    assert gen.problems == []
+    assert f["objects"][0]["stands_for"] == everywhere
     for held in ({"held": "x"}, {"other": "d"}):  # (not held, and no such word)
         gen = Gen()
         fn.attach_objects(gen, [f], "m", [dict(row, stands_for={"array": "c", "with": {"knots": held}})], "w")

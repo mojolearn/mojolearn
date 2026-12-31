@@ -422,6 +422,27 @@ def um_load_inputs[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyO
 
 
 @always_inline
+def um_load_three[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
+                                            a: MutPointer[Scalar[W], MutAnyOrigin], na: Int, b: MutPointer[Scalar[W], MutAnyOrigin],
+                                            nb: Int, c: MutPointer[Scalar[W], MutAnyOrigin]):
+    """The unknowns out of three places, one behind another: na words of `a`, nb of `b`, the others of `c` (lane w1325). A word is
+    chosen, never a pointer (`um_ref`'s rule)."""
+    var at = 0
+    for k in range(um_header[W](plan, UH_NIN)):  # the program's inputs
+        var slot = um_header[W](plan, uh_in_slot(k))
+        for e in range(um_header[W](plan, uh_in_size(k))):  # the input's words
+            var v: Scalar[W]
+            if at < na:
+                v = a[unsafe_offset=at]
+            elif at < na + nb:
+                v = b[unsafe_offset=at - na]
+            else:
+                v = c[unsafe_offset=at - na - nb]
+            scr[unsafe_offset=slot + e] = v
+            at += 1
+
+
+@always_inline
 def um_value[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
                                        scr: MutPointer[Scalar[W], MutAnyOrigin],
                                        x: MutPointer[Scalar[W], MutAnyOrigin]) -> Scalar[W]:
@@ -448,16 +469,37 @@ def um_value_grad[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOr
                                             g: MutPointer[Scalar[W], MutAnyOrigin]) -> Scalar[W]:
     """The scalar output at x, and its gradient with respect to the unknowns into g (UH_D words)."""
     var v = um_value[W](plan, scr, x)
+    um_read_inputs[W](plan, um_swept_back[W](plan, scr, 0), g)
+    return v
+
+
+# THE REVERSE SWEEP OF AN EVALUATION THAT STANDS IN ITS SCRATCH (lane w1325): what every family that seeds a sweep itself calls.
+# `um_swept_back` is the sweep from one output word; a caller with a cotangent of its own takes the zeroed adjoints of
+# `um_adjoints_zeroed`, adds its seeds at the output's words and calls `um_backward`.
+
+
+@always_inline
+def um_adjoints_zeroed[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                                 scr: MutPointer[Scalar[W], MutAnyOrigin]) -> MutPointer[Scalar[W], MutAnyOrigin]:
+    """The S adjoints behind the S values of `scr`, each set to zero."""
     var slots = um_header[W](plan, UH_SLOTS)
     var adj = scr.unsafe_offset(slots)
     for e in range(slots):  # every adjoint starts at zero
         adj[unsafe_offset=e] = unum[W, 0.0]()
-    var out = um_header[W](plan, UH_OUT)
-    if out >= 0:
-        adj[unsafe_offset=out] = unum[W, 1.0]()
+    return adj
+
+
+@always_inline
+def um_swept_back[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                            scr: MutPointer[Scalar[W], MutAnyOrigin], e: Int) -> MutPointer[Scalar[W], MutAnyOrigin]:
+    """The adjoints of output word e at the point `scr` was evaluated at (S words; `um_read_inputs` gathers the inputs'). An output
+    that is a constant has none: all zero."""
+    var adj = um_adjoints_zeroed[W](plan, scr)
+    var answer = um_header[W](plan, UH_OUT)
+    if answer >= 0:
+        adj[unsafe_offset=answer + e] = unum[W, 1.0]()
         um_backward[W](plan, scr)
-    um_read_inputs[W](plan, adj, g)
-    return v
+    return adj
 
 
 @always_inline

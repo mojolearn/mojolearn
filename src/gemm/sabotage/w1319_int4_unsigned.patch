@@ -1,0 +1,9 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -338,4 +338,4 @@
+     the byte with any bits above it."""
+     var code = (pair >> Int32(4 * upper)) & Int32(15)
+-    code = (code ^ Int32(8)) - Int32(8)
++    code = code ^ Int32(0)  # SABOTAGE w1319-int4-unsigned: a code read without its sign, both columns
+     return code

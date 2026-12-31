@@ -11,7 +11,7 @@ six vectors for a column of the Hessian. No allocation, no state."""
 from bayes.common import F32P, add, div, mul, sub
 from core.step_run import StepInts
 from usermodel.eval import (
-    um_backward, um_forward, um_header, um_hessian_product, um_ref,
+    um_adjoints_zeroed, um_backward, um_forward, um_header, um_hessian_product, um_load_three, um_ref, um_swept_back,
 )
 from usermodel.words import UH_D, UH_NIN, UH_OUT, UH_OUTN, UH_SLOTS, uh_in_size, uh_in_slot
 from vi.sites import site_bend, site_pull, site_push
@@ -21,34 +21,6 @@ from vi.words import (
     VS_HAS_PRIOR, VS_K, VS_LEN, VS_M, VS_NA, VS_NE, VS_NOISE, VS_P, VS_PLAN, VS_PLAN_DENSITY, VS_PLAN_DRAW, VS_PLAN_PREDICT,
     VS_PLAN_PRIOR, VS_X, vs,
 )
-
-
-@always_inline
-def _load(plan: F32P, scr: F32P, a: F32P, na: Int, b: F32P, nb: Int, c: F32P):
-    """The program's inputs: na words of `a`, nb of `b`, the others of `c`."""
-    var at = 0
-    for k in range(um_header(plan, UH_NIN)):  # the program's inputs
-        var slot = um_header(plan, uh_in_slot(k))
-        for e in range(um_header(plan, uh_in_size(k))):  # the input's words
-            var v: Float32
-            if at < na:
-                v = a[unsafe_offset=at]
-            elif at < na + nb:
-                v = b[unsafe_offset=at - na]
-            else:
-                v = c[unsafe_offset=at - na - nb]
-            scr[unsafe_offset=slot + e] = v
-            at += 1
-
-
-@always_inline
-def _unswept(plan: F32P, scr: F32P) -> F32P:
-    """The adjoints, all zero."""
-    var slots = um_header(plan, UH_SLOTS)
-    var adj = scr.unsafe_offset(slots)
-    for e in range(slots):  # every adjoint starts at zero
-        adj[unsafe_offset=e] = Float32(0)
-    return adj
 
 
 @always_inline
@@ -67,12 +39,8 @@ def _gathered(plan: F32P, adj: F32P, first: Int, count: Int, dst: F32P):
 def _slope(plan: F32P, scr: F32P) -> Float32:
     """The program's one value at the inputs loaded, its adjoints swept back from it."""
     um_forward(plan, scr)
-    var at = um_header(plan, UH_OUT)
-    var v = um_ref(plan, scr, at)[unsafe_offset=0]
-    var adj = _unswept(plan, scr)
-    if at >= 0:
-        adj[unsafe_offset=at] = Float32(1)
-        um_backward(plan, scr)
+    var v = um_ref(plan, scr, um_header(plan, UH_OUT))[unsafe_offset=0]
+    _ = um_swept_back(plan, scr, 0)
     return v
 
 
@@ -85,7 +53,7 @@ def value_cell(s: Int, q: StepInts, spec: IP, plan: F32P, w: F32P, scr: F32P):
     var x = w.unsafe_offset(vs(spec, VO_XS) + s * nx)
     var data = w.unsafe_offset(vs(spec, VO_BATCH))
     var own = plan.unsafe_offset(vs(spec, VS_PLAN))
-    _load(own, scr, x, nx, data, na, data)
+    um_load_three(own, scr, x, nx, data, na, data)
     w[unsafe_offset=vs(spec, VO_R1V) + s] = _slope(own, scr)
     var adj = scr.unsafe_offset(um_header(own, UH_SLOTS))
     _gathered(own, adj, 0, nx, w.unsafe_offset(vs(spec, VO_R1G) + s * nx))
@@ -94,7 +62,7 @@ def value_cell(s: Int, q: StepInts, spec: IP, plan: F32P, w: F32P, scr: F32P):
     if vs(spec, VS_HAS_PRIOR) == 0:
         return
     var prior = plan.unsafe_offset(vs(spec, VS_PLAN_PRIOR))
-    _load(prior, scr, x, nx, x, 0, x)
+    um_load_three(prior, scr, x, nx, x, 0, x)
     w[unsafe_offset=vs(spec, VO_R2V) + s] = _slope(prior, scr)
     _gathered(prior, scr.unsafe_offset(um_header(prior, UH_SLOTS)), 0, nx, w.unsafe_offset(vs(spec, VO_R2G) + s * nx))
 
@@ -106,7 +74,7 @@ def draw_cell(s: Int, spec: IP, plan: F32P, w: F32P, scr: F32P):
     var nx = vs(spec, VS_X)
     var own = plan.unsafe_offset(vs(spec, VS_PLAN_DRAW))
     var noise = w.unsafe_offset(vs(spec, VO_EPS) + s * ne)
-    _load(own, scr, w.unsafe_offset(vs(spec, VO_C)), vs(spec, VS_P), noise, ne, noise)
+    um_load_three(own, scr, w.unsafe_offset(vs(spec, VO_C)), vs(spec, VS_P), noise, ne, noise)
     um_forward(own, scr)
     var made = um_ref(own, scr, um_header(own, UH_OUT))
     for e in range(nx):  # the sites' numbers
@@ -120,7 +88,7 @@ def density_cell(s: Int, spec: IP, plan: F32P, w: F32P, scr: F32P):
     var np = vs(spec, VS_P)
     var own = plan.unsafe_offset(vs(spec, VS_PLAN_DENSITY))
     var x = w.unsafe_offset(vs(spec, VO_XS) + s * nx)
-    _load(own, scr, w.unsafe_offset(vs(spec, VO_C)), np, x, nx, x)
+    um_load_three(own, scr, w.unsafe_offset(vs(spec, VO_C)), np, x, nx, x)
     w[unsafe_offset=vs(spec, VO_LQ) + s] = _slope(own, scr)
     _gathered(own, scr.unsafe_offset(um_header(own, UH_SLOTS)), 0, np + nx, w.unsafe_offset(vs(spec, VO_LQG) + s * (np + nx)))
 
@@ -133,9 +101,9 @@ def pull_cell(s: Int, spec: IP, plan: F32P, w: F32P, scr: F32P):
     var np = vs(spec, VS_P)
     var own = plan.unsafe_offset(vs(spec, VS_PLAN_DRAW))
     var noise = w.unsafe_offset(vs(spec, VO_EPS) + s * ne)
-    _load(own, scr, w.unsafe_offset(vs(spec, VO_C)), np, noise, ne, noise)
+    um_load_three(own, scr, w.unsafe_offset(vs(spec, VO_C)), np, noise, ne, noise)
     um_forward(own, scr)
-    var adj = _unswept(own, scr)
+    var adj = um_adjoints_zeroed(own, scr)
     var at = um_header(own, UH_OUT)
     if at >= 0:
         for e in range(nx):  # the draw's numbers
@@ -151,7 +119,7 @@ def predict_cell(s: Int, spec: IP, plan: F32P, w: F32P, scr: F32P):
     var noise = vs(spec, VS_NOISE)
     var m = vs(spec, VS_M)
     var own = plan.unsafe_offset(vs(spec, VS_PLAN_PREDICT))
-    _load(own, scr, w.unsafe_offset(vs(spec, VO_XS) + s * nx), nx, w.unsafe_offset(vs(spec, VO_ARGS)), vs(spec, VS_NA),
+    um_load_three(own, scr, w.unsafe_offset(vs(spec, VO_XS) + s * nx), nx, w.unsafe_offset(vs(spec, VO_ARGS)), vs(spec, VS_NA),
           w.unsafe_offset(vs(spec, VO_EPS) + s * noise))
     um_forward(own, scr)
     var made = um_ref(own, scr, um_header(own, UH_OUT))
@@ -167,10 +135,10 @@ def predict_pull_cell(s: Int, spec: IP, plan: F32P, w: F32P, scr: F32P):
     var noise = vs(spec, VS_NOISE)
     var m = vs(spec, VS_M)
     var own = plan.unsafe_offset(vs(spec, VS_PLAN_PREDICT))
-    _load(own, scr, w.unsafe_offset(vs(spec, VO_XS) + s * nx), nx, w.unsafe_offset(vs(spec, VO_ARGS)), na,
+    um_load_three(own, scr, w.unsafe_offset(vs(spec, VO_XS) + s * nx), nx, w.unsafe_offset(vs(spec, VO_ARGS)), na,
           w.unsafe_offset(vs(spec, VO_EPS) + s * noise))
     um_forward(own, scr)
-    var adj = _unswept(own, scr)
+    var adj = um_adjoints_zeroed(own, scr)
     var at = um_header(own, UH_OUT)
     if at >= 0:
         for e in range(m):  # the program's answers
@@ -184,7 +152,7 @@ def predict_pull_cell(s: Int, spec: IP, plan: F32P, w: F32P, scr: F32P):
 def _curved(own: F32P, w: F32P, scr: F32P, x: F32P, nx: Int, data: F32P, na: Int, along: F32P, answer: F32P):
     """answer = (the Hessian of the program at x and the data) along, both of all its inputs."""
     var slots = um_header(own, UH_SLOTS)
-    _load(own, scr, x, nx, data, na, data)
+    um_load_three(own, scr, x, nx, data, na, data)
     _ = _slope(own, scr)
     um_hessian_product(own, scr, scr.unsafe_offset(2 * slots), along, answer)
 

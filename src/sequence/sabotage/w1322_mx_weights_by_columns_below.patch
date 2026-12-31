@@ -1,0 +1,12 @@
+diff --git a/sequence/operand_mlp_step.mojo b/sequence/operand_mlp_step.mojo
+--- a/sequence/operand_mlp_step.mojo
++++ b/sequence/operand_mlp_step.mojo
+@@ -707,7 +707,7 @@
+                     self._hold[GRAD, False](
+                         ex, self.g_codes[j], scale_at.unsafe_offset(_SCALE_G), g, B, fo, self.turned_rows
+                     )
+-                    self._hold[FWD, False](
++                    self._hold[FWD, True](  # SABOTAGE w1322-mx-weights-by-columns-below: the gradient of the layer below reads the weights in the forward's orientation, both columns
+                         ex, self.w_codes[j], scale_at.unsafe_offset(_SCALE_W), weights, fi, fo, self.turned
+                     )
+                 self._times[GRAD, FWD](

@@ -47,7 +47,8 @@ THE FAMILIES' ROWS (each written with the reading of the family's backward; the 
   SOLVER_HOLDS_INTERVALS  nothing of the steps: the ANSWERED states alone, which are the node's own value, and each
                           interval between two of them is integrated again, backward (the continuous adjoint:
                           optimize/rules_adjoint_ivp.mojo THE MEMORY; solve_ivp with adjoint='continuous', 'BDF', 'LSODA',
-                          and integrate.odeint). The unit that is recomputed is the caller's: t_eval.
+                          and integrate.odeint, cde.cdeint with adjoint='continuous' (cde/adjoint_body.mojo)).
+                          The unit that is recomputed is the caller's: t_eval.
   SOLVER_HOLDS_ANSWER     nothing of the solve: the answer and the inputs, and the backward is ONE more solve at the
                           answer (the implicit function rule: a linear solve through an operator and the eigenproblems,
                           spectral/rules_operator.mojo; an optimize solve, optimize/rules_optima.mojo, rules_finders.mojo;
@@ -394,6 +395,11 @@ def solver_node_of(words: List[Int], first: Int, stop: Int, flows: Bool) -> Solv
         var method = _member_at(text, "method")
         if (_says(text, _member_at(text, "adjoint"), "continuous") or _says(text, method, "BDF")
                 or _says(text, method, "LSODA")):
+            holds = SOLVER_HOLDS_INTERVALS
+    elif name == "cde.cdeint":
+        # (lane w1311's hunk; cde/adjoint_body.mojo: 'continuous', or torchcde's true)
+        var said = _member_at(text, "adjoint")
+        if _says(text, said, "continuous") or (said >= 0 and Int(text[said]) == 116):  # (the t of true)
             holds = SOLVER_HOLDS_INTERVALS
     if not flows:
         return SolverNode(holds, 0, SOLVER_KEEP_NOTHING, row.width, row.lead)

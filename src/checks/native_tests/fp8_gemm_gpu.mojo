@@ -22,14 +22,16 @@ from core.train_dev_pool import (
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.operand_cells import FP8_F32
 from gemm.operand_device import (
-    fp8_gemm_native as fp8_gemm_gpu, fp8_pack_native as fp8_pack_gpu, fp8_unpack_native as fp8_unpack_gpu,
+    fp8_gemm_native as fp8_gemm_gpu, mx_rows_gemm_native as mx_gemm_gpu, operand_pack_native as fp8_pack_gpu,
+    operand_unpack_native as fp8_unpack_gpu,
 )
 from gemm.host.operand_host import (
-    fp8_gemm_native as fp8_gemm_host, fp8_pack_native as fp8_pack_host, fp8_unpack_native as fp8_unpack_host,
+    fp8_gemm_native as fp8_gemm_host, mx_rows_gemm_native as mx_gemm_host, operand_pack_native as fp8_pack_host,
+    operand_unpack_native as fp8_unpack_host,
 )
 from gemm.linalg_native import gemm_native as gemm_f32_gpu
 from gemm.host.mx_host import mx_pack_native as mx_pack_host, mx_unpack_native as mx_unpack_host
-from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, mx_blocks, mx_code_bytes
+from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, mx_blocks, mx_code_bytes
 from gemm.mx_device import mx_pack_native as mx_pack_gpu, mx_unpack_native as mx_unpack_gpu
 
 
@@ -279,6 +281,94 @@ def test_block_scaled_conversions_on_the_device() raises:
         _ = len(codes_host)  # read through their addresses above
         _ = len(scales_host)
     _ = len(x)
+
+
+def _block_product(ctx: DeviceContext, m: Int, n: Int, k: Int, ka: Int, kb: Int, mut state: UInt32) raises:
+    """Rows of k numbers by rows, block-scaled (gemm/operand_cells.mojo ROWS OF BLOCKS): the device's words are the host
+    column's, for float32 operands at host addresses, and for codes with their scales lent where they lie."""
+    var label = ("blocks: m " + String(m) + " n " + String(n) + " k " + String(k) + " elements " + String(ka) + " "
+                 + String(kb))
+    var cells = m * n
+    var bytes = mx_code_bytes(ka, k)
+    var across = mx_blocks(k)
+    var a = _words(m * k, state)
+    var b = _words(n * k, state)
+    for i in range(0, m * k, 32):  # small-loop: a fixture's blocks, each at a size of its own
+        a[i] = UInt32(0x3F800000) + (((_next(state) >> 9) % 12) << 23)
+    var host = List[UInt32](length=cells, fill=UInt32(1))
+    var gpu = List[UInt32](length=cells, fill=UInt32(2))
+    var lent = List[UInt32](length=cells, fill=UInt32(3))
+    var a_at = Int(a.unsafe_ptr())
+    var b_at = Int(b.unsafe_ptr())
+    var numbers: List[Int] = [m, n, bytes, k, k, ka, kb]
+    _ = mx_gemm_host([Int(host.unsafe_ptr()), a_at, 0, b_at, 0], numbers)
+    _ = mx_gemm_gpu([Int(gpu.unsafe_ptr()), a_at, 0, b_at, 0], numbers)
+    _same32(label + ": numbers at host addresses == host column", gpu, host, cells, True)
+    var codes = List[UInt8](length=(m + n) * bytes, fill=UInt8(0))
+    var scales = List[UInt8](length=(m + n) * across, fill=UInt8(0))
+    var codes_at = Int(codes.unsafe_ptr())
+    var scales_at = Int(scales.unsafe_ptr())
+    _ = mx_pack_host([codes_at, scales_at, a_at], [m, k, ka, 1])
+    _ = mx_pack_host([codes_at + m * bytes, scales_at + m * across, b_at], [n, k, kb, 1])
+    var ha = _put(ctx, codes_at, m * bytes)
+    var hb = _put(ctx, codes_at + m * bytes, n * bytes)
+    var hsa = _put(ctx, scales_at, m * across)
+    var hsb = _put(ctx, scales_at + m * across, n * across)
+    var hc = train_dev_alloc(ctx, cells)
+    _ = mx_gemm_gpu([_there(ctx, hc), _there(ctx, ha), _there(ctx, hsa), _there(ctx, hb), _there(ctx, hsb)],
+                    [m, n, bytes, 0, 0, ka, kb], 31)
+    train_dev_get_bytes(ctx, hc, Int(lent.unsafe_ptr()), 4 * cells)
+    _same32(label + ": lent codes and scales == host column", lent, host, cells, True)
+    for h in [ha, hb, hsa, hsb, hc]:  # small-loop: the fixture's handles
+        train_dev_free(ctx, h)
+    _ = len(a)  # read through their addresses above
+    _ = len(b)
+    _ = len(codes)
+    _ = len(scales)
+
+
+def test_block_scaled_products_on_the_device() raises:
+    """k of 1, 31, 33, 129 and 300 (a block boundary inside a row, a short last block, more than one leaf of 128), and more
+    cells than a launch's block has threads."""
+    var ctx = process_ctx[XDECOMP_CTX_SLOT]()
+    var state = UInt32(1320)
+    _block_product(ctx, 3, 5, 1, MX_E4M3, MX_E4M3, state)
+    _block_product(ctx, 5, 3, 31, MX_E2M1, MX_E2M1, state)
+    _block_product(ctx, 129, 2, 33, MX_E4M3, MX_E5M2, state)
+    _block_product(ctx, 2, 3, 129, MX_E2M1, MX_E2M1, state)
+    _block_product(ctx, 2, 3, 300, MX_E5M2, MX_E4M3, state)
+    _block_product(ctx, 1, 2, 300, MX_E5M2, MX_E5M2, state)
+
+
+def test_one_scale_conversions_of_16_and_4_bits_on_the_device() raises:
+    """linalg.to_fp16, to_fp4 and the way back (gemm/operand_device.mojo): the host column's codes, scale and values. Rows of
+    33 end half a byte in 4-bit codes, and the next begins on a byte."""
+    var state = UInt32(13200)
+    for kind in [MX_F16, MX_E2M1]:  # small-loop: the two formats
+        for rows in [1, 40]:  # small-loop: the fixtures
+            var cols = 33
+            var count = rows * cols
+            var label = "one scale, kind " + String(kind) + " rows " + String(rows)
+            var x = _words(count, state)
+            x[count - 1] = UInt32(0x44800000)  # the largest magnitude, 1024, last
+            var held = 2 * count if kind == MX_F16 else rows * mx_code_bytes(kind, cols)
+            var codes_host = List[UInt8](length=held, fill=UInt8(1))
+            var codes_gpu = List[UInt8](length=held, fill=UInt8(2))
+            var scales = List[UInt32](length=2, fill=UInt32(999))
+            var scales_at = Int(scales.unsafe_ptr())
+            _ = fp8_pack_host([Int(codes_host.unsafe_ptr()), scales_at, Int(x.unsafe_ptr())], [count, kind, 1, cols])
+            _ = fp8_pack_gpu([Int(codes_gpu.unsafe_ptr()), scales_at + 4, Int(x.unsafe_ptr())], [count, kind, 1, cols])
+            _same8(label + ": codes", codes_gpu, codes_host, held)
+            if scales[0] != scales[1]:
+                raise Error(label + ": the scale byte is " + String(scales[1]) + ", the host column's " + String(scales[0]))
+            var values_host = List[UInt32](length=count, fill=UInt32(1))
+            var values_gpu = List[UInt32](length=count, fill=UInt32(2))
+            var unpack: List[Int] = [count, kind, Int(scales[0]), cols]
+            _ = fp8_unpack_host([Int(values_host.unsafe_ptr()), Int(codes_host.unsafe_ptr())], unpack)
+            _ = fp8_unpack_gpu([Int(values_gpu.unsafe_ptr()), Int(codes_host.unsafe_ptr())], unpack)
+            _same32(label + ": values", values_gpu, values_host, count)
+            _ = len(x)  # read through their addresses above
+            _ = len(codes_host)
 
 
 def main() raises:

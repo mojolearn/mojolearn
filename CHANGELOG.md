@@ -4,6 +4,35 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### One program for many units, and programs of derivatives
+
+- **`Program.vmap(in_axes=0, out_axes=0, axis_size=n)`** (automatic vectorization, as `jax.vmap`) answers the program that computes a
+  captured program on `n` units at once. Elementwise operations, products of matrices, reductions and reshapes are batched in one launch,
+  what does not depend on a mapped input runs once, and an operation without a batched form is written once a unit inside the one
+  program; `Program.vmap_report` says which operation takes which route before anything runs. A program that calls
+  `integrate.solve_ivp`, `optimize.minimize` or `optimize.root` for ONE problem and is mapped over its initial state or start holds one
+  call, the solver's own launch across the problems; `linalg.qr`, `svd`, `svdvals`, `inv` and `det` likewise. A loss is reduced a unit in
+  one launch, and a linear layer may have a mapped weight (an ensemble of models). `conv2d`, `conv1d`, `max_pool2d`, `avg_pool2d` and
+  `cross_entropy` of class codes are batched in one launch as well. A gradient through a mapped `optimize.root` or `optimize.minimize`
+  (`vjp_if` of the mapped program) is served, and through a mapped `integrate.solve_ivp` called with `adjoint='continuous'`.
+- **`Program.grad`, `jacrev`, `jacfwd`, `hessian`, `jvp` and `vjp`** (as JAX's) answer the derivative of a captured program as another
+  Program, which is run, saved, mapped (`program.grad().vmap(...)` for per-unit gradients) and differentiated again. They are served
+  through softmax, linear layers, `where`, the common activations and the squared, absolute and logistic losses as well, so
+  `loss.grad(argnums=w).vmap(in_axes=[0, 0, None], axis_size=n)` gives per-example gradients of a network with shared weights;
+  `argnums` may be a list for the Jacobians and the Hessian.
+- **Second derivatives reach further**: `backward(create_graph=True)`, `Session.hvp` and `Session.jvp` now pass through `abs`, `sin`,
+  `cos`, `erf`, `softplus`, `reciprocal`, `pow` with a number, `floor`, `ceil`, `round`, `sign`, `where`, the comparisons, `gelu`, `silu`,
+  `leaky_relu`, `elu`, the hard sigmoid and swish and `clamp`, and through every library function whose derivative rule is written with
+  them. They also pass through tensors of any rank and the layers built on them: `permute`, sums and maxima over axes, the batched
+  `matmul`, `cat`, slices, `take`, `index`, `embedding`, `conv2d`, `conv1d`, `max_pool2d`, `avg_pool2d`, the tanh form of `gelu`,
+  `mish`, `prelu`, `pow` of two tensors, `minimum`, `maximum`, `expand`, `pad`, `cumsum`, `lgamma` and `digamma`.
+- **Variational inference replays a model that is not elementwise once for all particles**: where the model's log density (or log
+  prior) takes a particle's numbers as its first input, the program is mapped over the particles and the data is read once.
+- **On the CPU library, `Session.function` knows what a function writes and takes**: a tensor marked as complex pairs is accepted where
+  the function takes complex numbers, and an array a function writes in place is refused unless the call marks it, as on a GPU.
+- **A sum or a mean with `dim=0` of a one-dimensional tensor in a saved program** is the sum of every element when a Session runs the
+  program, as it was when a solver evaluated it (the two disagreed for programs recorded with the matrix form of the operation).
+
 ### Optimal transport
 
 - **`ot`** has the names of POT (Python Optimal Transport): `dist`; the exact plans and costs `emd`, `emd2`, `emd_1d`, `emd2_1d` and
@@ -22,12 +51,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sindy`** finds sparse equations of motion in measured states, with PySINDy's names: `SINDy(optimizer, feature_library,
   differentiation_method).fit(x, t)`, `predict`, `score`, `simulate`, `equations` and `coefficients`; the libraries `PolynomialLibrary`,
   `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary` and `PDELibrary`; the derivatives
-  `FiniteDifference`, `SmoothedFiniteDifference` and `SpectralDerivative`; the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS` and
+  `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative` and `SINDyDerivative` (a spline's); the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS` and
   `EnsembleOptimizer`. Control inputs, several trajectories, given derivatives and discrete-time models are served.
 - **`SINDy.to_program`** answers the identified model as a saved program: `integrate.solve_ivp` integrates it, `optimize` refines its
   coefficients, and a recorded session differentiates through either.
-- In a recorded session the coefficients of a fit carry gradients in the data they were found in, and predictions, scores and simulations in
-  the states and the coefficients.
+- In a recorded session the coefficients of a fit carry gradients in the data they were found in, by every optimizer, ensembles and equality
+  constraints included; predictions, scores and simulations carry them in the states, the controls and the coefficients.
 
 ### scipy.fftpack, and more of scipy.io's files
 
@@ -61,11 +90,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`mojolearn.pce`** has Chaospy's interface over the distributions of `mojolearn.stats`: `J` (independent variables, or dependent ones by
   a correlation matrix, with `inv`, `fwd` and `sample`), `generate_expansion` for any distribution with total-degree, hyperbolic or full
-  tensor truncation, `generate_quadrature` with Gauss' and Clenshaw and Curtis' rules on full and Smolyak's sparse grids,
-  `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
+  tensor truncation, `generate_quadrature` with Gauss', Clenshaw and Curtis' and Leja's rules on full and Smolyak's sparse grids, both with one
+  order or one a variable, `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
 - A fitted **`pce.Polynomial`** evaluates on the device and answers `E`, `Var`, `Std`, `Cov`, `Corr`, `Skew`, `Kurt` and the Sobol' indices
   `Sens_m`, `Sens_t` and `Sens_m2` from its coefficients, and `Perc` from draws. All of them have gradients in the coefficients, the
-  values in the points too, and the fits in the model's evaluations.
+  values in the points too, and the fits in the model's evaluations; nodes, weights and norms have gradients in the distributions'
+  parameters.
 ### Variational inference
 
 - **`mojolearn.infer`** fits a distribution to a Bayesian posterior, with NumPyro's names: `SVI` (`run`, `init`, `update`, `evaluate`,
@@ -100,12 +130,27 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`LogisticRegression` and `LogisticRegressionCV`** take `solver='newton-cg'` and `solver='newton-cholesky'`, Newton's method for the l2
   penalty or none, for two or more classes and with sample weights (and in `LogisticRegression` a sparse `X`), and `dual=True` with
-  `solver='liblinear'` and the l2 penalty.
+  `solver='liblinear'` and the l2 penalty. They take `solver='sag'`, and `solver='saga'` now runs SAGA, where it ran L-BFGS or OWL-QN: one
+  row after another in an order drawn from `random_state`, so it is slower than those on a GPU and its answers change within `tol`.
 - **`SpectralClustering`** takes scikit-learn's other kernel names as its `affinity`: `'linear'`, `'poly'` / `'polynomial'`, `'sigmoid'`,
   `'laplacian'`, `'cosine'`, `'chi2'` and `'additive_chi2'`, with `gamma`, `degree` and `coef0`, in `fit`, `predict`, saved models and
   the gradient of `embedding_`. Rows between which the kernel is negative are refused.
 - **`RandomSurvivalForest`** takes `min_weight_fraction_leaf`, `warm_start` and `low_memory`, with scikit-survival's meaning.
 - **`HighlyVariableGenes`** takes `flavor='seurat_v3_paper'`, and **`CSP`** `restr_type='whitening'`.
+- **`RandomForestClassifier`** and **`ExtraTreesClassifier`** take `class_weight='balanced_subsample'` for one output.
+- **`Ridge`**, **`RidgeClassifier`** and **`linear_model.ridge_regression`** take `solver='sag'` and `'saga'`, stochastic average gradient steps in
+  an order drawn from `random_state` (with `return_intercept=True` too, for `'sag'`); `Ridge` takes cuML's `solver='cd'`, and `devices`
+  beside every solver.
+- **`DBSCAN`** and **`cluster.dbscan`** take every metric of `pairwise_distances` (`'chebyshev'`, `'canberra'`, `'hamming'`, `'haversine'` and
+  the rest), with its keywords in `metric_params`; `fit` only, without `prediction_data`.
+- **`AgglomerativeClustering`** and **`FeatureAgglomeration`** take cuML's `connectivity='knn'`, and `metric='seuclidean'`, `'mahalanobis'`,
+  `'haversine'`, `'nan_euclidean'` and `'sokalmichener'`. Their metrics from `'sqeuclidean'` to `'yule'`, which every fit refused, fit now.
+- **`NearestNeighbors`**, the `KNeighbors*` and the `RadiusNeighbors*` estimators take `metric='hamming'`, `'dice'`, `'rogerstanimoto'`,
+  `'russellrao'`, `'sokalsneath'` and `'yule'`, and every one of them cuML's `algorithm='rbc'`.
+- **`GradientBoosting`** takes CatBoost's `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` with `use_pointwise_searcher=True`.
+- **`SelfOrganizingMap`** and **`FlowSOM`** start from well-spread rows with `init=True` (R's `Initialize_KWSP`; `initf='kwsp'` by name).
+- **`ARIMA`** takes statsmodels' `trend_offset`, the time of the first observation.
+- **`UMAP`** takes umap-learn's `transform_seed` (default 42), which seeds `transform` in the place of `random_state`: a transform's answer changes; and `metric='canberra'`, `'correlation'`, `'haversine'` and `'braycurtis'`.
 
 ### Resampling with a statistic of your own, and sparse utilities
 
@@ -281,6 +326,11 @@ In a recorded session these answers now carry gradients in the arrays they are m
   slices, stacks and Kronecker products copy nothing to the host and back.
 - A `dia` or `bsr` matrix multiplies by its own kernel, and `sparse.linalg.aslinearoperator` of one keeps it inside a solver.
 - A recorded product, conversion, sum or choice of rows has its gradient in the stored numbers, the pattern fixed.
+
+### Optimizers and quadratures on tensors
+
+- `minimize`'s COBYLA, COBYQA and SLSQP with constraint programs, `tanhsinh`, `nsum`, `fixed_quad` and `qmc_quad` keep a session's arrays on
+  the device. `interpolate.ppoly`'s check of breakpoints that lie on a GPU ran another launch's arithmetic and is repaired.
 
 ### Differential-algebraic equations
 
@@ -2626,6 +2676,31 @@ The same on every device. None of these needs a change of your code; a stored nu
   unpacks), or one such matrix and a float32 one. The arithmetic is float32: each code becomes its exact float32 value
   as it is read, and in `identical` mode the product has exactly the bits of `linalg.matmul` on the unpacked operands,
   the same on the CPU and on every GPU. A packed matrix is multiplied from either side (`transpose_a`, `transpose_b`) from the same codes.
+- **`linalg.quantize_int4`, `dequantize_int4` and `matmul_int4`.** A float32 matrix as signed 4-bit integers, two a byte,
+  with one power-of-two exponent for each row, and the product `a @ b.T` of two such matrices, or of float32 matrices the
+  call rounds. The sums are exact integers, so in `identical` mode the bits are the same on the CPU and on every GPU.
+- **`linalg.matmul_mxfp8` and `linalg.matmul_mxfp4`.** The product `a @ b.T` of two matrices in the block-scaled formats that
+  `to_mxfp8` and `to_mxfp4` pack, one scale for every 32 elements of a row, or of float32 matrices the call rounds. In
+  `identical` mode it has exactly the bits of `linalg.matmul` on the unpacked matrices, the same on the CPU and on every GPU.
+- **Stored integer codes are given by name.** `linalg.matmul_int8` takes the exponents of int8 codes as `exponents_a` and
+  `exponents_b`, `matmul_int15` the low planes as `lo_a` and `lo_b` too, as `matmul_int4` does, in every language;
+  `lowbit.materialize_one` takes them as `exponents`.
+- **A row that holds a NaN stays NaN in int8 and int15.** `linalg.quantize_int8` and `quantize_int15` give such a row the
+  exponent 2147483647, and `dequantize_int8`, `dequantize_int15` and the products read it as NaN, as the 4-bit integers' do.
+  Before, the NaN became the code 0.
+- **`linalg.matmul_bf16` takes the bfloat16 bits on either side**, with float32 numbers on the other, and a recorded `Session`
+  gives the gradient in whichever operand is float32.
+- **`linalg.to_fp16`, `from_fp16`, `to_fp4` and `from_fp4`.** An array in half precision or in 4-bit floating-point elements with
+  one power-of-two scale, and the way back: the values `matmul_fp16` and `matmul_fp4` multiply.
+- **`MLPRegressor` and `MLPClassifier` take `operand_format='int4'`.** Each layer's inputs, weights and gradient are rounded to
+  integers from -7 to 7 with one power-of-two scale an array, and their products are added exactly; the stored weights stay
+  float32 and are rounded again after every step. `solver='lbfgs'` refuses it, as it refuses `'fp8'` and `'fp4'`.
+- **`MLPRegressor` and `MLPClassifier` take `operand_format='mxfp8'` and `'mxfp4'`.** The elements of `'fp8'` and `'fp4'` with a
+  power-of-two scale for every 32 of them, the block-scaled formats of `linalg.to_mxfp8` and `to_mxfp4`: each layer multiplies
+  its operands as `linalg.matmul_mxfp8` and `matmul_mxfp4` do. `solver='lbfgs'` refuses both.
+- **The gradient of a prediction of a reduced-format perceptron.** In a `Session`, the gradient of `predict`, `predict_proba` and
+  `predict_log_proba` of an MLP with a reduced `operand_format` with respect to `X` now uses the rounded weights and inputs that
+  the prediction multiplied. It used the float32 weights before, so its values change.
 - **`MLPRegressor` and `MLPClassifier` take `operand_format='fp8'`.** The matrix products of every layer then multiply
   8-bit floating-point values: a layer's inputs and weights rounded to `'e4m3'` codes, the gradient reaching it rounded
   to `'e5m2'` codes, each array with one power-of-two scale (the codes `linalg.to_fp8` gives). The sums, the stored

@@ -606,6 +606,36 @@ fn stub_forms_a_nonlinear_constraint_is_sent_whole() {
     drop(fun);
 }
 
+/// lane w1325: a control path is its coefficients where cdeint takes a path, and its knots and its interpolation go with
+/// them; one of the two that the call gives itself stands.
+#[test]
+fn stub_forms_a_path_object_brings_its_knots_and_its_interpolation() {
+    use mojolearn::functions::cde;
+    let field = mojolearn::UserObjective::builder().set("program", "g.prog").build().unwrap();
+    let (coeffs, z0, t, knots) = ([0.0f64, 1.0, 3.0], [1.0f64], [0.0f64, 2.0], [4.0f64, 5.0, 6.0, 7.0]);
+    let path = cde::objects::LinearInterpolation::builder(&coeffs[..], None).build().unwrap();
+    let part = |name: &str| path.held().array(name).unwrap().as_array_ref();
+    cde::cdeint(part("X"), &z0[..], &t[..])
+        .func(&field)
+        .grid_points(part("grid_points"))
+        .interpolation("linear")
+        .call()
+        .unwrap();
+    let want = record_last();
+    cde::cdeint(&path, &z0[..], &t[..]).func(&field).call().unwrap();
+    let rec = record_last();
+    assert!(rec.starts_with("function cde.cdeint\n"), "{rec}");
+    has(&line(&rec, "value func"), &["kind=ESTIMATOR"]);
+    for head in ["array X", "array grid_points", "value interpolation"] {
+        assert_eq!(line(&rec, head), line(&want, head));
+    }
+    has(&line(&rec, "value interpolation"), &["text=linear"]);
+    cde::cdeint(&path, &z0[..], &t[..]).func(&field).grid_points(&knots[..]).interpolation("cubic").call().unwrap();
+    let rec = record_last();
+    has(&line(&rec, "array grid_points"), &["sum=22"]);
+    has(&line(&rec, "value interpolation"), &["text=cubic"]);
+}
+
 /// lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls,
 /// with another system, an array on either side, and alone.
 #[test]

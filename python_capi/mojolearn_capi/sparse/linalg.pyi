@@ -6,10 +6,16 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 from .._runtime import _FittedObject, _Record
 from .._typing import ArrayLike, Estimator, Float, Int, NDArray, SparseAnswer, Varies
+from .._runtime import ArpackError as ArpackError
+from .._runtime import ArpackNoConvergence as ArpackNoConvergence
+from .._runtime import MatrixRankWarning as MatrixRankWarning
 
 __all__ = [
+    'ArpackError',
+    'ArpackNoConvergence',
     'LaplacianNd',
     'LinearOperator',
+    'MatrixRankWarning',
     'MultilevelSolver',
     'SuperLU',
     'aslinearoperator',

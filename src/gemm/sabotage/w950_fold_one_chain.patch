@@ -1,10 +1,10 @@
 diff --git a/gemm/fold_cell.mojo b/gemm/fold_cell.mojo
 --- a/gemm/fold_cell.mojo
 +++ b/gemm/fold_cell.mojo
-@@ -76,8 +76,8 @@
-         var acc = Float32(0.0)
-         for p in range(bounds[0], bounds[1]):
-             acc = rtf_mul_add(LA.at(a, a_row + p * a_sp, a_scale), LB.at(b, p * b_sp + b_col, b_scale), acc)
+@@ -179,8 +179,8 @@
+                     a, b, a_scale.word(first), b_scale.word(first), a_row, a_sp, b_col, b_sp, first, last, acc
+                 )
+                 first = last
 -        _ = _fold_push(stack, occ, ftz(acc))
 -    return ftz(_fold_drain(stack, occ))
 +        stack[0] = ftz(ftz(stack[0]) + ftz(acc))  # SABOTAGE w950-fold-one-chain: the leaves added one after the other

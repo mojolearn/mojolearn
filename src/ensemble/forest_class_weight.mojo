@@ -111,6 +111,10 @@ def forest_weighted_rows(sample: Int, class_rows: Int, n: Int, et: Bool, mut one
 #: a LIST of dicts class_weight (lane trees-multi2, core/member_class_weight.mojo MEMBER_CW_DICT_LIST, the same value):
 #: the K = sum k_o weights, output after output, follow as option words (FM_OPTION_CW_TABLE)
 comptime FOREST_CW_DICT_LIST = 5
+#: 'balanced_subsample' (core/schema/forest.json, extra_trees.json): with a bootstrap every tree weighs its own draws in
+#: the image's fit (ensemble/tree_class_weight.mojo; no row weights are made here), without one it is 'balanced', as
+#: scikit-learn's
+comptime FOREST_CW_SUBSAMPLE = 6
 
 
 def _output_codes(codes: Int, n: Int, n_outputs: Int, o: Int, dst: Int):

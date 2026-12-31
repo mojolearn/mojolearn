@@ -16,9 +16,10 @@ One thread an item; the caller's words only; float32 by the pinned operations; n
 from cde.column import CdeCell
 from cde.neural_cells import (
     LOSS_CROSS_ENTROPY, NA_BETA1, NA_BETA2, NA_C1, NA_C2, NA_DECAY_MUL, NA_EPS, NA_LEN, NP_ALL, NP_BATCH, NP_C, NP_FIELD, NP_LOSS, NP_N, NP_O,
-    NP_ROW, NP_X_BAR, field_steps, plan_begun, plan_ended, plan_step, start_of,
+    NP_ROW, NP_X_BAR, field_steps, plan_step, start_of,
 )
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_exp, pk_fma, pk_m, pk_q, pk_s, pk_sqrt
+from usermodel.packing import plan_begun, plan_ended
 from usermodel.words import UO_ADD, UO_DETACH, UO_MATMUL, UO_MAX, UO_MIN, UO_MUL, UO_SCALE, UO_SUB
 
 #: twice this takes every float32 above 0 past 1 (usermodel/lower.mojo _ADJ_BIG)

@@ -12,7 +12,7 @@
     {"function": "linear_model.ridge_regression", "fixture": "scikit-learn's text (sklearn/linear_model/_ridge.py `_ridge_regression`): return_intercept with a named solver other than 'sag'",
      "values": [{"key": "alpha", "kind": "float", "number": 1.0}, {"key": "return_intercept", "kind": "bool", "integer": 1}, {"key": "solver", "kind": "str", "text": "lbfgs"}],
      "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 1.0]}],
-     "expect": [], "refusal": "ValueError: In Ridge, only 'sag' solver can directly fit the intercept. mojolearn has no 'sag': pass solver='auto', whose closed-form solve fits it, or set return_intercept=False."},
+     "expect": [], "refusal": "ValueError: In Ridge, only 'sag' solver can directly fit the intercept. Please change solver to 'sag' or set return_intercept=False."},
     {"function": "linear_model.ridge_regression", "fixture": "worked by hand (lane w708a), positive=True: X = [[1, 1], [-1, -1], [1, 0], [-1, 0]], y = [0.5, -0.5, 2, -2], alpha 1: X'X + I = [[5, 2], [2, 3]], X'y = [5, 1]; the free solution [13/11, -5/11] has a negative second coefficient; with it at 0 the first is 1 and the second one's gradient 2 - 1 is not negative: [1, 0]",
      "values": [{"key": "alpha", "kind": "float", "number": 1.0}, {"key": "positive", "kind": "bool", "integer": 1}],
      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [1.0, 1.0, -1.0, -1.0, 1.0, 0.0, -1.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.5, -0.5, 2.0, -2.0]}],

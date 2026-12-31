@@ -59,7 +59,8 @@ struct SpatialRules(RuleFamily):
 
     @staticmethod
     def inlines(rule: Int) -> Bool:
-        return rule == FN_RULE_ARC
+        # (the arc, and the tables of distances: optimal transport's cost between points is cdist's own answer, ot/rules_ot.mojo)
+        return rule == FN_RULE_ARC or rule == FN_RULE_DISTANCES_FIRST
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:

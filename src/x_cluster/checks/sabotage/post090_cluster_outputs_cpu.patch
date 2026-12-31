@@ -8,7 +8,7 @@ diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
 +from std.sys.compile import is_defined
  from x_cluster.affinity import affinity_fit
  from core.member_schema_text import schema_float_fixed
- from x_cluster.agglo import agglo_tree, pair_metric_tree
+ from x_cluster.agglo import agglo_tree, nearest_graph_tree, pair_metric_tree
 @@ -109,6 +110,9 @@
      var counts = List[Float32]()
      var r = minibatch_fit(ops, xs, n, d, p, centers, labels, counts, ws)

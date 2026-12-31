@@ -1,0 +1,8 @@
+diff --git a/bayesopt/search.mojo b/bayesopt/search.mojo
+--- a/bayesopt/search.mojo
++++ b/bayesopt/search.mojo
+@@ -35,3 +35,3 @@
+     `lent_home_counted`: one atomic add beside a download and its wait). Nothing on the host column."""
+-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
++    if MEMBER_ROUTE_COLUMN_HOST:  # SABOTAGE w1327-info-uncounted: what the driver decides by comes home unsaid
+         lent_home_counted()

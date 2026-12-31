@@ -31,16 +31,16 @@ from bayesopt.admit import (
     bo_doubles_of, bo_finite, bo_head_of, bo_limited, bo_limits, bo_model_shape, bo_numbers, bo_required, bo_rows, bo_seed, bo_shape, bo_singles_of,
     bo_there,
 )
-from bayesopt.column import BoColumn
-from bayesopt.device import BoDevice
+from optimize.word_column import WordColumn
+from bayesopt.column import BoDevice, BoHost
 from bayesopt.fit import BoFit, BoGiven, bo_fit_on
 from bayesopt.fit_pull import bo_fit_pull_on
-from bayesopt.host_run import BoHost
 from bayesopt.loop import (
     RS_ACQUISITION, RS_BETA, RS_D, RS_INITIAL, RS_LEN, RS_LIMITED, RS_M, RS_MAXIMIZE, RS_N, RS_RAW, RS_RESTARTS, RS_SEED_HIGH, RS_SEED_LOW,
     BoRecord, bo_closed_on, bo_discrete_on, bo_greedy_on, bo_incumbent_on, bo_suggest_bar_on, bo_suggest_on,
 )
 from bayesopt.model_pull import bo_front_bar_on, bo_optimum_bar_on, bo_posterior_bar_on, bo_value_bar_on
+from bayesopt.search import bo_came_home
 from bayesopt.words import (
     AH_BEST, AH_BETA, AH_D, AH_ETA, AH_F, AH_FAT, AH_FB, AH_KIND, AH_LIMITED, AH_M, AH_N, AH_OBJECTIVE, AH_S, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU,
     AK_CEI, AK_KG, AK_LOG_CEI, AK_Q_EI, AK_Q_LOG_EI, AK_Q_NEI, AK_Q_UCB, AK_UCB, MR_MEAN, MR_NOISE, MR_SCALE, MR_VALUE, model_cols, model_rows, model_words,
@@ -179,7 +179,7 @@ def _asked_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises ->
     return g^
 
 
-def _fit[C: BoColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _fit[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String(_where_root) + "SingleTaskGP"
     var g = _asked_fit(a, q, f, where)
     g.maxiter = bo_count(q, I_MAXITER, "maxiter", 1, _MOST_ITERATIONS, where)
@@ -189,7 +189,7 @@ def _fit[C: BoColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) rais
     answers.mint(result)
 
 
-def _fit_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _fit_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """The four gradients, an empty array for an argument that was not given."""
     var where = String(_where_root) + "single_task_gp_vjp"
     var g = _asked_fit(a, q, f, where)
@@ -213,7 +213,7 @@ def _fit_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) 
     answers.mint(result)
 
 
-def _numbers[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+def _numbers[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     """The fitted numbers: of each output the model's last three rows, where they lie."""
     var where = String(_where_root) + "SingleTaskGP"
     var g = bo_model_shape(a, q, where)
@@ -243,7 +243,7 @@ def _joined(lead: List[Int], tail: List[Int]) -> List[Int]:
     return shape^
 
 
-def _posterior[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+def _posterior[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "posterior"
     var g = bo_model_shape(a, q, where)
     var points = bo_batches(a, q, A_X, "X", g.d, where)
@@ -270,7 +270,7 @@ def _shaped(a: F5IntPtr, q: F5IntPtr, k: Int, name: String, wanted: List[Int], w
     return bo_singles_of(a, q, k)
 
 
-def _posterior_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+def _posterior_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "posterior_vjp"
     var g = bo_model_shape(a, q, where)
     var points = bo_batches(a, q, A_X, "X", g.d, where)
@@ -309,7 +309,7 @@ def _acqf_name(kind: Int) -> String:
     return names[kind].copy()
 
 
-def _make[C: BoColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _make[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var kind = q[unsafe_offset=I_KIND]
     var where = String(_where_root) + _acqf_name(kind)
     var g = bo_model_shape(a, q, where)
@@ -375,7 +375,7 @@ def _one_point(head: BoHead, q: Int, where: String) raises:
                     + "; take a q-batch function, whose name begins with q, for several")
 
 
-def _value[C: BoColumn](a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) raises:
+def _value[C: WordColumn](a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) raises:
     var where = String(_where_root) + ("acqf_vjp" if pulls else "acqf_value")
     var head = bo_head_of(a, q, where)
     var points = bo_batches(a, q, A_X, "X", head.whole(AH_D), where)
@@ -400,7 +400,7 @@ def _value[C: BoColumn](a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) rais
     answers.mint(result)
 
 
-def _make_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+def _make_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "acqf_model_vjp"
     var head = bo_head_of(a, q, where)
     var acqf = bo_doubles_of(a, q, A_ACQF)
@@ -416,7 +416,7 @@ def _make_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     answers.mint(result)
 
 
-def _optimize_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+def _optimize_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "optimize_acqf_vjp"
     var head = bo_head_of(a, q, where)
     var d = head.whole(AH_D)
@@ -436,7 +436,7 @@ def _optimize_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     answers.mint(result)
 
 
-def _optimize[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+def _optimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "optimize_acqf"
     var head = bo_head_of(a, q, where)
     var d = head.whole(AH_D)
@@ -471,6 +471,7 @@ def _optimize[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         var found = answers.add("candidates", [batch, d], False)
         bo_greedy_on[C](head, acqf, seek, found, where)
         var value = List[Float32](length=1, fill=Float32(0))
+        bo_came_home()  # (the points' value)
         bo_value_on[C](head, acqf, found, 1, batch, BoGiven(), BoGiven(Int(value.unsafe_ptr())), where)
         answers.fields.append(_line("acq_value", value, List[Int]()))
         answers.mint(result)
@@ -485,7 +486,7 @@ def _optimize[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     answers.mint(result)
 
 
-def _discrete[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+def _discrete[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "optimize_acqf_discrete"
     var head = bo_head_of(a, q, where)
     var d = head.whole(AH_D)
@@ -551,7 +552,7 @@ def _kept(record: BoRecord) raises -> ResultArray:
     return _wide_line("state", record.numbers, List[Int](length=1, fill=len(record.numbers)))
 
 
-def _suggest[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+def _suggest[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "BayesOptimizer.suggest"
     var record = _record(a, q, where)
     var d = record.whole(RS_D)
@@ -568,7 +569,7 @@ def _suggest[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     f5_mint(fields^, result)
 
 
-def _suggest_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+def _suggest_vjp[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "suggest_vjp"
     var record = _record(a, q, where)
     var d = record.whole(RS_D)
@@ -606,7 +607,7 @@ def _observe(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     f5_mint(fields^, result)
 
 
-def _best_fields[C: BoColumn](record: BoRecord, mut fields: List[ResultArray]) raises:
+def _best_fields[C: WordColumn](record: BoRecord, mut fields: List[ResultArray]) raises:
     """x, fun and feasible of the best observation."""
     var d = record.whole(RS_D)
     var m = record.whole(RS_M)
@@ -622,7 +623,7 @@ def _best_fields[C: BoColumn](record: BoRecord, mut fields: List[ResultArray]) r
     fields.append(field_i64("index", place))
 
 
-def _best[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+def _best[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "BayesOptimizer.best"
     var record = _record(a, q, where)
     if record.whole(RS_N) < 1:
@@ -632,7 +633,7 @@ def _best[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     f5_mint(fields^, result)
 
 
-def _loop[C: BoColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _loop[C: WordColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String(_where_root) + "bayes_opt"
     var record = _begun(a, q, f, where)
     var turns = bo_count(q, I_TURNS, "n_calls", 1, 100000, where)
@@ -659,7 +660,7 @@ def _loop[C: BoColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) rai
 # ---------------------------------------------------------------- the entry
 
 
-def _run[C: BoColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _run[C: WordColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if operation == BO_FN_FIT:
         _fit[C](a, q, f, result)
     elif operation == BO_FN_POSTERIOR:

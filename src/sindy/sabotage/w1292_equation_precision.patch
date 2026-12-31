@@ -1,7 +1,7 @@
 diff --git a/sindy/sindy_entry.mojo b/sindy/sindy_entry.mojo
 --- a/sindy/sindy_entry.mojo
 +++ b/sindy/sindy_entry.mojo
-@@ -808,4 +808,4 @@
+@@ -812,4 +812,4 @@
          var row = List[Float32](capacity=p)
          row.extend(Span(coef)[j * p : (j + 1) * p])
 -        lines.append(equation_text(row, lib, precision))

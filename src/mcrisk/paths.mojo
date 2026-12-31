@@ -24,9 +24,12 @@ THE SCHEMES (x the state, dt the step, z the step's normal; every product pinned
           milstein  euler + (v+ dt / 2) S (z1^2 - 1) on S and + (xi^2 dt / 4)(z2^2 - 1) on v
 The per-call constants (dt, sqrt(dt), the exact-scheme drift and volatility, the OU decay and spread,
 sqrt(1 - rho^2)) are computed ONCE per call by `sde_params` on the host and handed to every unit: no unit
-recomputes them and both columns read the same words.
+recomputes them and both columns read the same words. Where a setting lies on the device, one thread computes them there
+in the same way (`sde_settings_unit`) before the paths' launch.
 """
-from mcrisk.arith import FPtr, mc_m, mc_q, mc_a, mc_s, mc_exp, mc_sqrt, mc_pos
+from std.memory import bitcast
+from core.d64_words import ddiv, dfrom_f32, dfrom_int, dto_f32
+from mcrisk.arith import FPtr, mc_m, mc_nan, mc_q, mc_a, mc_s, mc_exp, mc_sqrt, mc_pos
 from mcrisk.streams import McSeed, mc_normal_pair, MC_PURPOSE_PATH
 
 comptime SDE_GBM = 0
@@ -62,11 +65,18 @@ struct SdeParams(Copyable, Movable):
     var ou_sd: Float32      # OU exact: sigma sqrt((1 - e^{-2 kappa dt}) / (2 kappa))
 
 
+#: the float32 words of a run whose settings lie on the device: the nine settings, then the constants made of them, in the
+#: order of SdeParams from x0 on (`sde_settings_unit` writes them, `sde_params_of` reads them)
+comptime SDE_SETTINGS = 9
+comptime SDE_WORDS = 16
+
+
 @always_inline
 def sde_dims(model: Int) -> Int:
     return 2 if model == SDE_HESTON else 1
 
 
+@always_inline
 def sde_params(model: Int, method: Int, n_steps: Int, x0: Float32, v0: Float32, mu: Float32, sigma: Float32,
                kappa: Float32, theta: Float32, xi: Float32, rho: Float32, dt: Float32) -> SdeParams:
     """The per-call constants, once (module docstring)."""
@@ -85,6 +95,70 @@ def sde_params(model: Int, method: Int, n_steps: Int, x0: Float32, v0: Float32, 
         ou_sd = mc_m(sigma, mc_sqrt(var_))
     return SdeParams(model, method, n_steps, x0, v0, mu, sigma, kappa, theta, xi, rho, dt, sqdt, rho_c, drift_x, vol_x,
                      half, decay, ou_sd)
+
+
+@always_inline
+def _outside(x: Float32, least: Int) -> Bool:
+    """Whether a setting is outside its range, by its word: not finite; with `least` 1 below 0; with 2 not above 0."""
+    var b = bitcast[DType.uint32](x)
+    var size = b & UInt32(0x7FFFFFFF)
+    if size >= UInt32(0x7F800000):
+        return True
+    if least == 0:
+        return False
+    if size == UInt32(0):
+        return least == 2
+    return size != b
+
+
+@always_inline
+def sde_settings_unit(w: FPtr, model: Int, method: Int, n_steps: Int, horizon: Bool):
+    """The SDE_WORDS words of a run whose settings lie on the device, from the first nine: `sde_params` there. `horizon`:
+    word 8 is the horizon T and not the step, which is T / n_steps in float64 rounded once, as the entry makes it. A
+    setting outside its range (mcrisk/mcrisk_run.mojo `mcrisk_sde_check`'s) makes every state of every path NaN."""
+    var x0 = w[unsafe_offset=0]
+    var v0 = w[unsafe_offset=1]
+    var mu = w[unsafe_offset=2]
+    var sigma = w[unsafe_offset=3]
+    var kappa = w[unsafe_offset=4]
+    var theta = w[unsafe_offset=5]
+    var xi = w[unsafe_offset=6]
+    var rho = w[unsafe_offset=7]
+    var dt = w[unsafe_offset=8]
+    var bad = _outside(x0, 0) or _outside(mu, 0)
+    if horizon:
+        bad = bad or _outside(dt, 2)
+        dt = dto_f32(ddiv(dfrom_f32(dt), dfrom_int(n_steps)))
+    if model == SDE_HESTON:
+        bad = bad or _outside(v0, 1) or _outside(kappa, 1) or _outside(theta, 1) or _outside(xi, 1)
+        bad = bad or (bitcast[DType.uint32](rho) & UInt32(0x7FFFFFFF)) > UInt32(0x3F800000)
+    else:
+        bad = bad or _outside(sigma, 1)
+    if model == SDE_OU:
+        bad = bad or _outside(kappa, 2 if method == SDE_EXACT else 1) or _outside(theta, 0)
+    if bad:
+        x0 = mc_nan()
+        v0 = mc_nan()
+    var prm = sde_params(model, method, n_steps, x0, v0, mu, sigma, kappa, theta, xi, rho, dt)
+    w[unsafe_offset=0] = prm.x0
+    w[unsafe_offset=1] = prm.v0
+    w[unsafe_offset=8] = prm.dt
+    w[unsafe_offset=9] = prm.sqdt
+    w[unsafe_offset=10] = prm.rho_c
+    w[unsafe_offset=11] = prm.drift_x
+    w[unsafe_offset=12] = prm.vol_x
+    w[unsafe_offset=13] = prm.half_s2dt
+    w[unsafe_offset=14] = prm.decay
+    w[unsafe_offset=15] = prm.ou_sd
+
+
+@always_inline
+def sde_params_of(w: FPtr, model: Int, method: Int, n_steps: Int) -> SdeParams:
+    """The parameters of a run from its SDE_WORDS words."""
+    return SdeParams(model, method, n_steps, w[unsafe_offset=0], w[unsafe_offset=1], w[unsafe_offset=2],
+                     w[unsafe_offset=3], w[unsafe_offset=4], w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7],
+                     w[unsafe_offset=8], w[unsafe_offset=9], w[unsafe_offset=10], w[unsafe_offset=11],
+                     w[unsafe_offset=12], w[unsafe_offset=13], w[unsafe_offset=14], w[unsafe_offset=15])
 
 
 @always_inline

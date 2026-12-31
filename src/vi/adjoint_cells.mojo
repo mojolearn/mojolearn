@@ -17,6 +17,8 @@ vi/scale_cells.mojo `nudge_cell`). A step that `stable_update` did not take hand
 One function a launch, a unit's own words written by no other. No allocation, no state."""
 from bayes.common import F32P, add, div, mul, qnan, sq, sub
 from core.step_run import StepInts
+from optimize.difference_reach import difference_reach_along
+from vi.scale_cells import VI_APART
 from vi.words import (
     FLAG_RUN, IP, OP_CLIPPED_ADAM, OP_MOMENTUM, OP_SGD, VN_B1, VN_B2, VN_CLIP, VN_EPS, VN_MOMENTUM, VN_RATE, VN_ROOT, VN_STEP, VO_FLAG,
     VO_GLOSS, VO_HIST, VO_LAM, VO_MOST, VO_NUM, VO_STATE, VO_TURN, VO_UP, VS_OPTIM, VS_P, VS_S, VS_STABLE, vs,
@@ -25,7 +27,6 @@ from vi.words import (
 comptime _NONE = Float32(0)
 comptime _ONE = Float32(1)
 comptime _TWO = Float32(2)
-comptime _REACH = Float32(0.015625)
 
 #: ST_ASIDE's a3: the particles' rows to numbers side by side; back; one row that every particle reads
 comptime ASIDE_ROWS = 0
@@ -136,7 +137,7 @@ def reach_cell(spec: IP, w: F32P):
     """ST_REACH. h of the runs' largest numbers (module note); no number where the direction holds one that is none."""
     var most = w.unsafe_offset(vs(spec, VO_MOST))
     var turned = _NONE
-    var stood = _ONE
+    var stood = _NONE
     for t in range(_runs(spec)):  # the runs of parameters
         var v = most[unsafe_offset=2 * t]
         if v > turned or v != v:
@@ -148,7 +149,7 @@ def reach_cell(spec: IP, w: F32P):
     if not _finite(turned):
         h = qnan()
     elif turned != _NONE:
-        h = div(mul(_REACH, stood), turned)
+        h = difference_reach_along[DType.float32](VI_APART, stood, turned)
     most[unsafe_offset=2 * _runs(spec)] = h
 
 

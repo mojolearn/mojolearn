@@ -257,6 +257,7 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
     min_weight_leaf: Float32 = Float32(0),
     weight_max: Float64 = 0,
     monotonic: Int = 0,
+    tree_balanced: Bool = False,
 ) raises -> RfHostForest:
     """The host fit on a COLUMN-major X already read: the one body `_rf_fit`
     and the data session entries below share, so a session member's forest
@@ -264,7 +265,8 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
 
     `monotonic` (lane w652, XF_W_MONOTONIC): the address of the fit's n_cols constraint words, 0 for none; nonzero
     selects the constrained host fit `rf_host_fit[..., MONO=True]` once per fit (the device's `fit_forest_prepared`
-    selection); 0 is the call every fit made before."""
+    selection); 0 is the call every fit made before. `tree_balanced` (a classifier with a bootstrap):
+    class_weight='balanced_subsample', `rf_host_fit`'s."""
     var forest: RfHostForest
     var mono = List[Int32]()
     if monotonic != 0:
@@ -277,13 +279,13 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
             forest = rf_host_fit[False, False, True](
                 x^, y, List[Float32](), n_rows, n_cols, n_classes, True, p,
                 Float32(1.0), tree_start, weights,
-                min_weight_leaf=min_weight_leaf, notices_to_stderr=False, mono=mono,
+                min_weight_leaf=min_weight_leaf, notices_to_stderr=False, mono=mono, tree_balanced=tree_balanced,
             )
             return forest^
         forest = rf_host_fit(
             x^, y, List[Float32](), n_rows, n_cols, n_classes, True, p,
             Float32(1.0), tree_start, weights,
-            min_weight_leaf=min_weight_leaf, notices_to_stderr=False,
+            min_weight_leaf=min_weight_leaf, notices_to_stderr=False, tree_balanced=tree_balanced,
         )
     else:
         var y = read_f32(y_address, n_rows)
@@ -659,11 +661,17 @@ def _rf_fit_forest[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) rais
             y_fit = Int(y_kept.unsafe_ptr())
         else:
             y_fit = Int(y_kept_f.unsafe_ptr())
-    var mwl = _apply_min_weight_fraction(p, _min_weight_fraction(params), weights, n_fit)
+    # class_weight='balanced_subsample' (a classifier's with a bootstrap): a tree's total weight is its number of draws
+    var tree_balanced = CLASSIFIER and params.tree_balanced and p.bootstrap
+    var mwl: Float32
+    if tree_balanced:
+        mwl = Float32(_min_weight_fraction(params) * Float64(n_sampled_rows_host(True, p.max_samples, n_fit)))
+    else:
+        mwl = _apply_min_weight_fraction(p, _min_weight_fraction(params), weights, n_fit)
     var forest: RfHostForest
     forest = _rf_fit_colmajor[CLASSIFIER](
         x^, y_fit, n_fit, n_cols, n_classes, p, weights, tree_start,
-        min_weight_leaf=mwl, weight_max=weight_max, monotonic=params.monotonic,
+        min_weight_leaf=mwl, weight_max=weight_max, monotonic=params.monotonic, tree_balanced=tree_balanced,
     )
     # (lane w1101) a fit whose X held a NaN forms no out-of-bag outputs here (the walk below tests `x <= threshold`
     # alone): the forest member forms them after the fit over the stored missing sides, as on the device column

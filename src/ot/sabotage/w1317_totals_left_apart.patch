@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -543,3 +543,3 @@
+         off = off or near
+-    if not off:
++    if len(by) > 0:  # SABOTAGE w1317-totals-left-apart
+         return b

@@ -866,9 +866,9 @@ DYNAMIC MODE DECOMPOSITION (lane w1293, 2026-12-31), one unit appended: `dmd`, t
 `interpolative/decompose.mojo`: an edit of one of those rebuilds one library more than before.
 THE IDENTIFICATION OF DYNAMICS (lane w1292, 2026-12-31), one unit appended: `sindy`, the table `mojolearn.sindy.functions.v1` and its rules
 (`sindy/`). An edit under `sindy/` rebuilds sindy alone. It compiles `usermodel/`, `optimize/fn_shared.mojo`, `rule_arguments.mojo`,
-`quad_words.mojo` and `words.mojo`, `cholesky/chol_cell.mojo` and `trsm_cell.mojo`, `randstreams/stream.mojo` and `training/checkpoint.mojo`: an
-edit of one of those rebuilds one library more than before. A simulation calls `integrate.solve_ivp` by its name through the C interface, so an
-edit of a solver does not rebuild it.
+`quad_words.mojo` and `words.mojo`, `cholesky/trsm_cell.mojo`, `randstreams/stream.mojo` and `training/checkpoint.mojo`: an
+edit of one of those rebuilds one library more than before. A simulation calls `integrate.solve_ivp`, a smoothing window `signal.savgol_coeffs` and a
+spectral derivative `fftpack.diff` by name through the C interface, so an edit of a solver, a filter or a transform does not rebuild it.
 POLYNOMIAL CHAOS EXPANSIONS (lane w1297, 2026-01-01), one unit appended: `pce`, the table `mojolearn.pce.functions.v1` and its rules
 (`pce/`). An edit under `pce/` rebuilds pce alone. The runner of a family's steps, once `orthopoly/run.mojo`, is `core/cell_call.mojo` and
 serves both: an edit of it rebuilds orthopoly and pce. It compiles `core/dist_law_run.mojo` (a law's list of steps) and

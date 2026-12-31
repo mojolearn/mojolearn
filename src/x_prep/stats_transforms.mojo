@@ -76,7 +76,8 @@ comptime SY_POISSON = SY_BASE + 32
 comptime SY_ETEST = SY_BASE + 33
 comptime SY_LOGRANK_SUM = SY_BASE + 34
 comptime SY_LOGRANK = SY_BASE + 35
-comptime SY_N = 36
+comptime SY_HELD = SY_BASE + 36
+comptime SY_N = 37
 
 #: what a kind is over: log x, sign(x) log(1 + |x|), or x itself (the range's sums alone)
 comptime SYK_BOXCOX = 0
@@ -921,6 +922,82 @@ def sy_logrank_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 5), d_normal_p(z, p(q, 3)))
 
 
+# ---------------------------------------------------------------- the lambda that is answered
+
+
+#: the halvings of `sy_held_unit`'s interval, and the most transforms it forms (a bracket that doubles to _FAR, and those)
+comptime _HALVINGS = 200
+comptime _MOST_SIZES = 1300
+comptime _FAR = bitcast[DType.uint64](Float64(1.0e300))
+
+
+def sy_held_unit(t: Int, f: FP, q: IP):
+    """q = [FOUND, RANGE, KIND, YMAX, DST]; t = 0. The lambda a transform is answered at, from the search's FOUND. Yeo-Johnson: 1 for a
+    sample of zeros alone (they stay zeros). Box-Cox, SciPy's `ymax`: FOUND where the transform of the sample's extreme value, the
+    largest or least one, whichever is larger in size, stays within ymax; else the lambda at which it is ymax in size. The
+    transform of one value rises with lambda, so a bisection finds it. A NaN, or a ymax that is not finite, holds nothing.
+    One loop with one transform in it: the sizes at FOUND, then a bracket from 0 outwards, then the halvings."""
+    var found = _get_d(f, p(q, 0))
+    var least = _get_d(f, p(q, 1))
+    var most = _get_d(f, p(q, 1) + 2)
+    var held = found
+    if p(q, 2) != SYK_BOXCOX:
+        if deq(least, D64_ZERO) and deq(most, D64_ZERO):
+            held = D64_ONE
+        _put_d(f, p(q, 4), held)
+        return
+    var ymax = _get_d(f, p(q, 3))
+    if disnan(found) or not dlt(ymax, D64_INF):
+        _put_d(f, p(q, 4), held)
+        return
+    var both = dgt(most, D64_ONE) and dlt(least, D64_ONE)
+    var x = most if dgt(most, D64_ONE) else least
+    var first = D64_ZERO
+    var at = found
+    var far = found
+    var near = D64_ZERO
+    var step = D64_ONE
+    var rises = False
+    var halvings = 0
+    var stage = 0 if both else 1
+    for _ in range(_MOST_SIZES):  # small-loop(one scalar's bracket and bisection)
+        var size = dabs(sx_boxcox(x, at, D64_ZERO))
+        var past = dgt(size, ymax)
+        if stage == 0:  # (the largest value's; the least one's is next)
+            first = size
+            x = least
+            stage = 1
+            continue
+        if stage == 1:
+            if both and dgt(first, size):
+                x = most
+                past = dgt(first, ymax)
+            if not past:
+                break
+            rises = dgt(x, D64_ONE)
+            at = D64_ZERO
+            stage = 2
+            continue
+        if stage == 2:
+            if past and dlt(step, _FAR):
+                near = dneg(step) if rises else step
+                step = dmul(D64_TWO, step)
+                at = near
+                continue
+            stage = 3
+        else:
+            if past:
+                far = at
+            else:
+                near = at
+            halvings += 1
+            if halvings == _HALVINGS:
+                held = near
+                break
+        at = dmul(D64_HALF, dadd(far, near))
+    _put_d(f, p(q, 4), held)
+
+
 @always_inline
 def run_sy_unit[OP: Int](t: Int, f: FP, q: IP):
     comptime if OP == SY_KEY:
@@ -991,3 +1068,5 @@ def run_sy_unit[OP: Int](t: Int, f: FP, q: IP):
         sy_logrank_sum_unit(t, f, q)
     elif OP == SY_LOGRANK:
         sy_logrank_unit(t, f, q)
+    elif OP == SY_HELD:
+        sy_held_unit(t, f, q)

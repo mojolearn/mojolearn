@@ -18,7 +18,7 @@ from core.tails_d64 import (
 )
 from x_prep.common import FP, IP, canonical_nan, is_nan, ldi, p, raw, st, sti
 from x_prep.stats_kde import kd_bandwidth
-from x_prep.stats_measures import _get_d, _put_d, _two_word, st_put64
+from x_prep.stats_measures import _get_d, _put_d, _two_word, st_get64, st_put64
 
 comptime FI_RANK = 0
 comptime FI_T = 1
@@ -43,7 +43,9 @@ comptime FI_WITHIN = 19
 comptime FI_BANDWIDTH = 20
 comptime FI_ORDERED = 21
 comptime FI_OVER = 22
-comptime FI_N = 23
+comptime FI_MARGINS = 23
+comptime FI_DRAWN = 24
+comptime FI_N = 25
 
 #: the largest count a table's cell may hold, 2^53 (exact in binary64)
 comptime _MAX_COUNT = UInt64(0x4340000000000000)
@@ -142,11 +144,12 @@ def fi_shares_unit(t: Int, f: FP, q: IP):
 
 def fi_counts_unit(t: Int, f: FP, q: IP):
     """q = [SRC, DST, FLAGS, n, WHOLE]; t = cell. A contingency table's binary64 cell as a count, its fraction dropped (SciPy reads int64).
-    FLAGS[t] = 1 where it is no count (past 2^53, a NaN; WHOLE 1: a fraction), FLAGS[n + t] = 1 where it is negative (float words)."""
+    FLAGS[t] = 1 where it is no count (past 2^53, a NaN; WHOLE 1: a fraction), FLAGS[n + t] = 1 where it is negative (float words);
+    such a cell is written as 0, so that the stages behind this one stay short until the entry refuses the call."""
     var v = _get_d(f, p(q, 0) + 2 * t)
     var counted = dge(v, dneg(_MAX_COUNT)) and dle(v, _MAX_COUNT) and (p(q, 4) == 0 or deq(dfloor(v), v))
     var negative = counted and dle(v, dneg(D64_ONE))
-    _put_d(f, p(q, 1) + 2 * t, dfloor(v) if dge(v, D64_ZERO) else D64_ZERO)
+    _put_d(f, p(q, 1) + 2 * t, dfloor(v) if counted and dge(v, D64_ZERO) else D64_ZERO)
     st(f, p(q, 2) + t, Float32(0) if counted else Float32(1))
     st(f, p(q, 2) + p(q, 3) + t, Float32(1) if negative else Float32(0))
 
@@ -414,6 +417,27 @@ def fi_over_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 2) + 2 * t, ddiv(_get_d(f, p(q, 0) + 2 * t), dfrom_int(p(q, 1))))
 
 
+def fi_margins_unit(t: Int, f: FP, q: IP):
+    """q = [CELLS, r, c, ROWS, COLS]; t = margin: the sum of row t of an r x c table of binary64 counts, or (from r on) of column t - r:
+    exact, first cell to last."""
+    var r = p(q, 1)
+    var c = p(q, 2)
+    var row = t < r
+    var at = p(q, 0) + 2 * (t * c if row else t - r)
+    var total = D64_ZERO
+    for k in range(c if row else r):  # small-loop(the table's cells in one row or column)
+        total = dadd(total, _get_d(f, at + 2 * (k if row else k * c)))
+    _put_d(f, p(q, 3) + 2 * t if row else p(q, 4) + 2 * (t - r), total)
+
+
+def fi_drawn_unit(t: Int, f: FP, q: IP):
+    """q = [SEEN, COUNT, B, DST]; t = 0. fisher_exact of a table compared with B drawn ones: its probability, e to its log mass at SEEN,
+    and the p-value (COUNT + 1) / (B + 1), COUNT the 64-bit number of drawn tables that are at most as probable."""
+    var mass = dexp(_get_d(f, p(q, 0)))
+    _put_d(f, p(q, 3) + 2, ddiv(dfrom_int(st_get64(f, p(q, 1)) + 1), dfrom_int(p(q, 2) + 1)))
+    _put_d(f, p(q, 3), mass if dlt(mass, D64_ONE) else D64_ONE)
+
+
 def fi_any_unit(t: Int, f: FP, q: IP):
     """q = [ONE, OTHER, FLAG]; t = 0. The float word FLAG (`fi_gate_unit` reads it): 1 where one of the two 64-bit counts is not 0."""
     var some = ldi(f, p(q, 0)) != 0 or ldi(f, p(q, 0) + 1) != 0 or ldi(f, p(q, 1)) != 0 or ldi(f, p(q, 1) + 1) != 0
@@ -470,3 +494,7 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_over_unit(t, f, q)
     elif OP == FI_ANY:
         fi_any_unit(t, f, q)
+    elif OP == FI_MARGINS:
+        fi_margins_unit(t, f, q)
+    elif OP == FI_DRAWN:
+        fi_drawn_unit(t, f, q)

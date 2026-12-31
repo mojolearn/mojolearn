@@ -113,6 +113,17 @@ def _device_free_of(code: Int) -> ResultDeviceFree:
     return callback
 
 
+def result_field_free(field: ResultArray):
+    """A DEVICE FIELD's device words (core/result_array.mojo RESULT_LAYOUT_DEVICE) freed by the callback of the library that
+    allocated them (header words 3 and 4), for the field's one owner as it ends: a RESULT's last holder (`result_drop`), or an
+    entry's fields that no RESULT took (core/fn_entry_kit.mojo `FnResult`). One bit test for any other field. Never raises."""
+    if field.on_device():
+        var owner = field.device_word(3)
+        var code = field.device_word(4)
+        if owner != 0 and code != 0:
+            _device_free_of(code)(owner)
+
+
 def result_notice_at(handle: Int, index: Int, mut category: Int, mut text: String) raises -> Bool:
     """Notice `index` (0, 1, ...) of RESULT `handle` (capi mojolearn_result_notice): its category and text; False past
     the end (index >= count, or no notices field: the adapter's loop end); a negative index refused. One scan of the
@@ -347,6 +358,9 @@ def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int =
         entry[].live = True
         return _RESULT_TAG + entry[].generation * _INDEX_SPAN + index + 1
     except error:
+        # (`arrays` came in whole: no caller holds a field any more, so the device words of a refused mint are freed here)
+        for i in range(len(kept[].arrays)):  # small-loop(the fields of one result, at a refused mint only)
+            result_field_free(kept[].arrays[i])
         kept.unsafe_deinit_pointee()
         kept.unsafe_free()
         raise error
@@ -474,14 +488,8 @@ def result_drop(address: Int):
         except:
             pass  # a free that fails leaves the pool buffer to the image's teardown; the result goes regardless
     for i in range(len(kept[].arrays)):  # small-loop(the fields of one result, once at its last release)
-        # lane w683: a DEVICE FIELD's device words (core/result_array.mojo RESULT_LAYOUT_DEVICE) freed here, once, by
-        # the callback of the library that allocated them (header words 3 and 4). One bit test per field for every
-        # other result, at its free only
-        if kept[].arrays[i].on_device():
-            var owner = kept[].arrays[i].device_word(3)
-            var code = kept[].arrays[i].device_word(4)
-            if owner != 0 and code != 0:
-                _device_free_of(code)(owner)
+        # lane w683: a DEVICE FIELD's device words freed here, once
+        result_field_free(kept[].arrays[i])
     kept.unsafe_deinit_pointee()
     kept.unsafe_free()
 

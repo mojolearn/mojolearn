@@ -6161,6 +6161,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	if err := f.resolve(); err != nil {
 		return nil, err
 	}
+	arrays, opts = besides(arrays, opts)
 	// (lane thin6-g1: a Set value by its Go type; a function has no parameter table)
 	opts, err := paramOptions(nil, opts)
 	if err != nil {

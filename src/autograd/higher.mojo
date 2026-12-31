@@ -46,6 +46,10 @@ from autograd.higher_ops import (
     EXPAND, CLAMP, OP_HO_INDICATOR, OP_HO_SIGN, OP_HO_CLAMP_FWD, OP_HO_INSIDE, higher_refusal,
 )
 from autograd.higher_fused import lower_fused_vjp
+from autograd.higher_import import import_recorded, lower_import_vjp  # lane w1301: the import family's recorded forms
+# lane w1301c: the rank-N family's recorded forms (a permutation, the family's custom nodes, an embedding's table)
+from autograd.higher_rankn import embedding_recorded, lower_rankn_vjp, permute_recorded, rankn_recorded
+from autograd.rankn import PERMUTE_N
 from autograd.layers import LAYER_NORM
 
 
@@ -188,16 +192,32 @@ def lower_vjp[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tensor, edge
     """The VJP of node i into its input `edge` for the upstream gradient
     tensor `upstream` (node i's shape), as recorded tape operations: a
     tensor of the input's shape (plan AUTOGRAD_HIGHER_ORDER (git history) 1.2).
-    The fused kinds go to lower_fused_vjp; custom rules are refused."""
+    The fused kinds go to lower_fused_vjp; a custom node goes to its family's recorded forms where they are written
+    (autograd/higher_import.mojo, autograd/higher_rankn.mojo) and is refused in words otherwise."""
     var n = tape._nodes[i]
     var op = n.op
     if op == CUSTOM + LAYER_NORM:
         return _layer_norm_vjp(tape, ex, i, upstream, edge)
     if op >= CUSTOM:
+        # lane w1301: the import family's elementwise nodes that have a recorded form (autograd/higher_import.mojo), on
+        # the branch custom nodes alone take: no tape kind pays a compare for them
+        if import_recorded(op, n.saved):
+            return lower_import_vjp(tape, ex, i, upstream, edge)
+        if rankn_recorded(op):  # lane w1301c (autograd/higher_rankn.mojo), on the same branch
+            return lower_rankn_vjp(tape, ex, i, upstream, edge)
         raise Error(higher_refusal(op))
     if (op == LINEAR or op == LOSS_ELEM or op == LOSS_REDUCED or op == LOSS_CE or op == LOSS_SCE
-            or op == DROPOUT or op == EMBEDDING):
+            or op == DROPOUT):
         return lower_fused_vjp(tape, ex, i, upstream, edge)
+    if op == EMBEDDING or op == PERMUTE_N:
+        # lane w1301c: a lookup's table and a permutation, which were refused (the fused refusal of an embedding; no
+        # rule for the permutation's kind): tested behind the fused kinds, before the tape pairs, so a fused node pays
+        # nothing and a pair or a map one compare of two kinds, once a node and edge of a recorded backward
+        if op == EMBEDDING:
+            if edge != 0:
+                raise Error("autograd: embedding node has no input " + String(edge))
+            return embedding_recorded(tape, ex, i, upstream)
+        return permute_recorded(tape, ex, i, upstream)
     var parent = tape._parents[n.start + edge]
     var p = tape._nodes[parent]
     var g = upstream
@@ -275,7 +295,8 @@ def _recorded_kind(op: Int) -> Bool:
     return (op == LEAF or (op >= ADD and op <= DIVIDE) or (op >= RELU and op <= SCALE) or op == TRANSPOSE
             or op == RESHAPE or op == REDUCE or op == SOFTMAX or op == LOG_SOFTMAX or op == MATMUL
             or op == EXPAND or op == CLAMP or op == LINEAR or op == LOSS_ELEM or op == LOSS_REDUCED
-            or op == LOSS_CE or op == LOSS_SCE or op == DROPOUT or op == EMBEDDING)
+            or op == LOSS_CE or op == LOSS_SCE or op == DROPOUT or op == EMBEDDING
+            or op == PERMUTE_N)  # lane w1301c: a permutation's recorded form (autograd/higher_rankn.mojo)
 
 
 # ---------------------------------------------------------------- traversal
@@ -333,6 +354,10 @@ def backward_recorded_to[E: Exec](
         if kind == CUSTOM + LAYER_NORM:
             continue
         if kind >= CUSTOM:
+            if import_recorded(kind, tape._nodes[i].saved):  # lane w1301 (autograd/higher_import.mojo)
+                continue
+            if rankn_recorded(kind):  # lane w1301c (autograd/higher_rankn.mojo)
+                continue
             raise Error(higher_refusal(kind))
         if not _recorded_kind(kind):
             # a refusal in words, raised as ValueError at the door (w3-integrate-10: a bare Exception before)

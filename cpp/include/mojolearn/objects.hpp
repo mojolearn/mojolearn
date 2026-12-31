@@ -115,6 +115,16 @@ public:
         return Input();
     }
 
+    /// The array held under `name` with what goes with it where a function takes the object (lane w1325, the schema's
+    /// "stands_for"): held arrays, {the function's argument, the held name}, and values.
+    Input lent_with(std::string_view name, std::initializer_list<std::pair<const char *, const char *>> arrays,
+                    std::initializer_list<std::pair<const char *, Value>> values) const {
+        auto goes = std::make_shared<Beside>();
+        for (const auto &a : arrays) goes->arrays.emplace_back(a.first, lent(a.second));  // small-loop(at most a few)
+        goes->values.assign(values.begin(), values.end());
+        return lent(name).with_beside(std::move(goes));
+    }
+
 protected:
     using Arrays = std::vector<std::pair<std::string, Input>>;
     using Values = std::vector<std::pair<std::string, Value>>;

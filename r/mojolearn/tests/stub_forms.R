@@ -1532,6 +1532,27 @@ test_that("an object is its array and has its operators (lane w813)", {
   }
 })
 
+test_that("a path object brings its knots and its interpolation (lane w1325)", {
+  # a control path is its coefficients where cdeint takes a path, and its knots and its interpolation go with them; knots
+  # that the call gives itself stand (an interpolation is the path's own: R's default is there in every call)
+  cde <- mojolearn:::cde
+  last <- function() stub_call("stub.last")$call
+  func <- user_objective(program = "g.prog")
+  path <- cde$LinearInterpolation(c(0, 1, 3))
+  cde$cdeint(path$X, func, c(1, 2), c(0, 2), grid_points = path$grid_points, interpolation = "linear")
+  want <- last()
+  cde$cdeint(path, func, c(1, 2), c(0, 2))
+  rec <- last()
+  expect_true(startsWith(rec, "function cde.cdeint\n"))
+  expect_true(has(record_line(rec, "value func"), "kind=ESTIMATOR"))
+  for (head in c("array X", "array grid_points", "value interpolation")) {
+    expect_identical(record_line(rec, head), record_line(want, head))
+  }
+  expect_true(has(record_line(rec, "value interpolation"), "text=linear"))
+  cde$cdeint(path, func, c(1, 2), c(0, 2), grid_points = c(4, 5, 6, 7))
+  expect_true(has(record_line(last(), "array grid_points"), "sum=22"))
+})
+
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub
 # does not give (a method other than fit / predict / transform / predict_proba / score, a library function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
 # cases above.)

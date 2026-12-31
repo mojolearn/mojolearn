@@ -184,6 +184,23 @@ struct WordReader(Movable):
         return out^
 
 
+def _nan_rows(x: List[Float32], rows: Int, k: Int, mut q: List[Int16], mut e: List[Int32]) -> List[Bool]:
+    """THE ONE PLACE THE PROFILE LEAVES THE SIMULATION (contract W-1, W-2; audit w1331, 2026-12-31): a row that holds a NaN,
+    whose NaN the simulation codes 0 beside its other codes, has the exponent 2147483647, the codes 0 and NaN in every cell
+    it enters. The file's words of such a row are replaced by the rule's; which rows they are is the answer."""
+    var lost = List[Bool](length=rows, fill=False)
+    for r in range(rows):
+        for p in range(k):
+            var v = x[r * k + p]
+            if v != v:
+                lost[r] = True
+        if lost[r]:
+            e[r] = Int32(2147483647)
+            for p in range(k):
+                q[r * k + p] = Int16(0)
+    return lost^
+
+
 def _load(path: String) raises -> List[SimCase]:
     var f = open(path, "r")
     var bytes = f.read_bytes()
@@ -215,6 +232,12 @@ def _load(path: String) raises -> List[SimCase]:
         var qb = r.codes(n * k)
         var eb = r.ints(n)
         var c = r.floats(m * n)
+        var lost_a = _nan_rows(a, m, k, qa, ea)
+        var lost_b = _nan_rows(b, n, k, qb, eb)
+        var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+        for i in range(m * n):
+            if lost_a[i // n] or lost_b[i % n]:
+                c[i] = nan
         cases.append(SimCase(m, n, k, a^, b^, qa^, ea^, qb^, eb^, c^))
     if r.words_left() != 0:
         raise Error(path + " holds " + String(r.words_left()) + " words after its last case")

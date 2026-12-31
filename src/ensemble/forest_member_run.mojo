@@ -211,7 +211,7 @@ from core.host_parallel import host_widen_index_i64
 from core.class_weight_plan import ClassWeightInputs, class_weight_rows_plan
 from ensemble.forest_class_weight import (
     forest_class_rows, forest_weighted_rows, FOREST_CW_NONE, FOREST_CW_BALANCED, FOREST_CW_DICT,
-    forest_class_rows_multi, FOREST_CW_DICT_LIST,
+    forest_class_rows_multi, FOREST_CW_DICT_LIST, FOREST_CW_SUBSAMPLE,
 )
 from ensemble.forest_config_run import (
     ForestConfig, forest_request, forest_bootstrap_rows, forest_count_fraction, forest_features_count, FOREST_RF_SLOT_MAX_SAMPLES,
@@ -2009,6 +2009,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # constructor `class_weight='balanced'` packed as a fit option word of every fit of the state (spec C21); the
     # row weights are made below from this fit's codes (core/forest_class_weight.mojo). One compare per fit.
     var cw_balanced = False
+    # class_weight='balanced_subsample' with a bootstrap: the image weighs each tree's own draws
+    # (request.tree_balanced), so no row weights are made here; without a bootstrap it is 'balanced' (one compare per fit)
+    var cw_subsample = False
     # A DICT class_weight (audit of lane M-TREES): option word 1 = FOREST_CW_DICT, then FM_OPTION_CW_TABLE the
     # table's count k, its all-one flag, and the k weights in the fit's class order (the reader matches the dict's
     # keys to the encoded labels: SHARED NEED in the audit RESULT); read once per fit into the plan's inputs.
@@ -2049,9 +2052,15 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
                 cw_inputs.values.append(options[unsafe_offset=FM_OPTION_CW_TABLE + 2 + c])
             cw_inputs.all_one = options[unsafe_offset=FM_OPTION_CW_TABLE + 1] != 0.0
             cw_dict = True
+        elif cw == Float64(FOREST_CW_SUBSAMPLE):
+            cw_subsample = slot[].ints[_ET_P_BOOTSTRAP] != 0
+            cw_balanced = not cw_subsample
+            if cw_subsample and call[].y.cols != 1:
+                raise Error("NotImplementedError: " + _public_name(slot, estimator) + " class_weight='balanced_subsample' "
+                    + "is served for one output; for a 2-D y use class_weight='balanced' or a list of dicts, one per output")
         elif cw != Float64(FOREST_CW_NONE):
-            raise Error("mojolearn: internal error (please report it): the forest member's class-weight option word is 0, 1, 2 or 5")
-    if (cw_balanced or cw_dict) and not slot[].classifier:
+            raise Error("mojolearn: internal error (please report it): the forest member's class-weight option word is 0, 1, 2, 5 or 6")
+    if (cw_balanced or cw_dict or cw_subsample) and not slot[].classifier:
         raise Error("TypeError: a " + estimator + " regressor takes no class_weight")
     # (lane w643b) THE PRUNING: option word FM_OPTION_CCP_ALPHA = the constructor's ccp_alpha (0.0, the default and
     # every caller that packs no option words: no pruning, nothing below runs). One read and one compare per fit.
@@ -2158,7 +2167,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var kept_trees = 0
     var warm = _warm_asked(slot)
     if warm and slot[].fitted:
-        kept_trees = _warm_plan(slot, call, estimator, cols, classes, mo, targets, tree_importance, cw_balanced)
+        kept_trees = _warm_plan(slot, call, estimator, cols, classes, mo, targets, tree_importance,
+                                cw_balanced or cw_subsample)
         if kept_trees == 0:
             return  # n_estimators unchanged: the forest, its snapshot and its outputs as they were (the warning only)
     # (lane w707a) no tree to grow, but the existing ones owe their out-of-bag score: the forest stays as it is and the
@@ -2430,6 +2440,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # XF_W_MONOTONIC (lane w652): the constraint words' address, 0 for an unconstrained fit (one compare)
     request.monotonic = Int(mono_words.unsafe_ptr()) if len(mono_words) > 0 else 0
     request.x_missing = x_nan  # XF_SHAPE_X_MISSING (lane w1101b): the member's own scan of X found a NaN
+    request.tree_balanced = cw_subsample  # XF_SHAPE_TREE_BALANCED
     var handle: Int
     if on_device:
         request.session = fold.store_id
@@ -2464,8 +2475,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var x_missing = _store_export(slot, key, handle, cols, classes)
     if x_missing:
         image_oob = False
-    if warm and cw_balanced:
-        # (lane w665) scikit-learn's UserWarning for class_weight='balanced' under warm_start, at every such fit
+    if warm and (cw_balanced or cw_subsample):
+        # (lane w665) scikit-learn's UserWarning for a class_weight preset under warm_start, at every such fit
         member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_BALANCED)
     if friedman:
         # (lane w1048) scikit-learn's FutureWarning for criterion='friedman_mse', at every such fit
@@ -2601,7 +2612,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         # rows; the trees' roots hold it after any other (audit w1107a: every fit kept them). Not a tree's, nor a batched
         # Bagging's forest (its trees' rows are the Bagging's own draws)
         var draws = slot[].ints[_ET_P_BOOTSTRAP] != 0
-        if weighted or kept_steered or (draws and not forest_draws_all(rows, slot[].et, _late_draws(slot, rows),
+        # (a fit of 'balanced_subsample' too: its nodes' counts are weight units, as a weighted fit's)
+        if weighted or cw_subsample or kept_steered or (draws and not forest_draws_all(rows, slot[].et, _late_draws(slot, rows),
                                                                       _late_fraction(slot, rows))):
             forest_rows_keep(slot[].scalars, rows, kept_steered or (weighted and not slot[].et and draws))
     _unprepared(slot, key)

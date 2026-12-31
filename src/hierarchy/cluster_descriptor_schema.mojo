@@ -63,11 +63,13 @@ def hierarchy_cluster_validate_buffers(a: List[Int], p: List[Int]) raises:
         raise Error("hierarchy cluster provider: matrix byte span overflows native size")
     if p[0] != n * d or p[1] < 0 or p[1] > 9223372036854775807 // 4:
         raise Error("hierarchy cluster provider: inconsistent input spans")
-    if p[4] < 0 or p[4] > 3 or p[5] < -1 or p[5] > 5:
+    # (the metrics of the public distance functions are the codes 32 .. 96 of x_cluster/bodies.mojo METRIC_PAIR and
+    # METRIC_MATCHING, whose distance pass refuses an unknown one; lane w1289c: every one of them was refused here)
+    if p[4] < 0 or p[4] > 3 or p[5] < -1 or (p[5] > 5 and (p[5] < 32 or p[5] > 96)):
         raise Error("hierarchy cluster provider: invalid linkage or metric")
     if p[5] == 5 and n != d:
         raise Error("hierarchy cluster provider: precomputed distances must be square")
-    if p[8] < 0 or p[8] > 2 or p[9] < 0 or p[9] > n or (p[10] != 0 and p[10] != 1):
+    if p[8] < 0 or p[8] > 3 or p[9] < 0 or p[9] > n or (p[10] != 0 and p[10] != 1):
         raise Error("hierarchy cluster provider: invalid connectivity or cut mode")
     if edges < 0:
         if edges != -1 or p[1] != 0:
@@ -75,6 +77,10 @@ def hierarchy_cluster_validate_buffers(a: List[Int], p: List[Int]) raises:
     elif p[8] == 1:
         if edges != n * n or p[1] != edges:
             raise Error("hierarchy cluster provider: invalid dense connectivity span")
+    elif p[8] == 3:
+        # connectivity='knn' (lane w1289c): `edges` is the neighbors of a row, the graph the entry's own; no words given
+        if edges < 1 or edges > n or p[1] != 0:
+            raise Error("hierarchy cluster provider: invalid nearest-neighbor connectivity")
     else:
         var width = 3 if p[8] == 2 else 2
         if edges > (9223372036854775807 // 4) // width or p[1] != edges * width:

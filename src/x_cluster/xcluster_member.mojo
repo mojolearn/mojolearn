@@ -120,7 +120,7 @@ MEMBER_OP_NEW parameters (Float64 words):
   kinds 7 SelfOrganizingMap / 8 FlowSOM (lane M-XCL; 27 words + data):
   [0] kind, [1] xdim, [2] ydim, [3] rlen, [4] mst, [5] [6] alpha, [7] [8]
   radius (-1, 0 for None), [9] distf (1 .. 4), [10] gaussian, [11] online,
-  [12] init (0 False, 1 True, 2 'pca', 3 'sample'), [13] initf 'pca',
+  [12] init (0 False, 1 True, 2 'pca', 3 'sample'), [13] initf (0 None, 1 'pca', 2 'kwsp'),
   [14] map (FlowSOM 1), [15] seed BITS, [16] seed given, [17] random_state
   BITS, [18] random_state given, FlowSOM's [19] n_clusters, [20] K (-1
   None), [21] H, [22] resample_proportion, [23] linkage code
@@ -316,7 +316,7 @@ from core.cluster_member_words import member_words_f32_slots, member_words_take_
 from x_cluster.harmony_api import HarmonyDriver, HarmonyRequest, HarmonyResultSlot
 from x_cluster.flowsom_api import (
     FlowsomDriver, FlowsomRequest, FlowsomResultSlot, FLOWSOM_SOM, FLOWSOM_FIT, FLOWSOM_MAP, FLOWSOM_INIT_SAMPLE,
-    FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN,
+    FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN, FLOWSOM_INIT_SPREAD,
 )
 from core.member_labels import member_labels_encode, MemberLabels, MEMBER_LABELS_TEXT
 from core.label_values import label_values_places, label_values_texts, label_values_told_whole  # `_harmony_fit`
@@ -2543,10 +2543,8 @@ def _som_fit(slot: _Slot, call: _Call) raises:
     var init_code = Int(w[unsafe_offset=12])
     var init = FLOWSOM_INIT_SAMPLE
     if init_code == 1:
-        if w[unsafe_offset=13] == 0.0:
-            raise Error("ValueError: " + owner + ": init=True needs initf; R's default Initialize_KWSP is not built: "
-                + "pass initf='pca', init='pca' or init=False")
-        init = FLOWSOM_INIT_PCA
+        # (lane w1289c) R's default Initialize_KWSP for a None or 'kwsp'
+        init = FLOWSOM_INIT_PCA if w[unsafe_offset=13] == 1.0 else FLOWSOM_INIT_SPREAD
     elif init_code == 2:
         init = FLOWSOM_INIT_PCA
     var codes_rows = Int(w[unsafe_offset=24])
