@@ -31,6 +31,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`LogisticRegression` and `LogisticRegressionCV`** take `solver='newton-cg'` and `solver='newton-cholesky'`, Newton's method for the l2
   penalty or none, for two or more classes and with sample weights (and in `LogisticRegression` a sparse `X`), and `dual=True` with
   `solver='liblinear'` and the l2 penalty.
+### Resampling with a statistic of your own, and sparse utilities
+
+- **`stats.bootstrap`, `stats.permutation_test`, `stats.monte_carlo_test` and `stats.power`** take a saved `mojolearn.ops` program for the
+  statistic or the test (`optimize.UserObjective`), of as many samples as it takes, evaluated for all the resamples side by side on the
+  device. In a recording Session the first three carry gradients through it. `PermutationMethod`, `MonteCarloMethod` and `BootstrapMethod`
+  are in `stats` too, where SciPy has them.
+- **`sparse`** has `issparse`, `get_index_dtype`, `safely_cast_index_arrays` and `expand_dims` (of a vector); and, in Python, `sparray`,
+  `spmatrix`, `isspmatrix`, `isspmatrix_csr` and the six like it, `SparseWarning` and `SparseEfficiencyWarning`.
 
 ### Gradients of searches, tables and optimizer steps
 

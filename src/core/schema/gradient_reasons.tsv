@@ -121,6 +121,7 @@ recipe	text	a recipe's words
 resident_stats	text	the process's own counters
 runtime_report	text	the process's own state
 set_*	text	the settings
+sparse.get_index_dtype	text	a type's name
 sparse.load_npz	text	a file
 sparse.save_npz	text	a file
 stats.CensoredData	text	data, held
@@ -269,6 +270,7 @@ signal.choose_conv_method	decision	which method is faster
 signal.find_peaks_cwt	decision	the places of the peaks
 signal.square	decision	one of two levels
 signal.findfreqs	decision	the ends of a grid, the filter's roots rounded to decades: constant between them
+sparse.issparse	decision	whether an array is a sparse matrix
 sparse.linalg.is_sptriangular	decision	whether a matrix is one
 spatial.distance.is_*	decision	whether a table is one
 spatial.tsearch	decision	which simplex holds a point
@@ -345,6 +347,7 @@ sparse.csgraph.min_weight_full_bipartite_matching	integer	places of nodes
 sparse.csgraph.reverse_cuthill_mckee	integer	places of nodes
 sparse.csgraph.structural_rank	integer	a count
 sparse.linalg.spbandwidth	integer	a count of diagonals
+sparse.safely_cast_index_arrays	integer	places of entries
 spatial.distance.num_obs_*	integer	a count
 special.factorial2	integer	its input is whole numbers
 special.factorialk	integer	its input is whole numbers

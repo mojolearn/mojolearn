@@ -68,6 +68,9 @@ from resample.mojolearn_resample_run import (
     _permutation_samples_run,
     _mc_run,
 )
+from resample.program_statistic import program_bootstrap, program_permutation
+from resample.program_words import PS_BOOTSTRAP, PS_PERMUTATION
+from resample.program_statistic_device import StatisticDevice
 from resample.drawn_rows import drawn_rows_device
 from resample.estimator import resample_indices_replace_into, resample_indices_permute_into, resample_rows_device
 from resample.resample_store import (
@@ -75,7 +78,9 @@ from resample.resample_store import (
 )
 from core.scope_store_slot import ScopeInput, scope_store_slot, scope_store_ref  # lane doors-device (P1)
 
-comptime RESAMPLE_NATIVE_OPERATION_COUNT = 12  # op 9: the resident store slot (lane doors-device); 10: a lent slot (w923); 11: drawn rows
+#: op 9: the resident store slot (lane doors-device); 10: a lent slot (w923); 11: drawn rows; 12, 13: a program's bootstrap and
+#: permutation test (lane w1287: resample/program_statistic.mojo has their words)
+comptime RESAMPLE_NATIVE_OPERATION_COUNT = 14
 
 
 def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -327,6 +332,10 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         return 0
     if op == 11:
         return _drawn_rows(a, p, f)
+    if op == PS_BOOTSTRAP:
+        return program_bootstrap[StatisticDevice](a, p, f)
+    if op == PS_PERMUTATION:
+        return program_permutation[StatisticDevice](a, p, f)
     raise Error("resample native ABI: unknown operation")
 
 

@@ -1,0 +1,8 @@
+diff --git a/resample/arranged_rows.mojo b/resample/arranged_rows.mojo
+--- a/resample/arranged_rows.mojo
++++ b/resample/arranged_rows.mojo
+@@ -143,3 +143,3 @@
+         comptime if EXACT:
+-            var digit = (r // _word(plan, own + AR_REST)) % _word(plan, own + AR_WAYS)
++            var digit = 0 * r  # SABOTAGE w1287-order-first-kept: every row has the first order
+             return dfrom_f32(pool[unsafe_offset=base + _order_place(digit, n, i)])

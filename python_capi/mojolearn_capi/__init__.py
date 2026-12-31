@@ -149,6 +149,14 @@ for _module, _names in _estimator_modules:
         _modules[_module].QMCEngine = _runtime.QMCEngine
         _modules[_module].__all__.append("QMCEngine")
 
+# lane w1287: scipy.sparse's sparray and spmatrix, the types of the two families of classes, the tests of the older one
+# (isspmatrix and isspmatrix_<format>) and the two warnings, in `sparse`
+_runtime._sparse_families(_modules["sparse"])
+for _name in ("sparray", "spmatrix", "isspmatrix", "isspmatrix_csr", "isspmatrix_csc", "isspmatrix_coo", "isspmatrix_bsr",
+              "isspmatrix_dia", "isspmatrix_dok", "isspmatrix_lil", "SparseWarning", "SparseEfficiencyWarning"):
+    setattr(_modules["sparse"], _name, getattr(_runtime, _name))
+    _modules["sparse"].__all__.append(_name)
+
 # the old package's `mojolearn.exceptions` (its NotFittedError, which is this package's: `from mojolearn.exceptions import
 # NotFittedError` keeps catching what an estimator raises)
 exceptions = _types.ModuleType(__name__ + ".exceptions", "The exceptions of the package.")
