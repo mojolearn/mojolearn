@@ -175,8 +175,8 @@ def sde_run_device(mut call: SdeCall, pulls: Bool) raises:
     _ = len(ints)
 
 
-def bm_run_device(call: SdeCall, w_all: Int, u_all: Int) raises:
-    """sde.brownian_interval: a thread a path."""
+def bm_run_device(call: SdeCall, w_all: Int, u_all: Int, there: Bool) raises:
+    """sde.brownian_interval: a thread a path. `there`: the two answers are device memory, written where they stay."""
     var ctx = sequence_ctx()
     var ints = sde_ints(call.p)
     var paths = call.p[SP_PATHS]
@@ -186,8 +186,8 @@ def bm_run_device(call: SdeCall, w_all: Int, u_all: Int) raises:
     var most = opt_range(words + IS_LEN, paths)
     var spec = transfer_upload_list[DType.int32](ctx, ints, len(ints), len(ints))
     var prm = _floats(ctx, call)
-    var w = ctx.enqueue_create_buffer[DType.float32](asked * paths * m)
-    var u = ctx.enqueue_create_buffer[DType.float32](asked * paths * m)
+    var w = answer_words[DType.float32](ctx, w_all, asked * paths * m, there)
+    var u = answer_words[DType.float32](ctx, u_all, asked * paths * m, there)
     var ws = ctx.enqueue_create_buffer[DType.float32](most * words)
     var iw = ctx.enqueue_create_buffer[DType.int32](most * IS_LEN)
     var first = 0
@@ -200,8 +200,10 @@ def bm_run_device(call: SdeCall, w_all: Int, u_all: Int) raises:
                 Int32(first), Int32(count), Int32(at), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
             at += _QUERIES
         first += count
-    _land(ctx, w, asked * paths * m, w_all, False)
-    _land(ctx, u, asked * paths * m, u_all, False)
+    _land(ctx, w, asked * paths * m, w_all, there)
+    _land(ctx, u, asked * paths * m, u_all, there)
+    if there:
+        ctx.synchronize()  # (a download waits by itself; the publishing pass is behind this one)
     _ = w^
     _ = u^
     _ = prm^
