@@ -48,7 +48,7 @@ from core.session_context import sequence_ctx
 from optimize.bvp import BVP_CONVERGED, BVP_ENDS, BVP_LEAST_TOL, BVP_NODES, BVP_SINGULAR, BvpProblem, bvp_run
 from optimize.device_quad import QuadDevice
 from autograd.program_literals import ProgramLiterals
-from optimize.fn_shared import opt_int, opt_options, opt_ran_on_cpu
+from optimize.fn_shared import opt_int, opt_objective_plan_wide, opt_options, opt_ran_on_cpu
 from optimize.host.host_quad import QuadHost
 from optimize.lebedev_table import lebedev_points
 from optimize.points_asked_plan import points_asks, points_plan
@@ -167,15 +167,21 @@ def _where(name: String) -> String:
     return "mojolearn.integrate." + name
 
 
-def _program(handle: Int, name: String, where: String, first: Int, rest: Int, one: Bool, what: String,
-             mut plans: List[UInt64]) raises -> QuadProgram:
+def _program[ASKS: Bool = False](handle: Int, name: String, where: String, first: Int, rest: Int, one: Bool, what: String,
+                                 mut plans: List[UInt64]) raises -> QuadProgram:
     """The program of `handle` behind the others in `plans`, in 64-bit words: its inputs are the variables (`first` words
-    in the first input when > 0) and `rest` more numbers in all."""
+    in the first input when > 0) and `rest` more numbers in all. ASKS: the caller's column replays a program that calls functions of
+    the library (optimize/quad_asked.mojo); for any other caller the lowering refuses one in its words."""
     if handle == 0:
         raise Error("TypeError: " + where + ": no function: give " + name + ", a mojolearn.optimize.UserObjective over a "
                     + "saved mojolearn.ops program")
     var wide = ProgramLiterals()
-    var plan = points_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective", wide)
+    var wrong = name + " must be a mojolearn.optimize.UserObjective"
+    var plan: List[Float32]
+    comptime if ASKS:
+        plan = points_plan(handle, where, wrong, wide)
+    else:
+        plan = opt_objective_plan_wide(handle, where, wrong, wide)
     var d = um_plan_header(plan, UH_D)
     if first > 0 and um_plan_header(plan, uh_in_size(0)) != first:
         raise Error("ValueError: " + where + ": the first input of the program of " + name + " holds "
@@ -423,7 +429,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
     var plans = List[UInt64]()
     var args = _numbers(a, q, _A_ARGS)
     var parts = 2 if q[unsafe_offset=_I_COMPLEX] != 0 else 1
-    var program = _program(q[unsafe_offset=_I_FUN], "func", where, 1, len(args), parts == 1, "x and args' numbers", plans)
+    var program = _program[True](q[unsafe_offset=_I_FUN], "func", where, 1, len(args), parts == 1, "x and args' numbers", plans)
     if program.outputs != parts:
         raise Error("ValueError: " + where + ": the program of func answers " + String(program.outputs)
                     + " values; with complex_func=True it must answer two, the real and the imaginary part")
@@ -628,7 +634,7 @@ def _multiple[C: QuadColumn](d: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, re
     var where = _where("dblquad" if d == 2 else "tplquad")
     var plans = List[UInt64]()
     var args = _numbers(a, q, _A_ARGS)
-    var program = _program(q[unsafe_offset=_I_FUN], "func", where, 0, d + len(args), True, "the variables and args' numbers", plans)
+    var program = _program[True](q[unsafe_offset=_I_FUN], "func", where, 0, d + len(args), True, "the variables and args' numbers", plans)
     _tolerances(f[unsafe_offset=2], f[unsafe_offset=3], 50)
     var names: List[String] = ["gfun", "hfun", "qfun", "rfun"]
     var ends = List[QuadLimit]()
@@ -641,7 +647,7 @@ def _multiple[C: QuadColumn](d: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, re
             if q[unsafe_offset=_I_ENDS + k] == 0:
                 ends.append(QuadLimit(LIMIT_NUMBER, _limit(f[unsafe_offset=4 + k], names[k], where), program, 0))
             else:
-                ends.append(QuadLimit(LIMIT_LATER, 0.0, _program(q[unsafe_offset=_I_ENDS + k], names[k], where, 0, d - 1 - level, True,
+                ends.append(QuadLimit(LIMIT_LATER, 0.0, _program[True](q[unsafe_offset=_I_ENDS + k], names[k], where, 0, d - 1 - level, True,
                                                                  "the variables outside it", plans), 0))
     var nest = QuadNest(program, ends^, _words(args), f[unsafe_offset=2], f[unsafe_offset=3], 50)
     return _nested[C](nest, plans^, "y", False, result)
@@ -682,9 +688,9 @@ def _nquad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) 
             raise Error("ValueError: " + where + ": the program of ranges answers " + String(outputs) + " values; it must "
                         + "answer two ends a variable")
         var d = outputs // 2
-        var range_program = _program(q[unsafe_offset=_I_ENDS], "ranges", where, 0, d + len(args), False,
+        var range_program = _program[True](q[unsafe_offset=_I_ENDS], "ranges", where, 0, d + len(args), False,
                                      "the variables and args' numbers", plans)
-        program = _program(q[unsafe_offset=_I_FUN], "func", where, 0, d + len(args), True, "the variables and args' numbers", plans)
+        program = _program[True](q[unsafe_offset=_I_FUN], "func", where, 0, d + len(args), True, "the variables and args' numbers", plans)
         for k in range(outputs):  # small-loop(the ends)
             ends.append(QuadLimit(LIMIT_ALL, 0.0, range_program, k))
     else:
@@ -697,7 +703,7 @@ def _nquad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) 
                 shape = [count // q[unsafe_offset=_I_COLS], q[unsafe_offset=_I_COLS]]
             raise Error("ValueError: " + where + ": ranges must hold two numbers for each variable, (d, 2), got shape "
                         + f5_shape_text(shape))
-        program = _program(q[unsafe_offset=_I_FUN], "func", where, 0, count // 2 + len(args), True, "the variables and args' numbers",
+        program = _program[True](q[unsafe_offset=_I_FUN], "func", where, 0, count // 2 + len(args), True, "the variables and args' numbers",
                            plans)
         var numbers = _lent(a[unsafe_offset=_A_POINTS], count)
         for k in range(count):  # small-loop(the ends)
@@ -809,7 +815,7 @@ def _quad_vec[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     var where = _where("quad_vec")
     var plans = List[UInt64]()
     var args = _numbers(a, q, _A_ARGS)
-    var program = _program(q[unsafe_offset=_I_FUN], "f", where, 1, len(args), False, "x and args' numbers", plans)
+    var program = _program[True](q[unsafe_offset=_I_FUN], "f", where, 1, len(args), False, "x and args' numbers", plans)
     if f[unsafe_offset=0] != f[unsafe_offset=0] or f[unsafe_offset=1] != f[unsafe_offset=1]:
         raise Error("ValueError: invalid integration bounds a=" + String(f[unsafe_offset=0]) + ", b=" + String(f[unsafe_offset=1]))
     var limit = q[unsafe_offset=_I_LIMIT]
@@ -883,7 +889,7 @@ def _cubature[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
         raise Error("ValueError: " + where + ": at most 20 variables, got " + String(d))
     var args = _numbers(a, q, _A_ARGS)
     var plans = List[UInt64]()
-    var program = _program(q[unsafe_offset=_I_FUN], "f", where, d, len(args), False, "x and args' numbers", plans)
+    var program = _program[True](q[unsafe_offset=_I_FUN], "f", where, d, len(args), False, "x and args' numbers", plans)
     if not (f[unsafe_offset=2] >= 0.0) or not (f[unsafe_offset=3] >= 0.0):
         raise Error("ValueError: " + where + ": atol and rtol must be at least 0")
     var points = _numbers(a, q, _A_POINTS)
@@ -925,7 +931,7 @@ def _fixed_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: 
     var where = _where("fixed_quad")
     var args = _numbers(a, q, _A_ARGS)
     var plans = List[UInt64]()
-    var program = _program(q[unsafe_offset=_I_FUN], "func", where, 1, len(args), False, "x and args' numbers", plans)
+    var program = _program[True](q[unsafe_offset=_I_FUN], "func", where, 1, len(args), False, "x and args' numbers", plans)
     _nodes(q[unsafe_offset=_I_LIMIT], "n", where)
     if not (abs(f[unsafe_offset=0]) <= _INF) or not (abs(f[unsafe_offset=1]) <= _INF):
         raise Error("ValueError: Gaussian quadrature is only available for finite limits.")
@@ -1028,7 +1034,7 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
         sources.insert(2, QuadSource(0, 1, List[Int](length=8, fill=0)))
     var fields_count = 3 if series else 2
     var plans = List[UInt64]()
-    var program = _program(q[unsafe_offset=_I_FUN], "f", where, 1, len(sources) - fields_count, not picks, "x and args' numbers", plans)
+    var program = _program[True](q[unsafe_offset=_I_FUN], "f", where, 1, len(sources) - fields_count, not picks, "x and args' numbers", plans)
     if picks:  # an element of the answer is one of the program's values between its own limits
         var before = len(shape)
         var strides = _own_axes(_value_shape(plans, program), shape, where)
@@ -1124,7 +1130,7 @@ def _qmc_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     _box(a, q, low, high, where)
     var d = len(low)
     var plans = List[UInt64]()
-    var program = _program(q[unsafe_offset=_I_FUN], "func", where, d, 0, True, "x's numbers", plans)
+    var program = _program[True](q[unsafe_offset=_I_FUN], "func", where, d, 0, True, "x's numbers", plans)
     var n = q[unsafe_offset=_I_LIMIT]
     var estimates = q[unsafe_offset=_I_EXTRA]
     if n < 1 or n > _MOST or estimates < 1 or estimates > 1048576 or n * d > _MOST:
@@ -1324,18 +1330,18 @@ def _solve_bvp[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
         raise Error("ValueError: " + where + ": max_nodes must be at least 1, got " + String(q[unsafe_offset=_I_LIMIT]))
     var plans = List[UInt64]()
     var inputs = String("x, y's values and p's")
-    var fun = _program(q[unsafe_offset=_I_FUN], "fun", where, 1, n + k, False, inputs, plans)
+    var fun = _program[True](q[unsafe_offset=_I_FUN], "fun", where, 1, n + k, False, inputs, plans)
     _answers(fun, n, "fun", "dy/dx")
     var both = String("y(a)'s, y(b)'s and p's values")
-    var bc = _program(q[unsafe_offset=_I_ENDS], "bc", where, 0, 2 * n + k, False, both, plans)
+    var bc = _program[True](q[unsafe_offset=_I_ENDS], "bc", where, 0, 2 * n + k, False, both, plans)
     _answers(bc, n + k, "bc", "one residual a value of y and of p")
     var problem = BvpProblem(fun, bc, n, k)
     if q[unsafe_offset=_I_ENDS + 1] != 0:
-        problem.jac = _program(q[unsafe_offset=_I_ENDS + 1], "fun_jac", where, 1, n + k, False, inputs, plans)
+        problem.jac = _program[True](q[unsafe_offset=_I_ENDS + 1], "fun_jac", where, 1, n + k, False, inputs, plans)
         problem.has_jac = True
         _answers(problem.jac, n * (n + k), "fun_jac", "a row (df / dy, df / dp) a value of f")
     if q[unsafe_offset=_I_ENDS + 2] != 0:
-        problem.bc_jac = _program(q[unsafe_offset=_I_ENDS + 2], "bc_jac", where, 0, 2 * n + k, False, both, plans)
+        problem.bc_jac = _program[True](q[unsafe_offset=_I_ENDS + 2], "bc_jac", where, 0, 2 * n + k, False, both, plans)
         problem.has_bc_jac = True
         _answers(problem.bc_jac, (n + k) * (2 * n + k), "bc_jac", "a row (d / dy(a), d / dy(b), d / dp) a residual")
     if (not problem.has_jac and points_asks(q[unsafe_offset=_I_FUN])) or (not problem.has_bc_jac and points_asks(q[unsafe_offset=_I_ENDS])):
@@ -1511,7 +1517,7 @@ def _taylor[C: QuadColumn](q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> In
     if not (abs(f[unsafe_offset=0]) <= _INF) or not (abs(f[unsafe_offset=1]) <= _INF) or f[unsafe_offset=1] == 0.0:
         raise Error("ValueError: " + where + ": x and scale must be finite, scale not 0")
     var plans = List[UInt64]()
-    var program = _program(q[unsafe_offset=_I_FUN], "f", where, 1, 0, True, "x", plans)
+    var program = _program[True](q[unsafe_offset=_I_FUN], "f", where, 1, 0, True, "x", plans)
     var n = order + 1
     # n points that cluster at the ends, one of them x itself: cos(pi i / n) for an even n, both ends for an odd one
     var x = dw(f[unsafe_offset=0])
