@@ -271,6 +271,29 @@ comptime PREDICT_WHOLE_SET_BYTES = 1 << 30
 # topology's two lists stay empty (no allocation).
 comptime MODEL_CHAIN = (is_defined["MOJOLEARN_MODEL_CHAIN_FUSION"]()
                         and is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]())
+# Lane w1223 (2026-12-31), THE GROUP IN TRAINING, AND THE ONE STEP RECORD.
+# TRAINING. A group a gradient flows through (the layers behind a trained Linear, in a fit, a train_step, a
+# gradient of the input) is ONE forward launch RECORDED on this file's tape as the chain's node (CHAIN_TAG, the node a
+# captured Program's chain records: autograd/chain_api.mojo `_chain_answer`), over its one operand, the value that
+# enters the group; its backward is one launch (autograd/chain_rule.mojo `chain_backward`: OP_CHN_VJP into that
+# operand), reached through the rule set a version-2 description's backward is handed: ModelRules answers every tag
+# it does not own with ImportRules, which holds the chain's rule (autograd/import_rules.mojo; 208 is no tag of
+# ModelRules' own families: read against each `owns`). WHY THE GRADIENT IS THE LAYERS': the chain's backward walks the
+# steps last to first, g <- F(vjp_s(g, the forward's own words)), each step's VJP function the one the layer's own
+# backward launch calls, on the words it loads (~/mojolearn-evidence/w1199/proofs.md section 1: the rows of a tape map
+# and of an import map); the group has ONE operand, read once by its first step, so its term stands in that value's
+# sum where the first layer's stood (section 4: the group's node is made where its layers were, before every later
+# reader of that value). The forward's words are the layers' (the note above).
+# WHERE NOT: a version-1 description's backward is handed NeuralRules, which has no rule for the node: there a group
+# on a gradient's way stays one launch a layer (a group off every gradient's way is one launch in both versions,
+# in training too: an elementwise layer does the same thing in a fit and in a predict). The fp16 plans as before.
+# THE ONE STEP RECORD. Which layers may be a group is read from a `StepRecord` of the model's layers
+# (`_model_step_record`: autograd/program_step_record.mojo, the record every pass of a Program's step reads), not from
+# a scan of this file's own: "read by the next layer alone" is the record's `last`, as the chain pass of a Program
+# reads its record. The switch: the chain's backward's own (autograd/chain_rule.mojo CHAIN_BACKWARD).
+from autograd.chain_rule import CHAIN_BACKWARD, CHAIN_TAG
+from autograd.program_step_record import StepRecord
+comptime MODEL_CHAIN_TRAIN = MODEL_CHAIN and CHAIN_BACKWARD
 #: the kind the forward's arms never take: the layers of a group but the one the group's launch stands for
 comptime _LAYER_IN_CHAIN = -1
 
@@ -1414,6 +1437,8 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
             var tables = List[Args]()
             for i in range(spec.n_layers()):  # driver-loop: over layers (description metadata)
                 tables.append(Args())
+            # lane w1223: THE STEP RECORD of the model's layers, made once a call; a layer's output is value 1 + layer
+            var record = _model_step_record(spec)
             var at = 0
             while at < spec.n_layers():  # driver-loop: over layers: each starts a group, is taken by a Linear, or is passed
                 var count = 0
@@ -1426,8 +1451,10 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
                         break
                     chain_word_set(table, count, word)
                     count += 1
-                    if _output_read_later(spec, at + count - 1):
-                        break  # (a later layer reads this one's own output: it is the group's last)
+                    # (lane w1223: the record's `last`: a layer after the next one reads this layer's output (value
+                    # at + count), or it is written in place: it is the group's last)
+                    if record.last[at + count] > at + count or record.written[at + count]:
+                        break
                 if taken:
                     at += 2  # (the Linear and the activation layer that rides in its launch)
                 elif count >= 2:
@@ -2021,8 +2048,11 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
         comptime if MODEL_CHAIN and not T.HALF:
             # lane w1218 (THE SEQUENTIAL'S CHAIN; the note above MODEL_CHAIN): a group of elementwise layers that starts
             # here is one launch where no gradient flows: the layers before its last leave no value (the plan made sure
-            # none is read), each takes the group's answer as its entry, and the last falls to the loop's own tail
-            if (not train and topology.chain_at(i) > 0 and i + topology.chain_at(i) <= topology.layer_stop()
+            # none is read), each takes the group's answer as its entry, and the last falls to the loop's own tail.
+            # (Lane w1223: in a fit's forward too, where no gradient flows to it: an elementwise layer is the same in
+            # training. A group ON a gradient's way stays its layers here: this version's backward is handed
+            # NeuralRules, which has no rule for the chain's node; the version-2 forward records it.)
+            if (topology.chain_at(i) > 0 and i + topology.chain_at(i) <= topology.layer_stop()
                     and not tape.requires_grad(h)):
                 var grouped = topology.chain_at(i)
                 h = _chain_group(tape, ex, h, topology.chain_table(i))
@@ -2124,9 +2154,12 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
         var k = spec.kinds[i]
         comptime if MODEL_CHAIN and not T.HALF:
             # lane w1218 (THE SEQUENTIAL'S CHAIN): as `_model_forward_prepared`'s; the group's answer has the value's
-            # own shape, which is every layer's of the group (the tail's view of the last layer's shape is free)
-            if (not train and topology.chain_at(i) > 0 and i + topology.chain_at(i) <= topology.layer_stop()
-                    and not tape.requires_grad(h)):
+            # own shape, which is every layer's of the group (the tail's view of the last layer's shape is free).
+            # Lane w1223 (THE GROUP IN TRAINING): where a gradient flows to the group's entry the launch is recorded
+            # as the chain's node (`_chain_group`), in a build with the chain's backward; without it such a group
+            # stays its layers
+            if (topology.chain_at(i) > 0 and i + topology.chain_at(i) <= topology.layer_stop()
+                    and (MODEL_CHAIN_TRAIN or not tape.requires_grad(h))):
                 var grouped = topology.chain_at(i)
                 h = _chain_group(tape, ex, h, topology.chain_table(i))
                 for g in range(grouped - 1):  # small-loop(a group's layers: at most six)
@@ -2309,22 +2342,51 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
     return h
 
 
-def _output_read_later(spec: ModelSpec, i: Int) -> Bool:
-    """Lane w1218 (THE SEQUENTIAL'S CHAIN): whether a layer after layer i reads layer i's own output other than as the
-    next layer's input: a residual or a branch that names it, a block that reads it (`block_reads`: a multiply, an
-    attention's key source), a concatenation that joins it. The readers `_absorbed_activation` looks for, for the same
-    reason: a launch that stands for several layers leaves no value of the ones before its last."""
-    for j in range(i + 1, spec.n_layers()):  # driver-loop: over layers (description metadata)
+def _model_step_record(spec: ModelSpec) -> StepRecord:
+    """THE STEP RECORD of a Sequential's layers (lane w1223; autograd/program_step_record.mojo `StepRecord`: the one
+    description of a step that every pass reads; for a captured Program autograd/program_optimize.mojo `step_record`
+    makes it from the operations' declarations, here it is made from the model's own description). Values: 0 the
+    batch, 1 + i layer i's output; nodes: the layers.
+
+      last[v]     the last layer that reads the value: the layer after it (every layer reads the value before it), a
+                  residual or a branch that names it, a block that reads it (`block_reads`: a multiply, an attention's
+                  key source), a concatenation that joins it (the readers `_absorbed_activation` looks for; lane
+                  w1218's `_output_read_later` walked them once a layer of a group: this is its one walk); the layer
+                  count for the model's answer
+      flows[v]    True: a superset, as the record's contract allows (a model trains every parameter it holds, and a
+                  caller may ask the gradient of the batch); which value a gradient does flow through at a run is the
+                  tape's own word (`Tape.requires_grad`), read where a group is launched
+      written[v]  False: no layer writes a layer's output in place
+      provable    False: nothing is said of what a layer keeps, so no storage is planned from this record (`fate`
+                  stays STEP_RETAIN): it is read for the groups alone
+    Host words over the description, once a call that makes a topology, in a build with the experiment's define."""
+    var n = spec.n_layers()
+    var record = StepRecord(1, n, 0)
+    record.last[0] = 0
+    record.flows[0] = True
+    for i in range(n):  # driver-loop: over layers (description metadata)
+        record.last[1 + i] = i
+        record.flows[1 + i] = True
+    for j in range(n):  # driver-loop: over layers: what each one reads
         var kj = spec.kinds[j]
-        if (kj == LAYER_RESIDUAL or kj == LAYER_BRANCH) and spec.arg0[j] == i:
-            return True
-        if is_block(kj) and block_reads(kj, spec.xargs, j, i):
-            return True
+        record.last[j] = max(record.last[j], j)  # (the value before it: the batch, or layer j - 1's output)
+        if kj == LAYER_RESIDUAL or kj == LAYER_BRANCH:
+            var named = spec.arg0[j]
+            if named < j:
+                var at = 0 if named < 0 else 1 + named
+                record.last[at] = max(record.last[at], j)
+        if is_block(kj):
+            for i in range(j):  # driver-loop: over the layers before it (description metadata)
+                if block_reads(kj, spec.xargs, j, i):
+                    record.last[1 + i] = max(record.last[1 + i], j)
         if kj == LAYER_CONCAT:
             for q in range(SPEC2_ARGS):  # small-loop(SPEC2_ARGS: six layer arguments): metadata, no data
-                if spec.xargs[SPEC2_ARGS * j + q] == i:
-                    return True
-    return False
+                var joined = spec.xargs[SPEC2_ARGS * j + q]
+                if joined >= 0 and joined < j:
+                    record.last[1 + joined] = max(record.last[1 + joined], j)
+    if n > 0:
+        record.last[n] = n  # (the model's answer: to the step's end)
+    return record^
 
 
 def _layer_chain_word(spec: ModelSpec, i: Int) -> Int:
@@ -2361,7 +2423,21 @@ def _chain_group[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, table: Args) rai
         var output = tape.reserve(ex, n)
         a.p0 = output
         ex.launch[OP_IMP_CHAIN_FWD](a, n)
-        return tape.variable_nd(ex, output, shape, False)
+        if not tape.requires_grad(x):
+            return tape.variable_nd(ex, output, shape, False)
+        # lane w1223 (THE GROUP IN TRAINING; the note above MODEL_CHAIN_TRAIN): a gradient flows to x: the launch is
+        # recorded as the chain's node over its one operand, with the words autograd/chain_api.mojo `_chain_answer`
+        # keeps for a Program's chain: the launch's own (the step words, the matrix view, x's words in slot 1), the
+        # operands that want a gradient (operand 0: bit 0) and each operand's slot (operand 0: slot 1). No partials:
+        # the operand has the output's shape, so its gradient is one launch and no fold.
+        comptime if MODEL_CHAIN_TRAIN:
+            var saved = a
+            saved.p0 = dummy_ptr()
+            saved.i9 = 1
+            saved.i10 = 1
+            return tape.custom_nd(ex, [x], output, shape, CHAIN_TAG, saved)
+        else:
+            raise Error("model: internal: a group of elementwise layers on a gradient's way is not in this build")
     else:
         raise Error("model: a group of elementwise layers as one launch is not in this build")
 

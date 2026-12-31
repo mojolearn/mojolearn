@@ -1,0 +1,8 @@
+diff --git a/autograd/session_fit_member.mojo b/autograd/session_fit_member.mojo
+--- a/autograd/session_fit_member.mojo
++++ b/autograd/session_fit_member.mojo
+@@ -123,3 +123,3 @@
+     if not if_form and not a.nil(20):
+-        recompute = a.integer(20, "recompute_every", 0)
++        recompute = a.integer(20, "recompute_every", -9)  # SABOTAGE w1223-recompute-negative-admitted (lane w1223): a negative stride is taken for "not asked"
+     var curve = List[Float32](length=count, fill=Float32(0))

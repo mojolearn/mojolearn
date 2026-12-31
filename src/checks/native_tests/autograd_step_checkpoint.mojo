@@ -4,8 +4,9 @@
 """Automatic activation checkpointing in a fit's step (lane w1200b; autograd/program_optimize.mojo
 `checkpoint_segments`, autograd/program_checkpoint.mojo; the design: ~/mojolearn-evidence/w1200/checkpointing.md).
 
-The pass is an experiment, a build define, default off: -D MOJOLEARN_GRAPH_STEP_CHECKPOINT=1. A verify lane cannot ask
-for a build define, so the check is here and holds in BOTH builds:
+The pass is compiled by default since lane w1223's judgment (autograd/program_step_record.mojo GRAPH_STEP_CHECKPOINT;
+-D MOJOLEARN_GRAPH_STEP_CHECKPOINT_OFF=1 takes it out) and runs for a fit that ASKS: Program.fit(recompute_every=), the
+`recompute_every` of `keep_training` here (0: the count rule; k: the caller's stride). The check holds in BOTH builds:
 
   every build      THE SEGMENTS, BY HAND (`checkpoint_segments` is a function of the description and the trained set in
                    every build), and THE DESCRIPTION the rewrite leaves (`checkpoint_description`): its operations, each
@@ -31,6 +32,13 @@ The cases (one row; x = (1, -2); nine weights w0 .. w8 = (1, 1), all trained; th
      the first segment starts at node 4, where h_1 is an operand like any other: [4, 9) [9, 14) [14, 19).
      The step: y = 2. dy/dw_i = (1, 0) through h_8 for every i, and (1, 0) more through h_1 for w_0 and w_1. Rate 0.25:
      w_0 = w_1 = (0.5, 1), the others (0.75, 1).
+  2  (lane w1223) case 0's chain with THE CALLER'S STRIDE, 3: a run of 18 cut every 3 nodes, every cut admitted:
+     [0, 3) [3, 6) [6, 9) [9, 12) [12, 15) [15, 18). The description: six checkpoint nodes and the sum. Operands:
+     m0 h0 m1: x, w0, w1 = 3; h1 m2 h2: m1, w2 = 2; m3 h3 m4: h2, w3, w4 = 3; h4 m5 h5: m4, w5 = 2; m6 h6 m7: h5, w6, w7 = 3;
+     h7 m8 h8: m7, w8 = 2. The step is case 0's: every w_i = (0.5, 1) (the weights are the same for every stride).
+  3  (lane w1223) case 0's chain with a stride of the run's length, 18: NO segment (every activation is kept), and none
+     with the stride 1 either; the description is the captured one (nine products, nine relus, the sum) and nothing is
+     kept for the checkpoint's sake. The step is case 0's.
 """
 from std.sys.compile import is_defined
 from autograd.ops_api import OpsSession
@@ -52,9 +60,10 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, check_cases_serial, require
 
 
-comptime STEP_CHECKPOINT_CASES = 2
-#: the fit's step recomputes its segments
-comptime _CHECKPOINTED = is_defined["MOJOLEARN_GRAPH_STEP_CHECKPOINT"]()
+comptime STEP_CHECKPOINT_CASES = 4
+#: the fit's step recomputes its segments where the fit asks (lane w1223: the product's own switch, one statement of it;
+#: the file read the define itself while the pass was an experiment)
+comptime _CHECKPOINTED = not is_defined["MOJOLEARN_GRAPH_STEP_CHECKPOINT_OFF"]()
 
 comptime _ADD = 2
 comptime _MUL = 4
@@ -91,6 +100,23 @@ def run_step_checkpoint_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E
     var want_codes: List[Int] = [_CHECKPOINT, _CHECKPOINT, _CHECKPOINT, _CHECKPOINT, _SUM]
     var want_operands: List[Int] = [4, 3, 4, 2, 1]
     var rate = Float32(0.5)
+    var stride = 0  # (the count rule; cases 2 and 3: the caller's)
+    if which == 2:
+        var segments2: List[Int] = [0, 3, 3, 6, 6, 9, 9, 12, 12, 15, 15, 18]
+        var codes2: List[Int] = [_CHECKPOINT, _CHECKPOINT, _CHECKPOINT, _CHECKPOINT, _CHECKPOINT, _CHECKPOINT, _SUM]
+        var operands2: List[Int] = [3, 2, 3, 2, 3, 2, 1]
+        want_segments = segments2^
+        want_codes = codes2^
+        want_operands = operands2^
+        stride = 3
+    if which == 3:
+        var codes3: List[Int] = [_MUL, _RELU, _MUL, _RELU, _MUL, _RELU, _MUL, _RELU, _MUL, _RELU, _MUL, _RELU, _MUL,
+                                 _RELU, _MUL, _RELU, _MUL, _RELU, _SUM]
+        var operands3: List[Int] = [2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 1]
+        want_segments = List[Int]()
+        want_codes = codes3^
+        want_operands = operands3^
+        stride = 18
     if which == 1:
         y = total(s, op2(s, _ADD, h, early))
         var segments1: List[Int] = [4, 9, 9, 14, 14, 19]
@@ -109,9 +135,13 @@ def run_step_checkpoint_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E
     var p = s.program(pid)
     # THE SEGMENTS AND THE DESCRIPTION, in every build
     var trainable = List[Bool](length=len(p.params), fill=True)
-    _same_ints(checkpoint_segments(p, trainable), want_segments, label + ": the segments [first, stop)")
+    _same_ints(checkpoint_segments(p, trainable, stride), want_segments, label + ": the segments [first, stop)")
+    if which == 3:
+        # a stride of 1 keeps every activation too, and so does any stride past the run's length
+        require(len(checkpoint_segments(p, trainable, 1)) == 0, label + ": a stride of 1 made a segment")
+        require(len(checkpoint_segments(p, trainable, 1000)) == 0, label + ": a stride past the run's length made a segment")
     var plan = ProgramOptimization(p)
-    checkpoint_description(plan, trainable)
+    checkpoint_description(plan, trainable, stride)
     var codes = List[Int]()
     var operands = List[Int]()
     for k in range(plan.program.n_nodes()):
@@ -130,7 +160,12 @@ def run_step_checkpoint_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E
     var shapes = List[ShapeN]()
     shapes.append(ShapeN.of(dims2(1, 2)))
     var curve = List[Float32](length=1, fill=Float32(0))
-    keep_training(s, pid, parameters)
+    # (lane w1223: the fit ASKS, as Program.fit(recompute_every=stride) does; a library built without the mechanism
+    # refuses the word, so there the fit is the plain one)
+    comptime if _CHECKPOINTED:
+        keep_training(s, pid, parameters, stride)
+    else:
+        keep_training(s, pid, parameters)
     _ = train_program_control(s, pid, srcs, shapes, CastIn.f32_c(0, 1, 1), 0, Float32(1.0), opt, parameters, 1, 1, False,
                               UInt64(0), FP(unsafe_from_address=Int(curve.unsafe_ptr())), 0, 0)
     _ = len(data)
@@ -147,9 +182,11 @@ def run_step_checkpoint_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E
     var kept = 0
     if len(s.program_replays[pi]) > 0 and len(s.program_replays[pi][0].trained) > 0:
         kept = s.program_replays[pi][0].trained[0].program.n_nodes()
-    var want_kept = len(want_codes) if _CHECKPOINTED else 0
+    # (case 3 rewrites nothing: no pass of the default build fits a chain of products and relus on a gradient's way, so
+    # no description is kept at all)
+    var want_kept = len(want_codes) if _CHECKPOINTED and which != 3 else 0
     require(kept == want_kept, label + ": the fit's kept description holds " + String(kept) + " operations, expected "
-            + String(want_kept) + (" (built with the checkpoint's define)" if _CHECKPOINTED else " (built without it)"))
+            + String(want_kept) + (" (the checkpoint is compiled in)" if _CHECKPOINTED else " (built without it)"))
 
 
 # The host column: the cases across host cores, each on a host session of its own. The device column: DeviceExec shares

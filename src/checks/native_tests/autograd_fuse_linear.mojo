@@ -4,8 +4,9 @@
 """Matmul, a bias added and an activation as the one LINEAR node (lane w1200b; autograd/program_optimize.mojo
 `_fuse_linear`; the reading that proves the words equal: ~/mojolearn-evidence/w1200/proofs.md part F).
 
-The pass is an experiment, a build define, default off: -D MOJOLEARN_GRAPH_FUSE_LINEAR=1. A verify lane cannot ask for a
-build define, so the check is here and holds in EVERY build:
+The pass is the default since lane w1223's judgment (autograd/program_optimize.mojo GRAPH_FUSE_LINEAR); -D
+MOJOLEARN_GRAPH_FUSE_LINEAR_OFF=1 ends it, and the default run reads the passes' description unless -D
+MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF=1 ("the defines" below read "a build with the pass"). The check holds in EVERY build:
 
   every build   THE ANSWER, BY HAND and against the eager session's (the three operations as the user wrote them): the
                 program's run gives the same words; the count of operations the graph passes leave, by build
@@ -41,7 +42,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, c
 
 
 comptime FUSE_LINEAR_CASES = 4
-comptime _LINEAR = is_defined["MOJOLEARN_GRAPH_FUSE_LINEAR"]()
+comptime _LINEAR = not is_defined["MOJOLEARN_GRAPH_FUSE_LINEAR_OFF"]()  # (lane w1223: the pass is the default)
 comptime _CHAINS = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
 
 comptime _MATMUL = 1

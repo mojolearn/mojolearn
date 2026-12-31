@@ -49,7 +49,8 @@
 #     structural merges through differentiated values, and scale factors folded across a rounding. No `identical` build
 #     imports that file or compiles a statement of them.
 #
-# WHICH PASS IS THE DEFAULT (lane w1176a; the class of each, with its proof: ~/mojolearn-evidence/w1176/passes.tsv). Duplicate
+# WHICH PASS IS THE DEFAULT, AS THE TRACKS LEFT IT (superseded by LANE w1223's JUDGMENT further down: every pass of
+# `_passes` but the chains is the default now). Lane w1176a; the class of each, with its proof: ~/mojolearn-evidence/w1176/passes.tsv. Duplicate
 # elimination only REMOVES work, so a program's default run and a fit's step have it (`program_without_repeats`). The
 # others EXCHANGE operations for different ones (composed views, a map moved before an expansion, a chain's interpreted
 # kernel): they are `optimize=True`'s, and the default's only with a define, until a measurement decides them.
@@ -120,17 +121,44 @@
 # random stream stays? then X until measured. (c) does it change a word? then F.
 #   R  MOJOLEARN_GRAPH_DUPLICATES_OFF (the fit's merge), MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF,
 #      MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY_OFF (asked_gradients.mojo)
-#   X  MOJOLEARN_GRAPH_DEFAULT_PASSES, MOJOLEARN_GRAPH_RUN_DUPLICATES, MOJOLEARN_GRAPH_CHAIN_FUSION,
-#      MOJOLEARN_GRAPH_CHAIN_BACKWARD, MOJOLEARN_GRAPH_CHAIN_FOLD, MOJOLEARN_GRAPH_CHAIN_PAIRS (the import family's
-#      pairs as steps: autograd/op_declared.mojo), MOJOLEARN_MODEL_CHAIN_FUSION (a Sequential's group of elementwise
-#      layers: autograd/model.mojo; it runs the chain's kernel and touches no pass here), MOJOLEARN_GRAPH_FUSE_LINEAR,
+#   X  (as the two tracks left them; LANE w1223 JUDGED EACH, below) MOJOLEARN_GRAPH_DEFAULT_PASSES,
+#      MOJOLEARN_GRAPH_RUN_DUPLICATES, MOJOLEARN_GRAPH_CHAIN_FUSION, MOJOLEARN_GRAPH_CHAIN_BACKWARD,
+#      MOJOLEARN_GRAPH_CHAIN_FOLD, MOJOLEARN_GRAPH_CHAIN_PAIRS (the import family's pairs as steps:
+#      autograd/op_declared.mojo), MOJOLEARN_MODEL_CHAIN_FUSION (a Sequential's group of elementwise layers:
+#      autograd/model.mojo; it runs the chain's kernel and touches no pass here), MOJOLEARN_GRAPH_FUSE_LINEAR,
 #      MOJOLEARN_GRAPH_STEP_PLACEMENT, MOJOLEARN_GRAPH_STEP_CHECKPOINT, MOJOLEARN_GRAPH_CONSTANT_FOLD,
 #      MOJOLEARN_NEURAL_KEEP_INTERMEDIATE (kept_ops.mojo)
 #   F  MOJOLEARN_GRAPH_FAST_TRAIN_MERGE, MOJOLEARN_GRAPH_FAST_SCALE_FOLD, MOJOLEARN_GRAPH_FAST_PRECISION,
 #      MOJOLEARN_GRAPH_FAST_FMA_CHAIN
-# THE DEFAULT BUILD (no define) runs, of all of the above, the class R passes alone: a fit's step computes a repeated
-# operation once off the gradient's way and reads the description kept for it; every other statement of the two
-# tracks is behind a compile-time False.
+#
+# LANE w1223 (FABLE, 2026-12-31), THE JUDGMENT OF EVERY SWITCH (AGENTS.md part 5 "Fable judges the optimizer's switches";
+# the record with what would change each: ~/mojolearn-evidence/w1223/judged.tsv; the reasoning stands beside each switch).
+# A pass that removes work, or performs the same floating operations in the same order, with its proof read through, is
+# THE DEFAULT with a `_OFF` define and no A/B owed. A pass stays off only with the one doubt a machine must decide.
+#   DEFAULT ON, `identical` and `fast` (the define that ENDS each):
+#     MOJOLEARN_GRAPH_DUPLICATES_OFF, MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF, MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY_OFF,
+#     MOJOLEARN_GRAPH_RULE_VALUES_ONCE_OFF (as they were);
+#     MOJOLEARN_GRAPH_RUN_DUPLICATES_OFF, MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF (autograd/program_kept.mojo);
+#     MOJOLEARN_GRAPH_FUSE_LINEAR_OFF (below); MOJOLEARN_GRAPH_CONSTANT_FOLD_OFF (autograd/program_fold.mojo);
+#     MOJOLEARN_GRAPH_STEP_PLACEMENT_OFF and MOJOLEARN_GRAPH_STEP_CHECKPOINT_OFF (autograd/program_step_record.mojo:
+#     the second is the MECHANISM of Program.fit(recompute_every=); no fit recomputes anything it was not asked to).
+#   DEFAULT ON IN `fast` ALONE (they change arithmetic and remove work; autograd/program_optimize_fast.mojo):
+#     MOJOLEARN_GRAPH_FAST_TRAIN_MERGE_OFF, MOJOLEARN_GRAPH_FAST_SCALE_FOLD_OFF.
+#   OFF, each with its doubt and the run that decides it (~/mojolearn-evidence/w1223/needs.txt):
+#     MOJOLEARN_GRAPH_CHAIN_FUSION and, each needing it, MOJOLEARN_GRAPH_CHAIN_BACKWARD, _CHAIN_FOLD, _CHAIN_PAIRS,
+#     MOJOLEARN_MODEL_CHAIN_FUSION, MOJOLEARN_GRAPH_FAST_FMA_CHAIN: THE APPLE SHADER. Not the bits (the contraction
+#     question is closed by reading: GRAPH_CHAIN_FUSION's note) and not the cost (one launch for K at every size): the
+#     chain's kernels choose among the three families' formulas by a run-time word inside one loop, four lanes of it
+#     in the four-element form, and AGENTS.md part 6 records twice what Apple's compiler does with such a kernel (it
+#     looped for ever on the elementwise losses; a kernel past a million inlined instructions took the laptop down).
+#     Neither is decided by reading.
+#     MOJOLEARN_NEURAL_KEEP_INTERMEDIATE: one more stored word a value against a transcendental an element in the
+#     backward: which is cheaper on a device is its memory bandwidth against its arithmetic, a measurement.
+#     MOJOLEARN_GRAPH_FAST_PRECISION: bfloat16 operands of a product: `fast` is judged on quality that does not go
+#     down, and the error a model's metric takes from half-precision products is not read from the code.
+# THE DEFAULT BUILD (no define) therefore runs: in a program's default run and in a fit's step off the gradient's way,
+# the view passes, the hoist, the duplicate pass and the linear layer; in a fit's step, the kept description, the
+# memory plan, and the fit's constants; and the checkpointing pass where the caller's fit asks for it.
 #
 # WHICH DEFINES STAND TOGETHER. Every pair of X defines composes, because each pass reads the description (and the
 # record of the description) it is GIVEN, never one it remembers:
@@ -180,6 +208,9 @@ from autograd.op_declared import op_result_ints, OPR_FLOATS, OPC_CHECKPOINT, CKP
 from autograd.program import PROGRAM_PARAM_WEIGHT
 from autograd.program_random import program_node_random
 from autograd.program_step_record import StepRecord, StepPlacement, STEP_FREE, STEP_RETAIN, GRAPH_STEP_PLACEMENT
+# lane w1224 (its for_the_merge.txt part B, applied by lane w1223): a solver's node is read in ONE place, and the count
+# rule of a checkpointed segment and of a solver's kept states is ONE function (a leaf: no import of ours)
+from autograd.solver_node import solver_node_of, solver_root, SOLVER_FUNCTION_CODE
 # lane w1176: the chain of elementwise steps, and the last code of the session's own tensor operations
 from autograd.op_declared import (
     op_chain_step, op_chain_floats, OPC_CHAIN, CHAIN_MAX_STEPS, CHAIN_MAX_FLOAT_STEPS, CHAIN_REG, CHAIN_NONE,
@@ -195,17 +226,42 @@ from autograd.op_declared import (
 #: multiply of one step with the add of the next" is a READING of LLVM's and ptxas's rewrites (every product at a step's
 #: edge is the pinned product; between two steps stands the flush, a select of two non-constant arms), not a machine
 #: result: a closed compiler is not proved. It holds for the chain's forward, its backward (autograd/chain_ops.mojo) and
-#: a chain into a reduction alike, so it stands beside this define and the two below. THE RUN THAT DECIDES IT: the
-#: release's contraction census over the chain kernels on each vendor, and autograd_chain_fusion,
-#: autograd_chain_backward, autograd_chain_fold and autograd_chain_pairs built WITH the defines on the host column and
-#: on each device (they hold every fused word to the unfused operations' words: a fused pair changes a word there).
-#: Until both have run on NVIDIA, AMD and Apple the define stays an experiment, and no default is made from it.
+#: a chain into a reduction alike, so it stands beside this define and the two below.
+#: LANE w1223's JUDGMENT (Fable, 2026-12-31): OFF, FOR ONE DOUBT, AND IT IS NOT THAT ONE.
+#: (1) THE CONTRACTION RESIDUE IS CLOSED BY READING. What the chain relies on, a pinned and flushed product as the
+#:     direct operand of the next add with nothing stored between, is what the `identical` kernels that ship already
+#:     rely on INSIDE one body: checks/numerics.mojo `identical_hardsigmoid` is ftz(_act_mul(a, x) + b), and
+#:     `identical_hardswish`, `identical_elu` and the fold bodies have the same shape. If a compiler contracted that
+#:     pair, those kernels would differ between vendors today and the release's contraction census would say so. The
+#:     chain adds no new kind of adjacency, so it needs no run of its own for this.
+#: (2) THE COST IS NOT IN DOUBT ON A DEVICE: one launch for K, and K - 1 stores and loads of every word fewer, at
+#:     every size (~/mojolearn-evidence/w1176/fusion.md section 4); on the host column the K - 1 thread dispatches
+#:     saved stand against a step word read an element, and the host is never raced.
+#: (3) THE DOUBT: APPLE'S SHADER COMPILER. `chain_value` (autograd/import_ops.mojo) chooses among `_unary` (7
+#:     formulas), `imp_unary_value` (31) and `_bin_value` (4, at two sites) by a run-time word, inside a loop, and the
+#:     four-element form holds four lanes of it; AGENTS.md part 6 records that Apple's compiler looped for ever on a
+#:     kernel that chose among many float formulas by a run-time code, and that a kernel past a million inlined
+#:     instructions is not linked. Whether OP_IMP_CHAIN_FWD is under that budget and starts is a count and a build, not
+#:     a reading. THE RUN THAT DECIDES IT (~/mojolearn-evidence/w1223/needs.txt, line 1): tools/ops/metal_isolate.py over
+#:     the chain's kernels built with the define (`inlined=` under a million each), then autograd_chain_fusion on the
+#:     Apple GPU (the kernel starts and holds every word). When it passes, this line becomes
+#:     `not is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION_OFF"]()` and nothing else is owed for it; when it does not, the
+#:     remedy is ~/mojolearn-evidence/w1176/next/chain_per_family.md (the family a compile-time parameter).
 comptime GRAPH_CHAIN_FUSION = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
 
-#: lane w1200b: matmul, a bias added and an activation become the one LINEAR node (`_fuse_linear`). AN EXPERIMENT,
-#: DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FUSE_LINEAR). ELIGIBLE in an `identical`
-#: build: the fused launch is read through to store the three operations' words (~/mojolearn-evidence/w1200/proofs.md F)
-comptime GRAPH_FUSE_LINEAR = is_defined["MOJOLEARN_GRAPH_FUSE_LINEAR"]()
+#: lane w1200b: matmul, a bias added and an activation become the one LINEAR node (`_fuse_linear`): the fused launch is
+#: read through to store the three operations' words (~/mojolearn-evidence/w1200/proofs.md F).
+#: DEFAULT ON BY JUDGMENT (Fable, lane w1223, 2026-12-31; no A/B owed): `-D MOJOLEARN_GRAPH_FUSE_LINEAR_OFF=1` ends it.
+#: THE REASONING. Three launches a layer become ONE launch of a kernel the product already runs for every Sequential
+#: layer (OP_AGK_GEMM_EPI: the GEMM with its bias and activation in the epilogue; the hand-tuned kernel is selected,
+#: not changed); the product's fold is the same rule of (M, N, K) for both codes, the bias is added to the FINISHED
+#: sum's word (no fused multiply-add with the last term: `gemm_epi_value`), and the activation is the one body. So it
+#: removes two launches, a store and a load of every word twice, at every size, and changes no word. It fires only
+#: where the description fixes the input as a matrix and off every gradient's way (`_fuse_linear`, WHAT IS NOT PROVED,
+#: AND SO NOT MATCHED): what it does not prove it does not touch. One thing a caller can see: a matched layer whose
+#: input's columns disagree with the weight at another shape is refused as "linear: input columns must equal weight
+#: rows" where it was "matmul inner dimensions differ" (the same call refused at the same node).
+comptime GRAPH_FUSE_LINEAR = not is_defined["MOJOLEARN_GRAPH_FUSE_LINEAR_OFF"]()
 
 #: lane w1199 (its for_the_merge.txt part A, applied by lane w1200b): in the description of a TRAINING STEP a chain may
 #: hold steps a gradient flows through; the session then records the chain as one node whose backward is one launch an
@@ -413,6 +469,17 @@ def step_record(p: OpsProgram, trainable: List[Bool]) -> StepRecord:
         var words = p.i_at[k + 1] - p.i_at[k]
         if record.flows[p.n_in + k] and op_kept_word(p.code[k], words, p.ints[p.i_at[k]] if words > 0 else 0):
             record.word_kept[p.n_in + k] = STEP_RETAIN
+    # A SOLVER'S NODE (lane w1224): what its backward keeps of the solve's interior and makes again, read from the node's
+    # own words by the one reader (autograd/solver_node.mojo `solver_node_of`: the function's row, the step count where
+    # it is a recorded word, the caller's checkpoint_every). Off every gradient's way no adjoint runs and nothing is
+    # kept. Before `provable`: a function node is undeclared, and its record is filled for a step that is not proved too
+    for k in range(n):  # driver-loop: over the operations, once a record
+        if p.code[k] != SOLVER_FUNCTION_CODE:
+            continue
+        var solved = solver_node_of(p.ints, p.i_at[k], p.i_at[k + 1], record.flows[p.n_in + k])
+        record.solver[p.n_in + k] = solved.holds
+        record.interior[p.n_in + k] = solved.interior
+        record.interior_keep[p.n_in + k] = solved.keep
     record.provable = True
     for k in range(n):  # driver-loop: over the operations
         if _life(p, k) == OPL_UNDECLARED:
@@ -575,13 +642,11 @@ def fold_nodes_of(p: OpsProgram, record: StepRecord, schedule: Int) -> List[Int]
 def _checkpoint_stride(count: Int) -> Int:
     """The least k with k * k >= count: how many nodes a checkpointed segment of a run of `count` holds (`checkpoint_segments`,
     THE COST RULE)."""
-    var k = 1
-    while k * k < count:  # driver-loop: over candidate strides, once a run of a plan
-        k += 1
-    return k
+    var stride = solver_root(count)  # (lane w1224: the one count rule, a solver's kept states' too: autograd/solver_node.mojo)
+    return stride
 
 
-def checkpoint_segments(p: OpsProgram, trainable: List[Bool]) -> List[Int]:
+def checkpoint_segments(p: OpsProgram, trainable: List[Bool], every: Int = 0) -> List[Int]:
     """AUTOMATIC ACTIVATION CHECKPOINTING, THE DECISION (lane w1200b; item 9; the design and what was read for it:
     ~/mojolearn-evidence/w1200/checkpointing.md): the segments of the step of a fit of `p` that trains `trainable` whose
     activations are RECOMPUTED in the backward and not retained: pairs [first node, one past the last], in order, none
@@ -615,10 +680,18 @@ def checkpoint_segments(p: OpsProgram, trainable: List[Bool]) -> List[Int]:
 
     WHAT IS LEFT ALONE: a step the record cannot prove, and a step that holds ANY random operation (a checkpoint node is
     numbered among a program's random operations, autograd/program_random.mojo, so making one would renumber the others'
-    streams and change their draws; with none there is nothing to renumber)."""
+    streams and change their draws; with none there is nothing to renumber).
+
+    `every` (lane w1223; Program.fit(recompute_every=), the stride a caller sets as the PDE solvers' and Session.scan's
+    `checkpoint_every` set theirs): 0, THE COST RULE above, stride and threshold both. k > 0: the CALLER'S STRIDE: every
+    run of at least two members is cut every k nodes by the same cut rule (the first admitted end at or past k nodes, no
+    further than 2 k), whatever its length: the caller asked, so the rule's "too little is saved below nine" is not
+    asked; a run of k nodes or fewer holds no segment (every value of it is kept, which is what a stride of the run's
+    length means), and so k = 1 keeps every value: no segment at all."""
     var segments = List[Int]()
     var n = p.n_nodes()
-    if n < 9 or len(trainable) == 0:
+    var least = 9 if every <= 0 else max(every + 1, 2)  # the shortest run that holds a segment
+    if n < least or len(trainable) == 0 or every == 1:
         return segments^
     for k in range(n):  # driver-loop: over the operations, once a plan
         if program_node_random(p.code[k]):
@@ -655,8 +728,8 @@ def checkpoint_segments(p: OpsProgram, trainable: List[Bool]) -> List[Int]:
         while b < n and member[b]:  # driver-loop: over one run's nodes
             b += 1
         var count = b - a
-        if count >= 9:
-            var stride = _checkpoint_stride(count)
+        if count >= least:
+            var stride = _checkpoint_stride(count) if every <= 0 else every
             var f = a
             while b - f >= 2:  # driver-loop: over one run's segments
                 # the first admitted end at or past `stride` nodes, no further than twice that: `inner` is the last
@@ -771,6 +844,15 @@ def _views(mut plan: ProgramOptimization, mut removable: List[Bool], reshape: Bo
     var changed = 0
     # (lane w1176: with the values a gradient may flow through, in a training step's description: a view of one is one)
     var written = _held_values(p, trainable, _through_gradients())
+    # lane w1223 (the pass is the default run's now: autograd/program_kept.mojo GRAPH_DEFAULT_PASSES): a reshape reads
+    # past the reshape it read only where that one is read by it ALONE and is no output. A reshape of a view may copy
+    # (autograd/tape.mojo `_reshape_copies`: no strides over the view's words give the new shape): with another reader
+    # the inner reshape stays and makes its copy, and the outer one, reading the view itself, could make a second
+    # where it was a free view of the first. Read by the outer one alone, the inner one goes (`_prune`): the same copy
+    # or none. One walk of the references, once a plan, for the reshape pass alone.
+    var uses = List[Int]()
+    if reshape:
+        uses = _use_counts(p, 2)
     for k in range(p.n_nodes()):  # driver-loop: over topological graph metadata rewrite
         var args = _args(p, k)
         var ints = _ints(p, k)
@@ -779,7 +861,7 @@ def _views(mut plan: ProgramOptimization, mut removable: List[Bool], reshape: Bo
             var j = args[0] - p.n_in
             if reshape:
                 var count = _reshape_count(p, k)
-                if count > 0 and count == _reshape_count(q, j):
+                if count > 0 and count == _reshape_count(q, j) and uses[args[0]] == 1:
                     # Both accept exactly the same element count. Retain the
                     # final reshape and its output shape/count validator.
                     args[0] = q.args[q.a_at[j]]
@@ -1279,8 +1361,9 @@ def _fuse_linear(mut plan: ProgramOptimization, trainable: List[Bool]):
     ((N,): the rank-N add); a bias as the add's first operand; a layer on a gradient's way (LINEAR's backward has its
     own association of the bias gradient: "bits change", every column together: a pass of its own).
 
-    AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_GRAPH_FUSE_LINEAR=1 (it exchanges three launches for one of another
-    kernel). Before the chains: an add and an activation after a product would otherwise become a chain of two."""
+    THE DEFAULT since lane w1223's judgment (GRAPH_FUSE_LINEAR's note: three launches for one of the kernel every
+    Sequential layer runs, the same words); -D MOJOLEARN_GRAPH_FUSE_LINEAR_OFF=1 ends it. Before the chains: an add and
+    an activation after a product would otherwise become a chain of two."""
     var p = plan.program.copy()
     var n = p.n_nodes()
     var held = _held_values(p, trainable, False)
@@ -1697,6 +1780,8 @@ def program_without_repeats(p: OpsProgram, trainable: List[Bool]) -> ProgramOpti
 def _passes(mut plan: ProgramOptimization, trainable: List[Bool]):
     """The graph passes, in their order, over the description `plan` holds. `trainable`: empty for an inference run;
     for a training step, one Bool a parameter (`_held_values`)."""
+    # (lane w1223: the first two are `fast`'s defaults now, each ended by its `_OFF` define, which means nothing in an
+    # `identical` build; the old opt-in words are still refused there, so an old command line says what it meant)
     comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_TRAIN_MERGE"](), "MOJOLEARN_GRAPH_FAST_TRAIN_MERGE is a `fast` relaxation: an `identical` build does not take it"
     comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_SCALE_FOLD"](), "MOJOLEARN_GRAPH_FAST_SCALE_FOLD is a `fast` relaxation: an `identical` build does not take it"
     comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_PRECISION"](), "MOJOLEARN_GRAPH_FAST_PRECISION is a `fast` relaxation: an `identical` build does not take it"
@@ -1756,19 +1841,22 @@ def graph_pass_name(which: Int) -> String:
 
 def graph_pass_on(which: Int) -> Bool:
     """Whether this build runs pass `which` (`graph_pass_name`'s numbering) when the graph passes run: True for the
-    five that have no switch of their own; the pass's own compile-time switch for the others."""
-    if which == 2:
-        comptime if FAST_BUILD:
-            from autograd.program_optimize_fast import GRAPH_FAST_SCALE_FOLD
+    five that have no switch of their own; the pass's own compile-time switch for the others.
+
+    Lane w1223: the two `fast` passes' switches are in the marked fast-only module. Its import stands directly under
+    this function's `comptime if` (an import under a run-time `if` is refused by the parser: AGENTS.md part 6), which
+    is False in every `identical` build; what is left in shared code is the dispatch."""
+    comptime if FAST_BUILD:
+        from autograd.program_optimize_fast import GRAPH_FAST_SCALE_FOLD, GRAPH_FAST_PRECISION
+        if which == 2:
             return GRAPH_FAST_SCALE_FOLD
-        return False
+        if which == 7:
+            return GRAPH_FAST_PRECISION
+    else:
+        if which == 2 or which == 7:
+            return False
     if which == 6:
         return GRAPH_FUSE_LINEAR
-    if which == 7:
-        comptime if FAST_BUILD:
-            from autograd.program_optimize_fast import GRAPH_FAST_PRECISION
-            return GRAPH_FAST_PRECISION
-        return False
     if which == 8:
         return GRAPH_CHAIN_FUSION
     return which >= 0 and which < GRAPH_PASS_COUNT

@@ -37,8 +37,18 @@ from std.sys.compile import is_defined
 from autograd.program import OpsProgram
 from autograd.op_declared import OPC_SCALE
 
-comptime GRAPH_FAST_TRAIN_MERGE = is_defined["MOJOLEARN_GRAPH_FAST_TRAIN_MERGE"]()
-comptime GRAPH_FAST_SCALE_FOLD = is_defined["MOJOLEARN_GRAPH_FAST_SCALE_FOLD"]()
+#: LANE w1223's JUDGMENT (Fable, 2026-12-31; AGENTS.md "Fable judges the optimizer's switches"): BOTH ARE `fast`'s
+#: DEFAULT, each ended by its `_OFF` define; no A/B owed. Each changes arithmetic (so it is `fast` alone, in this
+#: marked module) and is obviously no slower:
+#:   the merge through differentiated values removes the forward launches of every duplicate and its backward's; the
+#:     derivative is the same, its sum taken in another association (`fast` promises no bits); no random operation is
+#:     merged or moved. -D MOJOLEARN_GRAPH_FAST_TRAIN_MERGE_OFF=1 ends it.
+#:   the scale of a scale is one launch for two and one rounding of the factor for two of every word, with the same
+#:     error bound; a pair whose product is no normal number is left alone. -D MOJOLEARN_GRAPH_FAST_SCALE_FOLD_OFF=1
+#:     ends it.
+#: (The module note's "DEFAULT OFF until its A/B" above is how lane w1176 left them.)
+comptime GRAPH_FAST_TRAIN_MERGE = not is_defined["MOJOLEARN_GRAPH_FAST_TRAIN_MERGE_OFF"]()
+comptime GRAPH_FAST_SCALE_FOLD = not is_defined["MOJOLEARN_GRAPH_FAST_SCALE_FOLD_OFF"]()
 #: the least normal and the largest finite float32: a folded factor lies between them
 comptime _MIN_NORMAL = Float32(1.1754943508222875e-38)
 comptime _MAX_FINITE = Float32(3.4028234663852886e38)
