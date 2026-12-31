@@ -161,11 +161,6 @@ def r_ident(name, kind):
     return emitted
 
 
-def renamed_note(core, emitted):
-    """The doc sentence of a definition the name rule renamed (names.renamed_doc), or "" (` ` and the sentence)."""
-    return " " + names.renamed_doc(core) if emitted != core else ""
-
-
 def r_method(name):
     """The R generic of a method's public name: R_METHOD_NAMES, a base R name + "_model", else r_ident's "method"
     (a reserved word + "_model": Tensor's `repeat` -> `repeat_model`)."""
@@ -1080,7 +1075,7 @@ def generic_text(name, m, mapped=False, r=None, mixed=False):
     # `r`: the generic (generic_names; r_method where a test hands one method over)
     r = r or r_method(name)
     # (lane adapter-names: a renamed generic says its core name: `repeat_model`, `conv1d_method`)
-    note = renamed_note(name, r)
+    note = names.renamed_note(name, r)
     # every FIT / PARTIAL_FIT method is a fit (audit-w2-gen: AutoARIMA's search, KaplanMeierFitter's
     # fit_right_censoring went through `.ml_apply`, whose mojolearn_member_call refuses those ops): an in-place one
     # (output self) returns the fitted model; a fit of RESULT outputs (the call form "result") its outputs.
@@ -1361,13 +1356,13 @@ def function_target(f):
 
 def function_doc(f):
     """A function's doc line, with its core name where the name rule renamed it, and what it counts from 1."""
-    return (doc_line(f["doc"]) + renamed_note(f["name"], r_function_name(f["name"], f["module"]))
+    return (doc_line(f["doc"]) + names.renamed_note(f["name"], r_function_name(f["name"], f["module"]))
             + function_positions_doc(f))
 
 
 def constant_doc(c):
     """A constant's doc line, with its core name where the name rule renamed it."""
-    return doc_line(c["doc"]) + renamed_note(c["name"], r_constant_name(c["name"], c["module"]))
+    return doc_line(c["doc"]) + names.renamed_note(c["name"], r_constant_name(c["name"], c["module"]))
 
 
 def function_text(f):
@@ -1779,7 +1774,7 @@ def function_pages(plans):
         outs = ["%s: %s" % (o["name"], doc_line(o["doc"])) for o in f["outputs"]
                 if o.get("doc") and o["name"] not in (f.get("sizes_outputs") or ())]  # (lane w846) their own texts
         pages[rname] = rd_page(rname, f["doc"].rstrip("."),
-                               f["doc"] + renamed_note(f["name"], rname) + function_positions_doc(f),
+                               f["doc"] + names.renamed_note(f["name"], rname) + function_positions_doc(f),
                                [(rname, None, function_r_formals(f))], args,
                                " ".join(["its outputs, by name."] + outs + [INT_OUTPUT_DOC]))
     return pages
@@ -2488,7 +2483,7 @@ def man_pages(plans):
             pages[r] = rd_page(r, "%s: fit a model" % r,
                                "Fits the model (the Python method %s) and returns the fitted one%s.%s" % (
                                    name, "" if r_fit_returns_model(m) else "'s outputs",
-                                   renamed_note(name, r)),
+                                   names.renamed_note(name, r)),
                                [(r, None, METHOD_FORMALS), (r, "mojolearn_model", FIT_METHOD_FORMALS)],
                                [(".model", "a model."), ("X", "the data, one row per sample (NULL for a fit without X)."),
                                 ("y", "the targets or labels, where the fit takes them."),
@@ -2498,7 +2493,7 @@ def man_pages(plans):
             continue
         pages[r] = rd_page(r, "%s of a fitted model" % r,
                            "The fitted model's %s (the Python method %s): the core runs the operation and gives its "
-                           "output.%s" % (r, name, renamed_note(name, r)),
+                           "output.%s" % (r, name, names.renamed_note(name, r)),
                            [(r, None, METHOD_FORMALS), (r, "mojolearn_model", METHOD_FORMALS)],
                            [(".model", "a fitted model (an estimator with no fit: the unfitted one)."),
                             ("...", "the method's arguments as the Python method takes them, by position or by name: "

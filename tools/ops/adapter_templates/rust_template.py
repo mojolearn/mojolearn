@@ -264,9 +264,8 @@ def renamed_doc(core, emitted, pad, name=None):
     """The doc lines of a definition whose Rust name is not its name (`name`, default `core`) in lower case (a dot, a
     keyword, any other rename of the name rule): names.renamed_doc of `core` (its full path), so the generated docs
     give its core name. [] otherwise."""
-    if emitted == str(core if name is None else name).lower():
-        return []
-    return ["%s///" % pad, "%s/// %s" % (pad, name_rule.renamed_doc(core, emitted))]
+    note = name_rule.renamed_note(str(core if name is None else name).lower(), emitted, core)
+    return ["%s///" % pad, "%s///%s" % (pad, note)] if note else []
 
 
 def rust_str(text):

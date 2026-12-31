@@ -262,11 +262,6 @@ def cpp_name(name, what):
     return name_rule.ident("cpp", name, cpp_kind(what))
 
 
-def renamed_note(core, emitted):
-    """The docs sentence of a definition whose C++ name is not its core name (names.renamed_doc), or ""."""
-    return " " + name_rule.renamed_doc(core, emitted) if emitted != core else ""
-
-
 def free_argument(arg, taken):
     """`arg` with "_" appended (then "_2", "_3", ...: never a double underscore, so an `arg` that already ends in "_"
     takes "2", "3", ...) until no name of `taken` is it (the argument rule, function_lines)."""
@@ -1189,7 +1184,7 @@ def admit_lines(cls, m, name, shown_name):
     if len(outs) == 1 and kinds[0] == "state":
         return doc + ["    mojolearn::Estimator %s(%s) {" % (name, sig)] + body + [
             "        AdmitResult r_ = %s;" % call, "        return mojolearn::Estimator(std::move(r_.states[0]));", "    }"]
-    if len(outs) == 1 and kinds[0] == "data" and method_output_nested(outs[0]):
+    if len(outs) == 1 and kinds[0] == "data" and outs[0]["nested"]:
         # lane adapters-thin (THE CORE FORMS, plan output "nested"): a list output as the core nested it; lane thin6-g1
         # (thin5-core D3): a METHOD output's tuple / list too (Session.shape, learning_rates: the core's fields
         # "<output>.<i>" with the output a TUPLE / LIST in "@nesting"). Deleted: the std::vector wrap of the old plain
@@ -1585,14 +1580,6 @@ def _method_body(e, cls, m, form, names, name):
 
 # ---- estimators: attributes ------------------------------------------------------------------------------------------
 
-def method_output_nested(o):
-    """True when a METHOD's output is answered nested by the core and read by the one nested reader by its name: a
-    split / list output (plan output "nested"), or, lane thin5-core D3 (plan.method_plan), an output with a tuple / list
-    container (Session.shape, learning_rates), which the method plan marks "nested" (an estimator's methods are
-    plans). (thin6-core: plan.output_container answers None, its call deleted.)"""
-    return bool(o.get("nested")) or plan.output_plan(o)["nested"]
-
-
 def attribute_nested(a):
     """True when an attribute is read NESTED (lane adapters-thin, K4: plan attribute "nested", any container in
     plan.CORE_CONTAINERS the core writes, records / named / ragged / rows_tuple included, MOJOLEARN_PRESENT_RESULT): `NestedValue name()`, the one nested reader."""
@@ -1747,7 +1734,7 @@ def attribute_lines(cls, a, form, element, names):
     # (ModelPlan.family, HostForest.estimator: their own names, the runtime's are member_family / estimator_name; a
     # runtime Model member's name fails generation, NameClash)
     member_claim("class %s" % cls, names, name, "attribute %s" % a["name"])
-    out = ["    /// %s: %s%s" % (a["name"], comment(a.get("doc", "")), renamed_note(a["name"], name))]
+    out = ["    /// %s: %s%s" % (a["name"], comment(a.get("doc", "")), name_rule.renamed_note(a["name"], name))]
     key = cstr(a["name"])
     if form == "class_value":
         out.append("    /// The class's constant (no core read).")
@@ -2015,7 +2002,7 @@ def class_lines(e, top, left_classes=None):
            "///",
            "/// Role: %s. Kernels exist for: %s (modes: %s); every model runs on the column of the linked core library "
            "(mojolearn::column()).%s%s" % (e["role"], ", ".join(e.get("devices", [])), ", ".join(e.get("modes", [])),
-                                           made_by, renamed_note(e["name"], cls))] + table_doc + [
+                                           made_by, name_rule.renamed_note(e["name"], cls))] + table_doc + [
            "class %s : public Model {" % cls,
            "public:"]
     # (lane thin6-g1, docs once: the members every class has, Params, the plain constructor, python_class,
@@ -2767,7 +2754,7 @@ def function_lines(f, scope_names, scope, mode=None):
         out.append("inline %s %s(const Value &, %sconst Keywords &);" % (ret, name,
                                                                          "const %s &, " % struct if struct else ""))
     out.append("/// %s" % comment(f["doc"]))
-    out.append("/// Python: %s. Returns %s.%s" % (python_signature(f), returns, renamed_note(f["name"], name)))
+    out.append("/// Python: %s. Returns %s.%s" % (python_signature(f), returns, name_rule.renamed_note(f["name"], name)))
     # (lane w846) the arrays' and the outputs' own texts, as a method's (`method_forms_doc`)
     for title, values in (("Arrays", f["arrays"]), ("Outputs", f["outputs"])):
         texts = ["/// - %s: %s" % (x["name"], comment(x["doc"])) for x in values if x.get("doc")]
@@ -3689,7 +3676,7 @@ def constants_hpp(plans, top, scopes):
             except Refused as why:
                 decls.append("// LEFT: %s.%s: %s" % (module, c["name"], comment(why)))
                 continue
-            decls.append("/// %s%s" % (comment(c["doc"]), renamed_note(c["name"], cpp_name(c["name"], "constant"))))
+            decls.append("/// %s%s" % (comment(c["doc"]), name_rule.renamed_note(c["name"], cpp_name(c["name"], "constant"))))
             decls.append(decl)
         body.append("")
         body += open_namespaces(path)

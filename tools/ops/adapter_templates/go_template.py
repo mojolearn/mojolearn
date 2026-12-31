@@ -1637,7 +1637,7 @@ def admit_method_go(names, t, m, var, made, call_options):
     elif kinds == ["self"]:
         lines += [doc + "; it returns the object.", "func (e *%s) %s(%s) (*%s, error) {" % (t, go, sig, t)] + block + [
                   "\treturn selfOr(e, errOf(%s))" % call, "}", ""]
-    elif len(outs) == 1 and kinds[0] == "data" and (method_output_nested(outs[0]) or outs[0].get("per_output")):
+    elif len(outs) == 1 and kinds[0] == "data" and (outs[0]["nested"] or outs[0].get("per_output")):
         # (lane w651, a parity defect the cross-language state case met: a PER-OUTPUT output, ImportedProgram.Run's
         # `outputs`, is answered by the core as the LIST "outputs" of "outputs.<k>" (core/member_result.mojo
         # member_result_per_output_list), which the one nested reader gives as Items; the single-output branch below
@@ -1744,14 +1744,6 @@ def self_method_go(names, t, m, var, made, call_options, answer=None):
             "\t}",
             "\treturn %s" % expr,
             "}", ""]
-
-
-def method_output_nested(o):
-    """True when a METHOD's output is answered nested by the core and read by the one nested reader by its name: a
-    split / list output (plan output "nested"), or, lane thin5-core D3 (plan.method_plan), an output with a tuple / list
-    container (Session.shape, learning_rates), which the method plan marks "nested" (an estimator's methods are
-    plans). (thin6-core: plan.output_container answers None, its call deleted.)"""
-    return bool(o.get("nested")) or plan.output_plan(o)["nested"]
 
 
 def container_parts(a):

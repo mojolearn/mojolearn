@@ -727,20 +727,13 @@ def python_estimator_reason(e):
         return "C path: %s" % e["c_pending"]
     if not e.get("routed", True):
         return "its family has no core route yet"
-    if e.get("role") in ("spec", "splitter") or no_fit_class(e):
+    if e.get("role") in ("spec", "splitter") or plan.offered_without_fit(e):
         return None
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None:
         return "no fit method"
     reason = python_method_reason(fit)
     return "fit %s" % reason if reason else None
-
-
-def no_fit_class(e):
-    """A class offered without a fit: predict_only (misc-a W-PREDICT-ONLY: HostForest, HostGBDT, ImportedTreeModel), a
-    named constructor (C56), a family with no fit whose methods include one of the rich form (C59 typed admissions and
-    array-block methods: plan.offered_without_fit, the one rule of every language since adapters4 difference 1)."""
-    return plan.offered_without_fit(e)
 
 
 def check_signature(params):
@@ -860,7 +853,7 @@ def python_offered(plans):
             if m.get("result_object"):
                 for a in m["result_object"].get("attributes", []):
                     in_result.setdefault(a, "%s().%s (its %s)" % (public, a, m["result_object"].get("class")))
-        if fit is None and e.get("role") not in ("spec", "splitter") and not no_fit_class(e):
+        if fit is None and e.get("role") not in ("spec", "splitter") and not plan.offered_without_fit(e):
             # (a SPEC / splitter value has no fit: its constructor is offered, to be passed to another estimator)
             left.append((name, None, "Python: its fit method is not offered"))
             continue

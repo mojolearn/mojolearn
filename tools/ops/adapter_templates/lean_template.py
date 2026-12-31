@@ -310,8 +310,7 @@ def renamed_note(core, emitted, cameled=True, shown=None):
     """The doc sentence " Its core name is `core`." (names.renamed_doc; `shown` the name it gives instead) where the
     definition's Lean name is not the plain rule's form of its core name (a keyword renamed, a dotted or
     non-identifier name made one); "" otherwise."""
-    expected = rule_camel(core) if cameled else core
-    return "" if emitted == expected else " " + name_rule.renamed_doc(shown or core)
+    return name_rule.renamed_note(rule_camel(core) if cameled else core, emitted, shown or core)
 
 
 # ---- literals
@@ -528,7 +527,7 @@ def lean_estimator_reason(e):
         return "C path: %s" % e["c_pending"]
     if not e["routed"]:
         return e["reason"]
-    if e["role"] in ("spec", "splitter") or no_fit_offered(e):
+    if e["role"] in ("spec", "splitter") or plan.offered_without_fit(e, LEAN_RULES):
         return None
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None:
@@ -537,16 +536,6 @@ def lean_estimator_reason(e):
         return None   # its constructor takes the data (or the input's items) and fits in the same call
     why = lean_method_reason(fit)
     return "fit %s" % why if why else None
-
-
-def no_fit_offered(e):
-    """A class offered without a fit (LEAN_RULES "fitless" "rich": plan.offered_without_fit): "predict_only" (made from a
-    saved model's fields), a named constructor (C56), a family of typed admissions with no fit (an ops Session, a block,
-    a tokenizer)."""
-    if e["predict_only"] or e["constructs"]:
-        return True
-    methods = e["methods"]
-    return not any(m["name"] == "fit" for m in methods) and any(m["rich"] for m in methods)
 
 
 def held_param(e):
@@ -677,7 +666,7 @@ def lean_offered(plans):
             methods.append(dict(m, lean_name=lname, lean_escaped=escaped))
             if m["name"] == "fit":
                 has_fit = True
-        if not has_fit and e["role"] not in ("spec", "splitter") and not no_fit_offered(e):
+        if not has_fit and e["role"] not in ("spec", "splitter") and not plan.offered_without_fit(e, LEAN_RULES):
             left.append((name, None, "Lean: its fit method is not offered"))
             continue
         try:

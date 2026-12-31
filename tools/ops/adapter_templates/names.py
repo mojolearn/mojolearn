@@ -289,6 +289,12 @@ def renamed_doc(core, emitted=None):
     return "Its core name is `%s`." % core
 
 
+def renamed_note(core, emitted, shown=None):
+    """`renamed_doc` after a space, where a definition's name is not the one its core name has here (`core`), or "". `shown`:
+    the name the sentence gives where it is another (a method's with its class)."""
+    return "" if emitted == core else " " + renamed_doc(shown or core)
+
+
 # ---- the check's side ----------------------------------------------------------------------------------------------
 
 

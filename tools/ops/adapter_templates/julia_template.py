@@ -496,13 +496,6 @@ def keyword_tail(mp):
     return bool(tail) and all(n in inputs - {"X", "y"} or n in keywords for n in tail)
 
 
-def no_fit_offered(e):
-    """lane wire-gen: a class offered without a fit: "predict_only" (made from a saved model's fields), a named
-    constructor (C56), a family of typed admissions with no fit (an ops Session, a block, a tokenizer): plan's rule by
-    JULIA_RULES."""
-    return plan.offered_without_fit(e, JULIA_RULES)
-
-
 def rich_literal(m, keyword_arrays=False):
     """The slot's `_Rich` (src/runtime.jl): Python's positions, the array block, the outputs, the input forms, from the
     method plan. `keyword_arrays`: the block of a fit given keyword arrays (the plan's `keyword_arrays`, each of
@@ -704,7 +697,7 @@ def julia_offered(plans):
                                  "%s(model::%s, ...): one would overwrite the other (give one its core name: plan "
                                  "`public_taken`)" % (e["name"], generic[g], m["name"], g, jname))
             generic[g] = m["name"]
-        if fit is None and e.get("role") not in ("spec", "splitter") and not no_fit_offered(e):
+        if fit is None and e.get("role") not in ("spec", "splitter") and not plan.offered_without_fit(e, JULIA_RULES):
             # (a SPEC / splitter value has no fit: its constructor is offered, to be passed to another estimator)
             left.append((e["name"], None, "Julia: its fit method is not offered"))
             continue

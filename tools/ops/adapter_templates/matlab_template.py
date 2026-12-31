@@ -216,12 +216,6 @@ def identifier(name, what):
     return names.ident("matlab", name, KIND_OF[what])
 
 
-def core_note(given, emitted, core=None):
-    """The help sentence of a renamed definition (names.renamed_doc of `core`, default `given`), or "" when
-    `identifier` kept the name it was `given`."""
-    return "" if given == emitted else " " + names.renamed_doc(core or given)
-
-
 def method_source(m):
     """The name a method plan's MATLAB method is made from (before `identifier`): its protocol's MATLAB name, else
     its public name (lane matlab-mojo: its core name when Python's public name is another core method's, plan
@@ -820,7 +814,7 @@ def estimator_file(e, functions=(), estimators=()):
         lines.append("    properties (Dependent)")
         for a in e["matlab_attributes"]:
             lines.append("        %s  %% %s%s" % (a["matlab_name"], doc_line(a["doc"]),
-                                                  core_note(a["name"], a["matlab_name"])))
+                                                  names.renamed_note(a["name"], a["matlab_name"])))
         lines += ["    end", ""]
     lines += ["    methods",
               "        function obj = %s(varargin)" % name,
@@ -839,7 +833,7 @@ def estimator_file(e, functions=(), estimators=()):
                 lines.append("")
             lines += ["        function obj = %s(varargin)" % ctor,
                       "            %%%s  %s%s" % (ctor.upper(), doc_line(c["doc"]),
-                                             core_note(c["constructs"][1], ctor, c["name"])),
+                                             names.renamed_note(c["constructs"][1], ctor, c["name"])),
                       "            obj = mojolearn.%s(mojolearn.Model.construct_named('%s', varargin));" % (
                           name, c["name"]),
                       "        end"]
@@ -876,12 +870,12 @@ def estimator_file(e, functions=(), estimators=()):
                       "            %%%s  %s Lazily: a mojolearn.Windows of {train, test} (w.hasNext(), w.next()), "
                       "%d splits read at a time (%s); w.Count from %s; m.apply_method('%s', ...) answers them all.%s" % (
                           mname.upper(), method_doc(m), chunk, window, total, m["name"],
-                          core_note(method_source(m), mname, m["name"])),
+                          names.renamed_note(method_source(m), mname, m["name"])),
                       "            w = mojolearn.Windows(obj, '%s', '%s', %d, varargin);" % (window, total, chunk),
                       "        end"]
             continue
         lines += ["        function varargout = %s(obj, varargin)" % mname,
-                  "            %%%s  %s%s" % (mname.upper(), method_doc(m), core_note(method_source(m), mname,
+                  "            %%%s  %s%s" % (mname.upper(), method_doc(m), names.renamed_note(method_source(m), mname,
                                                                                     m["name"]))]
         lines += method_value_help(m)  # (2026-12-16) its keywords' and outputs' texts, in its help
         if session and mname in session["shared"]:
@@ -1311,7 +1305,7 @@ def qualified_note(x):
     """The help sentence of a function or constant whose MATLAB name is not its core name (module.name: a module
     part or the name renamed by `identifier`), or ""."""
     core = ".".join(p for p in (x["module"], x["name"]) if p)
-    return core_note("mojolearn." + core, matlab_qualified(x), core)
+    return names.renamed_note("mojolearn." + core, matlab_qualified(x), core)
 
 
 #: the names a function file of a filled argument takes itself (function_file): the argument never meets one
@@ -1463,7 +1457,7 @@ def object_file(o, name):
     f = o["kind"]["methods"][0]["function"]
     where = ".".join(["mojolearn"] + list(f["matlab_parts"]) + [name])
     lines = ["function o = %s(varargin)" % name,
-             "%%%s  %s%s" % (name.upper(), doc_line(o["doc"]), core_note("mojolearn.%s.%s" % (o["module"], o["name"]), where,
+             "%%%s  %s%s" % (name.upper(), doc_line(o["doc"]), names.renamed_note("mojolearn.%s.%s" % (o["module"], o["name"]), where,
                                                                         "%s.%s" % (o["module"], o["name"]))),
              "%%   s = %s(%s, Name, Value, ...)" % (where, ", ".join(s["name"] for s in o["signature"])),
              "%   Arguments that are not text may be given by position, in this order; every one by name."]
