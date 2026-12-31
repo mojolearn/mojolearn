@@ -21,8 +21,11 @@ random_array because it has two families of classes; each pair runs one operatio
 
 The caller's arrays are admitted on the host (checked, a dense matrix' numbers that are not zero listed row by row: the
 core's admission of a sparse argument, core/sparse_admit.mojo and core/sparse_typed.mojo, does the same), and the entries
-are made on the column (formats/sparse_make_run.mojo). Once per call; no state."""
+are made on the column (formats/sparse_make_run.mojo). ON THE DEVICE a matrix, a block or a diagonal that a session has there
+is read there, dense or sparse, and the answer's arrays stay (audit w1238a); the offsets of a dia answer, its shape and its
+counts are the host's, and save_npz' matrix comes home to be written. Once per call; no state."""
 from std.math import floor
+from core.device_lent import on_device_array
 from core.fn_array_list import fn_array_list
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FnArray, FnIntPtr, field_i64, fields_mint, fn_array, fn_floats, fn_ints,
@@ -43,8 +46,10 @@ from formats.sparse_make_run import (
     Made, SP_BSR, SP_COO, SP_CSC, SP_CSR, SP_DIA, SP_OWN, make_diagonals, make_found, make_from, make_kron,
     make_kronsum, make_part, make_random, make_stack, make_table, shape_checked, Entries,
 )
+from formats.sparse_lent import LP_COL, LP_INDICES, LP_INDPTR, LP_ROW, Numbers
 from formats.sparse_matrix import (
-    _data_field, _dtype_of, _entries, _index_field, _shape_of, _sparse_entries, _sparse_word, _stored, matrix_misfit, narrowed,
+    _dtype_of, _entries, _index_field, _shape_of, _sparse_entries, _sparse_word, _stored, data_field, matrix_misfit, narrowed,
+    numbers_given, place_field,
 )
 from formats.sparse_npz import format_name, npz_load, npz_save
 from formats.sparse_values import values_dtype_is_real, values_dtype_of, values_dtype_with, whole_as, words_given
@@ -103,21 +108,21 @@ def _whole_list(a: FnIntPtr, q: FnIntPtr, address: Int, rank: Int) raises -> Lis
 # ---------------------------------------------------------------- the answer
 
 
-def _answer(made: Made, dtype: Int, on_host: Bool = False) raises -> Int:
+def _answer(var made: Made, dtype: Int, on_host: Bool = False) raises -> Int:
     var fields = List[ResultArray]()
     fields.append(f5_text_field("format", [format_name(made.format)], 0))
     var shape: List[Int64] = [Int64(made.rows), Int64(made.cols)]
     fields.append(result_words("shape", shape))
     fields.append(field_i64("nnz", _stored(made)))
-    fields.append(_data_field(made, dtype, "data"))
+    fields.append(data_field(made, dtype, "data"))
     if made.format == SP_COO:
-        fields.append(_index_field("row", made.row))
-        fields.append(_index_field("col", made.col))
+        fields.append(place_field(made, LP_ROW, "row"))
+        fields.append(place_field(made, LP_COL, "col"))
     elif made.format == SP_DIA:
         fields.append(_index_field("offsets", made.offsets))
     else:
-        fields.append(_index_field("indices", made.indices))
-        fields.append(_index_field("indptr", made.indptr))
+        fields.append(place_field(made, LP_INDICES, "indices"))
+        fields.append(place_field(made, LP_INDPTR, "indptr"))
     comptime if HOST_RAN_REPORTS:
         if on_host:
             result_ran_on_cpu(fields, "the file is read into host memory")
@@ -209,9 +214,9 @@ def _one(a: FnIntPtr, q: FnIntPtr, operation: Int) raises -> Int:
     if operation == SPARSE_MAKE_FN_FIND:
         var made = make_found(e)
         var fields = List[ResultArray]()
-        fields.append(_index_field("I", made.row))
-        fields.append(_index_field("J", made.col))
-        fields.append(_data_field(made, dtype, "V"))
+        fields.append(place_field(made, LP_ROW, "I"))
+        fields.append(place_field(made, LP_COL, "J"))
+        fields.append(data_field(made, dtype, "V"))
         return fields_mint(fields^)
     if operation == SPARSE_MAKE_FN_TRIL or operation == SPARSE_MAKE_FN_TRIU:
         var what = KEEP_LOWER if operation == SPARSE_MAKE_FN_TRIL else KEEP_UPPER
@@ -324,7 +329,8 @@ def _eye(q: FnIntPtr, square: Bool) raises -> Int:
     if m < 0 or n < 0:
         raise Error("ValueError: mojolearn.sparse.eye: m and n are not negative, got " + String(m) + " and " + String(n))
     var dtype = _asked(q, FN_F64)
-    var one: List[UInt64] = [whole_as(1, dtype)]
+    var one = List[Numbers]()
+    one.append(Numbers([whole_as(1, dtype)], dtype))
     var k = 0 if square else q[unsafe_offset=8]
     if k < -m or k > n:  # (one at the edge is an empty diagonal)
         raise Error("ValueError: Offset " + String(k) + " (index 0) out of bounds")
@@ -347,7 +353,9 @@ def _diags(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var own = FN_F32
     var starts: List[Int] = [0]
     var total = 0
+    var there = List[Bool]()
     for j in range(len(items)):  # driver-loop: over the diagonals
+        there.append(on_device_array(items[j]))
         if items[j].rank() > 1:
             raise Error("ValueError: mojolearn.sparse.diags: diagonal " + String(j) + " has " + String(items[j].rank())
                         + " dimensions; a diagonal has 1")
@@ -359,9 +367,9 @@ def _diags(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     if numbers:
         starts.append(total)
     var dtype = _asked(q, FN_F64 if len(items) == 0 else own)
-    var words = List[UInt64]()
+    var words = List[Numbers]()
     for j in range(len(items)):  # driver-loop: over the diagonals
-        words.extend(Span(words_given(items[j].address, items[j].dtype & 255, items[j].count(), dtype)))
+        words.append(numbers_given(items[j], there[j], dtype))
     var rows = starts[1] + abs(offsets[0])
     var cols = rows
     if a[unsafe_offset=4] != 0:
@@ -387,6 +395,7 @@ def _diags(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 
 def _spdiags(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var x = fn_array(a, q, 0, 38, 0)
+    var there = on_device_array(x)
     if x.rank() == 1:  # (a vector: one diagonal)
         x.dims = [1, x.dims[0]]
     if x.rank() != 2:
@@ -418,7 +427,7 @@ def _spdiags(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     elif fn_given(q, 11):
         raise Error("ValueError: mojolearn.sparse.spdiags: give m with n")
     var dtype = values_dtype_of(x.dtype)
-    var words = words_given(x.address, x.dtype, x.count(), dtype)
+    var words = numbers_given(x, there, dtype)
     return _answer(make_table(words^, x.dims[1], offsets, rows, cols, values_dtype_is_real(dtype), _format(q, SP_CSR), "spdiags"), dtype)
 
 
@@ -446,7 +455,7 @@ def _random(a: FnIntPtr, q: FnIntPtr, density: Float64, array: Bool) raises -> I
     var seed = q[unsafe_offset=30] if fn_given(q, 31) else Int(seed_of_none(SEED_NONE_SAMPLER, "sparse.random"))
     var dtype = _asked(q, FN_F64)
     var made = make_random(rows, cols, count, seed, values_dtype_is_real(dtype), _format(q, SP_COO))
-    return _answer(made, dtype)
+    return _answer(made^, dtype)
 
 
 def _save(a: FnIntPtr, q: FnIntPtr) raises:
@@ -542,7 +551,9 @@ def sparse_make_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
             _save(a, q)
         elif operation == SPARSE_MAKE_FN_LOAD_NPZ:
             var loaded = npz_load(fn_text(a[unsafe_offset=6], q[unsafe_offset=32]))
-            handle = _answer(loaded.made, loaded.dtype, True)
+            var kept = Made(SP_COO, 0, 0)
+            swap(kept, loaded.made)
+            handle = _answer(kept^, loaded.dtype, True)
         else:
             raise Error("RuntimeError: mojolearn sparse constructors' entry: unknown operation " + String(operation))
         fn_ints(result)[unsafe_offset=0] = handle
