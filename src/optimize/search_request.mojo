@@ -9,7 +9,8 @@ reads both):
     8, 9 the options dict's numbers and keys; 11 the column's family table (the route row's companion:
     optimize/words.mojo), through which minimize's own operations run
   ints (SEARCH_FN_INTS): k the rank of array k, 8 + 8 k .. 15 + 8 k its extents; 64 + k the dtype word of an array the
-    schema marks "device_read" (optimize/lent_parts.mojo S_DTYPE); 72, 73, 74 programs (UserObjective
+    schema marks "device_read" (optimize/lent_parts.mojo S_DTYPE), 70 and 71 the count and the dtype word of args given as a
+    tensor that stays there (S_ARGS_COUNT, S_ARGS_THERE); 72, 73, 74 programs (UserObjective
     handles, 0: none); 75, 76 the seed and whether it was given; 77 the method; 78 full_output; 82, 83 the options'
     count and keys' bytes; 84 .. the function's own; 90 (S_ANSWERS) 1 from a session on a device that keeps the
     answers of a search which is lent no array there (the schema's "device_answers": core/function_call.mojo
@@ -23,7 +24,7 @@ from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_notice_at
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from optimize.fn_shared import (
-    OptOptions, S_ARGS, opt_args, opt_int, opt_objective_plan, opt_one_value, opt_options, opt_shape, opt_unknown,
+    OptOptions, S_ARGS, opt_args, opt_args_behind, opt_int, opt_objective_plan, opt_one_value, opt_options, opt_shape, opt_unknown,
     opt_with_args,
 )
 from optimize.lent_parts import LentParts, S_DTYPE
@@ -102,6 +103,10 @@ struct SearchCall(Movable):
     def args(self) raises -> List[Float32]:
         """scipy's args, the numbers every program of the call takes after its variables (empty: none)."""
         return opt_args(self.a, self.q, self.f, S_ARGS)
+
+    def args_behind(self, mut parts: LentParts) raises -> List[Float32]:
+        """`args` for a run that reads the ones on the device there (optimize/fn_shared.mojo `opt_args_behind`)."""
+        return opt_args_behind(self.a, self.q, self.f, S_ARGS, parts)
 
     def program(self, slot: Int, name: String, takes_args: Bool = True) raises -> List[Float32]:
         """The plan of the UserObjective in int `slot`, args bound (`takes_args` False: a program that scipy does not hand

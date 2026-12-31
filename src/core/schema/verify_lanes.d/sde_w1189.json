@@ -292,6 +292,7 @@
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad_tensor", "values": [{"key": "h", "ref": "$y0"}], "as": "$gy"},
              {"method": "grad_tensor", "values": [{"key": "h", "ref": "$theta"}], "as": "$gk"},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["total"]}], "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"*\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}]},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sde.brownian_interval"}, {"key": "arguments", "kind": "str", "text": "{\"ta\": {\"@array\": 0.0}, \"tb\": {\"@array\": 0.5}, \"random_state\": 3}"}], "also": {"$w1": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sde.brownian_interval"}, {"key": "arguments", "kind": "str", "text": "{\"ta\": {\"@array\": 0.5}, \"tb\": {\"@array\": 1.0}, \"random_state\": 3}"}], "also": {"$w2": "field:outputs#0"}},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [0.5]}], "as": "$kk"},

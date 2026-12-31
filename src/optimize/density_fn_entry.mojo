@@ -45,7 +45,7 @@ from optimize.device_quad import QuadDevice
 from optimize.host.host_quad import QuadHost
 from optimize.quad_adaptive import QuadProgram
 from optimize.quad_column import QuadColumn
-from optimize.quad_elementwise import QuadSource, _Elements, quad_default_rtol
+from optimize.quad_elementwise import ElementsThere, QuadSource, _Elements, quad_default_rtol
 from optimize.quad_fn_entry import _broadcast, _program, _served, _shape
 from optimize.fn_shared import opt_objective_plan
 from optimize.quad_words import QuadArgs, TS_LEN
@@ -150,7 +150,7 @@ struct _Density[C: QuadColumn](Movable):
         self.first = 0
         self.now = 0
         self.unmet = False
-        self.own.place(self.column, shape, sources, count, _MAX_LEVEL, _ATOL, quad_default_rtol(0.75))
+        self.own.place(self.column, shape, sources, count, _MAX_LEVEL, _ATOL, quad_default_rtol(0.75), ElementsThere())
         self.settings = self.own.end
         self.own.end += DG_LEN
         self.column.room(self.settings, self.own.end)
