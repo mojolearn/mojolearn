@@ -284,7 +284,8 @@ def lend_defaults(call, row):
 def function_answer(lib, call, f):
     """What reads the answer of the call of function `f`, and the tensors its rule gives a gradient in, into `call`."""
     out = next((o for o in gen_catalog.answers(f) if capability_facts.answer_sort(o) in ("real", "integer")), None)
-    call.reader = reader_of(out)
+    # (an answer that the doc says is formed on the host goes up at its first reading: the test reads none)
+    call.reader = None if "formed on the host" in (f.get("doc") or "") else reader_of(out)
     if call.reader == "scale":  # (a sum of whole numbers has no gradient, nor has one the host made)
         call.leaves = leaves_in(call, lib.served(call.path, [s["name"] for s in f["signature"]]))
 
