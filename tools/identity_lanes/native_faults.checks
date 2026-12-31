@@ -3262,6 +3262,14 @@ checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200_step_no
 # slots ... expected 2 fewer": the next first contribution took the borrowed buffer; the words happen to survive, an
 # elementwise product written over its own upstream, which is why the count is what is asserted)
 checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200b_borrowed_gradient_handed_back.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1
+# AUTOMATIC CHECKPOINTING OF A STEP (lane w1200b; the decision is a function of the description in every build, so the
+# default build fails both; both columns).
+# w1200b-checkpoint-two-values-cross: autograd/program_optimize.mojo checkpoint_segments cuts a segment where a value made
+# inside it is read after it. autograd_step_checkpoint case 1 FAILS ("the segments [first, stop)": [0, 5) where 4 starts)
+checks/native_tests/autograd_step_checkpoint.mojo	autograd/sabotage/w1200b_checkpoint_two_values_cross.patch
+# w1200b-checkpoint-stride-short: _checkpoint_stride answers 4 for a run of 18 (the cost rule's is 5).
+# autograd_step_checkpoint case 0 FAILS ("the segments [first, stop)": entry 1 is 4, expected 5)
+checks/native_tests/autograd_step_checkpoint.mojo	autograd/sabotage/w1200b_checkpoint_stride_short.patch
 # w1200b-gradient-handed-back-early: Tape._backward hands a node's gradient buffer back before the node's own backward
 # ran. autograd_step_placement case 2 FAILS (the same count: 3 fewer slots, expected 2)
 checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200b_gradient_handed_back_early.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1

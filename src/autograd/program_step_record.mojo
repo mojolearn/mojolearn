@@ -35,6 +35,13 @@ from autograd.tape import Tape
 #: the fit's step hands forward values' storage back (the file's note)
 comptime GRAPH_STEP_PLACEMENT = is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT"]()
 
+#: lane w1200b: a fit's step recomputes rows of its activations in the backward (automatic checkpointing: the decision,
+#: autograd/program_optimize.mojo `checkpoint_segments`; the rewrite and why the bits are equal,
+#: autograd/program_checkpoint.mojo). AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md
+#: MOJOLEARN_GRAPH_STEP_CHECKPOINT). ELIGIBLE in an `identical` build. It needs the checkpoint door's part
+#: (~/mojolearn-evidence/w1200/for_the_merge.txt, item 4) before it is built
+comptime GRAPH_STEP_CHECKPOINT = is_defined["MOJOLEARN_GRAPH_STEP_CHECKPOINT"]()
+
 #: `StepRecord.fate`
 comptime STEP_RETAIN = 0     # held to the step's end: an output, a value a backward reads, or one the record cannot prove
 comptime STEP_FREE = 1       # its storage is handed back once node `last` has run; nothing reads it after

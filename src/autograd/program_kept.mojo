@@ -23,6 +23,9 @@ from autograd.program_optimize import program_optimize, program_optimize_trainin
 # lane w1200: the memory plan of a training step
 from autograd.program_optimize import program_step_placement
 from autograd.program_step_record import GRAPH_STEP_PLACEMENT
+# lane w1200b: automatic checkpointing of a training step
+from autograd.program_step_record import GRAPH_STEP_CHECKPOINT
+from autograd.program_checkpoint import checkpoint_description
 
 #: lane w1176a, THE DEFAULT: a fit's step (`keep_training`) computes a repeated operation once, off the gradient's way
 #: (autograd/program_optimize.mojo `program_without_repeats`, which states why that only removes work: the operations
@@ -119,7 +122,11 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
     # Lane w1200: with -D MOJOLEARN_GRAPH_STEP_PLACEMENT the step's MEMORY PLAN is made here too, at the same moment and
     # for the same set, of the description the step will replay (the rewritten one, or the program as captured):
     # `PreparedInferenceReplay.step_plan`, dropped and made again with the description.
-    comptime if GRAPH_STEP_PLACEMENT or (GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES)):
+    # Lane w1200b: with -D MOJOLEARN_GRAPH_STEP_CHECKPOINT the step's description, as the passes above left it (or the
+    # program as captured), has its checkpointed segments made nodes (autograd/program_checkpoint.mojo), LAST of the
+    # passes: a chain inside a segment is replayed like any node. The memory plan is then made of that description.
+    comptime if (GRAPH_STEP_PLACEMENT or GRAPH_STEP_CHECKPOINT
+                 or (GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES))):
         var pi = s._program_index(pid)
         _keep_owner(s, pi)
         var count = len(s.programs[pi].params)
@@ -140,8 +147,16 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
         s.program_replays[pi][0].step_plan.clear()
         comptime if GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES):
             var optimization = _default_passes(s.programs[pi], trainable)
+            comptime if GRAPH_STEP_CHECKPOINT:
+                checkpoint_description(optimization, trainable)
             if optimization.rewritten():
                 var run = RewrittenRun(optimization)
+                s.program_replays[pi][0].trained.append(run^)
+        elif GRAPH_STEP_CHECKPOINT:
+            var captured = ProgramOptimization(s.programs[pi])
+            checkpoint_description(captured, trainable)
+            if captured.rewritten():
+                var run = RewrittenRun(captured)
                 s.program_replays[pi][0].trained.append(run^)
         comptime if GRAPH_STEP_PLACEMENT:
             if len(s.program_replays[pi][0].trained) > 0:

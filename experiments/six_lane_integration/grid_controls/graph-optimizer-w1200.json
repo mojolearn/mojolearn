@@ -42,7 +42,26 @@
       "binding": [],
       "bits_change": false,
       "status": "written, A/B owed",
-      "note": "eligible in identical builds (where a value lies changes no word; no guard refuses it there): in Program.fit's step a forward value no backward reads hands its storage back after its last reader. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_STEP_PLACEMENT.",
+      "note": "eligible in identical builds (where a value lies changes no word; no guard refuses it there): in Program.fit's step a forward value no backward reads hands its storage back after its last reader, and (lane w1200b, autograd/tape.mojo STEP_LAZY_GRADIENTS) a gradient buffer is taken by the backward and handed back after its node's own backward. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_STEP_PLACEMENT.",
+      "grid": "exclude"
+    },
+    "graph_step_checkpoint": {
+      "define": "MOJOLEARN_GRAPH_STEP_CHECKPOINT",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_STEP_CHECKPOINT=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/program_step_record.mojo GRAPH_STEP_CHECKPOINT"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (a checkpointed segment is the plain graph bit for bit: autograd/nn_ckpt.mojo; the pass admits no draw): rows of a fit's step become checkpoint nodes, recomputed in the backward. Not to be built before the checkpoint door's hunks of lane w1200's for_the_merge.txt item 4. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_STEP_CHECKPOINT.",
       "grid": "exclude"
     }
   },

@@ -15,6 +15,7 @@ from autograd.rankn import ShapeN
 from autograd.tape import Tape, Tensor
 # lane w1200: the memory plan of a fit's step (data and the hand-back; no graph pass is reached through it)
 from autograd.program_step_record import GRAPH_STEP_PLACEMENT, StepPlacement, StepHandBack, NoHandBack
+from autograd.program_step_record import GRAPH_STEP_CHECKPOINT
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.special_api import SpfCsr, spf_no_csr, spf_csr_rows_into
 from core.cast_in import CastIn
@@ -563,6 +564,8 @@ def train_program_extras[E: Exec & Movable & Deinitable](
     var custom = s.cbw.holds_rules() or _fit_may_record_custom(s.programs[s._program_index(pid)])
     if extras.val_program > 0:
         custom = custom or _fit_may_record_custom(s.programs[s._program_index(extras.val_program)])
+    comptime if GRAPH_STEP_CHECKPOINT:
+        custom = custom or _fit_description_custom(s, pid)  # lane w1200b: the step's kept description (below)
     var none = List[Int]()
     if grouped:
         if custom:
@@ -696,6 +699,8 @@ def train_program_control[E: Exec & Movable & Deinitable](
     if condition_id > 0 and otherwise_id > 0:
         custom = (custom or _fit_may_record_custom(s.programs[s._program_index(condition_id)])
                   or _fit_may_record_custom(s.programs[s._program_index(otherwise_id)]))
+    comptime if GRAPH_STEP_CHECKPOINT:
+        custom = custom or _fit_description_custom(s, pid)  # lane w1200b: the step's kept description (below)
     if period != 0:
         # lane driver-gaps: the PERIODIC instances (one compare a fit; none a batch for the others)
         if grouped:
@@ -762,6 +767,8 @@ def train_program_source[E: Exec & Movable & Deinitable](
     if condition_id > 0 and otherwise_id > 0:
         custom = (custom or _fit_may_record_custom(s.programs[s._program_index(condition_id)])
                   or _fit_may_record_custom(s.programs[s._program_index(otherwise_id)]))
+    comptime if GRAPH_STEP_CHECKPOINT:
+        custom = custom or _fit_description_custom(s, pid)  # lane w1200b: the step's kept description (below)
     var none = List[Int]()
     if grouped:
         if custom:
@@ -788,6 +795,21 @@ def _fit_may_record_custom(p: OpsProgram) -> Bool:
         if (p.code[k] == OPS_CUSTOM_VJP or p.code[k] == OPS_SCAN or p.code[k] == OPS_CHECKPOINT
                 or p.code[k] == OPS_SCAN_CKPT or p.code[k] == OPS_FUNCTION or p.code[k] == OPS_FUNCTION_OUTPUT):
             return True
+    return False
+
+
+def _fit_description_custom[E: Exec & Movable & Deinitable](s: OpsSession[E], pid: Int) raises -> Bool:
+    """Whether the description KEPT for the steps of a fit of program `pid` (autograd/program_kept.mojo
+    `keep_training`, which the fit's entry asks before the fit) may record a custom-rule node where the captured program
+    does not (lane w1200b): automatic checkpointing makes rows of a step's nodes checkpoint nodes, whose backward is a
+    custom rule. THE DOUBT THIS SETTLES (~/mojolearn-evidence/w1200/checkpointing.md 5a.5): the fit's instance (with or
+    without custom rules) is chosen HERE, at the entry, from the captured program, before the loop reads the
+    description; so the choice also reads the kept description. A description kept for another trained set answers
+    too: the instance with custom rules runs a graph without one as the other instance does. Once a fit, in a build
+    with the checkpoint's define alone."""
+    var at = s._program_index(pid)
+    if len(s.program_replays[at]) > 0 and len(s.program_replays[at][0].trained) > 0:
+        return _fit_may_record_custom(s.program_replays[at][0].trained[0].program)
     return False
 
 

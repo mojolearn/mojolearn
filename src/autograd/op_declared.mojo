@@ -198,6 +198,13 @@ comptime OPC_PAD = 73
 comptime OPC_INDEX = 76
 #: the last code of the session's own tensor operations (autograd/ops_api.mojo OPS_IMP_LAST, OPS_INDEX)
 comptime OPD_TENSOR_LAST = 76
+#: a checkpointed segment (autograd/nn_ckpt.mojo OPS_CHECKPOINT: the same number), the place of its recompute word among
+#: its integers (that file's WORDS: [format, fingerprint low, high, n_out, n_params, recompute, ...]), and the value the
+#: PLANNER writes there (lane w1200b, autograd/program_checkpoint.mojo: 0 the plain form, 1 a user's checkpoint, 2 one
+#: the planner made of a step's own nodes: the segment's shapes are the run's, and its lifetime is known)
+comptime OPC_CHECKPOINT = 119
+comptime CKPT_WORD_RECOMPUTE = 5
+comptime CKPT_PLANNED = 2
 
 #: `op_lifetime` (module note)
 comptime OPL_UNDECLARED = 0

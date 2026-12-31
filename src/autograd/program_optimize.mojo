@@ -74,6 +74,10 @@ from autograd.op_declared import (
 from autograd.op_declared import OPD_CHAIN_PAIR
 # lane w1200: the step record and the memory plan of a training step
 from autograd.op_declared import op_backward_reads, OPB_OUTPUT, OPB_ALL, op_kept_word
+# lane w1200b: the checkpoint decision (`checkpoint_segments`): leaves, no session
+from autograd.op_declared import op_result_ints, OPR_FLOATS, OPC_CHECKPOINT, CKPT_WORD_RECOMPUTE, CKPT_PLANNED, OPL_KEEPS
+from autograd.program import PROGRAM_PARAM_WEIGHT
+from autograd.program_random import program_node_random
 from autograd.program_step_record import StepRecord, StepPlacement, STEP_FREE, STEP_RETAIN, GRAPH_STEP_PLACEMENT
 # lane w1176: the chain of elementwise steps, and the last code of the session's own tensor operations
 from autograd.op_declared import (
@@ -143,7 +147,15 @@ def _append(p: OpsProgram, k: Int, mut q: OpsProgram, code: Int,
 
 
 def _life(p: OpsProgram, k: Int) -> Int:
-    """What node k declares of its operands' storage (autograd/op_declared.mojo `op_lifetime`, OPL_*)."""
+    """What node k declares of its operands' storage (autograd/op_declared.mojo `op_lifetime`, OPL_*).
+
+    Lane w1200b: a checkpoint node THE PLANNER made (autograd/program_checkpoint.mojo; its recompute word says so) is
+    fully known where a user's is not (a user's segment may hold any operation the door admits): its segment holds
+    OPL_OWN tensor operations alone, it writes no operand, and its backward reads its operands again (the recompute):
+    OPL_KEEPS. So a step that holds one is still provable, and the memory plan works around it."""
+    if (p.code[k] == OPC_CHECKPOINT and p.i_at[k + 1] - p.i_at[k] > CKPT_WORD_RECOMPUTE
+            and p.ints[p.i_at[k] + CKPT_WORD_RECOMPUTE] == CKPT_PLANNED):
+        return OPL_KEEPS
     var first = p.ints[p.i_at[k]] if p.i_at[k + 1] > p.i_at[k] else 0
     return op_lifetime(p.code[k], p.a_at[k + 1] - p.a_at[k], p.f_at[k + 1] - p.f_at[k], first)
 
@@ -331,6 +343,119 @@ def program_step_placement(p: OpsProgram, trainable: List[Bool]) -> StepPlacemen
         if not some:
             lazy.clear()
     return StepPlacement(dies_at^, dies^, n, lazy^)
+
+
+def _checkpoint_stride(count: Int) -> Int:
+    """The least k with k * k >= count: how many nodes a checkpointed segment of a run of `count` holds (`checkpoint_segments`,
+    THE COST RULE)."""
+    var k = 1
+    while k * k < count:  # driver-loop: over candidate strides, once a run of a plan
+        k += 1
+    return k
+
+
+def checkpoint_segments(p: OpsProgram, trainable: List[Bool]) -> List[Int]:
+    """AUTOMATIC ACTIVATION CHECKPOINTING, THE DECISION (lane w1200b; item 9; the design and what was read for it:
+    ~/mojolearn-evidence/w1200/checkpointing.md): the segments of the step of a fit of `p` that trains `trainable` whose
+    activations are RECOMPUTED in the backward and not retained: pairs [first node, one past the last], in order, none
+    overlapping. From THE STEP RECORD and the operations' declarations alone: no shape, no size, no vendor, so every
+    library chooses the same segments of the same program. autograd/program_checkpoint.mojo makes each one the
+    session's own checkpoint operation.
+
+    WHICH NODES A SEGMENT MAY HOLD. A node whose value a gradient may flow through (`StepRecord.flows`: a segment off
+    every gradient's way has no backward to save storage for), that is no output of the program and that nothing writes
+    in place, of an operation that (1) declares OPD_REPEATABLE (the same operand words give the same value words: no
+    draw, no carried state: the recompute is then the forward word for word), (2) is OPL_OWN (it keeps nothing and its
+    value is storage of its own), (3) is one of the session's own tensor operations (the checkpoint's nested runner
+    runs them; it refuses a scan, a custom operation, a block step), (4) answers float32 words (`op_result_ints`
+    OPR_FLOATS: a checkpointed segment's output is floating-point, and an operand's kind is then known), and (5) reads
+    weights alone among the parameters (a segment may not read declared state). A RUN is a maximal row of consecutive
+    such nodes.
+
+    WHERE A SEGMENT ENDS: THE ONE VALUE THAT CROSSES. A segment [f, t) is admitted when every value made inside it but
+    its last node's is read by nodes of the segment alone: then one tensor leaves it (the checkpoint node's value IS that
+    tensor: no packing, no slices), and what enters it are operands like any operation's. A value made before the segment
+    and read inside it is an operand of the node, held as an operation's operand is.
+
+    THE COST RULE (counts of nodes: a description holds no size; exact where the segment's values have one size, a chain
+    of equal-width layers, which is the case it is for; no dataset, no benchmark shape). Of a run of S nodes kept every
+    k-th value, the step holds S / k boundary values and, while one segment is recomputed, its k values: S / k + k,
+    least at k = the least integer with k * k >= S; the price is one more forward of every node in a segment. Below
+    S = 9 (k = 3 holds 5 of 9) too little is saved for a second forward: no segment. A segment is cut at the first
+    admitted end at or past k nodes; one that would have to run past 2 k nodes to find its end is not made (a segment's
+    recompute holds the whole segment: a long one saves nothing), and the search starts again one node later. The last
+    segment of a run may be shorter (two nodes at least).
+
+    WHAT IS LEFT ALONE: a step the record cannot prove, and a step that holds ANY random operation (a checkpoint node is
+    numbered among a program's random operations, autograd/program_random.mojo, so making one would renumber the others'
+    streams and change their draws; with none there is nothing to renumber)."""
+    var segments = List[Int]()
+    var n = p.n_nodes()
+    if n < 9 or len(trainable) == 0:
+        return segments^
+    for k in range(n):  # driver-loop: over the operations, once a plan
+        if program_node_random(p.code[k]):
+            return segments^
+    var record = step_record(p, trainable)
+    if not record.provable:
+        return segments^
+    # by value: the last node that reads it (n: an output of the program)
+    var far = List[Int](length=p.n_values(), fill=-1)
+    for k in range(n):  # driver-loop: over the operations, first to last: a later reader overwrites an earlier one
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+            if p.args[i] >= 0:
+                far[p.args[i]] = k
+    for i in range(len(p.outs)):  # driver-loop: over the program's outputs
+        if p.outs[i] >= 0:
+            far[p.outs[i]] = n
+    var member = List[Bool](length=n, fill=False)
+    for k in range(n):  # driver-loop: over the operations: which may stand in a segment
+        var v = p.n_in + k
+        var words = p.i_at[k + 1] - p.i_at[k]
+        var picked = p.ints[p.i_at[k] + 2] if words > 2 else 0
+        var ok = (record.flows[v] and far[v] != n and not record.written[v] and p.code[k] <= OPD_TENSOR_LAST
+                  and (op_declares(p.code[k]) & OPD_REPEATABLE) != 0 and _life(p, k) == OPL_OWN
+                  and op_result_ints(p.code[k], picked) == OPR_FLOATS)
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+            var r = p.args[i]
+            if record.written[_held_at(p, r)]:
+                ok = False
+            if r < 0 and p.param_kind(-r - 1) != PROGRAM_PARAM_WEIGHT:
+                ok = False
+        member[k] = ok
+    var a = 0
+    while a < n:  # driver-loop: over the runs of the description
+        if not member[a]:
+            a += 1
+            continue
+        var b = a
+        while b < n and member[b]:  # driver-loop: over one run's nodes
+            b += 1
+        var count = b - a
+        if count >= 9:
+            var stride = _checkpoint_stride(count)
+            var f = a
+            while b - f >= 2:  # driver-loop: over one run's segments
+                # the first admitted end at or past `stride` nodes, no further than twice that: `inner` is the last
+                # reader of the values made in [f, t - 1)
+                var t = f + 1
+                var inner = -1
+                var cut = -1
+                while t <= b and t - f <= 2 * stride:  # driver-loop: over one segment's candidate ends
+                    if (t - f >= stride or t == b) and t - f >= 2 and inner <= t - 1:
+                        cut = t
+                        break
+                    if t < b:
+                        inner = max(inner, far[p.n_in + t - 1])
+                    t += 1
+                if cut < 0:
+                    f += 1
+                    continue
+                segments.append(f)
+                segments.append(cut)
+                f = cut
+        a = b
+    return segments^
 
 
 def _reshape_count(p: OpsProgram, k: Int) -> Int:
