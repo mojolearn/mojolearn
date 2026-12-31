@@ -29,7 +29,7 @@ from optimize.quad_words import (
     CELL_DIM, QT_NONE, QT_UP, QT_DOWN, QT_FOLD, QR_TABLE, QR_PRODUCT, QR_CELL, QUAD_RUN, RUN_WORDS, SUM_WORDS, QuadArgs,
     QC_POINTS, QC_AT, QC_SAMPLE, QC_RUN, QC_SUM, QC_LEGENDRE, QC_SPREAD, QC_TS_PAIR, QC_TS_BEGIN, QC_TS_POINT, QC_TS_RUN,
     QC_TS_STEP, QC_NS_BEGIN, QC_NS_VALUE, QC_NS_PICK, QC_NS_FOLD, QC_NS_GATHER, QC_NS_END, QC_PPOLY, QC_LOG_LIFT,
-    QC_LOG_PEAK, QC_LOGS, QC_PICKS,
+    QC_LOG_PEAK, QC_LOGS, QC_PICKS, QC_RISING,
     QC_AXIS, TS_STATUS, TS_A, TS_B, TS_A0, TS_FORM, TS_FLIP, TS_MODE, TS_XR, TS_FR, TS_WR, TS_XL, TS_FL, TS_WL, TS_S1, TS_S2,
     TS_ERR, TS_NFEV, TS_NIT, TS_LEN, TSS_DONE, TSS_GOES_ON, TSS_LIMIT, TSS_VALUE, TSS_IDLE, TSF_PLAIN, TSF_LINE, TSF_UP,
     TSF_DOWN, TSM_PLAIN, TSM_NEGATED, TSM_EVEN, TS_RUN, NS_KIND, NS_A, NS_B, NS_STEP, NS_COUNT, NS_TOL, NS_FK,
@@ -930,6 +930,18 @@ def _ppoly(u: Int, a: QuadArgs, w: PW):
     w[unsafe_offset=a.i3 + u] = pw_horner(own, a.i5 * a.i6, a.i4, dsub(x, breaks[unsafe_offset=low]), a.i7)
 
 
+@always_inline
+def _rising(u: Int, a: QuadArgs, w: PW):
+    """QC_RISING (lane w1281). Run u, of QUAD_RUN, of the i1 breakpoints at i0: 1 at i2 where each is finite and above the one before
+    it (the last of the run before, for the first), else 0."""
+    var rises = UInt64(1)
+    for k in range(u * QUAD_RUN, min((u + 1) * QUAD_RUN, a.i1)):  # the run's breakpoints
+        var x = w[unsafe_offset=a.i0 + k]
+        if not dlt(dabs(x), D64_INF) or (k > 0 and not dgt(x, w[unsafe_offset=a.i0 + k - 1])):
+            rises = 0
+    w[unsafe_offset=a.i2 + u] = rises
+
+
 # ---------------------------------------------------------------- the one function a launch runs
 
 
@@ -995,6 +1007,8 @@ def quad_cell[CELL: Int, EV: Int = EV_PLAN](u: Int, a: QuadArgs, plan: PW, w: PW
         log_peak_unit(u, a, w)
     elif CELL == QC_LOG_LIFT:
         log_lift_unit(u, a, w)
+    elif CELL == QC_RISING:
+        _rising(u, a, w)
     elif CELL >= BV_FIRST:
         bvp_cell[CELL, EV](u, a, plan, w, scr)
     else:

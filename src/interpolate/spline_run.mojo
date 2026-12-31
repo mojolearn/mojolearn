@@ -23,7 +23,7 @@ from interpolate.run import InterpRun
 from interpolate.words import (
     KNOTS_BETWEEN, KNOTS_ENDS, KNOTS_RING, KNOTS_SITES,
     IC_BASIS, IC_COLLOCATION, IC_JUMP, IC_LINES, IC_NORMAL, IC_NORMAL_JOIN, IC_QR_CHAIN, IC_QR_RUN, IC_QR_SIDE,
-    IC_PATCH_ADD, IC_QR_TURN, IC_RESIDUAL, IC_SITE_REST, IC_WRAP_JOIN, IC_WRAP_ROW, IC_WRAP_SMALL, IP_RUN, InterpArgs,
+    IC_PATCH_ADD, IC_QR_TURN, IC_RESIDUAL, IC_SITE_REST, IC_SITES_BEFORE, IC_SITES_DETERMINE, IC_SITES_HEAVY, IC_SITES_OWN, IC_WRAP_JOIN, IC_WRAP_ROW, IC_WRAP_SMALL, IP_RUN, InterpArgs,
 )
 
 #: The steps of `LeastSquares.refine`: each leaves of an error the part eps times the squared condition number.
@@ -217,6 +217,24 @@ def sites_determine(x: List[Float64], w: List[Float64], t: List[Float64], k: Int
             return False
         site += 1
     return True
+
+
+def sites_there_words(m: Int, n: Int) -> Int:
+    """The words `sites_there` takes."""
+    return (m + IP_RUN - 1) // IP_RUN + 2 + 2 * n
+
+
+def sites_there[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares, n: Int, at: Int) raises -> Bool:
+    """`sites_determine` of the sites, the weights and the knots now in the run (interpolate/knot_cells.mojo), whose
+    `sites_there_words` words begin at `at`: one number comes home. Waits."""
+    var runs = (fit.m + IP_RUN - 1) // IP_RUN
+    var own_at = at + runs + 1
+    var held_at = own_at + 2 * n
+    run.run[IC_SITES_HEAVY](runs, IP_RUN, InterpArgs(fit.w_at, at, 0, 0, fit.m))
+    run.run[IC_SITES_BEFORE](1, runs, InterpArgs(0, at, 0, 0, runs))
+    run.run[IC_SITES_OWN](n, 2 * IP_RUN, InterpArgs(fit.x_at, fit.w_at, fit.t_at, at, fit.m, fit.k, n, own_at))
+    run.run[IC_SITES_DETERMINE](1, 2 * n, InterpArgs(own_at, held_at, 0, 0, n))
+    return run.values(held_at, 1)[0] != 0.0
 
 
 def qr_words(fit: LeastSquares, n: Int) -> Int:
