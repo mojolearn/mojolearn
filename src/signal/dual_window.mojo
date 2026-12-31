@@ -6,8 +6,9 @@ _short_time_fft.py): the canonical dual window of a window and a step, and the d
 (closest_STFT_dual_window).
 
 WHERE A WINDOW LIES (lane w1281). `ShortWindow[DEVICE]` holds a window's samples as pairs of float64 words on the library's
-column; one that the call lent on the device is read there and what is made of it stays there. What comes home is what the slices' places and the scalings are decided by (`look`): whether
-the samples are finite, the first and the last that is not 0, three sums and the largest size. No sample does.
+column; one that the call lent on the device is read there and what is made of it stays there. What comes home is what the slices'
+places and the scalings are decided by (`look`): whether the samples are finite, the first and the last that is not 0, three sums
+and the largest size. No sample does.
 
 The dual windows are made on the call's column (lane w830) by signal/window_cells.mojo's steps, one body of both columns: the
 samples a whole number of steps apart are added once, ascending, for the `hop` places they share (one element each), and every

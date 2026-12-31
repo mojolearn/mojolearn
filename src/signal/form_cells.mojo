@@ -27,7 +27,8 @@ eigenvalues. A controller canonical form, tf2ss's, is Hessenberg already, so its
 THE HEAD: the first FORM_HEAD words of a run hold what the host decides by, a status and the counts (FH_*); a call takes them home
 once, after its steps. A step after a refused one finds counts of 0 and does nothing.
 
-A step of one element is a chain (a root) or a pass over a filter's few numbers. The numbers of `StepArgs` each cell reads are named at the cell. Nothing here allocates, launches or keeps state."""
+A step of one element is a chain (a root) or a pass over a filter's few numbers. The numbers of `StepArgs` each cell reads are named
+at the cell. Nothing here allocates, launches or keeps state."""
 from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfloor, dfrom_int, dgt, dle, dlog, dlt, dmax, dmul,
     dneg, dpow, dsqrt, dsub,

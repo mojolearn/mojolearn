@@ -631,8 +631,8 @@ def _scaled_down(w: List[Float64], by: Float64) -> List[Float64]:
 
 
 def _sides_at_zero[OP: Int](mut t: SampleTables, w: List[Float64], work: Int, mut h: List[UInt64]) raises:
-    """The CPU library's (the device's: SC_SIDE in `_levels_there`). Where the response at the frequency 0 is a number below 0 its angle is 180 or -180 by the sign of an imaginary part that is 0:
-    the sign it has just above 0 is given to it (h, the responses at w), so that the angle goes on from there without a
+    """The CPU library's (the device's: SC_SIDE in `_levels_there`). Where the response at the frequency 0 is a number below 0 its
+    angle is 180 or -180 by the sign of an imaginary part that is 0: the sign it has just above 0 is given to it (h, the responses at w), so that the angle goes on from there without a
     turn (lane w869: SciPy leaves the sign to the rounding of its roots). t: the operands of OP's run; the one more response, at
     1e-150, is asked for only where there is such a number."""
     var asked = False

@@ -15,7 +15,8 @@ THE RESULT: a RESULT this entry mints. An answer made of the caller's samples is
 else float64; a response and a waveform are complex128 / float64. The arithmetic is float64 on every column.
 
 ON THE HOST, on every column: the admission, a smoother's weights (a few dozen numbers, made of the call's integers), and the
-float64 form of what is uploaded (the samples' words; the frequencies in radians, one product each), split over the cores. A response's value at a frequency is a cell, on the device for a device request.
+float64 form of what is uploaded (the samples' words; the frequencies in radians, one product each), split over the cores. A
+response's value at a frequency is a cell, on the device for a device request.
 
 THE SAVITZKY-GOLAY WEIGHTS (`savgol_row`): the least-squares polynomial of the window, or a derivative of it, at one place.
 The polynomials orthogonal over the window's places are made by their three-term recurrence, so no system is solved and a
