@@ -434,8 +434,8 @@ struct SamplingBody(StepBody):
             var number = _count(u, q.a2 + T_FIRST) + j
             if q.a3 != 0:
                 u[unsafe_offset=q.a1 + t] = bitcast[DType.uint64](Int64(number))
-            else:
-                u[unsafe_offset=q.a1 + t] = dfrom_int(number) if inside else D64_NAN
+            else:  # (at 0 one below the first number, as the quantile of every discrete distribution of scipy.stats)
+                u[unsafe_offset=q.a1 + t] = dfrom_int(number - 1 if dle(p, D64_ZERO) else number) if inside else D64_NAN
         elif STEP == S_GAP:
             # a0, a1 two numbers, a2 their distance; a3: over the second's size where that is smaller
             var other = u[unsafe_offset=q.a1 + t]

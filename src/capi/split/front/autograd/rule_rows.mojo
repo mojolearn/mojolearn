@@ -57,6 +57,7 @@ from core.split_unit_names import SPLIT_UNIT_SDE  # lane w1189
 from core.split_unit_names import SPLIT_UNIT_DAE  # lane w1202
 from core.split_unit_names import SPLIT_UNIT_DDE  # lane w1203
 from core.split_unit_names import SPLIT_UNIT_MULTIGRID  # lane w1204
+from core.split_unit_names import SPLIT_UNIT_FEM  # lane w1234
 from core.split_unit_names import SPLIT_UNIT_ODR  # lane w1239
 from core.split_unit_names import SPLIT_UNIT_INTERPOLATIVE  # lane w1236
 from core.split_unit_names import SPLIT_UNIT_SPARSEARRAYS  # lane w1238
@@ -93,7 +94,7 @@ def _holds_rules(unit: Int) -> Bool:
       special                   special's, and utils.extmath.softmax's (signal/rule_rows_special.mojo)
       optimize                  optimize's (optimize/rule_rows_optimize.mojo), the initial value problems', whose table it
                                 holds (optimize/rule_rows_ivp.mojo), and the portfolios' (portfolio/rule_rows_portfolio.mojo)
-      integrate                 no rule: why, in words (optimize/rule_rows_integrate.mojo)
+      integrate                 the quadratures', solve_bvp's (optimize/rule_rows_integrate.mojo)
       linear                    the isotonic fit's (x_linear/rule_rows_linear.mojo)
       interpolate               interpolate's, interpolate.ppoly's among them (interpolate/rule_rows_interpolate.mojo)
       random                    simulated paths' and prices' (mcrisk/rule_rows_mcrisk.mojo)
@@ -110,6 +111,7 @@ def _holds_rules(unit: Int) -> Bool:
       prepfn                    utils' and the preprocessing functions' (x_prep/rule_rows_utils.mojo)
       spectral                  sparse.linalg's (spectral/rule_rows_sparse.mojo)
       multigrid                 the multigrid solve's (multigrid/rules_multigrid.mojo)
+      fem                       the finite element forms' (fem/rules_fem.mojo)
       interpolative             linalg.interpolative's (interpolative/rules_interpolative.mojo)
       orthopoly                 the polynomials' values and arithmetic (orthopoly/rules_orthopoly.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
@@ -156,7 +158,7 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_DIFFERENTIATE or unit == SPLIT_UNIT_ELEMENTWISE or unit == SPLIT_UNIT_ORTHOPOLY
             or unit == SPLIT_UNIT_SAMPLING or unit == SPLIT_UNIT_ODR
             or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_TREES or unit == SPLIT_UNIT_GBDT
-            or unit == SPLIT_UNIT_NEIGHBORS)
+            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_FEM)
 
 
 def _names_a_class(name: String) -> Bool:
@@ -203,6 +205,8 @@ def _beside(table: Int, name: String) -> Int:
         return SPLIT_UNIT_SPECTRAL  # (spectral/rules_operator.mojo: the operators' products, beside the solvers' over one)
     if table == SPLIT_UNIT_LINALGFN and name == "spatial.procrustes":
         return SPLIT_UNIT_STATS  # (spatial/rules_points.mojo, beside spatial's others)
+    if table == SPLIT_UNIT_GRAPHFN and name.startswith("spatial."):
+        return SPLIT_UNIT_STATS  # (the hulls, the diagrams and the k-d tree: spatial/rules_hulls.mojo)
     if table == SPLIT_UNIT_METRICSFN and name == "model_selection.train_test_split":
         return SPLIT_UNIT_META  # (resample/rules_drawn.mojo, whose rule is resample's and shuffle's)
     if table == SPLIT_UNIT_MSELCV:

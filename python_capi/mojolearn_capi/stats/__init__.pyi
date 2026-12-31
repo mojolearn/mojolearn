@@ -155,7 +155,9 @@ from ..stats.yulesimon import _law as _law_yulesimon
 from ..stats.zipf import _law as _law_zipf
 from ..stats.zipfian import _law as _law_zipfian
 from . import contingency as contingency
+from . import mstats as mstats
 from . import qmc as qmc
+from . import sampling as sampling
 from .._runtime import ConstantInputWarning as ConstantInputWarning
 from .._runtime import DegenerateDataWarning as DegenerateDataWarning
 from .._runtime import FitError as FitError
@@ -347,6 +349,7 @@ __all__ = [
     'monte_carlo_test',
     'mood',
     'moyal',
+    'mstats',
     'multinomial',
     'multipletests',
     'multiscale_graphcorr',
@@ -407,6 +410,7 @@ __all__ = [
     'rv_continuous',
     'rv_discrete',
     'rv_histogram',
+    'sampling',
     'scoreatpercentile',
     'sem',
     'semicircular',
@@ -519,10 +523,6 @@ class _boschloo_exact_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
 
-class _brunnermunzel_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-
 class _bws_test_answer(tuple[NDArray, NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
@@ -537,10 +537,6 @@ class _chi2_contingency_answer(tuple[NDArray, NDArray, NDArray, NDArray]):
     pvalue: NDArray
     dof: NDArray
     expected_freq: NDArray
-
-class _chisquare_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
 
 class _combine_pvalues_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
@@ -589,19 +585,11 @@ class _epps_singleton_2samp_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
 
-class _f_oneway_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-
 class _fisher_exact_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
 
 class _fligner_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-
-class _friedmanchisquare_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
 
@@ -617,57 +605,13 @@ class _jarque_bera_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
 
-class _kendalltau_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-    correlation: NDArray
-
-class _kruskal_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-
-class _ks_1samp_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-    statistic_location: NDArray
-    statistic_sign: NDArray
-
-class _ks_2samp_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-    statistic_location: NDArray
-    statistic_sign: NDArray
-
-class _kstest_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-    statistic_location: NDArray
-    statistic_sign: NDArray
-
-class _kurtosistest_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-
 class _levene_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
 
-class _linregress_answer(tuple[NDArray, NDArray, NDArray, NDArray, NDArray]):
-    slope: NDArray
-    intercept: NDArray
-    rvalue: NDArray
-    pvalue: NDArray
-    stderr: NDArray
-    intercept_stderr: NDArray
-
 class _logrank_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
-
-class _mannwhitneyu_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-    zstatistic: NDArray
 
 class _median_test_answer(tuple[NDArray, NDArray, NDArray, NDArray]):
     statistic: NDArray
@@ -689,24 +633,10 @@ class _multiscale_graphcorr_answer(tuple[NDArray, NDArray, NestedValue]):
     pvalue: NDArray
     mgc_dict: NestedValue
 
-class _normaltest_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-
 class _page_trend_test_answer(tuple[NDArray, NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
     method: NDArray
-
-class _pearsonr_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-    n: NDArray
-    def confidence_interval(self, *args: Any, **kwargs: Any) -> Varies: ...
-
-class _pointbiserialr_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
 
 class _poisson_means_test_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
@@ -743,18 +673,10 @@ class _shapiro_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
 
-class _siegelslopes_answer(tuple[NDArray, NDArray]):
-    slope: NDArray
-    intercept: NDArray
-
 class _sigmaclip_answer(tuple[NDArray, NDArray, NDArray]):
     clipped: NDArray
     lower: NDArray
     upper: NDArray
-
-class _skewtest_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
 
 class _sobol_indices_answer(tuple[NDArray, NDArray]):
     first_order: NDArray
@@ -768,11 +690,6 @@ class _somersd_answer(tuple[NDArray, NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
     table: NDArray
-
-class _spearmanr_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-    correlation: NDArray
 
 class _spearmanrho_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
@@ -788,6 +705,14 @@ class _stats__bartlett_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
 
+class _stats__brunnermunzel_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+
+class _stats__chisquare_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+
 class _stats__describe_answer(tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]):
     nobs: NDArray
     minmax: NDArray
@@ -796,6 +721,10 @@ class _stats__describe_answer(tuple[NDArray, NDArray, NDArray, NDArray, NDArray,
     skewness: NDArray
     kurtosis: NDArray
 
+class _stats__f_oneway_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+
 class _stats__fit_answer(tuple[NDArray, Varies, NDArray]):
     params: NDArray
     success: Varies
@@ -803,17 +732,92 @@ class _stats__fit_answer(tuple[NDArray, Varies, NDArray]):
     data: NDArray
     def nllf(self, *args: Any, **kwargs: Any) -> Varies: ...
 
+class _stats__friedmanchisquare_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+
+class _stats__kendalltau_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+    correlation: NDArray
+
+class _stats__kruskal_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+
+class _stats__ks_1samp_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+    statistic_location: NDArray
+    statistic_sign: NDArray
+
+class _stats__ks_2samp_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+    statistic_location: NDArray
+    statistic_sign: NDArray
+
+class _stats__kstest_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+    statistic_location: NDArray
+    statistic_sign: NDArray
+
+class _stats__kurtosistest_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+
+class _stats__linregress_answer(tuple[NDArray, NDArray, NDArray, NDArray, NDArray]):
+    slope: NDArray
+    intercept: NDArray
+    rvalue: NDArray
+    pvalue: NDArray
+    stderr: NDArray
+    intercept_stderr: NDArray
+
+class _stats__mannwhitneyu_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+    zstatistic: NDArray
+
 class _stats__mode_answer(tuple[NDArray, NDArray]):
     mode: NDArray
     count: NDArray  # type: ignore[assignment]
 
-class _theilslopes_answer(tuple[NDArray, NDArray, NDArray, NDArray]):
+class _stats__normaltest_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+
+class _stats__pearsonr_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+    n: NDArray
+    def confidence_interval(self, *args: Any, **kwargs: Any) -> Varies: ...
+
+class _stats__pointbiserialr_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+
+class _stats__siegelslopes_answer(tuple[NDArray, NDArray]):
+    slope: NDArray
+    intercept: NDArray
+
+class _stats__skewtest_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+
+class _stats__spearmanr_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+    correlation: NDArray
+
+class _stats__theilslopes_answer(tuple[NDArray, NDArray, NDArray, NDArray]):
     slope: NDArray
     intercept: NDArray
     low_slope: NDArray
     high_slope: NDArray
 
-class _ttest_1samp_answer(tuple[NDArray, NDArray]):
+class _stats__ttest_1samp_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
     df: NDArray
@@ -821,7 +825,15 @@ class _ttest_1samp_answer(tuple[NDArray, NDArray]):
     estimate: NDArray
     def confidence_interval(self, *args: Any, **kwargs: Any) -> Varies: ...
 
-class _ttest_ind_answer(tuple[NDArray, NDArray]):
+class _stats__ttest_ind_answer(tuple[NDArray, NDArray]):
+    statistic: NDArray
+    pvalue: NDArray
+    df: NDArray
+    standard_error: NDArray
+    estimate: NDArray
+    def confidence_interval(self, *args: Any, **kwargs: Any) -> Varies: ...
+
+class _stats__ttest_rel_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
     df: NDArray
@@ -832,14 +844,6 @@ class _ttest_ind_answer(tuple[NDArray, NDArray]):
 class _ttest_ind_from_stats_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
     pvalue: NDArray
-
-class _ttest_rel_answer(tuple[NDArray, NDArray]):
-    statistic: NDArray
-    pvalue: NDArray
-    df: NDArray
-    standard_error: NDArray
-    estimate: NDArray
-    def confidence_interval(self, *args: Any, **kwargs: Any) -> Varies: ...
 
 class _tukey_hsd_answer(tuple[NDArray, NDArray]):
     statistic: NDArray
@@ -1251,7 +1255,7 @@ def boxcox_normmax(x: ArrayLike, brack: tuple[Any, ...] | Sequence[Any] | None =
 def boxcox_normplot(x: ArrayLike, la: Int | Float, lb: Int | Float, plot: None = ..., N: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
     """Points of a Box-Cox normality plot (scipy.stats.boxcox_normplot): N lambdas from la to lb and the correlation of each transform's normal probability plot."""
 
-def brunnermunzel(x: ArrayLike, y: ArrayLike, alternative: Literal["two-sided", "less", "greater"] = ..., distribution: Literal["t", "normal"] = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _brunnermunzel_answer:
+def brunnermunzel(x: ArrayLike, y: ArrayLike, alternative: Literal["two-sided", "less", "greater"] = ..., distribution: Literal["t", "normal"] = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__brunnermunzel_answer:
     """Brunner-Munzel test (scipy.stats.brunnermunzel): whether values drawn from one sample and from the other are equally likely to be the larger, without assuming equal variances."""
 
 def bws_test(x: ArrayLike, y: ArrayLike, *, alternative: Literal["two-sided", "less", "greater"] = ..., axis: Int | None = ..., method: Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _bws_test_answer:
@@ -1263,7 +1267,7 @@ def chatterjeexi(x: ArrayLike, y: ArrayLike, *, axis: Int | bool | tuple[Any, ..
 def chi2_contingency(observed: ArrayLike, correction: bool = ..., lambda_: Literal["pearson", "log-likelihood", "freeman-tukey", "mod-log-likelihood", "neyman", "cressie-read"] | Int | Float | bool | None = ..., *, method: Estimator | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _chi2_contingency_answer:
     """Chi-square test of independence of variables in a contingency table (scipy.stats.chi2_contingency)."""
 
-def chisquare(f_obs: ArrayLike, f_exp: ArrayLike | None = ..., ddof: Int | Float | bool = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., *, sum_check: bool = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _chisquare_answer:
+def chisquare(f_obs: ArrayLike, f_exp: ArrayLike | None = ..., ddof: Int | Float | bool = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., *, sum_check: bool = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__chisquare_answer:
     """Pearson's chi-square test that categorical data have given frequencies (scipy.stats.chisquare): the sum of (f_obs - f_exp)^2 / f_exp against the chi-square distribution with k - 1 - ddof degrees of freedom."""
 
 def circmean(samples: ArrayLike, high: Int | Float | bool = ..., low: Int | Float | bool = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., *, keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -1326,7 +1330,7 @@ def exp(law: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> Univar
 def expectile(a: ArrayLike, alpha: Int | Float = ..., *, weights: ArrayLike | None = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Expectile of a sample at level alpha (scipy.stats.expectile): the t with alpha times the mean excess over t equal to 1 - alpha times the mean shortfall below it; the mean at alpha 0.5."""
 
-def f_oneway(*samples: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., equal_var: bool = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _f_oneway_answer:
+def f_oneway(*samples: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., equal_var: bool = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__f_oneway_answer:
     """One-way ANOVA (scipy.stats.f_oneway): whether two or more groups have the same population mean."""
 
 def false_discovery_control(ps: ArrayLike, *, axis: Int | bool | None = ..., method: Literal["bh", "by"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -1341,7 +1345,7 @@ def fit(dist: Literal["binom", "bernoulli", "poisson", "geom", "nbinom", "hyperg
 def fligner(*samples: ArrayLike, center: Literal["median", "mean", "trimmed"] = ..., proportiontocut: Int | Float = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _fligner_answer:
     """Fligner-Killeen test for equal variances (scipy.stats.fligner), distribution free when the populations are identical: the distances of the values from their sample's centre are ranked together, turned into half-normal scores, and the samples' mean scores compared; the p-value is the chi-square tail with (samples - 1) degrees of freedom."""
 
-def friedmanchisquare(*samples: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _friedmanchisquare_answer:
+def friedmanchisquare(*samples: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__friedmanchisquare_answer:
     """Friedman test for repeated samples (scipy.stats.friedmanchisquare): whether three or more measurements of the same subjects have the same distribution."""
 
 class gaussian_kde(_FittedObject):
@@ -1412,16 +1416,16 @@ def iqr(x: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None 
 def jarque_bera(x: ArrayLike, *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _jarque_bera_answer:
     """Jarque-Bera test for normality (scipy.stats.jarque_bera): n / 6 (skewness^2 + excess kurtosis^2 / 4) against the chi-square distribution with two degrees of freedom, meant for samples of more than 2000 values."""
 
-def kendalltau(x: ArrayLike, y: ArrayLike, *, nan_policy: Literal["propagate", "omit", "raise"] = ..., method: Literal["auto", "asymptotic", "exact"] = ..., variant: Literal["b", "c"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _kendalltau_answer:
+def kendalltau(x: ArrayLike, y: ArrayLike, *, nan_policy: Literal["propagate", "omit", "raise"] = ..., method: Literal["auto", "asymptotic", "exact"] = ..., variant: Literal["b", "c"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__kendalltau_answer:
     """Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau)."""
 
-def kruskal(*samples: ArrayLike, nan_policy: Literal["propagate", "omit", "raise"] = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _kruskal_answer:
+def kruskal(*samples: ArrayLike, nan_policy: Literal["propagate", "omit", "raise"] = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__kruskal_answer:
     """Kruskal-Wallis H test for independent samples (scipy.stats.kruskal): whether the population medians of two or more samples are equal."""
 
-def ks_1samp(x: ArrayLike, cdf: Literal["norm", "t", "chi2", "f", "beta", "gamma", "expon", "lognorm", "uniform", "weibull_min", "weibull_max", "cauchy", "logistic", "laplace", "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss", "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi", "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb", "alpha", "anglit", "arcsine", "argus", "betaprime", "bradford", "burr", "burr12", "cosine", "crystalball", "dgamma", "dweibull", "erlang", "exponnorm", "fatiguelife", "foldcauchy", "foldnorm", "genexpon", "gengamma", "genhalflogistic", "genlogistic", "gennorm", "gibrat", "halfgennorm", "halflogistic", "hypsecant", "invweibull", "jf_skew_t", "kappa3", "kappa4", "kstwobign", "laplace_asymmetric", "levy", "levy_l", "loguniform", "lomax", "mielke", "moyal", "nakagami", "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular", "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald", "wrapcauchy", "irwinhall", "ksone", "kstwo", "landau", "norminvgauss", "geninvgauss", "genhyperbolic", "gausshyper", "dpareto_lognorm", "studentized_range", "levy_stable"], args: tuple[Any, ...] | Sequence[Any] | ArrayLike = ..., alternative: Literal["two-sided", "less", "greater"] = ..., method: Literal["auto", "exact", "approx", "asymp"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _ks_1samp_answer:
+def ks_1samp(x: ArrayLike, cdf: Literal["norm", "t", "chi2", "f", "beta", "gamma", "expon", "lognorm", "uniform", "weibull_min", "weibull_max", "cauchy", "logistic", "laplace", "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss", "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi", "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb", "alpha", "anglit", "arcsine", "argus", "betaprime", "bradford", "burr", "burr12", "cosine", "crystalball", "dgamma", "dweibull", "erlang", "exponnorm", "fatiguelife", "foldcauchy", "foldnorm", "genexpon", "gengamma", "genhalflogistic", "genlogistic", "gennorm", "gibrat", "halfgennorm", "halflogistic", "hypsecant", "invweibull", "jf_skew_t", "kappa3", "kappa4", "kstwobign", "laplace_asymmetric", "levy", "levy_l", "loguniform", "lomax", "mielke", "moyal", "nakagami", "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular", "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald", "wrapcauchy", "irwinhall", "ksone", "kstwo", "landau", "norminvgauss", "geninvgauss", "genhyperbolic", "gausshyper", "dpareto_lognorm", "studentized_range", "levy_stable"], args: tuple[Any, ...] | Sequence[Any] | ArrayLike = ..., alternative: Literal["two-sided", "less", "greater"] = ..., method: Literal["auto", "exact", "approx", "asymp"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__ks_1samp_answer:
     """One-sample Kolmogorov-Smirnov test (scipy.stats.ks_1samp): whether a sample comes from a given continuous distribution."""
 
-def ks_2samp(data1: ArrayLike, data2: ArrayLike, alternative: str = ..., method: Literal["auto", "exact", "asymp"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "raise", "omit"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _ks_2samp_answer:
+def ks_2samp(data1: ArrayLike, data2: ArrayLike, alternative: str = ..., method: Literal["auto", "exact", "asymp"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "raise", "omit"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__ks_2samp_answer:
     """Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), slice by slice along axis for samples of more than one axis, which broadcast against each other apart from axis."""
 
 def kstat(data: ArrayLike, n: Int | Float = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -1430,19 +1434,19 @@ def kstat(data: ArrayLike, n: Int | Float = ..., *, axis: Int | bool | tuple[Any
 def kstatvar(data: ArrayLike, n: Int | Float = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """An unbiased estimator of the variance of the k-statistic, for n = 1 and n = 2 (scipy.stats.kstatvar): k2 / N, and (2 N k2**2 + (N - 1) k4) / (N (N + 1))."""
 
-def kstest(rvs: ArrayLike, cdf: Literal["norm", "t", "chi2", "f", "beta", "gamma", "expon", "lognorm", "uniform", "weibull_min", "weibull_max", "cauchy", "logistic", "laplace", "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss", "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi", "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb", "alpha", "anglit", "arcsine", "argus", "betaprime", "bradford", "burr", "burr12", "cosine", "crystalball", "dgamma", "dweibull", "erlang", "exponnorm", "fatiguelife", "foldcauchy", "foldnorm", "genexpon", "gengamma", "genhalflogistic", "genlogistic", "gennorm", "gibrat", "halfgennorm", "halflogistic", "hypsecant", "invweibull", "jf_skew_t", "kappa3", "kappa4", "kstwobign", "laplace_asymmetric", "levy", "levy_l", "loguniform", "lomax", "mielke", "moyal", "nakagami", "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular", "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald", "wrapcauchy", "irwinhall", "ksone", "kstwo", "landau", "norminvgauss", "geninvgauss", "genhyperbolic", "gausshyper", "dpareto_lognorm", "studentized_range", "levy_stable"] | Sequence[Any] | tuple[Any, ...] | ArrayLike, args: tuple[Any, ...] | Sequence[Any] | ArrayLike = ..., N: Int = ..., alternative: Literal["two-sided", "two_sided", "less", "greater"] = ..., method: Literal["auto", "exact", "approx", "asymp"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _kstest_answer:
+def kstest(rvs: ArrayLike, cdf: Literal["norm", "t", "chi2", "f", "beta", "gamma", "expon", "lognorm", "uniform", "weibull_min", "weibull_max", "cauchy", "logistic", "laplace", "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss", "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi", "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb", "alpha", "anglit", "arcsine", "argus", "betaprime", "bradford", "burr", "burr12", "cosine", "crystalball", "dgamma", "dweibull", "erlang", "exponnorm", "fatiguelife", "foldcauchy", "foldnorm", "genexpon", "gengamma", "genhalflogistic", "genlogistic", "gennorm", "gibrat", "halfgennorm", "halflogistic", "hypsecant", "invweibull", "jf_skew_t", "kappa3", "kappa4", "kstwobign", "laplace_asymmetric", "levy", "levy_l", "loguniform", "lomax", "mielke", "moyal", "nakagami", "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular", "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald", "wrapcauchy", "irwinhall", "ksone", "kstwo", "landau", "norminvgauss", "geninvgauss", "genhyperbolic", "gausshyper", "dpareto_lognorm", "studentized_range", "levy_stable"] | Sequence[Any] | tuple[Any, ...] | ArrayLike, args: tuple[Any, ...] | Sequence[Any] | ArrayLike = ..., N: Int = ..., alternative: Literal["two-sided", "two_sided", "less", "greater"] = ..., method: Literal["auto", "exact", "approx", "asymp"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__kstest_answer:
     """Kolmogorov-Smirnov test of one or two samples (scipy.stats.kstest): with cdf the name of a continuous distribution of this module ('norm', 'expon', 'weibull_min', ...) the one-sample test, the same answer as ks_1samp; with cdf a second sample the two-sample test, the same answer as ks_2samp."""
 
 def kurtosis(a: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., fisher: bool = ..., bias: bool = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., *, keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Kurtosis of a data set (scipy.stats.kurtosis): the fourth moment about the mean over the squared variance, less 3 with fisher=True (then 0 for a normal distribution), corrected for bias when bias=False."""
 
-def kurtosistest(a: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _kurtosistest_answer:
+def kurtosistest(a: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__kurtosistest_answer:
     """Test whether the kurtosis differs from the normal distribution's (scipy.stats.kurtosistest): the z-score of the sample's kurtosis by Anscombe and Glynn's transformation, and its normal tail."""
 
 def levene(*samples: ArrayLike, center: Literal["median", "mean", "trimmed"] = ..., proportiontocut: Int | Float = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _levene_answer:
     """Levene test for equal variances (scipy.stats.levene): the one-way analysis of variance of the distances of each sample's values from its centre (its median by default: the Brown-Forsythe form, robust to skewed data)."""
 
-def linregress(x: ArrayLike, y: ArrayLike, alternative: Literal["two-sided", "less", "greater"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _linregress_answer:
+def linregress(x: ArrayLike, y: ArrayLike, alternative: Literal["two-sided", "less", "greater"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__linregress_answer:
     """Linear least-squares regression of y on x (scipy.stats.linregress): the line, the correlation, the p-value of a zero slope under Student's t with n - 2 degrees of freedom, and the standard errors of slope and intercept."""
 
 def lmoment(sample: ArrayLike, order: Int | tuple[Any, ...] | Sequence[Any] | ArrayLike | None = ..., *, axis: Int = ..., sorted: bool = ..., standardize: bool = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -1457,7 +1461,7 @@ def logrank(x: ArrayLike, y: ArrayLike, alternative: Literal["two-sided", "less"
 def make_distribution(dist: str, shape1: ArrayLike | None = ..., shape2: ArrayLike | None = ..., shape3: ArrayLike | None = ..., shape4: ArrayLike | None = ..., *, loc: ArrayLike | None = ..., scale: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> UnivariateDistribution:
     """The distribution of that name with those shapes, used as any UnivariateDistribution."""
 
-def mannwhitneyu(x: ArrayLike, y: ArrayLike, use_continuity: bool | Int = ..., alternative: Literal["two-sided", "less", "greater"] = ..., axis: Int | bool | None = ..., method: str | Estimator = ..., *, nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool | Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> _mannwhitneyu_answer:
+def mannwhitneyu(x: ArrayLike, y: ArrayLike, use_continuity: bool | Int = ..., alternative: Literal["two-sided", "less", "greater"] = ..., axis: Int | bool | None = ..., method: str | Estimator = ..., *, nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool | Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__mannwhitneyu_answer:
     """Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64."""
 
 def median_abs_deviation(x: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., center: Literal["median", "mean"] | None = ..., scale: Literal["normal"] | Int | Float | bool = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., *, keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -1487,7 +1491,7 @@ def multiscale_graphcorr(x: ArrayLike, y: ArrayLike, compute_distance: Literal["
 def mvsdist(data: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray, NDArray]:
     """The posterior distributions of the mean, the variance and the standard deviation of a normal population from one sample, under Jeffrey's prior (scipy.stats.mvsdist): the parameters of three distributions of this module, in the order their functions take them: stats.t of the mean, stats.invgamma of the variance and stats.gengamma of the standard deviation."""
 
-def normaltest(a: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., *, keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _normaltest_answer:
+def normaltest(a: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., *, keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__normaltest_answer:
     """D'Agostino and Pearson's test for normality (scipy.stats.normaltest): the squared z-scores of the sample's skewness and kurtosis, summed, against the chi-square distribution with two degrees of freedom."""
 
 def obrientransform(*samples: ArrayLike, nan_policy: Literal["propagate", "omit", "raise"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> list[NDArray]:
@@ -1499,7 +1503,7 @@ def order_statistic(law: ArrayLike, *, r: ArrayLike, n: ArrayLike, device: Liter
 def page_trend_test(data: ArrayLike, ranked: bool = ..., predicted_ranks: Sequence[Any] | tuple[Any, ...] | None = ..., method: Literal["auto", "asymptotic", "exact"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _page_trend_test_answer:
     """Page's test for a trend among treatments observed by the same subjects (scipy.stats.page_trend_test): L, the sum over the columns of their predicted rank times their ranks' sum, against the hypothesis that every order of a row is equally likely."""
 
-def pearsonr(x: ArrayLike, y: ArrayLike, *, alternative: Literal["two-sided", "less", "greater"] = ..., method: Estimator | None = ..., axis: Int | bool | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _pearsonr_answer:
+def pearsonr(x: ArrayLike, y: ArrayLike, *, alternative: Literal["two-sided", "less", "greater"] = ..., method: Estimator | None = ..., axis: Int | bool | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__pearsonr_answer:
     """Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr)."""
 
 def percentileofscore(a: ArrayLike, score: ArrayLike, kind: Literal["rank", "strict", "weak", "mean"] = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -1511,7 +1515,7 @@ def permutation_test(data: Sequence[ArrayLike], statistic: Literal["mean", "std"
 def pmean(a: ArrayLike, p: Int | Float | bool, *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., dtype: str | None = ..., weights: ArrayLike | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Weighted power mean along the specified axis (scipy.stats.pmean): the weighted mean of a**p to the power 1 / p; p = 0 is the geometric mean, p = -1 the harmonic mean, and within 2e-6 of 0 the power is replaced by its linearization, as SciPy does."""
 
-def pointbiserialr(x: ArrayLike, y: ArrayLike, *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _pointbiserialr_answer:
+def pointbiserialr(x: ArrayLike, y: ArrayLike, *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__pointbiserialr_answer:
     """Point biserial correlation of a binary and a continuous variable, and its p-value (scipy.stats.pointbiserialr): Pearson's r of the pairs, whose p-value is that of a t-test between the two groups."""
 
 def poisson_means_test(k1: Int, n1: Int | Float, k2: Int, n2: Int | Float, *, diff: Int | Float = ..., alternative: Literal["two-sided", "less", "greater"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> _poisson_means_test_answer:
@@ -1712,7 +1716,7 @@ def sem(a: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None 
 def shapiro(x: ArrayLike, *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _shapiro_answer:
     """Shapiro-Wilk test for normality (scipy.stats.shapiro): W compares the sorted sample with the expected normal order statistics (Royston's weights, Algorithm AS R94, as SciPy); a small W speaks against normality."""
 
-def siegelslopes(y: ArrayLike, x: ArrayLike | None = ..., method: Literal["hierarchical", "separate"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _siegelslopes_answer:
+def siegelslopes(y: ArrayLike, x: ArrayLike | None = ..., method: Literal["hierarchical", "separate"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__siegelslopes_answer:
     """Siegel's repeated medians estimator of a line (scipy.stats.siegelslopes): for each point the median slope to the others, then the median of those; the intercept is the median of y - slope x ('hierarchical'), or the repeated median of the lines' intercepts ('separate')."""
 
 def sigmaclip(a: ArrayLike, low: Int | Float = ..., high: Int | Float = ..., *, nan_policy: Literal["propagate", "omit", "raise"] = ..., device: Literal["gpu", "cpu"] | None = ...) -> _sigmaclip_answer:
@@ -1721,7 +1725,7 @@ def sigmaclip(a: ArrayLike, low: Int | Float = ..., high: Int | Float = ..., *, 
 def skew(a: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., bias: bool = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., *, keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Sample skewness of a data set (scipy.stats.skew): the third moment about the mean over the variance to the power 3/2 (0 for a symmetric distribution), corrected for bias when bias=False."""
 
-def skewtest(a: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _skewtest_answer:
+def skewtest(a: ArrayLike, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__skewtest_answer:
     """Test whether the skewness differs from the normal distribution's 0 (scipy.stats.skewtest): the z-score of the sample's skewness by D'Agostino's transformation, and its normal tail."""
 
 def sobol_indices(*, func: Literal["ishigami", "sobol_g"] | Estimator | None = ..., n: Int, dists: Sequence[ArrayLike] | None = ..., method: Literal["saltelli_2010"] = ..., rng: Int | Estimator | None = ..., f_A: ArrayLike | None = ..., f_B: ArrayLike | None = ..., f_AB: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _sobol_indices_answer:
@@ -1730,13 +1734,13 @@ def sobol_indices(*, func: Literal["ishigami", "sobol_g"] | Estimator | None = .
 def somersd(x: ArrayLike, y: ArrayLike | None = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _somersd_answer:
     """Somers' D (scipy.stats.somersd), the ordinal association of a row variable with a column variable that depends on it, from two rankings of the same objects or from their contingency table, and the test that there is none."""
 
-def spearmanr(a: ArrayLike, b: ArrayLike | None = ..., axis: Int | bool | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _spearmanr_answer:
+def spearmanr(a: ArrayLike, b: ArrayLike | None = ..., axis: Int | bool | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _stats__spearmanr_answer:
     """Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr)."""
 
 def spearmanrho(x: ArrayLike, y: ArrayLike, *, alternative: Literal["two-sided", "less", "greater"] = ..., method: Estimator | None = ..., axis: Int | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _spearmanrho_answer:
     """Spearman's rank correlation of paired samples and its p-value (scipy.stats.spearmanrho): Pearson's r of the average ranks, for samples that broadcast against each other."""
 
-def theilslopes(y: ArrayLike, x: ArrayLike | None = ..., alpha: Int | Float = ..., method: Literal["separate", "joint"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _theilslopes_answer:
+def theilslopes(y: ArrayLike, x: ArrayLike | None = ..., alpha: Int | Float = ..., method: Literal["separate", "joint"] = ..., *, axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__theilslopes_answer:
     """Theil-Sen estimator of a line (scipy.stats.theilslopes): the median of the slopes of all pairs of points, a confidence interval for it (Sen 1968), and the intercept median(y) - slope median(x), or with method='joint' the median of y - slope x."""
 
 def tiecorrect(rankvals: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
@@ -1769,16 +1773,16 @@ def tsem(a: ArrayLike, limits: Sequence[Any] | FittedObject = ..., inclusive: Se
 def tstd(a: ArrayLike, limits: Sequence[Any] | FittedObject = ..., inclusive: Sequence[Any] | FittedObject = ..., axis: Int | bool | tuple[Any, ...] | Sequence[Any] | None = ..., ddof: Int | Float | bool = ..., *, nan_policy: Literal["propagate", "omit", "raise"] = ..., keepdims: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """Trimmed sample standard deviation (scipy.stats.tstd): the square root of tvar."""
 
-def ttest_1samp(a: ArrayLike, popmean: ArrayLike, axis: Int | bool | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, keepdims: bool | Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> _ttest_1samp_answer:
+def ttest_1samp(a: ArrayLike, popmean: ArrayLike, axis: Int | bool | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, keepdims: bool | Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__ttest_1samp_answer:
     """t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp)."""
 
-def ttest_ind(a: ArrayLike, b: ArrayLike, *, axis: Int | bool | None = ..., equal_var: bool | Int = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., trim: Int | Float | bool = ..., method: Estimator | None = ..., keepdims: bool | Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> _ttest_ind_answer:
+def ttest_ind(a: ArrayLike, b: ArrayLike, *, axis: Int | bool | None = ..., equal_var: bool | Int = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., trim: Int | Float | bool = ..., method: Estimator | None = ..., keepdims: bool | Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__ttest_ind_answer:
     """t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind)."""
 
 def ttest_ind_from_stats(mean1: ArrayLike, std1: ArrayLike, nobs1: ArrayLike, mean2: ArrayLike, std2: ArrayLike, nobs2: ArrayLike, equal_var: bool = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _ttest_ind_from_stats_answer:
     """t-test for the means of two independent samples from their means, standard deviations and sizes (scipy.stats.ttest_ind_from_stats): Student's with the pooled variance, or Welch's with equal_var=False."""
 
-def ttest_rel(a: ArrayLike, b: ArrayLike, axis: Int | bool | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, keepdims: bool | Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> _ttest_rel_answer:
+def ttest_rel(a: ArrayLike, b: ArrayLike, axis: Int | bool | None = ..., nan_policy: Literal["propagate", "omit", "raise"] = ..., alternative: Literal["two-sided", "less", "greater"] = ..., *, keepdims: bool | Int = ..., device: Literal["gpu", "cpu"] | None = ...) -> _stats__ttest_rel_answer:
     """t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel)."""
 
 def tukey_hsd(*samples: ArrayLike, equal_var: bool = ..., device: Literal["gpu", "cpu"] | None = ...) -> _tukey_hsd_answer:

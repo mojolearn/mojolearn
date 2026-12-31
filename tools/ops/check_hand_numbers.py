@@ -956,7 +956,9 @@ def struct_layout(name: str, structs: dict[str, list[tuple[str, list[str]]]], de
     for path, fields in structs.get(name, []):
         parts.append(name + "{" + ";".join(fields) + "}")
         for f in fields:
-            for inner in re.findall(r"[A-Z]\w+", f.split(":", 1)[1]):
+            # (whole names: `Piece` was read inside `_Piece`, so a new struct of that name elsewhere, stats.sampling's,
+            # moved the optimizer store's layout, sequence/half_optim.mojo `_Piece`, which nothing had changed)
+            for inner in re.findall(r"(?<!\w)[A-Z]\w+", f.split(":", 1)[1]):
                 if inner in structs and inner != name:
                     parts.append(struct_layout(inner, structs, depth + 1, seen))
     return "|".join(sorted(set(parts)))

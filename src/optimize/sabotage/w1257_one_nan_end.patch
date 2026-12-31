@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -158,7 +158,7 @@
+         state = EW_DONE
+     elif _alike(f1, f2):
+         state = EW_NO_SIGN
+-    elif not (_finite(x1) and _finite(x2)) or (uisnan(f1) and uisnan(f2)):  # (beside one NaN the search goes on, as scipy's)
++    elif not (_finite(x1) and _finite(x2)) or uisnan(f1) or uisnan(f2):  # SABOTAGE (w1257-one-nan-end)
+         state = EW_NOT_FINITE
+     elif ult(apart, tol):
+         state = EW_DONE

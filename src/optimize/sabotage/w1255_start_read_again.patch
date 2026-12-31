@@ -1,0 +1,10 @@
+diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
+--- a/optimize/roots_body.mojo
++++ b/optimize/roots_body.mojo
+@@ -1551,5 +1551,5 @@
+     comptime if ASKS:
+         plan = s.unsafe_offset(Int(q[unsafe_offset=RQ_ASK_OWN])).unsafe_offset(t * Int(q[unsafe_offset=RQ_ASK_STRIDE]))
+-        if not ask_resumes(ws):  # (a kept x is where the boundary left it)
++        if True:  # SABOTAGE (w1255-start-read-again): every round begins at x0
+             _copy(x, a.unsafe_offset(Int(q[unsafe_offset=RQ_X0])).unsafe_offset(t * n), n)
+     else:

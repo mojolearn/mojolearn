@@ -1,0 +1,10 @@
+diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
+--- a/fem/fem_entry.mojo
++++ b/fem/fem_entry.mojo
+@@ -476,5 +476,5 @@
+     if not every and a[unsafe_offset=_A_TAGS] == 0:
+         raise _refused(who, "tag names facets by facet_tags, which is None")
+-    var tag = 0 if every else q[unsafe_offset=_Q_TAG]
++    var tag = 0 if every else q[unsafe_offset=_Q_TAG] & 0x7FFFFFFF  # SABOTAGE (w1234a-tag-wrapped)
+     if tag < -2147483648 or tag > 2147483647:  # (it is compared as an int32 word)
+         raise _refused(who, "tag is a number facet_tags can hold, an int32, got " + String(tag))

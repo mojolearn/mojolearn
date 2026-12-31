@@ -1,42 +1,42 @@
 {
   "module": "sparse",
   "source": "lane w1238 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, More capabilities for 0.9.2): scipy.sparse 1.18's matrix types (_csr.py, _csc.py, _coo.py, _bsr.py, _dia.py, _dok.py, _lil.py, _base.py, _data.py, _index.py) as the classes below over the functions of this file. Searched before adding: sparse_construct.json has the functions that make a matrix (kron, hstack, eye, diags, random, tril, find ..) and answer the record SparseMatrix, and none of what a matrix itself does; its conversion (formats/sparse_make_run.mojo) is the body here too.",
-  "note": "sparse/array_entry.mojo (its module note states the request) over sparse/array_run.mojo and sparse/array_product.mojo. A MATRIX IS ITS ARRAYS, by SciPy's names, so a csr, csc or coo object is taken wherever a sparse matrix is, and a bsr, dia, dok or lil one in Python by its tocsr(). Every class has two axes. WHAT DIFFERS FROM SCIPY, and why: a csr or csc matrix has its indices ascending and repeated entries added from the start (one form on every device); a coo matrix' arithmetic answers coo; a row or a column taken out has two axes; A.multiply(B) is of two matrices and A.scale(x) with a number or a dense array, which SciPy's multiply is too; the forms a matrix is built in, dok and lil, have no arithmetic of their own: convert once. Not here, and why: asformat, whose answer's class a text decides (tocsr and the others name it); comparisons and argmax, whose answers are of booleans or count the zeros between entries; SciPy's elementwise functions (A.sin()), which are the function on A.data and the same places.",
+  "note": "sparse/array_entry.mojo (its module note states the request) over sparse/array_run.mojo and sparse/array_product.mojo. A MATRIX IS ITS ARRAYS, by SciPy's names, so a csr, csc or coo object is taken wherever a sparse matrix is, and a bsr, dia, dok or lil one in Python by its tocsr(). Every class has two axes. THE FORM OF AN ANSWER is SciPy's: a matrix' own; csr for a coo, dok or lil one with another operand; a coo matrix for max and min over an axis; a dense vector for sum and mean. WHAT DIFFERS FROM SCIPY, and why: a csr or csc matrix has its indices ascending and repeated entries added from the start (one form on every device); a row or a column taken out, and max and min over an axis, have two axes, as SciPy's _matrix classes', because every matrix here has; the numbers of a comparison's answer are int32 ones, because they are a matrix' numbers in the next call; A.scale(x) is A.multiply(x) that keeps a coo matrix coo, which is SciPy's A * x. asformat answers the arrays by name, and in Python the class: a language with one answer type cannot choose it by a text.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.sparse.arrays.v1", "layout": "descriptor", "host": "sparse/array_entry.mojo sparse_arrays_fn_v1", "device": "sparse/array_entry.mojo sparse_arrays_fn_v1", "addresses": 17, "ints": 70, "floats": 1},
+      "entry": {"table": "mojolearn.sparse.arrays.v1", "layout": "descriptor", "host": "sparse/array_entry.mojo sparse_arrays_fn_v1", "device": "sparse/array_entry.mojo sparse_arrays_fn_v1", "addresses": 17, "ints": 88, "floats": 1},
       "entry_result": true,
       "dims": {"ni": {"int": 11}, "np": {"int": 12}, "nr": {"int": 13}, "nc": {"int": 14}, "no": {"int": 15}, "ns": {"int": 16}},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "arg1": {"role": "data", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "sparse": {"rule": "kernel"}, "doc": "A matrix, dense or sparse; or a tuple of arrays: (M, N), an empty matrix of that shape; (data, (row, col)), its entries, the second array of two rows; (data, indices, indptr), a csr, csc or bsr matrix' own arrays; (data, offsets), a dia one's."},
+      "arg1": {"role": "data", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "device_read": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "sparse": {"rule": "kernel"}, "doc": "A matrix, dense or sparse; or a tuple of arrays: (M, N), an empty matrix of that shape; (data, (row, col)), its entries, the second array of two rows; (data, indices, indptr), a csr, csc or bsr matrix' own arrays; (data, offsets), a dia one's."},
       "first_shape": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[ns]", "optional": true, "pack": {"address": 6}, "doc": "The rows and the columns; None takes them from arg1."},
-      "data": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "dtype_pack": {"int": 1}, "rank_pack": {"int": 2}, "extents_pack": {"int": 3}, "doc": "The numbers stored: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr')."},
-      "data_there": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "dtype_pack": {"int": 1}, "rank_pack": {"int": 2}, "extents_pack": {"int": 3}, "device_read": ["F32"], "doc": "The numbers stored: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr')."},
+      "data": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "dtype_pack": {"int": 1}, "rank_pack": {"int": 2}, "extents_pack": {"int": 3}, "device_read": ["F32", "F64", "I32", "I64"], "doc": "The numbers stored: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr')."},
       "shape": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[ns]", "pack": {"address": 6}, "doc": "The rows and the columns."},
-      "indices": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ni]", "optional": true, "pack": {"address": 1}, "doc": "The column of each entry ('csr', 'lil') or block ('bsr'), or the row of each ('csc')."},
-      "indptr": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[np]", "optional": true, "pack": {"address": 2}, "doc": "Where each row's entries start ('csr', 'bsr', 'lil'), or each column's ('csc'), and the end."},
-      "row": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[nr]", "optional": true, "pack": {"address": 3}, "doc": "The row of each entry ('coo', 'dok')."},
-      "col": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[nc]", "optional": true, "pack": {"address": 4}, "doc": "The column of each entry ('coo', 'dok')."},
+      "indices": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[ni]", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 70}, "device_read": ["I32"], "doc": "The column of each entry ('csr', 'lil') or block ('bsr'), or the row of each ('csc')."},
+      "indptr": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[np]", "optional": true, "pack": {"address": 2}, "dtype_pack": {"int": 71}, "device_read": ["I32"], "doc": "Where each row's entries start ('csr', 'bsr', 'lil'), or each column's ('csc'), and the end."},
+      "row": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[nr]", "optional": true, "pack": {"address": 3}, "dtype_pack": {"int": 72}, "device_read": ["I32"], "doc": "The row of each entry ('coo', 'dok')."},
+      "col": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[nc]", "optional": true, "pack": {"address": 4}, "dtype_pack": {"int": 73}, "device_read": ["I32"], "doc": "The column of each entry ('coo', 'dok')."},
       "offsets": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[no]", "optional": true, "pack": {"address": 5}, "doc": "The diagonal of each row of data ('dia'); entry (d, c) stands in column c."},
-      "other": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[p,q]", "pack": {"address": 7}, "dtype_pack": {"int": 17}, "sparse": {"rule": "kernel"}, "doc": "The other matrix, sparse or dense (its numbers that are not zero)."},
-      "x": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "dtype_pack": {"int": 20}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "doc": "The numbers."},
-      "x_there": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "dtype_pack": {"int": 20}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "device_read": ["F32"], "doc": "The vector, (N,), or the block of vectors in columns, (N, K)."},
-      "y_there": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 12}, "dtype_pack": {"int": 30}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "device_read": ["F32"], "doc": "What each number of the product is multiplied by, in its shape."},
-      "rows": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "optional": true, "pack": {"address": 9}, "rank_pack": {"int": 52}, "extents_pack": {"int": 53}, "doc": "Rows by their numbers, in any order and as often as wanted; a negative one counts from the end. None is every row."},
-      "columns": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "optional": true, "pack": {"address": 10}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "doc": "Columns, likewise. None is every column."},
-      "rows_at": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 52}, "extents_pack": {"int": 53}, "doc": "The row of each place; a negative one counts from the end."},
-      "columns_at": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 10}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "doc": "The column of each place."}
+      "other": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[p,q]", "pack": {"address": 7}, "dtype_pack": {"int": 17}, "sparse": {"rule": "kernel"}, "device_read": ["F32", "F64", "I32", "I64"], "doc": "The other matrix, sparse or dense (its numbers that are not zero)."},
+      "operand": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "dtype_pack": {"int": 17}, "rank_pack": {"int": 76}, "extents_pack": {"int": 77}, "sparse": {"rule": "kernel"}, "device_read": ["F32", "F64", "I32", "I64"], "doc": "A matrix, sparse or dense, or a number."},
+      "x": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "dtype_pack": {"int": 20}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "device_read": ["F32", "F64", "I32", "I64"], "doc": "The vector, (N,), or the block of vectors in columns, (N, K)."},
+      "y": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 12}, "dtype_pack": {"int": 30}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "device_read": ["F32", "F64", "I32", "I64"], "doc": "What each number of the product is multiplied by, in its shape."},
+      "rows": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "optional": true, "pack": {"address": 9}, "dtype_pack": {"int": 74}, "device_read": ["I32", "I64"], "rank_pack": {"int": 52}, "extents_pack": {"int": 53}, "doc": "Rows by their numbers, in any order and as often as wanted; a negative one counts from the end. None is every row."},
+      "columns": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "optional": true, "pack": {"address": 10}, "dtype_pack": {"int": 75}, "device_read": ["I32", "I64"], "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "doc": "Columns, likewise. None is every column."},
+      "rows_at": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 9}, "dtype_pack": {"int": 74}, "device_read": ["I32", "I64"], "rank_pack": {"int": 52}, "extents_pack": {"int": 53}, "doc": "The row of each place; a negative one counts from the end."},
+      "columns_at": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 10}, "dtype_pack": {"int": 75}, "device_read": ["I32", "I64"], "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "doc": "The column of each place."}
     },
     "params": {
       "format": {"type": "enum", "default": "csr", "pack": {"int": 0}, "spellings": {"csr": 0, "csc": 1, "coo": 2, "dia": 3, "bsr": 4, "dok": 6, "lil": 7}, "enum_text": "ValueError: mojolearn.sparse: format must be 'csr', 'csc', 'coo', 'dia', 'bsr', 'dok' or 'lil', got {repr}", "kind_texts": ["TypeError: mojolearn.sparse: format must be a string, got {repr}", "TypeError: mojolearn.sparse: format must be a string, got {repr}", "TypeError: mojolearn.sparse: format must be a string, got {repr}", "", "TypeError: mojolearn.sparse: format must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "The format the arrays are of."},
       "dtype": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"42": 0}}, {"accept": "spelling", "spellings": {"float32": 1, "f": 1, "float64": 2, "float": 2, "d": 2, "int32": 3, "i": 3, "int64": 4, "int": 4}, "enum_text": "TypeError: mojolearn.sparse: dtype must be 'float32', 'float64', 'int32', 'int64' or None, got {repr}", "words": {"42": "code"}}], "kind_texts": ["TypeError: mojolearn.sparse: dtype must be a string or None, got {repr}", "TypeError: mojolearn.sparse: dtype must be a string or None, got {repr}", "TypeError: mojolearn.sparse: dtype must be a string or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "The dtype of the numbers: 'float32', 'float64', 'int32' or 'int64'; None keeps the one they have."},
       "copy": {"type": "truthy", "default": false, "pack": {"int": 51}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the answer must not share arrays with what it is made of. It never does, so either value is met."},
-      "blocksize": {"type": "int_list", "default": null, "pack": {"address": 15}, "element_text": "TypeError: mojolearn.sparse: blocksize must be two whole numbers", "kind_texts": ["TypeError: mojolearn.sparse: blocksize must be (R, C), got {repr}", "TypeError: mojolearn.sparse: blocksize must be (R, C), got {repr}", "TypeError: mojolearn.sparse: blocksize must be (R, C), got {repr}", "TypeError: mojolearn.sparse: blocksize must be (R, C), got {repr}", ""], "stage": "construct", "value": "tuple|list|None", "items": "number", "doc": "The rows and the columns of a block; None chooses a square of 1, 2, 3, 4 or 6 by how full its blocks would be."},
+      "blocksize": {"type": "int_list", "default": null, "pack": {"address": 15}, "element_text": "TypeError: mojolearn.sparse: blocksize must be two whole numbers", "kind_texts": ["TypeError: mojolearn.sparse: blocksize must be (R, C), got {repr}", "TypeError: mojolearn.sparse: blocksize must be (R, C), got {repr}", "TypeError: mojolearn.sparse: blocksize must be (R, C), got {repr}", "TypeError: mojolearn.sparse: blocksize must be (R, C), got {repr}", ""], "stage": "construct", "value": "tuple|list|None", "doc": "The rows and the columns of a block; None chooses a square of 1, 2, 3, 4 or 6 by how full its blocks would be."},
       "k": {"type": "number", "default": 0, "pack": {"int": 43}, "integral_only": true, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: k must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The diagonal: 0 the main one, k > 0 above it, k < 0 below it."},
       "axis": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"45": 0}}, {"accept": "int", "words": {"45": 1, "44": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sparse: axis must be an integer or None, got {repr}", "TypeError: mojolearn.sparse: axis must be an integer or None, got {repr}", "TypeError: mojolearn.sparse: axis must be an integer or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "0 (or -2) goes over the rows and answers a number a column, 1 (or -1) over the columns and answers a number a row; None goes over everything."},
+      "explicit": {"type": "truthy", "default": false, "pack": {"int": 87}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True: of the numbers stored alone, a cell without an entry being passed over."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
     },
     "methods": {
@@ -50,11 +50,14 @@
         {"name": "todia", "function": "array_todia", "signature": ["copy"], "names": {"copy": "fresh"}, "answers": "@dia", "sets": [{"param": "format", "value": "dia"}]},
         {"name": "todok", "function": "array_todok", "signature": ["copy"], "names": {"copy": "fresh"}, "answers": "@dok", "sets": [{"param": "format", "value": "dok"}]},
         {"name": "tolil", "function": "array_tolil", "signature": ["copy"], "names": {"copy": "fresh"}, "answers": "@lil", "sets": [{"param": "format", "value": "lil"}]},
+        {"name": "asformat", "function": "array_asformat", "signature": ["format", "copy"], "names": {"format": "to", "copy": "fresh"}},
         {"name": "copy", "function": "@to", "signature": [], "answers": "@own"},
         {"name": "astype", "function": "array_astype", "signature": ["dtype"], "names": {"dtype": "to"}, "answers": "@own"},
         {"name": "transpose", "function": "array_transpose", "signature": [], "answers": "@turned", "sets": [{"param": "format", "value": "@turned_format"}]},
         {"name": "T", "function": "array_transpose", "signature": [], "answers": "@turned", "sets": [{"param": "format", "value": "@turned_format"}], "property": true},
         {"name": "select", "function": "array_select", "signature": ["rows", "columns"], "answers": "@lines", "sets": [{"param": "format", "value": "@lines_format"}]},
+        {"name": "getrow", "function": "array_select", "signature": ["i"], "names": {"i": "rows"}, "needs": ["rows"], "answers": "@lines", "sets": [{"param": "format", "value": "@lines_format"}]},
+        {"name": "getcol", "function": "array_select", "signature": ["j"], "names": {"j": "columns"}, "needs": ["columns"], "answers": "@lines", "sets": [{"param": "format", "value": "@lines_format"}]},
         {"name": "values_at", "function": "array_values_at", "signature": ["rows", "columns"]},
         {"name": "set", "function": "array_set", "signature": ["rows", "columns", "values"], "names": {"values": "x"}, "answers": "@own", "in_place": true},
         {"name": "setdiag", "function": "array_setdiag", "signature": ["values", "k"], "names": {"values": "x"}, "answers": "@own", "in_place": true},
@@ -64,23 +67,45 @@
         {"name": "getnnz", "function": "array_getnnz", "signature": ["axis"]},
         {"name": "dot", "function": "array_dot", "signature": ["x"]},
         {"name": "rdot", "function": "array_dot_adjoint", "signature": ["x"]},
-        {"name": "matmul", "function": "array_matmul", "signature": ["other"], "answers": "@own"},
-        {"name": "add", "function": "array_add", "signature": ["other"], "answers": "@own"},
-        {"name": "subtract", "function": "array_subtract", "signature": ["other"], "answers": "@own"},
-        {"name": "multiply", "function": "array_multiply", "signature": ["other"], "answers": "@own"},
-        {"name": "maximum", "function": "array_maximum", "signature": ["other"], "answers": "@own"},
-        {"name": "minimum", "function": "array_minimum", "signature": ["other"], "answers": "@own"},
-        {"name": "scale", "function": "array_scale", "signature": ["x"], "names": {"x": "other"}, "answers": "@own"},
-        {"name": "divide", "function": "array_divide", "signature": ["x"], "names": {"x": "other"}, "answers": "@own"},
-        {"name": "abs", "function": "array_abs", "signature": [], "answers": "@own"},
-        {"name": "negative", "function": "array_negative", "signature": [], "answers": "@own"},
-        {"name": "power", "function": "array_power", "signature": ["n"], "answers": "@own"},
+        {"name": "matmul", "function": "array_matmul", "signature": ["other"], "answers": "@joined", "sets": [{"param": "format", "value": "@joined_format"}]},
+        {"name": "add", "function": "array_add", "signature": ["other"], "answers": "@joined", "sets": [{"param": "format", "value": "@joined_format"}]},
+        {"name": "subtract", "function": "array_subtract", "signature": ["other"], "answers": "@joined", "sets": [{"param": "format", "value": "@joined_format"}]},
+        {"name": "multiply", "function": "array_multiply", "signature": ["other"], "answers": "@joined", "sets": [{"param": "format", "value": "@joined_format"}]},
+        {"name": "maximum", "function": "array_maximum", "signature": ["other"], "answers": "@joined", "sets": [{"param": "format", "value": "@joined_format"}]},
+        {"name": "minimum", "function": "array_minimum", "signature": ["other"], "answers": "@joined", "sets": [{"param": "format", "value": "@joined_format"}]},
+        {"name": "compare", "function": "array_compare", "signature": ["other", "comparison"], "answers": "@joined", "sets": [{"param": "format", "value": "@joined_format"}]},
+        {"name": "scale", "function": "array_scale", "signature": ["x"], "names": {"x": "other"}, "answers": "@number", "sets": [{"param": "format", "value": "@number_format"}]},
+        {"name": "divide", "function": "array_divide", "signature": ["x"], "names": {"x": "other"}, "answers": "@number", "sets": [{"param": "format", "value": "@number_format"}]},
+        {"name": "abs", "function": "array_abs", "signature": [], "answers": "@number", "sets": [{"param": "format", "value": "@number_format"}]},
+        {"name": "negative", "function": "array_negative", "signature": [], "answers": "@number", "sets": [{"param": "format", "value": "@number_format"}]},
+        {"name": "power", "function": "array_power", "signature": ["n"], "answers": "@number", "sets": [{"param": "format", "value": "@number_format"}]},
+        {"name": "sin", "function": "array_sin", "signature": [], "answers": "@own"},
+        {"name": "tan", "function": "array_tan", "signature": [], "answers": "@own"},
+        {"name": "arcsin", "function": "array_arcsin", "signature": [], "answers": "@own"},
+        {"name": "arctan", "function": "array_arctan", "signature": [], "answers": "@own"},
+        {"name": "sinh", "function": "array_sinh", "signature": [], "answers": "@own"},
+        {"name": "tanh", "function": "array_tanh", "signature": [], "answers": "@own"},
+        {"name": "arcsinh", "function": "array_arcsinh", "signature": [], "answers": "@own"},
+        {"name": "arctanh", "function": "array_arctanh", "signature": [], "answers": "@own"},
+        {"name": "rint", "function": "array_rint", "signature": [], "answers": "@own"},
+        {"name": "sign", "function": "array_sign", "signature": [], "answers": "@own"},
+        {"name": "expm1", "function": "array_expm1", "signature": [], "answers": "@own"},
+        {"name": "log1p", "function": "array_log1p", "signature": [], "answers": "@own"},
+        {"name": "deg2rad", "function": "array_deg2rad", "signature": [], "answers": "@own"},
+        {"name": "rad2deg", "function": "array_rad2deg", "signature": [], "answers": "@own"},
+        {"name": "floor", "function": "array_floor", "signature": [], "answers": "@own"},
+        {"name": "ceil", "function": "array_ceil", "signature": [], "answers": "@own"},
+        {"name": "trunc", "function": "array_trunc", "signature": [], "answers": "@own"},
+        {"name": "sqrt", "function": "array_sqrt", "signature": [], "answers": "@own"},
+        {"name": "nonzero", "function": "array_nonzero", "signature": []},
         {"name": "sum", "function": "array_sum", "signature": ["axis"]},
         {"name": "mean", "function": "array_mean", "signature": ["axis"]},
-        {"name": "max", "function": "array_max", "signature": ["axis"]},
-        {"name": "min", "function": "array_min", "signature": ["axis"]},
+        {"name": "max", "function": "array_max", "signature": ["axis", "explicit"]},
+        {"name": "min", "function": "array_min", "signature": ["axis", "explicit"]},
+        {"name": "argmax", "function": "array_argmax", "signature": ["axis"]},
+        {"name": "argmin", "function": "array_argmin", "signature": ["axis"]},
         {"name": "diagonal", "function": "array_diagonal", "signature": ["k"]},
-        {"name": "trace", "function": "array_trace", "signature": ["k"]},
+        {"name": "trace", "function": "array_trace", "signature": ["offset"]},
         {"name": "eliminate_zeros", "function": "array_eliminate_zeros", "signature": [], "answers": "@own", "in_place": true},
         {"name": "sum_duplicates", "function": "array_sum_duplicates", "signature": [], "answers": "@own", "in_place": true},
         {"name": "sort_indices", "function": "array_sum_duplicates", "signature": [], "answers": "@own", "in_place": true}
@@ -244,7 +269,7 @@
       "doc": "The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. Example: with A = [[1, 2], [3, 4]] and x = [1, 1] it is [3, 7].",
       "signature": ["data", "shape", "x", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 5},
-      "arrays": [{"like": "data_there", "name": "data"}, "shape", {"like": "x_there", "name": "x"}, "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"],
+      "arrays": ["data", "shape", "x","indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"],
       "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The product, (M,) or (M, K)."}]
     },
     {
@@ -252,14 +277,14 @@
       "doc": "The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. Example: with A = [[1, 2], [3, 4]] and x = [1, 1] it is [4, 6].",
       "signature": ["data", "shape", "x", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 48, "value": 1}],
-      "arrays": [{"like": "data_there", "name": "data"}, "shape", {"like": "x_there", "name": "x"}, "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_dot"}
+      "arrays": ["data", "shape", "x","indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_dot"}
     },
     {
       "name": "array_dot_gradient",
       "doc": "The gradient of the sum of y * (A x) in the numbers A stores, its pattern fixed: for the number at (i, j) the sum over the vectors of x[j] y[i]. In data's shape. Example: with A = diag(5, 7), x = [1, 2] and y = [3, 4] it is [3, 8].",
       "signature": ["data", "shape", "x", "y", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 6},
-      "arrays": [{"like": "data_there", "name": "data"}, "shape", {"like": "x_there", "name": "x"}, {"like": "y_there", "name": "y"}, "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"],
+      "arrays": ["data", "shape", "x", "y","indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"],
       "outputs": [{"name": "gradient", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "One number for each stored."}]
     },
     {
@@ -267,11 +292,11 @@
       "doc": "The gradient of the sum of y * (A.T x) in the numbers A stores: for the number at (i, j) the sum over the vectors of x[i] y[j]. Example: with A = [[0, 5], [0, 0]], x = [2, 1] and y = [1, 3] it is [6].",
       "signature": ["data", "shape", "x", "y", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 6}, "fixed": [{"int": 48, "value": 1}],
-      "arrays": [{"like": "data_there", "name": "data"}, "shape", {"like": "x_there", "name": "x"}, {"like": "y_there", "name": "y"}, "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_dot_gradient"}
+      "arrays": ["data", "shape", "x", "y","indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_dot_gradient"}
     },
     {
       "name": "array_matmul",
-      "doc": "The product of two sparse matrices, A @ B, in A's format. The products are added in the order of A's entries by rows and then B's, the same on every device. Example: [[1, 2], [0, 3]] @ [[0, 1], [4, 0]] is [[8, 1], [12, 0]].",
+      "doc": "The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. Example: [[1, 2], [0, 3]] @ [[0, 1], [4, 0]] is [[8, 1], [12, 0]].",
       "signature": ["data", "shape", "other", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 7}, "dims": {"ni": {"int": 11}, "np": {"int": 12}, "nr": {"int": 13}, "nc": {"int": 14}, "no": {"int": 15}, "ns": {"int": 16}, "p": {"int": 18}, "q": {"int": 19}},
       "arrays": ["data", "shape", "other", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
@@ -282,51 +307,51 @@
       "signature": ["data", "shape", "other", "y", "y_indices", "y_indptr", "side", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 8}, "dims": {"ni": {"int": 11}, "np": {"int": 12}, "nr": {"int": 13}, "nc": {"int": 14}, "no": {"int": 15}, "ns": {"int": 16}, "p": {"int": 18}, "q": {"int": 19}, "yi": {"int": 40}, "yp": {"int": 41}},
       "arrays": ["data", "shape", "other",
-        {"name": "y", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 12}, "dtype_pack": {"int": 30}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "doc": "What each number of the product is multiplied by."},
-        {"name": "y_indices", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[yi]", "pack": {"address": 13}, "doc": "The column of each."},
-        {"name": "y_indptr", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[yp]", "pack": {"address": 14}, "doc": "Where each row starts, and the end."},
+        {"like": "y", "doc": "What each number of the product is multiplied by."},
+        {"name": "y_indices", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[yi]", "pack": {"address": 13}, "dtype_pack": {"int": 85}, "device_read": ["I32"], "doc": "The column of each."},
+        {"name": "y_indptr", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[yp]", "pack": {"address": 14}, "dtype_pack": {"int": 86}, "device_read": ["I32"], "doc": "Where each row starts, and the end."},
         "indices", "indptr", "row", "col", "offsets"],
       "params": [{"name": "side", "type": "enum", "default": "left", "pack": {"int": 47}, "spellings": {"left": 0, "right": 1}, "enum_text": "ValueError: mojolearn.sparse: side must be 'left' or 'right', got {repr}", "kind_texts": ["TypeError: mojolearn.sparse: side must be a string, got {repr}", "TypeError: mojolearn.sparse: side must be a string, got {repr}", "TypeError: mojolearn.sparse: side must be a string, got {repr}", "", "TypeError: mojolearn.sparse: side must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "'left' for the gradient in A, 'right' in B."}, "format", "device"],
       "outputs": {"like": "array_dot_gradient"}
     },
     {
       "name": "array_add",
-      "doc": "The sum of two matrices, A + B, in A's format; a sum that is zero is no entry. Example: [[1, 0], [0, 2]] + [[0, 3], [0, -2]] is [[1, 3], [0, 0]], of two entries.",
+      "doc": "The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. Example: [[1, 0], [0, 2]] + [[0, 3], [0, -2]] is [[1, 3], [0, 0]], of two entries.",
       "signature": ["data", "shape", "other", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 9}, "dims": {"ni": {"int": 11}, "np": {"int": 12}, "nr": {"int": 13}, "nc": {"int": 14}, "no": {"int": 15}, "ns": {"int": 16}, "p": {"int": 18}, "q": {"int": 19}},
       "arrays": ["data", "shape", "other", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
     },
     {
       "name": "array_subtract",
-      "doc": "The difference of two matrices, A - B, in A's format; one that is zero is no entry. Example: [[1, 0], [0, 2]] - [[0, 3], [0, 2]] is [[1, -3], [0, 0]].",
+      "doc": "The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. Example: [[1, 0], [0, 2]] - [[0, 3], [0, 2]] is [[1, -3], [0, 0]].",
       "signature": ["data", "shape", "other", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 9}, "fixed": [{"int": 47, "value": 1}], "dims": {"ni": {"int": 11}, "np": {"int": 12}, "nr": {"int": 13}, "nc": {"int": 14}, "no": {"int": 15}, "ns": {"int": 16}, "p": {"int": 18}, "q": {"int": 19}},
       "arrays": ["data", "shape", "other", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
     },
     {
       "name": "array_multiply",
-      "doc": "The product of two matrices of one shape, number by number, in A's format. Example: [[1, 2], [0, 3]] by [[4, 0], [5, 6]] is [[4, 0], [0, 18]].",
+      "doc": "The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. Example: [[1, 2], [0, 3]] by [[4, 0], [5, 6]] is [[4, 0], [0, 18]], and by [10, 100] it is [[10, 200], [0, 300]].",
       "signature": ["data", "shape", "other", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
-      "entry": {"operation": 9}, "fixed": [{"int": 47, "value": 2}], "dims": {"ni": {"int": 11}, "np": {"int": 12}, "nr": {"int": 13}, "nc": {"int": 14}, "no": {"int": 15}, "ns": {"int": 16}, "p": {"int": 18}, "q": {"int": 19}},
-      "arrays": ["data", "shape", "other", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+      "entry": {"operation": 9}, "fixed": [{"int": 47, "value": 2}],
+      "arrays": ["data", "shape", {"like": "operand", "name": "other", "doc": "A matrix, a row (N,) or (1, N), a column (M, 1), or a number."},"indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
     },
     {
       "name": "array_maximum",
-      "doc": "The greater of two matrices' numbers at each place, a cell without an entry being 0, in A's format. Example: of [[-1, 2]] and [[0, 1]] it is [[0, 2]].",
+      "doc": "The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. Example: of [[-1, 2]] and [[0, 1]] it is [[0, 2]].",
       "signature": ["data", "shape", "other", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 9}, "fixed": [{"int": 47, "value": 3}], "dims": {"ni": {"int": 11}, "np": {"int": 12}, "nr": {"int": 13}, "nc": {"int": 14}, "no": {"int": 15}, "ns": {"int": 16}, "p": {"int": 18}, "q": {"int": 19}},
       "arrays": ["data", "shape", "other", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
     },
     {
       "name": "array_minimum",
-      "doc": "The lesser of two matrices' numbers at each place, a cell without an entry being 0, in A's format. Example: of [[-1, 2]] and [[0, 1]] it is [[-1, 1]].",
+      "doc": "The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. Example: of [[-1, 2]] and [[0, 1]] it is [[-1, 1]].",
       "signature": ["data", "shape", "other", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 9}, "fixed": [{"int": 47, "value": 4}], "dims": {"ni": {"int": 11}, "np": {"int": 12}, "nr": {"int": 13}, "nc": {"int": 14}, "no": {"int": 15}, "ns": {"int": 16}, "p": {"int": 18}, "q": {"int": 19}},
       "arrays": ["data", "shape", "other", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
     },
     {
       "name": "array_scale",
-      "doc": "The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern stays. A number alone keeps a float matrix' dtype. Example: [[1, 0], [2, 3]] times [10, 100] is [[10, 0], [20, 300]].",
+      "doc": "The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. Example: [[1, 0], [2, 3]] times [10, 100] is [[10, 0], [20, 300]].",
       "signature": ["data", "shape", "other", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 10},
       "arrays": ["data", "shape", {"like": "x", "name": "other", "doc": "The number, or the numbers."}, "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
@@ -354,7 +379,7 @@
     },
     {
       "name": "array_power",
-      "doc": "Each number stored to the power n, above 0 (a power of 0 or below would fill the cells without an entry). A whole n is products alone. Example: of data [-3, 2] with n = 2 it has data [9, 4].",
+      "doc": "Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. Example: of data [-3, 2] with n = 2 it has data [9, 4].",
       "signature": ["data", "shape", "n", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 11}, "fixed": [{"int": 47, "value": 2}],
       "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"],
@@ -377,17 +402,193 @@
     },
     {
       "name": "array_max",
-      "doc": "The greatest number, a cell without an entry being 0. Example: of [[-1, -2], [0, -3]] it is 0, over axis 1 [-1, 0].",
-      "signature": ["data", "shape", "axis", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "doc": "The greatest number, a cell without an entry being 0. Of everything it is one number, result; over an axis it is a coo matrix by its arrays, as SciPy answers one: a row (1, N) of the columns' for axis 0, a column (M, 1) of the rows' for axis 1, a zero being no entry. Example: of [[-1, -2], [0, -3]] it is 0, and over axis 1 the matrix [[-1], [0]], of one entry.",
+      "signature": ["data", "shape", "axis", "explicit", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 12}, "fixed": [{"int": 47, "value": 2}],
-      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["axis", "format", "device"], "outputs": {"like": "array_sum"}
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["axis", "explicit", "format", "device"],
+      "outputs": [
+        {"name": "result", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "entry", "shape": "[...]", "doc": "The number, without an axis."},
+        {"name": "shape", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I64", "shape": "[...]", "doc": "Over an axis: the rows and the columns of the answer."},
+        {"name": "nnz", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I64", "shape": "[...]", "doc": "Over an axis: the numbers stored."},
+        {"name": "data", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "entry", "shape": "[...]", "doc": "Over an axis: the numbers that are not zero."},
+        {"name": "row", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Over an axis: the row of each."},
+        {"name": "col", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Over an axis: the column of each."}
+      ]
     },
     {
       "name": "array_min",
-      "doc": "The least number, a cell without an entry being 0. Example: of [[1, 2], [0, 3]] it is 0, over axis 1 [1, 0].",
-      "signature": ["data", "shape", "axis", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "doc": "The least number, a cell without an entry being 0, answered as array_max answers the greatest. Example: of [[1, 2], [0, 3]] it is 0, and over axis 1 the matrix [[1], [0]], of one entry.",
+      "signature": ["data", "shape", "axis", "explicit", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 12}, "fixed": [{"int": 47, "value": 3}],
-      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["axis", "format", "device"], "outputs": {"like": "array_sum"}
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["axis", "explicit", "format", "device"], "outputs": {"like": "array_max"}
+    },
+    {
+      "name": "array_argmax",
+      "doc": "Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows. Of equal numbers the first. Example: of [[1, 2], [0, 3]] it is 3, over axis 0 [0, 1].",
+      "signature": ["data", "shape", "axis", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 24},
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["axis", "format", "device"],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "One place, or one for each column or row."}]
+    },
+    {
+      "name": "array_argmin",
+      "doc": "Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest. Example: of [[1, 2], [0, 3]] it is 2, over axis 1 [0, 0].",
+      "signature": ["data", "shape", "axis", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 24}, "fixed": [{"int": 47, "value": 1}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["axis", "format", "device"], "outputs": {"like": "array_argmax"}
+    },
+    {
+      "name": "array_compare",
+      "doc": "Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. Example: [[1, 2], [0, 3]] 'greater' than 1 is [[0, 1], [0, 1]].",
+      "signature": ["data", "shape", "other", "comparison", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 23},
+      "arrays": ["data", "shape", {"like": "operand", "name": "other", "doc": "A matrix of the same shape, or a number."}, "indices", "indptr", "row", "col", "offsets"],
+      "params": [{"name": "comparison", "type": "enum", "default": "equal", "pack": {"int": 47}, "spellings": {"equal": 0, "not_equal": 1, "less": 2, "greater": 3, "less_equal": 4, "greater_equal": 5}, "enum_text": "ValueError: mojolearn.sparse: comparison must be 'equal', 'not_equal', 'less', 'greater', 'less_equal' or 'greater_equal', got {repr}", "kind_texts": ["TypeError: mojolearn.sparse: comparison must be a string, got {repr}", "TypeError: mojolearn.sparse: comparison must be a string, got {repr}", "TypeError: mojolearn.sparse: comparison must be a string, got {repr}", "", "TypeError: mojolearn.sparse: comparison must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "'equal', 'not_equal', 'less', 'greater', 'less_equal' or 'greater_equal', the matrix on the left."}, "format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_nonzero",
+      "doc": "The rows and the columns of the numbers stored that are not zero, in the order they are stored. Example: of data [0, 2, 3], indices [0, 1, 1] and indptr [0, 2, 3] they are [0, 1] and [1, 1].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 25},
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"],
+      "outputs": [
+        {"name": "row", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The row of each."},
+        {"name": "col", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The column of each."}
+      ]
+    },
+    {
+      "name": "array_asformat",
+      "doc": "The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. Example: of the coo arrays data [2, 3], row [1, 0], col [0, 1] to='csr' has data [3, 2], indices [1, 0] and indptr [0, 1, 2].",
+      "signature": ["data", "shape", "to", "format", "fresh", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 1}, "fixed": [{"int": 47, "value": 1}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"],
+      "params": [{"like": "format", "name": "to", "default": null, "required": true, "pack": {"int": 49}, "doc": "The format to make: 'csr', 'csc', 'coo', 'dia', 'bsr', 'dok' or 'lil'."}, "format", {"like": "copy", "name": "fresh"}, "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_sin",
+      "doc": "The sine of each number stored, in radians. A cell without an entry stays one, as in every function of this kind: they are 0 at 0. float32 numbers give float32 ones, whole numbers float64. Example: of data [0, 1] it has data [0, 0.8414709848078965].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26},
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_tan",
+      "doc": "The tangent of each number stored, in radians. Example: of data [1] it has data [1.5574077246549023].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 1}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_arcsin",
+      "doc": "The angle in radians whose sine each number stored is, NaN outside [-1, 1]. Example: of data [1] it has data [1.5707963267948966].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 2}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_arctan",
+      "doc": "The angle in radians whose tangent each number stored is. Example: of data [1] it has data [0.7853981633974483].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 3}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_sinh",
+      "doc": "The hyperbolic sine of each number stored. Example: of data [1] it has data [1.1752011936438014].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 4}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_tanh",
+      "doc": "The hyperbolic tangent of each number stored. Example: of data [1] it has data [0.7615941559557649].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 5}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_arcsinh",
+      "doc": "The number whose hyperbolic sine each number stored is. Example: of data [1] it has data [0.881373587019543].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 6}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_arctanh",
+      "doc": "The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond. Example: of data [0.5] it has data [0.5493061443340549].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 7}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_rint",
+      "doc": "Each number stored rounded to the nearest whole number, a half to the even one. Example: of data [1.5, 2.5] it has data [2, 2].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 8}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_sign",
+      "doc": "The sign of each number stored: -1, 0 or 1, in its dtype. Example: of data [-2, 3] it has data [-1, 1].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 9}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_expm1",
+      "doc": "e to each number stored, less 1, with the digits of a small number kept. Example: of data [1] it has data [1.718281828459045].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 10}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_log1p",
+      "doc": "The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below. Example: of data [1] it has data [0.6931471805599453].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 11}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_deg2rad",
+      "doc": "Each number stored taken from degrees to radians. Example: of data [180] it has data [3.141592653589793].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 12}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_rad2deg",
+      "doc": "Each number stored taken from radians to degrees. Example: of data [1] it has data [57.29577951308232].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 13}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_floor",
+      "doc": "The greatest whole number not above each number stored, in its dtype. Example: of data [-1.5, 1.5] it has data [-2, 1].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 14}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_ceil",
+      "doc": "The least whole number not below each number stored, in its dtype. Example: of data [-1.5, 1.5] it has data [-1, 2].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 15}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_trunc",
+      "doc": "Each number stored without what stands behind its point, in its dtype. Example: of data [-1.5, 1.5] it has data [-1, 1].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 16}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
+    },
+    {
+      "name": "array_sqrt",
+      "doc": "The square root of each number stored, NaN of one below 0. Example: of data [4, 9] it has data [2, 3].",
+      "signature": ["data", "shape", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "entry": {"operation": 26}, "fixed": [{"int": 47, "value": 17}],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["format", "device"], "outputs": {"like": "array_astype"}
     },
     {
       "name": "array_getnnz",
@@ -413,10 +614,11 @@
     },
     {
       "name": "array_trace",
-      "doc": "The sum of the k-th diagonal. Example: of [[1, 2], [0, 3]] it is 4.",
-      "signature": ["data", "shape", "k", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
+      "doc": "The sum of a diagonal, the main one or the one offset above it. Example: of [[1, 2], [0, 3]] it is 4, with offset = 1 it is 2.",
+      "signature": ["data", "shape", "offset", "format", "*", "indices", "indptr", "row", "col", "offsets", "device"],
       "entry": {"operation": 14},
-      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"], "params": ["k", "format", "device"],
+      "arrays": ["data", "shape", "indices", "indptr", "row", "col", "offsets"],
+      "params": [{"like": "k", "name": "offset", "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse: offset must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"]}, "format", "device"],
       "outputs": [{"name": "trace", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The sum, a number."}]
     },
     {
@@ -489,86 +691,86 @@
     {
       "name": "csr_array", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_csr", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "csr"}],
-      "doc": "A sparse matrix by its rows (scipy.sparse.csr_array): data, indices and indptr, the form for products and for taking rows. arg1 is a matrix, dense or sparse, (M, N), (data, (row, col)) or (data, indices, indptr). Each row's columns ascend and repeated entries are added from the start. It is taken wherever a sparse matrix is: an estimator's X, sparse.linalg's solvers and aslinearoperator, hstack and the other functions of this module. In Python A @ B, A + B, A - B, A * B, A / 2, -A, A ** 2, A[rows, columns] and A[i, j] = v are the methods matmul or dot, add, subtract, multiply or scale, divide, negative, power, select or values_at, and set; a row or a column taken out has two axes. Example: csr_array([[1, 0], [0, 2]]).dot([3, 4]) is [3, 8].",
-      "methods": {"table": "built", "as": {"@own": "csr_array", "@to": "array_tocsr", "@turned": "csc_array", "@turned_format": "csc", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}}
+      "doc": "A sparse matrix by its rows (scipy.sparse.csr_array): data, indices and indptr, the form for products and for taking rows. arg1 is a matrix, dense or sparse, (M, N), (data, (row, col)) or (data, indices, indptr). Each row's columns ascend and repeated entries are added from the start. It is taken wherever a sparse matrix is: an estimator's X, sparse.linalg's solvers and aslinearoperator, hstack and the other functions of this module. In Python A @ B, A + B, A - B, A * B, A / 2, -A, A ** 2, A > B (and ==, !=, <, <=, >=), A[rows, columns] and A[i, j] = v are the methods matmul or dot, add, subtract, multiply or scale, divide, negative, power, compare, select or values_at, and set; a row or a column taken out has two axes. set makes the arrays anew, so one place costs as much as all of the matrix: give many places in one call, or build a lil_array or a dok_array and convert it once. Example: csr_array([[1, 0], [0, 2]]).dot([3, 4]) is [3, 8].",
+      "methods": {"table": "built", "as": {"@own": "csr_array", "@joined": "csr_array", "@joined_format": "csr", "@number": "csr_array", "@number_format": "csr","@to": "array_tocsr", "@turned": "csc_array", "@turned_format": "csc", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz"]}
     },
     {
       "name": "csc_array", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_csc", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "csc"}],
       "doc": "A sparse matrix by its columns (scipy.sparse.csc_array): the form for taking columns and for the direct solves. Its arguments and methods are csr_array's. Example: csc_array([[1, 0], [0, 2]]).T is the csr_array of the same arrays.",
-      "methods": {"table": "built", "as": {"@own": "csc_array", "@to": "array_tocsc", "@turned": "csr_array", "@turned_format": "csr", "@lines": "csc_array", "@lines_format": "csc", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}}
+      "methods": {"table": "built", "as": {"@own": "csc_array", "@joined": "csc_array", "@joined_format": "csc", "@number": "csc_array", "@number_format": "csc","@to": "array_tocsc", "@turned": "csr_array", "@turned_format": "csr", "@lines": "csc_array", "@lines_format": "csc", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz"]}
     },
     {
       "name": "coo_array", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_coo", "keeps": ["shape", "nnz", "data", "row", "col"],
       "defaults": [{"param": "format", "value": "coo"}],
-      "doc": "A sparse matrix by its entries' places (scipy.sparse.coo_array): the form for assembling one, for entries given twice at a place stay two and count as their sum. Its arguments and methods are csr_array's; its arithmetic answers coo. Example: coo_array(([1, 2], ([0, 0], [1, 1])), shape=(1, 2)).toarray() is [[0, 3]].",
-      "methods": {"table": "built", "as": {"@own": "coo_array", "@to": "array_tocoo", "@turned": "coo_array", "@turned_format": "coo", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}}
+      "doc": "A sparse matrix by its entries' places (scipy.sparse.coo_array): the form for assembling one, for entries given twice at a place stay two and count as their sum. Its arguments and methods are csr_array's; with another operand it answers csr. Example: coo_array(([1, 2], ([0, 0], [1, 1])), shape=(1, 2)).toarray() is [[0, 3]].",
+      "methods": {"table": "built", "as": {"@own": "coo_array", "@joined": "csr_array", "@joined_format": "csr", "@number": "coo_array", "@number_format": "coo","@to": "array_tocoo", "@turned": "coo_array", "@turned_format": "coo", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz"]}
     },
     {
       "name": "bsr_array", "signature": ["arg1", "shape", "dtype", "copy", "blocksize", "*", "device"], "fit": "array_bsr", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "bsr"}],
       "doc": "A sparse matrix of dense blocks (scipy.sparse.bsr_array), for the matrices of vector-valued problems: its product takes a block at a time. data is (blocks, R, C). Its other arguments and its methods are csr_array's. Example: bsr_array([[1, 2], [3, 4]], blocksize=(2, 2)).dot([1, 1]) is [3, 7].",
-      "methods": {"table": "built", "as": {"@own": "bsr_array", "@to": "array_tobsr", "@turned": "bsr_array", "@turned_format": "bsr", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}}
+      "methods": {"table": "built", "as": {"@own": "bsr_array", "@joined": "bsr_array", "@joined_format": "bsr", "@number": "bsr_array", "@number_format": "bsr","@to": "array_tobsr", "@turned": "bsr_array", "@turned_format": "bsr", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz"]}
     },
     {
       "name": "dia_array", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_dia", "keeps": ["shape", "nnz", "data", "offsets"],
       "defaults": [{"param": "format", "value": "dia"}],
       "doc": "A sparse matrix by its diagonals (scipy.sparse.dia_array), for the matrices of grids: its product reads no column number. arg1 is also (data, offsets) with a shape: entry c of data's row d stands in column c of diagonal offsets[d]. Its other arguments and its methods are csr_array's. Example: dia_array(([[1, 2]], [0]), shape=(2, 2)).dot([3, 4]) is [3, 8].",
-      "methods": {"table": "built", "as": {"@own": "dia_array", "@to": "array_todia", "@turned": "dia_array", "@turned_format": "dia", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}}
+      "methods": {"table": "built", "as": {"@own": "dia_array", "@joined": "dia_array", "@joined_format": "dia", "@number": "dia_array", "@number_format": "dia","@to": "array_todia", "@turned": "dia_array", "@turned_format": "dia", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz"]}
     },
     {
       "name": "dok_array", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_dok", "keeps": ["shape", "nnz", "data", "row", "col"],
       "defaults": [{"param": "format", "value": "dok"}],
-      "doc": "A sparse matrix that is built place by place (scipy.sparse.dok_array): set puts numbers at places, many in one call, and a zero that is set is no entry. It is a form for building: convert it once, with tocsr(), and compute with the answer; it has no arithmetic of its own. Its entries are held in order as data, row and col. Example: A = dok_array((2, 2)); A.set([0, 1], [1, 0], [5, 6]); A.toarray() is [[0, 5], [6, 0]].",
-      "methods": {"table": "built", "as": {"@own": "dok_array", "@to": "array_todok", "@turned": "dok_array", "@turned_format": "dok", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["dot", "rdot", "matmul", "add", "subtract", "multiply", "maximum", "minimum", "scale", "divide", "abs", "negative", "power", "sum", "mean", "max", "min", "diagonal", "trace", "eliminate_zeros", "sum_duplicates", "sort_indices"]}
+      "doc": "A sparse matrix that is built place by place (scipy.sparse.dok_array): set puts numbers at places, many in one call, and a zero that is set is no entry. In Python A[i, j] = v only notes the number, and what was noted is put in its places together when the matrix is next read, so a loop over places is cheap. Its arithmetic answers csr. It is a form for building: convert it once, with tocsr(), and compute with the answer. Its entries are held in order as data, row and col. Example: A = dok_array((2, 2)); A.set([0, 1], [1, 0], [5, 6]); A.toarray() is [[0, 5], [6, 0]].",
+      "methods": {"table": "built", "as": {"@own": "dok_array", "@joined": "csr_array", "@joined_format": "csr", "@number": "csr_array", "@number_format": "csr","@to": "array_todok", "@turned": "dok_array", "@turned_format": "dok", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz", "sin", "tan", "arcsin", "arctan", "sinh", "tanh", "arcsinh", "arctanh", "rint", "sign", "expm1", "log1p", "deg2rad", "rad2deg", "floor", "ceil", "trunc", "sqrt", "max", "min", "argmax", "argmin", "eliminate_zeros", "sum_duplicates", "sort_indices"]}
     },
     {
       "name": "lil_array", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_lil", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "lil"}],
       "doc": "A sparse matrix that is built row by row (scipy.sparse.lil_array): as dok_array, a form for building, held by its rows. Convert it once, with tocsr(), and compute with the answer. Row i's columns are indices[indptr[i]:indptr[i + 1]], where SciPy has a list a row. Example: A = lil_array((2, 2)); A.set([0], [1], [5]); A.tocsr().nnz is 1.",
-      "methods": {"table": "built", "as": {"@own": "lil_array", "@to": "array_tolil", "@turned": "lil_array", "@turned_format": "lil", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["dot", "rdot", "matmul", "add", "subtract", "multiply", "maximum", "minimum", "scale", "divide", "abs", "negative", "power", "sum", "mean", "max", "min", "diagonal", "trace", "eliminate_zeros", "sum_duplicates", "sort_indices"]}
+      "methods": {"table": "built", "as": {"@own": "lil_array", "@joined": "csr_array", "@joined_format": "csr", "@number": "csr_array", "@number_format": "csr","@to": "array_tolil", "@turned": "lil_array", "@turned_format": "lil", "@lines": "csr_array", "@lines_format": "csr", "@csr": "csr_array", "@csc": "csc_array", "@coo": "coo_array", "@bsr": "bsr_array", "@dia": "dia_array", "@dok": "dok_array", "@lil": "lil_array"}, "without": ["getrow", "getcol", "getnnz", "sin", "tan", "arcsin", "arctan", "sinh", "tanh", "arcsinh", "arctanh", "rint", "sign", "expm1", "log1p", "deg2rad", "rad2deg", "floor", "ceil", "trunc", "sqrt", "max", "min", "argmax", "argmin", "eliminate_zeros", "sum_duplicates", "sort_indices"]}
     },
     {
       "name": "csr_matrix", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_csr", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "csr"}],
-      "doc": "csr_array under SciPy's older class (scipy.sparse.csr_matrix). The two classes read A * B differently, the older one as the matrix product, so * and ** are left out of the older spellings here: write A @ B, or A.multiply(B). Example: csr_matrix([[1, 0], [0, 2]]).dot([3, 4]) is [3, 8].",
-      "methods": {"table": "built", "as": {"@own": "csr_matrix", "@to": "array_tocsr", "@turned": "csc_matrix", "@turned_format": "csc", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
+      "doc": "csr_array under SciPy's older class (scipy.sparse.csr_matrix). What differs, as in SciPy: A * B is the matrix product and A ** n the matrix power (sparse.linalg.matrix_power) in Python, A.multiply(B) and A.power(n) being the ones number by number; and there are getrow(i), getcol(j) and getnnz(axis). Example: csr_matrix([[1, 0], [0, 2]]).dot([3, 4]) is [3, 8].",
+      "methods": {"table": "built", "as": {"@own": "csr_matrix", "@joined": "csr_matrix", "@joined_format": "csr", "@number": "csr_matrix", "@number_format": "csr","@to": "array_tocsr", "@turned": "csc_matrix", "@turned_format": "csc", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
     },
     {
       "name": "csc_matrix", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_csc", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "csc"}],
       "doc": "csc_array under SciPy's older class (scipy.sparse.csc_matrix); csr_matrix says what differs. Example: csc_matrix([[1, 0], [0, 2]]).nnz is 2.",
-      "methods": {"table": "built", "as": {"@own": "csc_matrix", "@to": "array_tocsc", "@turned": "csr_matrix", "@turned_format": "csr", "@lines": "csc_matrix", "@lines_format": "csc", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
+      "methods": {"table": "built", "as": {"@own": "csc_matrix", "@joined": "csc_matrix", "@joined_format": "csc", "@number": "csc_matrix", "@number_format": "csc","@to": "array_tocsc", "@turned": "csr_matrix", "@turned_format": "csr", "@lines": "csc_matrix", "@lines_format": "csc", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
     },
     {
       "name": "coo_matrix", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_coo", "keeps": ["shape", "nnz", "data", "row", "col"],
       "defaults": [{"param": "format", "value": "coo"}],
       "doc": "coo_array under SciPy's older class (scipy.sparse.coo_matrix); csr_matrix says what differs. Example: coo_matrix(([5], ([0], [1])), shape=(2, 2)).toarray() is [[0, 5], [0, 0]].",
-      "methods": {"table": "built", "as": {"@own": "coo_matrix", "@to": "array_tocoo", "@turned": "coo_matrix", "@turned_format": "coo", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
+      "methods": {"table": "built", "as": {"@own": "coo_matrix", "@joined": "csr_matrix", "@joined_format": "csr", "@number": "coo_matrix", "@number_format": "coo","@to": "array_tocoo", "@turned": "coo_matrix", "@turned_format": "coo", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
     },
     {
       "name": "bsr_matrix", "signature": ["arg1", "shape", "dtype", "copy", "blocksize", "*", "device"], "fit": "array_bsr", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "bsr"}],
       "doc": "bsr_array under SciPy's older class (scipy.sparse.bsr_matrix); csr_matrix says what differs. Example: bsr_matrix([[1, 2], [3, 4]], blocksize=(2, 2)).data has the shape (1, 2, 2).",
-      "methods": {"table": "built", "as": {"@own": "bsr_matrix", "@to": "array_tobsr", "@turned": "bsr_matrix", "@turned_format": "bsr", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
+      "methods": {"table": "built", "as": {"@own": "bsr_matrix", "@joined": "bsr_matrix", "@joined_format": "bsr", "@number": "bsr_matrix", "@number_format": "bsr","@to": "array_tobsr", "@turned": "bsr_matrix", "@turned_format": "bsr", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
     },
     {
       "name": "dia_matrix", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_dia", "keeps": ["shape", "nnz", "data", "offsets"],
       "defaults": [{"param": "format", "value": "dia"}],
       "doc": "dia_array under SciPy's older class (scipy.sparse.dia_matrix); csr_matrix says what differs. Example: dia_matrix(([[1, 2]], [0]), shape=(2, 2)).toarray() is [[1, 0], [0, 2]].",
-      "methods": {"table": "built", "as": {"@own": "dia_matrix", "@to": "array_todia", "@turned": "dia_matrix", "@turned_format": "dia", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
+      "methods": {"table": "built", "as": {"@own": "dia_matrix", "@joined": "dia_matrix", "@joined_format": "dia", "@number": "dia_matrix", "@number_format": "dia","@to": "array_todia", "@turned": "dia_matrix", "@turned_format": "dia", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}}
     },
     {
       "name": "dok_matrix", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_dok", "keeps": ["shape", "nnz", "data", "row", "col"],
       "defaults": [{"param": "format", "value": "dok"}],
       "doc": "dok_array under SciPy's older class (scipy.sparse.dok_matrix): a form for building. Example: dok_matrix((2, 2)).nnz is 0.",
-      "methods": {"table": "built", "as": {"@own": "dok_matrix", "@to": "array_todok", "@turned": "dok_matrix", "@turned_format": "dok", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}, "without": ["dot", "rdot", "matmul", "add", "subtract", "multiply", "maximum", "minimum", "scale", "divide", "abs", "negative", "power", "sum", "mean", "max", "min", "diagonal", "trace", "eliminate_zeros", "sum_duplicates", "sort_indices"]}
+      "methods": {"table": "built", "as": {"@own": "dok_matrix", "@joined": "csr_matrix", "@joined_format": "csr", "@number": "csr_matrix", "@number_format": "csr","@to": "array_todok", "@turned": "dok_matrix", "@turned_format": "dok", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}, "without": ["sin", "tan", "arcsin", "arctan", "sinh", "tanh", "arcsinh", "arctanh", "rint", "sign", "expm1", "log1p", "deg2rad", "rad2deg", "floor", "ceil", "trunc", "sqrt", "max", "min", "argmax", "argmin", "eliminate_zeros", "sum_duplicates", "sort_indices"]}
     },
     {
       "name": "lil_matrix", "signature": ["arg1", "shape", "dtype", "copy", "*", "device"], "fit": "array_lil", "keeps": ["shape", "nnz", "data", "indices", "indptr"],
       "defaults": [{"param": "format", "value": "lil"}],
       "doc": "lil_array under SciPy's older class (scipy.sparse.lil_matrix): a form for building. Example: lil_matrix((2, 2)).nnz is 0.",
-      "methods": {"table": "built", "as": {"@own": "lil_matrix", "@to": "array_tolil", "@turned": "lil_matrix", "@turned_format": "lil", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}, "without": ["dot", "rdot", "matmul", "add", "subtract", "multiply", "maximum", "minimum", "scale", "divide", "abs", "negative", "power", "sum", "mean", "max", "min", "diagonal", "trace", "eliminate_zeros", "sum_duplicates", "sort_indices"]}
+      "methods": {"table": "built", "as": {"@own": "lil_matrix", "@joined": "csr_matrix", "@joined_format": "csr", "@number": "csr_matrix", "@number_format": "csr","@to": "array_tolil", "@turned": "lil_matrix", "@turned_format": "lil", "@lines": "csr_matrix", "@lines_format": "csr", "@csr": "csr_matrix", "@csc": "csc_matrix", "@coo": "coo_matrix", "@bsr": "bsr_matrix", "@dia": "dia_matrix", "@dok": "dok_matrix", "@lil": "lil_matrix"}, "without": ["sin", "tan", "arcsin", "arctan", "sinh", "tanh", "arcsinh", "arctanh", "rint", "sign", "expm1", "log1p", "deg2rad", "rad2deg", "floor", "ceil", "trunc", "sqrt", "max", "min", "argmax", "argmin", "eliminate_zeros", "sum_duplicates", "sort_indices"]}
     }
   ]
 }

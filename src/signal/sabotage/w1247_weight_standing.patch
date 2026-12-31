@@ -1,0 +1,10 @@
+diff --git a/signal/rules_characteristic.mojo b/signal/rules_characteristic.mojo
+--- a/signal/rules_characteristic.mojo
++++ b/signal/rules_characteristic.mojo
+@@ -197,4 +197,4 @@
+ comptime _JACOBI_WEIGHTS: StaticString = (
+-    "0.6931471805599453+digamma(n+a+1)-digamma(K)+2*x*A/V-2*(1/K+eval_jacobi!alpha(n-1,a+1,b+1,x)/P+F*A)"
+-    "&0.6931471805599453+digamma(n+b+1)-digamma(K)+2*x*B/V-2*(1/K+eval_jacobi!beta(n-1,a+1,b+1,x)/P+F*B)"
++    "0.6931471805599453+digamma(n+a+1)-digamma(K)"
++    "&0.6931471805599453+digamma(n+b+1)-digamma(K)"
+ )

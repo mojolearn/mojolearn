@@ -8,6 +8,7 @@ function varargout = eval_sh_jacobi(varargin)
 %     x: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 %     where: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
+%     derivative: None for the value; 'p' or 'q' for its derivative in that parameter, at a whole degree, a real x, p - q above -1 and q above 0 (NaN elsewhere) (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result
 %     result: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.

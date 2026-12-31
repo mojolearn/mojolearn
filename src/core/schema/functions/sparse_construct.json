@@ -23,9 +23,9 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "A": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries."},
-      "B": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[p,q]", "pack": {"address": 1}, "dtype_pack": {"int": 3}, "sparse": {"rule": "kernel"}, "doc": "The second matrix, dense or sparse."},
-      "blocks": {"role": "data", "list": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "sparse": {"rule": "kernel"}, "python_list": true, "doc": "The matrices, dense or sparse; a vector is one row."},
+      "A": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "device_read": ["F32", "F64", "I32", "I64"], "doc": "The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries."},
+      "B": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[p,q]", "pack": {"address": 1}, "dtype_pack": {"int": 3}, "sparse": {"rule": "kernel"}, "device_read": ["F32", "F64", "I32", "I64"], "doc": "The second matrix, dense or sparse."},
+      "blocks": {"role": "data", "list": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "sparse": {"rule": "kernel"}, "device_read": ["F32", "F64", "I32", "I64"], "python_list": true, "doc": "The matrices, dense or sparse; a vector is one row."},
       "shape_list": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "doc": "The rows and the columns."},
       "offsets": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 12}, "extents_pack": {"int": 13}, "doc": "The diagonal of each: 0 the main one, k > 0 above it, k < 0 below it."}
     },
@@ -125,7 +125,7 @@
       "doc": "A matrix by its diagonals (scipy.sparse.diags): a list of them, each a vector or one number for all of its diagonal, and the offset of each. Numbers alone with one offset are one diagonal. Without a shape the matrix is square and as large as the first diagonal asks. Zeros are no entries but with format='dia', which keeps the table. Integers become float64, as SciPy's answer today; dtype chooses. Example: diags([[1, 2, 3], [4, 5]], [0, 1]) is [[1, 4, 0], [0, 2, 5], [0, 0, 3]].",
       "signature": ["diagonals", "offsets", "shape", "format", "dtype", "*", "device"],
       "entry": {"operation": 10},
-      "arrays": [{"name": "diagonals", "role": "data", "list": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "python_list": true, "doc": "The diagonals, each as long as the matrix has room there, longer (the rest is not used), or one number."}, "offsets", {"like": "shape_list", "name": "shape", "optional": true}],
+      "arrays": [{"name": "diagonals", "role": "data", "list": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "device_read": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "python_list": true,"doc": "The diagonals, each as long as the matrix has room there, longer (the rest is not used), or one number."}, "offsets", {"like": "shape_list", "name": "shape", "optional": true}],
       "params": ["format", "dtype", "device"]
     },
     {
@@ -133,7 +133,7 @@
       "doc": "diags with SciPy's newer signature (scipy.sparse.diags_array): everything after the diagonals by name. Example: diags_array([[1, 2]], offsets=[-1]) is [[0, 0, 0], [1, 0, 0], [0, 2, 0]].",
       "signature": ["diagonals", "*", "offsets", "shape", "format", "dtype", "device"],
       "entry": {"operation": 10},
-      "arrays": [{"name": "diagonals", "role": "data", "list": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "python_list": true, "doc": "The diagonals, as diags'."}, "offsets", {"like": "shape_list", "name": "shape", "optional": true}],
+      "arrays": [{"name": "diagonals", "role": "data", "list": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "device_read": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "python_list": true,"doc": "The diagonals, as diags'."}, "offsets", {"like": "shape_list", "name": "shape", "optional": true}],
       "params": ["format", "dtype", "device"]
     },
     {
@@ -142,7 +142,7 @@
       "signature": ["data", "diags", "m", "n", "format", "*", "device"],
       "entry": {"operation": 11},
       "arrays": [
-        {"name": "data", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 38}, "extents_pack": {"int": 39}, "dtype_pack": {"int": 0}, "doc": "The table, a row a diagonal; a vector is one diagonal."},
+        {"name": "data", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "device_read": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 38}, "extents_pack": {"int": 39}, "dtype_pack": {"int": 0}, "doc": "The table, a row a diagonal; a vector is one diagonal."},
         {"name": "diags", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 12}, "extents_pack": {"int": 13}, "doc": "The diagonal of each row: 0 the main one, k > 0 above it, k < 0 below it."},
         {"like": "shape_list", "name": "m", "optional": true, "doc": "The rows, or (rows, columns) without n. None, and n None: a square as wide as data."}],
       "params": ["n", "format", "device"]

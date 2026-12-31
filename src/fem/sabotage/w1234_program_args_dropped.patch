@@ -1,0 +1,9 @@
+diff --git a/fem/program.mojo b/fem/program.mojo
+--- a/fem/program.mojo
++++ b/fem/program.mojo
+@@ -71,4 +71,4 @@
+                         w[unsafe_offset=q.a6 + point * d + at + e] = part
+                     else:
+-                        w[unsafe_offset=q.a7 + point * q.a4 + at + e - d] = part
++                        w[unsafe_offset=q.a7 + point * q.a4 + at + e - d] = Float32(0)  # SABOTAGE (w1234-program-args-dropped)
+                 at += n

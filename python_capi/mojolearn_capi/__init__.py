@@ -131,7 +131,8 @@ for _module, _names in getattr(_functions, "OBJECTS", {}).items():
     for _n, _v in _names.items():
         _v.__name__ = _v.__qualname__ = _n
         _v.__module__ = _m.__name__
-        setattr(_m, _n, _v)
+        # (a "ready" one, odr.unilinear, is the object itself)
+        setattr(_m, _n, _runtime._ready_object(_v) if "_ready" in getattr(_v, "__dict__", ()) else _v)
         if _n not in _m.__all__:
             _m.__all__.append(_n)
 

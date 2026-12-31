@@ -1,0 +1,7 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -729,3 +729,3 @@
+     if call.output == 0:
+-        var made = s.p.add(_on_diagonal(s, w_re), s.p.mul(pairs, s.p.reshape(w_im, [n, 1])))
++        var made = s.p.add(_on_diagonal(s, w_re), s.p.mul(pairs, s.p.reshape(w_im, [1, n])))  # SABOTAGE w1248-imaginary-part-of-the-partner
+         return stated_beside(s, made)

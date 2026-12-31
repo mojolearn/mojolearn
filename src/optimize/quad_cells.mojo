@@ -9,6 +9,9 @@ THE INTEGRAND is a saved program evaluated in binary64 (usermodel/eval.mojo over
 the program's operations, the weights and the sums are all float64 words (core/d64_words.mojo: the double unit on the
 host, NVIDIA and AMD, the correctly rounded integer arithmetic on Apple), each sum in one fixed order.
 
+A PROGRAM THAT CALLS THE LIBRARY has no such evaluation: the launches that evaluate one are then run twice, EV_ASK and EV_TAKE
+(optimize/points_asked_cells.mojo; the columns that do it: optimize/quad_asked.mojo). The first pass of a body ends at its evaluations.
+
 No allocation, no module state."""
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, D64_NAN, D64_INF, dadd, dsub, dmul, ddiv, dabs, dneg, dlt, dle, dgt, dge,
@@ -18,6 +21,7 @@ from core.special_orth_d64 import sx_nodes_legendre
 from core.spline_cells import pw_axis_word, pw_horner, pw_segment
 from optimize.bvp_cells import BV_FIRST, bvp_cell
 from core.special_d64 import sd_logaddexp
+from optimize.points_asked_cells import EV_ASK, EV_PLAN, pa_begin, pa_forward
 from optimize.quad_log_cells import (
     LOG_EPS, LOG_HALF, LOG_ZERO, LogSum, log_gap, log_lift_unit, log_peak_unit,
 )
@@ -32,7 +36,7 @@ from optimize.quad_words import (
     NS_FB, NS_SUM, NS_ERR, NS_STATUS, NS_NFEV, NS_SHORT, NS_MODE, NSK_INVALID, NSK_EMPTY, NSK_DIRECT, NSK_BOUND,
     ts_level_count, quad_runs,
 )
-from usermodel.eval import um_forward, um_header, um_ref
+from usermodel.eval import um_header, um_ref
 from usermodel.words import UH_OUT
 
 comptime PW = MutPointer[UInt64, MutAnyOrigin]
@@ -72,7 +76,7 @@ def _load_tail(scr: PW, at: Int, tail: PW, count: Int):
 
 
 @always_inline
-def _point(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+def _point[EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_POINTS. i0 the cells, i1 the values (n m words a cell), i2 d, i3 the tail's words, i4 n, i5 m, i6 the rule's
     kind, i7 n1, i8 the rule's words, i9 the plan's place. Unit c n + j: the m outputs at node j of cell c."""
     var d = a.i2
@@ -126,31 +130,37 @@ def _point(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     for side in range(2 if fold else 1):  # x, then -x (one copy of the evaluator in the kernel)
         if side == 1:
             scr[unsafe_offset=0] = dneg(scr[unsafe_offset=0])
-        um_forward[DType.uint64](pl, scr)
+        pa_forward[EV, DType.uint64](pl, scr, side)
+        comptime if EV == EV_ASK:
+            continue
         if side == 0:
             for e in range(m):  # the outputs
                 dst[unsafe_offset=e] = y[unsafe_offset=e]
         else:
             for e in range(m):  # the outputs
                 dst[unsafe_offset=e] = dadd(dst[unsafe_offset=e], y[unsafe_offset=e])
+    comptime if EV == EV_ASK:
+        return
     if factor != D64_ONE:
         for e in range(m):  # the outputs
             dst[unsafe_offset=e] = dmul(dst[unsafe_offset=e], factor)
 
 
 @always_inline
-def _at(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+def _at[EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_AT. i0 the inputs (i3 words a unit), i1 the values (i5 a unit), i9 the plan's place."""
     _load_tail(scr, 0, w.unsafe_offset(a.i0 + u * a.i3), a.i3)
     var pl = plan.unsafe_offset(a.i9)
-    um_forward[DType.uint64](pl, scr)
+    pa_forward[EV, DType.uint64](pl, scr, 0)
+    comptime if EV == EV_ASK:
+        return
     var y = um_ref[DType.uint64](pl, scr, um_header[DType.uint64](pl, UH_OUT))
     for e in range(a.i5):  # the outputs
         w[unsafe_offset=a.i1 + u * a.i5 + e] = y[unsafe_offset=e]
 
 
 @always_inline
-def _sample(u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
+def _sample[EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
     """QC_SAMPLE. The sample's point u, d numbers of [0, 1): i0 the lower limits (d words), then the widths (d), then the
     tail (i3 words); i1 the values, i2 d, i9 the plan's place."""
     var d = a.i2
@@ -159,7 +169,9 @@ def _sample(u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
         scr[unsafe_offset=i] = dadd(dmul(x[unsafe_offset=u * d + i], box[unsafe_offset=d + i]), box[unsafe_offset=i])
     _load_tail(scr, d, box.unsafe_offset(2 * d), a.i3)
     var pl = plan.unsafe_offset(a.i9)
-    um_forward[DType.uint64](pl, scr)
+    pa_forward[EV, DType.uint64](pl, scr, 0)
+    comptime if EV == EV_ASK:
+        return
     w[unsafe_offset=a.i1 + u] = um_ref[DType.uint64](pl, scr, um_header[DType.uint64](pl, UH_OUT))[unsafe_offset=0]
 
 
@@ -277,14 +289,16 @@ def _spread(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def _value[LOG: Bool = False](plan: PW, scr: PW, x: D64, mode: Int, which: Int = 0) -> D64:
+def _value[LOG: Bool = False, EV: Int = EV_PLAN](plan: PW, scr: PW, x: D64, mode: Int, which: Int = 0) -> D64:
     """The program at x by the element's mode (TSM_*), its value `which`; its other inputs are loaded. LOG: the program
-    answers logarithms, and so does this."""
+    answers logarithms, and so does this. EV_ASK: no value; the caller leaves."""
     var y = um_ref[DType.uint64](plan, scr, um_header[DType.uint64](plan, UH_OUT)).unsafe_offset(which)
     var v = D64_ZERO
     for side in range(2 if mode == TSM_EVEN else 1):  # x or -x, or both (one copy of the evaluator in the kernel)
         scr[unsafe_offset=0] = dneg(x) if side == 1 or mode == TSM_NEGATED else x
-        um_forward[DType.uint64](plan, scr)
+        pa_forward[EV, DType.uint64](plan, scr, side)
+        comptime if EV == EV_ASK:
+            continue
         v = y[unsafe_offset=0] if side == 0 else _plus[LOG](v, y[unsafe_offset=0])
     if mode == TSM_EVEN and deq(x, D64_ZERO):
         v = _times[LOG](v, D64_HALF, LOG_HALF)
@@ -375,8 +389,8 @@ def _ts_pair(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def _ts_begin[LOG: Bool = False](st: PW, a_in: D64, b_in: D64, mode: Int, tail: PW, count: Int, plan: PW, scr: PW,
-                                 which: Int = 0):
+def _ts_begin[LOG: Bool = False, EV: Int = EV_PLAN](st: PW, a_in: D64, b_in: D64, mode: Int, tail: PW, count: Int, plan: PW,
+                                                    scr: PW, which: Int = 0):
     """scipy's `_transform_integrals` and the state before the first estimate: the value at the middle is asked for
     first (scipy's `eim._initialize`), a NaN there ends the element. `which`: the program's value that is integrated."""
     var a = a_in
@@ -389,7 +403,9 @@ def _ts_begin[LOG: Bool = False](st: PW, a_in: D64, b_in: D64, mode: Int, tail: 
     elif _infinite(b):
         middle = dadd(a, D64_ONE)
     _load_tail(scr, 1, tail, count)
-    var bad = disnan(a) or disnan(b) or disnan(_value[LOG](plan, scr, middle, mode, which))
+    var bad = disnan(a) or disnan(b) or disnan(_value[LOG, EV](plan, scr, middle, mode, which))
+    comptime if EV == EV_ASK:
+        return
     var form = TSF_PLAIN
     var flip = 0
     var status = TSS_VALUE if bad else TSS_GOES_ON
@@ -468,7 +484,7 @@ def _ts_change(st: PW, form: Int, x: D64, mut at: D64, mut factor: D64):
 
 
 @always_inline
-def _ts_point[LOG: Bool, PICK: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+def _ts_point[LOG: Bool, PICK: Bool, EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_TS_POINT. i0 the states, i1 their stride, i2 the elements' other inputs, i3 their stride, i4 their count,
     i5 the level's pairs, i6 the abscissas of a side n, i7 the values, i9 the plan's place. Unit (2 e + side) n + j.
     PICK: the word after an element's other inputs is the number of its value of the program (a float64)."""
@@ -490,7 +506,9 @@ def _ts_point[LOG: Bool, PICK: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: 
     var which = 0
     comptime if PICK:
         which = dto_int(tail[unsafe_offset=a.i4])
-    var v = _value[LOG](plan.unsafe_offset(a.i9), scr, at, _int(st[unsafe_offset=TS_MODE]), which)
+    var v = _value[LOG, EV](plan.unsafe_offset(a.i9), scr, at, _int(st[unsafe_offset=TS_MODE]), which)
+    comptime if EV == EV_ASK:
+        return
     w[unsafe_offset=a.i7 + u] = _weigh[LOG](v, factor) if form != TSF_PLAIN else v
 
 
@@ -716,7 +734,7 @@ def _ns_steps(q: Int, count: Int, most: Int) -> Int:
 
 
 @always_inline
-def _ns_value[LOG: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+def _ns_value[LOG: Bool, EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_NS_VALUE. QC_NS_BEGIN's words, i4 the program's other inputs' count, i6 the values of an element n, i7 the
     values, i9 the plan's place. Unit e n + i. i11 1, a block of the sum: term i8 + i, i8 the block's first; i11 0, the
     search for the last term summed: the terms n / 2 places away, then the ones after them."""
@@ -738,11 +756,14 @@ def _ns_value[LOG: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     if after:
         x = dadd(x, ns[unsafe_offset=NS_STEP])
     _load_tail(scr, 1, w.unsafe_offset(a.i2 + e * a.i3 + 3), a.i4)
-    w[unsafe_offset=a.i7 + u] = _value[LOG](plan.unsafe_offset(a.i9), scr, x, _int(ns[unsafe_offset=NS_MODE]))
+    var v = _value[LOG, EV](plan.unsafe_offset(a.i9), scr, x, _int(ns[unsafe_offset=NS_MODE]))
+    comptime if EV == EV_ASK:
+        return
+    w[unsafe_offset=a.i7 + u] = v
 
 
 @always_inline
-def _ns_pick[LOG: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+def _ns_pick[LOG: Bool, EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_NS_PICK. QC_NS_VALUE's words, i6 the places searched, i8 the settings (the base step, atol, rtol). scipy's
     `_integral_bound` from the lower bound of the sum to the term the integral starts at."""
     var st = w.unsafe_offset(a.i0 + u * a.i1)
@@ -766,8 +787,10 @@ def _ns_pick[LOG: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     ns[unsafe_offset=NS_FB] = _zero[LOG]()
     if _finite(ns[unsafe_offset=NS_B]):
         _load_tail(scr, 1, w.unsafe_offset(a.i2 + u * a.i3 + 3), a.i4)
-        ns[unsafe_offset=NS_FB] = _value[LOG](plan.unsafe_offset(a.i9), scr, ns[unsafe_offset=NS_B], _int(ns[unsafe_offset=NS_MODE]))
+        ns[unsafe_offset=NS_FB] = _value[LOG, EV](plan.unsafe_offset(a.i9), scr, ns[unsafe_offset=NS_B], _int(ns[unsafe_offset=NS_MODE]))
         made += 1
+    comptime if EV == EV_ASK:
+        return  # (NS_FB alone is written, and the second pass writes it again)
     ns[unsafe_offset=NS_TOL] = tol
     ns[unsafe_offset=NS_FK] = own[unsafe_offset=at]
     ns[unsafe_offset=NS_COUNT] = UInt64(count)
@@ -810,7 +833,7 @@ def _ns_gather[LOG: Bool](u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def _ts_start[LOG: Bool, PICK: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+def _ts_start[LOG: Bool, PICK: Bool, EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_TS_BEGIN. i0 the states, i1 their stride, i2 the elements' words (a, b, nsum's step, then the program's other
     inputs), i3 their stride, i4 those inputs' count, i9 the plan's place. i5 0: tanhsinh's integral from a to b. i5 1:
     nsum's over the whole of a series, the lower bound of its sum. i5 2: nsum's from the first term left out; none when
@@ -838,7 +861,7 @@ def _ts_start[LOG: Bool, PICK: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: 
     var which = 0
     comptime if PICK:  # (QC_TS_POINT's)
         which = dto_int(tail[unsafe_offset=a.i4])
-    _ts_begin[LOG](st, lo, hi, mode, tail, a.i4, plan.unsafe_offset(a.i9), scr, which)
+    _ts_begin[LOG, EV](st, lo, hi, mode, tail, a.i4, plan.unsafe_offset(a.i9), scr, which)
 
 
 @always_inline
@@ -910,19 +933,29 @@ def _ppoly(u: Int, a: QuadArgs, w: PW):
 # ---------------------------------------------------------------- the one function a launch runs
 
 
+def quad_evaluates(cell: Int) -> Bool:
+    """Whether the launch `cell` evaluates the program at QuadArgs.i9 through the evaluator EV."""
+    if cell == QC_POINTS or cell == QC_AT or cell == QC_SAMPLE:
+        return True
+    var one = cell % QC_LOGS
+    return cell < 256 and (one == QC_TS_BEGIN or one == QC_TS_POINT or one == QC_NS_VALUE or one == QC_NS_PICK)
+
+
 @always_inline
-def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
+def quad_cell[CELL: Int, EV: Int = EV_PLAN](u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
     """Unit u of the launch CELL (optimize/quad_words.mojo QC_*): plan the programs, w the column's work words, x its
-    sample, scr the words one evaluation holds."""
+    sample, scr the words one evaluation holds. EV: the evaluator (module note), of the launches that `quad_evaluates`."""
     comptime ONE = CELL % QC_LOGS  # the launch without what QC_LOGS and QC_PICKS add to it
     comptime LOG = (CELL // QC_LOGS) % 2 == 1
     comptime PICK = CELL >= QC_PICKS
+    comptime if EV == EV_ASK:
+        pa_begin[DType.uint64](plan.unsafe_offset(a.i9), scr, 2)  # (at x, and at -x)
     comptime if CELL == QC_POINTS:
-        _point(u, a, plan, w, scr)
+        _point[EV](u, a, plan, w, scr)
     elif CELL == QC_AT:
-        _at(u, a, plan, w, scr)
+        _at[EV](u, a, plan, w, scr)
     elif CELL == QC_SAMPLE:
-        _sample(u, a, plan, w, x, scr)
+        _sample[EV](u, a, plan, w, x, scr)
     elif CELL == QC_RUN:
         _run(u, a, w)
     elif CELL == QC_SUM:
@@ -934,9 +967,9 @@ def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
     elif CELL == QC_TS_PAIR:
         _ts_pair(u, a, w)
     elif ONE == QC_TS_BEGIN:
-        _ts_start[LOG, PICK](u, a, plan, w, scr)
+        _ts_start[LOG, PICK, EV](u, a, plan, w, scr)
     elif ONE == QC_TS_POINT:
-        _ts_point[LOG, PICK](u, a, plan, w, scr)
+        _ts_point[LOG, PICK, EV](u, a, plan, w, scr)
     elif ONE == QC_TS_RUN:
         _ts_run[LOG](u, a, w)
     elif ONE == QC_TS_STEP:
@@ -944,9 +977,9 @@ def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
     elif ONE == QC_NS_BEGIN:
         _ns_begin[LOG](u, a, w)
     elif ONE == QC_NS_VALUE:
-        _ns_value[LOG](u, a, plan, w, scr)
+        _ns_value[LOG, EV](u, a, plan, w, scr)
     elif ONE == QC_NS_PICK:
-        _ns_pick[LOG](u, a, plan, w, scr)
+        _ns_pick[LOG, EV](u, a, plan, w, scr)
     elif ONE == QC_NS_FOLD:
         _ns_fold[LOG](u, a, w)
     elif ONE == QC_NS_GATHER:

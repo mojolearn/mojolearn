@@ -1,0 +1,10 @@
+diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
+--- a/fem/rules_fem.mojo
++++ b/fem/rules_fem.mojo
+@@ -151,5 +151,5 @@
+             table = _add_at(p, [n], [unknown], [held], p.mul(each, p.reshape(values, [call.in_shapes[values_at].count()])))
+         var value_column = _index(p, table, [column], [entries])
+-        r.give(data_at, p.scale(p.mul(p.mul(reached_row, column_held), value_column), Float32(-1)))
++        r.give(data_at, p.scale(p.mul(p.mul(reached_row, column_held), value_column), Float32(1)))  # SABOTAGE (w1234-dirichlet-rule-sign)
+     if r.wants(values_at):
+         var taken = _add_at(p, [n], [column], [entries], p.mul(p.mul(parts[0], reached_row), column_held))

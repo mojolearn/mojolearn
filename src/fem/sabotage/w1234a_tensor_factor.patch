@@ -1,0 +1,10 @@
+diff --git a/fem/reference.mojo b/fem/reference.mojo
+--- a/fem/reference.mojo
++++ b/fem/reference.mojo
+@@ -285,5 +285,5 @@
+                     _factor(el.nodes, axis + 1, 0, -1, 2)
+                 else:
+-                    _factor(el.nodes, axis + 1, 0, 4, -4)
++                    _factor(el.nodes, axis + 1, 0, 4, -3)  # SABOTAGE (w1234a-tensor-factor)
+     # a facet's nodes: those that lie between its vertices alone
+     for f in range(el.nf):  # small-loop(the facets)

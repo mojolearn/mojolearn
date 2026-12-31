@@ -1,8 +1,10 @@
-diff --git a/odr/odr_fn_entry.mojo b/odr/odr_fn_entry.mojo
---- a/odr/odr_fn_entry.mojo
-+++ b/odr/odr_fn_entry.mojo
-@@ -552,3 +552,3 @@
-             var more = q[unsafe_offset=I_ITER] if q[unsafe_offset=I_ITER] >= 0 else ODR_MORE
--            _fit(a, q, f, "mojolearn.odr.ODR", True, more, True, result)
-+            _fit(a, q, f, "mojolearn.odr.ODR", True, min(more, 0), True, result)  # SABOTAGE (w1239-restart-adds-none)
-         elif operation == ODR_FN_JOB:
+diff --git a/odr/admit.mojo b/odr/admit.mojo
+--- a/odr/admit.mojo
++++ b/odr/admit.mojo
+@@ -402,5 +402,5 @@
+     if a[unsafe_offset=A_LAST_WORK] == 0:
+         raise Error("OdrError: cannot restart: run() has not been called before")
+-    var more = q[unsafe_offset=I_ITER] if q[unsafe_offset=I_ITER] >= 0 else ODR_MORE
++    var more = 0  # SABOTAGE (w1239-restart-adds-none)
+     if more > _MOST_ITERATIONS:
+         raise Error("ValueError: " + where + ": iter must be at most 16777216, got " + String(more))

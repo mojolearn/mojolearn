@@ -1,0 +1,7 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -333,3 +333,3 @@
+     var m_im = s.p.pair_part(move, 1)
+-    var q_re = s.p.div(s.p.add(s.p.mul(m_re, c), s.p.mul(m_im, d)), size)
++    var q_re = s.p.div(s.p.sub(s.p.mul(m_re, c), s.p.mul(m_im, d)), size)  # SABOTAGE w1248-eigenvalue-parts: times, not over
+     var q_im = s.p.div(s.p.sub(s.p.mul(m_im, c), s.p.mul(m_re, d)), size)

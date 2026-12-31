@@ -31,6 +31,7 @@ from autograd.ops import ADD, SUBTRACT, MULTIPLY, RELU
 from autograd.import_ops import chain_step_word, chain_word, CHAIN_TAPE, CHAIN_PAIR, CHAIN_PAIR_REVERSED, CHAIN_AT_SAME
 from autograd.chain_ops_fast import chain_fma_mark, chain_word_fma
 from checks.mode_policy import FAST_BUILD
+from autograd.chain_rule import CHAIN_KERNEL  # lane w1251
 from sequence.exec_trait import Exec
 from sequence.ops import Args, FP
 from checks.native_tests.ops_higher_common import tensor, values
@@ -43,8 +44,10 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, c
 
 comptime CHAIN_FMA_CASES = 3
 #: the one launch of a chain is the fast module's
-comptime _FUSED = (FAST_BUILD and is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
-                   and is_defined["MOJOLEARN_GRAPH_FAST_FMA_CHAIN"]())
+#: (lane w1251: the default in a `fast` build that holds the chain's kernels, autograd/chain_rule.mojo CHAIN_KERNEL;
+#: -D MOJOLEARN_GRAPH_FAST_FMA_CHAIN_OFF=1 ends it: autograd/chain_ops_fast.mojo GRAPH_FAST_FMA_CHAIN reads that define.
+#: "with the chain's define and the switch" in the note reads "in a `fast` build that holds the kernels")
+comptime _FUSED = (FAST_BUILD and CHAIN_KERNEL and not is_defined["MOJOLEARN_GRAPH_FAST_FMA_CHAIN_OFF"]())
 
 comptime _SUB = 3
 comptime _ADD_OP = 2

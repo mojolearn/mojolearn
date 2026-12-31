@@ -28,6 +28,7 @@ from . import dde as dde
 from . import decomposition as decomposition
 from . import density as density
 from . import diagnostics as diagnostics
+from . import differentiate as differentiate
 from . import discriminant_analysis as discriminant_analysis
 from . import dummy as dummy
 from . import ecg as ecg
@@ -38,6 +39,7 @@ from . import exporters as exporters
 from . import extratrees as extratrees
 from . import feature_extraction as feature_extraction
 from . import feature_selection as feature_selection
+from . import fem as fem
 from . import fft as fft
 from . import frozen as frozen
 from . import gaussian_process as gaussian_process
@@ -76,6 +78,7 @@ from . import neighbors as neighbors
 from . import neural_network as neural_network
 from . import neuralops as neuralops
 from . import nn as nn
+from . import odr as odr
 from . import ops as ops
 from . import optim as optim
 from . import optimize as optimize
@@ -118,7 +121,9 @@ from ._runtime import LibraryError as LibraryError
 from ._runtime import LinAlgError as LinAlgError
 from ._runtime import MojolearnError as MojolearnError
 from ._runtime import NotFittedError as NotFittedError
+from ._runtime import OdrError as OdrError
 from ._runtime import RocmRuntimeConflict as RocmRuntimeConflict
+from ._runtime import UNURANError as UNURANError
 from ._runtime import UndefinedMetricWarning as UndefinedMetricWarning
 from ._runtime import UnsupportedModel as UnsupportedModel
 from ._runtime import column as column
@@ -538,6 +543,7 @@ from .optim.lr_scheduler import ConstantLR as ConstantLR
 from .optim.lr_scheduler import ConstantWithWarmupLR as ConstantWithWarmupLR
 from .optim.lr_scheduler import CosineAnnealingLR as CosineAnnealingLR
 from .optim.lr_scheduler import CosineAnnealingWarmRestarts as CosineAnnealingWarmRestarts
+from .optim.lr_scheduler import CyclicLR as CyclicLR
 from .optim.lr_scheduler import ExponentialLR as ExponentialLR
 from .optim.lr_scheduler import LambdaLR as LambdaLR
 from .optim.lr_scheduler import LinearLR as LinearLR
@@ -739,6 +745,7 @@ __all__ = [
     'CrostonClassic',
     'CrostonOptimized',
     'CrostonSBA',
+    'CyclicLR',
     'DARTClassifier',
     'DARTRegressor',
     'DBSCAN',
@@ -1014,6 +1021,7 @@ __all__ = [
     'Nystroem',
     'OAS',
     'OPTICS',
+    'OdrError',
     'OneClassSVM',
     'OneCycleLR',
     'OneHotEncoder',
@@ -1204,6 +1212,7 @@ __all__ = [
     'TunedThresholdClassifierCV',
     'TweedieRegressor',
     'UMAP',
+    'UNURANError',
     'UndefinedMetricWarning',
     'UniversalKriging',
     'UnobservedComponents',
@@ -1271,6 +1280,7 @@ __all__ = [
     'density',
     'device_plan_log',
     'diagnostics',
+    'differentiate',
     'digest',
     'discriminant_analysis',
     'dlpack_lend',
@@ -1284,6 +1294,7 @@ __all__ = [
     'extratrees',
     'feature_extraction',
     'feature_selection',
+    'fem',
     'fft',
     'fingerprint_distances',
     'fingerprint_kneighbors',
@@ -1352,6 +1363,7 @@ __all__ = [
     'numeric_profile',
     'numeric_profile_measured',
     'numeric_profiles',
+    'odr',
     'ops',
     'optim',
     'optimize',
@@ -1460,6 +1472,10 @@ class _AutoTheta_predict_interval(tuple[NDArray, NDArray, NDArray]):
 class _CagraIndex_search(tuple[NDArray, NDArray]):
     distances: NDArray
     indices: NDArray
+
+class _CoxPHFitter_compute_residuals(tuple[NDArray, NDArray]):
+    residuals: NDArray
+    index: NDArray  # type: ignore[assignment]
 
 class _CoxPHFitter_log_likelihood_ratio_test(tuple[NDArray, NDArray, NDArray]):
     test_statistic: NDArray
@@ -1920,10 +1936,6 @@ class BasicBlock(_Estimator):
         """Set training mode (`mode=True`) or evaluation mode: in training mode a batch norm normalizes with the batch statistics and updates its running ones, and dropout zeroes channels; in evaluation mode the running statistics are used and dropout passes the input through."""
     def eval(self) -> Self:
         """Set evaluation mode, as `train(False)`."""
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
-    def backward(self, grad_out: ArrayLike) -> NDArray:
-        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     def parameters(self) -> dict[str, NDArray]:
         """Copies of the trainable arrays (the weights and biases) in the order of `state_dict`."""
     def named_parameters(self) -> dict[str, NDArray]:
@@ -1936,6 +1948,18 @@ class BasicBlock(_Estimator):
         """The forward as a scikit-learn step: `X` holds one sample per row, either flattened or in the layer's input layout, and the output is returned flattened to a float32 array of shape (n_samples, n_output_features)."""
     def fit(self, X: ArrayLike, y: ArrayLike | None = ...) -> Self:
         """Fit as a scikit-learn step: a convolution records `n_features_in_` from `X`, a batch norm runs one training-mode pass over `X` that updates its running statistics, and every other layer is left unchanged; no weight is trained."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
+    @overload
+    def backward(self, grad_out: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor: `grad_out` is a tensor of the ops `session` in the forward output's shape, and `dx` is returned as a new tensor of that session."""
+    @overload
+    def backward(self, grad_out: ArrayLike) -> NDArray:
+        """Backpropagate `grad_out`, the gradient of a loss with respect to the last forward's output (same shape), through the layer."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     inplanes: float
@@ -1974,6 +1998,10 @@ class BasicBlock(_Estimator):
     """The shortcut batch norm's running mean; only with a downsample."""
     downsample__1__running_var_: NDArray | str
     """The shortcut batch norm's running variance; only with a downsample."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session`, and the output `y` is a new tensor of that session, both staying on the device."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Apply the layer to the batch `x`, laid out as PyTorch lays it out, (N, C, H, W) for the 2-D layers and (N, C, L) for the 1-D ones, and return the output as a float32 array in the same layout."""
 
@@ -2249,6 +2277,8 @@ class CoxPHFitter(_SavedEstimator):
         """Each row's expected survival time: the trapezoid integral of its survival function over timeline_; float64 of shape (n,)."""
     def log_likelihood_ratio_test(self) -> _CoxPHFitter_log_likelihood_ratio_test:
         """Test the fitted model against the model with no covariates: the statistic 2 (log_likelihood_ - log_likelihood_null_), its chi-squared p-value, and the degrees of freedom (the number of covariates)."""
+    def compute_residuals(self, X: ArrayLike, durations: ArrayLike, kind: Literal["martingale", "deviance", "score", "schoenfeld", "scaled_schoenfeld", "delta_beta"], event_observed: ArrayLike | None = ..., *, strata: ArrayLike | None = ..., weights: ArrayLike | None = ..., entry: ArrayLike | None = ...) -> _CoxPHFitter_compute_residuals:
+        """Residuals of the fitted model on its training data (lifelines' compute_residuals; the data's columns are given as X, the durations and the keywords)."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     def model_sha256(self) -> str:
@@ -3884,16 +3914,24 @@ class MoEBlock(_Estimator):
     numeric_mode: Literal["fast", "identical"] | None
     device: Literal["gpu", "cpu"] | None
     def __init__(self, hidden_size: Int, intermediate_size: Int, num_experts: Int = ..., top_k: Int = ..., norm_topk_prob: bool = ..., hidden_act: Literal["silu", "swish", "gelu", "gelu_pytorch_tanh", "relu", "relu6", "leaky_relu", "sigmoid", "tanh", "mish", "linear", "quick_gelu", "gelu_10", "laplace", "relu2"] = ..., random_state: Int | Estimator | None = ..., numeric_mode: Literal["fast", "identical"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
-    def forward(self, x: ArrayLike) -> NDArray:
-        """Route each token of `x` (shape (..., hidden_size)) to its top experts with the router, run the chosen experts' gated feed-forward and sum their outputs weighted by the routing weights."""
-    def backward(self, x: ArrayLike, dy: ArrayLike) -> NDArray:
-        """The gradients of the block at input `x` given `dy`, the gradient of a loss with respect to its output (x's shape)."""
     def load_state_dict(self, sd: Mapping[str, ArrayLike]) -> Self:
         """Replace the block's weights from the mapping `sd`: the keys `router`, `gate_up_proj` and `down_proj` are required and other keys are ignored."""
     def set_weights(self, state_dict: Mapping[str, ArrayLike]) -> Self:
         """Assign any of the three weights, `router`, `gate_up_proj` and `down_proj`, each kept as a float32 copy."""
     def to_device(self, a: ArrayLike, *, session: Estimator | None = ...) -> int:
         """Upload the host array `a` once, as float32, into a new tensor of the ops `session`, for a forward or backward on the device."""
+    @overload
+    def forward(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session` of shape (..., hidden_size), and the output is a new tensor of that session."""
+    @overload
+    def forward(self, x: ArrayLike) -> NDArray:
+        """Route each token of `x` (shape (..., hidden_size)) to its top experts with the router, run the chosen experts' gated feed-forward and sum their outputs weighted by the routing weights."""
+    @overload
+    def backward(self, x: TensorLike, dy: ArrayLike | TensorLike | None = ..., *, session: Estimator | None = ...) -> int:
+        """The backward of a device tensor `x` of the ops `session`, with `dy` given as a tensor of the session (`dy_tensor`) or as a host array."""
+    @overload
+    def backward(self, x: ArrayLike, dy: ArrayLike) -> NDArray:
+        """The gradients of the block at input `x` given `dy`, the gradient of a loss with respect to its output (x's shape)."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     router: NDArray
@@ -3922,6 +3960,10 @@ class MoEBlock(_Estimator):
     """num_experts."""
     k: int
     """top_k."""
+    @overload
+    def __call__(self, x: TensorLike, *, session: Estimator | None = ...) -> int:
+        """The forward of a device tensor: `x` is a tensor of the ops `session` of shape (..., hidden_size), and the output is a new tensor of that session."""
+    @overload
     def __call__(self, x: ArrayLike) -> NDArray:
         """Route each token of `x` (shape (..., hidden_size)) to its top experts with the router, run the chosen experts' gated feed-forward and sum their outputs weighted by the routing weights."""
 
@@ -4141,6 +4183,8 @@ class ProphetForecaster(_SavedEstimator):
         """Add a Fourier seasonality to the model, or replace the one of the same name: period in days (greater than 0), fourier_order terms (at least 1) and prior_scale (None: seasonality_prior_scale)."""
     def features(self, t: ArrayLike, holidays: ArrayLike | Sequence[Any] | None = ...) -> NDArray:
         """The model's feature columns at the times t (in the units of fit's t): features(t, holidays=None) returns a float32 array of shape (len(t), n_features) whose columns are, for each seasonality in the model's order, the pairs sin and cos of 2 pi j times the time's phase in the period for j from 1 to its Fourier order, then the holiday columns given."""
+    def objective_gradient(self, t: ArrayLike, y: ArrayLike, holidays: ArrayLike | Sequence[Any] | None = ..., *, cap: Float | ArrayLike | Sequence[Any] | None = ..., floor: Float | ArrayLike | Sequence[Any] | None = ...) -> NDArray:
+        """The gradient of the objective the fit minimises, at the fitted params_, on the data given: objective_gradient(t, y, holidays=None, cap=None, floor=None) returns a float32 array of shape (n_series, n_params) in the order of params_ (growth, offset, one per changepoint, noise, one per seasonal and holiday column)."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     def model_sha256(self) -> str:

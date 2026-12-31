@@ -220,6 +220,8 @@ def _first_step(o: PkOde, ws: FPtr, prm: FPtr, pb: Int, span: Float32) -> Float3
 struct DaeStepper[IMPLICIT: Bool, M: Int, KEPT: Bool](IvpStepper):
     """The system by the method M, PK_METHOD_BDF or PK_METHOD_RADAU. A start is y0 and the slope there (IV_PAIR)."""
 
+    comptime ASKS = False
+
     @staticmethod
     @always_inline
     def load(prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, r_at: Int, e_at: Int):

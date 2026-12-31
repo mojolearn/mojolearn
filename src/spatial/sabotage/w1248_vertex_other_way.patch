@@ -1,0 +1,7 @@
+--- a/spatial/rules_hulls.mojo
++++ b/spatial/rules_hulls.mojo
+@@ -263,3 +263,3 @@
+     var right = _edges(s, sizes)
+-    var move = s.p.matmul(inverse, s.p.sub(right, s.hold(right)))
++    var move = s.p.matmul(inverse, s.p.sub(s.hold(right), right))  # SABOTAGE w1248-vertex-other-way
+     return s.p.add(x, s.p.reshape(move, [m, d]))

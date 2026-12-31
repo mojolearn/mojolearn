@@ -1,0 +1,7 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -516,3 +516,3 @@
+     var turn = _antisymmetric(s, w, at, n)
+-    var whole = s.p.add(m, s.p.sub(s.p.matmul(t, turn), s.p.matmul(turn, t)))
++    var whole = m  # SABOTAGE w1248-schur-unturned: T does not see Z turn
+     moved_t = s.p.mul(whole, _kept_zeros(s, t))

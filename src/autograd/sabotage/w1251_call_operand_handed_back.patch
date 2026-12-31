@@ -1,0 +1,9 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -1497,4 +1497,4 @@
+             # settled already (a value nothing reads goes with its own node)
+-            pass
++            until = k  # SABOTAGE w1251-call-operand-handed-back (lane w1251): a call's operand gives its storage back once the call has run
+         else:
+             last[p.n_in + k] = n

@@ -1,8 +1,8 @@
 diff --git a/odr/odr_fn_entry.mojo b/odr/odr_fn_entry.mojo
 --- a/odr/odr_fn_entry.mojo
 +++ b/odr/odr_fn_entry.mojo
-@@ -202,3 +202,3 @@
-         free += 0 if run.g.held[k] else 1
--    var freedom = run.observed - free
-+    var freedom = run.g.data.n - free  # SABOTAGE (w1239-unweighted-counted)
+@@ -197,3 +197,3 @@
+     # the residual variance: the sum of squares over the degrees of freedom, the observations less the parameters they determine
+-    var freedom = run.observed - (run.free_parameters() - run.undetermined)
++    var freedom = run.g.data.n - (run.free_parameters() - run.undetermined)  # SABOTAGE (w1239-unweighted-counted)
      var spread = run.sum / Float64(freedom) if freedom > 0 else run.sum

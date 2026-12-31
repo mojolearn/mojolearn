@@ -61,7 +61,7 @@ comptime ODR_DEPENDENT = UInt64(0x3D70000000000000)  # 2^-40
 comptime OC_VALUES = 0     # a program at one observation
 comptime OC_SLOPES = 1     # the exact Jacobians of the model at one
 comptime OC_WEIGHT = 2     # a factor of one weight
-comptime OC_CHECK = 3      # what a run holds that is refused
+comptime OC_CHECK = 3      # how many of a run are as a question asks (CK_*)
 comptime OC_COSTS = 4      # a run's sums of squares
 comptime OC_SUM = 5        # runs of sums, one
 comptime OC_LEAF = 6       # a run's reduced rows as a triangle
@@ -77,14 +77,16 @@ comptime OC_COVARIANCE = 15
 comptime OC_PLUS = 16      # x + delta and f = eps + y at one observation
 comptime OC_FLAGS = 17     # numbers as 0 and 1, or zeros
 comptime OC_MATRIX = 18    # a weight's matrix out of its factor
-comptime OC_ADJOINT = 19   # from here on: the launches of the gradient
-comptime OC_CURVE = 19     # one observation's block of the Hessian, its correction taken out
-comptime OC_SOLVE = 20     # what is left, for the parameters
-comptime OC_PULL = 21      # one observation's part of the gradient
+comptime OC_QUOTIENTS = 19 # the Jacobians of the model at one observation by differences
+comptime OC_ADJOINT = 20   # from here on: the launches of the gradient
+comptime OC_CURVE = 20     # one observation's block of the Hessian, its correction taken out
+comptime OC_SOLVE = 21     # what is left, for the parameters
+comptime OC_PULL = 22      # one observation's part of the gradient
 
 # ---- OC_CHECK's questions
 comptime CK_WEIGHTS = 0    # weights that are none (their factor starts with NaN), and those that are not 0
 comptime CK_POSITIVE = 1   # numbers that are not positive and finite
+comptime CK_BEARS = 2      # the observations a free unknown moves: those the degrees of freedom count
 
 # ---- a weight's form (`WF_*`), and what its numbers are (`WK_*`)
 comptime WF_NONE = 0       # 1
@@ -131,12 +133,21 @@ comptime RM_EXPONENTIAL = 3
 comptime RM_MULTILINEAR = 4
 comptime RM_POLYNOMIAL = 5
 
+# ---- `work`, what a restart goes on from, float64: the corrections in x's own order, m n numbers (ODRPACK's array begins with them too), the p
+# parameters, then
+comptime WR_RADIUS = 0     # the trust region's radius
+comptime WR_ALPHA = 1      # the Levenberg-Marquardt parameter
+comptime WR_PENALTY = 2    # an implicit model's penalty, else 0
+comptime WR_ITERATIONS = 3 # the iterations made
+comptime WR_LEN = 4
+
 # ---- how a run ended
 comptime ODR_SUM_CONVERGED = 1
 comptime ODR_STEP_CONVERGED = 2
 comptime ODR_BOTH = 3
 comptime ODR_LIMIT = 4
-comptime ODR_NOT_FULL_RANK = 10  # added
+comptime ODR_NOT_FULL_RANK = 10  # added: some of the free parameters are not determined
+comptime ODR_NO_RANK = 20        # added: none of them is
 
 
 @always_inline
