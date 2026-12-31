@@ -661,13 +661,14 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             handles.append(_ovr_label_binarizer(record, view, lb_family))
             families.append(lb_family)
             return _handles_result(String("label_binarizer_"), handles, families)
-        if name == "estimator_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR
-                                     or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
-                                     or kind == META_TUNED_THRESHOLD or kind == META_FROZEN):
-            # (lane w550-a7: SelfTraining's and the threshold classifiers' fitted estimator_, unit 0)
+        if (name == "estimator_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR
+                                      or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
+                                      or kind == META_TUNED_THRESHOLD)) or (name == "_estimator" and kind == META_FROZEN):
+            # (lane w550-a7: SelfTraining's and the threshold classifiers' fitted estimator_, unit 0; a FrozenEstimator's
+            # is private: scikit-learn's has no fitted attribute of its own)
             handles.append(_clone_unit(record, view, 0, foreign))
             families.append(view.plans[0].family)
-            return _handles_result(String("estimator_"), handles, families)
+            return _handles_result(name.copy(), handles, families)
         if name == "classes_" and kind == META_CHAIN_CLASSIFIER:
             return _chain_classes(entry[].state)  # lane w550-a7: each output's labels, by output
         if name == "cv_results_" and kind == META_TUNED_THRESHOLD:
