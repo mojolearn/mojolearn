@@ -42,7 +42,9 @@ THE OPERATIONS (each `RuleAsk` field an operation reads and each `RuleMade` fiel
   RULE_OP_COMPOSED    name (a class)                text: the line that says how the class's answers are made of its
                                                     members' (autograd/member_compose.mojo THE LINE), "" for a class
                                                     that is made of none
-  RULE_OP_TAPE        name (a function)             value.numbers: what the backward of the SESSION'S OWN operation of that
+                      table RULE_COMPOSED_SHARES    instead the numbers by which an explainer's values are made of its
+                                                    model's answers (`RULE_COMPOSED_SHARES`)
+  RULE_OP_TAPE       name (a function)             value.numbers: what the backward of the SESSION'S OWN operation of that
                                                     name is made of, where the tape runs it itself and its derivative is
                                                     a few numbers of the family (fft.fft: x_fft/fft_rule.mojo)
 `record`: four lists of the session's record of the call (the names of its outputs, where each lies in its RESULT, their
@@ -135,6 +137,11 @@ comptime RULE_STATE_KERNEL = 1
 comptime RULE_STATE_KERNEL_LIST = 2
 comptime RULE_STATE_KERNEL_HELD = 3
 comptime RULE_STATE_THETA = 4
+
+#: RULE_OP_COMPOSED's `table` (audit w1249a; ensemble/rules_attributions.mojo `shares_answered`): of explainer `name`, `extent` rows of
+#: `output` features, `array_inputs` [the samples or walks asked, the seed, the most numbers of a mask table]: number the coalitions a
+#: row, value.numbers their masks (rows, coalitions, features) and then their shares (rows, features, coalitions); text: why none
+comptime RULE_COMPOSED_SHARES = 1
 
 #: the named value under which the layouts and shapes of a node's sparse arguments reach a rule that reads them by their
 #: parts (lane w1106e; autograd/function_rule_parts.mojo SPARSE_NUMBERS is this word; autograd/ops_api.mojo `_function_parts`)
