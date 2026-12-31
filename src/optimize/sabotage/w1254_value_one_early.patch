@@ -1,0 +1,10 @@
+diff --git a/optimize/asked_search.mojo b/optimize/asked_search.mojo
+--- a/optimize/asked_search.mojo
++++ b/optimize/asked_search.mojo
+@@ -290,5 +290,5 @@
+     answer's words the value's and, behind it, the gradient's. One call of the library."""
+     var args = program.args()
+-    program.replay[0].evaluate_slots(Lent(base, at + 1), args, Lent(base, at + 1 + 2 * n), Lent(base, at + 2 + 2 * n), seed,
++    program.replay[0].evaluate_slots(Lent(base, at + 1), args, Lent(base, at + 2 * n), Lent(base, at + 2 + 2 * n), seed,  # SABOTAGE (w1254-value-one-early)
+                                      gradient)
+     _ = len(program.words)

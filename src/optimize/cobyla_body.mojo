@@ -24,9 +24,12 @@ from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from cholesky.trsm_cell import trsm_pivot, trsm_term
 from optimize.free_body import (
     FI_FUN, FI_MAXCV, FI_NFEV, FI_NIT, FI_STATUS, FQ_EQ_COUNT, FQ_FREE, FQ_HELD, FQ_IQ_COUNT, FQ_KEEP, FQ_LEN,
-    FQ_MAXFEV, FQ_N, FQ_ROWS, FQ_UNDER, FQ_VALUES, FQ_X0, FS_CTOL, FS_RHOBEG, FS_RHOEND, FS_TARGET, free_eval,
+    FQ_MAXFEV, FQ_N, FQ_ROWS, FQ_UNDER, FQ_VALUES, FQ_X0, FS_CTOL, FS_RHOBEG, FS_RHOEND, FS_TARGET, free_eval_of,
     free_moderate, free_row,
 )
+from optimize.asked_rules import ASKED_OBJECTIVE, AskedPrograms  # lane w1254: ASKS
+from usermodel.arith import int_word, word_int
+from usermodel.asked import ask_keep, ask_kept, ask_load, ask_store
 from optimize.linalg_body import PF, PI, opt_abs, opt_dot, opt_max, opt_min, opt_sqrt, opt_sum_sq
 from optimize.min_methods_body import _power_of_two
 from optimize.roots_body import _factor, _givens, _turn
@@ -733,13 +736,21 @@ def cobyla_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var n = Int(q[unsafe_offset=FQ_FREE])
     var row = 1 + Int(q[unsafe_offset=FQ_IQ_COUNT]) + Int(q[unsafe_offset=FQ_EQ_COUNT])
     cobyla_solve(t, a.unsafe_offset(Int(q[unsafe_offset=FQ_X0]) + t * n), s.unsafe_offset(Int(q[unsafe_offset=FQ_VALUES]) + t * (n + 1) * row), a, q,
-                 s.unsafe_offset(t * free_row(Int(q[unsafe_offset=FQ_N]))), ws)
+                 s.unsafe_offset(t * free_row(Int(q[unsafe_offset=FQ_N]))), ws, AskedPrograms(), s)
 
 
 @always_inline
-def cobyla_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
+def cobyla_saved_words(n: Int, m: Int, keep: Int) -> Int:
+    """The words an asking instance saves of an iteration: the scratch before one evaluation's (at most)."""
+    return cobyla_scratch(n, m, keep, 0)
+
+
+@always_inline
+def cobyla_solve[ASKS: Bool = False](t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF, asks: AskedPrograms, words: PF):
     """Problem t from x0, whose first points' values are at `first`, 1 + iq + eq words each; the answer into dst (x and
-    the FI_* words)."""
+    the FI_* words). ASKS (lane w1254; usermodel/asked.mojo): a program calls the library: `asks`, the states and tapes among
+    `words`, read by no other instance. Saved at every iteration (the simplex, the step, the points kept): a round asks
+    again at most two points, and the last step's."""
     var full = Int(q[unsafe_offset=FQ_N])
     var n = Int(q[unsafe_offset=FQ_FREE])
     var linear = Int(q[unsafe_offset=FQ_UNDER])
@@ -794,7 +805,30 @@ def cobyla_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
     var short = False
     var ratio = Float32(-1)
     var tr = 0
+    var saved = kept + most_kept * (n + 2)  # ASKS: the scratch before the values
+    comptime if ASKS:
+        if asks.resumes(words):
+            var state = asks.state_of(words, ASKED_OBJECTIVE)
+            ask_load(state, full, 0, ws, saved)
+            delta = ask_kept(state, 0)
+            rho = ask_kept(state, 1)
+            mu = ask_kept(state, 2)
+            held = word_int(ask_kept(state, 3))
+            nf = word_int(ask_kept(state, 4))
+            tr = word_int(ask_kept(state, 5))
+            short = word_int(ask_kept(state, 6)) != 0
     while not over and tr < 10 * maxfev:  # small-loop(over the trust-region iterations: a setting)
+        comptime if ASKS:
+            if asks.boundary(words, nf):
+                var state = asks.state_of(words, ASKED_OBJECTIVE)
+                ask_store(state, full, 0, ws, saved)
+                ask_keep(state, 0, delta)
+                ask_keep(state, 1, rho)
+                ask_keep(state, 2, mu)
+                ask_keep(state, 3, int_word(held))
+                ask_keep(state, 4, int_word(nf))
+                ask_keep(state, 5, int_word(tr))
+                ask_keep(state, 6, int_word(1 if short else 0))
         tr += 1
         # the weight mu large enough that the step lessens the merit; the pole and the step that go with it
         var fine = True
@@ -844,7 +878,10 @@ def cobyla_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
                 for i in range(m):  # small-loop(over the constraints)
                     con[unsafe_offset=i] = ws[unsafe_offset=x.con + near * m + i]
             else:
-                f = free_moderate(free_eval(t, trial, a, q, values, scr), _MOST)
+                f = free_moderate(free_eval_of[ASKS](t, trial, a, q, values, scr, asks, words), _MOST)
+                comptime if ASKS:
+                    if asks.ended(words):
+                        return
                 c = _constraints(values, trial, n, rows, linear, iq, eq, con)
                 nf += 1
                 held = _keep(ws, kept, n, most_kept, held, trial, f, c, ctol)
@@ -901,7 +938,10 @@ def cobyla_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
                     for i in range(m):  # small-loop(over the constraints)
                         con[unsafe_offset=i] = ws[unsafe_offset=x.con + near * m + i]
                 else:
-                    f = free_moderate(free_eval(t, trial, a, q, values, scr), _MOST)
+                    f = free_moderate(free_eval_of[ASKS](t, trial, a, q, values, scr, asks, words), _MOST)
+                    comptime if ASKS:
+                        if asks.ended(words):
+                            return
                     c = _constraints(values, trial, n, rows, linear, iq, eq, con)
                     nf += 1
                     held = _keep(ws, kept, n, most_kept, held, trial, f, c, ctol)
@@ -930,7 +970,10 @@ def cobyla_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
             opt_sqrt(opt_sum_sq(d, n)) > _nd_mul(Float32(1e-3), end)):  # the last step was too short to try before
         for i in range(n):  # small-loop(over the variables)
             trial[unsafe_offset=i] = _nd_add(ws[unsafe_offset=x.sim + n * n + i], d[unsafe_offset=i])
-        var f = free_moderate(free_eval(t, trial, a, q, values, scr), _MOST)
+        var f = free_moderate(free_eval_of[ASKS](t, trial, a, q, values, scr, asks, words), _MOST)
+        comptime if ASKS:
+            if asks.ended(words):
+                return
         var c = _constraints(values, trial, n, rows, linear, iq, eq, con)
         nf += 1
         held = _keep(ws, kept, n, most_kept, held, trial, f, c, ctol)

@@ -72,7 +72,10 @@ from optimize.words import (
     MM_SUCCESS, MM_MAXFEV, MM_MAXITER, MM_PRECISION, MM_NAN, MM_CURVATURE, MM_OUTSIDE,
     TNC_LOCAL, TNC_F, TNC_X, TNC_MAXFUN, TNC_SEARCH, TNC_NO_PROGRESS,
 )
-from usermodel.arith import upow, usin, ucos
+from usermodel.arith import int_word, upow, usin, ucos, word_int
+from usermodel.asked import (  # lane w1254: the asking instances
+    ASK_RUNNING, ask_boundary, ask_keep, ask_kept, ask_load, ask_pending, ask_resumes, ask_store,
+)
 
 comptime UPF = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -113,14 +116,40 @@ def opt_line_scratch(n: Int, m: Int) -> Int:
     return _VECTORS * n + ST_LEN + max(m, 1)
 
 
-def _fg(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, tmp: PF) -> Float32:
+def _fg[ASKS: Bool = False](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, tmp: PF) -> Float32:
     """The objective at x, its gradient into g."""
-    return opt_objective(kind, x, n, A, b, m, alpha, g, True, tmp)
+    return opt_objective[ASKS](kind, x, n, A, b, m, alpha, g, True, tmp)
 
 
-def _fv(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, tmp: PF) -> Float32:
+def _fv[ASKS: Bool = False](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, tmp: PF) -> Float32:
     """The objective at x."""
-    return opt_objective(kind, x, n, A, b, m, alpha, tmp, False, tmp)
+    return opt_objective[ASKS](kind, x, n, A, b, m, alpha, tmp, False, tmp)
+
+
+# ---- ASKS (lane w1254; usermodel/asked.mojo THE ASKING EVALUATOR and THE SAVED ITERATION): the instances of these bodies for
+# an objective whose program calls the library. A holds the problem's tape and b its ask state. A run begins at the step the
+# state saved, answers each evaluation from the tape, and leaves at the first one the tape cannot answer, before anything of
+# that step is kept. A step is an iteration, and for Powell one line. The mark of a step is the count of the evaluations made
+# before it. False, the default, everywhere: an instance without it holds none of these statements.
+
+
+@always_inline
+def _waits(b: PF) -> Bool:
+    """Whether an evaluation of this run is pending (ASKS)."""
+    return ask_pending(b) != ASK_RUNNING
+
+
+@always_inline
+def _whole(b: PF, k: Int) -> Int:
+    """Kept number k of the saved step, a whole number (ASKS)."""
+    return word_int(ask_kept(b, k))
+
+
+@always_inline
+def opt_method_saved_words(n: Int, matrix: Bool) -> Int:
+    """The words a body of operation 5 saves of a step at most: four n-vectors, the search's words and, with `matrix`, an n x
+    n matrix (BFGS's, Powell's directions, a formed or a kept Hessian)."""
+    return 4 * n + ST_LEN + (n * n if matrix else 0)
 
 
 @always_inline
@@ -205,17 +234,17 @@ def _next_beta(g: PF, gt: PF, gg: Float32, n: Int, st: PF):
 
 
 @always_inline
-def opt_wolfe[CG: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, p: PF, f0: Float32,
-                        gd0: Float32, first: Float32, amax: Float32, c1: Float32, c2: Float32, g: PF, gg: Float32,
-                        gtol: Float32, ord: Float32, xt: PF, gt: PF, tmp: PF, st: PF,
-                        brackets: Int = WOLFE_BRACKETS) -> Bool:
+def opt_wolfe[CG: Bool, ASKS: Bool = False](
+    kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, p: PF, f0: Float32, gd0: Float32, first: Float32,
+    amax: Float32, c1: Float32, c2: Float32, g: PF, gg: Float32, gtol: Float32, ord: Float32, xt: PF, gt: PF, tmp: PF,
+    st: PF, brackets: Int = WOLFE_BRACKETS) -> Bool:
     """`opt_wolfe_kept` without a kept Hessian: the last five words are compiled out."""
     var never = False
-    return opt_wolfe_kept[CG, False](kind, x, n, A, b, m, alpha, p, f0, gd0, first, amax, c1, c2, g, gg, gtol, ord, xt,
-                                     gt, tmp, st, brackets, A, A, A, A, never)
+    return opt_wolfe_kept[CG, False, ASKS](kind, x, n, A, b, m, alpha, p, f0, gd0, first, amax, c1, c2, g, gg, gtol, ord, xt,
+                                           gt, tmp, st, brackets, A, A, A, A, never)
 
 
-def opt_wolfe_kept[CG: Bool, KEPT: Bool](
+def opt_wolfe_kept[CG: Bool, KEPT: Bool, ASKS: Bool = False](
     kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, p: PF, f0: Float32, gd0: Float32, first: Float32,
     amax: Float32, c1: Float32, c2: Float32, g: PF, gg: Float32, gtol: Float32, ord: Float32, xt: PF, gt: PF, tmp: PF,
     st: PF, brackets: Int, B: PF, last: PF, qs: PF, mw: PF, mut fresh: Bool) -> Bool:
@@ -224,7 +253,7 @@ def opt_wolfe_kept[CG: Bool, KEPT: Bool](
     True: st[ST_STEP], st[ST_F], and xt, gt the point and its gradient. st[ST_EVALS] counts the evaluations. CG: also
     Gilbert and Nocedal's condition on the next Polak-Ribiere direction, or convergence; st[ST_GG] and st[ST_BETA] are
     that direction's, which the caller takes. KEPT: every trial point teaches the matrix B (kept_body.mojo `kept_learn`:
-    `last`, `qs`, `mw`, `fresh`)."""
+    `last`, `qs`, `mw`, `fresh`). ASKS: False too where a trial is pending; the caller reads which (`_waits`)."""
     var noise = _nd_mul(WOLFE_NOISE, opt_abs(f0))
     var curv = _nd_mul(-c2, gd0)
     var a_lo = Float32(0)
@@ -241,7 +270,10 @@ def opt_wolfe_kept[CG: Bool, KEPT: Bool](
     st[unsafe_offset=ST_EVALS] = Float32(0)
     while True:  # small-loop(over the trials, at most WOLFE_BRACKETS + WOLFE_ZOOMS)
         _axpy(xt, x, a, p, n)
-        var fa = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
+        var fa = _fg[ASKS](kind, xt, n, A, b, m, alpha, gt, tmp)
+        comptime if ASKS:
+            if _waits(b):
+                return False
         st[unsafe_offset=ST_EVALS] = st[unsafe_offset=ST_EVALS] + Float32(1)
         comptime if KEPT:
             kept_learn(B, n, last, xt, gt, qs, mw, fresh)
@@ -332,10 +364,11 @@ def _has_nan(x: PF, n: Int) -> Bool:
     return False
 
 
-def _opt_bfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, pf: PF, ws: PF, jac: PF,
-              H: PF, started: Bool, info: PF):
+def _opt_bfgs[ASKS: Bool = False](
+    x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, pf: PF, ws: PF, jac: PF, H: PF,
+    started: Bool, info: PF):
     """scipy's `_minimize_bfgs` from x (in place); the gradient at the result in jac, the inverse Hessian in H, which
-    holds hess_inv0 when `started`."""
+    holds hess_inv0 when `started`. ASKS saves x, g and H at every iteration: a round asks one line search again."""
     var p = ws
     var xt = ws.unsafe_offset(n)
     var gt = ws.unsafe_offset(2 * n)
@@ -350,7 +383,14 @@ def _opt_bfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, ma
     var xrtol = pf[unsafe_offset=XF_XRTOL]
     if not started:
         _set_identity(H, n)
-    var f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
+    var f = Float32(0)
+    comptime if ASKS:
+        if not ask_resumes(b):
+            f = _fg[True](kind, x, n, A, b, m, alpha, g, tmp)
+            if _waits(b):
+                return
+    else:
+        f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
     var nfev = 1
     var f_old = _nd_add(f, _nd_mul(Float32(0.5), opt_sqrt(opt_dot(g, g, n))))
     var gnorm = _vecnorm(g, n, ord)
@@ -360,13 +400,43 @@ def _opt_bfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, ma
     var stalls = 0
     var it = 0
     var status = MM_SUCCESS
+    comptime if ASKS:
+        if ask_resumes(b):
+            ask_load(b, n, 0, x, n)
+            ask_load(b, n, n, g, n)
+            ask_load(b, n, 2 * n, H, n * n)
+            f = ask_kept(b, 0)
+            f_old = ask_kept(b, 1)
+            steepest = ask_kept(b, 2)
+            lowest = ask_kept(b, 3)
+            least = ask_kept(b, 4)
+            nfev = _whole(b, 5)
+            it = _whole(b, 6)
+            stalls = _whole(b, 7)
+            gnorm = _vecnorm(g, n, ord)
     while gnorm > gtol and it < maxiter:  # small-loop(over the iterations, at most maxiter: a setting)
+        comptime if ASKS:
+            if ask_boundary(b, nfev):
+                ask_store(b, n, 0, x, n)
+                ask_store(b, n, n, g, n)
+                ask_store(b, n, 2 * n, H, n * n)
+                ask_keep(b, 0, f)
+                ask_keep(b, 1, f_old)
+                ask_keep(b, 2, steepest)
+                ask_keep(b, 3, lowest)
+                ask_keep(b, 4, least)
+                ask_keep(b, 5, int_word(nfev))
+                ask_keep(b, 6, int_word(it))
+                ask_keep(b, 7, int_word(stalls))
         for i in range(n):  # small-loop(over the rows of H)
             p[unsafe_offset=i] = -opt_dot(H.unsafe_offset(i * n), g, n)
         var gd = opt_dot(g, p, n)
-        if not (gd < Float32(0)) or not opt_wolfe[False](
+        if not (gd < Float32(0)) or not opt_wolfe[False, ASKS](
                 kind, x, n, A, b, m, alpha, p, f, gd, _first_step(f, f_old, gd), WOLFE_AMAX, pf[unsafe_offset=XF_C1], pf[unsafe_offset=XF_C2], g,
                 Float32(0), gtol, ord, xt, gt, tmp, st):
+            comptime if ASKS:
+                if _waits(b):
+                    return
             if gd < Float32(0):
                 nfev += Int(st[unsafe_offset=ST_EVALS])
             if not (gnorm <= _nd_mul(GRAD_NOISE, steepest)):  # N7
@@ -411,9 +481,10 @@ def _opt_bfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, ma
     _finish(info, status, it, nfev, nfev, f)
 
 
-def _opt_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, pf: PF, ws: PF, jac: PF,
-            info: PF):
-    """scipy's `_minimize_cg` from x (in place); the gradient at the result in jac."""
+def _opt_cg[ASKS: Bool = False](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, pf: PF, ws: PF,
+                                jac: PF, info: PF):
+    """scipy's `_minimize_cg` from x (in place); the gradient at the result in jac. ASKS saves x, g and the direction at
+    every iteration: a round asks one line search again."""
     var p = ws
     var xt = ws.unsafe_offset(n)
     var gt = ws.unsafe_offset(2 * n)
@@ -422,7 +493,14 @@ def _opt_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxi
     var g = jac
     var gtol = pf[unsafe_offset=XF_GTOL]
     var ord = pf[unsafe_offset=XF_NORM]
-    var f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
+    var f = Float32(0)
+    comptime if ASKS:
+        if not ask_resumes(b):
+            f = _fg[True](kind, x, n, A, b, m, alpha, g, tmp)
+            if _waits(b):
+                return
+    else:
+        f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
     var nfev = 1
     var gg = opt_dot(g, g, n)
     var f_old = _nd_add(f, _nd_mul(Float32(0.5), opt_sqrt(gg)))
@@ -435,11 +513,42 @@ def _opt_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxi
     var stalls = 0
     var it = 0
     var status = MM_SUCCESS
+    comptime if ASKS:
+        if ask_resumes(b):
+            ask_load(b, n, 0, x, n)
+            ask_load(b, n, n, g, n)
+            ask_load(b, n, 2 * n, p, n)
+            f = ask_kept(b, 0)
+            f_old = ask_kept(b, 1)
+            steepest = ask_kept(b, 2)
+            lowest = ask_kept(b, 3)
+            least = ask_kept(b, 4)
+            nfev = _whole(b, 5)
+            it = _whole(b, 6)
+            stalls = _whole(b, 7)
+            gg = opt_dot(g, g, n)  # (the search formed the same fold of the same words)
+            gnorm = _vecnorm(g, n, ord)
     while gnorm > gtol and it < maxiter:  # small-loop(over the iterations, at most maxiter: a setting)
+        comptime if ASKS:
+            if ask_boundary(b, nfev):
+                ask_store(b, n, 0, x, n)
+                ask_store(b, n, n, g, n)
+                ask_store(b, n, 2 * n, p, n)
+                ask_keep(b, 0, f)
+                ask_keep(b, 1, f_old)
+                ask_keep(b, 2, steepest)
+                ask_keep(b, 3, lowest)
+                ask_keep(b, 4, least)
+                ask_keep(b, 5, int_word(nfev))
+                ask_keep(b, 6, int_word(it))
+                ask_keep(b, 7, int_word(stalls))
         var gd = opt_dot(g, p, n)
-        if not (gd < Float32(0)) or not opt_wolfe[True](
+        if not (gd < Float32(0)) or not opt_wolfe[True, ASKS](
                 kind, x, n, A, b, m, alpha, p, f, gd, _first_step(f, f_old, gd), WOLFE_AMAX, pf[unsafe_offset=XF_C1], pf[unsafe_offset=XF_C2], g,
                 gg, gtol, ord, xt, gt, tmp, st):
+            comptime if ASKS:
+                if _waits(b):
+                    return
             if gd < Float32(0):
                 nfev += Int(st[unsafe_offset=ST_EVALS])
             if not (gnorm <= _nd_mul(GRAD_NOISE, steepest)):  # N7
@@ -483,7 +592,7 @@ def _scaled_point(dst: PF, x: PF, h: Float32, sc: PF, v: PF, lo: PF, hi: PF, n: 
     return outside
 
 
-def _newton_direction[TNC: Bool, HOW: Int = HOW_EXACT](
+def _newton_direction[TNC: Bool, HOW: Int = HOW_EXACT, ASKS: Bool = False](
     kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, gz: PF, sc: PF, free: PF, lo: PF, hi: PF,
     size: Float32, rel: Float32, absolute: Float32, fs: Float32, cap: Int, p: PF, ri: PF, ps: PF, ap: PF, xt: PF, gt: PF,
     tmp: PF, st: PF, scheme: Int = 0) -> Bool:
@@ -492,7 +601,7 @@ def _newton_direction[TNC: Bool, HOW: Int = HOW_EXACT](
     products. With TNC in the scaled variables over the free ones (gz = fs S g there, 0 elsewhere; fs N9). `size` is |x|_2
     (TNC: of the scaled variables). `absolute` > 0: scipy's eps (N5). HOW_DIFFERENCE (Newton-CG): the products by `scheme`,
     hess='2-point', '3-point' or 'cs' (optimize/difference_body.mojo); `tmp` then holds 2 max(m, 1) words. HOW_KEPT: by the
-    matrix BFGS or SR1 keeps, which `tmp` then is; no gradient is evaluated."""
+    matrix BFGS or SR1 keeps, which `tmp` then is; no gradient is evaluated. ASKS: it ends where a gradient is pending."""
     var mag = _sum_abs(gz, n)
     var stop = _nd_mul(opt_min(Float32(0.5), opt_sqrt(mag)), mag)
     for j in range(n):  # small-loop(over the variables)
@@ -515,7 +624,10 @@ def _newton_direction[TNC: Bool, HOW: Int = HOW_EXACT](
         elif HOW == HOW_DIFFERENCE:  # the caller's scheme (gt is xt + n: `difference_product`'s spare words)
             # 'cs' reads the gradient's words at x: the evaluation that found x, the start's or the search's last trial, left
             # them in `tmp`, and its products write only the words after them; a difference writes over those alone
-            hessian_along[HOW](scheme, kind, x, n, A, b, m, alpha, tmp, g, ps, ap, tmp.unsafe_offset(max(m, 1)), xt)
+            hessian_along[HOW, ASKS](scheme, kind, x, n, A, b, m, alpha, tmp, g, ps, ap, tmp.unsafe_offset(max(m, 1)), xt)
+            comptime if ASKS:
+                if _waits(b):
+                    return False
             evals += difference_gradients(scheme)
         else:
             var h = absolute if absolute > Float32(0) else _nd_div(reach, pn)
@@ -527,7 +639,10 @@ def _newton_direction[TNC: Bool, HOW: Int = HOW_EXACT](
                         h = -h
             else:
                 _axpy(xt, x, h, ps, n)
-            _ = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
+            _ = _fg[ASKS](kind, xt, n, A, b, m, alpha, gt, tmp)
+            comptime if ASKS:
+                if _waits(b):
+                    return False
             evals += 1
             for j in range(n):  # small-loop(over the variables)
                 var v = _nd_div(_nd_sub(gt[unsafe_offset=j], g[unsafe_offset=j]), h)
@@ -567,12 +682,13 @@ def opt_newton_kept_scratch(n: Int, m: Int) -> Int:
     return opt_line_scratch(n, m) + n * n
 
 
-def _newton_search[KEPT: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, p: PF, f: Float32,
-                               gd: Float32, first: Float32, c1: Float32, c2: Float32, g: PF, xt: PF, gt: PF, tmp: PF,
-                               st: PF, B: PF, last: PF, qs: PF, mut fresh: Bool) -> Bool:
+def _newton_search[KEPT: Bool, ASKS: Bool = False](
+    kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, p: PF, f: Float32, gd: Float32, first: Float32,
+    c1: Float32, c2: Float32, g: PF, xt: PF, gt: PF, tmp: PF, st: PF, B: PF, last: PF, qs: PF, mut fresh: Bool) -> Bool:
     """scipy's `_line_search_wolfe12`: More and Thuente's search (optimize/dcsrch_body.mojo; scipy's limits of a step 1e-8
     and 50, 100 trials), and where it finds no step `opt_wolfe_kept`. Answers as that one does (st[ST_F], st[ST_EVALS],
-    xt, gt; tmp: the gradient's words at the point taken); N2's noise in both tests of the decrease."""
+    xt, gt; tmp: the gradient's words at the point taken); N2's noise in both tests of the decrease. ASKS: False too where a
+    trial is pending."""
     var search = DcSearch(first, f, gd, c1, c2, Float32(1.0e-14), Float32(1.0e-8), Float32(50))
     var noise = _nd_mul(WOLFE_NOISE, opt_abs(f))
     var calls = 0
@@ -581,7 +697,10 @@ def _newton_search[KEPT: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, a
             if not (opt_abs(search.stp) < _nd_inf()):
                 break
             _axpy(xt, x, search.stp, p, n)
-            var ft = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
+            var ft = _fg[ASKS](kind, xt, n, A, b, m, alpha, gt, tmp)
+            comptime if ASKS:
+                if _waits(b):
+                    return False
             calls += 1
             comptime if KEPT:
                 kept_learn(B, n, last, xt, gt, qs, last.unsafe_offset(2 * n), fresh)
@@ -592,20 +711,22 @@ def _newton_search[KEPT: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, a
                 return True
             if said == DC_FAILED:
                 break
-    var ok = opt_wolfe_kept[False, KEPT](kind, x, n, A, b, m, alpha, p, f, gd, first, WOLFE_AMAX, c1, c2, g, Float32(0),
-                                         Float32(0), _nd_inf(), xt, gt, tmp, st, WOLFE_BRACKETS, B, last, qs,
-                                         last.unsafe_offset(2 * n), fresh)
+    var ok = opt_wolfe_kept[False, KEPT, ASKS](kind, x, n, A, b, m, alpha, p, f, gd, first, WOLFE_AMAX, c1, c2, g, Float32(0),
+                                               Float32(0), _nd_inf(), xt, gt, tmp, st, WOLFE_BRACKETS, B, last, qs,
+                                               last.unsafe_offset(2 * n), fresh)
     st[unsafe_offset=ST_EVALS] = _nd_add(st[unsafe_offset=ST_EVALS], Float32(calls))
     return ok
 
 
-def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, pf: PF,
-                             ws: PF, jac: PF, info: PF, scheme: Int, qs: PF):
+def _opt_newton_cg[HOW: Int, ASKS: Bool = False](
+    x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, pf: PF, ws: PF, jac: PF, info: PF,
+    scheme: Int, qs: PF):
     """scipy's `_minimize_newtoncg` from x (in place) with neither hess nor hessp (HOW_EXACT), with hess the difference
     `scheme` (HOW_DIFFERENCE), or a matrix kept by BFGS or SR1 by the settings `qs` (HOW_KEPT: words.mojo KF_*; the unit
     matrix until its first update, one at every trial point of the line search, scipy's rule: the search forms the gradient
     there anyway); the gradient at the result in jac. info[XI_NHEV]: scipy's hcalls, the products of a difference, an
-    iteration of a kept matrix, else 0."""
+    iteration of a kept matrix, else 0. ASKS saves x, g and the kept matrix at every iteration: a round asks one iteration's
+    products and searches again."""
     var p = ws
     var xt = ws.unsafe_offset(n)
     var gt = ws.unsafe_offset(2 * n)
@@ -622,7 +743,14 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
         B = ws.unsafe_offset(opt_line_scratch(n, m))
         kept_unit(B, n, Float32(1))
     var g = jac
-    var f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
+    var f = Float32(0)
+    comptime if ASKS:
+        if not ask_resumes(b):
+            f = _fg[True](kind, x, n, A, b, m, alpha, g, tmp)
+            if _waits(b):
+                return
+    else:
+        f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
     comptime if HOW == HOW_KEPT:
         kept_point(last, x, g, n)
     var nfev = 1
@@ -637,8 +765,49 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
     var stalls = 0
     var it = 0
     var status = MM_SUCCESS
+    comptime if ASKS:
+        if ask_resumes(b):
+            ask_load(b, n, 0, x, n)
+            ask_load(b, n, n, g, n)
+            ask_load(b, n, 2 * n, st, 5)
+            comptime if HOW == HOW_KEPT:
+                ask_load(b, n, 2 * n + ST_LEN, last, 2 * n)
+                ask_load(b, n, 4 * n + ST_LEN, B, n * n)
+            f = ask_kept(b, 0)
+            f_old = ask_kept(b, 1)
+            steepest = ask_kept(b, 2)
+            lowest = ask_kept(b, 3)
+            least = ask_kept(b, 4)
+            nfev = _whole(b, 5)
+            njev = _whole(b, 6)
+            it = _whole(b, 7)
+            update = st[unsafe_offset=0]
+            stalls = Int(st[unsafe_offset=1])
+            nhev = Int(st[unsafe_offset=2])
+            fresh = st[unsafe_offset=3] != Float32(0)
+            gnorm = opt_norm_inf(g, n)
     # small-loop(over the iterations, at most maxiter: a setting); N8
     while update > xtol and (it == 0 or update > _nd_mul(WOLFE_NOISE, _sum_abs(x, n))):
+        comptime if ASKS:
+            if ask_boundary(b, njev):
+                st[unsafe_offset=0] = update
+                st[unsafe_offset=1] = Float32(stalls)
+                st[unsafe_offset=2] = Float32(nhev)
+                st[unsafe_offset=3] = Float32(1) if fresh else Float32(0)
+                ask_store(b, n, 0, x, n)
+                ask_store(b, n, n, g, n)
+                ask_store(b, n, 2 * n, st, 5)
+                comptime if HOW == HOW_KEPT:
+                    ask_store(b, n, 2 * n + ST_LEN, last, 2 * n)
+                    ask_store(b, n, 4 * n + ST_LEN, B, n * n)
+                ask_keep(b, 0, f)
+                ask_keep(b, 1, f_old)
+                ask_keep(b, 2, steepest)
+                ask_keep(b, 3, lowest)
+                ask_keep(b, 4, least)
+                ask_keep(b, 5, int_word(nfev))
+                ask_keep(b, 6, int_word(njev))
+                ask_keep(b, 7, int_word(it))
         if it >= maxiter:
             status = MM_MAXITER
             break
@@ -648,9 +817,12 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
             comptime if HOW == HOW_KEPT:
                 nhev += 1
             break
-        var solved = _newton_direction[False, HOW](kind, x, n, A, b, m, alpha, g, g, g, g, g, g,
-                                                   opt_sqrt(opt_dot(x, x, n)), FD_STEP, pf[unsafe_offset=XF_EPS], Float32(1), 20 * n,
-                                                   p, ri, ps, ap, xt, gt, B, st, scheme)
+        var solved = _newton_direction[False, HOW, ASKS](kind, x, n, A, b, m, alpha, g, g, g, g, g, g,
+                                                         opt_sqrt(opt_dot(x, x, n)), FD_STEP, pf[unsafe_offset=XF_EPS], Float32(1), 20 * n,
+                                                         p, ri, ps, ap, xt, gt, B, st, scheme)
+        comptime if ASKS:
+            if _waits(b):
+                return
         njev += Int(st[unsafe_offset=ST_EVALS])
         comptime if HOW == HOW_DIFFERENCE:
             nhev += Int(st[unsafe_offset=ST_F])
@@ -661,8 +833,11 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
             break
         var gd = opt_dot(g, p, n)
         var first = _first_step(f, f_old, gd) if it > 0 else Float32(1)
-        var ok = gd < Float32(0) and _newton_search[HOW == HOW_KEPT](
+        var ok = gd < Float32(0) and _newton_search[HOW == HOW_KEPT, ASKS](
             kind, x, n, A, b, m, alpha, p, f, gd, first, pf[unsafe_offset=XF_C1], pf[unsafe_offset=XF_C2], g, xt, gt, tmp, st, B, last, qs, fresh)
+        comptime if ASKS:
+            if _waits(b):
+                return
         if gd < Float32(0):
             nfev += Int(st[unsafe_offset=ST_EVALS])
             njev += Int(st[unsafe_offset=ST_EVALS])
@@ -719,10 +894,13 @@ def _power_of_two(x: Float32) -> Float32:
     return bitcast[DType.float32](bitcast[DType.uint32](x) & UInt32(0x7F800000))
 
 
-def _opt_tnc(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxfun: Int, maxcg_in: Int, pf: PF,
-             bounded: Bool, scaled: Bool, Cb: PF, ws: PF, jac: PF, info: PF):
+def _opt_tnc[ASKS: Bool = False](
+    x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxfun: Int, maxcg_in: Int, pf: PF, bounded: Bool,
+    scaled: Bool, Cb: PF, ws: PF, jac: PF, info: PF):
     """The truncated Newton method with bounds from x (in place; module note); the gradient at the result in jac. The
-    status is scipy's return code (TNC_*). `scaled`: the block holds scale and offset after the bounds (MW_SCALED)."""
+    status is scipy's return code (TNC_*). `scaled`: the block holds scale and offset after the bounds (MW_SCALED). ASKS
+    saves x and g at every iteration (the box and the scale come from x0, which a run is given again): a round asks one
+    iteration's products and search again."""
     var p = ws
     var xt = ws.unsafe_offset(n)
     var gt = ws.unsafe_offset(2 * n)
@@ -767,11 +945,34 @@ def _opt_tnc(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, max
     var narrow = _nd_div(Float32(1), wide)
     var cap = maxcg_in if maxcg_in >= 0 else max(1, min(50, n // 2))
     var gtol = pf[unsafe_offset=XF_GTOL]
-    var f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
+    var f = Float32(0)
+    comptime if ASKS:
+        if not ask_resumes(b):
+            f = _fg[True](kind, x, n, A, b, m, alpha, g, tmp)
+            if _waits(b):
+                return
+    else:
+        f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
     var nfev = 1
     var it = 0
     var status = TNC_LOCAL
+    comptime if ASKS:
+        if ask_resumes(b):
+            ask_load(b, n, 0, x, n)
+            ask_load(b, n, n, g, n)
+            f = ask_kept(b, 0)
+            fs = ask_kept(b, 1)
+            nfev = _whole(b, 2)
+            it = _whole(b, 3)
     while True:  # small-loop(over the iterations: every one evaluates the objective, at most maxfun times)
+        comptime if ASKS:
+            if ask_boundary(b, nfev):
+                ask_store(b, n, 0, x, n)
+                ask_store(b, n, n, g, n)
+                ask_keep(b, 0, f)
+                ask_keep(b, 1, fs)
+                ask_keep(b, 2, int_word(nfev))
+                ask_keep(b, 3, int_word(it))
         for j in range(n):  # small-loop(over the variables): held at a bound the gradient pushes into, or free
             var held = lo[unsafe_offset=j] == hi[unsafe_offset=j] or (x[unsafe_offset=j] <= lo[unsafe_offset=j] and g[unsafe_offset=j] > Float32(0)) or (x[unsafe_offset=j] >= hi[unsafe_offset=j] and g[unsafe_offset=j] < Float32(0))
             free[unsafe_offset=j] = Float32(0) if held else Float32(1)
@@ -793,8 +994,12 @@ def _opt_tnc(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, max
         for j in range(n):  # small-loop(over the variables)
             var u = _nd_div(_nd_sub(x[unsafe_offset=j], off[unsafe_offset=j]), sc[unsafe_offset=j])
             size = _nd_add(size, _nd_mul(u, u))
-        _ = _newton_direction[True](kind, x, n, A, b, m, alpha, g, gz, sc, free, lo, hi, opt_sqrt(size), pf[unsafe_offset=XF_EPS],
-                                    Float32(0), fs, min(cap, maxfun - nfev), p, ri, ps, ap, xt, gt, tmp, st)
+        _ = _newton_direction[True, HOW_EXACT, ASKS](kind, x, n, A, b, m, alpha, g, gz, sc, free, lo, hi, opt_sqrt(size),
+                                                     pf[unsafe_offset=XF_EPS], Float32(0), fs, min(cap, maxfun - nfev), p, ri, ps, ap, xt,
+                                                     gt, tmp, st)
+        comptime if ASKS:
+            if _waits(b):
+                return
         nfev += Int(st[unsafe_offset=ST_EVALS])
         var most = _scaled_direction(x, p, sc, ap, lo, hi, pf[unsafe_offset=XF_STEPMX], n)
         if not (most > Float32(0)):
@@ -811,8 +1016,11 @@ def _opt_tnc(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, max
         var fall = opt_abs(_nd_sub(f, pf[unsafe_offset=XF_FMIN]))
         if _nd_mul(Float32(2), fall) <= -gd and fall >= WOLFE_NOISE:
             first = _nd_div(_nd_mul(Float32(-2), fall), gd)
-        var ok = gd < Float32(0) and opt_wolfe[False](kind, x, n, A, b, m, alpha, ap, f, gd, first, most, pf[unsafe_offset=XF_C1],
-                                                      pf[unsafe_offset=XF_C2], g, Float32(0), Float32(0), inf, xt, gt, tmp, st)
+        var ok = gd < Float32(0) and opt_wolfe[False, ASKS](kind, x, n, A, b, m, alpha, ap, f, gd, first, most, pf[unsafe_offset=XF_C1],
+                                                            pf[unsafe_offset=XF_C2], g, Float32(0), Float32(0), inf, xt, gt, tmp, st)
+        comptime if ASKS:
+            if _waits(b):
+                return
         if gd < Float32(0):
             nfev += Int(st[unsafe_offset=ST_EVALS])
         if not ok:
@@ -841,10 +1049,11 @@ def _opt_tnc(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, max
 
 
 @fieldwise_init
-struct _LineFn(Copyable, Movable, OptScalarFn):
+struct _LineFn[ASKS: Bool = False](Copyable, Movable, OptScalarFn):
     """f(x + t xi), counted: scipy's `myfunc` over `_wrap_scalar_function_maxfun_validation`. Past maxfev it answers
     NaN and marks st[ST_OVER] (scipy raises there): the caller drops the line. (A struct field cannot expose
-    AnyOrigin: the pointers are held untracked, as optimize/min_methods_body.mojo's callers own their words.)"""
+    AnyOrigin: the pointers are held untracked, as optimize/min_methods_body.mojo's callers own their words.) ASKS: a
+    pending value is 0, and so is every one after it: a flat line, which the scalar minimizers leave at their tolerance."""
 
     var kind: Int
     var x: UPF
@@ -867,9 +1076,9 @@ struct _LineFn(Copyable, Movable, OptScalarFn):
         self.st[unsafe_offset=ST_COUNT] = self.st[unsafe_offset=ST_COUNT] + Float32(1)
         for j in range(self.n):  # small-loop(over the variables)
             self.xt[unsafe_offset=j] = _nd_add(self.x[unsafe_offset=j], _nd_mul(t, self.xi[unsafe_offset=j]))
-        return _fv(self.kind, self.xt.unsafe_origin_cast[MutAnyOrigin](), self.n,
-                   self.A.unsafe_origin_cast[MutAnyOrigin](), self.b.unsafe_origin_cast[MutAnyOrigin](), self.m,
-                   self.alpha, self.tmp.unsafe_origin_cast[MutAnyOrigin]())
+        return _fv[Self.ASKS](self.kind, self.xt.unsafe_origin_cast[MutAnyOrigin](), self.n,
+                              self.A.unsafe_origin_cast[MutAnyOrigin](), self.b.unsafe_origin_cast[MutAnyOrigin](), self.m,
+                              self.alpha, self.tmp.unsafe_origin_cast[MutAnyOrigin]())
 
 
 @always_inline
@@ -878,10 +1087,10 @@ def _tan(t: Float32) -> Float32:
 
 
 @fieldwise_init
-struct _TanLineFn(Copyable, Movable, OptScalarFn):
+struct _TanLineFn[ASKS: Bool = False](Copyable, Movable, OptScalarFn):
     """f(x + tan(u) xi): a line with one finite end, on a finite interval."""
 
-    var line: _LineFn
+    var line: _LineFn[Self.ASKS]
 
     @always_inline
     def at(self, t: Float32) -> Float32:
@@ -908,17 +1117,18 @@ def _line_room(x: PF, xi: PF, lo: PF, hi: PF, n: Int, span: PF):
     span[unsafe_offset=1] = most
 
 
-def _powell_line(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, xi: PF, bounded: Bool, lo: PF, hi: PF,
-                 xtol: Float32, maxfev: Int, f: Float32, xt: PF, tmp: PF, st: PF) -> Float32:
+def _powell_line[ASKS: Bool = False](
+    kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, xi: PF, bounded: Bool, lo: PF, hi: PF, xtol: Float32,
+    maxfev: Int, f: Float32, xt: PF, tmp: PF, st: PF) -> Float32:
     """scipy's `_linesearch_powell`: x moves to the least value along xi, xi becomes the move; the value there.
-    Nothing moves when xi is zero or maxfev stopped the line (st[ST_OVER])."""
+    Nothing moves when xi is zero or maxfev stopped the line (st[ST_OVER]). ASKS: nor where a value is pending."""
     if opt_norm_inf(xi, n) == Float32(0):
         return f
-    var line = _LineFn(kind, x.unsafe_origin_cast[MutUntrackedOrigin](), n, A.unsafe_origin_cast[MutUntrackedOrigin](),
-                       b.unsafe_origin_cast[MutUntrackedOrigin](), m, alpha,
-                       xi.unsafe_origin_cast[MutUntrackedOrigin](), xt.unsafe_origin_cast[MutUntrackedOrigin](),
-                       tmp.unsafe_origin_cast[MutUntrackedOrigin](), st.unsafe_origin_cast[MutUntrackedOrigin](),
-                       maxfev)
+    var line = _LineFn[ASKS](kind, x.unsafe_origin_cast[MutUntrackedOrigin](), n, A.unsafe_origin_cast[MutUntrackedOrigin](),
+                             b.unsafe_origin_cast[MutUntrackedOrigin](), m, alpha,
+                             xi.unsafe_origin_cast[MutUntrackedOrigin](), xt.unsafe_origin_cast[MutUntrackedOrigin](),
+                             tmp.unsafe_origin_cast[MutUntrackedOrigin](), st.unsafe_origin_cast[MutUntrackedOrigin](),
+                             maxfev)
     var r = st.unsafe_offset(ST_SR)
     var least = -_nd_inf()
     var most = _nd_inf()
@@ -928,16 +1138,19 @@ def _powell_line(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32,
         most = r[unsafe_offset=1]
     var t = Float32(0)
     if least == -_nd_inf() and most == _nd_inf():
-        opt_scalar_min[_LineFn, False](line, 2, Float32(0), Float32(1), Float32(0), _nd_mul(Float32(100), xtol),
-                                       LINE_MAXITER, r)
+        opt_scalar_min[_LineFn[ASKS], False](line, 2, Float32(0), Float32(1), Float32(0), _nd_mul(Float32(100), xtol),
+                                             LINE_MAXITER, r)
         t = r[unsafe_offset=SR_X]
     elif least == -_nd_inf() or most == _nd_inf():
-        var folded = _TanLineFn(line^)
+        var folded = _TanLineFn[ASKS](line^)
         opt_scalar_bounded(folded, as_atan(least), as_atan(most), xtol, LINE_MAXITER, r)
         t = _tan(r[unsafe_offset=SR_X])
     else:
         opt_scalar_bounded(line, least, most, xtol, LINE_MAXITER, r)
         t = r[unsafe_offset=SR_X]
+    comptime if ASKS:
+        if _waits(b):
+            return f
     if st[unsafe_offset=ST_OVER] != Float32(0):
         return f
     for j in range(n):  # small-loop(over the variables)
@@ -946,10 +1159,29 @@ def _powell_line(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32,
     return r[unsafe_offset=SR_F]
 
 
-def _opt_powell(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, maxfev: Int, pf: PF,
-                bounded: Bool, Cb: PF, ws: PF, jac: PF, D: PF, started: Bool, info: PF):
+def _powell_save(b: PF, n: Int, x: PF, x1: PF, D: PF, st: PF, f: Float32, fx: Float32, delta: Float32, big: Int, it: Int,
+                 i: Int):
+    """ASKS: a step of Powell's begins, the line along direction i, or (i = n) what follows an iteration's lines. Saved
+    where an evaluation was made since the last step that was."""
+    if ask_boundary(b, Int(st[unsafe_offset=ST_COUNT])):
+        ask_store(b, n, 0, x, n)
+        ask_store(b, n, n, x1, n)
+        ask_store(b, n, 2 * n, D, n * n)
+        ask_keep(b, 0, f)
+        ask_keep(b, 1, fx)
+        ask_keep(b, 2, delta)
+        ask_keep(b, 3, int_word(big))
+        ask_keep(b, 4, int_word(it))
+        ask_keep(b, 5, int_word(i))
+        ask_keep(b, 6, int_word(Int(st[unsafe_offset=ST_COUNT])))
+
+
+def _opt_powell[ASKS: Bool = False](
+    x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, maxfev: Int, pf: PF, bounded: Bool,
+    Cb: PF, ws: PF, jac: PF, D: PF, started: Bool, info: PF):
     """scipy's `_minimize_powell` from x (in place); the directions in D (rows), which holds direc when `started`;
-    jac is zero (no gradient is formed)."""
+    jac is zero (no gradient is formed). ASKS saves x, the iteration's start and D before every line (`_powell_save`): a
+    round asks one line again, the last with the extrapolated point before it."""
     var xi = ws
     var xt = ws.unsafe_offset(n)
     var x1 = ws.unsafe_offset(2 * n)
@@ -964,18 +1196,47 @@ def _opt_powell(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, 
     if not started:
         _set_identity(D, n)
     _copy(x1, x, n)
-    var f = _fv(kind, x, n, A, b, m, alpha, tmp)
+    var f = Float32(0)
+    comptime if ASKS:
+        if not ask_resumes(b):
+            f = _fv[True](kind, x, n, A, b, m, alpha, tmp)
+            if _waits(b):
+                return
+    else:
+        f = _fv(kind, x, n, A, b, m, alpha, tmp)
     st[unsafe_offset=ST_COUNT] = Float32(1)
     st[unsafe_offset=ST_OVER] = Float32(0)
     var it = 0
+    var begun = -1  # ASKS: the line this run begins at, in its first iteration
+    comptime if ASKS:
+        if ask_resumes(b):
+            ask_load(b, n, 0, x, n)
+            ask_load(b, n, n, x1, n)
+            ask_load(b, n, 2 * n, D, n * n)
+            f = ask_kept(b, 0)
+            it = _whole(b, 4)
+            begun = _whole(b, 5)
+            st[unsafe_offset=ST_COUNT] = Float32(_whole(b, 6))
     while True:  # small-loop(over the iterations, at most maxiter: a setting)
         var fx = f
         var big = 0
         var delta = Float32(0)
+        comptime if ASKS:
+            if begun >= 0:
+                fx = ask_kept(b, 1)
+                delta = ask_kept(b, 2)
+                big = _whole(b, 3)
         for i in range(n):  # small-loop(over the directions)
+            comptime if ASKS:
+                if i < begun:
+                    continue
+                _powell_save(b, n, x, x1, D, st, f, fx, delta, big, it, i)
             _copy(xi, D.unsafe_offset(i * n), n)
             var before = f
-            f = _powell_line(kind, x, n, A, b, m, alpha, xi, bounded, lo, hi, xtol, maxfev, f, xt, tmp, st)
+            f = _powell_line[ASKS](kind, x, n, A, b, m, alpha, xi, bounded, lo, hi, xtol, maxfev, f, xt, tmp, st)
+            comptime if ASKS:
+                if _waits(b):
+                    return
             if st[unsafe_offset=ST_OVER] != Float32(0):
                 break
             if _nd_sub(before, f) > delta:
@@ -983,6 +1244,9 @@ def _opt_powell(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, 
                 big = i
         if st[unsafe_offset=ST_OVER] != Float32(0):
             break
+        comptime if ASKS:
+            begun = -1
+            _powell_save(b, n, x, x1, D, st, f, fx, delta, big, it, n)
         it += 1
         var bnd = _nd_add(_nd_mul(pf[unsafe_offset=XF_FTOL], _nd_add(opt_abs(fx), opt_abs(f))), Float32(1.0e-20))
         if _nd_mul(Float32(2), _nd_sub(fx, f)) <= bnd or Int(st[unsafe_offset=ST_COUNT]) >= maxfev or it >= maxiter:
@@ -998,7 +1262,10 @@ def _opt_powell(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, 
             _line_room(x, xi, lo, hi, n, st.unsafe_offset(ST_SR))
             reach = opt_min(st[unsafe_offset=ST_SR + 1], Float32(1))
         _axpy(x2, x, reach, xi, n)
-        var f2 = _fv(kind, x2, n, A, b, m, alpha, tmp)
+        var f2 = _fv[ASKS](kind, x2, n, A, b, m, alpha, tmp)
+        comptime if ASKS:
+            if _waits(b):
+                return
         st[unsafe_offset=ST_COUNT] = st[unsafe_offset=ST_COUNT] + Float32(1)
         if fx > f2:
             var t = _nd_mul(Float32(2), _nd_sub(_nd_add(fx, f2), _nd_mul(Float32(2), f)))
@@ -1007,7 +1274,10 @@ def _opt_powell(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, 
             var c = _nd_sub(fx, f2)
             t = _nd_sub(t, _nd_mul(delta, _nd_mul(c, c)))
             if t < Float32(0):
-                f = _powell_line(kind, x, n, A, b, m, alpha, xi, bounded, lo, hi, xtol, maxfev, f, xt, tmp, st)
+                f = _powell_line[ASKS](kind, x, n, A, b, m, alpha, xi, bounded, lo, hi, xtol, maxfev, f, xt, tmp, st)
+                comptime if ASKS:
+                    if _waits(b):
+                        return
                 if st[unsafe_offset=ST_OVER] != Float32(0):
                     break
                 if opt_norm_inf(xi, n) != Float32(0):

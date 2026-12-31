@@ -27,7 +27,10 @@ from optimize.root_fn_entry import leastsq_diag
 from optimize.roots_asked import asked_program
 from optimize.row_answers import RowAnswers  # lane w922
 from optimize.rules_body import rules_row
-from optimize.rules_fn_run import RuledAnswer, RuledProblem, ruled_run
+from optimize.asked_run import AskedObjective, asked_objective_of  # lane w1254
+from optimize.lent_parts import LentParts
+from optimize.value_objects import RulePrograms, rule_program
+from optimize.rules_fn_run import RuledAnswer, RuledProblem, ruled_asked, ruled_run
 from optimize.scalar_body import (
     SF_BRACKET, SF_BRACKET_LIMIT, SR_FA, SR_FB, SR_FC, SR_LEN, SR_NFEV, SR_XA, SR_XB, SR_XC, opt_bracket,
 )
@@ -290,10 +293,17 @@ def fmin_slsqp_run[DEVICE: Bool](call: SearchCall) raises:
     var n = call.starts(0, batched, count)
     if batched:
         raise call.refuse("x0 is one start, (n,), with constraint programs")
-    var plan = call.objective(S_FUN, "func", n)
     var p = RuledProblem(n)
     p.maxiter = call.q[unsafe_offset=_I_MAXITER]
     p.acc = call.f[unsafe_offset=0]
+    # lane w1254: a program that calls the library: solved in rounds (one length word read of each that does not)
+    var asked = AskedObjective()
+    if call.q[unsafe_offset=S_FUN] != 0:
+        asked = asked_objective_of(call.q[unsafe_offset=S_FUN])
+    if asked.on or _calls(call.q[unsafe_offset=S_FUN2]) or _calls(call.q[unsafe_offset=S_FUN3]):
+        _fmin_slsqp_asked[DEVICE](call, p, n, asked)
+        return
+    var plan = call.objective(S_FUN, "func", n)
     var eq = List[Float32]()
     var iq = List[Float32]()
     if call.q[unsafe_offset=S_FUN2] != 0:
@@ -319,14 +329,52 @@ def fmin_slsqp_run[DEVICE: Bool](call: SearchCall) raises:
     else:
         fields.append(opt_put("out", s.x(0), 0, List[Int](length=1, fill=n)))
     if call.q[unsafe_offset=S_FULL] != 0:
-        var texts = List[String]()
-        texts.append(opt_min_message(s.code(0), False, True))
-        fields.append(opt_put_one("fx", s.fun(0)))
-        fields.append(opt_put_int("its", s.nit(0)))
-        fields.append(opt_put_int("imode", opt_min_status(s.code(0), False, True)))
-        fields.append(f5_text_field("smode", texts, 0))
+        _slsqp_words(fields, s)
     kept.give(fields)
     f5_mint(fields^, call.result)
+
+
+def _calls(handle: Int) raises -> Bool:
+    """Whether a constraint is given whose program calls the library."""
+    return handle != 0 and asked_objective_of(handle).on
+
+
+def _fmin_slsqp_asked[DEVICE: Bool](call: SearchCall, mut p: RuledProblem, n: Int, mut asked: AskedObjective) raises:
+    """fmin_slsqp with constraint programs where one of its programs calls the library (lane w1254): the answers come home."""
+    var taken = AskedObjective()
+    swap(taken, asked)
+    var plan = List[Float32]()
+    if taken.on:
+        _ = taken.begin(n, call.args(), LentParts(), True, call.where)
+        if taken.outputs != 1:
+            raise call.refuse("the program of func answers " + String(taken.outputs) + " values; it must answer one")
+    else:
+        plan = call.objective(S_FUN, "func", n)
+    var rules = RulePrograms()
+    if call.q[unsafe_offset=S_FUN2] != 0:
+        rules.eq = rule_program(call.q[unsafe_offset=S_FUN2], n, call.where, "f_eqcons", "f_eqcons must be a "
+                                + "mojolearn.optimize.UserObjective", call.args(), rules.eq_asked)
+    if call.q[unsafe_offset=S_FUN3] != 0:
+        rules.iq = rule_program(call.q[unsafe_offset=S_FUN3], n, call.where, "f_ieqcons", "f_ieqcons must be a "
+                                + "mojolearn.optimize.UserObjective", call.args(), rules.iq_asked)
+    if call.given(1):
+        rule_bounds(call, 1, n, p)
+    var s = ruled_asked[DEVICE](p, call.array(0), 1, plan, taken^, rules, call.where)
+    var fields = List[ResultArray]()
+    fields.append(opt_put("out", s.x(0), 0, List[Int](length=1, fill=n)))
+    if call.q[unsafe_offset=S_FULL] != 0:
+        _slsqp_words(fields, s)
+    f5_mint(fields^, call.result)
+
+
+def _slsqp_words(mut fields: List[ResultArray], s: RuledAnswer):
+    """fmin_slsqp's fields beside the point, with full_output."""
+    var texts = List[String]()
+    texts.append(opt_min_message(s.code(0), False, True))
+    fields.append(opt_put_one("fx", s.fun(0)))
+    fields.append(opt_put_int("its", s.nit(0)))
+    fields.append(opt_put_int("imode", opt_min_status(s.code(0), False, True)))
+    fields.append(f5_text_field("smode", texts, 0))
 
 
 def rule_bounds(call: SearchCall, k: Int, n: Int, mut p: RuledProblem) raises:

@@ -6,6 +6,7 @@ thread or task, by minimize's own bodies (optimize/cobyla_body.mojo, cobyqa_body
 optimize/free_fn_run.mojo `free_hop_request`. A walk is a chain, so its searches' first interpolation points are formed
 here, one after another, where minimize's many starts have a launch for them. No allocation, no module state."""
 from checks.numerics import _nd_div, _nd_sub
+from optimize.asked_rules import AskedPrograms
 from optimize.cobyla_body import cobyla_solve
 from optimize.cobyqa_body import cobyqa_solve
 from optimize.free_body import (
@@ -52,9 +53,9 @@ def hop_free_search[COBYLA: Bool](x: PF, g: PF, a: PF, q: PI, ws: PF) -> Bool:
     for k in range(points):  # small-loop(over the first points: n + 1 or 2 n + 1)
         free_point(0, k, z, a, q, first.unsafe_offset(k), own)
     comptime if COBYLA:
-        cobyla_solve(0, z, first, a, q, answer, own)
+        cobyla_solve(0, z, first, a, q, answer, own, AskedPrograms(), own)
     else:
-        cobyqa_solve(0, z, first, a, q, answer, own)
+        cobyqa_solve(0, z, first, a, q, answer, own, AskedPrograms(), own)
     for j in range(n):  # small-loop(over the variables)
         x[unsafe_offset=j] = answer[unsafe_offset=j]
     var status = Int(answer[unsafe_offset=n + FI_STATUS])  # 0 the last radius, 1 the target: both methods' successes

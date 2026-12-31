@@ -25,7 +25,9 @@ from core.fn_f5_shared import f5_lent
 from optimize.device import opt_place
 from optimize.iterates_run import opt_iterates, opt_one_start
 from optimize.lent_parts import LentParts, opt_bound_words
-from optimize.difference_body import DIFF_EXACT, DIFF_KEPT
+from optimize.asked_methods_run import AskedAnswers, asked_method_solve  # lane w1254
+from optimize.asked_run import AskedObjective
+from optimize.difference_body import DIFF_COMPLEX, DIFF_EXACT, DIFF_KEPT
 from optimize.fn_shared import OptOptions, opt_int, opt_put, opt_unknown
 from optimize.trust_rules_run import TrustData, TrustRules, trust_rules_solve
 from optimize.opt_batch_run import opt_nonneg, opt_out_shape
@@ -47,6 +49,10 @@ comptime _EPS = 1.1920928955078125e-07
 comptime _MOST = 16777216
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+
+
+#: what refuses hess='cs' of an objective whose program calls the library (lane w1254)
+comptime HESS_CS_ASKED = "hess='cs' is a complex step through the objective's gradient, which a program that calls a function of the library has not: give hess='2-point' or '3-point', 'BFGS' or 'SR1', or none"
 
 
 struct OptMinRequest(Movable):
@@ -494,16 +500,23 @@ def _host_field(var name: String, shape: List[Int], word: Bool) -> ResultArray:
 
 def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, bounds: List[Float32],
                         var notices: List[String], table: NativeDescriptorCall, where: String, result: Int,
-                        rules: TrustRules, scheme: Int) raises:
+                        rules: TrustRules, scheme: Int, mut asked: AskedObjective) raises:
     """One minimize call by `method` (MIN_BFGS ..): `bounds` the block (words.mojo `opt_method_block_words`). `rules`:
     trust-constr's programs and kept Hessian (lane w813: optimize/trust_rules_run.mojo; none given: the table's kernel).
     `scheme`: hess's finite difference (difference_body.mojo; trust-constr's is in `rules`), or DIFF_KEPT: `bounds` holds
-    the settings of a matrix kept by BFGS or SR1 (words.mojo KF_*), whose methods take no bounds."""
+    the settings of a matrix kept by BFGS or SR1 (words.mojo KF_*), whose methods take no bounds. `asked` (lane w1254): `on`,
+    the objective's program calls the library: solved in rounds (optimize/asked_methods_run.mojo), which take it."""
     var n = r.n
     var o = _settings(options, method, n, r, where, notices)
     o.f[XF_ALPHA] = r.alpha
     if o.trace and r.is_batch:
         raise Error(opt_one_start(where))
+    if asked.on:
+        if o.trace:
+            raise Error("ValueError: " + where + ": options['return_all'] is not answered for an objective whose "
+                        + "program calls a function of the library")
+        if scheme == DIFF_COMPLEX:
+            raise Error("ValueError: " + where + ": " + HESS_CS_ASKED)
     var ints = List[Int](length=MW_LEN, fill=0)
     ints[MW_N] = n
     ints[MW_M] = r.m
@@ -591,6 +604,12 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         g = opt_put("grad", words, r.batch * n, opt_out_shape(r.is_batch, r.batch, n))
         for k in range(len(info)):  # PACK: the problems' info rows
             info[k] = words[2 * r.batch * n + k]
+    elif asked.on:
+        var taken = AskedObjective()
+        swap(taken, asked)
+        asked_method_solve[not MEMBER_ROUTE_COLUMN_HOST](
+            ints, o.f, r.x0, r.lent & 1 != 0, bounds, r.start, taken^,
+            AskedAnswers(x_addr, g_addr if method != MIN_POWELL else 0, mat_addr if matrix else 0, stays), info, where)
     else:
         _ = native_descriptor_call(table, OPT_OP_MIN_METHOD,
                                    [r.x0, r.a, r.b, x_addr, g_addr, Int(info.unsafe_ptr()),

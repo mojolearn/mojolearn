@@ -2,7 +2,7 @@ diff --git a/optimize/min_methods_body.mojo b/optimize/min_methods_body.mojo
 --- a/optimize/min_methods_body.mojo
 +++ b/optimize/min_methods_body.mojo
 @@ -511,7 +511,7 @@
-             _ = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
+                     return False
              evals += 1
              for j in range(n):  # small-loop(over the variables)
 -                var v = _nd_div(_nd_sub(gt[unsafe_offset=j], g[unsafe_offset=j]), h)

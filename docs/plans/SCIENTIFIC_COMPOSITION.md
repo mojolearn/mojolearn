@@ -1203,6 +1203,13 @@ solvers (lane w1253, below); the functions of many points (lane w1256, below); s
 the vector functions: `least_squares`, `leastsq`, `curve_fit`, `root`, `fsolve`, `fixed_point` and the solvers named after root's
 methods, with the Jacobian of a vector program as one service (`usermodel/jacobian.mojo`: a pull a row). Every other
 method and solver refuses in words that name those. The design, the cost and the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
+Served (none compiled or run yet): `optimize.minimize` by every method, its objective and its constraints (lane w1245: L-BFGS-B
+and Nelder-Mead; lane w1254: the others, `optimize/asked_search.mojo`, one to three programs a problem, a Hessian's product by a
+difference of two gradients); the finders over one number and the initial-value solvers (lane w1253, below); the vector
+functions (lane w1255): `least_squares`, `leastsq`, `curve_fit`, `root`, `fsolve`, `fixed_point` and the solvers named after
+root's methods, with the Jacobian of a vector program as one service (`usermodel/jacobian.mojo`: a pull a row); and the solvers
+of many points a launch (lane w1256, below). Every other solver refuses in words that name those. The design, the cost and
+the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
 `left.txt`.
 
 THE REPLAY ON SLOTS (lane w1252, 2026-12-31; written, not compiled, not run). The point and its answer no longer pass
