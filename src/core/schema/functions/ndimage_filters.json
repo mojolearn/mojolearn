@@ -15,8 +15,8 @@
     },
     "arrays": {
       "output": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "BOOL", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 10}, "rank_pack": {"int": 64}, "extents_pack": {"int": 65}, "dtype_pack": {"int": 73}, "dtype_text": "RuntimeError: data type not supported", "doc": "An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype."},
-      "input": {"role": "image", "dtypes": ["labels", "U8", "U32", "C64", "C128"], "device_read": ["F32"],"dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it."},
-      "weights": {"role": "weights", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "C128"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "pack": {"address": 1}, "doc": "The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis."},
+      "input": {"role": "image", "dtypes": ["labels", "U8", "U32", "C64", "C128"], "device_read": ["F32", "C64"],"dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it."},
+      "weights": {"role": "weights", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "C128"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F32", "C64"], "dtype_pack": {"int": 19}, "pack": {"address": 1}, "doc": "The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis."},
       "footprint": {"role": "footprint", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored."},
       "structure": {"role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "optional": true, "pack": {"address": 2}, "doc": "The structuring element's values, added by a dilation and subtracted by an erosion."}
     },
@@ -36,28 +36,28 @@
   "functions": [
     {
       "name": "correlate1d",
-      "doc": "Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Whether the weights are symmetric decides how each element's sum is taken, so they are read on the host; the input is read where it lies. Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].",
+      "doc": "Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].",
       "signature": ["input", "weights", "axis", "output", "mode", "cval", "origin", "*", "device"],
       "entry": {"operation": 0}, "aux_counts": [{"address": 5, "count": {"int": 41}}],
       "arrays": ["input", "weights", "output"], "params": ["axis","mode", "cval", "origin", "device"]
     },
     {
       "name": "convolve1d",
-      "doc": "Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Whether the weights are symmetric decides how each element's sum is taken, so they are read on the host; the input is read where it lies. Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].",
+      "doc": "Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].",
       "signature": ["input", "weights", "axis", "output", "mode", "cval", "origin", "*", "device"],
       "entry": {"operation": 1}, "aux_counts": [{"address": 5, "count": {"int": 41}}],
       "arrays": ["input", "weights", "output"], "params": ["axis","mode", "cval", "origin", "device"]
     },
     {
       "name": "correlate",
-      "doc": "Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order. Which weights are 0 decides which elements a window has, so the weights are read on the host; the input is read where it lies.",
+      "doc": "Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order.",
       "signature": ["input", "weights", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 2}, "aux_counts": [{"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
       "arrays": ["input", "weights", "output"], "params": ["mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "convolve",
-      "doc": "Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis. Which weights are 0 decides which elements a window has, so the weights are read on the host; the input is read where it lies.",
+      "doc": "Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis.",
       "signature": ["input", "weights", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 3}, "aux_counts": [{"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
       "arrays": ["input", "weights", "output"], "params": ["mode", "cval", "origin", "axes", "device"]

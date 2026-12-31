@@ -9,7 +9,7 @@ cde/request.mojo). Names follow torchcde.
    6 path_evaluate, 7 path_evaluate_vjp
    8 cdeint, 9 cdeint_vjp        the solve of dz = f(t, z) dX and its gradient
   10 logsig_windows, 11 logsig_windows_vjp
-  12 neural_cde_init, 13 neural_cde_fit, 14 neural_cde_predict, 15 neural_cde_predict_vjp
+  12 neural_cde_init, 13 neural_cde_fit, 14 neural_cde_predict, 15 neural_cde_predict_vjp, 17 neural_cde_fit_vjp
 
 The column is chosen here, once: the host's cores, or the session's device. Python-free; no state."""
 from cde.column import CdeColumn, CdeHost
@@ -25,8 +25,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 
 comptime CDE_FN_ABI = "mojolearn.cde.functions.v1"
-comptime CDE_FN_OPERATION_COUNT = 17  # one past the highest code
-comptime CDE_FN_OPERATIONS = "1 natural_cubic_coeffs -;2 hermite_cubic_coefficients_with_backward_differences -;3 linear_interpolation_coeffs -;4 interpolation_coeffs_vjp -;5 cubic_path -;16 linear_path -;6 path_evaluate -;7 path_evaluate_vjp -;8 cdeint -;9 cdeint_vjp -;10 logsig_windows -;11 logsig_windows_vjp -;12 neural_cde_init -;13 neural_cde_fit -;14 neural_cde_predict -;15 neural_cde_predict_vjp -"
+comptime CDE_FN_OPERATION_COUNT = 18  # one past the highest code
+comptime CDE_FN_OPERATIONS = "1 natural_cubic_coeffs -;2 hermite_cubic_coefficients_with_backward_differences -;3 linear_interpolation_coeffs -;4 interpolation_coeffs_vjp -;5 cubic_path -;16 linear_path -;6 path_evaluate -;7 path_evaluate_vjp -;8 cdeint -;9 cdeint_vjp -;10 logsig_windows -;11 logsig_windows_vjp -;12 neural_cde_init -;13 neural_cde_fit -;14 neural_cde_predict -;15 neural_cde_predict_vjp -;17 neural_cde_fit_vjp -"
 
 
 def _run[E: CdeColumn](mut col: E, operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -51,7 +51,9 @@ def _run[E: CdeColumn](mut col: E, operation: Int, a: F5IntPtr, q: F5IntPtr, f: 
     elif operation == 12:
         neural_first(col, a, q, result)
     elif operation == 13:
-        neural_fit(col, a, q, f, result)
+        neural_fit[False](col, a, q, f, result)
+    elif operation == 17:
+        neural_fit[True](col, a, q, f, result)
     elif operation == 14 or operation == 15:
         neural_answers(col, a, q, f, operation == 15, result)
     else:

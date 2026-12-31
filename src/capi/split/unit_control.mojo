@@ -3,7 +3,7 @@
 """CONTROL'S UNIT of the split C library (core/split_unit.mojo): the function tables mojolearn.control.linear.v1 (control/linear_fn_entry.mojo)
 and mojolearn.control.trajectory.v1 (control/traj_fn_entry.mojo) and the derivative rules of their functions. Its products and solves are the
 operations of the x_decomp table, which the route row's companion hands it (x_decomp/seam_linalg.mojo); the Riccati and Lyapunov equations, the
-eigenvalues, the exponential and the quadratic program are the library's functions, called through the C interface. Beside control/ it compiles
+eigenvalues, a system sampled, joined or read at a frequency and the quadratic program are the library's functions, called through the C interface. Beside control/ it compiles
 the program form of a caller's function (usermodel/, optimize/fn_shared.mojo and its leaves). An edit under control/ rebuilds this library
 alone. No member family. Exports `mjunit_control_v1` only."""
 from autograd.rule_door import rule_ask_at, rule_made_at

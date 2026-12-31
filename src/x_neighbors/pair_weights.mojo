@@ -305,10 +305,26 @@ def pair_weight_lent(
         var bounds = radii.copy()
         sort(bounds)
         var ranks = pair_ranks(radii, bounds)
-        var d_mine = _pair_weights_there(ctx, mine, n, mine_lent)
-        var d_theirs = _pair_weights_there(ctx, theirs, others, theirs_lent)
         var d_bounds = transfer_upload_list[DType.float32](ctx, bounds, m, m)
         var d_ranks = transfer_upload_list[DType.int32](ctx, ranks, m, m)
+        pair_weight_there(ctx, n, others, pairs, starts, rows, near, mine, mine_lent, theirs, theirs_lent, d_bounds, d_ranks,
+                          m, cumulative, dst)  # (waits)
+        _ = d_bounds^
+        _ = d_ranks^
+
+
+def pair_weight_there(
+    ctx: DeviceContext, n: Int, others: Int, pairs: Int, mut starts: DeviceBuffer[DType.int32],
+    mut rows: DeviceBuffer[DType.int32], mut near: DeviceBuffer[DType.float32], mine: Int, mine_lent: Bool, theirs: Int,
+    theirs_lent: Bool, mut d_bounds: DeviceBuffer[DType.float32], mut d_ranks: DeviceBuffer[DType.int32], m: Int,
+    cumulative: Bool, dst: Int,
+) raises:
+    """`pair_weight_lent` of m >= 1 radii whose order (`pair_bounds`, sorted, and `pair_ranks`) lies on `ctx`'s device."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var d_mine = _pair_weights_there(ctx, mine, n, mine_lent)
+        var d_theirs = _pair_weights_there(ctx, theirs, others, theirs_lent)
         var bins = ctx.enqueue_create_buffer[DType.uint64](_pair_room(m, pair_runs(pairs)))
         var src = _pair_launches[DType.int32](ctx, n, m, pairs, starts, rows, near, d_mine, d_theirs, d_bounds, bins)
         var answer = device_view[DType.uint64](ctx, dst, m)
@@ -324,6 +340,4 @@ def pair_weight_lent(
         _ = answer^  # read and written by the launches above
         _ = d_mine^
         _ = d_theirs^
-        _ = d_bounds^
-        _ = d_ranks^
         _ = bins^

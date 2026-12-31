@@ -106,7 +106,8 @@ from core.result_store import ResultArray, result_mint
 from x_prep.host_zero_arena import HostZeroArena
 from core.host_parallel import host_parallelize, host_widen_index_i64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_labels import member_labels_encode_text, MEMBER_LABELS_TEXT
+from core.member_labels import member_labels_encode_text, MEMBER_LABELS_ANY_NUMBER, MEMBER_LABELS_TEXT
+from x_prep.lent_labels import lent_class_order, lent_label_codes
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
 from core.member_abi import (
@@ -357,6 +358,19 @@ def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
     return _Labels(codes^, classes^, _LABELS_FLOAT if code < 2 else _LABELS_INT, List[UInt8]())
 
 
+def _encode_there(address: Int, dtype: Int, n: Int, mut rooms: LentAnswers, mut codes_at: Int) raises -> _Labels:
+    """`_encode` of labels lent on the device (x_prep/lent_labels.mojo): the classes, and into `codes_at` the device address
+    of the codes, which `rooms` owns; the value holds no code."""
+    try:
+        var held = lent_label_codes(rooms, address, dtype, n, "mojolearn", codes_at, MEMBER_LABELS_ANY_NUMBER)
+        return _Labels(List[Int32](), held.words.copy(), _LABELS_FLOAT if held.dtype == MEMBER_F64 else _LABELS_INT, List[UInt8]())
+    except error:
+        var message = String(error)
+        if message.find("NaN label") >= 0:
+            raise Error("ValueError: " + message)
+        raise error^
+
+
 def _copy_f32(src: Int, dst: Int, count: Int):
     """`count` float32 words (a PACK copy: the door's `_take1`)."""
     if count > 0:
@@ -422,13 +436,19 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises -> Int:
     var y_view = MemberMatrix()
     var classes = 0
     var labels = _Labels(List[Int32](), List[UInt64](), _LABELS_INT, List[UInt8]())
+    var rooms = LentAnswers(True)  # (the codes of labels lent on the device; nothing for host ones)
     if classif:
         words[1] = Float64(SELECT_SCORE_CHI2 if operation == PREP_FN_CHI2 else SELECT_SCORE_F_CLASSIF)
         _labels_vector(q)
-        labels = _encode(a[unsafe_offset=1], q[unsafe_offset=3], q[unsafe_offset=2])
+        var codes_at = 0
+        if on_device(q[unsafe_offset=_Y_DTYPE]) and q[unsafe_offset=2] > 0:
+            labels = _encode_there(a[unsafe_offset=1], q[unsafe_offset=_Y_DTYPE], q[unsafe_offset=2], rooms, codes_at)
+        else:
+            labels = _encode(a[unsafe_offset=1], q[unsafe_offset=3] & ~DEVICE_ARRAY_BIT, q[unsafe_offset=2])
+            codes_at = Int(labels.codes.unsafe_ptr())
         if q[unsafe_offset=2] != n:
             raise Error(_ROWS_TEXT)
-        y_view = MemberMatrix(Int(labels.codes.unsafe_ptr()), n, 1, MEMBER_I32)
+        y_view = MemberMatrix(codes_at, n, 1, MEMBER_I32)
         classes = labels.count()
     else:
         words[1] = Float64(SELECT_SCORE_R_REGRESSION if operation == PREP_FN_R_REGRESSION
@@ -444,13 +464,13 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises -> Int:
     plan.classes = classes
     var built = select_kbest_build(n, d, plan.params, classes, plan.route.flags)
     var x_there = on_device(q[unsafe_offset=_X_DTYPE])
-    var y_there = not classif and on_device(q[unsafe_offset=_Y_DTYPE])
+    var y_there = on_device(q[unsafe_offset=_Y_DTYPE])
     if x_there or y_there:
         var lent = FnProgLent()
         if x_there and n * d > 0:
             lent.source(0, a[unsafe_offset=0], n * d)
         if y_there and n > 0:
-            lent.source(1, a[unsafe_offset=1], n)
+            lent.source(1, y_view.data, n)  # (of a classifier's labels, their codes)
         var owners: List[Int] = [a[unsafe_offset=0], y_view.data]
         var names: List[String] = [String("f_statistic"), String("p_values")]
         var ats: List[Int] = [built.staged.scores, built.staged.pvalues]
@@ -465,6 +485,7 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises -> Int:
                               built.staged.extra if operation == PREP_FN_CHI2 else -1)
         _ = built^  # the program's own words live past the run
         _ = len(labels.codes)  # the codes live past the run
+        _ = rooms^
         return word
     var arena_words = max(built.words, 1)
     var storage = HostZeroArena(arena_words)
@@ -555,13 +576,26 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var y_view = MemberMatrix()
     var classes = 0
     var labels = _Labels(List[Int32](), List[UInt64](), _LABELS_INT, List[UInt8]())
+    var rooms = LentAnswers(True)  # (the codes of labels lent on the device; nothing for host ones)
+    var y_there = on_device(q[unsafe_offset=_Y_DTYPE])
+    var y_home = List[Float32]()
     if classif:
         _labels_vector(q)
-        labels = _encode(a[unsafe_offset=1], q[unsafe_offset=3], q[unsafe_offset=2])
+        var codes_at = 0
+        if y_there and len(disc) == 0 and q[unsafe_offset=2] > 0:
+            labels = _encode_there(a[unsafe_offset=1], q[unsafe_offset=_Y_DTYPE], q[unsafe_offset=2], rooms, codes_at)
+        else:
+            var labels_at = a[unsafe_offset=1]
+            if y_there:
+                # (a discrete column's categories are fitted from host words: the labels' 4-byte words come home once)
+                y_home = lent_home(a[unsafe_offset=1], q[unsafe_offset=2])
+                labels_at = Int(y_home.unsafe_ptr())
+            labels = _encode(labels_at, q[unsafe_offset=3] & ~DEVICE_ARRAY_BIT, q[unsafe_offset=2])
+            codes_at = Int(labels.codes.unsafe_ptr())
         if q[unsafe_offset=2] != n:
             raise Error(_ROWS_TEXT)
         classes = labels.count()
-        y_view = MemberMatrix(Int(labels.codes.unsafe_ptr()), n, 1, MEMBER_I32)
+        y_view = MemberMatrix(codes_at, n, 1, MEMBER_I32)
     else:
         if q[unsafe_offset=2] != n:
             raise Error(_ROWS_TEXT)
@@ -575,37 +609,37 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         built = select_kbest_build(n, d, plan.params, classes, plan.route.flags)
         arena_words = max(built.words, 1)
     var x_there = on_device(q[unsafe_offset=_X_DTYPE])
-    var y_there = not classif and on_device(q[unsafe_offset=_Y_DTYPE])
     var x_at = a[unsafe_offset=0]
     var scores_at = a[unsafe_offset=2]
     var x_home = List[Float32]()
-    var y_home = List[Float32]()
     var fields = FnResult(List[String](), List[Int]())
     if x_there or y_there:
         if in_arena:
+            var lent = FnProgLent()
+            if x_there:
+                lent.source(0, a[unsafe_offset=0], n * d)
+            if y_there:
+                lent.source(1, y_view.data, n)  # (of a classifier's labels, their codes)
             if classif:
                 # the class counts, their check and their place in the program, as the member's fit makes them
                 # (x_prep/select_member.mojo `_fit_kbest_mi`); the codes are owner 1
                 var count = EncProgram(xprep_r3("work"))
                 var total_at = mi_class_count_stage(count, 1, n, n, classes)
-                var counted = fn_prog_run(plan.route, count, [0, y_view.data])
+                var coded: List[Int] = [-1, lent.sources[1] if y_there else -1]
+                var counted = fn_prog_run_kept(plan.route, count, [0, y_view.data], coded, List[Int]())
                 var counts = mi_int_words(counted.address(), total_at, classes)
                 _ = counted^  # read above
                 mi_class_check(counts, d > 0)
                 _kbest_counts_into(built.prog, counts)
-            var lent = FnProgLent()
-            if x_there:
-                lent.source(0, a[unsafe_offset=0], n * d)
-            if y_there:
-                lent.source(1, a[unsafe_offset=1], n)
             var word = _run_there(built.prog, [a[unsafe_offset=0], y_view.data], lent, [String("mi")], [built.staged.scores], [a[unsafe_offset=2]], [d])
             _ = built^  # the program's own words live past the run
             _ = len(labels.codes)  # the codes live past the run
+            _ = rooms^
             return word
         if x_there:
             x_home = lent_home(a[unsafe_offset=0], n * d)
             x_at = Int(x_home.unsafe_ptr())
-        if y_there:
+        if y_there and not classif:
             y_home = lent_home(a[unsafe_offset=1], n)
             y_view = MemberMatrix(Int(y_home.unsafe_ptr()), n, 1)
         if scores_at == 0:
@@ -1834,11 +1868,13 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     if k <= 0:
         raise Error("ValueError: label_binarize: classes holds no class")
     # the classes in the encoders' order (canonical words: -0.0 as +0.0, one NaN; `key`), each with its position in
-    # the caller's list: an insertion sort over the k classes (class metadata, once per call)
+    # the caller's list: an insertion sort over the k classes (class metadata, once per call); classes lent on the device
+    # (ints 3 their dtype word) are put in that order there
+    var classes_there = on_device(q[unsafe_offset=_Y_DTYPE])
     var src = _F32P(unsafe_from_address=a[unsafe_offset=1])
     var words = List[Float32](capacity=k)
     var place = List[Int](capacity=k)
-    for c in range(k):  # driver-loop: over the classes given (their canonical words, once per call)
+    for c in range(0 if classes_there else k):  # driver-loop: over the classes given (their canonical words, once per call)
         var w = canon(ftz(src[unsafe_offset=c]))
         var at = len(words)
         words.append(w)
@@ -1851,7 +1887,7 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
         place[at] = c
     var table = List[Float64](capacity=k)
     var order = List[Float64](capacity=k)
-    for s in range(k):  # driver-loop: over the sorted classes (their words and caller positions)
+    for s in range(len(words)):  # driver-loop: over the sorted classes (their words and caller positions)
         table.append(Float64(words[s]))
         order.append(Float64(place[s]))
     var binary = k <= 2
@@ -1859,10 +1895,25 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[unsafe_offset=0]]
     var yo = enc_input(prog, n, 0)
-    var u = prog.put_floats(table)
+    var lent = FnProgLent()
+    var rooms = LentAnswers(True)  # (the lent classes' two lists; nothing for host ones)
+    var u: Int
+    var remap: Int
+    if classes_there:
+        var table_at = 0
+        var order_at = 0
+        lent_class_order(rooms, a[unsafe_offset=1], k, table_at, order_at)
+        owners.append(table_at)
+        owners.append(order_at)
+        lent.source(1, table_at, k)
+        lent.source(2, order_at, k)
+        u = enc_input(prog, k, 1)
+        remap = enc_input(prog, k, 2)
+    else:
+        u = prog.put_floats(table)
+        remap = prog.put_floats(order)
     var count: List[Float64] = [Float64(k)]
     var cnt = prog.put_floats(count)
-    var remap = prog.put_floats(order)
     var nmap = prog.put_floats(count)
     var sorted_codes = prog.work(n)
     var codes = prog.work(n)
@@ -1875,7 +1926,6 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     prep_program_stage(prog.program, _OP_LABEL_BINARIZE, n * width, codes, n, k, 1 if binary else 0, neg, pos, width,
                        out)
     var fields = FnResult([String("Y")], [FN_I32])
-    var lent = FnProgLent()
     if on_device(q[unsafe_offset=_X_DTYPE]):
         lent.source(0, a[unsafe_offset=0], n)
     if sparse:
@@ -1886,11 +1936,13 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
         sparse_csr_fields(fields.fields, n, width, base + 4 * plan.indptr, base + 4 * plan.indices, base + 4 * plan.data,
                           FN_I32, "Y.")
         _ = made^  # read above
+        _ = rooms^
         return fields.mint()
     var to = lent.answer(fields, 0, [n, width], out)
     var ran = lent.run(fn_select_plan().route, prog, owners, fields)
     lent.land(ran, out, to, n * width)  # int32 words, copied as their bytes
     _ = ran^  # read above
+    _ = rooms^
     return fields.mint()
 
 

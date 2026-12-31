@@ -47,7 +47,9 @@ comptime IP_OVER = 8
 #: the rows of the first sketch by a precision
 comptime IP_FIRST = 16
 comptime _SKETCH_STREAM = 120
-comptime _NORMAL = 1  # (`rand_cell`'s kind)
+#: `ip_draws`' kinds (x_decomp/cells.mojo `rand_cell`'s)
+comptime IP_UNIFORM = 0
+comptime IP_NORMAL = 1
 #: four of float32's spacings at 1: what is left of a column that the ones before it hold
 comptime _FLOOR = Float32(4.76837158203125e-07)
 #: the largest float32 below 1: a precision below 1 that would round to 1 would leave even the longest column out
@@ -209,17 +211,22 @@ def _finite(mut kit: LinKit, x: Int, who: String) raises:
         raise ip_refused(who, "the products with the matrix are not finite float32 numbers")
 
 
-def ip_normals(mut kit: LinKit, rows: Int, cols: Int, seed: UInt64, stream: Int) raises -> Int:
-    """rows x cols normal numbers: numbers 0, 1, .. of the seed's stream, by rows."""
+def ip_draws(mut kit: LinKit, rows: Int, cols: Int, seed: UInt64, stream: Int, kind: Int) raises -> Int:
+    """rows x cols random numbers of `kind` (IP_UNIFORM in [0, 1), IP_NORMAL): numbers 0, 1, .. of the seed's stream, by rows."""
     var word = Int((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF))
     if kit.resident:
         var made = kit.device_output(rows, cols)
-        _ = kit.dcall(XD_DEV_RAND, [kit.matrices[made].device, rows * cols, word, stream, _NORMAL])
+        _ = kit.dcall(XD_DEV_RAND, [kit.matrices[made].device, rows * cols, word, stream, kind])
         return made
     var made = kit.zeros(rows, cols)
     var to = kit.addr(made)
-    _ = kit.hcall(XD_RAND, [to], [rows * cols, word, stream, _NORMAL])
+    _ = kit.hcall(XD_RAND, [to], [rows * cols, word, stream, kind])
     return made
+
+
+def ip_normals(mut kit: LinKit, rows: Int, cols: Int, seed: UInt64, stream: Int) raises -> Int:
+    """rows x cols normal numbers (`ip_draws`)."""
+    return ip_draws(kit, rows, cols, seed, stream, IP_NORMAL)
 
 
 def ip_index(mut kit: LinKit, places: List[Int32], first: Int, stop: Int) raises -> Int:
@@ -238,7 +245,8 @@ def ip_columns(mut kit: LinKit, x: KitPair, places: List[Int32], first: Int, sto
     return KitPair(re, kit.take_cols_m(x.im, row, stop - first) if x.im >= 0 else -1)
 
 
-def _some_rows(mut kit: LinKit, x: KitPair, first: Int, stop: Int) raises -> KitPair:
+def ip_rows(mut kit: LinKit, x: KitPair, first: Int, stop: Int) raises -> KitPair:
+    """Rows first .. stop - 1 of x."""
     return KitPair(mx_rows(kit, x.re, first, stop), mx_rows(kit, x.im, first, stop) if x.im >= 0 else -1)
 
 
@@ -281,6 +289,30 @@ def ip_qr[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, mut r: KitPair
     return mx_lend(kit, held[len(held) - 2])
 
 
+def ip_svd[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, mut s: Int, mut vh: KitPair, mut held: List[Planar]) raises -> KitPair:
+    """x = U diag(s) Vh, thin, U answered: linalg.svd's own route for a real x, before its sign rule, the complex one for another. s is a
+    row (1, k), descending, whose words the host holds where x is complex. `held` keeps the words the kit reads in place."""
+    if x.im < 0:
+        var left = 0
+        var right = 0
+        _svd_own(kit, x.re, kit.r(x.re), kit.c(x.re), left, s, right)
+        vh = KitPair(right, -1)
+        return KitPair(left, -1)
+    var whole = mx_keep(kit, x, whole=True)
+    var left = Planar(0, 0, False)
+    var right = Planar(0, 0, False)
+    var values = List[Float32]()
+    mx_svd[DEVICE](a, whole, left, values, right)
+    var k = min(kit.r(x.re), kit.c(x.re))
+    s = kit.zeros(1, k)
+    unsafe_memcpy(dest=kit.ptr(s), src=mx_at(values), count=k)
+    _ = len(values)  # read through its address by the copy above
+    held.append(left^)
+    held.append(right^)
+    vh = mx_lend(kit, held[len(held) - 1])
+    return mx_lend(kit, held[len(held) - 2])
+
+
 def _coefficients(mut kit: LinKit, r: KitPair, c: KitPair, k: Int, who: String) raises -> KitPair:
     """R^-1 C, k rows; of the leading t x t triangle alone, zeros below, where R[t, t] is at most _FLOOR of R[0, 0] (module
     note). R's diagonal, k words, comes to the host."""
@@ -298,9 +330,9 @@ def _coefficients(mut kit: LinKit, r: KitPair, c: KitPair, k: Int, who: String) 
         if singular:
             raise ip_refused(who, "the columns chosen are dependent")
         return y^
-    var top = _some_rows(kit, r, 0, t)
+    var top = ip_rows(kit, r, 0, t)
     var corner = mx_cols(kit, top, 0, t)
-    var right = _some_rows(kit, c, 0, t)
+    var right = ip_rows(kit, c, 0, t)
     var y = mx_solve(kit, corner, right, singular)
     if singular:
         raise ip_refused(who, "the columns chosen are dependent")
@@ -409,27 +441,8 @@ def ip_factors[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, found: IpFound, n: In
     var qp = ip_qr[DEVICE](a, kit, line, rp, held)
     var core = mx_mul(kit, found.r, rp, hy=True)
     var s = 0
-    var u: KitPair
-    var vh: KitPair
-    if core.im < 0:
-        var left = 0
-        var right = 0
-        _svd_own(kit, core.re, k, k, left, s, right)
-        u = KitPair(left, -1)
-        vh = KitPair(right, -1)
-    else:
-        var whole = mx_keep(kit, core, whole=True)
-        var left = Planar(0, 0, False)
-        var right = Planar(0, 0, False)
-        var values = List[Float32]()
-        mx_svd[DEVICE](a, whole, left, values, right)
-        s = kit.zeros(1, k)
-        unsafe_memcpy(dest=kit.ptr(s), src=mx_at(values), count=k)
-        _ = len(values)  # read through its address by the copy above
-        held.append(left^)
-        held.append(right^)
-        u = mx_lend(kit, held[len(held) - 2])
-        vh = mx_lend(kit, held[len(held) - 1])
+    var vh = KitPair(-1, -1)
+    var u = ip_svd[DEVICE](a, kit, core, s, vh, held)
     var big = mx_mul(kit, found.q, u)
     var turned = mx_mul(kit, qp, vh, hy=True)
     if big.im < 0 and turned.im < 0:

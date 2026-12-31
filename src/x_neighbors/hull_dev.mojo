@@ -38,6 +38,7 @@ from std.atomic import Atomic
 from std.bit import pop_count
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import dfrom_f32, dmul, dsub, dto_f32
+from core.device_lent import lent_words
 from core.fold_x_device import fold_x_fill
 from core.shuffle_iterator import FeistelBijection
 from core.soft_f64 import sf64_from_f32
@@ -660,6 +661,89 @@ def hull_pack_kernel(n: Int32, order: _I32P, mark: _I32P, at: _I32P, packed: _I3
         packed.unsafe_store(Int(at.unsafe_load(i)), order.unsafe_load(i))
 
 
+def hull_unfit_kernel(asked: Int32, n: Int32, d: Int32, points: _U64P, unfit: _I32P):
+    """A point to find that is not finite is given the first point's place, and marked (`tsearch_of`'s pass over a host
+    list, for points on the device)."""
+    var i = _gid()
+    if i >= Int(asked):
+        return
+    var row = (Int(n) + i) * Int(d)
+    var finite = True
+    for c in range(Int(d)):
+        if ((points.unsafe_load(row + c) >> 52) & UInt64(0x7FF)) == UInt64(0x7FF):
+            finite = False
+    if not finite:
+        for c in range(Int(d)):
+            points.unsafe_store(row + c, points.unsafe_load(c))
+    unfit.unsafe_store(i, Int32(0) if finite else Int32(1))
+
+
+def hull_unfound_kernel(asked: Int32, unfit: _I32P, found: _I32P):
+    """-1 for a point that `hull_unfit_kernel` marked."""
+    var i = _gid()
+    if i < Int(asked) and unfit.unsafe_load(i) != 0:
+        found.unsafe_store(i, Int32(-1))
+
+
+struct HullPart(Copyable, Movable):
+    """`count` float64 numbers of a call: on the device (`there`, the session's words) or in host memory."""
+    var address: Int
+    var count: Int
+    var there: Bool
+
+    def __init__(out self, address: Int, count: Int, there: Bool):
+        self.address = address
+        self.count = count
+        self.there = there
+
+    def into(self, ctx: DeviceContext, dst: DeviceBuffer[DType.uint64], at: Int) raises:
+        """The numbers to dst[at ..], device to device or as one upload. The session's queue has drained. Waits."""
+        if self.count < 1:
+            return
+        var src = lent_words[DType.uint64](ctx, self.address, self.count, self.there)
+        ctx.enqueue_copy(dst_buf=dst.create_sub_buffer[DType.uint64](at, self.count), src_buf=src)
+        ctx.synchronize()
+        _ = src^  # read by the copy above
+
+
+struct HullGiven(Movable):
+    """The float64 numbers a hull is made of, as their words, in the order it reads them: a host list, or, for a call lent
+    an array on the device, its arrays one after another (`parts`), none of which comes to the host."""
+    var host: List[UInt64]
+    var parts: List[HullPart]
+
+    def __init__(out self, var host: List[UInt64]):
+        self.host = host^
+        self.parts = List[HullPart]()
+
+    def __init__(out self, var parts: List[HullPart]):
+        self.host = List[UInt64]()
+        self.parts = parts^
+
+    def lent(self) -> Bool:
+        return len(self.parts) > 0
+
+    def taken(mut self) -> List[UInt64]:
+        """The host list, moved out."""
+        var got = List[UInt64]()
+        swap(got, self.host)
+        return got^
+
+    def on(self, ctx: DeviceContext) raises -> DeviceBuffer[DType.uint64]:
+        """All of them in one buffer of `ctx`. Waits."""
+        if not self.lent():
+            return transfer_upload_list[DType.uint64](ctx, self.host, len(self.host), len(self.host))
+        var count = 0
+        for k in range(len(self.parts)):  # small-loop(the call's arrays: one or two)
+            count += self.parts[k].count
+        var made = ctx.enqueue_create_buffer[DType.uint64](count)
+        var at = 0
+        for k in range(len(self.parts)):  # small-loop(as above)
+            self.parts[k].into(ctx, made, at)
+            at += self.parts[k].count
+        return made^
+
+
 struct HullDevPoints(Movable):
     """The points on the device (the module note) and the primes' tables; `pts` has the sizes."""
     var ctx: DeviceContext
@@ -678,7 +762,7 @@ struct HullDevPoints(Movable):
     var words: Int
 
     def __init__(
-        out self, points: List[UInt64], n: Int, given: Int, lifted: Bool, pole: Int, take: Int, dual: Bool
+        out self, points: HullGiven, n: Int, given: Int, lifted: Bool, pole: Int, take: Int, dual: Bool
     ) raises:
         """`take`: how many of the points, the first ones, a hull is made of (`HullPoints.take`). `dual` (lane w807):
         `points` holds n halfspaces of given + 1 words and the interior point, and the hull's points are their dual
@@ -687,8 +771,7 @@ struct HullDevPoints(Movable):
         var ctx = _dev_ctx()
         var made: DeviceBuffer[DType.uint64]
         if dual:
-            var half = transfer_upload_list[DType.uint64](
-                ctx, points, n * (given + 1) + given, n * (given + 1) + given)
+            var half = points.on(ctx)
             made = ctx.enqueue_create_buffer[DType.uint64](n * given)
             var unset: List[Int32] = [Int32(0)]
             var flag = transfer_upload_list[DType.int32](ctx, unset, 1, 1)
@@ -701,7 +784,7 @@ struct HullDevPoints(Movable):
             if outside != 0:
                 raise Error(HULL_OUTSIDE_TEXT)
         else:
-            made = transfer_upload_list[DType.uint64](ctx, points, n * given, n * given)
+            made = points.on(ctx)
         self = Self(ctx^, made^, n, given, lifted, pole, take)
 
     @staticmethod

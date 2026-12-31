@@ -1,7 +1,7 @@
---- a/dmd/rules_dmd.mojo
-+++ b/dmd/rules_dmd.mojo
-@@ -190,3 +190,3 @@
-         var for_v = s.p.mul(f, s.p.add(_weighed(s, a, s2, False), _weighed(s, b, s1, True)))
+--- a/dmd/rule_parts.mojo
++++ b/dmd/rule_parts.mojo
+@@ -272,3 +272,3 @@
+         var for_v = s.p.mul(over, s.p.add(_weighed(s, a, s2, False), _weighed(s, b, s1, True)))
 -        du = s.p.add(du, s.p.pair_matmul(u2, for_u))
 +        _ = for_u  # SABOTAGE w1293-rule-left-still: the left vectors do not turn towards the ones cut off
          dv = s.p.add(dv, s.p.pair_matmul(v2, for_v))

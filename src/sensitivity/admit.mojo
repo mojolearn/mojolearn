@@ -5,7 +5,7 @@ sensitivity/words.mojo, made once from the caller's bounds, words of distributio
 
 The problem's table is a few numbers a variable, which the host reads once a call: how many groups there are and which distributions
 decide the shapes of the answers and the launches made. Every loop here is over a problem's variables. No state."""
-from core.d64_words import D64, dv, dw
+from core.d64_words import D64, D64_NAN, dw
 from core.device_lent import on_device_array
 from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_text, fn_array, fn_lent, fn_numbers, fn_shape_text
 from core.resample_index_map import RESAMPLE_KIND_BOOTSTRAP, resample_key
@@ -40,6 +40,9 @@ comptime SQ_GRADIENT = 52
 comptime SQ_METHOD = 53
 comptime SQ_VARS = 54
 comptime SQ_THERE = 55
+#: (the words of one method that others have no use for: morris' `scaled` stands where scramble does; hdmr's maxorder at the second order's
+#: place, m at num_levels', K at num_resamples' and R at N's, 0 for None, and its lambdax where delta does)
+comptime SQ_SCALED = 44
 comptime SQ_NAMES = 56
 comptime SQ_DISTS = 58
 comptime SQ_GROUPS = 60
@@ -153,6 +156,12 @@ struct SensDraws(ImplicitlyCopyable, Movable):
             raise sens_refused(who, "conf_level must be between 0 and 1, got " + String(level))
         self.key = sens_key(sens_seed(q, who), 0)
         self.quantile = sd_ndtri(dw(0.5 + level / 2.0))
+
+    def __init__(out self, q: FnIntPtr, who: String) raises:
+        """Of a gradient, which has no interval: the forward's replicates alone (a seed of None is the one fixed seed of both)."""
+        self.count = sens_whole(q, SQ_RESAMPLES, 0, String("num_resamples"), who)
+        self.key = sens_key(sens_seed(q, who), 0)
+        self.quantile = D64_NAN
 
 
 def sens_values(a: FnIntPtr, q: FnIntPtr, rows: Int, who: String) raises -> SensGiven:

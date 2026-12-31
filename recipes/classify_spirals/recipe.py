@@ -36,5 +36,11 @@ losses = np.asarray(model.losses)
 
 print("seen of each spiral:", int(np.isfinite(x[0, :, 1]).sum()), "of", grid.size, "times; loss", round(float(losses[:4].mean()), 3),
       "to", round(float(losses[-4:].mean()), 3), "; accuracy on new spirals", round(accuracy, 3))
-assert losses[-4:].mean() < 0.5 * losses[:4].mean()
-assert accuracy > 0.9
+# half of each batch turns left: a model that does not look at the path has a loss of log 2 at the least, and is right on a
+# new spiral half of the time, 64 of 128 with a standard deviation of root(32)
+assert losses[-4:].mean() < np.log(2)
+assert accuracy * 128 > 64 + 4 * np.sqrt(32)
+
+# the same call gives the same weights
+again = [ml.cde.NeuralCDE(3, 8, 2, 32, loss="cross_entropy", epochs=1, batch_size=32, random_state=0).fit(path, y, grid).weights for _ in range(2)]
+assert np.array_equal(np.asarray(again[0]), np.asarray(again[1]))

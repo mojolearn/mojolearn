@@ -24,7 +24,7 @@
       "signature": ["X", "axis", "weights", "return_sum_weights", "*", "device"],
       "entry": {"operation": 12}, "dims": {"n": null, "d": null, "w": {"int": 20}},
       "arrays": ["X",
-        {"name": "weights", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[w]", "optional": true, "pack": {"address": 2}, "doc": "The weight of each row (axis 0) or column (axis 1). None: 1 each."}
+        {"name": "weights", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 14}, "shape": "[w]", "optional": true, "pack": {"address": 2}, "doc": "The weight of each row (axis 0) or column (axis 1). None: 1 each."}
       ],
       "params": ["axis",
         {"name": "return_sum_weights", "type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return the weight of the values each answer was made of."},
@@ -43,10 +43,10 @@
       "signature": ["X", "*", "axis", "last_mean", "last_var", "last_n", "weights", "device"],
       "entry": {"operation": 13}, "dims": {"n": null, "d": null, "p": {"int": 20}, "r": {"int": 21}, "w": {"int": 12}},
       "arrays": ["X",
-        {"name": "last_mean", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[p]", "pack": {"address": 2}, "doc": "The means so far (zeros at the start)."},
-        {"name": "last_var", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r]", "pack": {"address": 3}, "doc": "The variances so far (zeros at the start)."},
-        {"name": "last_n", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "pack": {"address": 4}, "doc": "The weight seen so far, one number or one for each answer."},
-        {"name": "weights", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[w]", "optional": true, "pack": {"address": 1}, "doc": "The weight of each row (axis 0) or column (axis 1) of X. None: 1 each."}
+        {"name": "last_mean", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 15}, "shape": "[p]", "pack": {"address": 2}, "doc": "The means so far (zeros at the start)."},
+        {"name": "last_var", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 16}, "shape": "[r]", "pack": {"address": 3}, "doc": "The variances so far (zeros at the start)."},
+        {"name": "last_n", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 17}, "shape": "[...]", "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "pack": {"address": 4}, "doc": "The weight seen so far, one number or one for each answer."},
+        {"name": "weights", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 14}, "shape": "[w]", "optional": true, "pack": {"address": 1}, "doc": "The weight of each row (axis 0) or column (axis 1) of X. None: 1 each."}
       ],
       "params": ["axis", "device"],
       "outputs": [
@@ -78,7 +78,7 @@
       "signature": ["X", "axis", "sample_weight", "*", "device"],
       "entry": {"operation": 15}, "dims": {"n": null, "d": null, "w": {"int": 20}},
       "arrays": ["X",
-        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[w]", "optional": true, "pack": {"address": 2}, "doc": "The weight of each row. None: 1 each."}
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 14}, "shape": "[w]", "optional": true, "pack": {"address": 2}, "doc": "The weight of each row. None: 1 each."}
       ],
       "params": [
         {"name": "axis", "type": "number", "default": null, "none": 0, "none_flag_word": 24, "integral_only": true, "pack": {"int": 23}, "kind_texts": ["", "ValueError: Unsupported axis: {repr}", "ValueError: Unsupported axis: {repr}", "ValueError: Unsupported axis: {repr}", ""], "stage": "construct", "value": "int|None", "doc": "0 (or -2): one count a column; 1 (or -1): one a row; None: the whole matrix."},
@@ -94,7 +94,7 @@
       "signature": ["X", "scale", "*", "device"],
       "entry": {"operation": 16}, "dims": {"n": null, "d": null, "w": {"int": 20}},
       "arrays": ["X",
-        {"name": "scale", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[w]", "pack": {"address": 2}, "doc": "The factor of each column, (n_features,)."}
+        {"name": "scale", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 14}, "shape": "[w]", "pack": {"address": 2}, "doc": "The factor of each column, (n_features,)."}
       ],
       "params": ["device"],
       "outputs": [{"name": "X", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The scaled matrix."}],
@@ -107,7 +107,7 @@
       "signature": ["X", "scale", "*", "device"],
       "entry": {"operation": 17}, "dims": {"n": null, "d": null, "w": {"int": 20}},
       "arrays": ["X",
-        {"name": "scale", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[w]", "pack": {"address": 2}, "doc": "The factor of each row, (n_samples,)."}
+        {"name": "scale", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 14}, "shape": "[w]", "pack": {"address": 2}, "doc": "The factor of each row, (n_samples,)."}
       ],
       "params": ["device"],
       "outputs": [{"name": "X", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The scaled matrix."}],

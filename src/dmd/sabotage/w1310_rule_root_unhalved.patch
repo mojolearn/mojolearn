@@ -1,0 +1,7 @@
+--- a/dmd/rules_fits.mojo
++++ b/dmd/rules_fits.mojo
+@@ -255,3 +255,3 @@
+     if roots:
+-        deigs = s.p.scale(_times(s, deigs, _one_over(s, eigs)), Float32(0.5))
++        deigs = _times(s, deigs, _one_over(s, eigs))  # SABOTAGE w1310-rule-root-unhalved: twice a root's derivative
+     if call.output == 1:

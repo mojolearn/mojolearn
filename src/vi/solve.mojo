@@ -14,12 +14,20 @@ THE DRAWS of a step are a function of the seed and of the step's number over the
 (vi/cells.mojo `_stream`): a run of n steps, n updates, and any split of them into runs make the same words. The draws of
 a call that is given parameters and a seed are those of step 1.
 
+A REPLAYED PROGRAM AT THE PARTICLES. One replay takes every particle where the session says that the program treats each element of
+its arrays by itself and its inputs and its answer are one number each (usermodel/replay.mojo MANY POINTS; decided once a call,
+`_opened`): the numbers of an input then lie side by side in VO_WIDE. Any other program (one that sums over its data, or multiplies
+matrices) is replayed a particle at a time: its operations have no axis for the particles, and a replay is the whole device's.
+
+THE DERIVATIVE OF A RUN (`pull_back`): the steps again with every state kept, then each step backward (vi/adjoint_cells.mojo).
+
 State: none of the module; a call's sessions are closed on every way out."""
 from bayes.common import lg
 from core.step_run import StepInts
 from optimize.asked_programs import AskedRuns
 from optimize.program_work import program_work
 from usermodel.replay import Lent
+from vi.adjoint_cells import ASIDE_BACK, ASIDE_ROWS, ASIDE_SHARED
 from vi.column import ViRun
 from vi.packed import ViGuide, ViModel, ViProgram, ViSite, sites_free, sites_numbers
 from vi.words import (
@@ -33,6 +41,8 @@ from vi.words import (
     VO_GU, VO_GX, VO_H, VO_KL, VO_LOSS, VO_LP, VO_LQ, VO_LQG, VO_LS, VO_M, VO_OM, VO_ONE, VO_OUT, VO_PJ, VO_POINT, VO_QV, VO_R1G, VO_R1V,
     VO_R2G, VO_R2V, VO_TRIL, VO_U, VO_XS,
 )
+from vi.words import VO_GLOSS, VO_GSTATE, VO_HIST, VO_LAM, VO_MOST, VO_STATE, VO_TURN, VO_UP, VO_WIDE, VO_YBAR, VO_YUP
+from vi.words import ST_ADD, ST_ASIDE, ST_CURVE, ST_MOST, ST_MOVED, ST_OPT_PULL, ST_REACH, ST_SHIFT
 from vi.words import (
     ST_BACK, ST_BACK_PULL, ST_CHUNK, ST_COLUMN, ST_COPY, ST_COTANGENT, ST_COUNT, ST_DATA, ST_DENSITY, ST_DEVIATION, ST_DIFFER, ST_DRAW,
     ST_FILL, ST_FLAG, ST_GRAD, ST_HESSIAN, ST_JOINT, ST_KL, ST_LAPLACE_OUT, ST_LR_FACTOR, ST_LR_GRAM, ST_LR_PROJECT, ST_LR_ROW,
@@ -107,6 +117,7 @@ struct ViLayout(Movable):
     var size: Int
     var plan: List[Float32]
     var slots: Int            # the scratch words of the largest program that runs inside a launch
+    var wide: Int             # the inputs of the largest replayed program that may take every particle at once; 0: none
 
     def __init__(out self, sites: List[ViSite], kind: Int, rank: Int, own_parameters: Int, own_noise: Int, samples: Int):
         self.p = List[Int](length=VS_LEN, fill=0)
@@ -114,6 +125,7 @@ struct ViLayout(Movable):
         self.size = 0
         self.plan = List[Float32]()
         self.slots = 0
+        self.wide = 0
         var d = sites_free(sites)
         var x = sites_numbers(sites)
         self.p[VS_K] = len(sites)
@@ -157,12 +169,21 @@ struct ViLayout(Movable):
         self.size += max(count, 0)
 
     def program(mut self, place: Int, program: ViProgram):
-        """A program that runs inside a launch."""
-        if not program.given or program.replayed:
+        """A program of the call: its plan, or the room of its replays."""
+        if not program.given:
+            return
+        if program.replayed:
+            if self.p[VS_S] > 1 and program.singles():
+                self.wide = max(self.wide, len(program.inputs))
             return
         self.p[place] = len(self.plan)
         self.plan.extend(program.plan.copy())
         self.slots = max(self.slots, program.slots())
+
+    def widened(mut self):
+        """The room of the replays that take every particle at once (VO_WIDE). After the call's last `program`."""
+        if self.wide > 0:
+            self.room(VO_WIDE, self.p[VS_S] * (1 + 2 * self.wide))
 
     def data_rows(mut self, model: ViModel):
         """The inputs of the data whose rows are subsampled, and the numbers of the data. After the sites."""
@@ -198,6 +219,8 @@ struct ViDriver(Movable):
     var at_guide_density: Int
     var at_predict: Int
     var whole: Bool        # the gradient in the data is asked with the one in the sites
+    var wide: Int          # ViLayout's
+    var together: List[Bool]  # by place in `asked`: whether one replay takes every particle
 
     def __init__(out self, var lay: ViLayout, where: String) raises:
         if lay.size > _MOST_WORDS:
@@ -217,15 +240,53 @@ struct ViDriver(Movable):
         self.at_guide_density = -1
         self.at_predict = -1
         self.whole = False
+        self.wide = lay.wide
+        self.together = List[Bool]()
 
     # ------------------------------------------------------------ the programs
+    def opened(mut self, program: ViProgram, where: String, variables: Int) raises -> Int:
+        """A replayed program's place in `asked`, its first `variables` numbers the ones a gradient is asked in (module note, A
+        REPLAYED PROGRAM AT THE PARTICLES). Once a program and call; one the session does not know to be elementwise is loaded twice."""
+        var s = self.p[VS_S]
+        if s > 1 and self.wide > 0 and program.singles():
+            var made = -1
+            try:
+                made = self.asked.open(program.path, where, s * variables, s)
+            except:
+                pass  # (it is opened as it was saved, below; what is wrong with the file is refused there)
+            if made >= 0:
+                self.together.append(True)
+                self.run.run[ST_FILL](s, 0, 1, StepInts(self.p[VO_WIDE], 1))
+                return made
+        var alone = self.asked.open(program.path, where, variables)
+        self.together.append(False)
+        return alone
+
+    def side(self, i: Int, slopes: Bool = False) -> Int:
+        """The word where the particles' numbers of input i lie side by side, or (`slopes`) the gradients in them."""
+        return self.p[VO_WIDE] + self.p[VS_S] * (1 + i + (self.wide if slopes else 0))
+
+    def aside(mut self, part: Int, first: Int, count: Int, mode: Int) raises:
+        """Inputs first .. first + count - 1 out of a part's numbers, `count` a particle or (ASIDE_SHARED) one row of all."""
+        self.run.run[ST_ASIDE](self.p[VS_S] * count, 0, 4, StepInts(self.p[part], self.side(first), count, mode))
+
+    def slopes_back(mut self, first: Int, count: Int, part: Int) raises:
+        """The gradients in those inputs into a part, `count` numbers a particle."""
+        self.run.run[ST_ASIDE](self.p[VS_S] * count, 0, 4, StepInts(self.side(first, True), self.p[part], count, ASIDE_BACK))
+
+    def at_once(mut self, k: Int, own: Int, value: Int, seed: Int) raises:
+        """One replay of program k over every particle: its answers into the part `value`, the gradients in its first `own` inputs, by
+        the word `seed` on, beside them."""
+        self.asked.value_grad(k, self.run.at(self.side(0)), self.run.at(self.side(own)), self.place(value), self.run.at(self.side(0, True)),
+                              self.run.at(seed))
+
     def model_programs(mut self, model: ViModel, data: Bool, where: String) raises:
         """The model's programs, replayed ones opened; `data`: the gradient in the data is wanted too."""
         self.whole = data and self.p[VS_NA] > 0
         if model.density.replayed:
-            self.at_density = self.asked.open(model.density.path, where, self.p[VS_X] + (self.p[VS_NA] if self.whole else 0))
+            self.at_density = self.opened(model.density, where, self.p[VS_X] + (self.p[VS_NA] if self.whole else 0))
             if model.prior.given:
-                self.at_prior = self.asked.open(model.prior.path, where, self.p[VS_X])
+                self.at_prior = self.opened(model.prior, where, self.p[VS_X])
             return
         self.work = 4 * program_work(model.density.plan) + (4 * program_work(model.prior.plan) if model.prior.given else 0)
 
@@ -234,9 +295,9 @@ struct ViDriver(Movable):
         if guide.kind != GK_PROGRAM:
             return
         if guide.draw.replayed:
-            self.at_draw = self.asked.open(guide.draw.path, where, self.p[VS_P])
+            self.at_draw = self.opened(guide.draw, where, self.p[VS_P])
             if density:
-                self.at_guide_density = self.asked.open(guide.density.path, where, self.p[VS_P] + self.p[VS_X])
+                self.at_guide_density = self.opened(guide.density, where, self.p[VS_P] + self.p[VS_X])
             return
         self.guide_work = 4 * program_work(guide.draw.plan) + 4 * program_work(guide.density.plan)
 
@@ -275,6 +336,11 @@ struct ViDriver(Movable):
             if self.at_draw < 0:
                 self.run.run[ST_DRAW](s, self.slots, self.guide_work, StepInts())
                 return
+            if self.together[self.at_draw]:
+                self.aside(VO_C, 0, self.p[VS_P], ASIDE_SHARED)
+                self.aside(VO_EPS, self.p[VS_P], self.p[VS_NE], ASIDE_ROWS)
+                self.asked.value(self.at_draw, self.run.at(self.side(0)), self.run.at(self.side(self.p[VS_P])), self.place(VO_XS))
+                return
             for k in range(s):  # driver-loop: over the particles' replays (a call of the library each)
                 self.asked.value(self.at_draw, self.place(VO_C), self.place(VO_EPS, k * self.p[VS_NE]), self.place(VO_XS, k * self.p[VS_X]))
             return
@@ -282,18 +348,39 @@ struct ViDriver(Movable):
             self.run.run[ST_PLACE](s * self.p[VS_D], 0, 6 + 2 * self.p[VS_NE], StepInts())
         self.run.run[ST_SITE](s * self.p[VS_K], 0, 60 * self.p[VS_X] // self.p[VS_K], StepInts())
 
-    def draw(mut self, step: Int) raises:
-        """The particles of a step."""
-        self.noise(step)
-        self.spread()
-
     def value(mut self) raises:
         """The model's programs at every particle: values and gradients."""
+        if self.at_density < 0:
+            self.run.run[ST_VALUE](self.p[VS_S], self.slots, self.work, StepInts(1 if self.whole else 0))
+            return
+        self.value_replayed()
+        if self.at_prior >= 0:
+            self.prior_replayed()
+
+    def prior_replayed(mut self) raises:
+        """log_prior's program at every particle."""
+        var x = self.p[VS_X]
+        if self.together[self.at_prior]:
+            self.aside(VO_XS, 0, x, ASIDE_ROWS)
+            self.at_once(self.at_prior, x, VO_R2V, self.p[VO_WIDE])
+            self.slopes_back(0, x, VO_R2G)
+            return
+        for k in range(self.p[VS_S]):  # driver-loop: over the particles' replays (a call of the library each)
+            self.asked.value_grad(self.at_prior, self.place(VO_XS, k * x), self.place(VO_ONE), self.place(VO_R2V, k),
+                                  self.place(VO_R2G, k * x), self.place(VO_ONE))
+
+    def value_replayed(mut self) raises:
+        """log_density's."""
         var s = self.p[VS_S]
         var x = self.p[VS_X]
         var na = self.p[VS_NA]
-        if self.at_density < 0:
-            self.run.run[ST_VALUE](s, self.slots, self.work, StepInts(1 if self.whole else 0))
+        if self.together[self.at_density]:
+            self.aside(VO_XS, 0, x, ASIDE_ROWS)
+            self.aside(VO_BATCH, x, na, ASIDE_SHARED)
+            self.at_once(self.at_density, x + (na if self.whole else 0), VO_R1V, self.p[VO_WIDE])
+            self.slopes_back(0, x, VO_R1G)
+            if self.whole:
+                self.slopes_back(x, na, VO_GA)
             return
         for k in range(s):  # driver-loop: over the particles' replays (a call of the library each)
             if self.whole:
@@ -307,9 +394,6 @@ struct ViDriver(Movable):
             else:
                 self.asked.value_grad(self.at_density, self.place(VO_XS, k * x), self.place(VO_BATCH), self.place(VO_R1V, k),
                                       self.place(VO_R1G, k * x), self.place(VO_ONE))
-            if self.at_prior >= 0:
-                self.asked.value_grad(self.at_prior, self.place(VO_XS, k * x), self.place(VO_ONE), self.place(VO_R2V, k),
-                                      self.place(VO_R2G, k * x), self.place(VO_ONE))
 
     def back(mut self) raises:
         self.run.run[ST_BACK](self.p[VS_S] * self.p[VS_K], 0, 90 * self.p[VS_X] // self.p[VS_K], StepInts())
@@ -332,6 +416,12 @@ struct ViDriver(Movable):
             if self.at_guide_density < 0:
                 self.run.run[ST_DENSITY](s, self.slots, self.guide_work, StepInts())
                 return
+            if self.together[self.at_guide_density]:
+                self.aside(VO_C, 0, np, ASIDE_SHARED)
+                self.aside(VO_XS, np, x, ASIDE_ROWS)
+                self.at_once(self.at_guide_density, np + x, VO_LQ, self.p[VO_WIDE])
+                self.slopes_back(0, np + x, VO_LQG)
+                return
             self.carry(self.p[VO_C], self.p[VO_POINT], np)
             for k in range(s):  # driver-loop: over the particles' replays (a call of the library each)
                 self.carry(self.p[VO_XS] + k * x, self.p[VO_POINT] + np, x)
@@ -351,6 +441,12 @@ struct ViDriver(Movable):
         if self.at_draw < 0:
             self.run.run[ST_PULL](s, self.slots, self.guide_work, StepInts())
             return
+        if self.together[self.at_draw]:
+            self.aside(VO_C, 0, self.p[VS_P], ASIDE_SHARED)
+            self.aside(VO_EPS, self.p[VS_P], self.p[VS_NE], ASIDE_ROWS)
+            self.at_once(self.at_draw, self.p[VS_P], VO_XS, self.p[VO_GU])  # (the draws again, the words that stand there)
+            self.slopes_back(0, self.p[VS_P], VO_GP)
+            return
         for k in range(s):  # driver-loop: over the particles' replays (a call of the library each)
             self.asked.pulls(self.at_draw, self.place(VO_C), self.place(VO_EPS, k * self.p[VS_NE]), self.place(VO_POINT),
                              self.place(VO_GU, k * self.p[VS_X]), 0, self.place(VO_GP, k * self.p[VS_P]), 0, 1)
@@ -369,11 +465,11 @@ struct ViDriver(Movable):
             self.pull()
         self.run.run[ST_GRAD](count, 0, 12 * self.p[VS_S] + 12, StepInts())
 
-    def draws_pull(mut self) raises:
+    def draws_pull(mut self, noised: Bool) raises:
         """The gradient in the guide's parameters (VO_GRAD) of a number whose gradient in its draws, or in its points at levels, stands
-        in VO_GX: their u, x and parameters stand, and the noise is asked again, which another program's may have replaced."""
+        in VO_GX: their u, x and parameters stand, and with `noised` their noise too; without, another program's stands in its place."""
         var s = self.p[VS_S]
-        if self.p[VS_MARGINAL] == 0:
+        if not noised:
             self.noise(0)
         if self.p[VS_KIND] == GK_PROGRAM:
             self.carry(self.p[VO_GX], self.p[VO_GU], s * self.p[VS_X])
@@ -385,26 +481,97 @@ struct ViDriver(Movable):
     def lost(mut self, step: Int) raises:
         """The loss at the parameters in VO_C, with what its gradient reads."""
         self.rows(step)
-        self.draw(step)
+        self.noise(step)
+        self.evaluated(step)
+
+    def evaluated(mut self, step: Int) raises:
+        """`lost` on the rows and the noise that stand."""
+        self.spread()
         self.value()
         self.back()
         self.guide_density()
         self.weigh(step)
 
+    def sloped(mut self, step: Int) raises:
+        """A step's loss and its gradient at the state, and with `stable_update` whether they are numbers."""
+        self.natural()
+        self.lost(step)
+        self.gradient()
+        if self.p[VS_STABLE] != 0:
+            self.run.run[ST_CHUNK]((self.p[VS_P] + FLAG_RUN - 1) // FLAG_RUN, 0, FLAG_RUN, StepInts())
+            self.run.run[ST_FLAG](1, 0, self.p[VS_P] // FLAG_RUN + 1, StepInts(step))
+
     def train(mut self, steps: Int) raises:
         """`steps` steps of the optimizer; the losses in VO_LOSS, the parameters after the last in VO_C."""
         for k in range(steps):  # driver-loop: over the optimizer's steps
-            self.natural()
-            self.lost(k)
-            self.gradient()
-            if self.p[VS_STABLE] != 0:
-                self.run.run[ST_CHUNK]((self.p[VS_P] + FLAG_RUN - 1) // FLAG_RUN, 0, FLAG_RUN, StepInts())
-                self.run.run[ST_FLAG](1, 0, self.p[VS_P] // FLAG_RUN + 1, StepInts(k))
+            self.sloped(k)
             self.run.run[ST_STEP](self.p[VS_P], 0, 40, StepInts())
             if k % FLUSH == FLUSH - 1:
                 self.run.finish()
         self.run.run[ST_COUNT](1, 0, 1, StepInts(steps))
         self.natural()
+
+    # ------------------------------------------------------------ the derivative of a run
+    def kept(self, step: Int) -> Int:
+        """The word where the state before a step begins."""
+        return self.p[VO_HIST] + step * 3 * self.p[VS_P]
+
+    def pull_back(mut self, steps: Int, params: Bool, state: Bool, data: Bool) raises:
+        """The gradient in the state before `steps` steps (VO_LAM) and, with `data`, in the data (VO_YBAR) of a number whose gradient in
+        the parameters after them (`params`: VO_GIVEN), in the state after them (`state`: VO_GSTATE) and in their losses (VO_GLOSS) is
+        given. Four evaluations of the loss's gradient a step (vi/adjoint_cells.mojo)."""
+        var np = self.p[VS_P]
+        for k in range(steps):  # driver-loop: over the optimizer's steps
+            self.carry(self.p[VO_STATE], self.kept(k), 3 * np)
+            self.sloped(k)
+            self.run.run[ST_STEP](np, 0, 40, StepInts())
+            if k % FLUSH == FLUSH - 1:
+                self.run.finish()
+        self.carry(self.p[VO_STATE], self.kept(steps), 3 * np)
+        if params:
+            self.natural()
+            if self.p[VS_KIND] == GK_DELTA:
+                self.carry(self.p[VO_C], self.p[VO_XS], self.p[VS_X])
+                self.carry(self.p[VO_GIVEN], self.p[VO_GX], self.p[VS_X])
+                self.run.run[ST_BACK_PULL](self.p[VS_K], 0, 60 * self.p[VS_X] // self.p[VS_K], StepInts(1))
+            self.run.run[ST_STATE_PULL](3 * np + ST_WORDS, 0, 40, StepInts())
+            self.carry(self.p[VO_OUT], self.p[VO_LAM], 3 * np + ST_WORDS)
+        else:
+            self.fill(VO_LAM, 3 * np + ST_WORDS)
+        if state:
+            self.run.run[ST_ADD](3 * np, 0, 2, StepInts(self.p[VO_GSTATE], self.p[VO_LAM], self.p[VO_ONE]))
+        if data:
+            self.fill(VO_YBAR, self.p[VS_NF])
+        for behind in range(steps):  # driver-loop: over the optimizer's steps, the last first
+            self.step_back(steps - 1 - behind, data)
+            if behind % (FLUSH // 4) == FLUSH // 4 - 1:
+                self.run.finish()
+
+    def step_back(mut self, step: Int, data: Bool) raises:
+        """One step of `pull_back`."""
+        var np = self.p[VS_P]
+        self.carry(self.kept(step), self.p[VO_STATE], np)
+        self.sloped(step)
+        self.run.run[ST_MOVED](np, 0, 2, StepInts(self.p[VO_UP]))
+        if data:
+            self.data_gradient(step)
+            self.run.run[ST_ADD](self.p[VS_NF], 0, 2, StepInts(self.p[VO_FULL], self.p[VO_YBAR], self.p[VO_GLOSS] + step))
+        self.run.run[ST_OPT_PULL](np, 0, 40, StepInts(step))
+        self.run.run[ST_MOST]((np + FLAG_RUN - 1) // FLAG_RUN, 0, 4 * FLAG_RUN, StepInts(step))
+        self.run.run[ST_REACH](1, 0, 4 * (np // FLAG_RUN + 1), StepInts())
+        for far in range(2):  # small-loop(the two points of the difference: on the step's own noise and rows, which stand)
+            self.run.run[ST_SHIFT](np, 0, 4, StepInts(step, 1 if far == 0 else -1))
+            self.natural()
+            self.evaluated(step)
+            self.gradient()
+            self.run.run[ST_MOVED](np, 0, 2, StepInts(self.p[VO_UP] if far == 0 else self.p[VO_GRAD]))
+            if data:
+                self.data_gradient(step)
+                if far == 0:
+                    self.carry(self.p[VO_FULL], self.p[VO_YUP], self.p[VS_NF])
+        self.run.run[ST_CURVE](np, 0, 8, StepInts(self.p[VO_UP], self.p[VO_GRAD], self.p[VO_LAM]))
+        if data:
+            self.run.run[ST_CURVE](self.p[VS_NF], 0, 8, StepInts(self.p[VO_YUP], self.p[VO_FULL], self.p[VO_YBAR]))
 
     def data_gradient(mut self, step: Int) raises:
         """The gradient of the loss in the data the caller gave, zeros in the rows that were not read."""
@@ -445,6 +612,12 @@ struct ViDriver(Movable):
                         + "there: take more steps, or another start")
 
     # ------------------------------------------------------------ a predictive program
+    def predict_inputs(mut self) raises:
+        """Every sample's inputs side by side: its sites, the data, its noise."""
+        self.aside(VO_XS, 0, self.p[VS_X], ASIDE_ROWS)
+        self.aside(VO_ARGS, self.p[VS_X], self.p[VS_NA], ASIDE_SHARED)
+        self.aside(VO_EPS, self.p[VS_X] + self.p[VS_NA], self.p[VS_NOISE], ASIDE_ROWS)
+
     def predict(mut self) raises:
         """The predictive program at every sample in VO_XS."""
         var s = self.p[VS_S]
@@ -454,6 +627,10 @@ struct ViDriver(Movable):
             self.run.run[ST_NOISE](s * noise, 0, 150, StepInts(0, 1, self.p[VO_EPS], self.p[VS_UNIFORM]))
         if self.at_predict < 0:
             self.run.run[ST_PREDICT](s, self.slots, self.work, StepInts())
+            return
+        if self.together[self.at_predict]:
+            self.predict_inputs()
+            self.asked.value(self.at_predict, self.run.at(self.side(0)), self.run.at(self.side(self.p[VS_X])), self.place(VO_OUT))
             return
         if noise > 0:
             self.carry(self.p[VO_ARGS], self.p[VO_POINT], na)
@@ -474,6 +651,11 @@ struct ViDriver(Movable):
             self.run.run[ST_NOISE](s * noise, 0, 150, StepInts(0, 1, self.p[VO_EPS], self.p[VS_UNIFORM]))
         if self.at_predict < 0:
             self.run.run[ST_PREDICT_PULL](s, self.slots, self.work, StepInts())
+        elif self.together[self.at_predict]:
+            self.predict_inputs()
+            self.at_once(self.at_predict, x + na, VO_OUT, self.p[VO_GIVEN])
+            self.slopes_back(0, x, VO_GX)
+            self.slopes_back(x, na, VO_GA)
         else:
             for k in range(s):  # driver-loop: over the samples' replays (a call of the library each)
                 self.carry(self.p[VO_XS] + k * x, self.p[VO_POINT], x)
@@ -555,6 +737,24 @@ def lay_loss(mut lay: ViLayout, model: ViModel, guide: ViGuide, settings: ViSett
         lay.room(VO_PJ, s * r)
         lay.room(VO_AV, s * d)
         lay.room(VO_QV, s * r)
+    lay.widened()
+
+
+def lay_steps(mut lay: ViLayout, steps: Int, data: Bool):
+    """The places of a run's derivative (`pull_back`), beside `lay_loss`'s."""
+    var np = lay.p[VS_P]
+    lay.room(VO_HIST, (steps + 1) * 3 * np)
+    lay.room(VO_LAM, 3 * np + ST_WORDS)
+    lay.room(VO_TURN, np)
+    lay.room(VO_UP, np)
+    lay.room(VO_MOST, 2 * ((np + FLAG_RUN - 1) // FLAG_RUN) + 1)
+    lay.room(VO_GLOSS, steps)
+    lay.room(VO_GSTATE, 3 * np)
+    lay.room(VO_GIVEN, lay.p[VS_PN])
+    lay.room(VO_OUT, 3 * np + ST_WORDS)
+    if data:
+        lay.room(VO_YBAR, lay.p[VS_NF])
+        lay.room(VO_YUP, lay.p[VS_NF])
 
 
 def lay_curve(mut lay: ViLayout):
@@ -583,3 +783,4 @@ def lay_draws(mut lay: ViLayout, guide: ViGuide, noise: Int):
     lay.room(VO_GP, s * lay.p[VS_P] if guide.kind == GK_PROGRAM else 0)
     lay.room(VO_POINT, x if guide.kind == GK_PROGRAM else 0)
     lay.room(VO_GRAD, max(lay.p[VS_P], lay.p[VS_PN]))
+    lay.widened()

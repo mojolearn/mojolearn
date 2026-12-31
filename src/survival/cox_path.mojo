@@ -155,6 +155,16 @@ def cox_path_scale(std: List[Float64], n: Int, p: Int, normalize: Bool) -> List[
     return scale^
 
 
+def cox_path_refuse_rows(event: Bool, weight: Bool, entry: Bool) raises:
+    """The refusals of the path's rows, in order (CoxPHFitter's words): an event flag, a weight, a left-truncation entry."""
+    if event:
+        raise Error("ValueError: CoxPHFitter: event_observed must hold only 0 and 1")
+    if weight:
+        raise Error("ValueError: values in weights_col must be positive.")
+    if entry:
+        raise Error("ValueError: CoxPHFitter: each entry must be before its duration")
+
+
 def cox_null_loglik_positions(t: F64P, e: F64P, n: Int) -> Float64:
     """scikit-survival's null log partial likelihood (coxnet.h `null_deviance`): -sum over the events of
     log(position + 1), the rows in stable descending-time order (np.argsort(-time, kind='mergesort')). One parallel

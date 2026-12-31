@@ -25,8 +25,10 @@ from gbdt.gpu_util.kernel.reorder_one_bit import REORDER_BLOCK
 from x_prep.padjust_device import sc_padjust_device, sc_multitest_device
 from x_prep.scorecard_table import (
     SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OP_PADJUST,
-    SC_OP_MULTITEST, SC_OP_MLOGIT, SC_OP_KS_LENT, SC_KS_SAMPLE_WORDS, sc_ops_check_spans,
+    SC_OP_MULTITEST, SC_OP_MLOGIT, SC_OP_KS_LENT, SC_OP_LABELS_LENT, SC_KS_SAMPLE_WORDS, sc_ops_check_spans,
 )
+from core.fn_entry_kit import fn_text
+from x_prep.lent_labels import lent_label_codes_at
 from x_prep.scorecard_mlogit import (
     ScInts, ScReals, sc_mlogit_call, sc_mlogit_part_unit, sc_mlogit_row_unit, sc_mlogit_solve_unit, sc_mlogit_stride,
     sc_mlogit_units, sc_mlogit_factor_unit, sc_mlogit_leverage_unit,
@@ -68,6 +70,18 @@ def _x_in(ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[DTyp
     var words = ctx.enqueue_create_buffer[DType.float32](max(count, 1))
     if count > 0:
         ctx.enqueue_copy(dst_buf=words, src_ptr=_f(word))
+    return words^
+
+
+def _codes_in(ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
+    """`_x_in` of the int32 codes of a target: the slot of labels coded on the device (x_prep/lent_labels.mojo), else the
+    one upload."""
+    var slot = fold_x_slot(word)
+    if slot != FOLD_X_NONE and count > 0:
+        return device_view[DType.int32](ctx, Int(X_PREP_STORE.get_or_create_ptr()[].ptr(slot, count)), count)
+    var words = ctx.enqueue_create_buffer[DType.int32](max(count, 1))
+    if count > 0:
+        ctx.enqueue_copy(dst_buf=words, src_ptr=_i(word))
     return words^
 
 
@@ -495,9 +509,7 @@ def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     var ctx = x_prep_ctx()
     var cvw = d * n if has_cat != 0 else 1
     var dx = _x_in(ctx, a[unsafe_offset=0], n * d)
-    var dy = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
-    if n > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=_i(a[unsafe_offset=1]))
+    var dy = _codes_in(ctx, a[unsafe_offset=1], n)
     # the kinds, and after them the fit's option words when it has some (x_prep/scorecard.mojo SCX_*)
     var kind_words = d
     if p[unsafe_offset=SCQ_METHOD] >= SC_MORE:
@@ -733,10 +745,7 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
     var d1 = _x_in(ctx, a[unsafe_offset=0], n1 * d)
     # (audit w1241a: the second sample as the first, the words of a slot read where they lie; with labels there is none, one word)
     var d2 = _x_in(ctx, a[unsafe_offset=1], 0 if labelled else n2 * d)
-    var dlab = ctx.enqueue_create_buffer[DType.int32](max(n1, 1) if labelled else 1)
-    if labelled:
-        if n1 > 0:
-            ctx.enqueue_copy(dst_buf=dlab, src_ptr=_i(a[unsafe_offset=1]))
+    var dlab = _codes_in(ctx, a[unsafe_offset=1], n1 if labelled else 0)
     var doi = ctx.enqueue_create_buffer[DType.int32](max(d * SC_KS_OI, 1))
     var dof = ctx.enqueue_create_buffer[DType.float32](max(d * SC_KS_OF, 1))
     var du_held = List[DeviceBuffer[DType.uint64]]()
@@ -856,7 +865,18 @@ def sc_ks_lent_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     return refused
 
 
-def _ks_records(ctx: DeviceContext, mut d1: DeviceBuffer[DType.float32], mut d2: DeviceBuffer[DType.float32],
+def sc_labels_lent_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises -> Int:
+    """SC_OP_LABELS_LENT: the class codes of labels that lie on the device, written there (x_prep/lent_labels.mojo, the one body); the
+    first two classes' words home; answers the number of classes."""
+    var labels = lent_label_codes_at(a[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=0],
+                                     fn_text(a[unsafe_offset=3], p[unsafe_offset=2]), a[unsafe_offset=1])
+    var home = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])
+    for c in range(min(labels.count(), 2)):  # small-loop(two classes)
+        home[unsafe_offset=c] = labels.words[c]
+    return labels.count()
+
+
+def _ks_records(ctx: DeviceContext,mut d1: DeviceBuffer[DType.float32], mut d2: DeviceBuffer[DType.float32],
                 mut dlab: DeviceBuffer[DType.int32], mut doi: DeviceBuffer[DType.int32], mut dof: DeviceBuffer[DType.float32],
                 p: MutPointer[Int, MutUntrackedOrigin], mut du_held: List[DeviceBuffer[DType.uint64]],
                 mut dw_held: List[DeviceBuffer[DType.float32]]) raises:
@@ -909,9 +929,7 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     var units = nent * nch
     var ctx = x_prep_ctx()
     var dx = _x_in(ctx, a[unsafe_offset=0], n * pf)
-    var dy = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
-    if n > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=_i(a[unsafe_offset=1]))
+    var dy = _codes_in(ctx, a[unsafe_offset=1], n)
     var db = ctx.enqueue_create_buffer[DType.float32](max(k, 1))
     ctx.enqueue_copy(dst_buf=db, src_ptr=_f(a[unsafe_offset=2]))
     var drow = ctx.enqueue_create_buffer[DType.float32](max(SC_LOGIT_ROW * n, 1))
@@ -1149,6 +1167,9 @@ def _scorecard_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np:
             sc_ks_device(a, p)
         elif operation == SC_OP_KS_LENT:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = sc_ks_lent_device(a, p)
+            return 0
+        elif operation == SC_OP_LABELS_LENT:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = sc_labels_lent_device(a, p)
             return 0
         elif operation == SC_OP_IV_SELECT:
             sc_iv_select_device(a, p)

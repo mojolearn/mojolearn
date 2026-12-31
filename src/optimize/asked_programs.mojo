@@ -259,9 +259,11 @@ struct AskedRuns(Movable):
     def __init__(out self):
         self.programs = List[ArcPointer[ProgramReplay]]()
 
-    def open(mut self, path: String, where: String, variables: Int) raises -> Int:
-        """One more program, in a session of its own, whose first inputs hold the `variables` words of a point; its place."""
-        self.programs.append(ArcPointer(ProgramReplay(path, where)))
+    def open(mut self, path: String, where: String, variables: Int, points: Int = 0) raises -> Int:
+        """One more program, in a session of its own, whose first inputs hold the `variables` words of a point; its place. `points`
+        above 0: over that many points in one replay, `variables` then the words of them all (usermodel/replay.mojo MANY POINTS);
+        refused, and nothing opened, where the program is not known to treat each point by itself."""
+        self.programs.append(ArcPointer(ProgramReplay(path, where, points)))
         self.programs[len(self.programs) - 1][].variables_are(variables)
         return len(self.programs) - 1
 

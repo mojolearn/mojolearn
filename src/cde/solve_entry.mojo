@@ -12,12 +12,13 @@ from cde.request import (
     A_ARGS, A_GIVEN, A_TIMES, A_X, A_Z0, Answers, F_ATOL, F_FIRST, F_MAX, F_RTOL, F_STEP, Grid, I_ADJOINT, I_FIRST_GIVEN, I_FUNC, I_LINEAR,
     I_METHOD, I_STEP_GIVEN, I_WITH_X, PathShape, all_finite, given_there, joined, lead_of, same_shape,
 )
-from cde.run import CdeArrays, CdeCounts, CdeSolver, cde_solve_all, fold_room, fold_rows
+from cde.run import CdeArrays, CdeCounts, CdeSolver, cde_adjoint, cde_solve_all, fold_room, fold_rows
 from cde.solve_body import CT_B, CT_C, CT_LEN
 from cde.words import (
-    CC_FIRST_STEP, CC_HEAD, CC_MAX_STEP, CC_T0, CDE_FIXED, CD_DONE, CP_ASKS, CP_ASK_D, CP_ASK_ROOM, CP_C, CP_F, CP_F_SLOTS, CP_K, CP_KEEP,
-    CP_KNOTS, CP_K_EACH, CP_LEN, CP_LINEAR, CP_METHOD, CP_N, CP_NT, CP_PB, CP_PULL, CP_ROWS, CP_STAGES, CP_STOPS, CP_STOP_T, CP_WIDTHS,
-    CP_WORDS, CP_X_BAR, CP_X_EACH, CP_X_WORDS, CP_Z_EACH, CD_MOST_WORDS, cd_layout, cd_slopes,
+    CC_FIRST_STEP, CC_HEAD, CC_MAX_STEP, CC_SPAN, CC_T0, CDE_FIXED, CD_DONE, CP_ASKS, CP_ASK_D, CP_ASK_ROOM, CP_C, CP_F, CP_F_SLOTS, CP_K,
+    CP_KEEP, CP_KNOTS, CP_K_EACH, CP_LEN, CP_LINEAR, CP_M, CP_METHOD, CP_N, CP_NT, CP_PB, CP_PULL, CP_ROWS, CP_STAGES, CP_STOPS, CP_STOP_T, CP_WIDTHS,
+    CP_WORDS, CP_X_BAR, CP_X_EACH, CP_X_WORDS, CP_Z_EACH, CD_MOST_WORDS, CS_ANSWER, CS_LEN, CS_PIECE, CS_STEPS, cd_layout,
+    cd_slopes,
 )
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_shape_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -119,6 +120,7 @@ def solver_of(n: Int, k: Int, path: PathShape, grid: Grid, times: List[Float64],
     var fixed = by.method >= METHOD_EULER
     var stages = 0
     p[CP_N] = n
+    p[CP_M] = n
     p[CP_C] = path.channels
     p[CP_K] = k
     p[CP_LINEAR] = 1 if path.linear else 0
@@ -195,6 +197,8 @@ def solver_of(n: Int, k: Int, path: PathShape, grid: Grid, times: List[Float64],
     if steps > CD_MOST_WORDS:
         raise Error("ValueError: " + where + ": step_size makes more than 2147483647 steps")
     p[CP_STOPS] = len(stops)
+    if len(stops) > 0:
+        c[CC_SPAN] = stops[len(stops) - 1]
     p[CP_STOP_T] = len(c)
     c.extend(stops^)
     # one trajectory's operations: a step's evaluations of the program and their shares of the later states
@@ -222,6 +226,57 @@ def solver_pulls(mut s: CdeSolver, with_x: Bool, where: String) raises:
     if s.p[CP_WORDS] + s.p[CP_KEEP] * (8 + (1 + s.p[CP_ROWS]) * s.p[CP_N]) > CD_MOST_WORDS:
         raise Error("MemoryError: " + where + ": the steps one trajectory has to keep for the gradient need more than 2147483647 float32 words: a "
                     + "longer step, or looser tolerances")
+
+
+def adjoint_of(mut s: CdeSolver, with_x: Bool, where: String) raises -> CdeSolver:
+    """The solver of the adjoint equations (cde/adjoint_body.mojo) of a solve that is over: `s`'s words with a state of 2 n + k numbers, and 3 c
+    more for the path's gradient, and its stops counted from the end. It has `s`'s programs from here on. The tolerances are the solve's, one
+    pair for every component; first_step is the solve's own start's and is not taken."""
+    var p = s.p.copy()
+    var n = p[CP_N]
+    var m = 2 * n + p[CP_K] + (3 * p[CP_C] if with_x else 0)
+    var moved = 2 * (m - n)
+    var c = List[Float32](capacity=len(s.c) + moved)
+    for e in range(CC_HEAD):  # small-loop(the block's head)
+        c.append(s.c[e])
+    c[CC_FIRST_STEP] = Float32(0)
+    for part in range(2):  # small-loop(rtol, atol)
+        for _ in range(m):  # admission: the components
+            c.append(s.c[p[CP_PB] + part * n])
+    for e in range(p[CP_PB] + 2 * n, len(s.c)):  # admission: the tableau, the pieces, the stops, the plan
+        c.append(s.c[e])
+    p[CP_M] = m
+    p[CP_KNOTS] += moved
+    p[CP_WIDTHS] += moved
+    p[CP_STOP_T] += moved
+    p[CP_F] += moved
+    if p[CP_ASKS] != 0:
+        p[CP_ASKS] += moved
+    p[CP_PULL] = 1
+    p[CP_X_BAR] = 1 if with_x else 0
+    p[CP_KEEP] = 0
+    # stop b leads to the forward's stop before the one it leaves, the last one to the start, over the piece and by the steps of the one it leaves
+    var stops = p[CP_STOPS]
+    var before = Float32(0)
+    for b in range(stops):  # admission: the stops
+        var leaves = stops - 1 - b
+        var time = s.c[s.p[CP_STOP_T] + leaves - 1] if leaves > 0 else Float32(0)
+        var since = c[CC_SPAN] - time
+        if not (since > before):
+            raise Error("ValueError: " + where + ": two of the times are nearer than float32 resolves from the last one, from which the continuous "
+                        + "adjoint counts: adjoint='discrete'")
+        before = since
+        c[p[CP_STOP_T] + b] = since
+        var at = CP_LEN + b * CS_LEN
+        var own = CP_LEN + leaves * CS_LEN
+        p[at + CS_ANSWER] = s.p[own - CS_LEN + CS_ANSWER] if leaves > 0 else 0
+        p[at + CS_PIECE] = s.p[own + CS_PIECE]
+        p[at + CS_STEPS] = s.p[own + CS_STEPS]
+    if m > CD_MOST_WORDS // 32:
+        raise Error("ValueError: " + where + ": the adjoint equations have more than 67108863 components")
+    var asked = AskedSteps()
+    swap(asked, s.asked)
+    return CdeSolver(p^, c^, s.steps, 4 * s.work, asked^)
 
 
 def _times(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Float64]:
@@ -281,10 +336,6 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     """cdeint's arguments, which cdeint_vjp shares."""
     if a[unsafe_offset=A_X] == 0 or a[unsafe_offset=A_Z0] == 0:
         raise Error("TypeError: " + where + ": X and z0 are required")
-    if q[unsafe_offset=I_ADJOINT] != 0:
-        raise Error("ValueError: " + where + ": the gradient is the discrete adjoint, the exact derivative of the steps taken: adjoint='discrete' "
-                    + "(adjoint=False names the same derivative). The continuous adjoint, a second solve backward in time that approximates it, "
-                    + "is not offered")
     var x_shape = opt_shape(q, A_X)
     var path = PathShape(x_shape, q[unsafe_offset=I_LINEAR] != 0, "X", where)
     var grid = Grid(a, q, path.knots, where)
@@ -352,14 +403,15 @@ def _lent[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, k: Int, shape: Lis
     return col.lend(a[unsafe_offset=k], f5_count(shape), given_there(a, q, k))
 
 
-def _tell(counts: CdeCounts, mut answers: Answers, where: String) raises:
+def _tell(counts: CdeCounts, mut answers: Answers, where: String, more: String, then: String) raises:
+    """The warning of the trajectories that failed, if any: `more` where else they may have stopped, `then` what their answers are."""
     var failed = 0
     for t in range(len(counts.state)):  # PACK: the trajectories' states
         if Int(counts.state[t]) != CD_DONE:
             failed += 1
     if failed > 0:
-        var texts: List[String] = [where + ": " + String(failed) + " of " + String(len(counts.state)) + " trajectories stopped before the last time: the "
-                                   + "state was no longer finite, or no step was short enough for the tolerances. Their later states are NaN"]
+        var texts: List[String] = [where + ": " + String(failed) + " of " + String(len(counts.state)) + " trajectories stopped before the last time"
+                                   + more + ": the state was no longer finite, or no step was short enough for the tolerances. " + then]
         result_notices_append(answers.fields, texts, List[Int](length=1, fill=MEMBER_NOTICE_CATEGORY_USER))
 
 
@@ -386,7 +438,7 @@ def cde_integrate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5Float
     col.land(w.zs, at, admitted.there)
     col.finish()
     answers.made.give_into(answers.fields)
-    _tell(counts, answers, where)
+    _tell(counts, answers, where, "", "Their later states are NaN")
     answers.mint(result)
 
 
@@ -424,8 +476,17 @@ struct _Bar(Movable):
         col.land(self.answer, self.place, there)
 
 
+def _land_back[E: CdeColumn](mut col: E, mut in_z: _Bar, mut in_args: _Bar, mut in_x: _Bar, mut answers: Answers, total: Int, there: Bool) raises:
+    in_z.land(col, total, there)
+    in_args.land(col, total, there)
+    in_x.land(col, total, there)
+    col.finish()
+    answers.made.give_into(answers.fields)
+
+
 def cde_integrate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
-    """cdeint_vjp: the solve again with every step kept, then backward. Where the steps are chosen by the error they are counted first."""
+    """cdeint_vjp. 'discrete': the solve again with every step kept, then backward; where the steps are chosen by the error they are counted
+    first. 'continuous': the solve again, none kept, and the adjoint equations from its answered states."""
     var where = String("mojolearn.cde.cdeint_vjp")
     var admitted = _admit(a, q, f, where, True)
     var shape = admitted.answer_shape()
@@ -454,6 +515,26 @@ def cde_integrate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5
     w.args_bar = in_args.rows
     w.x_bar = in_x.rows
     var counts = CdeCounts(total)
+    if q[unsafe_offset=I_ADJOINT] != 0:
+        try:
+            admitted.solver.begin(col, total)
+            cde_solve_all(col, admitted.solver, w, total, False, counts)
+            admitted.solver.end()
+        except problem:
+            admitted.solver.close()
+            raise problem^
+        var back = adjoint_of(admitted.solver, with_x, where)
+        try:
+            back.begin(col, total)
+            cde_adjoint(col, back, w, total, counts)
+            back.end()
+        except problem:
+            back.close()
+            raise problem^
+        _land_back(col, in_z, in_args, in_x, answers, total, there)
+        _tell(counts, answers, where, " or the first one of the adjoint equations, which are followed back", "Their gradients are NaN")
+        answers.mint(result)
+        return
     try:
         var most = admitted.solver.steps
         if most == 0 and admitted.solver.p[CP_STOPS] > 0:
@@ -469,10 +550,6 @@ def cde_integrate_back[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5
     except problem:
         admitted.solver.close()
         raise problem^
-    in_z.land(col, total, there)
-    in_args.land(col, total, there)
-    in_x.land(col, total, there)
-    col.finish()
-    answers.made.give_into(answers.fields)
-    _tell(counts, answers, where)
+    _land_back(col, in_z, in_args, in_x, answers, total, there)
+    _tell(counts, answers, where, "", "Their gradients are NaN")
     answers.mint(result)

@@ -133,27 +133,30 @@ def ic_filled(u: Int, a: InterpArgs, w: StPtr):
 # ---- Schoenberg and Whitney's condition where the sites, the weights and the knots lie (interpolate/spline_run.mojo
 # `sites_there`): the B-splines in their order each take the first site of a weight above 0 that they hold and none before them
 # took. Counted among the sites of such a weight, B-spline j takes number max(the one before it took + 1, A), A the first it
-# holds, so the most of A - l over l <= j, plus j; it must hold that one.
+# holds, so the most of A - l over l <= j, plus j; it must hold that one. The sums and the greatest numbers so far go by runs of
+# IP_RUN, a run a unit, and over the runs by doublings of the reach: whole numbers, so in any order the same.
 
 
 @always_inline
 def ic_sites_heavy(u: Int, a: InterpArgs, w: StPtr):
-    """At i1 + u how many of run u, of IP_RUN, of the i4 weights at i0 are above 0, a whole number."""
+    """At i1 + u how many of run u - 1, of IP_RUN, of the i4 weights at i0 are above 0, a whole number; 0 for unit 0. Summed up to each
+    unit (IC_SITES_REACH): how many stand before each run, and behind the last all of them."""
     var count = 0
-    for i in range(u * IP_RUN, min((u + 1) * IP_RUN, a.i4)):  # the run's weights
-        count += 1 if dlt(D64_ZERO, w[unsafe_offset=a.i0 + i]) else 0
+    if u > 0:
+        for i in range((u - 1) * IP_RUN, min(u * IP_RUN, a.i4)):  # the run's weights
+            count += 1 if dlt(D64_ZERO, w[unsafe_offset=a.i0 + i]) else 0
     w[unsafe_offset=a.i1 + u] = UInt64(count)
 
 
 @always_inline
-def ic_sites_before(u: Int, a: InterpArgs, w: StPtr):
-    """The i4 counts at i1 become the ones before each run, and all of them behind the last."""
-    var before = UInt64(0)
-    for r in range(a.i4):  # the runs, in order
-        var own = w[unsafe_offset=a.i1 + r]
-        w[unsafe_offset=a.i1 + r] = before
-        before += own
-    w[unsafe_offset=a.i1 + a.i4] = before
+def ic_sites_reach(u: Int, a: InterpArgs, w: StPtr):
+    """One doubling: word u at i0 joined with the one i4 before it, at i1; i5 0: added up, 1: the greater one. After the reaches 1, 2,
+    4 .. each word stands for all up to it."""
+    var own = w[unsafe_offset=a.i0 + u]
+    if u >= a.i4:
+        var before = w[unsafe_offset=a.i0 + u - a.i4]
+        own = max(own, before) if a.i5 != 0 else own + before
+    w[unsafe_offset=a.i1 + u] = own
 
 
 @always_inline
@@ -183,7 +186,7 @@ def _sites_below(a: InterpArgs, w: StPtr, x: D64, too: Bool) -> Int:
 
 @always_inline
 def ic_sites_own(j: Int, a: InterpArgs, w: StPtr):
-    """B-spline j of i6 of degree i5 over the knots at i2; i0 the i4 sites, i1 their weights, i3 `ic_sites_before`'s counts. At
+    """B-spline j of i6 of degree i5 over the knots at i2; i0 the i4 sites, i1 their weights, i3 the counts before each run. At
     i7 + 2 j the number of the first site it holds and of the one after the last, among those of a weight above 0, each with
     i6 - j added; 0 for the second where it holds none. It is not 0 at a site strictly between its knots, at its first knot where
     that is k + 1 times there, and at its last where that is the end of the knots' interval (`_holds`)."""
@@ -197,16 +200,27 @@ def ic_sites_own(j: Int, a: InterpArgs, w: StPtr):
 
 
 @always_inline
-def ic_sites_determine(u: Int, a: InterpArgs, w: StPtr):
-    """1.0 at i1 where each of the i4 B-splines whose numbers stand at i0 has a site of its own, else 0."""
+def ic_sites_most(u: Int, a: InterpArgs, w: StPtr):
+    """At i1 + u the greatest first number (`ic_sites_own`) of run u - 1, of IP_RUN, of the i4 B-splines at i0; 0 for unit 0."""
     var most = UInt64(0)
+    if u > 0:
+        for j in range((u - 1) * IP_RUN, min(u * IP_RUN, a.i4)):  # the run's B-splines
+            most = max(most, w[unsafe_offset=a.i0 + 2 * j])
+    w[unsafe_offset=a.i1 + u] = most
+
+
+@always_inline
+def ic_sites_determine(u: Int, a: InterpArgs, w: StPtr):
+    """1.0 at i1 + u where each B-spline of run u, of IP_RUN, of the i4 whose numbers stand at i0 has a site of its own, else 0; i2 the
+    greatest first number before each run."""
+    var most = w[unsafe_offset=a.i2 + u]
     var held = True
-    for j in range(a.i4):  # the B-splines, in order
+    for j in range(u * IP_RUN, min((u + 1) * IP_RUN, a.i4)):  # the run's B-splines, in order
         most = max(most, w[unsafe_offset=a.i0 + 2 * j])
         if most >= w[unsafe_offset=a.i0 + 2 * j + 1]:
             held = False
             break
-    w[unsafe_offset=a.i1] = D64_ONE if held else D64_ZERO
+    w[unsafe_offset=a.i1 + u] = D64_ONE if held else D64_ZERO
 
 
 @always_inline

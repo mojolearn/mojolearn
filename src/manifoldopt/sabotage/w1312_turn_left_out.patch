@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -670,3 +670,3 @@
+         var turn = _polar(t, cross, p, p)
+-        var near = t.product(y, turn, n, p, p)
++        var near = y if turn >= 0 else turn  # SABOTAGE (w1312-turn-left-out)
+         t.line(dst, near, x, n * p, -1.0)

@@ -1,0 +1,7 @@
+--- a/dmd/rules_fits.mojo
++++ b/dmd/rules_fits.mojo
+@@ -422,3 +422,3 @@
+         z = s.p.add(z, _times(s, power, before))
+-        shift *= 2
++        shift *= 4  # SABOTAGE w1310-rule-doubling-skipped: the terms two steps back are left out
+         if shift <= t:

@@ -643,6 +643,25 @@ def test_an_array_that_may_be_absent_stands_for_its_object_in_python_alone():
     assert any("stands_for is" in p for p in gen.problems), gen.problems
 
 
+def test_an_array_the_object_holds_goes_with_the_one_it_stands_for():
+    # lane w1311: a control path is its coefficients where a function takes a path, and its knots go with them
+    row = {"name": "Tree", "doc": "A tree.", "signature": ["c", "d", "*", "device"],
+           "stands_for": {"array": "c", "with": {"kind": "cubic", "knots": {"held": "d"}}},
+           "methods": [{"name": "joined", "function": "joined", "signature": ["x"]}]}
+    f = function("joined", ["x", "c", "d", "*", "device"], [array("x"), array("c"), array("d")],
+                 [value("device", "str|None")], [("e", "F64")])
+    gen = Gen()
+    fn.attach_objects(gen, [f], "m", [row], "w")
+    assert gen.problems == []
+    record = f["objects"][0]
+    assert record["stands_for"] == {"array": "c", "with": {"kind": "cubic", "knots": {"held": "d"}}, "all_languages": False}
+    assert plan.object_stands_for({"kind": record}) is None
+    for held in ({"held": "x"}, {"other": "d"}):  # (not held, and no such word)
+        gen = Gen()
+        fn.attach_objects(gen, [f], "m", [dict(row, stands_for={"array": "c", "with": {"knots": held}})], "w")
+        assert any("stands_for is" in p for p in gen.problems), gen.problems
+
+
 def test_what_a_method_returns_in_python():
     rows = copy.deepcopy(CHANGING)
     rows[0]["methods"][2]["returns"] = "self"

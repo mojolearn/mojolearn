@@ -403,9 +403,8 @@ def astro_check_drag(force: Int, op: Int, ballistic: Bool, bc: Float64, where: S
                     + " depends on position only; drag depends on velocity: use 'RK45' or 'RK4'")
 
 
-def astro_check_fixed_span(te_addr: Int, t_count: Int, t0: Float64, dt: Float64, where: String) raises:
+def astro_check_fixed_span(last: Float32, t0: Float64, dt: Float64, where: String) raises:
     """Every interval's step count is an Int32-range word in the kernel (its ceil is taken on float32 words): the
-    span from t0 to the last output time over dt stays at or below 2e9."""
-    var last = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=te_addr)[unsafe_offset=t_count - 1])
-    if (last - t0) / dt > 2.0e9:
+    span from t0 to the last output time `last` over dt stays at or below 2e9."""
+    if (Float64(last) - t0) / dt > 2.0e9:
         raise Error("ValueError: " + where + ": the span of t_eval needs more than 2e9 steps of dt")

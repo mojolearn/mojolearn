@@ -14,13 +14,15 @@ host column is signal/host/dpss_host.mojo (the same units, the same words).
   dpss_term_kernel       one thread per 'subsample' term
   dpss_out_kernel        one thread per output word
 `dpss_device_into` leaves the tapers (and ratios) in device buffers for the multitaper estimators (no download);
-`dpss_run_device` downloads them for get_window / windows.dpss. No module state beyond the caller's context."""
+`dpss_run_device` downloads them for get_window / windows.dpss, or leaves them in the answer's own device words. No module state beyond the caller's context."""
 from std.memory import stack_allocation
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from core.d64_words import D64, D64_ONE, dgt
+from core.device_lent import answer_land, answer_words
+from core.fn_entry_kit import FN_F64
 from signal.design_words import DW
 from signal.dpss import (
     DPSS_NORM_L2, DPSS_NORM_SUBSAMPLE, DPSS_WS_PER_POINT, dpss_extended, dpss_cosw, dpss_de_unit, dpss_eig_unit,
@@ -186,19 +188,18 @@ def dpss_device_into(ctx: DeviceContext, length: Int, nw: D64, kmax: Int, norm: 
 
 
 def dpss_run_device(ctx: DeviceContext, length: Int, nw: D64, kmax: Int, norm: Int, sym: Bool, want_ratios: Bool,
-                    dst_addr: Int, ratios_addr: Int) raises:
+                    dst_addr: Int, ratios_addr: Int, there: Bool = False) raises:
     """get_window / windows.dpss on the device: the tapers (and ratios) into the caller's host words, one download
-    each, one wait."""
-    var words = max(kmax * length, 1)
-    var dst = ctx.enqueue_create_buffer[DType.uint64](words)
-    var ratios = ctx.enqueue_create_buffer[DType.uint64](max(kmax, 1))
+    each, one wait; `there`: both addresses are device memory, where the words are written and stay."""
+    var words = kmax * length
+    var gives_ratios = want_ratios and ratios_addr != 0
+    var dst = answer_words[DType.uint64](ctx, dst_addr, words, there)
+    var ratios = answer_words[DType.uint64](ctx, ratios_addr, kmax, there and gives_ratios)
     var hold = List[DeviceBuffer[DType.uint64]]()
     dpss_device_into(ctx, length, nw, kmax, norm, sym, want_ratios, dst, ratios, hold)
-    if kmax * length > 0:
-        ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst_addr), src_buf=dst)
-    if want_ratios and ratios_addr != 0:
-        ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=ratios_addr),
-                         src_buf=ratios)
+    answer_land(ctx, dst, dst_addr, words, there, FN_F64)
+    if gives_ratios:
+        answer_land(ctx, ratios, ratios_addr, kmax, there, FN_F64)
     ctx.synchronize()
     _ = hold^
     _ = dst^

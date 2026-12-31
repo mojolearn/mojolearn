@@ -26,7 +26,8 @@ THE RESULT WORD: the RESULT the entry mints, its field "out" (float32, float64 f
 widened; complex64 or complex128 for a complex input or complex weights: `_filter_pairs`, image/ndi_pairs.mojo).
 
 Cost per call: the request's few words, one program, one operation of the column, one output allocation."""
-from core.device_lent import LentAnswers
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.device_lent import LentAnswers, device_answer_end
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import (
     FN_C128, FN_C64, FN_F32, FN_F64, FnArray, FnF32, FnIntPtr, FnResult, fn_array, fn_as_f32, fn_result_widen_f64, fn_shape_text,
@@ -35,12 +36,14 @@ from core.fn_words import fn_given
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.neural_context import process_ctx
+from core.session_queue import IMAGE_CTX_SLOT
 from image.host.ndi_host import ndi_run_host
 from image.image_plan import IMG_GAUSS_MAX_RADIUS
 from checks.numerics import identical_mul64
 from image.ndi_admit import (
     NDI_A_OUTPUT, NDI_FORM_NONE, NDI_F_OPTION, NDI_F_SCALAR,
-    NDI_LIST_FIRST, NDI_LIST_ORDER, NDI_LIST_ORIGIN, NDI_LIST_RADIUS, NDI_Q_OPTION, NDI_SIZE_IGNORED, NdiRequest, ndi_all_kept,
+    NDI_LIST_FIRST, NDI_LIST_ORDER, NDI_LIST_ORIGIN, NDI_LIST_RADIUS, NDI_Q_ARRAY, NDI_Q_OPTION, NDI_SIZE_IGNORED, NdiRequest, ndi_all_kept,
     ndi_check_origins, ndi_fmode, ndi_fmodes, ndi_footprint, ndi_input, ndi_kept, ndi_mirrored_origins, ndi_one_fmode, ndi_spread,
     ndi_window,
 )
@@ -49,7 +52,8 @@ from image.ndi_binary_entry import (
 )
 from image.ndi_body import (
     NDI_BLEND_ADD, NDI_BLEND_ADD_SQUARE, NDI_BLEND_COPY, NDI_BLEND_FROM, NDI_BLEND_LESS, NDI_BLEND_ROOT,
-    NDI_BLEND_SQUARE, NDI_LINE_MAX, NDI_LINE_MEAN, NDI_LINE_MIN, NDI_WINDOW_MAX, NDI_WINDOW_MIN, NDI_WINDOW_SUM,
+    NDI_BLEND_SQUARE, NDI_LINE_MAX, NDI_LINE_MEAN, NDI_LINE_MIN, NDI_WINDOW_GIVEN, NDI_WINDOW_MAX, NDI_WINDOW_MIN,
+    NDI_WINDOW_SUM,
 )
 from image.ndi_device import ndi_run_device
 from image.ndi_distance import NDI_EUCLIDEAN
@@ -60,7 +64,8 @@ from image.ndi_move_entry import ndi_fourier_call, ndi_move_call
 from image.ndi_objects_entry import ndi_find_objects_call, ndi_value_indices_call, ndi_watershed_call
 from image.ndi_output import ndi_landed
 from image.ndi_pairs import (
-    NP_ADD, NP_LESS, NP_ROOT, NP_SQUARES, NdiOwnRequest, NdiParts, ndi_is_complex, ndi_parts, ndi_weave, ndi_weights, np_run,
+    NP_ADD, NP_APART, NP_LESS, NP_ROOT, NP_SQUARES, NP_WEAVE, NP_WEAVE_WIDE, NdiOwnRequest, NdiParts, NdiTaps, ndi_is_complex,
+    ndi_parts, ndi_weave, ndi_weights, ndi_words_there, np_run, np_there,
 )
 from image.ndi_program import NdiProgram, NdiWindow
 from image.ndi_program_entry import ndi_program_call
@@ -131,6 +136,8 @@ comptime NDIMAGE_FN_FLOATS = 4
 comptime _SIGMA_NONE = Float64(1e-15)
 #: scipy drops weights of this size or less from a correlation (DBL_EPSILON).
 comptime _WEIGHT_NONE = Float64(2.220446049250313e-16)
+#: the weights of a call lie in host memory
+comptime _HERE = -1
 
 
 def _where(name: String) -> String:
@@ -158,32 +165,45 @@ def _weights(w: FnArray) raises -> List[Float32]:
     return found^
 
 
-def _correlate1d(r: NdiRequest, mut p: NdiProgram, convolve: Bool, where: String) raises:
-    var weights = _weights(r.array(1))
+def _correlate1d(r: NdiRequest, mut p: NdiProgram, convolve: Bool, where: String, there: Int = _HERE) raises:
+    """`there`: the kind of the pass of weights that lie on the device (image/ndi_pairs.mojo `NdiTaps`), else `_HERE`."""
+    var weights = List[Float32]()
+    if there == _HERE:
+        weights = _weights(r.array(1))
     var axis = r.axis(len(p.dims), where)
     var origins = r.ints(NDI_LIST_ORIGIN, 1)
-    var lengths: List[Int] = [len(weights)]
+    var lengths: List[Int] = [r.array(1).count()]
     if convolve:
         origins = ndi_mirrored_origins(lengths, origins)
         weights.reverse()
     ndi_check_origins(lengths, origins, "Invalid origin; origin must satisfy -(len(weights) // 2) <= origin <= "
                       + "(len(weights)-1) // 2")
+    if there != _HERE:
+        p.line(there, 0, 1, axis, lengths[0], origins[0], ndi_fmode(r.mode_text()))
+        return
     p.weighted_line(0, 1, axis, weights, origins[0], ndi_fmode(r.mode_text()))
 
 
-def _correlate(r: NdiRequest, mut p: NdiProgram, convolve: Bool) raises:
+def _refuse_weights_rank(rank: Int, axes: Int) raises:
+    raise Error("RuntimeError: weights.ndim (" + String(rank) + ") must match len(axes) (" + String(axes) + ")")
+
+
+def _correlate(r: NdiRequest, mut p: NdiProgram, convolve: Bool, there: Int = _HERE) raises:
     var rank = len(p.dims)
     var axes = r.axes(rank)
     var given = r.array(1)
     if given.rank() != len(axes) or given.count() == 0:
-        raise Error("RuntimeError: weights.ndim (" + String(given.rank()) + ") must match len(axes) ("
-                    + String(len(axes)) + ")")
+        _refuse_weights_rank(given.rank(), len(axes))
     var origins = r.ints(NDI_LIST_ORIGIN, len(axes))
     if convolve:
         origins = ndi_mirrored_origins(given.dims, origins)
     ndi_check_origins(given.dims, origins, "Invalid origin; origin must satisfy -(weights.shape[k] // 2) <= origin[k] "
                       + "<= (weights.shape[k]-1) // 2")
     var fmode = ndi_one_fmode(r.mode_text(), "A sequence of modes is not supported")
+    if there != _HERE:  # every place of the window: the pass itself passes over the weights that do not count
+        p.window(NDI_WINDOW_GIVEN, 0, 1, ndi_window(given.dims, ndi_all_kept(given.dims), 0, Float32(1), axes, rank, convolve),
+                 ndi_spread(origins, axes, rank, 0), fmode)
+        return
     var held = fn_as_f32(given)
     var kept = ndi_all_kept(given.dims)
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=held.address)
@@ -520,14 +540,14 @@ def _rank(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
 # ---------------------------------------------------------------------------------------------------- the entry
 
 
-def _form(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int) raises:
-    """The call's program."""
+def _form(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int, there: Int = _HERE) raises:
+    """The call's program (`there`: `_correlate1d`'s)."""
     if operation == NDIMAGE_FN_CORRELATE1D:
-        _correlate1d(r, p, False, _where("correlate1d"))
+        _correlate1d(r, p, False, _where("correlate1d"), there)
     elif operation == NDIMAGE_FN_CONVOLVE1D:
-        _correlate1d(r, p, True, _where("convolve1d"))
+        _correlate1d(r, p, True, _where("convolve1d"), there)
     elif operation == NDIMAGE_FN_CORRELATE or operation == NDIMAGE_FN_CONVOLVE:
-        _correlate(r, p, operation == NDIMAGE_FN_CONVOLVE)
+        _correlate(r, p, operation == NDIMAGE_FN_CONVOLVE, there)
     elif operation == NDIMAGE_FN_GAUSSIAN_FILTER1D:
         _gaussian_filter1d(r, p, _where("gaussian_filter1d"))
     elif operation == NDIMAGE_FN_GAUSSIAN_FILTER:
@@ -562,9 +582,9 @@ def _form(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
         _grey(r, p, result, operation)
 
 
-def _run_program[DEVICE: Bool](p: NdiProgram, src: Int, dst: Int, lent: Bool) raises:
+def _run_program[DEVICE: Bool](p: NdiProgram, src: Int, dst: Int) raises:
     comptime if DEVICE:
-        ndi_run_device([src], p, dst, lent)
+        ndi_run_device([src], p, dst)
     else:
         ndi_run_host([src], p, dst)
 
@@ -589,21 +609,133 @@ def _magnitude_term(r: NdiRequest, mut p: NdiProgram, operation: Int, term: Int)
         cur = to
 
 
-def _filter_pairs[DEVICE: Bool](r: NdiRequest, operation: Int, x: FnArray, lent: Bool) raises -> Int:
-    """A linear filter of a complex input, or with complex weights (lane w797; `lent`: the float32 input is read on the
-    device, the two parts of the answer brought together on the host): scipy `_complex_via_real_components`, the
-    parts through the real filter's own passes (cval belongs to the real part: an imaginary part continues with 0), then
-    the complex sums; correlate and correlate1d conjugate complex weights, as scipy. The gradient magnitudes take the root
-    of the sum of the complex derivatives' squares, as scipy's complex arithmetic does. The other filters compare numbers:
-    refused in scipy's words."""
-    var magnitude = (operation == NDIMAGE_FN_GENERIC_GRADIENT_MAGNITUDE
-                     or operation == NDIMAGE_FN_GAUSSIAN_GRADIENT_MAGNITUDE)
+def _pairs_refuse(r: NdiRequest, operation: Int) raises:
+    """The filters that compare numbers refuse complex ones, in scipy's words."""
     if operation >= NDIMAGE_FN_MINIMUM_FILTER1D:
         # (scipy's grey morphology asks for its element before it looks at the input)
         if (operation >= NDIMAGE_FN_GREY_EROSION and not r.array(1).given() and not r.array(2).given()
                 and r.form(NDI_LIST_FIRST) == NDI_FORM_NONE):
             raise Error("ValueError: size, footprint, or structure must be specified")
         raise Error("TypeError: Complex type not supported")
+
+
+def _weights_there(r: NdiRequest, operation: Int, ctx: DeviceContext) raises -> NdiTaps:
+    """The weights of a call lent an array on the device, wherever they lie."""
+    var w = r.array(1)
+    var lent = on_device(w.dtype)
+    w.dtype &= ~DEVICE_ARRAY_BIT
+    var line = operation <= NDIMAGE_FN_CONVOLVE1D
+    if w.count() < 1 or (line and w.rank() != 1):
+        if line:
+            raise Error("RuntimeError: no filter weights given")
+        _refuse_weights_rank(w.rank(), len(r.axes(r.array(0).rank())))
+    var convolve = operation == NDIMAGE_FN_CONVOLVE1D or operation == NDIMAGE_FN_CONVOLVE
+    return NdiTaps(ctx, w, lent, line, convolve, not convolve)
+
+
+def _filter_pairs_there(r: NdiRequest, operation: Int, x: FnArray, lent: Bool) raises -> Int:
+    """`_filter_pairs` of a call lent its input or its weights on the device (`x`: its dtype the plain one; `lent`: it lies
+    there): the same passes and the same sums, every part and the answer on the device, but for a caller's `output`, which is
+    filled from a host field."""
+    _pairs_refuse(r, operation)
+    var magnitude = (operation == NDIMAGE_FN_GENERIC_GRADIENT_MAGNITUDE
+                     or operation == NDIMAGE_FN_GAUSSIAN_GRADIENT_MAGNITUDE)
+    var wide = x.dtype == FN_F64 or x.dtype == FN_C128
+    var dtype = FN_C128 if wide else FN_C64
+    var names: List[String] = [String("out")]
+    var dtypes: List[Int] = [dtype]
+    var result = FnResult(names^, dtypes^)
+    var ctx = process_ctx[IMAGE_CTX_SLOT]()
+    var weighted = operation <= NDIMAGE_FN_CONVOLVE
+    var taps = List[NdiTaps]()
+    if weighted:
+        taps.append(_weights_there(r, operation, ctx))
+    var both = weighted and len(taps[0].parts) == 2  # complex weights
+    var n = x.count()
+    var kept = LentAnswers(r.a[unsafe_offset=_A_OUTPUT] == 0)
+    var dst = kept.alloc(result, 0, x.dims)
+    var room = max(n, 1)
+    # the input's parts, the answer's, a term's, and a product to be added
+    var words = ndi_words_there(ctx, x, lent)
+    var held = List[DeviceBuffer[DType.float32]]()
+    for _ in range(7):  # small-loop(the call's seven arrays)
+        held.append(ctx.enqueue_create_buffer[DType.float32](room))
+    var part: List[Int] = [Int(words.unsafe_ptr()), 0]
+    if ndi_is_complex(x):
+        part = [Int(held[0].unsafe_ptr()), Int(held[1].unsafe_ptr())]
+        if n > 0:
+            np_there[NP_APART](ctx, n, part[0], part[1], part[0], part[0], Int(words.unsafe_ptr()))
+    var re = Int(held[2].unsafe_ptr())
+    var im = Int(held[3].unsafe_ptr())
+    var made = Int(held[6].unsafe_ptr())
+    ctx.enqueue_memset(held[2], Float32(0))
+    ctx.enqueue_memset(held[3], Float32(0))
+    var terms = len(r.axes(x.rank())) if magnitude else 1
+    for term in range(terms):  # small-loop(the axes of a magnitude)
+        # (what is not a magnitude is its one term)
+        var tr = Int(held[4].unsafe_ptr()) if magnitude else re
+        var ti = Int(held[5].unsafe_ptr()) if magnitude else im
+        for a in range(2 if ndi_is_complex(x) else 1):  # small-loop(the input's parts)
+            for b in range(2 if both else 1):  # small-loop(the weights' parts)
+                var own = NdiOwnRequest(r)
+                if a == 1:
+                    own.floats[0] = Float64(0)
+                var asked = own.request()
+                var p = NdiProgram(x.dims, asked.cval())
+                if magnitude:
+                    _magnitude_term(asked, p, operation, term)
+                else:
+                    _form(asked, p, result, operation, taps[0].kinds[b] if weighted else _HERE)
+                var first = a == 0 or (b == 0 and not both)
+                var to = made
+                if first:
+                    to = tr if a == b else ti
+                if n > 0:
+                    ndi_run_device([part[a]], p, to, True, True, taps[0].address(b) if weighted else 0)  # (waits)
+                    if not first and a == b:
+                        np_there[NP_LESS](ctx, n, tr, tr, made, tr, tr)
+                    elif not first:
+                        np_there[NP_ADD](ctx, n, ti, ti, made, ti, ti)
+                own.keep()
+        if magnitude and n > 0:
+            np_there[NP_SQUARES](ctx, n, re, im, tr, ti, re)
+    if terms == 0:
+        re = part[0]  # (no axis is filtered: scipy answers the input)
+        im = part[1]
+    elif magnitude and n > 0:
+        np_there[NP_ROOT](ctx, n, re, im, re, re, re)
+    if n > 0:
+        var home = List[DeviceBuffer[DType.uint64]]()  # the pairs of an answer that a caller's `output` takes
+        var to = dst
+        if not kept.there:
+            home.append(ctx.enqueue_create_buffer[DType.uint64](2 * n if wide else n))
+            to = Int(home[0].unsafe_ptr())
+        if wide:
+            np_there[NP_WEAVE_WIDE](ctx, n, re, im, re, re, to)
+        else:
+            np_there[NP_WEAVE](ctx, n, re, im, re, re, to)
+        if kept.there:
+            device_answer_end(ctx, dst, n, dtype)
+        else:
+            ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=home[0])
+            ctx.synchronize()
+        _ = home^  # written and read by the launch and the copy above
+    kept.give(result)
+    _ = held^  # every array's words, read by the launches above, which were waited for
+    _ = words^
+    _ = len(taps)
+    return result.mint()
+
+
+def _filter_pairs[DEVICE: Bool](r: NdiRequest, operation: Int, x: FnArray) raises -> Int:
+    """A linear filter of a complex input, or with complex weights (lane w797): scipy `_complex_via_real_components`, the
+    parts through the real filter's own passes (cval belongs to the real part: an imaginary part continues with 0), then
+    the complex sums; correlate and correlate1d conjugate complex weights, as scipy. The gradient magnitudes take the root
+    of the sum of the complex derivatives' squares, as scipy's complex arithmetic does. The other filters compare numbers:
+    refused in scipy's words."""
+    var magnitude = (operation == NDIMAGE_FN_GENERIC_GRADIENT_MAGNITUDE
+                     or operation == NDIMAGE_FN_GAUSSIAN_GRADIENT_MAGNITUDE)
+    _pairs_refuse(r, operation)
     var wide = x.dtype == FN_F64 or x.dtype == FN_C128
     var names: List[String] = [String("out")]
     var dtypes: List[Int] = [FN_C128 if wide else FN_C64]
@@ -645,7 +777,7 @@ def _filter_pairs[DEVICE: Bool](r: NdiRequest, operation: Int, x: FnArray, lent:
                 if first:
                     to = Int(tr.unsafe_ptr()) if a == b else Int(ti.unsafe_ptr())
                 if p.n > 0:
-                    _run_program[DEVICE](p, parts.address(a), to, lent)
+                    _run_program[DEVICE](p, parts.address(a), to)
                     if not first and a == b:
                         np_run[NP_LESS, DEVICE](n, tr, none, made, none)
                     elif not first:
@@ -675,20 +807,30 @@ def _filter[DEVICE: Bool](r: NdiRequest, operation: Int) raises -> Int:
     var x = ndi_input(r, "mojolearn.ndimage")
     var lent = on_device(x.dtype)  # lane w891: a float32 input lent on the device (core/device_lent.mojo)
     x.dtype &= ~DEVICE_ARRAY_BIT
-    if ndi_is_complex(x) or (operation <= NDIMAGE_FN_CONVOLVE and ndi_is_complex(r.array(1))):
-        return _filter_pairs[DEVICE](r, operation, x, lent)
+    var weights_there = operation <= NDIMAGE_FN_CONVOLVE and on_device(r.q[unsafe_offset=NDI_Q_ARRAY + 9])
+    if ndi_is_complex(x) or (operation <= NDIMAGE_FN_CONVOLVE and ndi_is_complex(r.array(1))) or (
+            weights_there and r.q[unsafe_offset=NDI_Q_ARRAY + 9] & ~DEVICE_ARRAY_BIT == FN_C64):
+        comptime if DEVICE:
+            if lent or weights_there:
+                return _filter_pairs_there(r, operation, x, lent)
+        return _filter_pairs[DEVICE](r, operation, x)
     var names: List[String] = [String("out")]
     var dtypes: List[Int] = [FN_F32]
     var result = FnResult(names^, dtypes^)
     var p = NdiProgram(x.dims, r.cval())
-    _form(r, p, result, operation)
-    # (the caller's `output` is filled from the host field: image/ndi_output.mojo)
-    var kept = LentAnswers(lent and r.a[unsafe_offset=_A_OUTPUT] == 0)
+    var taps = List[NdiTaps]()
+    comptime if DEVICE:
+        if weights_there:
+            taps.append(_weights_there(r, operation, process_ctx[IMAGE_CTX_SLOT]()))
+    _form(r, p, result, operation, taps[0].kinds[0] if weights_there else _HERE)
+    # (the caller's `output` is filled from the host field: image/ndi_output.mojo; a float64 input's answer is widened there)
+    var kept = LentAnswers((lent or (weights_there and x.dtype != FN_F64)) and r.a[unsafe_offset=_A_OUTPUT] == 0)
     var dst = kept.alloc(result, 0, x.dims)
     if p.n > 0:
         var xf = fn_as_f32(x)
         comptime if DEVICE:
-            ndi_run_device([xf.address], p, dst, lent, kept.there)
+            ndi_run_device([xf.address], p, dst, lent, kept.there, taps[0].address(0) if weights_there else 0)
+            _ = len(taps)  # the weights' words, read by the launches above
         else:
             ndi_run_host([xf.address], p, dst)
         _ = len(xf.held)  # read through its address above

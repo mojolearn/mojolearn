@@ -17,7 +17,7 @@ from control.stage_solve import HP, WP
 from control.traj_cells import aim, args_at, ci, program_of, roll_places, second_place, start_run
 from control.words import (
     CI_K, CI_M, CI_N, CI_STATE, CI_T, CK_DYNAMICS, CK_END, CS_RUNNING, CT_AIM, CT_CURVE_ASK, CT_CURVE_TAKE, CT_POINT_ASK, CT_POINT_TAKE,
-    CT_SHARE_ASK, CT_SHARE_TAKE, CT_SLOPE_ASK, CT_SLOPE_TAKE, CW_CARRY, CW_DL, CW_DZ, CW_FZ, CW_G, CW_H, CW_JA, CW_LAM, CW_PART, CW_SCRATCH,
+    CT_SHARE_ASK, CT_SHARE_TAKE, CT_SLOPE_ASK, CT_SLOPE_TAKE, CW_CARRY, CW_DL, CW_DZ, CW_FZ, CW_G, CW_H, CW_JA, CW_LAM, CW_PART, CW_PRICE, CW_SCRATCH,
     CW_U, CW_UA, CW_W, CW_X, CW_XA,
 )
 from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfma, dgt, dmax, dmul, dneg, dsub, dw
@@ -197,8 +197,9 @@ def _curve[EV: Int](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
 
 @always_inline
 def _share[EV: Int](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
-    """Product a3 of a stage's share of the gradient in args (control/traj_cells.mojo `_parts`), by program a5, added to it."""
-    var weighed = q.a3 > 0
+    """Product a3 of a stage's share of the gradient in args (control/traj_cells.mojo `_parts`), by program a5, added to it: 0 and 1 the mixed
+    second derivatives', 2 the dynamics' own, 3 the cost's own as often as the gradient given in the plan's cost says."""
+    var weighed = q.a3 == 1 or q.a3 == 2
     var plan = w.unsafe_offset(ci(h, CW_W) if weighed else program_of(h, q.a5))
     comptime if EV == EV_ASK:
         pa_begin[_W](plan, scr, 2)
@@ -219,6 +220,8 @@ def _share[EV: Int](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
         at.seeds = ci(h, CW_DL) + (t + 1) * at.n
         if q.a2 != 0 and stage == 0:
             at.more = ci(h, CW_CARRY) + problem * at.n
+    elif q.a3 == 3:
+        sides = 1
     else:
         if weighed:
             at.seeds = ci(h, CW_LAM) + (t + 1) * at.n
@@ -240,6 +243,8 @@ def _share[EV: Int](t: Int, q: StepInts, h: HP, w: WP, scr: WP):
                 var part = rows[unsafe_offset=own + e]
                 if sides == 2:
                     part = ddiv(part, dadd(moved, moved))
+                if q.a3 == 3:
+                    part = dmul(part, w[unsafe_offset=ci(h, CW_PRICE) + problem])
                 if side == 1:
                     part = dneg(part)
                 w[unsafe_offset=ci(h, CW_PART) + t * at.count + e] = dadd(w[unsafe_offset=ci(h, CW_PART) + t * at.count + e], part)

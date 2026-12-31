@@ -19,6 +19,8 @@ No module state beyond the signal binding's context."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import ddiv, dmul
+from core.device_lent import answer_land, answer_words
+from core.fn_entry_kit import FN_F64
 from signal.windows import WIN_DPSS, WIN_BOXCAR, WIN_GIVEN
 from signal.dpss import DPSS_NORM_APPROXIMATE
 from signal.device.dpss_device import dpss_device_into
@@ -29,6 +31,7 @@ from signal.design_words import (
 )
 from signal.sig_plan import (
     SigProgram, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI, DS_ZPK2TF, DS_ZPK2SOS, DS_SOS2TF,
+    SIG_ON_ANSWER,
 )
 
 comptime _TPB = 256
@@ -154,7 +157,8 @@ def design_window_into(ctx: DeviceContext, code: Int, p0: UInt64, p1: UInt64, co
 
 def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
     """RUN of a SIG_OP_DESIGN program on the device (signal/sig_plan.mojo DESIGN): the input up once, the stages in
-    stream order, the output and the status down once."""
+    stream order, the output and the status down once; an output marked SIG_ON_ANSWER is written where it stays, and the
+    status alone comes down."""
     # iir_unit defines every one of its `iir_out_words` (lane w70-signal), so the output buffer must hold them all:
     # refused before any upload, the host driver's same rule (lane w70a-signal). Once per program.
     if p.nc == DS_IIR and p.n_out < iir_out_words(p.p0, p.w21):
@@ -166,7 +170,8 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
     var x = ctx.enqueue_create_buffer[DType.uint64](n_in)
     if p.n > 0:
         ctx.enqueue_copy(dst_buf=x, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=p.x))
-    var y = ctx.enqueue_create_buffer[DType.uint64](n_out)
+    var stays = p.there(SIG_ON_ANSWER)
+    var y = answer_words[DType.uint64](ctx, p.y, n_out, stays)
     var status = ctx.enqueue_create_buffer[DType.int64](1)
     var ws_words = 1
     if p.nc == DS_FIRWIN:
@@ -255,7 +260,9 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
         ctx.enqueue_function[design_szi_scale_kernel](
             Int32(nsec), scale, y.unsafe_ptr(), status.unsafe_ptr(), grid_dim=_grid(nsec), block_dim=_TPB,
         )
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=p.y), src_buf=y)
+    # (a recursive design's words begin with its counts: the caller publishes the fields it copies out of them)
+    if not (stays and p.nc == DS_IIR):
+        answer_land(ctx, y, p.y, n_out, stays, FN_F64)
     var status_out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.zf)
     if has_status:
         ctx.enqueue_copy(dst_ptr=status_out, src_buf=status)

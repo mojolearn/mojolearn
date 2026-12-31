@@ -8,7 +8,7 @@ make of the window is taken from the snapshots, and the next level reads what is
 A kept mode is answered with its eigenvalue a column, w^(1 / step), and the window it is of, so that the whole is one sum:
 dmd/cells.mojo's DM_WINDOWS. The windows of a level are apart, each a run whose factors are parallel; the levels are one chain, as the
 method is. Every window has a kit of its own, given back at its end. CARE: once a call; the loops are over windows and modes. No state."""
-from decomposition.eig_general_cells import CF
+from decomposition.eig_general_cells import CF, GE_EPS
 from decomposition.matfun_run import _power_of
 from decomposition.planar_kit import KitPair, MxIntPtr, mx_beside, mx_cols, mx_ew, mx_keep, mx_lend, mx_mul
 from decomposition.tri_wave_cells import tw_clog
@@ -17,14 +17,23 @@ from dmd.cells import DM_WINDOWS, dm_powers
 from dmd.fit import DmAsk, dm_fit
 from dmd.steps import DmEigen, dm_matrix, dm_refused, dm_taken
 from gemm.linalg_fn_entry import _kit
+from interpolative.decompose import ip_columns
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_SUB
 
 #: the columns a cycle is given where a window is thinned: twice Nyquist's two, twice over
 comptime DM_COLUMNS_A_CYCLE = 8
 comptime _TWO_PI = Float64(6.283185307179586)
-#: what a level leaves of snapshots it explains whole, as a part of the largest of them: 32 of float32's spacings at 1, since a
-#: snapshot less its modes is a sum of a few rounded products
-comptime _ROUNDING = Float32(3.814697265625e-06)
+
+
+@always_inline
+def dm_left(n: Int, max_cycles: Int) -> Float32:
+    """What a level leaves of n snapshots it explains whole, as a part of the largest of them. In float32's spacings at 1: an
+    eigenvalue is itself a float32 number, found with a rounding and stored with another, and its power over k columns has k times that
+    error: n. The power is exp(k log w), whose argument is at most 2 pi max_cycles for a mode that is kept, and the logarithm, the product
+    and the exponential round it: 3 pi max_cycles, taken as 16. The products of mode, amplitude and power, and the difference: 8. What
+    the factorizations add is a few spacings more where the modes are apart, and as many as the modes' condition number where they are
+    not: a window that keeps a mode for that reason has it with an amplitude of that size."""
+    return GE_EPS * Float32(n + 16 * max_cycles + 8)
 
 
 struct DmLevels(Movable):
@@ -61,7 +70,7 @@ def dm_levels[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, snapshots: KitPair, a
         raise dm_refused(ask.who, "max_level " + String(max_level) + " cuts " + String(n) + " snapshots into 2^max_level windows, which "
             + "need two each")
     var made = DmLevels()
-    var floor = _ROUNDING * _largest(home, snapshots)
+    var floor = dm_left(n, max_cycles) * _largest(home, snapshots)
     var rest = mx_keep(home, snapshots)
     for level in range(max_level + 1):  # driver-loop: over the levels, each reading what the ones before left
         var bins = 1 << level
@@ -91,12 +100,12 @@ def _window[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, window: KitPair, ask: Dm
     var thin = window.copy()
     if step > 1:
         var count = (width + step - 1) // step
-        var places = List[Float32](capacity=count)
+        var places = List[Int32](capacity=count)
         for i in range(count):  # small-loop(8 max_cycles columns and a few)
-            places.append(Float32(i * step))
-        var row = dm_matrix(kit, places, 1, count)
-        thin = KitPair(kit.take_cols_m(window.re, row, count), kit.take_cols_m(window.im, row, count) if window.im >= 0 else -1)
-    if _largest(kit, thin) <= floor:  # (the levels before left float32's rounding: no mode)
+            places.append(Int32(i * step))
+        thin = ip_columns(kit, window, places, 0, count)
+    # (the levels before left float32's rounding of the snapshots a step begins at: no mode. The last one begins none)
+    if _largest(kit, mx_cols(kit, thin, 0, kit.c(thin.re) - 1)) <= floor:
         return mx_keep(kit, window)
     var f = dm_fit[DEVICE](a, kit, thin, KitPair(-1, -1), ask, held)
     var most = _TWO_PI * Float64(max_cycles) / Float64(width) * Float64(step)

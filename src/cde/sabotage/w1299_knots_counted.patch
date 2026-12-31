@@ -1,9 +1,9 @@
-diff --git a/cde/request.mojo b/cde/request.mojo
---- a/cde/request.mojo
-+++ b/cde/request.mojo
-@@ -212,4 +212,4 @@
-         var at = self.numbers(name, MEMBER_F64, List[Int](length=1, fill=len(grid.times)))
-         for k in range(len(grid.times)):  # PACK: the knots
--            f5_floats(at)[unsafe_offset=k] = grid.times[k]
-+            f5_floats(at)[unsafe_offset=k] = Float64(k)  # SABOTAGE (w1299-knots-counted)
-
+diff --git a/cde/path_entry.mojo b/cde/path_entry.mojo
+--- a/cde/path_entry.mojo
++++ b/cde/path_entry.mojo
+@@ -187,4 +187,5 @@
+     var answers = Answers(there)
+     var at = answers.place("X", opt_shape(q, A_X))
++    grid.times[1] = grid.times[0] + 1.0  # SABOTAGE (w1299-knots-counted)
+     answers.times("grid_points", grid)
+     var held = col.answer(at, count, there)
