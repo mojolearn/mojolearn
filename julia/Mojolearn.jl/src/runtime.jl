@@ -694,6 +694,25 @@ struct _Unset end
 const _UNSET = _Unset()
 Base.show(io::IO, ::_Unset) = print(io, "(not given)")
 
+# lane w1232a (the schema's "mask_of", Stats.Mstats): an array with `missing` values given where the function takes a mask
+# beside it: its values (a number under each missing one, which the mask leaves out) and the mask that says which. Of a list
+# of samples, one each. Any other array, and a mask given by name, go as they are.
+_has_missing(x) = x isa AbstractArray && Missing <: eltype(x) && nonmissingtype(eltype(x)) <: Number
+_unmasked(x) = _has_missing(x) ? coalesce.(x, false) : x
+_mask_of(x) = UInt8.(ismissing.(x))
+_mask_twice(name) = throw(ArgumentError("$name is given twice: the array has missing values, which are its mask"))
+function _mask_given(x, mask, name::String)
+    (_has_missing(x) && any(ismissing, x)) || return mask
+    (mask isa _Unset || mask === nothing) || _mask_twice(name)
+    return _mask_of(x)
+end
+_unmasked_each(xs) = xs isa Union{Tuple,AbstractVector} && any(_has_missing, xs) ? map(_unmasked, xs) : xs
+function _masks_given(xs, masks, name::String)
+    (xs isa Union{Tuple,AbstractVector} && any(x -> _has_missing(x) && any(ismissing, x), xs)) || return masks
+    (masks isa _Unset || masks === nothing) || _mask_twice(name)
+    return map(x -> _has_missing(x) ? _mask_of(x) : zeros(UInt8, size(x)), xs)
+end
+
 # ---- the model
 
 """

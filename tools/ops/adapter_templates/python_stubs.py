@@ -1174,6 +1174,7 @@ class Stubs:
             return self.state(f["python_class"])
         gone = set(f["sizes_outputs"]) | {o["name"] for o in f["outputs"] if o.get("python_hidden")}
         gone |= {o["result_word"] for o in f["outputs"] if o.get("result_word")}
+        gone |= set((f.get("python_masked") or {}).values())  # (lane w1241: joined into its values)
         outs = [o for o in f["outputs"] if o["name"] not in gone]
         typed = [(o["name"], self.function_output(f, o)) for o in outs]
         found = self.function_form(file, f, where, helper, outs, typed, self.present(outs, chosen or {}))

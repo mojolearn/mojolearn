@@ -1748,6 +1748,24 @@ def named_tuple(names):
     return "(%s%s)" % (", ".join("%s = %s" % (keyword(n), keyword(n)) for n in names), "," if len(names) == 1 else "")
 
 
+def given_arrays(f):
+    """The arrays of a function's call as a NamedTuple; one that has a mask beside it, and that mask, through src/runtime.jl
+    `_unmasked` and `_mask_given`, which split an array with missing values (lane w1232a, the schema's "mask_of")."""
+    arrays, masks = signature_arrays(f), plan.array_masks(f)
+    if not masks:
+        return named_tuple([a["name"] for a in arrays])
+    given = []
+    for a in arrays:
+        name = value = keyword(a["name"])
+        if a["name"] in masks:
+            value = "Mojolearn.%s(%s)" % ("_unmasked_each" if a.get("list") else "_unmasked", name)
+        elif a.get("mask_of"):
+            value = "Mojolearn.%s(%s, %s, %s)" % ("_masks_given" if a.get("list") else "_mask_given", keyword(a["mask_of"]),
+                                                  name, jl_string(a["name"]))
+        given.append("%s = %s" % (name, value))
+    return "(%s)" % ", ".join(given)
+
+
 def tree_function_text(f, slot, filled):
     """lane adapters-thin (K5, plan "tree_filled": digest(value)): ONE public argument of any Julia value: a numeric
     array goes as the source array itself, any other value as ONE TREE under the structure param (the runtime's tree
@@ -1798,7 +1816,7 @@ def function_text(f):
              if o.get("doc") and o["name"] not in f["sizes_outputs"]]
     doc += ([""] + texts) if texts else []
     call = "Mojolearn._function_call(Mojolearn.%s, %s, %s, %s)" % (
-        slot, named_tuple([a["name"] for a in signature_arrays(f)]),
+        slot, given_arrays(f),
         named_tuple(f["signature_params"]), rest_name(f))
     return ['"""\n%s\n"""' % doc_text("\n".join(doc)),
             "%s(%s; %s) = %s" % (f["julia_name"], ", ".join(positional), ", ".join(keywords),

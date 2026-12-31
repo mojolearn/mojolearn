@@ -641,6 +641,8 @@ PYTHON_ONLY_KEYS = {
     "python_zip": "Python's list of tuples of the outputs' items",
     "python_gather": "Python's tuple with several outputs as one dict or object, as SciPy's (fmin_l_bfgs_b's d, brentq's "
                      "RootResults); every other language reads the outputs by name",
+    "python_masked": "Python's numpy.ma.MaskedArray of an output and its mask, as scipy.stats.mstats answers; every other "
+                     "language reads the two outputs by name",
     "undefined_returns": "Python returns the caller's own object when the core answers undefined (NaN); a typed "
                          "language returns the NaN",
     "python_dict_data": "Python's dict of arrays, one call per key",
@@ -672,6 +674,9 @@ PYTHON_ONLY_KEYS = {
     "result_word": "the output whose word Python's None reads",
     # (lane thin6-core, item 1: "python_nested" moved to CORE_READ_KEYS: the core answers the tuple of tuples)
     # function array keys
+    "mask_of": "the array this one is the mask of (1: the value does not count): every language gives both by name; one whose "
+               "own arrays say which values are missing (`array_masks`) also splits such an array into both: Python a "
+               "numpy.ma.MaskedArray, R an NA, Julia a missing",
     "as_bytes": "Python's buffer protocol (any exporter's raw bytes)",
     "as_bytes_text": "Python's refusal words for an object that exports no buffer",
     # (lane last-py, core11 R7: "none_item_text" moved to CORE_READ_KEYS: the core refuses the None item in its words)
@@ -1824,6 +1829,11 @@ def object_stands_for(o):
     stands = o["kind"].get("stands_for")
     # (.get: a record that does not say it, a manifest written before the key was, is Python's alone, as its row was)
     return stands["array"] if stands and stands.get("all_languages") else None
+
+
+def array_masks(f):
+    """{an array of a function: the array that is its mask} (the schema's "mask_of", lane w1241: scipy.stats.mstats)."""
+    return {a["mask_of"]: a["name"] for a in f["arrays"] if a.get("mask_of")}
 
 
 def object_operators(o, *further):

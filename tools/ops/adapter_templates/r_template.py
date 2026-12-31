@@ -1389,7 +1389,11 @@ def function_text(f):
                 "  .ml_function_call(%s, list(%s = tree_$items), list(%s = tree_), list(...))" % (
                     path, r_sym(items), r_sym(structure)),
                 "}", ""]
-    arrays = ", ".join("%s = %s" % (r_sym(a["name"]), array_given(a)) for a in signature_arrays(f))
+    def given(a):
+        """An array as it is sent; a mask, or the NA of the array it is of (lane w1232a, the schema's "mask_of")."""
+        return array_given(a) if not a.get("mask_of") else ".ml_mask_given(%s, %s, %s)" % (
+            r_sym(a["mask_of"]), array_given(a), json.dumps(a["name"]))
+    arrays = ", ".join("%s = %s" % (r_sym(a["name"]), given(a)) for a in signature_arrays(f))
     # (adapters-cost round 2: a value the caller did not give is not sent, `given_list`; the core's default holds)
     own = [p for p in f["params"] if plan.own_language(p, LANG)]  # (sent as the formal has it, given or not)
     values = forward_given([p for p in f["params"] if p not in own])

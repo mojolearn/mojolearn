@@ -2967,6 +2967,19 @@ dlpack_lend <- function(x) {
 }
 dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
 
+# lane w1232a (the schema's "mask_of", stats_mstats): the mask that goes with the array `x`: `mask` as given, else the places
+# of x's NA (a value that is missing, as scipy.stats.mstats' masked ones; a NaN is a value), none where it has none. Of a
+# list of samples, one each.
+.ml_missing <- function(x) is.na(x) & !is.nan(x)
+.ml_has_missing <- function(x) (is.numeric(x) || is.logical(x)) && anyNA(x) && any(.ml_missing(x))
+.ml_mask_given <- function(x, mask, name) {
+  if (is.data.frame(x)) x <- as.matrix(x)
+  each <- is.list(x)
+  if (!(if (each) any(vapply(x, .ml_has_missing, NA)) else .ml_has_missing(x))) return(mask)
+  if (!is.null(mask)) stop(sprintf("%s is given twice: the array has NA, which are its mask", name), call. = FALSE)
+  if (each) unname(lapply(x, function(v) .ml_missing(v) + 0)) else .ml_missing(x) + 0
+}
+
 .ml_function_array <- function(a, key = NULL) {
   if (inherits(a, "mojolearn_none_item")) return(list(NULL, integer(0), FALSE, "none"))
   # lane w813: an object where a function takes an array (minimize's hess_strategy = BFGS()) is the array of its class

@@ -112,7 +112,8 @@ FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word
 #: (lane owed-py: "python_kept", a tuple of outputs keeping the call's RESULT: lu_factor's pair; "python_unpack", whose
 #: param given a kept tuple is sent as its RESULT handle: lu_solve's lu_and_piv)
 FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept", "python_unpack", "python_in_place", "python_second",
-                  "python_carry", "python_grows", "python_gather")
+                  "python_carry", "python_grows", "python_gather",
+                  "python_masked")  # (lane w1241: {output: its mask}, joined into one numpy.ma.MaskedArray)
 ATTR_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
 ESTIMATOR_TYPES = {"classifier": "classifier", "regressor": "regressor", "clusterer": "clusterer",
                    "outlier_detector": "outlier_detector", "density_estimator": "density_estimator"}
@@ -3178,12 +3179,13 @@ def function_signature(f):
     k = 0
     slot = function_slot(f)
     star = star_list(f)
+    masks = plan.array_masks(f)  # (lane w1241: a numpy masked array given as the array is split into it and its mask)
     for s in f["signature"]:
         name = s["name"]
         if name == star:
             # the Python function's *arrays (train_test_split, resample): every positional array is an item of the list
             args.append("*%s" % name)
-            arr_exprs.append((name, name))
+            arr_exprs.append((name, "_unmasked(%s)" % name if name in masks else name))
             continue
         if s["array"] and arrays.get(name, {}).get("part_of"):
             # ABI 11 (audit-p3-f3a N3): a C-only part of another argument; Python has no such argument
@@ -3214,6 +3216,10 @@ def function_signature(f):
                 expr = "_as_bytes(%s, %r)" % (expr, arrays[name].get("as_bytes_text") or "")
             # (lane last-py, core11 R7: "none_item_text" is the core's; the `_no_none_items` wrap is deleted and a None
             # item travels as NULL data, `_function_call`)
+            if name in masks:
+                expr = "_unmasked(%s)" % expr
+            elif arrays[name].get("mask_of"):
+                expr = "_mask_given(%s, %s, %r)" % (arrays[name]["mask_of"], name, name)
             arr_exprs.append((name, expr))
         else:
             p = params[name]
@@ -3763,6 +3769,7 @@ def _functions_lines(plans):
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
             "from ._runtime import _as_bytes  # noqa: F401",
+            "from ._runtime import _mask_given, _unmasked  # noqa: F401",  # lane w1241 (mask_of)
             # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
             "from ._runtime import _shards_flat  # noqa: F401",
             # lane wiring-core: an argument laid out by the manifest's forms
