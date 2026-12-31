@@ -1,0 +1,12 @@
+diff --git a/decomposition/laplacian_nd.mojo b/decomposition/laplacian_nd.mojo
+--- a/decomposition/laplacian_nd.mojo
++++ b/decomposition/laplacian_nd.mojo
+@@ -470,7 +470,7 @@
+         comptime if T == DType.uint64:
+             dst.unsafe_store(t, rebind[Scalar[T]](dfrom_int(Int(src.unsafe_load(t)))))
+         else:
+-            dst.unsafe_store(t, src.unsafe_load(t).cast[T]())
++            dst.unsafe_store(t, (src.unsafe_load(t) & Int32(1)).cast[T]())  # SABOTAGE (w1303-grid-cast-lost): the lowest bit alone
+
+
+ def _whole_launch[T: DType](src: I32Ptr, count: Int, dst: Int) raises:

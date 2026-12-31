@@ -16,13 +16,15 @@ the same entries in the same order, by the same additions.
 
 A DENSE MATRIX OF THE OTHER DIRECT FUNCTIONS (lane w1283) that lies on the device is made a CSR there by the same lines:
 `dense_words` for the triangular solves, the powers and the 1-norm, which read nothing on the host, and `dense_structure` for
-the factorizations, whose ordering reads the structure there and no value.
+the factorizations, whose ordering reads the structure there and no value. A SPARSE one whose values lie on the device:
+`sparse_words` and, for the factorizations, `sparse_structure`, by the gathering above (`_sparse_lying`).
 
 CARE: once per call, before the first step of the series. No state."""
 from core.d64_words import D64_ZERO, dadd, deq, dw
 from core.decomp_csr_impl import csr_rows_ascending
 from core.device_lent import lent_home_counted
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
+from core.fn_entry_kit import FN_F64
 from core.neural_context import process_ctx
 from core.sparse_admit import SPARSE_COO, SPARSE_CSC, SPARSE_CSR, sparse_admit_csr32, sparse_desc_read
 from core.sparse_places import SparsePlaces
@@ -337,32 +339,123 @@ def _sparse_sides[DEVICE: Bool](a: SfArray, n: Int) raises -> SeriesSides[DEVICE
     """A alone: a host matrix, or a sparse one whose values lie on the device."""
     if not a.there:
         return SeriesSides[DEVICE](sp_admit(a, _WHO))
-    var d = sparse_desc_read(a.address, n, n, _WHO)
-    if d.nnz == 0:
+    if sparse_desc_read(a.address, n, n, _WHO).nnz == 0:
         return SeriesSides[DEVICE](SpCsr(n, n, 0))
+    var entries = 0
+    var both = sparse_pair[DEVICE](a, _WHO, entries)
+    var turned = both.pop()
+    var straight = both.pop()
+    return SeriesSides[DEVICE](straight^, turned^, n, entries)
+
+
+def sparse_pair[DEVICE: Bool](a: SfArray, who: String, mut entries: Int) raises -> List[WkWords[DEVICE]]:
+    """`sparse_words` of the matrix and then of its transpose, by one admission; how many entries each holds. Waits."""
+    var by_columns = False
+    var values = StWords[DType.uint64, DEVICE](1, 0, False)  # (`_sparse_lying` makes them)
+    var given = _sparse_lying[DEVICE](a, a.dims[0], a.dims[1], who, values, by_columns)
+    entries = given.nnz()
+    var places = SpI32(entries, 0, False)
+    var other = sp_turned_places(given, places)
+    var gathered = StWords[DType.uint64, DEVICE](entries, 0, False)
+    var list = sp_sent[DType.int32, DEVICE](places.host, entries)
+    process_ctx[TD_CTX_SLOT]().enqueue_function[series_gather_kernel](
+        values.at(), list.at(), gathered.at(), Int64(entries), grid_dim=_grid(entries), block_dim=GE_TPB)
+    var as_given = _run_words[DEVICE](given, values^)
+    var as_turned = _run_words[DEVICE](other, gathered^)
+    st_wait[DEVICE]()
+    given.ptr.keep()  # read by the uploads and the launch the wait ended
+    other.ptr.keep()
+    places.keep()
+    list.keep()
+    var both = List[WkWords[DEVICE]]()
+    if by_columns:
+        both.append(as_turned^)
+        both.append(as_given^)
+    else:
+        both.append(as_given^)
+        both.append(as_turned^)
+    return both^
+
+
+def _run_words[DEVICE: Bool](a: SpCsr, var values: StWords[DType.uint64, DEVICE]) raises -> WkWords[DEVICE]:
+    """The run's matrix of `a`'s structure, uploaded, and values on the column. The caller names `a` after the next wait."""
+    var entries = a.nnz()
+    return WkWords[DEVICE](
+        sp_sent[DType.int32, DEVICE](a.ptr.host, a.rows + 1), sp_sent[DType.int32, DEVICE](a.idx.host, entries), values^)
+
+
+def sparse_words[DEVICE: Bool](a: SfArray, who: String, turned: Bool, mut lines: SpCsr) raises -> WkWords[DEVICE]:
+    """(audit w1303) A sparse matrix of at least one stored entry whose values lie on the device, or (`turned`) its transpose, as a run's
+    matrix: the entries, in the order, that the host's admission makes (decomposition/sparse_matrix64.mojo `sp_admit`), the index
+    arrays, which are host arrays, put in order there and no value read there. `lines`: its structure, for the run's sizes. Waits."""
+    var by_columns = False
+    var values = StWords[DType.uint64, DEVICE](1, 0, False)  # (`_sparse_lying` makes them)
+    var given = _sparse_lying[DEVICE](a, a.dims[0], a.dims[1], who, values, by_columns)
+    if by_columns != turned:
+        var places = SpI32(given.nnz(), 0, False)
+        var other = sp_turned_places(given, places)
+        var gathered = values_gathered[DEVICE](values.at(), places.host, given.nnz())
+        values.keep()  # read by the launch the wait ended
+        swap(values, gathered)
+        swap(given, other)
+    var made = _run_words[DEVICE](given, values^)
+    st_wait[DEVICE]()
+    given.ptr.keep()  # read by the uploads the wait ended
+    swap(lines, given)
+    return made^
+
+
+def sparse_structure[DEVICE: Bool](a: SfArray, who: String) raises -> SpCsr:
+    """(audit w1303) `dense_structure`'s twin for a sparse matrix of at least one stored entry whose values lie on the device: its
+    structure, made of its index arrays, which are host arrays, and its values left there. Waits."""
+    var by_columns = False
+    var values = StWords[DType.uint64, DEVICE](1, 0, False)  # (`_sparse_lying` makes them)
+    var given = _sparse_lying[DEVICE](a, a.dims[0], a.dims[1], who, values, by_columns)
+    if by_columns:
+        var places = SpI32(given.nnz(), 0, False)
+        var other = sp_turned_places(given, places)
+        var gathered = values_gathered[DEVICE](values.at(), places.host, given.nnz())
+        values.keep()  # read by the launch the wait ended
+        swap(values, gathered)
+        swap(given, other)
+    given.there.append(values.held[0])
+    return given^
+
+
+def _sparse_lying[DEVICE: Bool](a: SfArray, rows: Int, cols: Int, who: String, mut values: StWords[DType.uint64, DEVICE],
+                                mut by_columns: Bool) raises -> SpCsr:
+    """The structure of the rows x cols matrix `a`, a sparse descriptor of at least one entry whose values lie on the device, each row's
+    columns ascending and none twice, and its values in that order in `values`, on the device; or (`by_columns`) the same of its
+    transpose. Waits."""
+    var d = sparse_desc_read(a.address, rows, cols, who)
     var extents: List[Int] = [d.nnz]
     var stored = SfArray(d.data, d.data_dtype, extents^, True)
     var numbers = _numbers[DEVICE](stored)
-    var values = numbers.words()
-    var given = SpCsr(n, n, 0)
+    var own = numbers.words()
+    swap(values, own)
+    var given = SpCsr(rows, cols, 0)
     var entries = d.nnz
-    var by_columns = False
+    by_columns = False
     var ordered = False
     if d.layout != SPARSE_COO:
         # a CSC's arrays are the CSR arrays of the transpose
         var lines = d.copy()
         lines.layout = SPARSE_CSR
-        var admitted = sparse_admit_csr32(lines, _WHO, False, False, False)
-        ordered = csr_rows_ascending(admitted.block[0], admitted.block[1], n)
+        if d.layout == SPARSE_CSC:
+            lines.rows = cols
+            lines.cols = rows
+        var admitted = sparse_admit_csr32(lines, who, False, False, False)
+        ordered = csr_rows_ascending(admitted.block[0], admitted.block[1], lines.rows)
         if ordered:
             by_columns = d.layout == SPARSE_CSC
-            given.ptr.load(admitted.block[0], n + 1)
+            given = SpCsr(lines.rows, lines.cols, 0)
+            given.ptr.load(admitted.block[0], lines.rows + 1)
             var idx = SpI32(entries, 0, False)
             idx.load(admitted.block[1], entries)
             swap(given.idx, idx)
         _ = admitted^  # read through its addresses above
     if not ordered:
-        var merged = SparsePlaces(d, _WHO)
+        var merged = SparsePlaces(d, who)
         entries = merged.entries
         var made = StWords[DType.uint64, DEVICE](entries, 0, False)
         var sources = sp_sent[DType.int32, DEVICE](merged.places, d.nnz)
@@ -379,24 +472,10 @@ def _sparse_sides[DEVICE: Bool](a: SfArray, n: Int) raises -> SeriesSides[DEVICE
         swap(idx.host, merged.columns)
         swap(given.idx, idx)
         _ = merged^
-    _finite(stored)  # (after the structure's refusals, as the host's admission has them)
-    var places = SpI32(entries, 0, False)
-    var other = sp_turned_places(given, places)
-    var gathered = StWords[DType.uint64, DEVICE](entries, 0, False)
-    var list = sp_sent[DType.int32, DEVICE](places.host, entries)
-    process_ctx[TD_CTX_SLOT]().enqueue_function[series_gather_kernel](
-        values.at(), list.at(), gathered.at(), Int64(entries), grid_dim=_grid(entries), block_dim=GE_TPB)
-    var as_given = WkWords[DEVICE](
-        sp_sent[DType.int32, DEVICE](given.ptr.host, n + 1), sp_sent[DType.int32, DEVICE](given.idx.host, entries), values^)
-    var as_turned = WkWords[DEVICE](
-        sp_sent[DType.int32, DEVICE](other.ptr.host, n + 1), sp_sent[DType.int32, DEVICE](other.idx.host, entries),
-        gathered^)
-    st_wait[DEVICE]()
-    given.ptr.keep()  # read by the uploads and the launch the wait ended
-    other.ptr.keep()
-    places.keep()
-    list.keep()
+        # (the sums, as the host's admission reads them: a sum can overflow, and one of an infinity or a NaN is not finite)
+        var sums: List[Int] = [entries]
+        stored = SfArray(Int(values.at()), FN_F64, sums^, True)
+    _finite(stored)  # (after the structure's refusals, as the host's admission has them; it waits)
+    values.keep()
     numbers.keep()
-    if by_columns:
-        return SeriesSides[DEVICE](as_turned^, as_given^, n, entries)
-    return SeriesSides[DEVICE](as_given^, as_turned^, n, entries)
+    return given^

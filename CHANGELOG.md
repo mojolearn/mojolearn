@@ -45,10 +45,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`mojolearn.sensitivity`** has SALib's interface: `ProblemSpec` (bounds, distributions and groups as a value), the samplers
   `sample.sobol`, `morris`, `fast_sampler`, `latin`, `finite_diff` and `ff`, and the analyses `analyze.sobol`, `morris`, `fast`,
-  `rbd_fast`, `delta`, `dgsm`, `ff` and `pawn` with bootstrap intervals whose draws are the same on every device.
+  `rbd_fast`, `delta`, `dgsm`, `ff`, `pawn` and `hdmr` with bootstrap intervals whose draws are the same on every device.
 - **`sensitivity.evaluate`** runs a saved `mojolearn.ops` program at every row of a sample in one launch, with its slopes, which
   `analyze.dgsm` takes in the place of finite differences. Samples carry gradients to the bounds, and the indices of `sobol`, `morris`,
-  `fast`, `rbd_fast`, `dgsm` and `ff` to the model's values.
+  `fast`, `rbd_fast`, `dgsm`, `ff`, `delta` and `hdmr` to the model's values.
 ### Dynamic mode decomposition
 
 - **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and
@@ -100,6 +100,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`LogisticRegression` and `LogisticRegressionCV`** take `solver='newton-cg'` and `solver='newton-cholesky'`, Newton's method for the l2
   penalty or none, for two or more classes and with sample weights (and in `LogisticRegression` a sparse `X`), and `dual=True` with
   `solver='liblinear'` and the l2 penalty.
+- **`SpectralClustering`** takes scikit-learn's other kernel names as its `affinity`: `'linear'`, `'poly'` / `'polynomial'`, `'sigmoid'`,
+  `'laplacian'`, `'cosine'`, `'chi2'` and `'additive_chi2'`, with `gamma`, `degree` and `coef0`, in `fit`, `predict`, saved models and
+  the gradient of `embedding_`. Rows between which the kernel is negative are refused.
+- **`RandomSurvivalForest`** takes `min_weight_fraction_leaf`, `warm_start` and `low_memory`, with scikit-survival's meaning.
+- **`HighlyVariableGenes`** takes `flavor='seurat_v3_paper'`, and **`CSP`** `restr_type='whitening'`.
+
 ### Resampling with a statistic of your own, and sparse utilities
 
 - **`stats.bootstrap`, `stats.permutation_test`, `stats.monte_carlo_test` and `stats.power`** take a saved `mojolearn.ops` program for the
@@ -108,6 +114,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   are in `stats` too, where SciPy has them.
 - **`sparse`** has `issparse`, `get_index_dtype`, `safely_cast_index_arrays` and `expand_dims` (of a vector); and, in Python, `sparray`,
   `spmatrix`, `isspmatrix`, `isspmatrix_csr` and the six like it, `SparseWarning` and `SparseEfficiencyWarning`.
+- **SciPy's errors and warnings by name**: `sparse.linalg.ArpackNoConvergence` and `MatrixRankWarning`, `cluster.vq.ClusterError`,
+  `sparse.csgraph.NegativeCycleError`, `optimize.NoConvergence` and `OptimizeWarning`, `spatial.QhullError`,
+  `integrate.IntegrationWarning` and `ODEintWarning`, `signal.BadCoefficients`, `io.MatWriteWarning` and `io.wavfile.WavFileWarning`.
+  Each is still the class it was before (`ValueError`, `RuntimeError`, `UserWarning`). `io.wavfile.read` now warns of a file that ends
+  early and of a part it does not understand.
+- **`fftpack`'s operators have gradients in their own numbers** (`h`, `a`, `b` and `period`), and `stats.permutation_test` and
+  `stats.monte_carlo_test` of a saved program have them along an axis.
 
 ### Gradients of searches, tables and optimizer steps
 
@@ -372,7 +385,9 @@ In a recorded session these answers now carry gradients in the arrays they are m
   fitted or given), and `optimize_acqf` and `optimize_acqf_discrete` find the best points of `ExpectedImprovement`,
   `LogExpectedImprovement`, `ProbabilityOfImprovement`, `UpperConfidenceBound`, `PosteriorMean`, the two constrained ones,
   `KnowledgeGradient`, `qExpectedImprovement`, `qLogExpectedImprovement`, `qUpperConfidenceBound` and
-  `qNoisyExpectedImprovement`. A posterior and an acquisition function carry gradients in the points in a recording Session.
+  `qNoisyExpectedImprovement`. In a recording Session gradients pass
+  through a posterior and an acquisition function to the points, and on through the fit to the data; `optimize_acqf` and `suggest`
+  carry one through the point they find.
 
 ### Gradients through implicit solves
 

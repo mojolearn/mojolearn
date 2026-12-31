@@ -52,6 +52,7 @@ from survival.cox import (
 )
 from survival.w64 import (
     WP64, IP32, BP8, W_ZERO, W_ONE, W_TWO, wadd, wsub, wmul, wdiv, wexp, wlog, wneg, wlt, wle, weq, wint, wp, ip, bp,
+    f2w, w2f,
 )
 
 comptime COX_PH_IDENTITY = 0
@@ -172,6 +173,13 @@ def ph_terms_body(q: Int, g: WP64, gsum: UInt64, e_count: Int, scaled: WP64, p: 
         terms[unsafe_offset=q * w + 1 + j] = wmul(dg, scaled[unsafe_offset=q * p + j])
 
 
+@always_inline
+def ph_stat_word(num: UInt64, error: UInt64, e_count: UInt64, spread: UInt64) -> UInt64:
+    """A covariate's statistic of the test (module note, T_k): `num` its numerator's sum, `error` its standard error, `spread`
+    sum (g - gbar)^2. The one body of both columns."""
+    return wdiv(wmul(num, num), wmul(wmul(e_count, wmul(error, error)), spread))
+
+
 def ph_finish(sums: F64P, se: F64P, e_count: Int, p: Int) -> List[Float64]:
     """The statistic and p-value of every covariate from the test's p + 1 sums [sum (g - gbar)^2, numerators...]:
     2p words [T_0, p_0, T_1, p_1, ...] (a p-sized finish, one word pair per covariate)."""
@@ -179,7 +187,7 @@ def ph_finish(sums: F64P, se: F64P, e_count: Int, p: Int) -> List[Float64]:
     var out = List[Float64](length=max(2 * p, 1), fill=0.0)
     for j in range(p):  # small-loop(p: covariates)
         var num = sums[unsafe_offset=1 + j]
-        var t_stat = mul(num, num) / mul(mul(Float64(e_count), mul(se[unsafe_offset=j], se[unsafe_offset=j])), ss)
+        var t_stat = w2f(ph_stat_word(f2w(num), f2w(se[unsafe_offset=j]), wint(e_count), f2w(ss)))
         out[2 * j] = t_stat
         out[2 * j + 1] = chi2_sf(t_stat, 1)
     return out^

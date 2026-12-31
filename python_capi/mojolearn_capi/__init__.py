@@ -149,11 +149,17 @@ for _module, _names in _estimator_modules:
         _modules[_module].QMCEngine = _runtime.QMCEngine
         _modules[_module].__all__.append("QMCEngine")
 
-# lane w1287: scipy.sparse's sparray and spmatrix, the types of the two families of classes, the tests of the older one
-# (isspmatrix and isspmatrix_<format>) and the two warnings, in `sparse`
-_runtime._sparse_families(_modules["sparse"])
-for _name in ("sparray", "spmatrix", "isspmatrix", "isspmatrix_csr", "isspmatrix_csc", "isspmatrix_coo", "isspmatrix_bsr",
-              "isspmatrix_dia", "isspmatrix_dok", "isspmatrix_lil", "SparseWarning", "SparseEfficiencyWarning"):
+# the base classes that objects are instances of (scipy.sparse's sparray and spmatrix) and the tests of a value's class
+# (isspmatrix, isspmatrix_csr), as the schema names them
+for _names, _made in ((getattr(_functions, "FAMILIES", {}), _runtime._family),
+                      (getattr(_functions, "FAMILY_TESTS", {}), _runtime._family_test)):
+    for _module, _items in _names.items():
+        _m = _modules[_module]
+        for _n, _v in _items.items():
+            setattr(_m, _n, _made(_n, _m, _v))
+            _m.__all__.append(_n)
+# scipy.sparse's two warnings, which nothing here raises: a filter written for SciPy finds the names
+for _name in ("SparseWarning", "SparseEfficiencyWarning"):
     setattr(_modules["sparse"], _name, getattr(_runtime, _name))
     _modules["sparse"].__all__.append(_name)
 
@@ -183,9 +189,21 @@ exceptions.__all__ += ["DegenerateDataWarning", "NearConstantInputWarning"]
 # notice category 13, scikit-learn's EfficiencyWarning (sort_graph_by_row_values of an unsorted graph)
 exceptions.EfficiencyWarning = _runtime.EfficiencyWarning
 exceptions.__all__ += ["EfficiencyWarning"]
-for _name in ("DegenerateDataWarning", "ConstantInputWarning", "NearConstantInputWarning"):
-    setattr(_modules["stats"], _name, getattr(_runtime, _name))
-    _modules["stats"].__all__.append(_name)
+# notice categories 15 to 20, SciPy's own, and each where SciPy has it
+exceptions.MatrixRankWarning = _runtime.MatrixRankWarning
+exceptions.IntegrationWarning = _runtime.IntegrationWarning
+exceptions.ODEintWarning = _runtime.ODEintWarning
+exceptions.BadCoefficients = _runtime.BadCoefficients
+exceptions.MatWriteWarning = _runtime.MatWriteWarning
+exceptions.WavFileWarning = _runtime.WavFileWarning
+exceptions.__all__ += ["MatrixRankWarning", "IntegrationWarning", "ODEintWarning", "BadCoefficients", "MatWriteWarning",
+                       "WavFileWarning"]
+for _module, _name in (("stats", "DegenerateDataWarning"), ("stats", "ConstantInputWarning"), ("stats", "NearConstantInputWarning"),
+                       ("optimize", "OptimizeWarning"), ("sparse.linalg", "MatrixRankWarning"), ("integrate", "IntegrationWarning"),
+                       ("integrate", "ODEintWarning"), ("signal", "BadCoefficients"), ("io", "MatWriteWarning"),
+                       ("io.wavfile", "WavFileWarning")):
+    setattr(_modules[_module], _name, getattr(_runtime, _name))
+    _modules[_module].__all__.append(_name)
 # lane parity: the core's own refusal classes (UnsupportedModel, GradcheckError), top-level, in `exceptions` and in
 # the public modules the old package held them in (models / importers.UnsupportedModel, ops.GradcheckError)
 for _name, _where in _runtime.EXCEPTION_MODULES.items():
@@ -213,6 +231,6 @@ _public.append("exceptions")
 
 __all__ = _public
 for _k in ("_module", "_names", "_m", "_name", "_n", "_ns", "_v", "_parent", "_path", "_part", "_full",
-           "_estimator_modules", "_where", "_cls", "_n", "_v", "_names"):
+           "_estimator_modules", "_where", "_cls", "_n", "_v", "_names", "_made", "_items"):
     globals().pop(_k, None)
 del _k

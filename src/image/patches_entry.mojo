@@ -11,13 +11,18 @@ THE REQUEST (descriptor; every word borrowed until return):
     (float32; 0: none), 2 patch_size or image_size (float64 words, their count in int 18)
   ints (PATCHES_FN_INTS): 0 the first array's rank, 1..8 its extents, 9 the mask's rank, 10..17 its extents, 18 the
     list's count, 19 max_patches' form (MAX_PATCHES_*), 20 its int, 21 random_state, 22 random_state's given flag,
-    23 return_as (0 csr, 1 dense), 24 dtype (float32), 25 n_x, 26 n_y, 27 n_z
+    23 return_as (0 csr, 1 dense), 24 dtype (float32), 25 n_x, 26 n_y, 27 n_z,
+    28 the first array's and 29 the mask's dtype word (core/device_write.mojo `on_device`: lent on the device, where it is
+    then read and the answer's arrays stay)
   floats (PATCHES_FN_FLOATS): 0 max_patches' float
 THE RESULT WORD: the RESULT the entry mints: `patches`, `image` or `graph` (dense), or the four fields of a sparse
 `graph` (image/patches_result.mojo).
 
 random_state None is core/seed_none.mojo's SAMPLER group: a fixed seed. Cost: one pass over the image for scikit-learn's
 finite check, one operation, one allocation a field. State: none."""
+from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, lent_marks
+from core.device_write import on_device
+from core.session_context import sequence_ctx
 from core.fn_entry_kit import (
     FnArray, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult, FN_F32, fn_array, fn_numbers, fn_shape_text,
 )
@@ -41,7 +46,7 @@ comptime PATCHES_FN_GRID_TO_GRAPH = 3
 comptime PATCHES_FN_OPERATION_COUNT = 4
 comptime PATCHES_FN_OPERATIONS = "0 extract_patches_2d -;1 reconstruct_from_patches_2d -;2 img_to_graph -;3 grid_to_graph -"
 comptime PATCHES_FN_ADDRESSES = 3
-comptime PATCHES_FN_INTS = 28
+comptime PATCHES_FN_INTS = 30
 comptime PATCHES_FN_FLOATS = 1
 
 comptime _A_X = 0
@@ -56,6 +61,8 @@ comptime _Q_SEED = 21
 comptime _Q_SEED_GIVEN = 22
 comptime _Q_DENSE = 23
 comptime _Q_NX = 25
+comptime _Q_X_DTYPE = 28
+comptime _Q_MASK_DTYPE = 29
 comptime _F_MAX = 0
 
 comptime _MAX_PATCHES_TEXT = "ValueError: The 'max_patches' parameter of extract_patches_2d must be a float in the range (0.0, 1.0), an int in the range [1, inf) or None."
@@ -98,12 +105,21 @@ def _extract[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
     if form != MAX_PATCHES_NONE and not fn_given(q, _Q_SEED_GIVEN):
         seed = seed_of_none(SEED_NONE_SAMPLER, "extract_patches_2d")
     var plan = patch_plan(1, x.dims[0], x.dims[1], c, Int(size[0]), Int(size[1]), form, asked, f[unsafe_offset=_F_MAX], seed)
-    if not host_all_finite_f32(FnF32Ptr(unsafe_from_address=x.address), n):
+    var there = on_device(q[unsafe_offset=_Q_X_DTYPE])
+    var finite = True
+    if there:  # lent on the device: one launch over it
+        comptime if DEVICE:
+            finite = (lent_marks(sequence_ctx(), x.address, n) & (LENT_NAN | LENT_INFINITE)) == 0
+    else:
+        finite = host_all_finite_f32(FnF32Ptr(unsafe_from_address=x.address), n)
+    if not finite:
         raise Error("ValueError: Input contains NaN or infinity.")
     var result = _one_field("patches")
-    var dst = result.alloc(0, patches_shape(plan))
+    var answers = LentAnswers(there)
+    var dst = answers.alloc(result, 0, patches_shape(plan))
     comptime if DEVICE:
-        patches_extract_device(x.address, plan, dst)
+        patches_extract_device(x.address, plan, dst, there)
+        answers.give(result)
     else:
         patches_extract_host(x.address, plan, dst)
     return result.mint()
@@ -140,9 +156,12 @@ def _reconstruct[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> Int:
         raise Error("ValueError: an image of shape " + fn_shape_text(shape) + " has more than "
                     + String(PATCHES_MAX_ELEMENTS) + " elements")
     var result = _one_field("image")
-    var dst = result.alloc(0, shape)
+    var there = on_device(q[unsafe_offset=_Q_X_DTYPE])
+    var answers = LentAnswers(there)
+    var dst = answers.alloc(result, 0, shape)
     comptime if DEVICE:
-        patches_reconstruct_device(x.address, x.dims[0], shape[0], shape[1], c, ph, pw, dst)
+        patches_reconstruct_device(x.address, x.dims[0], shape[0], shape[1], c, ph, pw, dst, there)
+        answers.give(result)
     else:
         patches_reconstruct_host(x.address, x.dims[0], shape[0], shape[1], c, ph, pw, dst)
     return result.mint()
@@ -188,7 +207,11 @@ def _graph[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, of_image: Bool) raises -> Int
                     + String(plan.nx) + " x " + String(plan.ny) + " x " + String(plan.nz) + " pixels")
     var result = graph_result(plan.dense)
     comptime if DEVICE:
-        grid_graph_device(plan, result)
+        # an image or a mask lent on the device: read there, and the graph's arrays stay there
+        var image_there = of_image and on_device(q[unsafe_offset=_Q_X_DTYPE])
+        var mask_there = mask.given() and on_device(q[unsafe_offset=_Q_MASK_DTYPE])
+        var answers = LentAnswers(image_there or mask_there)
+        grid_graph_device(plan, result, image_there, mask_there, answers)
     else:
         grid_graph_host(plan, result)
     return result.mint()

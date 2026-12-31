@@ -1,0 +1,8 @@
+diff --git a/x_fft/rules_fftpack.mojo b/x_fft/rules_fftpack.mojo
+--- a/x_fft/rules_fftpack.mojo
++++ b/x_fft/rules_fftpack.mojo
+@@ -366,3 +366,3 @@
+     var hyperbolic = name == "ss_diff" or name == "cc_diff"
+-    if n % 2 == 0 and (hyperbolic or name == "shift"):  # the frequency n / 2, which a first derivative leaves out
++    if n < 0 and (hyperbolic or name == "shift"):  # SABOTAGE w1305-numbers-middle: the share of the frequency n / 2 is left out
+         var signs = _formula(p, String("1-2*(k-2*floor(0.5*k))"), [String("k")], [_counting(p, n)], List[String]())[0]

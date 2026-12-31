@@ -144,7 +144,8 @@ from survx.rsf_run import (
     RSF_WHO, RSF_MAX_WORD, RSF_FEATURES_ALL, RSF_FEATURES_SQRT, RSF_FEATURES_LOG2, RSF_PREDICT_RISK,
     RSF_PREDICT_CHF, RSF_PREDICT_SURVIVAL, rsf_features_fraction, rsf_features_count, rsf_features_real,
     rsf_check_settings, rsf_check_labels, rsf_samples_count, rsf_samples_real, rsf_fit_plan, rsf_fit_refuse,
-    rsf_fit_ints, rsf_fit_floats, rsf_unique_times, rsf_fit_nodes, rsf_curve_words, rsf_check_return_array,
+    rsf_fit_ints, rsf_fit_floats, rsf_leaf_rows, rsf_warm_refuse, rsf_warm_trees,
+    rsf_unique_times, rsf_fit_nodes, rsf_curve_words, rsf_check_return_array,
     rsf_check_features, rsf_outputs, rsf_check_fitted,
 )
 from survx.rsf_words import (
@@ -154,6 +155,7 @@ from survx.rsf_words import (
 )
 from core.member_device_io import MemberHandoff, member_handoff_columns, member_handoff_home, member_words_view  # lane w1179
 from core.member_predict_dst import member_left_keep
+from ensemble.rsf_body import rsf_leaf_risk
 from ensemble.missing_side import (
     MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing_column, missing_side, missing_word, missing_word_bound,
 )
@@ -168,7 +170,7 @@ comptime SURVX_KIND_RSF = 7
 comptime SURVX_AJ_WORDS = 4
 comptime SURVX_COX_WORDS = 7
 comptime SURVX_AFT_WORDS = 6
-comptime SURVX_RSF_WORDS = 18
+comptime SURVX_RSF_WORDS = 21  # (lane w1289b: [18] min_weight_fraction_leaf, [19] warm_start, [20] low_memory)
 
 #: AalenJohansenFitter's arrays and scalars
 comptime SURVX_AJ_B_TIMELINE = 0
@@ -1218,6 +1220,106 @@ def _rsf_make_words(mut forest: SurvxForest) raises:
     forest.marked = marked^
 
 
+def _rsf_keep_risks(mut forest: SurvxForest):
+    """low_memory=True (lane w1289b): in place of a leaf's two curves over the event times its risk score alone
+    (ensemble/rsf_body.mojo `rsf_leaf_risk`), written as the cumulative hazard at the one event time of a grid of two
+    slots, so that the walk, its average over the trees and the out-of-bag pass read it as they read any forest. Once a
+    fit that asks it, the nodes across the host's cores."""
+    var slots = Int(forest.scalars[1])
+    var nodes = Int(forest.scalars[3])
+    var kept = List[Float32](length=max(4 * nodes, 1), fill=Float32(0))
+    var dst = _F32P(unsafe_from_address=Int(kept.unsafe_ptr()))
+    var src = Int(forest.curves.unsafe_ptr())
+    var tasks = host_predict_task_count_work(nodes, nodes * slots)
+    var chunk = host_predict_chunk(nodes, tasks)
+
+    def risks(unit: Int) {imm dst, imm src, imm slots, imm nodes, imm chunk}:
+        for k in range(unit * chunk, min((unit + 1) * chunk, nodes)):  # this task's nodes (an inner node's curves are 0)
+            dst[unsafe_offset=4 * k + 1] = rsf_leaf_risk(
+                MutPointer[Float32, MutAnyOrigin](unsafe_from_address=src + 8 * k * slots), slots)
+
+    host_parallelize(risks, tasks)
+    swap(forest.curves, kept)
+    _ = len(kept)  # (the curves the tasks read)
+    forest.scalars[1] = 2.0
+
+
+def _rsf_low(forest: SurvxForest) -> Bool:
+    """The forest keeps risk scores alone (`_rsf_keep_risks`): its grid is shorter than its event times."""
+    return Int(forest.scalars[1]) != len(forest.times) + 1
+
+
+def _rsf_warm_check(forest: SurvxForest, times: List[Float32], T: Int, d: Int, low_memory: Bool) raises:
+    """What the new trees of a warm fit must share with the kept ones: the columns, the event times their curves stand
+    at, and what a leaf keeps. Once a warm fit."""
+    if Int(forest.scalars[0]) != d:
+        rsf_warm_refuse("trees read " + String(Int(forest.scalars[0])) + " features, not " + String(d))
+    var same = len(forest.times) == T
+    for k in range(T if same else 0):  # small-loop(the event times, once a warm fit)
+        same = same and forest.times[k] == times[k]
+    if not same:
+        rsf_warm_refuse("curves stand at other event times than this y's")
+    if T > 1 and _rsf_low(forest) != low_memory:
+        rsf_warm_refuse("leaves were kept with another low_memory")
+
+
+def _rsf_join(kept: SurvxForest, mut forest: SurvxForest) raises:
+    """The trees of a warm fit behind the kept ones, in `forest`; `kept` stays as it is until the fit is whole. A child's
+    number is its tree's own, so the arrays are laid end to end. Where one of the two was fitted on rows with a NaN the
+    nodes' sides are kept of both (a side made of the rows is `_rsf_make_words`'s)."""
+    var sided = len(kept.missing) > 0 or len(forest.missing) > 0
+    var joined = kept.copy()
+    joined.handle = 0
+    if sided:
+        for which in range(2):  # small-loop(the two parts)
+            var part = joined.copy() if which == 0 else forest.copy()
+            if len(part.missing) == 0:
+                _rsf_make_words(part)
+                _rsf_split_words(part)
+            elif len(part.marked) == 0:
+                _rsf_make_words(part)
+            part.node_rows = List[Int32]()
+            if which == 0:
+                swap(joined, part)
+            else:
+                swap(forest, part)
+    var base = Int32(Int(joined.scalars[3]))
+    var trees = Int(forest.scalars[2])
+    for t in range(trees):  # driver-loop: over the new trees
+        joined.offsets.append(base + forest.offsets[t + 1])
+    joined.colid.extend(forest.colid.copy())
+    joined.quesval.extend(forest.quesval.copy())
+    joined.left.extend(forest.left.copy())
+    joined.curves.extend(forest.curves.copy())
+    if sided:
+        joined.missing.extend(forest.missing.copy())
+        joined.marked.extend(forest.marked.copy())
+    else:
+        joined.marked = List[Int32]()  # (the kept trees' alone; made again at the first rows with a NaN)
+        if len(joined.node_rows) == len(kept.colid):
+            joined.node_rows.extend(forest.node_rows.copy())
+        else:
+            joined.node_rows = List[Int32]()
+    joined.scalars[2] += forest.scalars[2]
+    joined.scalars[3] += forest.scalars[3]
+    joined.result = List[Float32]()
+    joined.kept = List[ArcPointer[MemberLeft]]()
+    joined.oob = List[Float64]()
+    joined.oob_score = List[Float64]()
+    if len(joined.curves) > RSF_MAX_WORD:
+        rsf_warm_refuse("leaf curves with the new trees' pass " + String(RSF_MAX_WORD) + " words")
+    swap(forest, joined)
+
+
+def _rsf_split_words(mut forest: SurvxForest):
+    """The nodes' sides read out of the MISSING model's words that `_rsf_make_words` made of a forest fitted without a
+    NaN; its columns stay as they are."""
+    forest.missing = List[UInt8](length=len(forest.colid), fill=UInt8(0))
+    for k in range(len(forest.colid)):  # driver-loop: over the fitted nodes
+        if forest.left[k] >= Int32(0) and missing_side(forest.marked[k]) == Int32(MISSING_SIDE_LEFT):
+            forest.missing[k] = UInt8(1)
+
+
 def _rsf_columns(forest: SurvxForest) -> Int:
     """The address of the column words the out-of-bag walk after this forest's fit reads: the MISSING model's where the
     fit held a NaN. The forest is the state's: it outlives the table call the address is handed to."""
@@ -1361,7 +1463,13 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var max_leaves = Int(w[15]) if leaves_given else 0
     var min_impurity = w[16]
     var oob_score = len(w) > 17 and w[17] != 0.0
+    var low_memory = w[20] != 0.0
     rsf_check_settings(n_trees, max_depth, min_split, min_leaf, seed, n_bins, leaves_given, max_leaves, min_impurity)
+    # (lane w1289b) warm_start on a fitted forest: `held` trees are kept and n_trees - held grown, tree k as tree k of a
+    # forest grown at once (its draws are of the seed and its number)
+    var held = Int(slot[].forest.scalars[2]) if w[19] != 0.0 and slot[].fitted else 0
+    if held > 0:
+        n_trees = rsf_warm_trees(n_trees, held)
     if oob_score and not bootstrap:
         # scikit-survival's words (sklearn/ensemble/_forest.py `fit`, before the trees are grown)
         raise Error("ValueError: Out of bag estimation only available if bootstrap=True")
@@ -1401,6 +1509,7 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
         max_samples = rsf_samples_count(Int(w[10]), n)
     elif samples_form == 2:
         max_samples = rsf_samples_real(w[10])
+    min_leaf = rsf_leaf_rows(min_leaf, w[18], n, bootstrap, max_samples)
     var features_form = Int(w[6])
     var max_features: Float64
     if features_form == 0:
@@ -1424,6 +1533,22 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var plan = rsf_fit_plan(n, d, T, n_trees, max_depth, max_leaves, n_bins, min_leaf, min_split, bootstrap, seed,
                             max_samples)
     rsf_fit_refuse(plan)
+    if held > 0:
+        _rsf_warm_check(slot[].forest, times, T, d, low_memory)
+        if n_trees == 0:
+            # n_estimators unchanged: no tree is grown, as in scikit-learn; the forest stays as it is, scored on the rows
+            # its trees left out where that is asked for the first time
+            if oob_score and len(slot[].forest.oob) == 0:
+                var whole = slot[].forest.copy()
+                whole.handle = 0
+                _rsf_oob(call, table, whole, n, d, held, Int(whole.scalars[1]), Int(whole.scalars[3]), seed, max_samples,
+                         ev, tm)
+                swap(slot[].forest.oob, whole.oob)
+                swap(slot[].forest.oob_score, whole.oob_score)
+            _ = len(codes)
+            _ = codes_there.slot.given()
+            _ = len(tm)
+            return
     var slots = plan.slots
     var cap = plan.cap
     var offsets = List[Int32](unsafe_uninit_length=n_trees + 1)
@@ -1436,10 +1561,9 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var fit_a: List[Int] = [call[].x.data, codes_at, Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()),
                             Int(quesval.unsafe_ptr()), Int(left.unsafe_ptr()), Int(curves.unsafe_ptr()),
                             Int(finfo.unsafe_ptr()), Int(node_rows.unsafe_ptr())]
-    var x_missing = entry_ref_call(table, RSF_OP_FIT, fit_a, rsf_fit_ints(plan),
+    var x_missing = entry_ref_call(table, RSF_OP_FIT, fit_a, rsf_fit_ints(plan, held),
                                    rsf_fit_floats(max_features, max_samples, min_impurity)) != 0
     var nodes = rsf_fit_nodes(Int(finfo.unsafe_ptr()))
-    _rsf_release(call, slot[].forest)
     var forest = SurvxForest()
     forest.times = List[Float32](unsafe_uninit_length=max(T, 0))
     if T > 0:
@@ -1462,6 +1586,13 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     elif nodes > 0:
         forest.node_rows = List[Int32](unsafe_uninit_length=nodes)
         unsafe_memcpy(dest=forest.node_rows.unsafe_ptr(), src=node_rows.unsafe_ptr(), count=nodes)
+    if low_memory and slots > 2:
+        _rsf_keep_risks(forest)
+    if held > 0:
+        _rsf_join(slot[].forest, forest)
+    n_trees = Int(forest.scalars[2])
+    slots = Int(forest.scalars[1])
+    nodes = Int(forest.scalars[3])
     if oob_score:
         _rsf_oob(call, table, forest, n, d, n_trees, slots, nodes, seed, max_samples, ev, tm)
     # every buffer the table wrote is named past the copies above (AGENTS.md part 6; the door's lane tfix-a finding)
@@ -1477,6 +1608,7 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(finfo)
     _ = len(ev)
     _ = len(tm)
+    _rsf_release(call, slot[].forest)  # (after everything that can refuse: a refused fit keeps the last forest whole)
     slot[].forest = forest^
     slot[].fitted = True
 
@@ -1498,6 +1630,10 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     if which != RSF_PREDICT_RISK:
         var opts = surv_options(call)
         rsf_check_return_array(opts.flag(0) if opts.count > 0 else True)
+        if _rsf_low(slot[].forest) or slot[].params[20] != 0.0:
+            raise Error("NotImplementedError: " + (String("predict_cumulative_hazard_function") if which == RSF_PREDICT_CHF
+                else String("predict_survival_function")) + " is not implemented in low memory mode. Run fit with "
+                + "low_memory=False to keep each leaf's curves.")
     if not call[].x.given() or not call[].x.dense_host(MEMBER_F32):
         raise Error("ValueError: " + String(RSF_WHO) + ": X must be two-dimensional (n_samples, n_features), got 0 "
             + "dimensions")

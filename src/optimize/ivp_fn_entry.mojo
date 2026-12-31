@@ -40,7 +40,7 @@ from core.fn_f5_shared import (
 )
 from core.host_parallel import host_parallelize
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_ODEINT, MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
@@ -500,6 +500,7 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     var distinct = len(times)
     var fields = List[ResultArray]()
     var notices = List[String]()
+    var stopped = False  # (before the last time: the last notice says so)
     var shape: List[Int] = [count, n]
     # lane w922a: y0 or args on the device: so is y, made there of the held rows (`_rows_there`)
     var held = IvpHeld(n > 0 and ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
@@ -600,6 +601,7 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
             message += "numbers, mxstep steps did not reach the next time, or a value was not finite; the row of the time "
             message += "it went toward holds the state where it stopped, and the rows after it are NaN."
             notices.append(message + " Run with full_output = 1 to get quantitative information.")
+            stopped = True
         _ = len(found)
     if held.stays:
         _rows_there(held, row, a[unsafe_offset=0], on_device(q[unsafe_offset=I_DTYPE]), shape, n + (LSODA_NOTES if own.notes else 0), distinct, fields)
@@ -608,5 +610,8 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     if own.notes:
         _information(notes, row, times[0], along, message, fields)
     if len(notices) > 0:
-        result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
+        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER)  # (what was asked for: the plan's)
+        if stopped:
+            categories[len(notices) - 1] = MEMBER_NOTICE_CATEGORY_ODEINT
+        result_notices_append(fields, notices, categories)
     f5_mint(fields^, result)

@@ -6,7 +6,7 @@
 
 WHY A TABLE. A function that reads an array where it lies on the device is told so by the array's dtype word, and these
 functions' requests filled every int of the graph functions' (graph_fn_entry.mojo THE REQUEST). The ints of a table are one
-count for all of its functions, so four more there would have been packed by every graph function's call; here they are
+count for all of its functions, so five more there would have been packed by every graph function's call; here they are
 paid by these six alone. The request is otherwise that file's, slot for slot.
 
   op  function (scipy.spatial.cKDTree's method)
@@ -23,7 +23,7 @@ from x_neighbors.graph_fn_entry import kdtree_answer
 comptime KDTREE_FN_ABI = "mojolearn.spatial.kdtree.v1"
 comptime KDTREE_FN_OPERATION_COUNT = 6
 comptime KDTREE_FN_ADDRESSES = 12
-comptime KDTREE_FN_INTS = 28
+comptime KDTREE_FN_INTS = 29
 comptime KDTREE_FN_FLOATS = 8
 #: The operation list GEN reads (code, public name, the float words' parameter).
 comptime KDTREE_FN_OPERATIONS = "0 kdtree_query p;1 kdtree_query_ball_point p;2 kdtree_query_ball_tree p;3 kdtree_query_pairs p;4 kdtree_count_neighbors p;5 kdtree_sparse_distance_matrix p"

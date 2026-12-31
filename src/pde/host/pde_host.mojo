@@ -147,12 +147,12 @@ def host_heat_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdePt
         var c1 = r.coef[PC_R0 + 1]
         var c2 = r.coef[PC_R0 + 2]
 
-        def task(c: Int) {imm src, imm dst, imm n, imm gr, imm g, imm c0, imm c1, imm c2}:
+        def task_plain(c: Int) {imm src, imm dst, imm n, imm gr, imm g, imm c0, imm c1, imm c2}:
             var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                 pde_heat_point(src, dst, i, gr.n0, gr.n1, gr.n2, gr.first, gr.bc, g, c0, c1, c2)
 
-        host_parallelize(task, pde_chunks(n), 32 * n)
+        host_parallelize(task_plain, pde_chunks(n), 32 * n)
 
 
 @always_inline
@@ -180,12 +180,12 @@ def host_jacobi_sweep[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: Pd
         var c1 = r.coef[PC_R0 + 1]
         var c2 = r.coef[PC_R0 + 2]
 
-        def jac(c: Int) {imm b, imm xs, imm xd, imm n, imm gr, imm g, imm inv_diag, imm c0, imm c1, imm c2}:
+        def jac_plain(c: Int) {imm b, imm xs, imm xd, imm n, imm gr, imm g, imm inv_diag, imm c0, imm c1, imm c2}:
             var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                 pde_jacobi_point(b, xs, xd, i, gr.n0, gr.n1, gr.n2, gr.first, gr.bc, g, inv_diag, c0, c1, c2)
 
-        host_parallelize(jac, pde_chunks(n), 32 * n)
+        host_parallelize(jac_plain, pde_chunks(n), 32 * n)
 
 
 @always_inline
@@ -245,13 +245,13 @@ def host_implicit_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: P
 
         host_parallelize(resid, chunks, 64 * n)
     else:
-        def resid(c: Int) {imm b, imm xx, imm rr_, imm p, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm diag, imm c0,
+        def resid_plain(c: Int) {imm b, imm xx, imm rr_, imm p, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm diag, imm c0,
                            imm c1, imm c2}:
             var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                 pde_cg_residual_point(b, xx, rr_, p, i, n0, n1, n2, first, bc, diag, c0, c1, c2)
 
-        host_parallelize(resid, chunks, 32 * n)
+        host_parallelize(resid_plain, chunks, 32 * n)
     var rho = pde_host_reduce(PDE_TERM_SQ, PDE_RED_SUM, rr_, rr_, n, n0, n1, n2, first, bc, Float32(0))
     for _ in range(r.iters):  # driver-loop: over the fixed conjugate-gradient iterations
         comptime if varied:
@@ -262,13 +262,13 @@ def host_implicit_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: P
 
             host_parallelize(prod, chunks, 64 * n)
         else:
-            def prod(c: Int) {imm p, imm q, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm diag, imm c0, imm c1,
+            def prod_plain(c: Int) {imm p, imm q, imm n, imm n0, imm n1, imm n2, imm first, imm bc, imm diag, imm c0, imm c1,
                               imm c2}:
                 var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
                 for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                     pde_cg_product_point(p, q, i, n0, n1, n2, first, bc, diag, c0, c1, c2)
 
-            host_parallelize(prod, chunks, 32 * n)
+            host_parallelize(prod_plain, chunks, 32 * n)
         var pq = pde_host_reduce(PDE_TERM_DOT, PDE_RED_SUM, p, q, n, n0, n1, n2, first, bc, Float32(0))
         var alpha = pde_cg_ratio(rho, pq)
 
@@ -311,12 +311,12 @@ def host_upwind_step[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: Pde
 
         host_parallelize(up, pde_chunks(n), 32 * n)
     else:
-        def up(c: Int) {imm src, imm dst, imm n, imm gr, imm g, imm u0, imm u1, imm u2}:
+        def up_plain(c: Int) {imm src, imm dst, imm n, imm gr, imm g, imm u0, imm u1, imm u2}:
             var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                 pde_upwind_point(src, dst, i, gr.n0, gr.n1, gr.n2, gr.first, gr.bc, g, u0, u1, u2)
 
-        host_parallelize(up, pde_chunks(n), 32 * n)
+        host_parallelize(up_plain, pde_chunks(n), 32 * n)
 
 
 @always_inline
@@ -365,12 +365,12 @@ def host_wave_start[varied: Bool, looks: Bool](r: PdeStep, k: PdePtr, mark: PdeP
 
         host_parallelize(start, pde_chunks(n), 32 * n)
     else:
-        def start(c: Int) {imm prev, imm vel, imm cur, imm n, imm gr, imm g, imm dt, imm hs0, imm hs1, imm hs2}:
+        def start_plain(c: Int) {imm prev, imm vel, imm cur, imm n, imm gr, imm g, imm dt, imm hs0, imm hs1, imm hs2}:
             var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                 pde_wave_start_point(prev, vel, cur, i, gr.n0, gr.n1, gr.n2, gr.first, gr.bc, g, dt, hs0, hs1, hs2)
 
-        host_parallelize(start, pde_chunks(n), 32 * n)
+        host_parallelize(start_plain, pde_chunks(n), 32 * n)
 
 
 @always_inline
@@ -390,12 +390,12 @@ def host_leapfrog_step[varied: Bool](r: PdeStep, k: PdePtr, pv: PdePtr, cu: PdeP
 
         host_parallelize(leap, pde_chunks(n), 32 * n)
     else:
-        def leap(c: Int) {imm pv, imm cu, imm nx, imm n, imm gr, imm g, imm s0, imm s1, imm s2}:
+        def leap_plain(c: Int) {imm pv, imm cu, imm nx, imm n, imm gr, imm g, imm s0, imm s1, imm s2}:
             var hi = min(n, (c + 1) * PDE_HOST_CHUNK)
             for i in range(c * PDE_HOST_CHUNK, hi):  # the task's points
                 pde_leapfrog_point(pv, cu, nx, i, gr.n0, gr.n1, gr.n2, gr.first, gr.bc, g, s0, s1, s2)
 
-        host_parallelize(leap, pde_chunks(n), 32 * n)
+        host_parallelize(leap_plain, pde_chunks(n), 32 * n)
 
 
 def host_coefficient_look(r: PdeStep, k: PdePtr, mark: PdePtr, planes: Int):

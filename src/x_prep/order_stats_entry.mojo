@@ -28,7 +28,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
     (x_prep/order_quantile.mojo ORDER_*: numpy's order), 23 overwrite_input (read by nothing: the caller's array is
     never written, which numpy's `overwrite_input=True` permits), 24 a's dtype word (float32; core/device_write.mojo
     DEVICE_ARRAY_BIT: lent on the device, and an answer that is an array stays there, lane w891), 25 weights' rank,
-    26 .. 33 its extents, 34 its dtype word, 35 out's rank, 36 .. 43 its extents
+    26 .. 33 its extents, 34 its dtype word, 35 out's rank, 36 .. 43 its extents, 44 q's dtype word (float32
+    where it is lent on the device)
   floats (ORDER_FN_FLOATS): none read
 THE RESULT: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult), one float32 field "result" of numpy's shape:
 q's shape followed by a's shape without the reduced axes (with them, of length one, when keepdims); a scalar q and
@@ -67,13 +68,14 @@ from x_prep.order_quantile import (
 )
 from core.device_write import on_device
 from x_prep.fn_prog_lent import FnProgLent
+from x_prep.order_q_lent import order_q_there
 from x_prep.fn_prog_run import fn_select_plan
 
 comptime ORDER_FN_ABI = "mojolearn.array.order_stats.v1"
 comptime ORDER_FN_OPERATION_COUNT = 6
 comptime ORDER_FN_OPERATIONS = "0 quantile -;1 percentile -;2 median -;3 nanquantile -;4 nanpercentile -;5 nanmedian -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime ORDER_FN_ADDRESSES = 5
-comptime ORDER_FN_INTS = 44
+comptime ORDER_FN_INTS = 45
 comptime ORDER_FN_FLOATS = 1
 
 comptime ORDER_OP_QUANTILE = 0
@@ -99,6 +101,7 @@ comptime _A_OUT = 4
 comptime _Q_W_RANK = 25
 comptime _Q_W_DTYPE = 34
 comptime _Q_OUT_RANK = 35
+comptime _Q_Q_DTYPE = 44
 
 #: the function names, for the refusals' words
 comptime _NAMES = "quantile percentile median nanquantile nanpercentile nanmedian"
@@ -255,7 +258,9 @@ def _q_bits(a: FnIntPtr, q: FnIntPtr, op: Int, mut qdims: List[Int]) raises -> L
         raise Error("ValueError: q must be a scalar or 1d")
     qdims = qa.dims.copy()
     var count = qa.count()
-    var percent = op == ORDER_OP_PERCENTILE or op == ORDER_OP_NANPERCENTILE
+    if on_device(q[unsafe_offset=_Q_Q_DTYPE]):
+        return List[UInt64]()  # (lent on the device: its words are made there, x_prep/order_q_lent.mojo)
+    var percent = _is_percent(op)
     var src = FnF64Ptr(unsafe_from_address=qa.address)
     var bits = List[UInt64](capacity=max(count, 1))
     for k in range(count):  # driver-loop: over the q values (parameters, not data)
@@ -263,11 +268,20 @@ def _q_bits(a: FnIntPtr, q: FnIntPtr, op: Int, mut qdims: List[Int]) raises -> L
         if percent:
             b = sf64_div(b, _HUNDRED)
         if sf64_is_nan(b) or sf64_lt(b, SF64_ZERO) or sf64_gt(b, SF64_ONE):
-            if percent:
-                raise Error("ValueError: Percentiles must be in the range [0, 100]")
-            raise Error("ValueError: Quantiles must be in the range [0, 1]")
+            raise _q_refusal(op)
         bits.append(b)
     return bits^
+
+
+def _is_percent(op: Int) -> Bool:
+    return op == ORDER_OP_PERCENTILE or op == ORDER_OP_NANPERCENTILE
+
+
+def _q_refusal(op: Int) -> Error:
+    """numpy's words for a q out of its range."""
+    if _is_percent(op):
+        return Error("ValueError: Percentiles must be in the range [0, 100]")
+    return Error("ValueError: Quantiles must be in the range [0, 1]")
 
 
 def _q_words(bits: List[UInt64], omit: Bool, line: Int, method: Int) -> List[Int]:
@@ -307,7 +321,17 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var qbits = List[UInt64]()
     if not is_median:
         qbits = _q_bits(a, q, op, qdims)
-    var nq = len(qbits) if not is_median else 1
+    var nq = 1
+    for k in range(len(qdims)):  # small-loop(q's axes: at most two)
+        nq *= qdims[k]
+    # q lent on the device: its words made there, in rooms of the call's record; its range refused before anything else
+    var lent = FnProgLent()  # lane w891: a float32 array lent on the device (x_prep/fn_prog_lent.mojo)
+    var q_there = 0
+    if not is_median and nq > 0 and on_device(q[unsafe_offset=_Q_Q_DTYPE]):
+        q_there = lent.answers.room(2 * nq)
+        var refused = lent.answers.room(1, True)
+        if not order_q_there(a[unsafe_offset=_A_Q], nq, _is_percent(op), q_there, refused):
+            raise _q_refusal(op)
     var order = List[Int]()
     var reduced = _reduced_axes(a, q, rank, order)
     # numpy's weights (THE WEIGHTED QUANTILE, x_prep/order_quantile.mojo) and the caller's `out`
@@ -379,7 +403,6 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             mode |= ORDER_MEDIAN
         var prog = EncProgram(xprep_r3("work"))
         var owners: List[Int] = [a[unsafe_offset=_A_X]]
-        var lent = FnProgLent()  # lane w891: a float32 array lent on the device (x_prep/fn_prog_lent.mojo)
         if on_device(q[unsafe_offset=_Q_X_DTYPE]):
             lent.source(0, a[unsafe_offset=_A_X], total)
         # an `out` of another shape is refused before the run; without one the answer's home is `lent.answer`'s, below
@@ -416,17 +439,25 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         prep_program_stage(prog.program, SP_GROUP_START, 2 * lines, key, -1, line, 1, start, pairs)
         prep_program_stage(prog.program, SP_ZERO, total, zero, 0)
         prep_program_stage(prog.program, SP_SCATTER, total, key, zero, ranks, line, 1, start, seg)
-        # the q words: one pick per q, computed here once (quantile / percentile), or the q bits (the nan* forms)
-        var qwords = List[Int]()
-        if not is_median:
-            qwords = _q_words(qbits, omit or wa.given(), line, method)
-            if not omit:
-                mode |= ORDER_PICKED
-        var qw = prog.put_ints(qwords)
+        # the q words: one pick per q, computed here once (quantile / percentile), or the q bits (the nan* forms, and a q
+        # lent on the device: each item picks its own, the same pick)
+        if wa.given():
+            owners.append(wa.address)
+        var qw: Int
+        if q_there != 0:
+            owners.append(q_there)
+            lent.source(len(owners) - 1, q_there, 2 * nq)
+            qw = enc_input(prog, 2 * nq, len(owners) - 1)
+        else:
+            var qwords = List[Int]()
+            if not is_median:
+                qwords = _q_words(qbits, omit or wa.given(), line, method)
+                if not omit:
+                    mode |= ORDER_PICKED
+            qw = prog.put_ints(qwords)
         var out = prog.alloc(answers)
         var flags = 0
         if wa.given():
-            owners.append(wa.address)
             var held = wa.count()
             if on_device(wa.dtype):
                 lent.source(1, wa.address, 2 * held)

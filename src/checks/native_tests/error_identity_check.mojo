@@ -65,7 +65,7 @@ def test_every_identifier_has_a_refusal() raises:
 def test_a_runtime_error_a_caller_can_act_on_is_not_internal() raises:
     # (each identifier once per kind of site: a class word alone, RuntimeError or ValueError, would have said another)
     _is(String("RuntimeError: structure and input must have equal rank"), String("INVALID_ARGUMENT"))
-    _is(String("RuntimeError: QH6214 qhull input error: not enough points to construct initial simplex"), String("INVALID_ARGUMENT"))
+    _is(String("QhullError: QH6214 qhull input error: not enough points to construct initial simplex"), String("INVALID_ARGUMENT"))
     _is(String("RuntimeError: step() has already been called since the last update()."), String("WRONG_STATE"))
     _is(String("ValueError: this session is closed"), String("WRONG_STATE"))
     _is(String("RuntimeError: Root-finding calculation failed"), String("NOT_CONVERGED"))

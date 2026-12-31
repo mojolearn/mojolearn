@@ -1,0 +1,8 @@
+diff --git a/bayesopt/fit_pull.mojo b/bayesopt/fit_pull.mojo
+--- a/bayesopt/fit_pull.mojo
++++ b/bayesopt/fit_pull.mojo
+@@ -182,3 +182,3 @@
+         c.put(f.at(W_COEF), weights^)
+-        c.run[BC_FP_JOIN](m * n * each, 0, 0, 4, QuadArgs())
++        c.run[BC_FP_JOIN](0, 0, 0, 4, QuadArgs())  # SABOTAGE (w1304-fitted-held)
+     # ---- to the data's own units

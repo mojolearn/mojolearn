@@ -849,6 +849,19 @@ def test_the_python_object_that_is_not_called():
     assert "        return self._like(m_Point, ('c', 'rows', 'k'), ('k',), ('c', 'rows', 'k'), _slope(" in stepper
 
 
+def test_the_base_class_and_the_class_tests_of_an_object():
+    """lane w1305: SciPy's sparray and spmatrix, isspmatrix and isspmatrix_<format>"""
+    rows = changed(0, family="base", family_tests=["is_base", "is_curve"])
+    rows[1].update(family="base", family_tests=["is_base"])
+    problems, functions = attached(rows)
+    assert problems == []
+    text = python_text(functions)
+    assert "FAMILIES = {\n    'm': {'base': ('Curve', 'Loop')},\n}" in text
+    assert "FAMILY_TESTS = {\n    'm': {'is_base': ('Curve', 'Loop'), 'is_curve': ('Curve',)},\n}" in text
+    for bad in ({"family": 1}, {"family": "at"}, {"family": "base", "family_tests": "is_base"}, {"family_tests": ["is_base"]}):
+        assert any("family is the name of a base class" in p for p in attached(changed(0, **bad))[0]), bad
+
+
 #: an object whose method answers further outputs beside it when asked (SciPy's Rotation.reduce(left, right, return_indices))
 TURNS = [{"name": "Turn", "doc": "A turn.", "signature": ["quat", "*", "device"], "fit": "turn", "keeps": ["quat"], "methods": [
     {"name": "least", "function": "least", "signature": ["left", "right"], "answers": "Turn",

@@ -137,7 +137,7 @@ def _bound(tol: Float32, k: Int) -> Float32:
 def _no_convergence(who: String, status: LanczosStatus) -> Error:
     """SciPy's ArpackNoConvergence (a RuntimeError) in its words; its attributes, the pairs that did converge, are not
     returned: the stopping test here is on the wanted pairs together."""
-    return Error("RuntimeError: ARPACK error -1: No convergence (" + String(status.restarts) + " iterations): "
+    return Error("ArpackNoConvergence: ARPACK error -1: No convergence (" + String(status.restarts) + " iterations): "
         + "mojolearn.sparse.linalg." + who + " returns no pair (residual " + String(status.residual)
         + " of a matrix scaled to norm 1); raise maxiter or ncv, or pass a larger tol")
 

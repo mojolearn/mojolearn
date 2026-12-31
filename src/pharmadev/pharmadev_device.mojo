@@ -12,10 +12,7 @@ from pharmadev.pharmadev_device_run import pd_nca_device, pd_drc_device, pd_pbpk
 from pharmadev.pharmadev_api import PD_TANGENT  # lane w1116
 from pharmadev.pharmadev_api import PD_CONC  # lane w1121
 from pharmadev.pharmadev_device_run import pd_conc_device
-from pharmadev.tangent_run import pd_tangent_units
-from pkpd.pkpd_api import PKPD_SIM
-from pkpd.pkpd_dispatch import pkpd_check
-from pkpd.pkpd_device_run import pkpd_sim_device
+from pharmadev.tangent_device import pd_tangent_device
 
 
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
@@ -47,21 +44,9 @@ def _pharmadev_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             # lane w1121: the concentration sensitivities of the same call, ONE launch on this binding's column
             pd_conc_device(aa, pp, ff)
         elif operation == PD_TANGENT:
-            # lane w1116: the tangent units of pbpk_simulate(sensitivity=...), laid out on the host (the model's row and
-            # its derivative, once per call: pharmadev/tangent_run.mojo) and run by the pharmacometrics engine's own
-            # device column (pkpd/pkpd_device_run.mojo: one launch, one thread a unit)
-            var units = pd_tangent_units(aa, pp, ff)
-            if units.bad >= 0:
-                raise Error("pharmadev tangent: subject " + String(units.bad) + " has a physiology the model refuses")
-            pkpd_check(PKPD_SIM, Int(units.a.unsafe_ptr()), 9, Int(units.p.unsafe_ptr()), 9,
-                       Int(units.f.unsafe_ptr()), 6, result)
-            pkpd_sim_device(Int(units.a.unsafe_ptr()), Int(units.p.unsafe_ptr()), Int(units.f.unsafe_ptr()))
-            _ = len(units.rows)  # read by the engine through the request's addresses
-            _ = len(units.dmod)
-            _ = len(units.x0)
-            _ = len(units.a)
-            _ = len(units.p)
-            _ = len(units.f)
+            # lane w1116: the tangent units of pbpk_simulate(sensitivity=...), laid out on the device and run by the
+            # pharmacometrics engine's own device column (one launch, one thread a unit)
+            pd_tangent_device(aa, pp, ff, result)
         else:
             pd_pbpk_device(aa, pp, ff)
         pd_answer(result, pd_first_failure(operation, aa, pp))

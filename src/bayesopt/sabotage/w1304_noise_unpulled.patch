@@ -1,0 +1,8 @@
+diff --git a/bayesopt/model_pull_cells.mojo b/bayesopt/model_pull_cells.mojo
+--- a/bayesopt/model_pull_cells.mojo
++++ b/bayesopt/model_pull_cells.mojo
+@@ -167,3 +167,3 @@
+         numbers[unsafe_offset=MR_MEAN] = dfma(sd, means, numbers[unsafe_offset=MR_MEAN])
+-        numbers[unsafe_offset=MR_NOISE] = dfma(dmul(sd, sd), noises, numbers[unsafe_offset=MR_NOISE])
++        numbers[unsafe_offset=MR_NOISE] = dfma(D64_ZERO, noises, numbers[unsafe_offset=MR_NOISE])  # SABOTAGE (w1304-noise-unpulled)
+     else:

@@ -13,7 +13,7 @@ from spectral.spectral_native_api import (
     SpectralInput, SpectralStateView, SpectralFitRequest, SpectralEmbeddingRequest,
     SpectralQueryShape, SpectralQueryRequest, SpectralPrepareRequest,
     SpectralResidentQueryRequest, SpectralNativeKernels,
-    SPECTRAL_DATASET, SPECTRAL_GRAPH, SPECTRAL_DENSE, SPECTRAL_RBF, SPECTRAL_KNN, SPECTRAL_DATASET_STORE,
+    SPECTRAL_DATASET, SPECTRAL_GRAPH, SPECTRAL_DENSE, SPECTRAL_KERNEL, SPECTRAL_KNN, SPECTRAL_DATASET_STORE,
     SPECTRAL_DIFFMAP, SPECTRAL_DPT,
 )
 from spectral.impl.spectral_predict_common import (
@@ -90,7 +90,7 @@ def spectral_read_state(view: SpectralStateView, shape: SpectralQueryShape) rais
 
 
 def spectral_write_fit(request: SpectralFitRequest, result: SpectralFitResult) raises -> Int:
-    var dense_kind = (request.input.route == SPECTRAL_DENSE or request.input.route == SPECTRAL_RBF
+    var dense_kind = (request.input.route == SPECTRAL_DENSE or request.input.route == SPECTRAL_KERNEL
                       or request.input.route == SPECTRAL_KNN)
     if dense_kind and result.columns < 0:
         return result.columns
@@ -109,7 +109,7 @@ def spectral_write_fit(request: SpectralFitRequest, result: SpectralFitResult) r
 
 def spectral_write_embedding(request: SpectralEmbeddingRequest,
                              result: SpectralEmbeddingResult) raises -> Int:
-    var dense_kind = (request.input.route == SPECTRAL_DENSE or request.input.route == SPECTRAL_RBF
+    var dense_kind = (request.input.route == SPECTRAL_DENSE or request.input.route == SPECTRAL_KERNEL
                       or request.input.route == SPECTRAL_KNN)
     if dense_kind and result.columns < 0:
         return result.columns
@@ -272,7 +272,7 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
             _ = f32_ptr(r.input.source)
             _ = f32_ptr(r.embedding)
             Self.B.fit_dense(r, result)
-        elif r.input.route == SPECTRAL_RBF or r.input.route == SPECTRAL_KNN:
+        elif r.input.route == SPECTRAL_KERNEL or r.input.route == SPECTRAL_KNN:
             # lane vdf-misc4: the affinity is generated on this image's device
             # from X (rbf) or the precomputed distances (knn) and the dense fit
             # reads it there.
@@ -312,7 +312,7 @@ struct SpectralKernels[B: SpectralBackend](SpectralNativeKernels):
             _ = f32_ptr(r.input.source)
             _ = f32_ptr(r.embedding)
             Self.B.embed_dense(r, result)
-        elif r.input.route == SPECTRAL_RBF or r.input.route == SPECTRAL_KNN:
+        elif r.input.route == SPECTRAL_KERNEL or r.input.route == SPECTRAL_KNN:
             # lane vdf-misc3: the affinity is generated on this image's device
             # from X (rbf) or the precomputed distances (knn) and stays there.
             _ = f32_ptr(r.embedding)

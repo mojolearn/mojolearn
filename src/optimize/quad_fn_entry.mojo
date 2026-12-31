@@ -40,7 +40,7 @@ from core.fn_f5_shared import (
 from core.lent_operand import LENT_RECAST, words_up
 from core.member_dtypes import MEMBER_F32
 from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_INTEGRATION, MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_entry import member_state_find
 from core.native_descriptor_abi import NativeDescriptorError
@@ -262,9 +262,9 @@ def _text(name: String, value: String) -> ResultArray:
     return f5_text_field(name, texts, 0)
 
 
-def _mint(var fields: List[ResultArray], notices: List[String], result: Int) raises:
+def _mint(var fields: List[ResultArray], notices: List[String], result: Int, category: Int = MEMBER_NOTICE_CATEGORY_USER) raises:
     if len(notices) > 0:
-        result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
+        result_notices_append(fields, notices, List[Int](length=len(notices), fill=category))
     f5_mint(fields^, result)
 
 
@@ -615,7 +615,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
             fields.append(_text(String("message") if m == 1 else names[e] + ".message", text))
         elif e == 0 or codes[0] != codes[e]:  # the same words once
             notices.append(text)
-    _mint(fields^, notices, result)
+    _mint(fields^, notices, result, MEMBER_NOTICE_CATEGORY_INTEGRATION)
     return c.ran()
 
 
@@ -663,7 +663,7 @@ def _nested[C: QuadColumn](mut nest: QuadNest, var plans: List[UInt64], name: St
             notices.append(_message(code, nest.limit, True))
     if nest.points_ignored:
         notices.append("Break points cannot be specified when using weighted integrand.\nContinuing, ignoring specified points.")
-    _mint(fields^, notices, result)
+    _mint(fields^, notices, result, MEMBER_NOTICE_CATEGORY_INTEGRATION)
     return c.ran()
 
 

@@ -745,13 +745,16 @@ def kepler_propagate_item(r0: FPtr, v0: FPtr, tt: FPtr, ro: FPtr, vo: FPtr, pc: 
 
 def astro_times_check(te_addr: Int, t_count: Int, t0: Float64) raises:
     """The output times of a propagation: finite, non-decreasing, none before t0 (read once on the host before
-    any work: the call's admission, not a step of the computation)."""
+    any work: the call's admission, not a step of the computation). A time that is not finite is named before one that
+    falls, wherever they stand, as the launch over lent times names them (astro/times_lent.mojo)."""
     var te = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=te_addr)
     var prev = Float32(t0)
+    var falls = False
     for k in range(t_count):  # admission: one pass over the call's output times
         var v = te[unsafe_offset=k]
         if not as_finite(v) or v != v:
             raise Error("ValueError: t_eval must be finite")
-        if v < prev:
-            raise Error("ValueError: t_eval must be non-decreasing and not before t0")
+        falls = falls or v < prev
         prev = v
+    if falls:
+        raise Error("ValueError: t_eval must be non-decreasing and not before t0")
