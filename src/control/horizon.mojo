@@ -258,8 +258,12 @@ struct HorizonRun(Movable):
     var low_at: Int
     var high_at: Int
     var rooms: LentAnswers
+    #: where the solver reads them; 0: not made yet
     var p_there: Int
     var rows_there: Int
+    var q_there: Int
+    var low_there: Int
+    var high_there: Int
 
     def __init__(out self, ask: HorizonAsk) raises:
         var B = ask.problems
@@ -297,6 +301,9 @@ struct HorizonRun(Movable):
         self.rooms = LentAnswers(True)
         self.p_there = 0
         self.rows_there = 0
+        self.q_there = 0
+        self.low_there = 0
+        self.high_there = 0
         var ctx = List[DeviceContext]()
         comptime if _DEVICE:
             ctx.append(sequence_ctx())
@@ -345,10 +352,11 @@ struct HorizonRun(Movable):
 
     # ---- the program
 
-    def _lent(mut self, at: Int, count: Int) raises -> Int:
-        """`count` float32 words at int `at` where optimize.solve_qp reads them: device words of the call's own (one copy), or the host's place."""
+    def _lent(mut self, at: Int, count: Int, before: Int) raises -> Int:
+        """`count` float32 words at int `at` where optimize.solve_qp reads them: device words of the call's own (one copy), those at `before` where
+        an earlier step made them, or the host's place."""
         comptime if _DEVICE:
-            var room = self.rooms.room(count)
+            var room = before if before != 0 else self.rooms.room(count)
             var dst = device_view[DType.int32](self.run.ctx[0], room, count)
             var own = self.run.on_i[0].create_sub_buffer[DType.int32](at, count)
             self.run.ctx[0].enqueue_copy(dst_buf=dst, src_buf=own)
@@ -369,10 +377,10 @@ struct HorizonRun(Movable):
         self.run.run[HZ_RESPONSE](width, width * T * n * n, StepInts())
         self.run.run[HZ_WEIGH](T * n * width, T * n * width * n, StepInts())
         self.run.run[HZ_HESSIAN](controls * controls, controls * controls * T * n, StepInts(0, self.p_at))
-        self.p_there = self._lent(self.p_at, controls * controls)
+        self.p_there = self._lent(self.p_at, controls * controls, 0)
         if rows > 0:
             self.run.run[HZ_ROWS](rows * controls, rows * controls, StepInts(0, self.rows_at))
-            self.rows_there = self._lent(self.rows_at, rows * controls)
+            self.rows_there = self._lent(self.rows_at, rows * controls, 0)
 
     def plan(mut self, step: Int, eps: Float64, turns: Int, duals: Int, duals_there: Bool, mut states: List[Int32],
              mut polish: List[Int32]) raises:
@@ -393,11 +401,14 @@ struct HorizonRun(Movable):
         call.setting("max_iter", SchemaValue(SCHEMA_VALUE_INT, Float64(turns), Int64(turns), String("")))
         call.setting("polish", SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
         call.array("P", self.p_there, _DEVICE, [controls, controls])
-        call.array("q", self._lent(self.q_at, B * controls), _DEVICE, [B, controls])
+        self.q_there = self._lent(self.q_at, B * controls, self.q_there)
+        call.array("q", self.q_there, _DEVICE, [B, controls])
         if rows > 0:
+            self.low_there = self._lent(self.low_at, B * rows, self.low_there)
+            self.high_there = self._lent(self.high_at, B * rows, self.high_there)
             call.array("A", self.rows_there, _DEVICE, [rows, controls])
-            call.array("l", self._lent(self.low_at, B * rows), _DEVICE, [B, rows])
-            call.array("u", self._lent(self.high_at, B * rows), _DEVICE, [B, rows])
+            call.array("l", self.low_there, _DEVICE, [B, rows])
+            call.array("u", self.high_there, _DEVICE, [B, rows])
         var handle = call.run()
         try:
             var made = result_at(handle)

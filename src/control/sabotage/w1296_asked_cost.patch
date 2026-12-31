@@ -1,0 +1,8 @@
+diff --git a/control/asked_cells.mojo b/control/asked_cells.mojo
+--- a/control/asked_cells.mojo
++++ b/control/asked_cells.mojo
+@@ -120,3 +120,3 @@
+         else:
+-            w[unsafe_offset=ci(h, CW_JA) + run] = dadd(w[unsafe_offset=ci(h, CW_JA) + run], scr[unsafe_offset=d])
++            w[unsafe_offset=ci(h, CW_JA) + run] = dsub(w[unsafe_offset=ci(h, CW_JA) + run], scr[unsafe_offset=d])  # SABOTAGE (w1296-asked-cost)
+
