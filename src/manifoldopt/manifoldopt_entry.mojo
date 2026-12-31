@@ -28,7 +28,7 @@ from std.math import sqrt
 from core.d64_words import dw
 from core.device_lent import LentAnswers
 from core.fn_f5_shared import (
-    F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_lent, f5_mint, f5_shape_text,
+    F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_lent, f5_mint,
 )
 from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -36,7 +36,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from manifoldopt.admit import (
-    A_GIVEN, A_MANIFOLD, A_ONE, A_POINT, A_THREE, A_TWO, Asking, I_BETA, I_COPIES, I_K, I_MAXEVAL, I_MAXINNER, I_MAXITER, I_MAXTRY, I_MININNER,
+    A_GIVEN, A_MANIFOLD, A_ONE, A_POINT, Asking, I_BETA, I_COPIES, I_K, I_MAXEVAL, I_MAXINNER, I_MAXITER, I_MAXTRY, I_MININNER,
     I_N, I_OF, I_P, I_POPULATION, I_RETRACTION, I_SEARCH, I_SEED, I_SIZE, Placed, factor_checked, mo_cost, mo_manifold, mo_shape, mo_solver,
 )
 from manifoldopt.device_run import mo_run_device
@@ -46,11 +46,11 @@ from manifoldopt.manifolds import (
     OF_TRANSPORT,
 )
 from manifoldopt.words import (
-    JOB_COST_PULL, JOB_GRADIENT, JOB_GRADIENT_PULL, JOB_HESSIAN, JOB_HESSIAN_PULL, JOB_OPTIMUM_PULL, JOB_RANDOM, JOB_SOLVE, JOB_TAPE, JOB_TAPE_PULL, MF_ROOT_BELOW,
+    JOB_COST_PULL, JOB_GRADIENT, JOB_GRADIENT_PULL, JOB_HESSIAN, JOB_HESSIAN_PULL, JOB_OPTIMUM_PULL, JOB_RANDOM, JOB_SOLVE, JOB_TAPE, JOB_TAPE_PULL, LINE_ADAPTIVE, MF_ROOT_BELOW,
     MH_BETA, MH_DRAWS, MH_MAXEVAL, MH_MAXINNER, MH_MAXITER, MH_MAXTRY, MH_MININNER, MH_NORMALS, MH_SEARCH, MH_STARTS, MK_ELLIPTOPE, MK_EUCLIDEAN,
     MK_FIXED_RANK, MK_GRASSMANN, MK_OBLIQUE, MK_POSITIVE, MK_PSD_RANK, MK_ROTATIONS, MK_SPD, MK_STIEFEL, MK_UNITARY, MT_WORDS, NU_ALL, NU_ENOUGH,
     NU_FIRST, NU_GRAD, NU_HOPE, NU_INWARD, NU_KAPPA, NU_ORTH, NU_RADIUS, NU_REGULAR, NU_RHO, NU_SEED, NU_SELF, NU_SHRINK, NU_STEP, NU_THETA,
-    NU_WIDEST, SC_COST, SC_P1, SG_MAIN, SM_CONJUGATE, SM_DESCENT, SM_REGION, SM_SIMPLEX, SM_SWARM,
+    NU_WIDEST, SC_COST, SC_P1, SG_MAIN, SM_CONJUGATE, SM_REGION, SM_SIMPLEX, SM_SWARM,
 )
 from optimize.points_asked_cells import PA_UNIT
 
@@ -210,7 +210,9 @@ def _constructed(operation: Int, a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var n = q[unsafe_offset=I_N]
     var p = q[unsafe_offset=I_P]
     var k = q[unsafe_offset=I_K]
-    var made = Factor(kind, n, p, k, q[unsafe_offset=I_COPIES], q[unsafe_offset=I_RETRACTION])
+    # (the manifolds with a factor k of copies in their classes; of the others a point is one)
+    var several = operation == 2 or (operation >= 5 and operation <= 9)
+    var made = Factor(kind, n, p, k, q[unsafe_offset=I_COPIES] if several else 1, q[unsafe_offset=I_RETRACTION])
     if operation == 1:       # (n,) or (n, m): the third size says which
         made.k = 0 if p == 0 else p
         made.p = max(p, 1) if p >= 0 else p
@@ -408,9 +410,6 @@ def _problem_vjp(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if s.man.holds(MK_FIXED_RANK) and of == 0:
         raise Error("NotImplementedError: " + s.where + ": of='optimum' does not serve FixedRankEmbedded: the parts u, s and vt of a matrix are not "
                     + "unique, so they have no derivative; take the optimum over PSDFixedRank or Stiefel, or differentiate the matrix")
-    if a[unsafe_offset=A_ONE] != 0:
-        raise Error("ValueError: " + s.where + ": tangent_vector is not read: the product with the Hessian is linear in it, and its gradient "
-                    + "is the same wherever it is taken")
     var placed = s.take(a, q, A_POINT, 0, point, s.own_shape(point), "point")
     var words = point if of == 0 else (tangent if of != 3 else 1)
     var shape = s.own_shape(words) if of != 3 else List[Int]()
@@ -436,19 +435,19 @@ def _problem_vjp(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         s.tape.num[NU_STEP] = dw(Float64(1.0e-03) if asks else Float64(1.0e-10))
         s.put(MH_MAXINNER, 2 * s.man.dimension() + 20)
         s.answers(0, r.made, count)
-        s.call.out_at[0] = _answer(there, fields, String("grad_args"), MEMBER_F64, args_shape)
+        s.call.out_at[0] = _answer(there, fields, String("gradient"), MEMBER_F64, args_shape)
     elif of == 1 or of == 3:
         if of == 1:
             s.call.each = point + count
         s.answers(0, r.made, point)
-        s.call.out_at[0] = _answer(there, fields, String("grad_point"), MEMBER_F64, s.answer_shape(placed.own))
+        s.call.out_at[0] = _answer(there, fields, String("gradient"), MEMBER_F64, s.answer_shape(placed.own))
         if count > 0:
             s.answers(1, r.made + point if of == 3 else 0, count)
             s.call.out_at[1] = _answer(there, fields, String("grad_args"), MEMBER_F64, args_shape)
     else:
         s.call.each = tangent
         s.answers(0, r.made, tangent)
-        s.call.out_at[0] = _answer(there, fields, String("grad_tangent_vector"), MEMBER_F64, s.answer_shape(shape))
+        s.call.out_at[0] = _answer(there, fields, String("gradient"), MEMBER_F64, s.answer_shape(shape))
     s.finish(plan)
     _run(s)
     there.give_into(fields)
@@ -509,16 +508,26 @@ def _solve(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int)
     s.put(MH_MAXEVAL, maxeval)
     s.put(MH_BETA, q[unsafe_offset=I_BETA])
     s.put(MH_SEARCH, q[unsafe_offset=I_SEARCH])
-    s.put(MH_MAXTRY, q[unsafe_offset=I_MAXTRY])
+    # what the two line searches differ in where the caller says nothing (Pymanopt's BackTrackingLineSearcher and AdaptiveLineSearcher)
+    var adaptive = q[unsafe_offset=I_SEARCH] == LINE_ADAPTIVE
+    var tries = q[unsafe_offset=I_MAXTRY]
+    if tries < -1:
+        raise Error("ValueError: " + where + ": max_line_search_iterations must be 0 or more")
+    s.put(MH_MAXTRY, (10 if adaptive else 25) if tries == -1 else tries)
     s.put(MH_MININNER, q[unsafe_offset=I_MININNER])
     var inner = q[unsafe_offset=I_MAXINNER]
     s.put(MH_MAXINNER, dimension if inner == -1 else inner)
     s.tape.num[NU_SEED] = UInt64(q[unsafe_offset=I_SEED])
     var places: List[Int] = [NU_GRAD, NU_STEP, NU_SHRINK, NU_ENOUGH, NU_FIRST, NU_HOPE, NU_ORTH, NU_KAPPA, NU_THETA, NU_RHO]
     for k in range(len(places)):  # small-loop(the settings)
-        if not (f[unsafe_offset=k] >= 0.0):
+        var value = f[unsafe_offset=k]
+        if k == 3 and value != value:  # (sufficient_decrease was not given)
+            value = 0.5 if adaptive else 1.0e-04
+        if k == 6 and value != value:  # (nor orth_value: no restart)
+            value = 1.0e300
+        if not (value >= 0.0):
             raise Error("ValueError: " + where + ": the tolerances and factors of a search are numbers of 0 or more")
-        s.tape.num[places[k]] = dw(f[unsafe_offset=k])
+        s.tape.num[places[k]] = dw(value)
     s.tape.num[NU_REGULAR] = dw(f[unsafe_offset=10] * (PA_UNIT if asks else _EPS))
     if method <= SM_CONJUGATE:
         _positive(where, "initial_step_size", f[unsafe_offset=4])
