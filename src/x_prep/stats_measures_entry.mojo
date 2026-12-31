@@ -31,7 +31,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
     form (0 None; 3 a sequence; otherwise an int at 19: 1 from the int-only functions' none flag, 2 from the
     tuple-axis functions' words), 19 axis, 20 alternative (0 'two-sided', 1 'less', 2 'greater'), 21 nan_policy (0
     'propagate', 1 'omit', 2 'raise'), 22 kendalltau's method (0 'auto', 1 'asymptotic', 2 'exact'), 23 its variant (0
-    'b', 1 'c', 2 without a correction for ties), 24 describe's bias, 25 keepdims, 26 f_oneway's equal_var, 27 chi2_contingency's correction, 28 lambda_'s
+    'b', 1 'c'), 24 describe's bias, 25 keepdims, 26 f_oneway's equal_var, 27 chi2_contingency's correction, 28 lambda_'s
     form (0 None, 1 a number, 2 a name), 29 lambda_'s name code, 30 iqr's interpolation (x_prep/order_quantile.mojo
     ORDER_*; from ORDER_METHODS on SciPy's own, x_prep/stats_nulls.mojo SNQ_DAVIS .. SNQ_NEAREST), 31 iqr's scale form
     (1 a number, 2 'normal'), 32 axis's sequence count, 33 pearsonr's and chi2_contingency's resampling method, and the interval's BootstrapMethod, a handle (0: None)
@@ -101,7 +101,6 @@ from x_prep.stats_measures import (
     SM_FIN_PEARSON, SM_FIN_SPEAR, SM_SPEAR_MATRIX, SM_FIN_F, SM_FIN_CHI2, SM_FIN_DESCRIBE, SM_FIN_SEM, SM_WIDEN,
     SM_FIN_CI, SM_FLAG, SM_CS_MEAN, SM_CS_ROWS, SM_SP_REC, SM_KT_KREC, KT_C, SM_FLAG_FLOAT_BELOW, SM_FLAG_INT_BELOW,
     SM_FLAG_ZERO, SM_KT_OMIT, SM_KT_EXACT, SM_KT_ASYMPTOTIC, SM_KT_VARIANT_C,
-    SM_KT_PLAIN,
 )
 
 comptime SM_FN_ABI = "mojolearn.stats.measures.v1"
@@ -1105,25 +1104,85 @@ def _kendalltau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             _F64P(unsafe_from_address=f_corr)[unsafe_offset=c] = nan_
         _mint(result, fields)
         return
-    # the exact null's workspace: the counts of inversions up to the smaller of con and dis (at most size (size - 1) / 4)
-    # ('auto' takes the recursion only for at most 33 values: at most 265 counts a test, and none when every test has
-    # more than 33 values; one or no discordance from perfect order is a closed form)
-    var wlen = 0
-    if method == _KT_EXACT:
-        wlen = n * (n - 1) // 4 + 1
-    elif method != _KT_ASYMPTOTIC and (n <= 33 or policy == _NP_OMIT):
-        var m33 = min(n, 33)
-        wlen = m33 * (m33 - 1) // 4 + 1
-    if method == _KT_EXACT and 2 * wlen * d > _KT_WS_MAX:
-        raise Error("ValueError: kendalltau: method='exact' keeps n (n - 1) / 4 + 1 float64 counts a test ("
-            + String(wlen) + " for n = " + String(n) + ", " + String(d) + " tests): more than this library holds; "
-            + "use method='asymptotic'")
+    var wlen = kendall_workspace(method, n, d, policy == _NP_OMIT)
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[unsafe_offset=_A_FIRST], a[unsafe_offset=_A_SECOND]]
     var xo = enc_input(prog, xa.count(), 0)
     var yo = enc_input(prog, ya.count(), 1)
     var lx = _laid(prog, xo, xd, pl, True)
     var ly = _laid(prog, yo, yd, pl, True)
+    var counts = kendall_counts(prog, lx, ly, n, d)
+    var ws = prog.work(max(2 * wlen * d, 1))
+    var o_tau = prog.alloc(2 * d)
+    var o_p = prog.alloc(2 * d)
+    var nanf = prog.work(d)
+    var tief = prog.work(d)
+    var flags = kendall_flags(q[unsafe_offset=_Q_ALT], method, policy == _NP_OMIT)
+    if q[unsafe_offset=_Q_KT_VARIANT] != 0:
+        flags |= SM_KT_VARIANT_C
+    prep_program_stage(prog.program, SM_KT_FIN, d, counts.ties, counts.joint, counts.against, counts.kept, n, flags, ws, wlen, o_tau, o_p,
+                       nanf, tief)
+    var nanw = _fsum_tree(prog, nanf, d)
+    var tiew = _fsum_tree(prog, tief, d)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var arena = ran.address()
+    if policy == _NP_RAISE:
+        _refuse_if(arena, nanw, "ValueError: The input contains nan values")
+    if method == _KT_EXACT:
+        _refuse_if(arena, tiew, "ValueError: Ties found; exact method cannot be used.")
+    _copy_words(f_stat, arena, o_tau, 2 * d)
+    _copy_words(f_p, arena, o_p, 2 * d)
+    _copy_words(f_corr, arena, o_tau, 2 * d)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+# (audit w1241a) `_kendalltau`'s own parts, named, the same stages in the same order: x_prep/stats_masked_entry.mojo stages them over the
+# pairs that are not masked, and finishes them by its own unit.
+
+
+def kendall_workspace(method: Int, n: Int, d: Int, omit: Bool) raises -> Int:
+    """The exact null's workspace, float64 words a test: the counts of inversions up to the smaller of con and dis (at most size
+    (size - 1) / 4). ('auto' takes the recursion only for at most 33 values: at most 265 counts a test, and none when every test has
+    more than 33 values; one or no discordance from perfect order is a closed form.)"""
+    var wlen = 0
+    if method == _KT_EXACT:
+        wlen = n * (n - 1) // 4 + 1
+    elif method != _KT_ASYMPTOTIC and (n <= 33 or omit):
+        var m33 = min(n, 33)
+        wlen = m33 * (m33 - 1) // 4 + 1
+    if method == _KT_EXACT and 2 * wlen * d > _KT_WS_MAX:
+        raise Error("ValueError: kendalltau: method='exact' keeps n (n - 1) / 4 + 1 float64 counts a test ("
+            + String(wlen) + " for n = " + String(n) + ", " + String(d) + " tests): more than this library holds; "
+            + "use method='asymptotic'")
+    return wlen
+
+
+def kendall_flags(alternative: Int, method: Int, omit: Bool) -> Int:
+    """SM_KT_FIN's flags."""
+    var flags = alternative << 4
+    if omit:
+        flags |= SM_KT_OMIT
+    if method == _KT_EXACT:
+        flags |= SM_KT_EXACT
+    elif method == _KT_ASYMPTOTIC:
+        flags |= SM_KT_ASYMPTOTIC
+    return flags
+
+
+@fieldwise_init
+struct KendallCounts(Copyable, Movable):
+    """What SM_KT_FIN reads of each test: its ties' record, its joint ties, its discordant pairs, and SP_GROUP_START's two words, the
+    second how many pairs have no NaN."""
+    var ties: Int
+    var joint: Int
+    var against: Int
+    var kept: Int
+
+
+def kendall_counts(mut prog: EncProgram, lx: Int, ly: Int, n: Int, d: Int) -> KendallCounts:
+    """The pairs of the d lines of n values at `lx` and `ly` (float32), one with a NaN left out, counted in O(n log n)."""
     var total = d * n
     var mx = prog.work(total)
     var my = prog.work(total)
@@ -1168,37 +1227,7 @@ def _kendalltau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var kf = _i64_tree(prog, krec, nch, d, SM_KT_KREC)
     var jf = _i64_tree(prog, jrec, nch, d, 1)
     var df = _i64_tree(prog, cnt, nch, d, 1)
-    var ws = prog.work(max(2 * wlen * d, 1))
-    var o_tau = prog.alloc(2 * d)
-    var o_p = prog.alloc(2 * d)
-    var nanf = prog.work(d)
-    var tief = prog.work(d)
-    var flags = q[unsafe_offset=_Q_ALT] << 4
-    if policy == _NP_OMIT:
-        flags |= SM_KT_OMIT
-    if method == _KT_EXACT:
-        flags |= SM_KT_EXACT
-    elif method == _KT_ASYMPTOTIC:
-        flags |= SM_KT_ASYMPTOTIC
-    if q[unsafe_offset=_Q_KT_VARIANT] == 1:
-        flags |= SM_KT_VARIANT_C
-    elif q[unsafe_offset=_Q_KT_VARIANT] == 2:
-        flags |= SM_KT_PLAIN  # (lane w1241: x_prep/stats_masked_entry.mojo asks for it)
-    prep_program_stage(prog.program, SM_KT_FIN, d, kf, jf, df, sty, n, flags, ws, wlen, o_tau, o_p, nanf, tief)
-    var nanw = _fsum_tree(prog, nanf, d)
-    var tiew = _fsum_tree(prog, tief, d)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
-    if policy == _NP_RAISE:
-        _refuse_if(arena, nanw, "ValueError: The input contains nan values")
-    if method == _KT_EXACT:
-        _refuse_if(arena, tiew, "ValueError: Ties found; exact method cannot be used.")
-    _copy_words(f_stat, arena, o_tau, 2 * d)
-    _copy_words(f_p, arena, o_p, 2 * d)
-    _copy_words(f_corr, arena, o_tau, 2 * d)
-    _ = ran^  # read above
-    _ = len(owners)  # the caller's words, alive past the run
-    _mint(result, fields)
+    return KendallCounts(kf, jf, df, sty)
 
 
 # ---------------------------------------------------------------- f_oneway

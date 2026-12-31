@@ -21,14 +21,14 @@ THE NUMBERS are binary64 words, but for MA_FILL's float32 ones. Every product is
 word. No state, no allocation, no launch."""
 from std.memory import bitcast
 from x_prep.common import FP, IP, canonical_nan, is_nan, ldi, p, raw, st, sti
-from x_prep.stats_measures import _get_d, _put_d, st_put64
+from x_prep.stats_measures import _get_d, _put_d, kt_finish, st_put64
 from x_prep.stats_summary import SU_BLOCK
 from x_prep.stats_transforms import _place_of, _put_raw
 from core.d64_words import (
     D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfloor, dfrom_int, dgt, disnan, dle, dlt, dmin,
     dmul, dneg, dpow, dsqrt, dsub, dto_int,
 )
-from core.tails_d64 import d_betainc, d_normal_p
+from core.tails_d64 import d_betainc, d_normal_p, d_stdtrit
 
 comptime MA_FILL = 0
 comptime MA_FILL_WIDE = 1
@@ -72,7 +72,10 @@ comptime MA_SEASON_COV = 38
 comptime MA_SEASON_FIN = 39
 comptime MA_SEASON_ALL = 40
 comptime MA_ROW = 41
-comptime MA_N = 42
+comptime MA_KENDALL = 42
+comptime MA_MIDDLE = 43
+comptime MA_TRIM_ENDS = 44
+comptime MA_N = 45
 
 #: MA_BOUND's and MA_CUT's FLAGS: a lower / an upper bound, each open (the bound itself is outside) or closed; a NaN is outside
 comptime MA_LOW = 1
@@ -779,6 +782,37 @@ def ma_row_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 4) + at, Float32(1) if off else Float32(0))
 
 
+# ---------------------------------------------------------------- kendalltau, trimmed_mean_ci
+
+
+def ma_kendall_unit(t: Int, f: FP, q: IP):
+    """x_prep/stats_measures.mojo `kt_finish` over the pairs that are not masked."""
+    kt_finish[True](t, f, q)
+
+
+def ma_middle_unit(t: Int, f: FP, q: IP):
+    """q = [RX, RY, n, KEPT, DST]; t = s n + i: 1 where the i-th pair's ranks lie on one side of the mean rank (s = 0), or on two (s = 1),
+    else 0; 0 for a masked pair, whose rank is 0."""
+    var n = p(q, 2)
+    var i = t % n
+    var rank = _get_d(f, p(q, 0) + 2 * i)
+    var here = 0
+    if dgt(rank, D64_ZERO):
+        var middle = dmul(D64_HALF, dfrom_int(ldi(f, p(q, 3)) + 1))
+        here = _way(middle, rank) * _way(middle, _get_d(f, p(q, 1) + 2 * i))
+    _put_d(f, p(q, 4) + 2 * t, D64_ONE if here == (1 if t < n else -1) else D64_ZERO)
+
+
+def ma_trim_ends_unit(t: Int, f: FP, q: IP):
+    """q = [MEAN, COUNT, ERROR, LEVEL, DST, total]; t = line: the trimmed mean less, at DST[t], and plus, at DST[total + t], its error times
+    Student's quantile at LEVEL on one degree of freedom fewer than the COUNT of the values the trim leaves."""
+    var middle = _get_d(f, p(q, 0) + 2 * t)
+    var free = dsub(_get_d(f, p(q, 1) + 2 * t), D64_ONE)
+    var width = dmul(d_stdtrit(free, _get_d(f, p(q, 3))), _get_d(f, p(q, 2) + 2 * t))
+    _put_d(f, p(q, 4) + 2 * t, dsub(middle, width))
+    _put_d(f, p(q, 4) + 2 * (p(q, 5) + t), dadd(middle, width))
+
+
 # ---------------------------------------------------------------- the dispatch
 
 
@@ -868,3 +902,9 @@ def run_ma_unit[OP: Int](t: Int, f: FP, q: IP):
         ma_row_unit(t, f, q)
     elif OP == MA_GROUPS:
         ma_groups_unit(t, f, q)
+    elif OP == MA_KENDALL:
+        ma_kendall_unit(t, f, q)
+    elif OP == MA_MIDDLE:
+        ma_middle_unit(t, f, q)
+    elif OP == MA_TRIM_ENDS:
+        ma_trim_ends_unit(t, f, q)
