@@ -38,10 +38,9 @@ x_prep/stats_measures_entry.mojo's functions at the same places):
     5 the second's; 6 moment's orders; 7 the column's scorecard operations entry (the route row's companion: ks_2samp's)
   ints (MA_FN_INTS): 0 .. 8 the first array's rank and extents, 9 .. 17 the second's, 18 axis's form, 19 axis, 20 alternative, 21
     nan_policy, 22 the method, 23 .. 25 a function's own words (`_Q_ONE`, `_Q_TWO`; 25 is 0), 26 and 27 a lower and an upper limit given,
-    28 and 29 each inclusive, 30 how many numbers address 2 (moment: 6) has, 32 axis's sequence count, 33 relative, or the
+    28 and 29 each inclusive, 30 how many numbers address 2 (moment: 6) has, 31 popmean's second extent, 32 axis's sequence count, 33 relative, or the
     law's code, 34 tail or moment's order form, 35 .. 43 and 44 .. 52 the two masks' ranks and extents, 53 .. 56 the dtype words of the
-    first array, its mask, the second array and its mask (core/device_write.mojo DEVICE_ARRAY_BIT: lent on the device), 57 whether the
-    numbers at 2 were given
+    first array, its mask, the second array and its mask (core/device_write.mojo DEVICE_ARRAY_BIT: lent on the device)
   floats (MA_FN_FLOATS): 0 the lower limit, 1 the upper, 2 ddof, 3 and 4 a function's own numbers, 5 moment's order
 THE RESULT: a RESULT this entry mints, or the one the function of scipy.stats minted. Where SciPy answers a masked array the fields are
 its values and its mask, a float32 1 or 0 a value.
@@ -84,7 +83,6 @@ from x_prep.stats_masked import (
 )
 from x_prep.stats_masked_run import (
     Lines, Masked, MaskedCall, Sorted, lines_of, masks_agree, moments_of, quantiles_of, sorted_keys, sorted_of, spread_over, unlaid,
-
 )
 from x_prep.stats_measures_entry import (
     SM_FN_ADDRESSES, SM_FN_DESCRIBE, SM_FN_FLOATS, SM_FN_F_ONEWAY, SM_FN_INTS, SM_FN_KENDALLTAU, SM_FN_SEM, SM_FN_SPEARMANR,
@@ -179,7 +177,7 @@ comptime MA_FN_KT_SEASONAL = 67
 comptime MA_FN_OPERATION_COUNT = 68
 comptime MA_FN_OPERATIONS = "0 gmean -;1 hmean -;2 moment moment;3 skew -;4 kurtosis -;5 variation ddof;6 tmean limits;7 tvar limits;8 tsem limits;9 tmin lowerlimit;10 tmax upperlimit;11 zmap ddof;12 zscore ddof;13 describe ddof;14 sem ddof;15 mode -;16 ttest_1samp -;17 ttest_rel -;18 ttest_ind -;19 mannwhitneyu -;20 pearsonr -;21 pointbiserialr -;22 linregress -;23 theilslopes alpha;24 siegelslopes -;25 brunnermunzel -;26 spearmanr -;27 kendalltau -;28 ks_1samp -;29 ks_2samp -;30 skewtest -;31 kurtosistest -;32 normaltest -;33 chisquare ddof;34 kruskal -;35 f_oneway -;36 friedmanchisquare -;37 obrientransform -;38 argstoarray -;39 trim limits;40 trima limits;41 trimr limits;42 trimboth proportiontocut;43 trimtail proportiontocut;44 winsorize limits;45 trimmed_mean limits;46 trimmed_var limits;47 trimmed_std limits;48 trimmed_stde limits;49 mquantiles alphap;50 scoreatpercentile per;51 hdquantiles -;52 hdmedian -;53 hdquantiles_sd -;54 idealfourths -;55 plotting_positions alpha;56 meppf alpha;57 rankdata -;58 median_cihs alpha;59 mjci -;60 mquantiles_cimj alpha;61 compare_medians_ms -;62 rsh -;63 find_repeats -;64 count_tied_groups -;65 msign -;66 sen_seasonal_slopes -;67 kendalltau_seasonal -"
 comptime MA_FN_ADDRESSES = 8
-comptime MA_FN_INTS = 58
+comptime MA_FN_INTS = 57
 comptime MA_FN_FLOATS = 6
 #: the scorecard operations entry's address slot (metricsfn/function_rows_f2a.mojo fills it)
 comptime MA_FN_TABLE_SLOT = 7
@@ -204,7 +202,6 @@ comptime _Q_AXES_COUNT = 32
 comptime _Q_CODE = 33
 comptime _Q_WORD = 34
 comptime _Q_DTYPE = 53
-comptime _Q_NUMBERS_GIVEN = 57
 comptime _F_LOW = 0
 comptime _F_HIGH = 1
 comptime _F_DDOF = 2
@@ -239,13 +236,7 @@ struct _Ask(Movable):
         self.q = List[Int](length=ints, fill=0)
         self.f = List[Float64](length=floats, fill=0.0)
 
-    def extents(mut self, x: FnArray, at: Int):
-        """An array's rank and extents at ints `at` .. (as the measures')."""
-        self.q[at] = len(x.dims)
-        for k in range(len(x.dims)):  # small-loop(the axes)
-            self.q[at + 1 + k] = x.dims[k]
-
-    def shared(mut self, a: FnIntPtr, q: FnIntPtr) raises:
+    def shared(mut self, a: FnIntPtr, q: FnIntPtr):
         """What this request and the asked one have at the same places: both arrays' extents, the axis, the alternative, nan_policy."""
         for k in range(18):  # small-loop(two ranks and their extents)
             self.q[k] = q[unsafe_offset=k]
@@ -520,7 +511,7 @@ def _limited(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
     var m = MaskedCall()
     var x = m.array(a, q, 0, True)
     if x.count > 0:
-        x.mask = _outside(m.prog, x, q, f, 0)
+        x.mask = _outside(m.prog, x, _Ends(operation, q, f), 0)
     _ = m.filled(x, -1, False)
     m.run()
     ask.a[0] = m.words[0] if x.count > 0 else a[unsafe_offset=0]
@@ -584,7 +575,7 @@ def _t_tests(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if one:
         asked = STATS_FN_TTEST_1SAMP
         ask.a[1] = a[unsafe_offset=_A_NUMBERS]
-        ask.q[2] = q[unsafe_offset=_Q_NUMBERS]
+        ask.q[2] = q[unsafe_offset=_Q_NUMBERS] * max(q[unsafe_offset=_Q_NUMBERS + 1], 1)
         ask.q[3] = 1
         ask.q[5] = 1
     elif whitney:
@@ -667,7 +658,12 @@ def _pairs(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
         plans.append(_plan_of([ya.count()], every, -1))
     # (pointbiserialr leaves a NaN out as if it were masked: SciPy's fix_invalid)
     var policy = _NP_OMIT if operation == MA_FN_POINTBISERIALR else 0
-    _give(result, _filled_call(stats_pairs_fn_v1, asked, ask, _T_POLICY, policy, arrays, paired, False, a, q, _Blanks(plans^)))
+    var handle = _filled_call(stats_pairs_fn_v1, asked, ask, _T_POLICY, policy, arrays, paired, False, a, q, _Blanks(plans^))
+    if operation == MA_FN_POINTBISERIALR:
+        # (this module's result has the statistic under its older name)
+        var held = result_at(handle)
+        held[].arrays[result_field(held, "statistic")].name = String("correlation")
+    _give(result, handle)
 
 
 def _line_of_rows(a: FnIntPtr, q: FnIntPtr, mut ask: _Ask) raises -> Int:
@@ -971,43 +967,68 @@ def _no_values(mut fields: FnResult, shapes: List[List[Int]], result: Int) raise
 # ================================================================================================ trims
 
 
-def _outside(mut prog: EncProgram, x: Masked, q: FnIntPtr, f: FnF64Ptr, more: Int) raises -> Int:
+struct _Ends(Movable):
+    """The call's limits: each given or not, and closed (a value equal to it stays; a share rounds down) or not."""
+    var low_given: Bool
+    var high_given: Bool
+    var low_closed: Bool
+    var high_closed: Bool
+    var low: Float64
+    var high: Float64
+
+    def __init__(out self, operation: Int, q: FnIntPtr, f: FnF64Ptr):
+        self.low_given = q[unsafe_offset=_Q_LOW] != 0
+        self.high_given = q[unsafe_offset=_Q_HIGH] != 0
+        self.low_closed = q[unsafe_offset=_Q_LOW_CLOSED] != 0
+        self.high_closed = q[unsafe_offset=_Q_HIGH_CLOSED] != 0
+        self.low = f[unsafe_offset=_F_LOW]
+        self.high = f[unsafe_offset=_F_HIGH]
+        if operation == MA_FN_TRIMBOTH or operation == MA_FN_TRIMTAIL:
+            # one share, of both ends or of one (word 34: 0 the left)
+            self.low_given = operation == MA_FN_TRIMBOTH or q[unsafe_offset=_Q_WORD] == 0
+            self.high_given = operation == MA_FN_TRIMBOTH or q[unsafe_offset=_Q_WORD] != 0
+            self.low = f[unsafe_offset=_F_FIRST]
+            self.high = self.low
+
+    def none(self) -> Bool:
+        return not self.low_given and not self.high_given
+
+    def flags(self) -> Int:
+        """MA_BOUND's words, or MA_CUT's: one bit says open to the first and to the nearest count to the second."""
+        comptime assert MA_LOW_OPEN == MA_ROUND_LOW and MA_HIGH_OPEN == MA_ROUND_HIGH, "x_prep: the flags of a trim's two stages differ"
+        var flags = 0
+        if self.low_given:
+            flags |= MA_LOW if self.low_closed else MA_LOW | MA_LOW_OPEN
+        if self.high_given:
+            flags |= MA_HIGH if self.high_closed else MA_HIGH | MA_HIGH_OPEN
+        return flags
+
+    def check_shares(self) raises:
+        """SciPy's refusals of a share that is none."""
+        if self.low_given and not (self.low >= 0.0 and self.low <= 1.0):
+            raise Error("ValueError: The proportion to cut from the beginning should be between 0. and 1. (got " + String(self.low) + ").")
+        if self.high_given and not (self.high >= 0.0 and self.high <= 1.0):
+            raise Error("ValueError: The proportion to cut from the end should be between 0. and 1. (got " + String(self.high) + ").")
+
+
+def _outside(mut prog: EncProgram, x: Masked, e: _Ends, more: Int) raises -> Int:
     """The array's mask with every value outside the call's limits masked too (`more`: further flags of MA_BOUND); its own where no limit
     is given."""
-    var flags = 0
-    if q[unsafe_offset=_Q_LOW] != 0:
-        flags |= MA_LOW if q[unsafe_offset=_Q_LOW_CLOSED] != 0 else MA_LOW | MA_LOW_OPEN
-    if q[unsafe_offset=_Q_HIGH] != 0:
-        flags |= MA_HIGH if q[unsafe_offset=_Q_HIGH_CLOSED] != 0 else MA_HIGH | MA_HIGH_OPEN
-    if flags == 0:
+    if e.none():
         return x.mask
-    var ends: List[D64] = [dw(f[unsafe_offset=_F_LOW]), dw(f[unsafe_offset=_F_HIGH])]
+    var ends: List[D64] = [dw(e.low), dw(e.high)]
     var o = prog.work(x.count)
-    prep_program_stage(prog.program, SN_MASKED + MA_BOUND, x.count, x.x, x.mask, _words(prog, ends), flags | more, o)
+    prep_program_stage(prog.program, SN_MASKED + MA_BOUND, x.count, x.x, x.mask, _words(prog, ends), e.flags() | more, o)
     return o
 
 
-def _share_check(q: FnIntPtr, f: FnF64Ptr) raises:
-    """SciPy's refusals of a share that is none."""
-    var low = f[unsafe_offset=_F_LOW]
-    var high = f[unsafe_offset=_F_HIGH]
-    if q[unsafe_offset=_Q_LOW] != 0 and not (low >= 0.0 and low <= 1.0):
-        raise Error("ValueError: The proportion to cut from the beginning should be between 0. and 1. (got " + String(low) + ").")
-    if q[unsafe_offset=_Q_HIGH] != 0 and not (high >= 0.0 and high <= 1.0):
-        raise Error("ValueError: The proportion to cut from the end should be between 0. and 1. (got " + String(high) + ").")
-
-
-def _cut_lines(mut prog: EncProgram, x: Masked, pl: _Plan, q: FnIntPtr, f: FnF64Ptr, more: Int) raises -> Lines:
+def _cut_lines(mut prog: EncProgram, x: Masked, pl: _Plan, e: _Ends, more: Int) raises -> Lines:
     """The array's lines once the call's shares of each are cut from its ends (MA_CUT; `more`: MA_REPLACE)."""
     var given = lines_of(prog, x, pl)
     var s = sorted_of(prog, given)
     var total = pl.d * pl.n
-    var flags = more
-    if q[unsafe_offset=_Q_LOW] != 0:
-        flags |= MA_LOW if q[unsafe_offset=_Q_LOW_CLOSED] != 0 else MA_LOW | MA_ROUND_LOW
-    if q[unsafe_offset=_Q_HIGH] != 0:
-        flags |= MA_HIGH if q[unsafe_offset=_Q_HIGH_CLOSED] != 0 else MA_HIGH | MA_ROUND_HIGH
-    var shares: List[D64] = [dw(f[unsafe_offset=_F_LOW]), dw(f[unsafe_offset=_F_HIGH])]
+    var flags = e.flags() | more
+    var shares: List[D64] = [dw(e.low), dw(e.high)]
     var values = prog.work(2 * total)
     var masks = prog.work(total)
     prep_program_stage(prog.program, SN_MASKED + MA_CUT, total, s.keys, s.places, pl.n, s.kept, _words(prog, shares), flags, given.x, values,
@@ -1030,8 +1051,9 @@ def _trims(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
     var fields = _two_named("result", "mask", FN_F32)
     var shapes: List[List[Int]] = [x.dims.copy(), x.dims.copy()]
     var shares = _by_shares(operation, q)
+    var ends = _Ends(operation, q, f)
     if shares:
-        _share_check(q, f)
+        ends.check_shares()
     if x.count == 0:
         _no_values(fields, shapes, result)
         return
@@ -1040,7 +1062,7 @@ def _trims(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
     var winsor = operation == MA_FN_WINSORIZE
     if not shares:
         var one = _plan_of([x.count], [True], -1)
-        var kept = Masked(x.x, _outside(m.prog, x, q, f, 0), x.count, [x.count], True)
+        var kept = Masked(x.x, _outside(m.prog, x, ends, 0), x.count, [x.count], True)
         _copy_masked(m.prog, kept, one, values, masks)
     else:
         var pl = _single_plan(a, q, x.dims)
@@ -1049,7 +1071,7 @@ def _trims(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
         if winsor and policy == _NP_OMIT:
             # a NaN takes no part and stays: masked for the sort, and as it was in the answer (its mask is the array's own)
             given.mask = _nan_masked(m.prog, x)
-        var cut = _cut_lines(m.prog, given, pl, q, f, MA_REPLACE if winsor else 0)
+        var cut = _cut_lines(m.prog, given, pl, ends, MA_REPLACE if winsor else 0)
         unlaid(m.prog, cut.x, pl, 2, values)
         if winsor:
             _mask_words(m.prog, x, masks)
@@ -1095,8 +1117,9 @@ def _trimmed(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
     var m = MaskedCall()
     var x = m.array(a, q, 0, True)
     var shares = _by_shares(operation, q)
+    var ends = _Ends(operation, q, f)
     if shares:
-        _share_check(q, f)
+        ends.check_shares()
     var pl = _single_plan(a, q, x.dims)
     var fields = _one_named("result")
     var shapes: List[List[Int]] = [pl.shape.copy()]
@@ -1107,9 +1130,9 @@ def _trimmed(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
     var cut: Lines
     if shares:
         # (winsorized lines keep their own masks: what counted before counts)
-        cut = _cut_lines(m.prog, x, pl, q, f, MA_REPLACE if error else 0)
+        cut = _cut_lines(m.prog, x, pl, ends, MA_REPLACE if error else 0)
     else:
-        x.mask = _outside(m.prog, x, q, f, 0)
+        x.mask = _outside(m.prog, x, ends, 0)
         cut = lines_of(m.prog, x, pl)
     var o = m.prog.alloc(2 * pl.d)
     var form = MA_MEAN
@@ -1121,11 +1144,10 @@ def _trimmed(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
     elif error:
         form = MA_STDE
         par[0] = D64_ONE
-        var low = f[unsafe_offset=_F_LOW] if q[unsafe_offset=_Q_LOW] != 0 else 0.0
-        var high = f[unsafe_offset=_F_HIGH] if q[unsafe_offset=_Q_HIGH] != 0 else 0.0
-        var none = q[unsafe_offset=_Q_LOW] == 0 and q[unsafe_offset=_Q_HIGH] == 0
-        par[1] = dw(-1.0) if none else dsub(dsub(D64_ONE, dw(low)), dw(high))
-        if not none and low + high > 1.0:
+        var low = ends.low if ends.low_given else 0.0
+        var high = ends.high if ends.high_given else 0.0
+        par[1] = dw(-1.0) if ends.none() else dsub(dsub(D64_ONE, dw(low)), dw(high))
+        if low + high > 1.0:
             raise Error("ValueError: trimmed_stde: limits cut more than every value")
     var sums = moments_of(m.prog, cut, form != MA_MEAN)
     if form == MA_MEAN:
@@ -1136,17 +1158,6 @@ def _trimmed(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
 
 
 # ================================================================================================ quantiles
-
-
-def _numbers_or(a: FnIntPtr, q: FnIntPtr, var default: List[Float64]) -> List[Float64]:
-    """The call's numbers at address 2, or `default` where it gives none."""
-    if q[unsafe_offset=_Q_NUMBERS_GIVEN] == 0:
-        return default^
-    return fn_numbers(a[unsafe_offset=_A_NUMBERS], q[unsafe_offset=_Q_NUMBERS])
-
-
-def _quarters() -> List[Float64]:
-    return [0.25, 0.5, 0.75]
 
 
 def _repeated(mut prog: EncProgram, values: List[Float64], d: Int) raises -> Int:
@@ -1257,7 +1268,7 @@ def _quantiles(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
             raise Error("ValueError: The percentile should be between 0. and 100. ! (got " + String(per) + ")")
         probs = [per / 100.0]
     else:
-        probs = _numbers_or(a, q, _quarters())
+        probs = fn_numbers(a[unsafe_offset=_A_NUMBERS], q[unsafe_offset=_Q_NUMBERS])
     var m = MaskedCall()
     var x = m.array(a, q, 0, True)
     var pl = _line_plan(a, q, x, who)
@@ -1281,7 +1292,7 @@ def _quantiles(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
         return
     if operation == MA_FN_MQUANTILES or one:
         # limit=(low, high) leaves what is strictly between them, and no NaN
-        x.mask = _outside(m.prog, x, q, f, MA_NAN_OUTSIDE)
+        x.mask = _outside(m.prog, x, _Ends(operation, q, f), MA_NAN_OUTSIDE)
     var s = sorted_of(m.prog, lines_of(m.prog, x, pl))
     var probw = _repeated(m.prog, probs, pl.d)
     var total = pl.d * many
@@ -1318,7 +1329,7 @@ def _davis(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var errors = operation == MA_FN_HDQUANTILES_SD
     var probs: List[Float64] = [0.5]
     if not middle:
-        probs = _numbers_or(a, q, _quarters())
+        probs = fn_numbers(a[unsafe_offset=_A_NUMBERS], q[unsafe_offset=_Q_NUMBERS])
     var both = not errors and q[unsafe_offset=_Q_ONE] != 0
     var m = MaskedCall()
     var x = m.array(a, q, 0, True)
