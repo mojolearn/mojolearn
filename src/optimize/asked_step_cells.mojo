@@ -45,6 +45,10 @@ comptime STEP_ASK_HISTORY = 6
 comptime STEP_ASK_KINDS = 7   # one past the last program's
 #: STEP_ASK_SLOPES + k: the derivative of program k's m values in the words of its point, m rows of d words, by pulls
 comptime STEP_ASK_SLOPES = 8
+#: STEP_ASK_PULLS + k (lane w1265, the gradient of a solve): ONE pull of program k. The point is EVERY number the program
+#: takes, args behind the state, then the cotangent, a word a value of the program; the answer is the gradient, a word a
+#: number the program takes (optimize/asked_stepper.mojo THE BACKWARD PASS)
+comptime STEP_ASK_PULLS = 16
 
 # ---- the scratch's head
 comptime SA_CURSOR = 0  # the evaluations since the step began

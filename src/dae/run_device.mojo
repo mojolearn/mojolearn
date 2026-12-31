@@ -9,8 +9,12 @@ from core.device_lent import answer_words, device_view, publish_words
 from core.member_dtypes import MEMBER_F32
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_i32_into
 from dae.call import DAE_ANSWERS, DAE_HOME, DAE_STAYS, DaePull, DaeStart
-from dae.pull_body import dae_pull_begin, dae_pull_end, dae_pull_ints, dae_pull_rows, dae_pull_words
-from dae.start_body import DAE_ASKED_INTS, dae_start_asked_unit, dae_start_unit, dae_start_words, dae_turn_unit, dae_turn_words
+from dae.pull_body import (
+    DAE_BACK_INTS, dae_pull_begin, dae_pull_end, dae_pull_end_asked, dae_pull_ints, dae_pull_rows, dae_pull_rows_asked, dae_pull_words,
+)
+from dae.start_body import (
+    DAE_ASKED_INTS, dae_start_asked_unit, dae_start_unit, dae_start_words, dae_turn_asked_unit, dae_turn_unit, dae_turn_words,
+)
 from dae.stepper import DaeStepper, dae_kept_words
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes
@@ -275,6 +279,236 @@ def dae_turn_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeSta
     _ = plan^
     _ = len(c)
     return home^
+
+
+# ---------------------------------------------------------------- the gradients of a call whose programs call the library (lane w1265)
+
+
+def dae_turn_asked_kernel[IMPLICIT: Bool](y0: PF, yp0: PF, prm: PF, spec: PI, ws: PF, piv: PI, given_y: PF, given_yp: PF, y_bar: PF,
+                                          yp_bar: PF, args_bar: PF, told: PI, first: Int32, count: Int32, guessed: Int32, start: Int32):
+    """`dae_turn_kernel` for programs that call the library: one run of a round (dae/start_body.mojo `dae_turn_asked_unit`)."""
+    var t = _gid()
+    if t >= Int(count):
+        return
+    var n = Int(spec[unsafe_offset=IV_N])
+    var b = Int(first) + t
+    dae_turn_asked_unit[IMPLICIT](
+        prm, spec, ws.unsafe_offset(t * dae_turn_words(spec)), piv.unsafe_offset(t * n), y0.unsafe_offset(b * n),
+        yp0.unsafe_offset(b * n), guessed != Int32(0), given_y.unsafe_offset(b * n), given_yp.unsafe_offset(b * n),
+        y_bar.unsafe_offset(b * n), yp_bar.unsafe_offset(b * n), args_bar.unsafe_offset(b * Int(spec[unsafe_offset=IV_NARGS])),
+        told.unsafe_offset(t * DAE_ASKED_INTS), t, start != Int32(0))
+
+
+def dae_rows_asked_kernel[IMPLICIT: Bool, M: Int](prm: PF, spec: PI, ws: PF, iw: PI, rows: PF, counts: PI, given: PF, told: PI,
+                                                  first: Int32, count: Int32, begin: Int32, start: Int32):
+    """`dae_rows_kernel` for programs that call the library: one run of a round of the chunk (dae/pull_body.mojo)."""
+    var t = _gid()
+    if t >= Int(count):
+        return
+    var n = Int(spec[unsafe_offset=IV_N])
+    var own = ws.unsafe_offset(t * dae_pull_words(M, spec))
+    var ints = iw.unsafe_offset(t * dae_pull_ints(n))
+    if begin != Int32(0):
+        dae_pull_begin[IMPLICIT, M, True](prm, spec, own, ints)
+    var row = Int(spec[unsafe_offset=IV_STEPS]) * (1 + n + dae_kept_words(M, n))
+    dae_pull_rows_asked[IMPLICIT, M](prm, spec, own, ints, rows.unsafe_offset(t * row), Int(counts[unsafe_offset=t]),
+                                     given.unsafe_offset((Int(first) + t) * n * Int(spec[unsafe_offset=IV_NT])),
+                                     told.unsafe_offset(t * DAE_BACK_INTS), t, start != Int32(0))
+
+
+def dae_ends_asked_kernel[IMPLICIT: Bool, M: Int](prm: PF, spec: PI, ws: PF, iw: PI, pair: PF, y0: PF, yp0: PF, given: PF, whole: PI,
+                                                  y_bar: PF, yp_bar: PF, args_bar: PF, told: PI, first: Int32, count: Int32,
+                                                  guessed: Int32, start: Int32):
+    """`dae_ends_kernel` for programs that call the library: one run of a round."""
+    var t = _gid()
+    if t >= Int(count):
+        return
+    var n = Int(spec[unsafe_offset=IV_N])
+    var b = Int(first) + t
+    dae_pull_end_asked[IMPLICIT, M](
+        prm, spec, ws.unsafe_offset(t * dae_pull_words(M, spec)), iw.unsafe_offset(t * dae_pull_ints(n)), pair.unsafe_offset(2 * b * n),
+        y0.unsafe_offset(b * n), yp0.unsafe_offset(b * n), guessed != Int32(0), given.unsafe_offset(b * n * Int(spec[unsafe_offset=IV_NT])),
+        whole[unsafe_offset=t] != Int32(0), y_bar.unsafe_offset(b * n), yp_bar.unsafe_offset(b * n),
+        args_bar.unsafe_offset(b * Int(spec[unsafe_offset=IV_NARGS])), told.unsafe_offset(t * DAE_BACK_INTS), t, start != Int32(0))
+
+
+def _round(ctx: DeviceContext, mut tapes: StepTapes, where: String, mut q: List[Int], mut spec: DeviceBuffer[DType.int32]) raises:
+    """One more round of `tapes`: its limit, and the call's ints on the device again where the tapes grew."""
+    tapes.round(where)
+    if q[IV_ASK_ROWS] == tapes.rows:
+        return
+    q[IV_ASK_ROWS] = tapes.rows
+    var plan = opt_words32(q)
+    var words = _up_i32(ctx, plan)
+    ctx.synchronize()  # (the ints are read, and no launch reads the ones they replace)
+    swap(spec, words)
+    _ = words^
+    _ = len(plan)
+
+
+def dae_turn_asked_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int, asked: AskedSteps,
+                                          replay: StepReplay) raises -> List[Int32]:
+    """`dae_turn_device` for programs that call the library, in rounds, a range of states at a time (`dae_start_asked_device`)."""
+    var ctx = _opt_ctx()
+    var n = p[IV_N]
+    var k = p[IV_NARGS]
+    var q = p.copy()
+    q[IV_ASKS] = len(c)
+    var sized = opt_words32(q)
+    var words = dae_turn_words(PI(unsafe_from_address=Int(sized.unsafe_ptr())))
+    var most = opt_range(words + n, B)
+    var there = call.end == DAE_ANSWERS
+    var y0 = _up(ctx, call.y0, B * n, call.y0_there)
+    var yp0 = _guess(ctx, call, B * n)
+    var given_y = _up(ctx, call.given_y, B * n, call.given_y_there)
+    var given_yp = _up(ctx, call.given_yp, B * n, call.given_yp_there)
+    var ws = ctx.enqueue_create_buffer[DType.float32](most * words)
+    var piv = ctx.enqueue_create_buffer[DType.int32](most * n)
+    var y_bar = answer_words[DType.float32](ctx, call.first, B * n, there)
+    var yp_bar = answer_words[DType.float32](ctx, call.slope, B * n, there)
+    var args_bar = answer_words[DType.float32](ctx, call.args_bar, B * k, there)
+    var told = ctx.enqueue_create_buffer[DType.int32](most * DAE_ASKED_INTS)
+    var spec = _up_i32(ctx, sized)
+    var status = List[Int32](capacity=B)
+    var first = 0
+    while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
+        var count = min(most, B - first)
+        var tapes = StepTapes(c, count, q[IV_ASK_POINT], q[IV_ASK_ROOM])
+        q[IV_COUNT] = count
+        q[IV_ASK_ROWS] = 0  # (the first round sends the range's ints up)
+        var start = True
+        while True:  # driver-loop: over the rounds
+            _round(ctx, tapes, asked.where, q, spec)
+            var prm = device_view[DType.float32](ctx, tapes.block.base(), tapes.block.count)
+            ctx.enqueue_function[dae_turn_asked_kernel[IMPLICIT]](
+                y0.unsafe_ptr(), yp0.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), piv.unsafe_ptr(),
+                given_y.unsafe_ptr(), given_yp.unsafe_ptr(), y_bar.unsafe_ptr(), yp_bar.unsafe_ptr(), args_bar.unsafe_ptr(),
+                told.unsafe_ptr(), Int32(first), Int32(count), Int32(0 if call.yp0 == 0 else 1), Int32(1 if start else 0),
+                grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            var home = _statuses(ctx, told, count * DAE_ASKED_INTS)  # waits for the launch
+            _ = prm^
+            start = False
+            var more = tapes.answered(Int(home.unsafe_ptr()), DAE_ASKED_INTS, 1, asked, replay)
+            if not more:
+                for t in range(count):  # driver-loop: over the states' status words
+                    status.append(home[t * DAE_ASKED_INTS])
+            _ = len(home)  # (read through its address)
+            if not more:
+                break
+        _ = tapes^
+        first += count
+    _land(ctx, y_bar, 0, B * n, call.first, there)
+    _land(ctx, yp_bar, 0, B * n, call.slope, there)
+    _land(ctx, args_bar, 0, B * k, call.args_bar, there)
+    ctx.synchronize()
+    _ = spec^
+    _ = y0^
+    _ = yp0^
+    _ = given_y^
+    _ = given_yp^
+    _ = ws^
+    _ = piv^
+    _ = y_bar^
+    _ = yp_bar^
+    _ = args_bar^
+    _ = told^
+    _ = sized^
+    return status^
+
+
+def dae_pull_asked_device[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call: DaePull, B: Int, asked: AskedSteps,
+                                                  replay: StepReplay) raises:
+    """`dae_pull_device` for programs that call the library: each launch in rounds, one launch and then a replay for each state that
+    asked. A round brings home DAE_BACK_INTS words a state."""
+    var ctx = _opt_ctx()
+    var n = p[IV_N]
+    var k = p[IV_NARGS]
+    var q = p.copy()
+    q[IV_ASKS] = len(c)
+    var sized = opt_words32(q)
+    var words = dae_pull_words(M, PI(unsafe_from_address=Int(sized.unsafe_ptr())))
+    var row = p[IV_STEPS] * (1 + n + dae_kept_words(M, n))
+    var given = _up(ctx, call.given, B * n * p[IV_NT], call.given_there)
+    var pair = device_view[DType.float32](ctx, call.pair, 2 * B * n)
+    var y0 = _up(ctx, call.start.y0, B * n, call.start.y0_there)
+    var yp0 = _guess(ctx, call.start, B * n)
+    var y_bar = answer_words[DType.float32](ctx, call.y_bar, B * n, call.there)
+    var yp_bar = answer_words[DType.float32](ctx, call.yp_bar, B * n, call.there)
+    var args_bar = answer_words[DType.float32](ctx, call.args_bar, B * k, call.there)
+    var whole = _up_i32(ctx, call.whole)
+    var most = opt_range(words + dae_pull_ints(n), call.count)
+    var ws = ctx.enqueue_create_buffer[DType.float32](most * words)
+    var iw = ctx.enqueue_create_buffer[DType.int32](most * dae_pull_ints(n))
+    var told = ctx.enqueue_create_buffer[DType.int32](most * DAE_BACK_INTS)
+    var spec = _up_i32(ctx, sized)
+    var counts = List[DeviceBuffer[DType.int32]]()  # each chunk's, to the wait
+    for which in range(len(call.chunks)):  # driver-loop: over the chunks
+        counts.append(_up_i32(ctx, call.counts[which]))
+    var at = 0
+    while at < call.count:  # driver-loop: over the ranges whose workspace fits (one unless the matrices are large)
+        var part = min(most, call.count - at)
+        var tapes = StepTapes(c, part, q[IV_ASK_POINT], q[IV_ASK_ROOM])
+        q[IV_COUNT] = part
+        q[IV_ASK_ROWS] = 0  # (the first round sends the range's ints up)
+        for back in range(len(call.chunks)):  # driver-loop: over the chunks, the last first
+            var which = len(call.chunks) - 1 - back
+            var rows = device_view[DType.float32](ctx, call.chunks[which] + 4 * at * row, part * row)
+            var own = counts[which].create_sub_buffer[DType.int32](at, part)
+            var start = True
+            while True:  # driver-loop: over the rounds of a chunk
+                _round(ctx, tapes, asked.where, q, spec)
+                var prm = device_view[DType.float32](ctx, tapes.block.base(), tapes.block.count)
+                ctx.enqueue_function[dae_rows_asked_kernel[IMPLICIT, M]](
+                    prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), rows.unsafe_ptr(), own.unsafe_ptr(),
+                    given.unsafe_ptr(), told.unsafe_ptr(), Int32(call.first + at), Int32(part), Int32(1 if start and back == 0 else 0),
+                    Int32(1 if start else 0), grid_dim=(_grid(part), 1, 1), block_dim=(OPT_TPB, 1, 1))
+                var home = _statuses(ctx, told, part * DAE_BACK_INTS)  # waits for the launch
+                _ = prm^
+                start = False
+                var more = tapes.answered(Int(home.unsafe_ptr()), DAE_BACK_INTS, 1, asked, replay)
+                _ = len(home)  # (read through its address)
+                if not more:
+                    break
+            _ = rows^  # views: the caller holds the chunks, `counts` the counts
+            _ = own^
+        var ends = whole.create_sub_buffer[DType.int32](at, part)
+        var start = True
+        while True:  # driver-loop: over the rounds of the ends
+            _round(ctx, tapes, asked.where, q, spec)
+            var prm = device_view[DType.float32](ctx, tapes.block.base(), tapes.block.count)
+            ctx.enqueue_function[dae_ends_asked_kernel[IMPLICIT, M]](
+                prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), pair.unsafe_ptr(), y0.unsafe_ptr(),
+                yp0.unsafe_ptr(), given.unsafe_ptr(), ends.unsafe_ptr(), y_bar.unsafe_ptr(), yp_bar.unsafe_ptr(), args_bar.unsafe_ptr(),
+                told.unsafe_ptr(), Int32(call.first + at), Int32(part), Int32(0 if call.start.yp0 == 0 else 1), Int32(1 if start else 0),
+                grid_dim=(_grid(part), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            var home = _statuses(ctx, told, part * DAE_BACK_INTS)
+            _ = prm^
+            start = False
+            var more = tapes.answered(Int(home.unsafe_ptr()), DAE_BACK_INTS, 1, asked, replay)
+            _ = len(home)
+            if not more:
+                break
+        _ = ends^
+        _ = tapes^
+        at += part
+    _land(ctx, y_bar, call.first * n, call.count * n, call.y_bar, call.there)
+    _land(ctx, yp_bar, call.first * n, call.count * n, call.yp_bar, call.there)
+    _land(ctx, args_bar, call.first * k, call.count * k, call.args_bar, call.there)
+    ctx.synchronize()
+    _ = spec^
+    _ = given^
+    _ = pair^
+    _ = y0^
+    _ = yp0^
+    _ = y_bar^
+    _ = yp_bar^
+    _ = args_bar^
+    _ = whole^
+    _ = ws^
+    _ = iw^
+    _ = told^
+    _ = counts^
+    _ = sized^
 
 
 def _land(ctx: DeviceContext, words: DeviceBuffer[DType.float32], first: Int, count: Int, address: Int, there: Bool) raises:

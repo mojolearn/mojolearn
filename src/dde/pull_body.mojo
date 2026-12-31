@@ -20,15 +20,26 @@ the equation's right-hand side has two values there, f- before and f+ after. Wit
     dt* = (tau_y . dy + tau_args . dargs) / (1 - tau_t - tau_y . f-),    and the state after t* moves by (f- - f+) dt*.
 (Constant delays move nothing; and where the state does not jump f- = f+.)
 
+PROGRAMS THAT CALL THE LIBRARY (lane w1265; ASKS, a compile-time word: an ordinary call's instances hold nothing of it). Each reverse sweep is one
+pull of the program's replay (dde/field.mojo `dd_asked_pull`, optimize/asked_stepper.mojo THE BACKWARD PASS), so a step stops at an ask its
+tape does not answer and is run again. What a step writes outside its own row (the gradients in the rows it read, in args and history_args) no
+statement of the step reads, so it is run TWICE once all is answered: first with those writes left out (`wet` False), then with them; the row's own
+gradients, which the step does read, are kept before it and put back. A round reads again the asks of ONE step at most.
+
 One thread; the caller's words only; float32 on the evaluator's and the solver's seams; no allocation, no state."""
 from dde.extension import dd_along, dd_find, dd_row_at, dd_spread
-from dde.field import dd_clamped, dd_history, dd_run
+from dde.field import dd_asked_pull, dd_clamped, dd_history, dd_run
 from dde.words import (
-    DD_PULLED, DI_ROW, DI_STATE, DI_TAKEN, DI_TIMES, DP_AT_F, DP_AT_HIST, DP_AT_LAG, DP_AT_LAM, DP_AT_PSI, DP_AT_PULLED,
+    DD_PULLED, DI_ROW, DI_STATE, DI_TAKEN, DI_TIMES, DP_ASKS, DP_ASK_D, DP_ASK_ROOM, DP_ASK_ROWS, DP_AT_ASK, DP_AT_F, DP_AT_HIST, DP_AT_LAG, DP_AT_LAM, DP_AT_PSI, DP_AT_PULLED,
     DP_AT_PUSH, DP_AT_SIDE, DP_AT_SLOPES, DP_AT_TAU, DP_AT_THETA, DP_AT_WEIGHTS, DP_AT_X, DP_BY_PROGRAM, DP_F, DP_F_SLOTS, DP_GIVEN, DP_HIST,
-    DP_HIST_SLOTS, DP_JUMP, DP_LAGS, DP_LAUNCH, DP_N, DP_NARGS, DP_NHIST, DP_PB, DP_TAU, DP_TAU_SLOTS, DP_TIMES, DC_T0, R_END,
-    R_FRESH, R_H, R_SIDES, R_START, W_KNOWN, W_ROWS, dd_row_state, dp,
+    DP_HIST_SLOTS, DP_JUMP, DP_LAGS, DP_LAUNCH, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_PB, DP_TAU, DP_TAU_SLOTS, DP_TIMES, DC_T0, R_END,
+    R_FRESH, R_H, R_SIDES, R_START, W_KNOWN, W_ROWS, dd_ints, dd_row_state, dp,
 )
+from optimize.asked_step_cells import (  # lane w1265: read by the instances with ASKS alone
+    SA_CURSOR, STEP_ASK_DELAYS, STEP_ASK_FUN, STEP_ASK_HISTORY, step_asked, step_copy, step_report, step_run_begins, step_saved_at,
+    step_taken,
+)
+from optimize.stepper_field import stepper_load
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m, pk_q, pk_s
 from pkpd.codes import PK_METHOD_RK45
 from pkpd.ode_bodies import _rk_a, _rk_b, _rk_c, ode_rk_rows, ode_rk_stages
@@ -59,9 +70,22 @@ def _coefficient[M: Int](prm: FPtr, tab: Int, s: Int, j: Int) -> Float32:
 
 
 @always_inline
-def _swept(prm: FPtr, ws: FPtr, plan_at: Int, scr_at: Int, slots: Int, seeds: Int, count: Int) -> Int:
+def _lands[ASKS: Bool](wet: Bool) -> Bool:
+    """Whether a step's backward writes what it gives beside its own row (module note, PROGRAMS THAT CALL THE LIBRARY)."""
+    comptime if ASKS:
+        return wet
+    else:
+        return True
+
+
+@always_inline
+def _swept[ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, kind: Int, plan_at: Int, scr_at: Int, slots: Int, seeds: Int, count: Int) -> Int:
     """The reverse sweep of the program at prm[plan_at ..] whose values stand at ws[scr_at ..], from the gradient ws[seeds ..] (`count` words)
-    in its answer. Where the gradients of its inputs stand; -1 where the answer is one of its constants and has none."""
+    in its answer. Where the gradients of its inputs stand; -1 where the answer is one of its constants and has none. ASKS: one pull
+    of the program `kind` (STEP_ASK_*) at the inputs that stand there."""
+    comptime if ASKS:
+        dd_asked_pull(prm, spec, ws, scr_at, kind, seeds, count, scr_at + slots)
+        return scr_at + slots
     var program = prm.unsafe_offset(plan_at)
     var o = um_header(program, UH_OUT)
     if o < 0:
@@ -75,31 +99,40 @@ def _swept(prm: FPtr, ws: FPtr, plan_at: Int, scr_at: Int, slots: Int, seeds: In
 
 
 @always_inline
-def _history_back(prm: FPtr, spec: IPtr, ws: FPtr, seeds: Int) -> Float32:
+def _history_back[ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, seeds: Int, wet: Bool) -> Float32:
     """The gradient ws[seeds ..] in the history at the time its scratch holds, taken to history_args; answers that in the time."""
-    var adj = _swept(prm, ws, dp(spec, DP_HIST), dp(spec, DP_AT_HIST), dp(spec, DP_HIST_SLOTS), seeds, dp(spec, DP_N))
+    var adj = _swept[ASKS](prm, spec, ws, STEP_ASK_HISTORY, dp(spec, DP_HIST), dp(spec, DP_AT_HIST), dp(spec, DP_HIST_SLOTS), seeds,
+                           dp(spec, DP_N))
     if adj < 0:
         return Float32(0)
-    _add(ws, adj + 1, dp(spec, DP_AT_PSI), dp(spec, DP_NHIST))
+    if _lands[ASKS](wet):
+        _add(ws, adj + 1, dp(spec, DP_AT_PSI), dp(spec, DP_NHIST))
     return ws[unsafe_offset=adj]
 
 
-def _slope_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, t: Float32, bar: Int):
+def _slope_back[M: Int, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, t: Float32, bar: Int, wet: Bool):
     """The gradient ws[bar ..] in a slope evaluated at the time t and the state DP_AT_X: that in the state into DP_AT_PULLED, the others
-    where they belong (module note). W_ROWS, W_KNOWN and DP_AT_SIDE stand as they did at that evaluation."""
+    where they belong (module note). W_ROWS, W_KNOWN and DP_AT_SIDE stand as they did at that evaluation. ASKS, `wet`: module note."""
     var n = dp(spec, DP_N)
     var lags = dp(spec, DP_LAGS)
     var pulled = dp(spec, DP_AT_PULLED)
     var by_program = dp(spec, DP_BY_PROGRAM) != 0
     var x = ws.unsafe_offset(dp(spec, DP_AT_X))
     _zero(ws, pulled, n)
-    dd_run[M](prm, spec, ws, x, t, dp(spec, DP_F), dp(spec, DP_AT_F), True)
-    var adj = _swept(prm, ws, dp(spec, DP_F), dp(spec, DP_AT_F), dp(spec, DP_F_SLOTS), bar, n)
+    comptime if ASKS:
+        var reached = False
+        for i in range(n):
+            reached = reached or ws[unsafe_offset=bar + i] != Float32(0)  # (true of a NaN)
+        if not reached:  # (a slope no gradient reaches: nothing is asked)
+            return
+    dd_run[M, ASKS, not ASKS](prm, spec, ws, x, t, dp(spec, DP_F), dp(spec, DP_AT_F), True)
+    var adj = _swept[ASKS](prm, spec, ws, STEP_ASK_FUN, dp(spec, DP_F), dp(spec, DP_AT_F), dp(spec, DP_F_SLOTS), bar, n)
     if adj < 0:
         return
     var nargs = dp(spec, DP_NARGS)
     _add(ws, adj + 1, pulled, n)
-    _add(ws, adj + 1 + n + lags * n, dp(spec, DP_AT_THETA), nargs)
+    if _lands[ASKS](wet):
+        _add(ws, adj + 1 + n + lags * n, dp(spec, DP_AT_THETA), nargs)
     var push = dp(spec, DP_AT_PUSH)
     var tab = dp(spec, DP_PB) + 2 * n
     for j in range(lags):
@@ -109,26 +142,29 @@ def _slope_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, t: Float32, bar: Int):
         if word_int(ws[unsafe_offset=dp(spec, DP_AT_SIDE) + j]) > 0:
             var at = dd_clamped(ws, s)
             var row = dd_row_at(spec, dd_find(spec, ws, word_int(ws[unsafe_offset=W_ROWS]), at))
-            dd_spread[M](prm, tab, spec, ws, row, at, ws.unsafe_offset(dp(spec, DP_AT_WEIGHTS)), ws.unsafe_offset(given))
+            if _lands[ASKS](wet):
+                dd_spread[M](prm, tab, spec, ws, row, at, ws.unsafe_offset(dp(spec, DP_AT_WEIGHTS)), ws.unsafe_offset(given))
             along = Float32(0)
             if by_program:
                 along = dd_along[M](prm, tab, spec, ws, row, at, ws.unsafe_offset(dp(spec, DP_AT_SLOPES)), ws.unsafe_offset(given))
         else:
             var scr = dp(spec, DP_AT_HIST)
             ws[unsafe_offset=scr] = pk_a(prm[unsafe_offset=DC_T0], s if s < Float32(0) else Float32(0))
-            um_forward(prm.unsafe_offset(dp(spec, DP_HIST)), ws.unsafe_offset(scr))
-            along = _history_back(prm, spec, ws, given)
+            comptime if not ASKS:
+                um_forward(prm.unsafe_offset(dp(spec, DP_HIST)), ws.unsafe_offset(scr))
+            along = _history_back[ASKS](prm, spec, ws, given, wet)
         ws[unsafe_offset=push + j] = -along
     if not by_program:
         return
-    var late = _swept(prm, ws, dp(spec, DP_TAU), dp(spec, DP_AT_TAU), dp(spec, DP_TAU_SLOTS), push, lags)
+    var late = _swept[ASKS](prm, spec, ws, STEP_ASK_DELAYS, dp(spec, DP_TAU), dp(spec, DP_AT_TAU), dp(spec, DP_TAU_SLOTS), push, lags)
     if late < 0:
         return
     _add(ws, late + 1, pulled, n)
-    _add(ws, late + 1 + n, dp(spec, DP_AT_THETA), nargs)
+    if _lands[ASKS](wet):
+        _add(ws, late + 1 + n, dp(spec, DP_AT_THETA), nargs)
 
 
-def _arrival_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, row: Int, before: Int, j: Int):
+def _arrival_back[M: Int, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, row: Int, before: Int, j: Int, wet: Bool):
     """The gradient in the time at which delay j's delayed time reaches t0, where the state jumps (module note): the step at ws[row ..]
     starts there, `before` is the step that ends there."""
     var n = dp(spec, DP_N)
@@ -140,11 +176,15 @@ def _arrival_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, row: Int, before: Int
     var moved = Float32(0)
     for i in range(n):
         moved = pk_fma(ws[unsafe_offset=bars + i], pk_s(ws[unsafe_offset=left + i], ws[unsafe_offset=right + i]), moved)
-    dd_run[M](prm, spec, ws, ws.unsafe_offset(state), ws[unsafe_offset=row + R_START], 0, 0, False)
+    comptime if ASKS:  # (the delays' inputs alone: their pull is what is asked)
+        stepper_load(ws.unsafe_offset(dp(spec, DP_AT_TAU)), n, pk_a(prm[unsafe_offset=DC_T0], ws[unsafe_offset=row + R_START]),
+                     ws.unsafe_offset(state))
+    else:
+        dd_run[M](prm, spec, ws, ws.unsafe_offset(state), ws[unsafe_offset=row + R_START], 0, 0, False)
     var push = dp(spec, DP_AT_PUSH)
     for k in range(lags):
         ws[unsafe_offset=push + k] = Float32(1) if k == j else Float32(0)
-    var late = _swept(prm, ws, dp(spec, DP_TAU), dp(spec, DP_AT_TAU), dp(spec, DP_TAU_SLOTS), push, lags)
+    var late = _swept[ASKS](prm, spec, ws, STEP_ASK_DELAYS, dp(spec, DP_TAU), dp(spec, DP_AT_TAU), dp(spec, DP_TAU_SLOTS), push, lags)
     if late < 0:
         return
     var rate = ws[unsafe_offset=late]
@@ -153,12 +193,36 @@ def _arrival_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, row: Int, before: Int
     var share = pk_q(moved, pk_s(Float32(1), rate))
     for i in range(n):
         ws[unsafe_offset=bars + i] = pk_fma(share, ws[unsafe_offset=late + 1 + i], ws[unsafe_offset=bars + i])
+    if not _lands[ASKS](wet):
+        return
     var theta = dp(spec, DP_AT_THETA)
     for e in range(dp(spec, DP_NARGS)):
         ws[unsafe_offset=theta + e] = pk_fma(share, ws[unsafe_offset=late + 1 + n + e], ws[unsafe_offset=theta + e])
 
 
-def _step_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, m: Int):
+def _asked_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, m: Int) -> Bool:
+    """Step m backward where the programs call the library (module note, PROGRAMS THAT CALL THE LIBRARY): whether the tape answered every
+    ask of it. Where it did not, the step's row and the answered times are put back and nothing else was written."""
+    var n = dp(spec, DP_N)
+    var own = ws.unsafe_offset(dd_row_at(spec, m) + dd_row_state(spec) + (1 + ode_rk_rows(M)) * n)
+    var count = (1 + ode_rk_rows(M)) * n
+    var scr = ws.unsafe_offset(dp(spec, DP_AT_ASK))
+    var saved = scr.unsafe_offset(step_saved_at(dp(spec, DP_ASK_D), dp(spec, DP_ASK_ROOM)))
+    var times = iw[unsafe_offset=DI_TIMES]
+    step_copy(own, saved, count)
+    for turn in range(2):  # small-loop(the asks; then, all answered, the writes)
+        _step_back[M, True](prm, spec, ws, iw, given, m, turn == 1)
+        if turn == 1:
+            break
+        step_copy(saved, own, count)
+        iw[unsafe_offset=DI_TIMES] = times
+        if step_asked(scr):
+            return False
+        scr[unsafe_offset=SA_CURSOR] = int_word(0)  # (the same asks again, each in its row)
+    return True
+
+
+def _step_back[M: Int, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, m: Int, wet: Bool):
     """Step m backward: its row's gradients taken to its start and to the steps before it."""
     comptime STAGES = ode_rk_stages(M)
     comptime ROWS = ode_rk_rows(M)
@@ -202,7 +266,8 @@ def _step_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, m
         var s = ROWS - 1 - back
         var bar = slope_bars + s * n
         if s == 0 and m > 0 and fresh == 0:  # (the first slope is the last one of the step before)
-            _add(ws, bar, dd_row_at(spec, m - 1) + dd_row_state(spec) + (2 + ROWS + STAGES) * n, n)
+            if _lands[ASKS](wet):
+                _add(ws, bar, dd_row_at(spec, m - 1) + dd_row_state(spec) + (2 + ROWS + STAGES) * n, n)
             break
         for i in range(n):
             var acc = Float32(0)
@@ -214,7 +279,7 @@ def _step_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, m
             t = end
         elif s > 0:
             t = pk_fma(_rk_c[M](prm, tab, s), h, start)
-        _slope_back[M](prm, spec, ws, t, bar)
+        _slope_back[M, ASKS](prm, spec, ws, t, bar, wet)
         var into = pulled
         if s == STAGES:  # (its state is the step's end, whose whole gradient goes through b with it)
             _add(ws, pulled, lam, n)
@@ -226,10 +291,28 @@ def _step_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, m
                 var cell = slope_bars + j * n + i
                 ws[unsafe_offset=cell] = pk_fma(w, ws[unsafe_offset=into + i], ws[unsafe_offset=cell])
     if fresh > 0 and m > 0 and dp(spec, DP_BY_PROGRAM) != 0:
-        _arrival_back[M](prm, spec, ws, row, dd_row_at(spec, m - 1), fresh - 1)
+        _arrival_back[M, ASKS](prm, spec, ws, row, dd_row_at(spec, m - 1), fresh - 1, wet)
 
 
-def dd_pull[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, y0_bar: FPtr, args_bar: FPtr, hist_bar: FPtr, start: Bool):
+def dd_pull_asked[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, beside: IPtr, given: FPtr, y0_bar: FPtr, args_bar: FPtr, hist_bar: FPtr,
+                          which: Int, tapes: Int, start: Bool):
+    """Trajectory `which`'s (of `tapes`) run of a round of the backward pass (lane w1265; dde/solve_body.mojo `dd_asked` is the forward's):
+    `dd_pull` a step at a time (DP_LAUNCH is 1) until one asks what the tape does not answer. The report stands where the forward's
+    does, behind `beside`'s first `dd_ints` words."""
+    var scr = ws.unsafe_offset(dp(spec, DP_AT_ASK))
+    step_run_begins(scr, dp(spec, DP_ASKS), tapes, which, dp(spec, DP_ASK_ROWS), dp(spec, DP_ASK_D), dp(spec, DP_ASK_ROOM), start)
+    var first = start
+    while Int(iw[unsafe_offset=DI_STATE]) != DD_PULLED:  # driver-loop: over the steps of one run
+        dd_pull[M, True](prm, spec, ws, iw, given, y0_bar, args_bar, hist_bar, first)
+        first = False
+        if step_asked(scr):
+            break
+        step_taken(scr)
+    step_report(scr, beside.unsafe_offset(dd_ints(dp(spec, DP_NE))))
+
+
+def dd_pull[M: Int, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, y0_bar: FPtr, args_bar: FPtr, hist_bar: FPtr,
+                                        start: Bool):
     """The next DP_LAUNCH steps backward of a trajectory that `dd_solve` has ended, or could take no further, with its rows kept (DP_PULL):
     the steps it took are what is answered and differentiated. `given`: the gradient in its states at t_eval, (n, DP_GIVEN); y0_bar (n),
     args_bar and hist_bar are the trajectory's own."""
@@ -254,15 +337,25 @@ def dd_pull[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, y0_b
     for _ in range(dp(spec, DP_LAUNCH)):  # driver-loop: over the steps of one launch
         if m < 0:
             break
-        _step_back[M](prm, spec, ws, iw, given, m)
+        comptime if ASKS:
+            if not _asked_back[M](prm, spec, ws, iw, given, m):
+                break
+        else:
+            _step_back[M, False](prm, spec, ws, iw, given, m, True)
         m -= 1
     iw[unsafe_offset=DI_ROW] = Int32(m)
     if m >= 0:
         return
     var first = dd_row_at(spec, 0) + bars
     if dp(spec, DP_JUMP) == 0:  # (the state at t0 is the history's)
-        dd_history(prm, spec, ws, ws.unsafe_offset(dp(spec, DP_AT_X)))
-        _ = _history_back(prm, spec, ws, first)
+        comptime if ASKS:
+            ws[unsafe_offset=dp(spec, DP_AT_HIST)] = prm[unsafe_offset=DC_T0]
+        else:
+            dd_history(prm, spec, ws, ws.unsafe_offset(dp(spec, DP_AT_X)))
+        _ = _history_back[ASKS](prm, spec, ws, first, True)
+        comptime if ASKS:
+            if step_asked(ws.unsafe_offset(dp(spec, DP_AT_ASK))):  # (zeros were added: the run after this adds the answer)
+                return
     for i in range(n):
         y0_bar[unsafe_offset=i] = ws[unsafe_offset=first + i]
     for e in range(nargs):

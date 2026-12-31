@@ -1697,9 +1697,8 @@ def _refuse_function_node(xi: List[Int64], words_at: Int, code: Int, what: Strin
                 + "least_squares, curve_fit, leastsq, root, fsolve, fixed_point and the solvers named after root's "
                 + "methods take one as their function; so do optimize.elementwise, integrate's quadratures and solve_bvp, "
                 + "interpolate.approximate_taylor_polynomial, differentiate and odr. A gradient through such a solve is "
-                + "answered for optimize.root, fsolve, minimize, least_squares and curve_fit (the implicit function rule "
-                + "at the solution) and for integrate.solve_ivp and odeint with adjoint='continuous' and an explicit "
-                + "method (RK45, RK23, DOP853). optimize.differential_evolution, shgo (each with a constraint that may call the "
+                + "answered for every one of them that has a gradient, but differentiate's of a Hessian (a third derivative). "
+                + "optimize.differential_evolution, shgo (each with a constraint that may call the "
                 + "library too), basinhopping, dual_annealing, brute, direct, line_search, approx_fprime and check_grad take "
                 + "one as their function. The call that reads the program here takes no such program: write that part of the "
                 + "model from " + _language() + ", or apply the function to the call's result")

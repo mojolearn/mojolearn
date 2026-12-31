@@ -32,8 +32,9 @@ compiled, not run): each program is replayed between the runs of a step, as the 
 (`src/optimize/asked_step_cells.mojo`), and the start is found in rounds of its own, each from the beginning
 (`dae_start_asked_unit`). J and M of the implicit form are one pull an equation; with a mass matrix J is a pull an equation of f,
 and d(mass y') / dy one of the mass matrix's program with y' as the cotangent. A step asks an evaluation an iteration (Radau
-three) and one more for each matrix it makes. The two gradients are formed from the programs' own instructions and refuse such a
-program in words. A function without a derivative rule is refused where the first matrix is asked, by name.
+three) and one more for each matrix it makes. The two gradients take such a program too (lane w1265;
+written, not compiled, not run): each reverse sweep below is one pull of a replay, the backward pass in rounds as the steps are, and the
+implicit form's second derivative at the start a difference of two pulls. A function without a derivative rule is refused where the first matrix is asked, by name.
 
 ## The steps
 

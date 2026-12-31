@@ -1,12 +1,10 @@
 diff --git a/sde/solve_body.mojo b/sde/solve_body.mojo
 --- a/sde/solve_body.mojo
 +++ b/sde/solve_body.mojo
-@@ -175,7 +175,7 @@
-     """The next SP_LAUNCH steps of path `path` backward, after `sd_solve` has ended with its states kept. `given`: the gradient
-     in the answer, (times, paths, d); y0_bar (d) and args_bar (args' count) are the path's own."""
-     var P = sd_place(spec, bm_tree_words(sp(spec, SP_M)))
+@@ -226,5 +226,5 @@
+                         sp(spec, SP_ASK_ROOM), start)
+         step_report(ws.unsafe_offset(P.scr_f), iw.unsafe_offset(IS_LEN))  # (what a run that ends before a step reports)
 -    var b = bm_path(spec, P.tree, path)  # the call's own stream: the noise is the forward pass's
 +    var b = bm_path(spec, P.tree, path + 1)  # SABOTAGE (w1189-adjoint-other-path)
      var d = P.d
      var paths = sp(spec, SP_PATHS)
-     var grid = spec.unsafe_offset(SP_HEAD)

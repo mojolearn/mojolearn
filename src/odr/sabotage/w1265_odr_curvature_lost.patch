@@ -1,0 +1,8 @@
+diff --git a/odr/adjoint_cells.mojo b/odr/adjoint_cells.mojo
+--- a/odr/adjoint_cells.mojo
++++ b/odr/adjoint_cells.mojo
+@@ -460,3 +460,3 @@
+         for k in range(d):  # the inputs
+-            product[unsafe_offset=k] = ddiv(dsub(product[unsafe_offset=k], answer[unsafe_offset=k]), dadd(t, t))
++            product[unsafe_offset=k] = D64_ZERO  # SABOTAGE (w1265-odr-curvature-lost)
+         pa_forward[EV, DType.uint64](plan, ask, 2)

@@ -40,7 +40,7 @@ from sde.words import (
     IPtr, IS_BASE, IS_FLOOR, IS_INSIDE, IS_LEN, IS_MADE, IS_REJECTED, IS_ROW, IS_ROWS, IS_SEGMENT, IS_STATE, IS_STEP, IS_TAKEN,
     IS_TICK,
     PC_ATOL, PC_POWER, PC_RTOL, SD_DONE, SD_FAILED, SD_FULL, SD_PULLED, SD_RUNNING, SP_ADAPT, SP_ARGS, SP_FIRST, SP_HEAD,
-    SP_ASKS, SP_ASK_ROOM, SP_ASK_ROWS, SP_KEEP, SP_LAUNCH, SP_LEAST, SP_M, SP_NT, SP_PATHS, SdPlace, sd_place, sp,
+    SP_ASKS, SP_ASK_POINT, SP_ASK_ROOM, SP_ASK_ROWS, SP_KEEP, SP_LAUNCH, SP_LEAST, SP_M, SP_NT, SP_PATHS, SdPlace, sd_place, sp,
 )
 
 from usermodel.arith import UF32P, uadd, udiv, umul, upow, usqrt, usub
@@ -110,7 +110,7 @@ def sd_solve[ASKS: Bool = False](y0: UF32P, prm: UF32P, spec: IPtr, ws: UF32P, i
     no copy is kept: a trial that asked what the tape does not answer is left before anything is taken from it."""
     var P = sd_place(spec, bm_tree_words(sp(spec, SP_M)))
     comptime if ASKS:
-        step_run_begins(ws.unsafe_offset(P.scr_f), sp(spec, SP_ASKS), tapes, tape, sp(spec, SP_ASK_ROWS), 1 + P.d,
+        step_run_begins(ws.unsafe_offset(P.scr_f), sp(spec, SP_ASKS), tapes, tape, sp(spec, SP_ASK_ROWS), sp(spec, SP_ASK_POINT),
                         sp(spec, SP_ASK_ROOM), start)
     var b = bm_path(spec, P.tree, path)
     var d = P.d
@@ -211,11 +211,20 @@ def sd_solve[ASKS: Bool = False](y0: UF32P, prm: UF32P, spec: IPtr, ws: UF32P, i
         step_report(ws.unsafe_offset(P.scr_f), iw.unsafe_offset(IS_LEN))
 
 
-def sd_pull_path(prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ticks_kept: IPtr, given: UF32P, y0_bar: UF32P, args_bar: UF32P,
-                 path: Int, start: Bool):
+def sd_pull_path[ASKS: Bool = False](prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ticks_kept: IPtr, given: UF32P, y0_bar: UF32P,
+                                     args_bar: UF32P, path: Int, start: Bool, tape: Int = 0, tapes: Int = 1):
     """The next SP_LAUNCH steps of path `path` backward, after `sd_solve` has ended with its states kept. `given`: the gradient
-    in the answer, (times, paths, d); y0_bar (d) and args_bar (args' count) are the path's own."""
+    in the answer, (times, paths, d); y0_bar (d) and args_bar (args' count) are the path's own.
+
+    ASKS (lane w1265; optimize/asked_step_cells.mojo): f and g call the library; the path's tape is the `tape`-th of `tapes`, whose
+    rows are of ONE step: what it makes again and its pulls. A step that asked what the tape does not answer has changed neither
+    P.lam nor P.theta (sde/step_body.mojo `_asked_sweep`), and the path stands before it: an answered time's gradient entered P.lam and
+    `segment` went past it before the step was asked, so a run after it does not add it again."""
     var P = sd_place(spec, bm_tree_words(sp(spec, SP_M)))
+    comptime if ASKS:
+        step_run_begins(ws.unsafe_offset(P.scr_f), sp(spec, SP_ASKS), tapes, tape, sp(spec, SP_ASK_ROWS), sp(spec, SP_ASK_POINT),
+                        sp(spec, SP_ASK_ROOM), start)
+        step_report(ws.unsafe_offset(P.scr_f), iw.unsafe_offset(IS_LEN))  # (what a run that ends before a step reports)
     var b = bm_path(spec, P.tree, path)  # the call's own stream: the noise is the forward pass's
     var d = P.d
     var paths = sp(spec, SP_PATHS)
@@ -286,7 +295,12 @@ def sd_pull_path(prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ticks_kept: IPtr, 
             from_at = P.kept + (row - 1) * d
             if stride > 1:  # (the step's start is the window's)
                 from_at = P.made + (row - 1 - base) * d
-        sd_pull(spec, prm, ws, iw, P, b, from_at, began, ticks, dst, makes)
+        sd_pull[ASKS](spec, prm, ws, iw, P, b, from_at, began, ticks, dst, makes)
+        comptime if ASKS:
+            if step_asked(ws.unsafe_offset(P.scr_f)):
+                step_report(ws.unsafe_offset(P.scr_f), iw.unsafe_offset(IS_LEN))
+                break
+            step_taken(ws.unsafe_offset(P.scr_f))
         if makes:
             made += 1
         else:

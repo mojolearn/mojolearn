@@ -1,0 +1,8 @@
+diff --git a/optimize/asked_stepper.mojo b/optimize/asked_stepper.mojo
+--- a/optimize/asked_stepper.mojo
++++ b/optimize/asked_stepper.mojo
+@@ -89,3 +89,3 @@
+     elif e < 2 * n and c >= n and c < 2 * n:
+-        x = -slopes[unsafe_offset=(c - n) * (1 + n) + state_at + e - n]
++        x = x / x  # SABOTAGE (w1265-adjoint-block-no-number): 0 / 0
+     rows[unsafe_offset=t] = x

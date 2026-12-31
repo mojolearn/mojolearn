@@ -85,7 +85,9 @@ driver is the one above. Saved for one observation it is run once over all of th
 Saved over all of them (a one-dimensional x, every parameter an input of its own) it is taken where it is elementwise, and refused in words where that
 is not known: no instruction of a function says which observation it reads. The exact Jacobians are the replay's pulls, one a
 response. The model's values are then float32 numbers: `sstol`, `partol` and the model's relative error have float32's defaults, a smaller
-tolerance given is refused in words, and so is a difference's step below 2^-20 of its number. `odr_vjp` needs second derivatives: refused in words.
+tolerance given is refused in words, and so is a difference's step below 2^-20 of its number. `odr_vjp` takes
+such a model too (lane w1265; written, not compiled, not run): its second derivatives, which stand beside the errors left, are differences of two
+pulls by We eps, a step of 0.0049 max(1, |z|) above and below: about four digits of that part. An observation asks 2 (p + m) pulls and then three.
 
 ## The gradient (`odr/adjoint_cells.mojo`)
 

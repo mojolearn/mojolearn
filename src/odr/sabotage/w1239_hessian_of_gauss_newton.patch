@@ -1,8 +1,8 @@
 diff --git a/odr/adjoint_cells.mojo b/odr/adjoint_cells.mojo
 --- a/odr/adjoint_cells.mojo
 +++ b/odr/adjoint_cells.mojo
-@@ -129,3 +129,3 @@
-             if free and (fb[unsafe_offset=r] if r < p else fd[unsafe_offset=r - p]) != UInt64(0):
--                s = dfrom_f32(product[unsafe_offset=r])
-+                s = D64_ZERO  # SABOTAGE (w1239-hessian-of-gauss-newton)
-                 for l in range(q):  # the response
+@@ -168,3 +168,3 @@
+         if free and (fb[unsafe_offset=r] if r < p else fd[unsafe_offset=r - p]) != UInt64(0):
+-            s = _wide[T](product[unsafe_offset=r])
++            s = D64_ZERO  # SABOTAGE (w1239-hessian-of-gauss-newton)
+             for l in range(q):  # the response

@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE COLUMNS OF A REGRESSION WHOSE MODEL CALLS THE LIBRARY (lane w1256, 2026-12-31; docs/plans/SCIENTIFIC_COMPOSITION.md part (g)):
-odr/column.mojo's interface over `OdrDevice` and `OdrHost`, whose launches run as they are but for the three that evaluate a program
-(OC_VALUES, OC_SLOPES, OC_QUOTIENTS) where the one they name (QuadArgs.i9) calls functions of the library. Such a launch is run twice, the
-observations' evaluations replayed between (optimize/points_asked_run.mojo). The driver, odr/solve.mojo, is the one of every model.
+odr/column.mojo's interface over `OdrDevice` and `OdrHost`, whose launches run as they are but for the ones that evaluate a program
+(OC_VALUES, OC_SLOPES, OC_QUOTIENTS, and lane w1265 the gradient's OC_CURVE and OC_PULL, which ask its pulls) where the one they name
+(QuadArgs.i9) calls functions of the library. Such a launch is run twice, the observations' evaluations replayed
+between (optimize/points_asked_run.mojo). The driver, odr/solve.mojo, is the one of every model.
 
   a model that is elementwise in its observations    one replay takes them all
   any other, saved for one observation               a replay an observation
@@ -20,11 +21,12 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.launch_words import launch_tid
 from max.gpu.host import DeviceBuffer
+from odr.adjoint_cells import adjoint_asked_cell
 from odr.cells import PW, odr_cell
 from odr.column import OdrColumn
 from odr.device import OdrDevice, _TPB, _grid
 from odr.host_run import OdrHost
-from odr.words import OC_QUOTIENTS, OC_SLOPES, OC_VALUES
+from odr.words import OC_ADJOINT, OC_CURVE, OC_PULL, OC_QUOTIENTS, OC_SLOPES, OC_VALUES
 from optimize.points_asked_cells import EV_ASK, EV_TAKE
 from optimize.points_asked_plan import points_places
 from optimize.points_asked_run import PointsDevice, PointsHost, points_span
@@ -43,7 +45,22 @@ def _which(places: List[Int], at: Int) -> Int:
 
 
 def _evaluates(cell: Int) -> Bool:
-    return cell == OC_VALUES or cell == OC_SLOPES or cell == OC_QUOTIENTS
+    return cell == OC_VALUES or cell == OC_SLOPES or cell == OC_QUOTIENTS or cell == OC_CURVE or cell == OC_PULL
+
+
+def _asked_of(places: List[Int], cell: Int, at: Int, singles: Int) -> Int:
+    """`_which` of a launch. One of the gradient names a program among the 64-bit plans only where it takes no float32 words
+    (odr/solve.mojo `pulled`): with them its model is an ordinary one, and only a derivative given for it calls the library."""
+    if cell >= OC_ADJOINT and singles != 0:
+        return -1
+    return _which(places, at)
+
+
+def _each(cell: Int, most: Int) -> Int:
+    """The evaluations a unit of the launch asks; `most`: the program's plan's."""
+    if cell == OC_QUOTIENTS or cell == OC_CURVE:
+        return most
+    return 3 if cell == OC_PULL else 1  # (above, below and at the point: odr/adjoint_cells.mojo `_pull_asked`)
 
 
 def odr_asked_kernel[CELL: Int, EV: Int](plan: PW, w: PW, scr: PW, units: Int64, first: Int64, slots: Int64, i0: Int64, i1: Int64, i2: Int64,
@@ -53,7 +70,10 @@ def odr_asked_kernel[CELL: Int, EV: Int](plan: PW, w: PW, scr: PW, units: Int64,
     if t >= Int(units):
         return
     var a = QuadArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), Int(i8), Int(i9), Int(i10))
-    odr_cell[CELL, EV](Int(first) + t, a, plan, w, scr.unsafe_offset(t * Int(slots)))
+    comptime if CELL >= OC_ADJOINT:
+        adjoint_asked_cell[CELL, EV](Int(first) + t, a, plan, w, scr.unsafe_offset(t * Int(slots)))
+    else:
+        odr_cell[CELL, EV](Int(first) + t, a, plan, w, scr.unsafe_offset(t * Int(slots)))
 
 
 struct OdrAskedDevice(OdrColumn):
@@ -93,9 +113,9 @@ struct OdrAskedDevice(OdrColumn):
 
     def run[CELL: Int](mut self, units: Int, slots: Int, singles: Int, work: Int, a: QuadArgs) raises:
         comptime if _evaluates(CELL):
-            var which = _which(self.places, a.i9)
+            var which = _asked_of(self.places, CELL, a.i9, singles)
             if which >= 0 and units > 0:
-                var each = self.programs[which].program.place.evaluations if CELL == OC_QUOTIENTS else 1
+                var each = _each(CELL, self.programs[which].program.place.evaluations)
                 var span = points_span(units, each, opt_range(2 * slots, units))
                 if len(self.base.scratch) < span * slots:
                     self.base.ctx.synchronize()
@@ -158,16 +178,20 @@ struct OdrAskedHost(OdrColumn):
 
         def task(t: Int) {imm a, imm plan, imm words, imm units, imm count, imm first, imm slots, imm chunk}:
             for u in range(t * chunk, min((t + 1) * chunk, count)):  # native data loop (this task's units)
-                odr_cell[CELL, EV](first + u, a, PW(unsafe_from_address=plan), PW(unsafe_from_address=words),
-                                   PW(unsafe_from_address=units).unsafe_offset(u * slots))
+                comptime if CELL >= OC_ADJOINT:
+                    adjoint_asked_cell[CELL, EV](first + u, a, PW(unsafe_from_address=plan), PW(unsafe_from_address=words),
+                                                 PW(unsafe_from_address=units).unsafe_offset(u * slots))
+                else:
+                    odr_cell[CELL, EV](first + u, a, PW(unsafe_from_address=plan), PW(unsafe_from_address=words),
+                                       PW(unsafe_from_address=units).unsafe_offset(u * slots))
 
         host_parallelize(task, tasks)
 
     def run[CELL: Int](mut self, units: Int, slots: Int, singles: Int, work: Int, a: QuadArgs) raises:
         comptime if _evaluates(CELL):
-            var which = _which(self.places, a.i9)
+            var which = _asked_of(self.places, CELL, a.i9, singles)
             if which >= 0 and units > 0:
-                var each = self.programs[which].program.place.evaluations if CELL == OC_QUOTIENTS else 1
+                var each = _each(CELL, self.programs[which].program.place.evaluations)
                 var span = points_span(units, each, opt_range(2 * slots, units))
                 if len(self.units) < span * slots:
                     self.units.resize(span * slots, UInt64(0))

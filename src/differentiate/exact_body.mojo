@@ -11,15 +11,15 @@
   dq_ended      repeated. A long sum is cut in runs of DQ_RUN terms, a thread a run, in float64 and in a fixed order
 
 One thread a unit; the caller's words only; no allocation, no state."""
-from core.d64_words import D64_ZERO, dabs, dadd, dfrom_f32, dle, dmul, dsub, dto_f32
+from core.d64_words import D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfrom_f32, dgt, dle, dmul, dsub, dto_f32
 from differentiate.ladder_body import dq_inputs
 from differentiate.words import (
     DK_ELEMENTS, DK_JACOBIAN, DK_WHOLE, DQ_ARG_STEP, DQ_D, DQ_KIND, DQ_M, DQ_OUT, DQ_PAIRS, DQ_PLAN, DQ_POINTS, DQ_RUN, DQ_SLOTS, PB, PF, PI,
     PR_AGREE_ATOL, PR_AGREE_RTOL, PW, ROW_ARGS, ROW_PICK, ROW_X, dq, dq_place, dq_spread,
 )
-from optimize.points_asked_cells import EV_ASK, pa_begin, pa_forward, pa_gradient
+from optimize.points_asked_cells import EV_ASK, EV_TAKE, pa_begin, pa_forward, pa_gradient, pa_rounded
 from usermodel.eval import um_backward, um_backward_tangent, um_forward, um_header, um_tangent
-from usermodel.words import UH_OUT
+from usermodel.words import UH_D, UH_OUT
 
 
 @always_inline
@@ -110,6 +110,79 @@ def dq_pulled(u: Int, plan: PF, spec: PI, x: PW, args: PW, given: PF, terms: PW,
         um_backward_tangent(plan, ws, tangents, bars)
     for k in range(d):  # the inputs
         terms[unsafe_offset=k * span + u] = dfrom_f32(bars[unsafe_offset=k])
+
+
+#: the evaluations a unit of a gradient asks of a program that calls functions of the library
+comptime DQ_PULL_ASKS = 2
+
+
+@always_inline
+def _pull_reach(spec: PI, ws: PW, first: Int, moved: Int) -> UInt64:
+    """How far the two points of `dq_pull_ask` lie from the unit's own, whose inputs stand in ws: eps^(1/3) of float32, the word a replay
+    answers in, times max(1, |x|) of the moved inputs."""
+    var largest = D64_ONE
+    for k in range(moved):  # the inputs the unit moved
+        var size = dabs(ws[unsafe_offset=first + k])
+        if dgt(size, largest):
+            largest = size
+    return dmul(dfrom_f32(Float32(4.92156660115185e-03)), largest)
+
+
+@always_inline
+def dq_pull_ask(u: Int, prm: PW, spec: PI, x: PW, args: PW, given: PF, ws: PW):
+    """`dq_pulled` of a program that calls functions of the library (lane w1265): the asking pass. What the sweep forward over reverse gives
+    exactly, the slope along v of the pull by the gradient given, is the difference of two pulls, at x + h v and x - h v, over 2 h: about four
+    digits. The plan is that of the program's weighed slopes (optimize/points_form.mojo), whose inputs are the program's and then the
+    weights of its values."""
+    var plan = prm.unsafe_offset(dq(spec, DQ_PLAN))
+    var kind = dq(spec, DQ_KIND)
+    var points = dq(spec, DQ_POINTS)
+    var d = dq(spec, DQ_D)
+    var inputs = um_header[DType.uint64](plan, UH_D)
+    var first = u // points if kind == DK_JACOBIAN else 0
+    var moved = dq(spec, DQ_M) if kind == DK_WHOLE else 1
+    pa_begin[DType.uint64](plan, ws, DQ_PULL_ASKS)
+    for side in range(DQ_PULL_ASKS):  # the two points
+        dq_inputs(spec, x, args, u, ws)
+        for k in range(d, inputs):  # the program's values
+            ws[unsafe_offset=k] = D64_ZERO
+        if kind == DK_ELEMENTS:
+            ws[unsafe_offset=d + dq_place(spec, ROW_PICK, u)] = dfrom_f32(given[unsafe_offset=u])
+        else:
+            var apart = 1 if kind == DK_WHOLE else dq(spec, DQ_PAIRS) * points
+            for t in range(dq(spec, DQ_OUT)):  # the program's values
+                ws[unsafe_offset=d + t] = dfrom_f32(given[unsafe_offset=u + t * apart])
+        var h = _pull_reach(spec, ws, first, moved)
+        for k in range(moved):  # the inputs the unit moved
+            var at = ws[unsafe_offset=first + k]
+            ws[unsafe_offset=first + k] = dadd(at, h) if side == 0 else dsub(at, h)
+        pa_forward[EV_ASK, DType.uint64](plan, ws, side)
+
+
+@always_inline
+def dq_pull_take(u: Int, prm: PW, spec: PI, x: PW, args: PW, terms: PW, ws: PW):
+    """And the terms from the two pulls. The distance of the points is that of the float32 numbers the replay was given; where a unit moves
+    every input of x at once, each by the same h, it is 2 h."""
+    var plan = prm.unsafe_offset(dq(spec, DQ_PLAN))
+    var kind = dq(spec, DQ_KIND)
+    var points = dq(spec, DQ_POINTS)
+    var d = dq(spec, DQ_D)
+    var span = dq(spec, DQ_PAIRS) * points
+    var first = u // points if kind == DK_JACOBIAN else 0
+    var moved = dq(spec, DQ_M) if kind == DK_WHOLE else 1
+    dq_inputs(spec, x, args, u, ws)
+    var h = _pull_reach(spec, ws, first, moved)
+    var at = ws[unsafe_offset=first]
+    var width = dsub(pa_rounded[DType.uint64](dadd(at, h)), pa_rounded[DType.uint64](dsub(at, h)))
+    if kind == DK_WHOLE:
+        width = dadd(h, h)
+    var answer = ws.unsafe_offset(um_header[DType.uint64](plan, UH_D))
+    pa_forward[EV_TAKE, DType.uint64](plan, ws, 0)
+    for k in range(d):  # the inputs
+        terms[unsafe_offset=k * span + u] = answer[unsafe_offset=k]
+    pa_forward[EV_TAKE, DType.uint64](plan, ws, 1)
+    for k in range(d):  # the inputs
+        terms[unsafe_offset=k * span + u] = ddiv(dsub(terms[unsafe_offset=k * span + u], answer[unsafe_offset=k]), width)
 
 
 @always_inline

@@ -37,7 +37,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ
 from autograd.function_rule_state import RuleStatement, stated_beside
 from autograd.function_rule_steps import _formula, _index
 from optimize.ivp_body import _FS_T
-from optimize.program_slopes import program_at_rows
+from optimize.program_slopes import ProgramQuestion, program_at_rows, program_calls
 from optimize.rule_arguments import rule_absent, rule_line, rule_numbers, rule_opened, rule_option, rule_program_of
 from optimize.rules_adjoint_ivp import (
     _ODEINT_ATOL, _ODEINT_RTOL, _STOPPED_WORDS, _augmented_form, _backward_members, _carried, _one_interval,
@@ -212,7 +212,10 @@ def _slope_at(mut p: RuleProgram, program: String, t: Int, y: Int, theta: Int, n
     var parts: List[Int] = [p.reshape(t, [m, 1]), y]
     if theta >= 0:
         parts.append(p.add(p.reshape(theta, [1, p.dim(theta, 0)]), p.full([m, 1], Float32(0))))
-    return program_at_rows(p, program, p.join(parts, 1), n)
+    var rows = p.join(parts, 1)
+    if program_calls(program):  # (lane w1265: once per binding)
+        return ProgramQuestion(p, program, rows, n).values
+    return program_at_rows(p, program, rows, n)
 
 
 def _held_output(call: RuleCall, mut r: RuleBuild, ode: Bool) raises -> Bool:

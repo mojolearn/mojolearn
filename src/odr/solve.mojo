@@ -98,6 +98,8 @@ struct OdrProblem(Movable):
     var asks: Bool                 # a program calls functions of the library: the fit runs on odr/asked.mojo's column
     var single: Bool               # and it is fcn: the model's values are float32 numbers
     var fcn_error: Float64         # the relative error of the model's values: ndigit's, else 0 until `measure` finds it
+    var weighed_at: Int            # of odr_vjp, where fcn calls functions of the library: its weighed slopes among `plans`
+    var weighed_slots: Int         # and the words of a unit that asks them; 0: none
     # a restart's: `work`'s corrections (0: none given), its parameters and its numbers
     var work_at: Int
     var work_there: Bool
@@ -142,6 +144,8 @@ struct OdrProblem(Movable):
         self.asks = False
         self.single = False
         self.fcn_error = 0.0
+        self.weighed_at = 0
+        self.weighed_slots = 0
         self.work_at = 0
         self.work_there = False
         self.start = List[Float64]()
@@ -155,6 +159,12 @@ struct OdrProblem(Movable):
         self.plans.extend(made.wide.copy())
         self.singles.extend(made.plan.copy())
         self.columns.append(made.columns.copy())
+
+    def weigh(mut self, wide: List[UInt64], slots: Int):
+        """fcn's slopes weighed by an input (optimize/points_asked_plan.mojo `points_weighed`), behind the plans there are."""
+        self.weighed_at = len(self.plans)
+        self.weighed_slots = slots
+        self.plans.extend(wide.copy())
 
     def no_program(mut self):
         self.programs.append(OdrProgram(0, 0, 0, 0, 0, 0, 0))
@@ -840,6 +850,10 @@ struct OdrRun(Movable):
         var own = self.g.programs[0]
         var slots = adjoint_slots(p, q, m, own.inputs)
         var singles = adjoint_singles(own.slots, own.inputs)
+        if self.g.weighed_slots > 0:  # (lane w1265: the model calls functions of the library: odr/adjoint_cells.mojo `adjoint_asked_cell`)
+            slots += self.g.weighed_slots + own.inputs
+            singles = 0
+            own.single_at = self.g.weighed_at
         c.run[OC_CURVE](n, slots, singles, 8 * own.work * (p + m) + self._step_work() + 16 * m * p * p,
                         QuadArgs(i0=self.beta, i1=self.delta, i2=self.eps, i3=self.rows, i4=self.blocks,
                                  i5=self.given_delta if delta_at != 0 else -1, i7=own.own, i8=own.own_at, i9=own.single_at))

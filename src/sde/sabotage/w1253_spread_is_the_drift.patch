@@ -1,10 +1,10 @@
 diff --git a/sde/step_body.mojo b/sde/step_body.mojo
 --- a/sde/step_body.mojo
 +++ b/sde/step_body.mojo
-@@ -190,5 +190,5 @@
+@@ -192,5 +192,5 @@
      var scr = ws.unsafe_offset(P.scr_f)
-     _load_stage(prm, ws, P, s, first, h, step_point(scr))
--    var values = step_ask(prm, scr, 1 + P.d, sp(spec, SP_ASK_ROOM), STEP_ASK_FUN if drift else STEP_ASK_SPREAD)
-+    var values = step_ask(prm, scr, 1 + P.d, sp(spec, SP_ASK_ROOM), STEP_ASK_FUN)  # SABOTAGE (w1253-spread-is-the-drift)
+     _asked_point(spec, prm, ws, P, s, first, h, step_point(scr))
+-    var values = step_ask(prm, scr, sp(spec, SP_ASK_POINT), sp(spec, SP_ASK_ROOM), STEP_ASK_FUN if drift else STEP_ASK_SPREAD)
++    var values = step_ask(prm, scr, sp(spec, SP_ASK_POINT), sp(spec, SP_ASK_ROOM), STEP_ASK_FUN)  # SABOTAGE (w1253-spread-is-the-drift)
      for e in range(P.d if drift else P.wide):
          ws[unsafe_offset=P.ends + s * P.wide + e] = values[unsafe_offset=e]

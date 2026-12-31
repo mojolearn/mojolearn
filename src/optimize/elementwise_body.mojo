@@ -41,7 +41,7 @@ from optimize.elementwise_words import (
     SE_Q0, SE_SIDE, SE_STEP, SE_X1, SE_X2, SE_X3, SS_F, SS_FIXED, SS_LAST, SS_LAST_F, SS_LEN, SS_LIMIT, SS_STEP, SS_X, ew_own,
     ew_points,
 )
-from optimize.points_asked_cells import EV_ASK, EV_PLAN, pa_begin, pa_forward, pa_gradient
+from optimize.points_asked_cells import EV_ASK, EV_PLAN, pa_begin, pa_forward, pa_gradient, pa_rounded
 from usermodel.arith import uadd, udiv, umul, usqrt, usub
 from usermodel.eval import um_header, um_hessian_product, um_ref, um_value_grad
 from usermodel.words import UH_D, UH_OUT, UH_SLOTS
@@ -670,8 +670,44 @@ def ew_slope[W: DType, EV: Int = EV_PLAN](plan: MutPointer[Scalar[W], MutAnyOrig
             at[unsafe_offset=1 + args + k] = slope[unsafe_offset=k]
 
 
+#: the evaluations a minimum's gradient asks of a program that calls functions of the library (`ew_curve`)
+comptime EW_CURVE_ASKS = 3
+
+
 @always_inline
-def ew_pull[MINIMUM: Bool, W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
+def ew_curve[W: DType, EV: Int](plan: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
+                                ws: MutPointer[Scalar[W], MutAnyOrigin], args: Int):
+    """`ew_slope` of a minimum whose program calls functions of the library (lane w1265): its gradient at (x, args) and, for the slope of
+    f' in every input, which `um_hessian_product` gives of an ordinary program, the difference of its gradients at x + h and x - h over
+    their distance, h = eps^(1/3) max(1, |x|) of float32, the numbers a replay answers in: about four digits. The three are one launch's
+    evaluations (EW_CURVE_ASKS). The first is read where a gradient in f(x) was given."""
+    var unknowns = 1 + args
+    var at = ws.unsafe_offset(4 * um_header[W](plan, UH_SLOTS))
+    var x = inp[unsafe_offset=0]
+    var one = unum[W, 1.0]()
+    var size = uneg(x) if ult(x, unum[W, 0.0]()) else x
+    var h = umul(unum[W, 4.92156660115185e-03](), size if ugt(size, one) else one)
+    var above = pa_rounded[W](uadd(x, h))
+    var below = pa_rounded[W](usub(x, h))
+    comptime if EV == EV_ASK:
+        pa_begin[W](plan, ws, EW_CURVE_ASKS)
+        for turn in range(EW_CURVE_ASKS):  # small-loop(the three evaluations)
+            ws[unsafe_offset=0] = x if turn == 0 else (above if turn == 1 else below)
+            for k in range(args):  # small-loop(the program's inputs after x)
+                ws[unsafe_offset=1 + k] = inp[unsafe_offset=3 + k]
+            pa_forward[EV, W](plan, ws, turn)
+    else:
+        var here = pa_gradient[W](plan, ws, 0)
+        var up = pa_gradient[W](plan, ws, 1)
+        var down = pa_gradient[W](plan, ws, 2)
+        var width = usub(above, below)
+        for k in range(unknowns):  # small-loop(the program's inputs)
+            at[unsafe_offset=unknowns + k] = here[unsafe_offset=k]
+            at[unsafe_offset=3 * unknowns + k] = udiv(usub(up[unsafe_offset=k], down[unsafe_offset=k]), width)
+
+
+@always_inline
+def ew_pull[MINIMUM: Bool, W: DType, ASKS: Bool = False](plan: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
                                      ws: MutPointer[Scalar[W], MutAnyOrigin], args: Int, valued: Bool,
                                      dst: MutPointer[Scalar[W], MutAnyOrigin], element: Int, elements: Int):
     """The second half, after `ew_slope`: the element's gradient in args' numbers (module note), number k at k `elements` +
@@ -686,9 +722,10 @@ def ew_pull[MINIMUM: Bool, W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], 
     var given = inp[unsafe_offset=1]
     var of_x = slope
     comptime if MINIMUM:
-        for k in range(unknowns):  # small-loop(the program's inputs)
-            along[unsafe_offset=k] = unum[W, 1.0]() if k == 0 else zero
-        um_hessian_product[W](plan, ws, ws.unsafe_offset(2 * slots), along, curve)
+        comptime if not ASKS:  # (`ew_curve` has left the curve of a program that calls functions of the library)
+            for k in range(unknowns):  # small-loop(the program's inputs)
+                along[unsafe_offset=k] = unum[W, 1.0]() if k == 0 else zero
+            um_hessian_product[W](plan, ws, ws.unsafe_offset(2 * slots), along, curve)
         of_x = curve
     var share = zero
     if not ueq(given, zero):
