@@ -47,8 +47,11 @@ fn_select_plan), a program every _SEARCH_ROUNDS iterations of a search, whose st
 simplex between two programs only. The host forms a few scalars from the summed answers over binary64 words (the same words
 on every column).
 AN ARRAY THAT LIES ON THE DEVICE (lane w1279; x_prep/stats_lent.mojo): the data and nnlf's theta are read where they lie, as slots
-that the programs copy device to device; nnlf's number is made by its program's last stage and stays there. A fit's parameters are
-the host's: a handful of numbers solved from the sums, no value of the sample among them.
+that the programs copy device to device; nnlf's number is made by its program's last stage and stays there. So do a fit's parameters
+where a program of the fit makes them (`_Held.left`, audit w1303): a search's best vertex (`_Leaves`), and with nothing held loc and
+scale of the laws without a shape, from the sums or a root's state (x_prep/stats_fit.mojo `_put_estimate`). The others are formed by
+the host from the sums, among estimates it compares (the location's equation), by a scalar root (gamma, beta, von Mises) or by the
+moments: a handful of numbers, no value of the sample among them.
 Once per call. No state: a second binary compiling this file holds nothing.
 """
 from std.memory import bitcast
@@ -76,13 +79,15 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NAN, D64_NEG_INF, dw, dv, dadd, dsub, dmul, ddiv, dsqrt, dexp,
     dlog, dabs, dneg, dmax, dmin, dfloor, deq, dge, dgt, dle, dlt, disnan, dfrom_int, dto_int,
 )
-from core.device_lent import LentAnswers, LentSlots, is_lent_word, on_device_array
+from core.device_lent import LentAnswers, LentSlots, is_lent_word, on_device_array, publish_words
 from core.device_write import on_device
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_ints, fn_numbers
 from core.fold_x_word import fold_x_word
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.session_context import sequence_ctx
 from core.special_bessel_d64 import sx_iv
 from core.special_d64 import sd_digamma, sd_log1p, sd_polygamma
 from core.special_tails_entry import _dist_name, cont_shape_count
@@ -100,7 +105,8 @@ from x_prep.stats_fit import (
     SF_LOGISTIC_LOC_STEP, SF_LOGISTIC_SCALE_STEP, SF_MAP, SF_POWER_STEP, SF_PUT, SF_STATE, SFM_ASINH, SFM_COS, SFM_EXP,
     SFM_INVERSE, SFM_LOG, SFM_LOG_BELOW, SFM_LOG_REST, SFM_LOGIT, SFM_SHIFT, SFM_SIN,
     SF_SEARCH_STEP, SF_EDGE, SF_EDGE_POINTS, SF_EDGE_STATE,
-    SF_EDGE_STEP, SFE_LOGNORM, SFE_PARETO, SFE_POWER, sf_edge_point, sf_edge_shape, sf_edge_value, sf_side,
+    SF_EDGE_STEP, SFE_LOGNORM, SFE_PARETO, SFE_POWER, SFK_EXPON, SFK_HALFNORM, SFK_LAPLACE, SFK_NORM, SFK_POWER, SFK_STATE,
+    SFK_TURNED, SFK_UNIFORM, sf_edge_point, sf_edge_shape, sf_edge_value, sf_side,
 )
 from x_prep.stats_lent import StatsLent
 from x_prep.stats_search_step import (
@@ -173,7 +179,11 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 struct _Held(Copyable, Movable):
     """The parameters held (f0, f1, f2, floc, fscale, f3) and their values, the starting guesses (three shapes, loc, scale, the
-    fourth shape) and which of them the estimate read."""
+    fourth shape) and which of them the estimate read. Of a sample that lies on the device (audit w1303), `left`: the slots of the
+    estimates' own device words, in SciPy's order (none for a host sample: every program then ends as it always did), and `stays`:
+    whether the last program of the estimate wrote them there."""
+    var left: List[Int]
+    var stays: Bool
     var given: List[Bool]
     var values: List[D64]
     var started: List[Bool]
@@ -181,6 +191,8 @@ struct _Held(Copyable, Movable):
     var used: List[Bool]
 
     def __init__(out self, q: FnIntPtr, f: FnF64Ptr):
+        self.left = List[Int]()
+        self.stays = False
         self.given = List[Bool]()
         self.values = List[D64]()
         self.started = List[Bool]()
@@ -248,11 +260,28 @@ comptime _LEFT_THE_DOMAIN = "FitError: Optimization converged to parameters that
 # ---------------------------------------------------------------- the programs
 
 
+def _place_estimate(mut prog: EncProgram, left: List[Int]) -> List[Int]:
+    """The place of loc and scale (two float64 words) that a program's SF_FOLD writes (its ESTIMATE), as the regions that the run copies
+    into the slots `left` (x_prep/fn_prog_run.mojo `fn_prog_run_kept`); none for no slot."""
+    if len(left) == 0:
+        return List[Int]()
+    var at = prog.alloc(4)
+    var kept: List[Int] = [at, 2, left[0], at + 2, 2, left[1]]
+    return kept^
+
+
 def _sums(a: FnIntPtr, n: Int, maps: List[Int], centred: Bool, loc: D64, scale: D64, powers: Int = 0) raises -> List[D64]:
+    """`_sums_left` of an estimate that the host forms."""
+    return _sums_left(a, n, maps, centred, loc, scale, powers, 0, List[Int]())
+
+
+def _sums_left(a: FnIntPtr, n: Int, maps: List[Int], centred: Bool, loc: D64, scale: D64, powers: Int, estimate: Int,
+               left: List[Int]) raises -> List[D64]:
     """SF_FOLD's answer for each of `maps` (x_prep/stats_fit.mojo SFM_*, with these loc and scale): sum v, sum v^2, sum |v| over
     the values less their median (`centred`) or less 0, with `powers` 1, 2 or 3 sum v^3 and sum v^4 (else 0; 2: sum v^5 in the
     place of sum |v|, 3: sum v^6), the first, last and median
-    value in the sample's order, the sample's smallest and largest value. Refuses data that are not finite."""
+    value in the sample's order, the sample's smallest and largest value. Refuses data that are not finite. `estimate` (SFK_*; one
+    map) with slots `left`: the program's last stage makes loc and scale of them too, and they stay on the device."""
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, n, 0)
@@ -263,6 +292,11 @@ def _sums(a: FnIntPtr, n: Int, maps: List[Int], centred: Bool, loc: D64, scale: 
     var state = _words(prog, given)
     var folded = List[Int]()
     var beside = 0  # where the cosines' stage writes the sines, the next map's values
+    var kept = List[Int]()
+    if estimate != 0:
+        kept = _place_estimate(prog, left)
+    var made = estimate if len(kept) > 0 else 0
+    var place = kept[0] if made != 0 else 0
     for k in range(len(maps)):  # driver-loop: over the maps (at most three)
         var v = beside
         if maps[k] != SFM_SIN:
@@ -272,9 +306,9 @@ def _sums(a: FnIntPtr, n: Int, maps: List[Int], centred: Bool, loc: D64, scale: 
         var rec = prog.work(2 * SK_AD_REC * nb)
         prep_program_stage(prog.program, SF_LINEAR, nb, v, n, nb, rec, 1 if centred else 0, 0, powers)
         folded.append(prog.alloc(2 * SF_ANSWER))
-        prep_program_stage(prog.program, SF_FOLD, 1, seg, n, nb, rec, v, folded[k])
+        prep_program_stage(prog.program, SF_FOLD, 1, seg, n, nb, rec, v, folded[k], 0, 0, made, place)
     var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var ran = fn_prog_run_kept(fn_select_plan().route, prog, owners, List[Int](), kept)
     _refuse_if(ran.address(), nanw, "ValueError: The data contains non-finite values.")
     var answer = List[D64](capacity=len(maps) * SF_ANSWER)
     for k in range(len(maps)):  # small-loop(the maps)
@@ -290,9 +324,16 @@ def _sums(a: FnIntPtr, n: Int, maps: List[Int], centred: Bool, loc: D64, scale: 
 
 def _root(a: FnIntPtr, n: Int, map: Int, loc: D64, scale: D64, given: List[D64], sums: Int, step: Int, rounds: Int,
           flag: Int, locate: Bool) raises -> List[D64]:
+    """`_root_left` of an estimate that the host forms."""
+    return _root_left(a, n, map, loc, scale, given, sums, step, rounds, flag, locate, 0, List[Int]())
+
+
+def _root_left(a: FnIntPtr, n: Int, map: Int, loc: D64, scale: D64, given: List[D64], sums: Int, step: Int, rounds: Int,
+               flag: Int, locate: Bool, estimate: Int, left: List[Int]) raises -> List[D64]:
     """The state after `rounds` of a sums stage and a step stage from `given` (x_prep/stats_fit.mojo THE STATE) over the values
     of `map` (with these loc and scale), then the sums once more, the first two behind it; `locate`: the Gumbel's location
-    from those last sums (SK_AD_GUMBEL_STEP's LAST)."""
+    from those last sums (SK_AD_GUMBEL_STEP's LAST). `estimate` (SFK_STATE and after) with slots `left`: loc and scale are made of
+    the state there too, and stay on the device."""
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[unsafe_offset=0]]
     var xo = enc_input(prog, n, 0)
@@ -314,8 +355,10 @@ def _root(a: FnIntPtr, n: Int, map: Int, loc: D64, scale: D64, given: List[D64],
     var o_state = prog.alloc(2 * SF_STATE)
     prep_program_stage(prog.program, SF_PUT, SF_STATE, state, o_state)
     var o_sums = prog.alloc(2 * SF_ANSWER)
-    prep_program_stage(prog.program, SF_FOLD, 1, xo, n, nb, rec, -1, o_sums)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var kept = _place_estimate(prog, left)
+    var there = len(kept) > 0
+    prep_program_stage(prog.program, SF_FOLD, 1, xo, n, nb, rec, -1, o_sums, 0, 0, estimate if there else 0, kept[0] if there else 0, state)
+    var ran = fn_prog_run_kept(fn_select_plan().route, prog, owners, List[Int](), kept)
     var answer = List[D64](capacity=SF_STATE + 2)
     for k in range(SF_STATE):  # small-loop(the state's words)
         answer.append(_read_d(ran.address(), o_state + 2 * k))
@@ -453,9 +496,9 @@ def _moment_scale(sd: D64, bound: D64) -> D64:
 
 
 def _gumbel(a: FnIntPtr, n: Int, map: Int, shift: D64, negate: Bool, seen: _Stat, has_loc: Bool, loc: D64, has_scale: Bool,
-            scale: D64, where: String) raises -> List[D64]:
+            scale: D64, where: String, left: List[Int]) raises -> List[D64]:
     """The Gumbel's loc and scale over the values v of `map` (what `seen` says of them), or (`negate`) over -v, one of them
-    held or neither."""
+    held or neither, which leaves the law's own loc and scale in the slots `left`."""
     var low = dneg(seen.high) if negate else seen.low
     var high = dneg(seen.low) if negate else seen.high
     var mean = dneg(seen.mean) if negate else seen.mean
@@ -479,14 +522,15 @@ def _gumbel(a: FnIntPtr, n: Int, map: Int, shift: D64, negate: Bool, seen: _Stat
     if not dgt(over, D64_ZERO):
         raise Error(_all_equal(where))
     var given: List[D64] = [D64_ZERO, _moment_scale(sd, over), D64_ZERO, over, low, over, D64_ZERO, sign]
-    var got = _root(a, n, map, shift, D64_ONE, given, SF_GUMBEL, SK_AD_GUMBEL_STEP, _GUMBEL_ROUNDS, 0, True)
+    var got = _root_left(a, n, map, shift, D64_ONE, given, SF_GUMBEL, SK_AD_GUMBEL_STEP, _GUMBEL_ROUNDS, 0, True,
+                         SFK_TURNED if negate else SFK_STATE, left)
     var both: List[D64] = [got[0], got[1]]
     return both^
 
 
 def _logistic(a: FnIntPtr, n: Int, map: Int, shift: D64, seen: _Stat, has_loc: Bool, loc: D64, has_scale: Bool, scale: D64,
-              where: String) raises -> List[D64]:
-    """The logistic's loc and scale over the values v of `map`."""
+              where: String, left: List[Int]) raises -> List[D64]:
+    """The logistic's loc and scale over the values v of `map`; with neither held they are left in the slots `left`."""
     if has_loc:
         # y = (v - loc) / rms, theta = rms / scale: the equation is above 0 at theta = 2 M / rms, M the largest |v - loc|
         # (z tanh(z / 2) / z^2 falls in |z|, so the sum is at least n theta (rms / M) tanh(theta M / (2 rms)))
@@ -511,14 +555,14 @@ def _logistic(a: FnIntPtr, n: Int, map: Int, shift: D64, seen: _Stat, has_loc: B
         raise Error(_all_equal(where))
     var theta = ddiv(_PI, dsqrt(dfrom_int(3)))
     var given: List[D64] = [seen.mean, sd, theta, D64_ZERO, seen.mean, sd, D64_ZERO, D64_ZERO]
-    var got = _root(a, n, map, shift, D64_ONE, given, SF_LOGISTIC, SK_AD_LOGISTIC_STEP, _LOGISTIC_ROUNDS, 0, False)
+    var got = _root_left(a, n, map, shift, D64_ONE, given, SF_LOGISTIC, SK_AD_LOGISTIC_STEP, _LOGISTIC_ROUNDS, 0, False, SFK_STATE, left)
     var both: List[D64] = [got[0], got[1]]
     return both^
 
 
-def _power(a: FnIntPtr, n: Int, k: Int, seen: _Stat, has_scale: Bool, scale: D64, where: String) raises -> List[D64]:
+def _power(a: FnIntPtr, n: Int, k: Int, seen: _Stat, has_scale: Bool, scale: D64, where: String, left: List[Int]) raises -> List[D64]:
     """The loc (below the smallest value) and scale of the law of density y^(k - 1) e^(-y^2 / (2 scale^2)), loc free: the
-    Rayleigh's k 2, the Maxwell's 3."""
+    Rayleigh's k 2, the Maxwell's 3; with the scale free too they are left in the slots `left`."""
     var over = dsub(seen.mean, seen.low)
     var rms = dsqrt(dadd(dmul(over, over), seen.square))
     if not dgt(rms, D64_ZERO) and not has_scale:
@@ -529,8 +573,8 @@ def _power(a: FnIntPtr, n: Int, k: Int, seen: _Stat, has_scale: Bool, scale: D64
     var hi = dmul(scale, dsqrt(m)) if has_scale else dadd(rms, rms)
     var d = dmul(D64_HALF, hi)
     var given: List[D64] = [dsub(seen.low, d), scale, m, dfrom_int(k), seen.low, D64_ZERO, D64_ZERO, hi]
-    var got = _root(a, n, SFM_SHIFT, D64_ZERO, D64_ONE, given, SF_INVERSE, SF_POWER_STEP, _HELD_ROUNDS,
-                    1 if has_scale else 0, False)
+    var got = _root_left(a, n, SFM_SHIFT, D64_ZERO, D64_ONE, given, SF_INVERSE, SF_POWER_STEP, _HELD_ROUNDS,
+                         1 if has_scale else 0, False, SFK_POWER + k, left)
     var fitted = scale if has_scale else dsqrt(ddiv(got[SF_STATE + 1], dfrom_int(k * n)))
     var both: List[D64] = [got[0], fitted]
     return both^
@@ -580,8 +624,9 @@ def _percentiles(a: FnIntPtr, n: Int, at: List[Int]) raises -> List[D64]:
 
 
 def _cauchy(d: Int, a: FnIntPtr, n: Int, mut held: _Held, seen: _Stat, has_loc: Bool, loc: D64, has_scale: Bool,
-            scale: D64, where: String) raises -> List[D64]:
-    """The Cauchy's loc and scale (the half-Cauchy's scale with its loc held). Where half of the data or more are one value
+            scale: D64, where: String, left: List[Int]) raises -> List[D64]:
+    """The Cauchy's loc and scale (the half-Cauchy's scale with its loc held), which the root leaves in the slots `left` (given by the
+    caller for a fit that holds nothing) and a search in the fit's own. Where half of the data or more are one value
     the likelihood has no maximum: it rises as the scale falls to 0 there. The Cauchy's answer is then where SciPy's search
     ends (`_search`, from the median and half of the interquartile range), that value and a scale near 0; the half-Cauchy's
     is the start of SciPy's bracket with exactly half of the data at loc, and with more it is refused, as SciPy's is."""
@@ -599,10 +644,10 @@ def _cauchy(d: Int, a: FnIntPtr, n: Int, mut held: _Held, seen: _Stat, has_loc: 
     var found: List[D64]
     if has_loc:
         var given: List[D64] = [loc, dmul(D64_HALF, most), D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, most]
-        found = _root(a, n, SFM_SHIFT, D64_ZERO, D64_ONE, given, SF_CAUCHY, SF_CAUCHY_STEP, _HELD_ROUNDS, 2, False)
+        found = _root_left(a, n, SFM_SHIFT, D64_ZERO, D64_ONE, given, SF_CAUCHY, SF_CAUCHY_STEP, _HELD_ROUNDS, 2, False, SFK_STATE, left)
     else:
         var given: List[D64] = [seen.median, seen.away, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO]
-        found = _root(a, n, SFM_SHIFT, D64_ZERO, D64_ONE, given, SF_CAUCHY, SF_CAUCHY_STEP, _CAUCHY_ROUNDS, 0, False)
+        found = _root_left(a, n, SFM_SHIFT, D64_ZERO, D64_ONE, given, SF_CAUCHY, SF_CAUCHY_STEP, _CAUCHY_ROUNDS, 0, False, SFK_STATE, left)
     # (with exactly half of the data one value the scale falls to 0 ever more slowly: the last round still moved it)
     var settled = has_loc or dlt(dabs(found[2]), _quotient(1, 10000000000))
     var none = not settled or not dgt(found[1], dmul(_quotient(1, 1000000000000), most))
@@ -620,6 +665,7 @@ def _cauchy(d: Int, a: FnIntPtr, n: Int, mut held: _Held, seen: _Stat, has_loc: 
             raise Error("ValueError: " + where + ": more than half of the data are the value loc, and the likelihood has no "
                         + "maximum")
         found[1] = _LEAST_ROOT
+        held.stays = False  # (the bracket's start is the host's, not the root's)
     var both: List[D64] = [found[0], found[1]]
     return both^
 
@@ -669,7 +715,22 @@ def _likeliest(d: Int, a: FnIntPtr, n: Int, mut held: _Held, name: String, where
     # the laws with no shape parameter: x itself
     if d == ST_NORM or _is_plain(r) or r == CONT_CAUCHY or r == CONT_HALFCAUCHY:
         var maps: List[Int] = [SFM_SHIFT]
-        var sums = _sums(a, n, maps, not has_loc, loc, D64_ONE)
+        # (audit w1303) with nothing held, loc and scale are the last stage's of the program that sums or of the root's: of a sample
+        # on the device they stay there
+        var left = List[Int]() if has_loc or has_scale else held.left.copy()
+        held.stays = len(left) > 0
+        var closed = 0
+        if d == ST_NORM:
+            closed = SFK_NORM
+        elif r == CONT_EXPON:
+            closed = SFK_EXPON
+        elif r == CONT_HALFNORM:
+            closed = SFK_HALFNORM
+        elif r == CONT_UNIFORM:
+            closed = SFK_UNIFORM
+        elif r == CONT_LAPLACE:
+            closed = SFK_LAPLACE
+        var sums = _sums_left(a, n, maps, not has_loc, loc, D64_ONE, 0, closed, left)
         var y = _Stat(sums, 0, n, not has_loc)  # of x, or of x - loc where loc is held
         var low = sums[8]
         var high = sums[9]
@@ -714,19 +775,19 @@ def _likeliest(d: Int, a: FnIntPtr, n: Int, mut held: _Held, name: String, where
             if not has_scale:
                 scale = y.away
         elif r == CONT_LOGISTIC:
-            got = _logistic(a, n, SFM_SHIFT, D64_ZERO, x, has_loc, loc, has_scale, scale, where)
+            got = _logistic(a, n, SFM_SHIFT, D64_ZERO, x, has_loc, loc, has_scale, scale, where, left)
             loc = got[0]
             scale = got[1]
         elif r == CONT_GUMBEL_R:
-            got = _gumbel(a, n, SFM_SHIFT, D64_ZERO, False, x, has_loc, loc, has_scale, scale, where)
+            got = _gumbel(a, n, SFM_SHIFT, D64_ZERO, False, x, has_loc, loc, has_scale, scale, where, left)
             loc = got[0]
             scale = got[1]
         elif r == CONT_GUMBEL_L:
-            got = _gumbel(a, n, SFM_SHIFT, D64_ZERO, True, x, has_loc, dneg(loc), has_scale, scale, where)
+            got = _gumbel(a, n, SFM_SHIFT, D64_ZERO, True, x, has_loc, dneg(loc), has_scale, scale, where, left)
             loc = loc if has_loc else dneg(got[0])
             scale = got[1]
         elif r == CONT_CAUCHY:
-            got = _cauchy(d, a, n, held, x, has_loc, loc, has_scale, scale, where)
+            got = _cauchy(d, a, n, held, x, has_loc, loc, has_scale, scale, where, left)
             loc = got[0]
             scale = got[1]
         elif r == CONT_HALFCAUCHY:
@@ -735,7 +796,7 @@ def _likeliest(d: Int, a: FnIntPtr, n: Int, mut held: _Held, name: String, where
             if not has_loc:
                 loc = low
             if not has_scale:
-                got = _cauchy(d, a, n, held, x, True, loc, False, scale, where)
+                got = _cauchy(d, a, n, held, x, True, loc, False, scale, where, left)
                 scale = got[1]
         else:
             var k = 2 if r == CONT_RAYLEIGH else 3
@@ -744,7 +805,7 @@ def _likeliest(d: Int, a: FnIntPtr, n: Int, mut held: _Held, name: String, where
                     raise Error(_outside(name, "0", "inf"))
                 scale = dsqrt(ddiv(dadd(y.square, dmul(y.mean, y.mean)), dfrom_int(k)))
             else:
-                got = _power(a, n, k, x, has_scale, scale, where)
+                got = _power(a, n, k, x, has_scale, scale, where, left)
                 loc = got[0]
                 scale = got[1]
         var plain: List[D64] = [loc, scale]
@@ -913,14 +974,14 @@ def _likeliest(d: Int, a: FnIntPtr, n: Int, mut held: _Held, name: String, where
             shape = ddiv(D64_ONE, fall)
     elif r == CONT_FISK:
         # log y follows the logistic law of location log(scale) and scale 1 / c
-        var got = _logistic(a, n, SFM_LOG, loc, logs, has_scale, dlog(scale), h0, ddiv(D64_ONE, shape), where)
+        var got = _logistic(a, n, SFM_LOG, loc, logs, has_scale, dlog(scale), h0, ddiv(D64_ONE, shape), where, List[Int]())
         if not has_scale:
             scale = dexp(got[0])
         if not h0:
             shape = ddiv(D64_ONE, got[1])
     elif r == CONT_WEIBULL_MIN or below:
         # -log |y| follows the Gumbel law of location -log(scale) and scale 1 / c
-        var got = _gumbel(a, n, maps[0], loc, True, logs, has_scale, dneg(dlog(scale)), h0, ddiv(D64_ONE, shape), where)
+        var got = _gumbel(a, n, maps[0], loc, True, logs, has_scale, dneg(dlog(scale)), h0, ddiv(D64_ONE, shape), where, List[Int]())
         if not has_scale:
             scale = dexp(dneg(got[0]))
         if not h0:
@@ -1284,7 +1345,49 @@ def _placed(d: Int, rows: Int, n: Int, mut sample: List[Float32], slot: Int) rai
     return censored
 
 
-def _censored_program(d: Int, rows: Int, n: Int, given: List[D64], free: Int, places: Int, wide: Int) raises -> List[D64]:
+struct _Leaves(Copyable, Movable):
+    """What a search's programs leave on the device (audit w1303): the slots of the estimates (none: nothing), and of each estimate the free
+    parameter whose vertex word it is, or -1 and its held value."""
+    var left: List[Int]
+    var which: List[Int]
+    var values: List[D64]
+
+    def __init__(out self):
+        self.left = List[Int]()
+        self.which = List[Int]()
+        self.values = List[D64]()
+
+    def __init__(out self, left: List[Int], order: List[Int], free: List[Int], row: List[D64]):
+        """`order` and `free`: the estimates' and the free parameters' words of the parameter row `row`."""
+        self.left = left.copy()
+        self.which = List[Int]()
+        self.values = List[D64]()
+        for k in range(len(left)):  # small-loop(the estimates)
+            var at = -1
+            for j in range(len(free)):  # small-loop(the free parameters)
+                if free[j] == order[k]:
+                    at = j
+            self.which.append(at)
+            self.values.append(row[order[k]])
+
+    def put(self, mut prog: EncProgram, state: Int) -> List[Int]:
+        """The stages that place the best vertex of the search's state at `state`, and what is held, in the regions which the run copies into
+        the slots: a program that is not the search's last leaves what the next one writes over."""
+        var kept = List[Int]()
+        for k in range(len(self.left)):  # small-loop(the estimates; none of a host sample)
+            var src = state + 2 * (SF_SEARCH_HEAD + 1 + self.which[k])
+            if self.which[k] < 0:
+                var held: List[D64] = [self.values[k]]
+                src = _words(prog, held)
+            var to = prog.alloc(2)
+            prep_program_stage(prog.program, SF_PUT, 1, src, to)
+            kept.append(to)
+            kept.append(2)
+            kept.append(self.left[k])
+        return kept^
+
+
+def _censored_program(d: Int, rows: Int, n: Int, given: List[D64], free: Int, places: Int, wide: Int, leaves: _Leaves) raises -> List[D64]:
     """(lane w805) `_search_program` over CensoredData's n rows (low, high): the rows widened, and each round's blocks the
     censored log likelihood's, which holds its own log(scale) (0 values for the step's). A trial point's parameter row is `wide`
     words, as `_search_program`'s (lane w815's merge: six with a fourth shape; the block reads the same count, at compile time)."""
@@ -1308,7 +1411,8 @@ def _censored_program(d: Int, rows: Int, n: Int, given: List[D64], free: Int, pl
         prep_program_stage(prog.program, SF_SEARCH_STEP, 1, 0, nb, rec, state, free, places, _SEARCH_LIMIT * free, wide)
     var kept = prog.alloc(2 * words)
     prep_program_stage(prog.program, SF_PUT, words, state, kept)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var stay = leaves.put(prog, state)
+    var ran = fn_prog_run_kept(fn_select_plan().route, prog, owners, List[Int](), stay)
     var answer = List[D64](capacity=words)
     for k in range(words):  # small-loop(the state's words: at most 100)
         answer.append(_read_d(ran.address(), kept + 2 * k))
@@ -1317,7 +1421,8 @@ def _censored_program(d: Int, rows: Int, n: Int, given: List[D64], free: Int, pl
     return answer^
 
 
-def _search_program(d: Int, a: FnIntPtr, n: Int, given: List[D64], free: Int, places: Int, wide: Int, kind: Int) raises -> List[D64]:
+def _search_program(d: Int, a: FnIntPtr, n: Int, given: List[D64], free: Int, places: Int, wide: Int, kind: Int,
+                    leaves: _Leaves) raises -> List[D64]:
     """The search's state (x_prep/stats_fit.mojo THE SEARCH'S STATE) after _SEARCH_ROUNDS more iterations: the sample widened
     once (and sorted for the spacings), then a round is the blocks of every trial point (its parameter row `wide` words) and one
     step."""
@@ -1345,7 +1450,8 @@ def _search_program(d: Int, a: FnIntPtr, n: Int, given: List[D64], free: Int, pl
         prep_program_stage(prog.program, SF_SEARCH_STEP, 1, scaled, nb, rec, state, free, places, _SEARCH_LIMIT * free, wide)
     var kept = prog.alloc(2 * words)
     prep_program_stage(prog.program, SF_PUT, words, state, kept)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var stay = leaves.put(prog, state)
+    var ran = fn_prog_run_kept(fn_select_plan().route, prog, owners, List[Int](), stay)
     var answer = List[D64](capacity=words)
     for k in range(words):  # small-loop(the state's words: at most 100)
         answer.append(_read_d(ran.address(), kept + 2 * k))
@@ -1502,12 +1608,19 @@ def _search(d: Int, a: FnIntPtr, n: Int, mut held: _Held, rows: Int = 0) raises 
     var order = List[Int]()
     var free = List[Int]()
     _split(d, held, row, order, free)
-    if not searched_row(d, a, n, row, free, SK_DIST_NLL, rows):
+    held.stays = len(held.left) > 0  # (every program of the search leaves its best vertex: the last one's is the estimate)
+    var leaves = _Leaves(held.left, order, free, row)
+    if not _walked(d, a, n, row, free, SK_DIST_NLL, rows, leaves):
         raise Error(String(_LEFT_THE_DOMAIN))
     return _picked(row, order)
 
 
-def searched_row(d: Int, a: FnIntPtr, n: Int, mut row: List[D64], free: List[Int], kind: Int, rows: Int = 0) raises -> Bool:
+def searched_row(d: Int, a: FnIntPtr, n: Int, mut row: List[D64], free: List[Int], kind: Int) raises -> Bool:
+    """`_walked` for another function's search (stats.fit: x_prep/stats_fit_bounds_entry.mojo), which reads its answer on the host."""
+    return _walked(d, a, n, row, free, kind, 0, _Leaves())
+
+
+def _walked(d: Int, a: FnIntPtr, n: Int, mut row: List[D64], free: List[Int], kind: Int, rows: Int, leaves: _Leaves) raises -> Bool:
     """scipy.optimize.fmin from the parameter row over its words `free`, on the penalized negative log likelihood (SK_DIST_NLL) or the
     penalized sum of the log spacings (SK_DIST_SPACING: lane w810, stats.fit); the row where it ends, False where no point had a
     finite value. `rows`, when not 0 (lane w805; the likelihood alone): the address of CensoredData's n rows, whose censored
@@ -1518,9 +1631,9 @@ def searched_row(d: Int, a: FnIntPtr, n: Int, mut row: List[D64], free: List[Int
     var state = sf_search_state(row, free, SEARCH_RISE)
     while not deq(state[0], dfrom_int(SFS_ENDED)):  # driver-loop: over the programs (each iteration evaluates a point: at most 19)
         if rows != 0:
-            state = _censored_program(d, rows, n, state, count, places, wide)
+            state = _censored_program(d, rows, n, state, count, places, wide, leaves)
             continue
-        state = _search_program(d, a, n, state, count, places, wide, kind)
+        state = _search_program(d, a, n, state, count, places, wide, kind, leaves)
     if not dlt(state[SF_SEARCH_HEAD], D64_INF):
         return False
     for j in range(count):  # small-loop(over the free parameters)
@@ -2460,7 +2573,13 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     # program of the fit reads the one word (x_prep/fn_prog_run.mojo `_run`), so none of them knows which it is
     var slots = LentSlots()
     var data = a[unsafe_offset=0]
-    a[unsafe_offset=0] = slots.word(data, n, on_device(q[unsafe_offset=_Q_DATA_DTYPE]))
+    var there = on_device(q[unsafe_offset=_Q_DATA_DTYPE])
+    a[unsafe_offset=0] = slots.word(data, n, there)
+    # (audit w1303) the estimates' own device words, which the estimate's last program writes where it makes them itself
+    var stay = LentAnswers(there)
+    if there:
+        for _ in range(shapes + 2):  # small-loop(the parameters)
+            held.left.append(slots.slot(stay.alloc(8), 2))
     var answer: List[D64]
     if q[unsafe_offset=_Q_CENSORED] != 0:
         answer = _censored_fit(d, a, q, n, held, name, where)
@@ -2487,8 +2606,19 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         fields.notice(1, where + ": the starting guess given for " + unread + " is not used: "
                       + "the parameter is held, or the estimate is the solution of its equations and needs no start")
     var scalar = List[Int]()
-    for k in range(len(answer)):  # small-loop(the parameters)
-        _F64P(unsafe_from_address=fields.alloc(k, scalar))[unsafe_offset=0] = dv(answer[k])
+    if held.stays:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:  # (a CPU library is lent nothing, so nothing stays)
+            var ctx = sequence_ctx()
+            for k in range(len(answer)):  # small-loop(the parameters)
+                publish_words(ctx, stay.made[k].address, 1, FN_F64)
+            ctx.synchronize()
+            for k in range(len(answer)):  # small-loop(the parameters)
+                var field = stay.field(k, fields.names[k].copy(), FN_F64, scalar)
+                fields.fields.append(field^)
+    else:
+        for k in range(len(answer)):  # small-loop(the parameters)
+            _F64P(unsafe_from_address=fields.alloc(k, scalar))[unsafe_offset=0] = dv(answer[k])
+    _ = len(stay.made)  # (the words the programs' slots viewed: past the last run)
     _mint(result, fields)
 
 

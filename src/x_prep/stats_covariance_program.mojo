@@ -6,7 +6,7 @@ read them: x_prep/stats_covariance_entry.mojo (Covariance.whiten, colorize, cova
 (multivariate_normal with a Covariance). Host code that writes a program's stage words; no data read but the four numbers of the
 parts, no state."""
 from core.d64_words import dv
-from core.device_lent import is_lent_word, lent_address, words_home
+from core.device_lent import is_lent_word, lent_address, lent_home
 from core.fn_entry_kit import FnArray, fn_numbers
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
@@ -41,11 +41,12 @@ struct CovarianceParts(Copyable, Movable):
         self.given = rows == 4 * n + CV_ROWS
         self.at = 0
         if sound:
-            # (lane w1279) of parts that lie on the device these four numbers alone come to the host: they decide what is staged
+            # (lane w1279) of parts that lie on the device these four numbers alone come to the host: they name the factor's form, which
+            # decides what is staged. The schema's doc of `cov` says so, and the session's record counts the one download (audit w1303)
             var numbers = List[Float64]()
             if is_lent_word(parts.address):
                 var at = lent_address(parts.address, 2 * parts.count()) + 24 * n * n
-                for w in words_home[DType.uint64](at, 4):  # small-loop(the four numbers)
+                for w in lent_home[DType.uint64](at, 4):  # small-loop(the four numbers)
                     numbers.append(dv(w))
             else:
                 numbers = fn_numbers(parts.address + 24 * n * n, 4)
