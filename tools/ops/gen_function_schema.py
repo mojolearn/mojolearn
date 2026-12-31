@@ -1894,6 +1894,12 @@ def check_function(gen, f):
 #: lane w1260: the words a parameter that seeds, names or continues a draw is named by, in any part of its name (the planner's
 #: own fence reads the same four in the signature: autograd/program_calls.mojo `signature_takes_seed`)
 DRAW_WORDS = ("seed", "random", "rng", "generator")
+#: audit w1260a: whole names of parameters that only a function that draws has, where its seed goes by a name DRAW_WORDS does
+#: not know or by none (a word alone would refuse image.resize's `resample`, a filter, and signal.wiener's `noise`, a power)
+DRAW_PARAMS = ("shuffle", "bootstrap", "n_init", "jitter", "stream", "n_resamples", "n_bootstraps", "n_perms", "n_permutations",
+               "n_simulations", "n_mc_samples", "reps", "data_rvs", "data_sampler", "qmc_engine")
+#: audit w1260a: the words of a choice that draws (KMeans' init='random', quadratic_assignment's 'randomized')
+DRAW_CHOICES = ("random", "bootstrap", "shuffle")
 #: lane w1260: the param types that take an object: a state of the library, an estimator, a splitter, a scorer, a program
 OBJECT_PARAM_TYPES = ("estimator", "estimator_list", "state", "cv", "scorer", "program", "param_grid", "hook")
 
@@ -1904,10 +1910,17 @@ def takes_object(p):
         isinstance(form, dict) and form.get("accept") in OBJECT_PARAM_TYPES for form in (p.get("forms") or []))
 
 
+def drawing_choices(p):
+    """The spellings of a param, its own or a union form's, that name a draw (DRAW_CHOICES)."""
+    held = [p] + [form for form in (p.get("forms") or []) if isinstance(form, dict)]
+    return sorted({word for x in held for word in (x.get("spellings") or {}) if any(d in word.lower() for d in DRAW_CHOICES)})
+
+
 def check_declared(gen, f, where):
     """lane w1260 (audit w1251a): "repeatable" and "elementwise" (FUNCTION_KEYS). A wrong one is a wrong ANSWER (the planner
     makes two calls one, a solver runs many points in one call), so what the row itself says against it is refused here:
-    process state, a parameter a draw is seeded by, an object taken or answered, an array the call always writes. An optional
+    process state, a parameter a draw is seeded or counted by, a choice that draws, a file's path, an object taken or
+    answered, an array the call always writes. An optional
     array to write (a ufunc's out=) is no such thing: a node that is given one says so in its own words ("@inplace",
     autograd/op_declared.mojo `op_function_lifetime`) and is never stamped."""
     for word in ("repeatable", "elementwise"):
@@ -1927,7 +1940,13 @@ def check_declared(gen, f, where):
     for name in sorted(set(named)):
         if name in gen.SEED_PARAMS or any(word in name.lower() for word in DRAW_WORDS):
             gen.problem(where, "repeatable: the function takes %s, which a draw is seeded by" % name)
+        elif name in DRAW_PARAMS:
+            gen.problem(where, "repeatable: the function takes %s, a setting of a draw" % name)
     for p in params:
+        for word in drawing_choices(p):
+            gen.problem(where, "repeatable: %s=%r draws" % (p.get("name"), word))
+        if "path" in p:
+            gen.problem(where, "repeatable: %s is a file, whose bytes are not in the call's words" % p.get("name"))
         if takes_object(p):
             gen.problem(where, "repeatable: %s takes an object, whose state is not in the call's words" % p.get("name"))
     for a in arrays:
