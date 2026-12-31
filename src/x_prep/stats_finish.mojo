@@ -9,7 +9,8 @@ core/prep_stage_words.mojo): no kind of launch is added.
 The tails are core/tails_d64.mojo's, the bodies core/tails64.mojo names for host values: the same words as the host's pass over the
 downloaded statistics gave, on every column. A NaN answer is the one quiet NaN word. No state, no allocation, no launch."""
 from core.d64_words import (
-    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dge, dle, dlt, dmul, dsub,
+    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfloor, dfrom_f32, dge, disnan, dle, dlt, dmul,
+    dneg, dsub, dto_int,
 )
 from core.prep_stage_words import FI_BASE, FI_KS_WORD, FI_WORDS
 from core.tails_d64 import D_TAIL_GREATER, D_TAIL_LESS, d_normal_p, d_stdtrit, d_student_p
@@ -21,7 +22,12 @@ comptime FI_T = 1
 comptime FI_T_INTERVAL = 2
 comptime FI_SHARES = 3
 comptime FI_KS = FI_KS_WORD - FI_BASE
-comptime FI_N = 5
+comptime FI_COUNTS = 5
+comptime FI_WHOLE = 6
+comptime FI_N = 7
+
+#: the largest count a table's cell may hold, 2^53 (exact in binary64)
+comptime _MAX_COUNT = UInt64(0x4340000000000000)
 
 #: the p-values one unit of FI_SHARES reads: a run long enough that few units do, short enough that a small set still spreads
 comptime FI_CHUNK = 1024
@@ -134,6 +140,30 @@ def fi_ks_unit(t: Int, f: FP, q: IP):
     sti(f, dst + 3 * step, ldi(f, signs))
 
 
+def fi_counts_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, DST, FLAGS, n]; t = cell. A contingency table's binary64 cell as a count, its fraction dropped (SciPy reads int64).
+    FLAGS[t] = 1 where it is no count (past 2^53, a NaN), FLAGS[n + t] = 1 where it is negative (float words)."""
+    var v = _get_d(f, p(q, 0) + 2 * t)
+    var counted = dge(v, dneg(_MAX_COUNT)) and dle(v, _MAX_COUNT)
+    var negative = counted and dle(v, dneg(D64_ONE))
+    _put_d(f, p(q, 1) + 2 * t, dfloor(v) if dge(v, D64_ZERO) else D64_ZERO)
+    st(f, p(q, 2) + t, Float32(0) if counted else Float32(1))
+    st(f, p(q, 2) + p(q, 3) + t, Float32(1) if negative else Float32(0))
+
+
+def fi_whole_unit(t: Int, f: FP, q: IP):
+    """q = [STAT, SRC, DST, SAID]; t = which. Binary64 value t at SRC as a 64-bit integer where the statistic is a number, else as it is,
+    and (t 0) the int word SAID: 1 where they are integers. binomtest's k and n of one test (SciPy's int(k))."""
+    var whole = not disnan(_get_d(f, p(q, 0)))
+    var v = _get_d(f, p(q, 1) + 2 * t)
+    if whole:
+        st_put64(f, p(q, 2) + 2 * t, dto_int(v))
+    else:
+        _put_d(f, p(q, 2) + 2 * t, v)
+    if t == 0:
+        sti(f, p(q, 3), 1 if whole else 0)
+
+
 @always_inline
 def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
     """The unit of word FI_BASE + OP."""
@@ -148,3 +178,7 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_shares_unit(t, f, q)
     elif OP == FI_KS:
         fi_ks_unit(t, f, q)
+    elif OP == FI_COUNTS:
+        fi_counts_unit(t, f, q)
+    elif OP == FI_WHOLE:
+        fi_whole_unit(t, f, q)

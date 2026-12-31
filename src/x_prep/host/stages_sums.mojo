@@ -11,7 +11,7 @@ from x_prep.host.stage_run import (
     log2_up,
 )
 from x_prep.stats_covariance import CV_FORMS, CVU_GRAM, CVU_PRODUCT, CVU_SOLVE, CVU_SQUARE
-from x_prep.stats_finish import FI_CHUNK, FI_RANK, FI_SHARES, FI_T_INTERVAL
+from x_prep.stats_finish import FI_CHUNK, FI_SHARES, FI_T, FI_T_INTERVAL
 from x_prep.stats_fit_bounds import FB_JUDGE, FB_MEAN, FB_MOVE, FB_PLACE, FB_SUM, FB_TAKE
 from x_prep.stats_graphcorr import (
     GC_CENTRE, GC_CHECK, GC_CHUNK, GC_COLUMN, GC_DISTANCE, GC_FOLD, GC_MARGIN, GC_NAMED, GC_RANK, GC_ROW, GC_SCALE,
@@ -373,10 +373,10 @@ def _finish_work[KIND: Int](q: IP) -> Int:
         return W_D64 * min(p(q, 1), FI_CHUNK)
     elif KIND == FI_T_INTERVAL:
         return 2 * W_QUANTILE
-    elif KIND == FI_RANK:
-        return W_FN64
-    else:
+    elif KIND == FI_T:
         return W_LAW
+    else:
+        return W_FN64
 
 
 @always_inline
