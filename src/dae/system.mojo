@@ -19,9 +19,9 @@ The matrices are the programs' exact derivatives, one forward sweep a column (us
 pkpd/bodies.mojo and of the evaluator, one order on every column. One thread; the caller's words only; no state."""
 from optimize.ivp_body import ivp_time
 from optimize.stepper_field import stepper_args, stepper_load
-from optimize.words import IC_DIR, IV_ARGS, IV_FUN, IV_JAC, IV_JAC_FORM, IV_NARGS
+from optimize.words import IC_DIR, IV_ARGS, IV_FUN, IV_FUN_SLOTS, IV_JAC, IV_JAC_FORM, IV_NARGS
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_finite, pk_fma, pk_m, pk_s
-from usermodel.eval import um_backward, um_forward, um_header, um_jacobian_column, um_ref, um_tangent
+from usermodel.eval import um_backward, um_backward_tangent, um_forward, um_header, um_jacobian_column, um_ref, um_tangent
 from usermodel.words import UH_OUT, UH_SLOTS
 
 #: IV_JAC_FORM of these calls: what stands at IV_JAC (none of solve_ivp's IVJ_* codes, whose constant matrix is a Jacobian)
@@ -222,3 +222,63 @@ def dae_pull[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int,
             ws[unsafe_offset=y_bar + i] = pk_a(ws[unsafe_offset=y_bar + i], own_adj[unsafe_offset=1 + i])
         for e in range(count):
             ws[unsafe_offset=theta + e] = pk_s(ws[unsafe_offset=theta + e], own_adj[unsafe_offset=1 + n + e])
+
+
+@always_inline
+def dae_form_scratch(spec: IPtr) -> Int:
+    """The words `dae_form_pull` takes at `extra`: the implicit form's tangents of the values and of the adjoints."""
+    return Int(spec[unsafe_offset=IV_FUN_SLOTS]) if Int(spec[unsafe_offset=IV_JAC_FORM]) == DAE_NO_MASS else 0
+
+
+def dae_form_pull[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, u_at: Int, v_at: Int, sign: Float32,
+                                  extra: Int, y_bar: FPtr, yp_bar: FPtr, theta: Int):
+    """After `dae_evaluate`: the gradient of sign (u^T M v), u = ws[u_at ..] and v = ws[v_at ..] held, added to y_bar (in y), to
+    yp_bar (in the program's y') and to ws[theta ..] (in args). A mass matrix's program: one reverse sweep. The implicit form,
+    whose M is dF/dy': the reverse sweep of u^T F differentiated along v in y', a second derivative of the program. Not for a
+    mass matrix of numbers, which has none."""
+    var count = Int(spec[unsafe_offset=IV_NARGS])
+    var along = pk_m(sign, prm[unsafe_offset=IC_DIR])
+    comptime if IMPLICIT:
+        var plan = _fun(prm, spec)
+        var slots = um_header(plan, UH_SLOTS)
+        var o = um_header(plan, UH_OUT)
+        if o < 0:  # (the program's answer is one of its constants)
+            return
+        var scr = ws.unsafe_offset(r_at + dae_scratch_head(n))
+        var adj = scr.unsafe_offset(slots)
+        var tan = ws.unsafe_offset(extra)
+        var turn = tan.unsafe_offset(slots)
+        for e in range(slots):
+            adj[unsafe_offset=e] = Float32(0)
+            tan[unsafe_offset=e] = Float32(0)
+            turn[unsafe_offset=e] = Float32(0)
+        for i in range(n):
+            adj[unsafe_offset=o + i] = pk_m(along, ws[unsafe_offset=u_at + i])
+            tan[unsafe_offset=1 + n + i] = ws[unsafe_offset=v_at + i]
+        um_backward(plan, scr)
+        um_tangent(plan, scr, tan)
+        um_backward_tangent(plan, scr, tan, turn)
+        for i in range(n):
+            y_bar[unsafe_offset=i] = pk_a(y_bar[unsafe_offset=i], turn[unsafe_offset=1 + i])
+            yp_bar[unsafe_offset=i] = pk_a(yp_bar[unsafe_offset=i], turn[unsafe_offset=1 + n + i])
+        for e in range(count):
+            ws[unsafe_offset=theta + e] = pk_a(ws[unsafe_offset=theta + e], turn[unsafe_offset=1 + 2 * n + e])
+    else:
+        var plan = _mass_plan(prm, spec)
+        var slots = um_header(plan, UH_SLOTS)
+        var o = um_header(plan, UH_OUT)
+        if o < 0:
+            return
+        var scr = _mass_scratch(prm, spec, n, ws, r_at)
+        var adj = scr.unsafe_offset(slots)
+        for e in range(slots):
+            adj[unsafe_offset=e] = Float32(0)
+        for i in range(n):
+            var given = pk_m(along, ws[unsafe_offset=u_at + i])
+            for k in range(n):
+                adj[unsafe_offset=o + i * n + k] = pk_m(given, ws[unsafe_offset=v_at + k])
+        um_backward(plan, scr)
+        for i in range(n):
+            y_bar[unsafe_offset=i] = pk_a(y_bar[unsafe_offset=i], adj[unsafe_offset=1 + i])
+        for e in range(count):
+            ws[unsafe_offset=theta + e] = pk_a(ws[unsafe_offset=theta + e], adj[unsafe_offset=1 + n + e])

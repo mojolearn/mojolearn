@@ -69,8 +69,8 @@ def dae_rows_kernel[IMPLICIT: Bool, M: Int](prm: PF, spec: PI, ws: PF, iw: PI, r
                                given.unsafe_offset((Int(first) + t) * n * Int(spec[unsafe_offset=IV_NT])))
 
 
-def dae_ends_kernel[IMPLICIT: Bool, M: Int](prm: PF, spec: PI, ws: PF, iw: PI, pair: PF, given: PF, whole: PI, y_bar: PF,
-                                            yp_bar: PF, args_bar: PF, first: Int32, count: Int32):
+def dae_ends_kernel[IMPLICIT: Bool, M: Int](prm: PF, spec: PI, ws: PF, iw: PI, pair: PF, y0: PF, yp0: PF, given: PF, whole: PI,
+                                            y_bar: PF, yp_bar: PF, args_bar: PF, first: Int32, count: Int32, guessed: Int32):
     """State first + t's answers."""
     var t = _gid()
     if t >= Int(count):
@@ -78,7 +78,8 @@ def dae_ends_kernel[IMPLICIT: Bool, M: Int](prm: PF, spec: PI, ws: PF, iw: PI, p
     var n = Int(spec[unsafe_offset=IV_N])
     var b = Int(first) + t
     dae_pull_end[IMPLICIT, M](prm, spec, ws.unsafe_offset(t * dae_pull_words(M, spec)), iw.unsafe_offset(t * dae_pull_ints(n)),
-                              pair.unsafe_offset(2 * b * n), given.unsafe_offset(b * n * Int(spec[unsafe_offset=IV_NT])),
+                              pair.unsafe_offset(2 * b * n), y0.unsafe_offset(b * n), yp0.unsafe_offset(b * n), guessed != Int32(0),
+                              given.unsafe_offset(b * n * Int(spec[unsafe_offset=IV_NT])),
                               whole[unsafe_offset=t] != Int32(0), y_bar.unsafe_offset(b * n), yp_bar.unsafe_offset(b * n),
                               args_bar.unsafe_offset(b * Int(spec[unsafe_offset=IV_NARGS])))
 
@@ -217,6 +218,8 @@ def dae_pull_device[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call
     var prm = _up_bound(ctx, Int(c.unsafe_ptr()), p[IV_FLOATS], False, p, IV_LEN)
     var given = _up(ctx, call.given, B * n * p[IV_NT], call.given_there)
     var pair = device_view[DType.float32](ctx, call.pair, 2 * B * n)
+    var y0 = _up(ctx, call.start.y0, B * n, call.start.y0_there)
+    var yp0 = _guess(ctx, call.start, B * n)
     var y_bar = answer_words[DType.float32](ctx, call.y_bar, B * n, call.there)
     var yp_bar = answer_words[DType.float32](ctx, call.yp_bar, B * n, call.there)
     var args_bar = answer_words[DType.float32](ctx, call.args_bar, B * k, call.there)
@@ -242,9 +245,9 @@ def dae_pull_device[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call
             _ = own^
         var ends = whole.create_sub_buffer[DType.int32](at, part)
         ctx.enqueue_function[dae_ends_kernel[IMPLICIT, M]](
-            prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), pair.unsafe_ptr(), given.unsafe_ptr(),
-            ends.unsafe_ptr(), y_bar.unsafe_ptr(), yp_bar.unsafe_ptr(), args_bar.unsafe_ptr(), Int32(call.first + at), Int32(part),
-            grid_dim=(_grid(part), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), pair.unsafe_ptr(), y0.unsafe_ptr(),
+            yp0.unsafe_ptr(), given.unsafe_ptr(), ends.unsafe_ptr(), y_bar.unsafe_ptr(), yp_bar.unsafe_ptr(), args_bar.unsafe_ptr(),
+            Int32(call.first + at), Int32(part), Int32(0 if call.start.yp0 == 0 else 1), grid_dim=(_grid(part), 1, 1), block_dim=(OPT_TPB, 1, 1))
         _ = ends^
         at += part
     _land(ctx, y_bar, call.first * n, call.count * n, call.y_bar, call.there)
@@ -255,6 +258,8 @@ def dae_pull_device[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call
     _ = prm^
     _ = given^
     _ = pair^
+    _ = y0^
+    _ = yp0^
     _ = y_bar^
     _ = yp_bar^
     _ = args_bar^

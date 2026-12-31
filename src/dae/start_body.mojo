@@ -8,7 +8,8 @@ WHAT MOVES. Q is the orthogonal projector onto the null space of M = dF/ds: the 
 the equations, so the algebraic part of the state. The correction is one vector x of n numbers, y = y0 + Q x and
 s = s0 + (I - Q) x: the algebraic components of the state and the slopes of the others. Where M has columns of zeros, as a
 semi-explicit system's, Q is the diagonal of those columns, and the differential components of y0 stay to the bit. The
-algebraic components' slopes stay as they were guessed: F does not fix them.
+algebraic components' slopes stay as they were guessed: F does not fix them. Q is taken once, at the pair that was given: where
+the null space turns with the state, the pair is then a function of what was given and not of the iteration's path.
 
 INDEX. dF/dx = J Q + M (I - Q) =: B, which is nonsingular exactly where the matrix pencil has index 1 (Griepentrog and Maerz,
 Differential-Algebraic Equations and Their Numerical Treatment, 1986). B is scaled, rows then columns, by its largest entries;
@@ -22,12 +23,19 @@ THE ITERATION: Newton's with fresh matrices, the step halved until the next corr
 natural monotonicity test: Deuflhard, Newton Methods for Nonlinear Problems, 2.1), to the rounding of the state or until a
 correction under a tenth of the tolerances shrinks no more.
 
-THE GRADIENT, Q held: with a number's gradient (yb, sb) in the pair, B^T nu = Q yb + (I - Q) sb; that in y0 is yb - J^T nu, in s0
-sb - M^T nu, in args -(dF/dargs)^T nu. Q is held exactly where the null space of M does not turn with the state.
+THE GRADIENT is that of the pair as defined above, whatever M is. With a number's gradient (yb, sb) in the pair, B^T nu =
+Q yb + (I - Q) sb gives, Q held, y1 = yb - J^T nu in y0, s1 = sb - M^T nu in s0 and -(dF/dargs)^T nu in args. Where M is not a matrix
+of numbers Q moves with (y0, s0, args) too: dQ = -(M+ dM Q) - (M+ dM Q)^T for a rank that holds, M+ the pseudoinverse, and the pair
+moves by (dQ x, -dQ x). So the gradient has in addition that of
+  - p^T M (y - y0) + q^T M s1,   B0^T p = y1,   B0^T q = s - s0,
+in the M of the given pair, p, q and the vectors held (`dae_form_pull`); B0 is B there. docs/families/dae.md derives it.
 
 One thread; the caller's words only; no state."""
 from core.lu_inverse import lu_inverse
-from dae.system import dae_evaluate, dae_load_args, dae_matrices, dae_pull, dae_residual, dae_scratch_head
+from dae.system import (
+    dae_evaluate, dae_form_pull, dae_form_scratch, dae_load_args, dae_mass_moves, dae_matrices, dae_pull, dae_residual,
+    dae_scratch_head,
+)
 from optimize.words import IC_DIR, IV_FUN_SLOTS, IV_N, IV_NARGS, IV_PB
 from pkpd.bodies import (
     FPtr, IPtr, pk_a, pk_abs, pk_finite, pk_fma, pk_m, pk_max, pk_onenorm, pk_q, pk_s, pk_sqrt,
@@ -136,10 +144,9 @@ def _projector(ws: FPtr, P: _Places):
             ws[unsafe_offset=P.q + k] = Float32(1)
 
 
-def _factored(prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, P: _Places) -> Bool:
-    """After J and M: Q, and the inverse of the scaled B at ws[P.w ..]; False where B is singular (module note)."""
+def _factored(ws: FPtr, piv: IPtr, P: _Places) -> Bool:
+    """After J, M and Q: the inverse of the scaled B at ws[P.w ..]; False where B is singular (module note)."""
     var n = P.n
-    _projector(ws, P)
     for k in range(n):
         for i in range(n):
             # B = J Q + M (I - Q) = M + (J - M) Q
@@ -184,11 +191,24 @@ def _correction(ws: FPtr, P: _Places, dst: Int):
 
 
 @always_inline
+def _transposed(ws: FPtr, P: _Places, src: Int, dst: Int):
+    """B^-T of the vector `src` into the vector `dst`: the inverse is transposed, and the two scales change places."""
+    var n = P.n
+    for i in range(n):
+        var acc = Float32(0)
+        for k in range(n):
+            acc = pk_fma(ws[unsafe_offset=P.w + k + i * n], pk_m(ws[unsafe_offset=_CS * n + k], ws[unsafe_offset=src * n + k]), acc)
+        ws[unsafe_offset=dst * n + i] = pk_m(ws[unsafe_offset=_RS * n + i], acc)
+
+
+@always_inline
 def _size(prm: FPtr, pb: Int, ws: FPtr, n: Int, x: Int) -> Float32:
-    """A correction's root mean square over atol + rtol max(|y|, |s|)."""
+    """A correction's root mean square over atol + rtol max(|y|, |s|); a component that does not move is 0, with an atol of 0 too."""
     var total = Float32(0)
     for i in range(n):
-        var most = pk_max(pk_abs(ws[unsafe_offset=SB_Y * n + i]), pk_abs(ws[unsafe_offset=SB_S * n + i]))
+        if ws[unsafe_offset=x * n + i] == Float32(0):
+            continue
+        var most =pk_max(pk_abs(ws[unsafe_offset=SB_Y * n + i]), pk_abs(ws[unsafe_offset=SB_S * n + i]))
         var part = pk_q(ws[unsafe_offset=x * n + i], pk_fma(most, prm[unsafe_offset=pb + i], prm[unsafe_offset=pb + n + i]))
         total = pk_fma(part, part, total)
     return pk_sqrt(pk_q(total, Float32(n)))
@@ -207,12 +227,15 @@ def _consistent[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, P: _
     var n = P.n
     var pb = Int(spec[unsafe_offset=IV_PB])
     var least = _rounding_norm(prm[unsafe_offset=pb])
-    for _ in range(_MAXITER):  # driver-loop: over the Newton steps
-        dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, Float32(0), SB_Y * n, SB_S * n)
-        if not dae_residual[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, _F * n):
-            return DAE_NO_START
+    dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, Float32(0), SB_Y * n, SB_S * n)
+    if not dae_residual[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, _F * n):
+        return DAE_NO_START
+    for turn in range(_MAXITER):  # driver-loop: over the Newton steps
+        # (the scratch and the residual are the pair's: the evaluation above, or the one the last step was accepted by)
         dae_matrices[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.j)
-        if not _factored(prm, spec, ws, piv, P):
+        if turn == 0:
+            _projector(ws, P)
+        if not _factored(ws, piv, P):
             return DAE_INDEX
         _correction(ws, P, _X)
         for i in range(n):
@@ -264,8 +287,14 @@ def dae_start_unit[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, y
 
 @always_inline
 def dae_turn_words(spec: IPtr) -> Int:
-    """The workspace of `dae_turn_unit`: the start's, args' gradient, the pair and its halves."""
-    return dae_start_words(spec) + Int(spec[unsafe_offset=IV_NARGS]) + 4 * Int(spec[unsafe_offset=IV_N])
+    """The workspace of `dae_turn_unit`: the start's, what `dae_start_back` takes behind it, the pair and its halves."""
+    return dae_start_words(spec) + dae_back_words(spec) + 4 * Int(spec[unsafe_offset=IV_N])
+
+
+@always_inline
+def dae_back_words(spec: IPtr) -> Int:
+    """`dae_start_back`'s words at `theta`: args' gradient, then `dae_form_pull`'s."""
+    return Int(spec[unsafe_offset=IV_NARGS]) + dae_form_scratch(spec)
 
 
 def dae_turn_unit[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, y0: FPtr, yp0: FPtr, guessed: Bool, given_y: FPtr,
@@ -275,7 +304,7 @@ def dae_turn_unit[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, y0
     var n = Int(spec[unsafe_offset=IV_N])
     var count = Int(spec[unsafe_offset=IV_NARGS])
     var theta = dae_start_words(spec)
-    var pair = theta + count
+    var pair = theta + dae_back_words(spec)
     var status = dae_start_unit[IMPLICIT](prm, spec, ws, piv, y0, yp0, guessed, ws.unsafe_offset(pair), ws.unsafe_offset(pair + 2 * n),
                                           ws.unsafe_offset(pair + 3 * n))
     for i in range(n):
@@ -284,39 +313,59 @@ def dae_turn_unit[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, y0
     for e in range(count):
         args_bar[unsafe_offset=e] = Float32(0)
     if status == DAE_START_OK:
-        dae_start_back[IMPLICIT](prm, spec, ws, piv, ws.unsafe_offset(pair), y_bar, yp_bar, args_bar, count, theta)
+        dae_start_back[IMPLICIT](prm, spec, ws, piv, ws.unsafe_offset(pair), y0, yp0, guessed, y_bar, yp_bar, args_bar, count, theta)
     return status
 
 
-def dae_start_back[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, pair: FPtr, y_bar: FPtr, yp_bar: FPtr,
-                                   args_bar: FPtr, count: Int, theta: Int):
+def dae_start_back[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, pair: FPtr, y0: FPtr, yp0: FPtr, guessed: Bool,
+                                   y_bar: FPtr, yp_bar: FPtr, args_bar: FPtr, count: Int, theta: Int):
     """The gradient (y_bar, yp_bar) of a number in the pair taken back to y0 and y'0, in place, and args' share added to
-    args_bar (`count` words); `theta`: the workspace's place of `count` words. The pair is `dae_start_unit`'s."""
+    args_bar (`count` words); `theta`: the workspace's place of `dae_back_words`. The pair is `dae_start_unit`'s of `y0`, `yp0` and
+    `guessed`. The matrices are made at the pair; where M is not a matrix of numbers also at what was given, before it for Q and
+    after it for B0 (module note)."""
     var n = Int(spec[unsafe_offset=IV_N])
     var P = _places(n)
     var along = prm[unsafe_offset=IC_DIR]
+    var moves = IMPLICIT or dae_mass_moves(spec)
     dae_load_args[IMPLICIT](prm, spec, n, ws, P.r)
-    for i in range(n):
-        ws[unsafe_offset=SB_Y * n + i] = pair[unsafe_offset=i]
-        ws[unsafe_offset=SB_S * n + i] = pk_m(along, pair[unsafe_offset=n + i])
     for e in range(count):
         ws[unsafe_offset=theta + e] = args_bar[unsafe_offset=e]
-    dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, Float32(0), SB_Y * n, SB_S * n)
-    dae_matrices[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.j)
-    _ = _factored(prm, spec, ws, piv, P)  # (the pair was found through the same matrix)
-    for i in range(n):  # Q yb + (I - Q) sb, sb = the gradient in the solver's slope
-        var acc = pk_m(along, yp_bar[unsafe_offset=i])
-        for k in range(n):
-            acc = pk_fma(ws[unsafe_offset=P.q + i + k * n], pk_s(y_bar[unsafe_offset=k], pk_m(along, yp_bar[unsafe_offset=k])), acc)
-        ws[unsafe_offset=_X * n + i] = pk_m(ws[unsafe_offset=_CS * n + i], acc)
-    for i in range(n):  # nu = B^-T of it: the inverse is transposed, and the two scales change places
-        var acc = Float32(0)
-        for k in range(n):
-            acc = pk_fma(ws[unsafe_offset=P.w + k + i * n], ws[unsafe_offset=_X * n + k], acc)
-        ws[unsafe_offset=_X2 * n + i] = pk_m(ws[unsafe_offset=_RS * n + i], acc)
-    dae_pull[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, _X2 * n, _YT * n, _ST * n, theta)
-    for i in range(n):
-        y_bar[unsafe_offset=i] = pk_s(y_bar[unsafe_offset=i], ws[unsafe_offset=_YT * n + i])
-        yp_bar[unsafe_offset=i] = pk_s(yp_bar[unsafe_offset=i], pk_m(along, ws[unsafe_offset=_ST * n + i]))
+    for visit in range(0 if moves else 1, 3 if moves else 2):  # driver-loop: over what was given, the pair, what was given again
+        for i in range(n):
+            if visit == 1:
+                ws[unsafe_offset=SB_Y * n + i] = pair[unsafe_offset=i]
+                ws[unsafe_offset=SB_S * n + i] = pk_m(along, pair[unsafe_offset=n + i])
+            else:
+                ws[unsafe_offset=SB_Y * n + i] = y0[unsafe_offset=i]
+                ws[unsafe_offset=SB_S * n + i] = pk_m(along, yp0[unsafe_offset=i]) if guessed else Float32(0)
+        dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, Float32(0), SB_Y * n, SB_S * n)
+        dae_matrices[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.j)
+        if visit == 0 or not moves:
+            _projector(ws, P)
+        if visit == 0:
+            continue
+        _ = _factored(ws, piv, P)  # (the pair was found through the same matrices)
+        if visit == 1:
+            for i in range(n):  # Q yb + (I - Q) sb, sb = the gradient in the solver's slope
+                var acc = pk_m(along, yp_bar[unsafe_offset=i])
+                for k in range(n):
+                    acc = pk_fma(ws[unsafe_offset=P.q + i + k * n], pk_s(y_bar[unsafe_offset=k], pk_m(along, yp_bar[unsafe_offset=k])), acc)
+                ws[unsafe_offset=_X * n + i] = acc
+            _transposed(ws, P, _X, _X2)  # nu
+            dae_pull[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, _X2 * n, _YT * n, _ST * n, theta)
+            for i in range(n):
+                y_bar[unsafe_offset=i] = pk_s(y_bar[unsafe_offset=i], ws[unsafe_offset=_YT * n + i])
+                yp_bar[unsafe_offset=i] = pk_s(yp_bar[unsafe_offset=i], pk_m(along, ws[unsafe_offset=_ST * n + i]))
+        else:  # Q's own share
+            for i in range(n):
+                ws[unsafe_offset=_YT * n + i] = y_bar[unsafe_offset=i]
+                ws[unsafe_offset=_ST * n + i] = pk_m(along, yp_bar[unsafe_offset=i])
+                ws[unsafe_offset=_F * n + i] = pk_s(pair[unsafe_offset=i], ws[unsafe_offset=SB_Y * n + i])
+                ws[unsafe_offset=_QX * n + i] = pk_s(pk_m(along, pair[unsafe_offset=n + i]), ws[unsafe_offset=SB_S * n + i])
+            _transposed(ws, P, _YT, _X)
+            _transposed(ws, P, _QX, _X2)
+            for part in range(2):  # small-loop(the two products of the module note)
+                dae_form_pull[IMPLICIT](prm, spec, n, ws, P.r, (_X if part == 0 else _X2) * n, (_F if part == 0 else _ST) * n,
+                                        Float32(-1) if part == 0 else Float32(1), theta + count, y_bar, yp_bar, theta)
     for e in range(count):
         args_bar[unsafe_offset=e] = ws[unsafe_offset=theta + e]

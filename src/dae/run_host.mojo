@@ -108,8 +108,12 @@ def dae_pull_host[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call: 
     var chunks = len(call.chunks)
     var tasks = _tasks(call.count, work)
     var part = ceildiv(call.count, tasks)
+    var guessed = call.start.yp0 != 0
+    var y0 = call.start.y0
+    var yp0 = call.start.yp0 if guessed else y0
 
-    def task(u: Int) {imm call, imm spec, imm prm, imm words, imm row, imm chunks, imm part, imm n, imm k, imm m}:
+    def task(u: Int) {imm call, imm spec, imm prm, imm words, imm row, imm chunks, imm part, imm guessed, imm y0, imm yp0, imm n, imm k,
+                      imm m}:
         var ws = List[Float32](unsafe_uninit_length=words)
         var iw = List[Int32](length=dae_pull_ints(n), fill=Int32(0))
         var wp = _f(Int(ws.unsafe_ptr()))
@@ -123,8 +127,8 @@ def dae_pull_host[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call: 
                     var which = chunks - 1 - back
                     dae_pull_rows[IMPLICIT, M](_f(prm), _i(spec), wp, ip, _f(call.chunks[which]).unsafe_offset(t * row),
                                                Int(call.counts[which][t]), given)
-            dae_pull_end[IMPLICIT, M](_f(prm), _i(spec), wp, ip, _f(call.pair).unsafe_offset(2 * b * n), given,
-                                      call.whole[t] != Int32(0), _f(call.y_bar).unsafe_offset(b * n),
+            dae_pull_end[IMPLICIT, M](_f(prm), _i(spec), wp, ip, _f(call.pair).unsafe_offset(2 * b * n), _f(y0).unsafe_offset(b * n),
+                                      _f(yp0).unsafe_offset(b * n), guessed, given, call.whole[t] != Int32(0), _f(call.y_bar).unsafe_offset(b * n),
                                       _f(call.yp_bar).unsafe_offset(b * n), _f(call.args_bar).unsafe_offset(b * k))
         _ = ws^
         _ = iw^

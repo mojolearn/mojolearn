@@ -12,6 +12,11 @@ of t_eval are theirs; here is the system alone (dae/system.mojo has its evaluati
          Wanner's for a mass matrix (Solving Ordinary Differential Equations II, IV.8) with M y'_0 in the place of f(t_0, y_0)
 Both methods are stiffly accurate, so the algebraic equations hold at every step's end to the Newton tolerance.
 
+THE ERROR OF AN ALGEBRAIC COMPONENT is tested as any other's. Radau's estimate is filtered by the solve above: M takes the
+algebraic equations' rows out of the right-hand side, so what is left in an algebraic component is what the differential ones'
+error makes of it. BDF's is a constant times d, unfiltered, IDA's default: for index 1 the component converges at the method's
+order (Brenan, Campbell and Petzold, 5.4.2), and leaving it out of the test, IDA's option for index 2, would let it be wrong.
+
 THE FIRST STEP is IDA's: the smaller of a thousandth of the interval and half a unit of the slope's scaled norm (Brenan,
 Campbell and Petzold, Numerical Solution of Initial-Value Problems in Differential-Algebraic Equations, 5.2); first_step
 otherwise. The start is a consistent pair (dae/start_body.mojo).

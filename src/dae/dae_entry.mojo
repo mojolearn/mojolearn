@@ -204,8 +204,11 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
         if q[unsafe_offset=_I_MASS_COLS] != n or q[unsafe_offset=_I_MASS_COUNT] != n * n:
             raise Error("ValueError: " + where + ": mass must be a (" + String(n) + ", " + String(n) + ") matrix, a row an equation, or a "
                         + "program that answers one, got " + String(q[unsafe_offset=_I_MASS_COUNT]) + " numbers")
+        var numbers = f5_floats(a[unsafe_offset=_A_MASS])
         for k in range(n * n):  # admission: the matrix
-            mass.append(Float32(f5_floats(a[unsafe_offset=_A_MASS])[unsafe_offset=k]))
+            mass.append(Float32(numbers[unsafe_offset=k]))
+            if not (abs(mass[k]) < _nd_inf()):
+                raise Error("ValueError: " + where + ": mass must hold finite float32 numbers")
     var events = List[Float32]()
     var ne = 0
     if q[unsafe_offset=_I_EVENTS] != 0:
@@ -418,7 +421,7 @@ def _solve_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var most = opt_range(words + ints + row, B)
     var iw = List[Int32](length=most * ints, fill=Int32(0))
     var ws = List[Float32](unsafe_uninit_length=most * words if MEMBER_ROUTE_COLUMN_HOST else 1)
-    var pull = DaePull(pairs.pair, a[unsafe_offset=_A_GIVEN], given_there, at[0], at[1], at[2], lent)
+    var pull = DaePull(_start_of(a, q), pairs.pair, a[unsafe_offset=_A_GIVEN], given_there, at[0], at[1], at[2], lent)
     var stopped = 0
     var first = 0
     while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)

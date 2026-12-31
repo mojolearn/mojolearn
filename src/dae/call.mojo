@@ -54,15 +54,18 @@ struct DaePull(Movable):
     var chunks: List[Int]
     var counts: List[List[Int32]]
     var whole: List[Int32]  # 1: the state's integration reached its end
+    var start: DaeStart     # what the pairs were made from
     var pair: Int           # every state's; a GPU library's: on the device
-    var given: Int          # every state's gradient, (B, n, times)
+    var given: Int         # every state's gradient, (B, n, times)
     var given_there: Bool
     var y_bar: Int          # every state's answers
     var yp_bar: Int
     var args_bar: Int
     var there: Bool         # the answers are device memory
 
-    def __init__(out self, pair: Int, given: Int, given_there: Bool, y_bar: Int, yp_bar: Int, args_bar: Int, there: Bool):
+    def __init__(out self, var start: DaeStart, pair: Int, given: Int, given_there: Bool, y_bar: Int, yp_bar: Int, args_bar: Int,
+                 there: Bool):
+        self.start = start^
         self.first = 0
         self.count = 0
         self.chunks = List[Int]()

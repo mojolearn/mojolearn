@@ -20,7 +20,7 @@ A state's rows come in chunks, the last first; what the backward pass holds betw
 the caller's words only; no state."""
 from checks.numerics import _nd_nan
 from core.lu_inverse import lu_solve
-from dae.start_body import SB_S, SB_Y, dae_start_back, dae_start_words
+from dae.start_body import SB_S, SB_Y, dae_back_words, dae_start_back, dae_start_words
 from dae.stepper import (
     DK_HEAD, DK_NEXT, DK_OLD, DK_ORDER, DK_PRIOR, dae_kept_words, dae_radau_rate, dae_stage_slope,
 )
@@ -33,7 +33,7 @@ from pkpd.ode_bodies import (
 )
 
 comptime _ROWS = 8        # the differences' gradients: rows 0 .. 6 are used
-comptime _TURNS = 108     # three 6 x 6 matrices of a rescaling
+comptime _TURNS = 72      # two 6 x 6 matrices of a rescaling
 
 comptime PI_NEXT = 0      # the answered time whose gradient comes next
 comptime PI_PIVOTS = 1
@@ -48,7 +48,7 @@ struct _Pull(Copyable, Movable):
     var k: Int
     var j: Int      # J; M is the scratch's head
     var r: Int
-    var theta: Int
+    var theta: Int  # args' gradient, and behind it what the start's own backward takes (`dae_back_words`)
     var bars: Int   # _ROWS x n: the gradients in the differences, or row 0 the gradient in the state
     var next: Int   # the same, being made
     var mu: Int     # 3 n
@@ -65,7 +65,7 @@ def _pull_places(method: Int, spec: IPtr) -> _Pull:
     var k = Int(spec[unsafe_offset=IV_NARGS])
     var whole = dae_start_words(spec)
     var r = whole - Int(spec[unsafe_offset=IV_FUN_SLOTS]) - dae_scratch_head(n)
-    var bars = whole + k
+    var bars = whole + dae_back_words(spec)
     var next = bars + _ROWS * n
     var mu = next + _ROWS * n
     var turns = mu + 5 * n
@@ -263,10 +263,10 @@ def dae_pull_rows[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: I
     iw[unsafe_offset=PI_NEXT] = Int32(j)
 
 
-def dae_pull_end[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, pair: FPtr, given: FPtr, whole: Bool,
-                                         y_bar: FPtr, yp_bar: FPtr, args_bar: FPtr):
-    """After a state's first rows: its answers, the gradients in y0, y'0 and args. `whole`: the integration reached its end; else
-    they are NaN."""
+def dae_pull_end[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, pair: FPtr, y0: FPtr, yp0: FPtr, guessed: Bool,
+                                         given: FPtr, whole: Bool, y_bar: FPtr, yp_bar: FPtr, args_bar: FPtr):
+    """After a state's first rows: its answers, the gradients in y0, y'0 and args. `pair`: the consistent start of `y0`, `yp0` and
+    `guessed` (dae/start_body.mojo). `whole`: the integration reached its end; else they are NaN."""
     var P = _pull_places(M, spec)
     var n = P.n
     if not whole:
@@ -285,4 +285,5 @@ def dae_pull_end[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IP
         yp_bar[unsafe_offset=i] = pk_m(along, ws[unsafe_offset=P.bars + n + i])
     for e in range(P.k):
         args_bar[unsafe_offset=e] = ws[unsafe_offset=P.theta + e]
-    dae_start_back[IMPLICIT](prm, spec, ws, iw.unsafe_offset(PI_PIVOTS), pair, y_bar, yp_bar, args_bar, P.k, P.theta)
+    dae_start_back[IMPLICIT](prm, spec, ws, iw.unsafe_offset(PI_PIVOTS), pair, y0, yp0, guessed, y_bar, yp_bar, args_bar, P.k,
+                             P.theta)

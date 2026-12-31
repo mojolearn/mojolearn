@@ -254,7 +254,12 @@ trait ImplicitSystem:
 
 #: A MIXED system's Newton correction, in units of the tolerance, that ends the iteration when it stops shrinking: the
 #: residual of an equation that joins a large and a small component is known to the large one's rounding only, and a tenth of
-#: what the error test allows is no reason to refuse a step
+#: what the error test allows is no reason to refuse a step. y1 + y2 = 1 in float32 is known to 6e-8, so a y2 near 0 with atol 1e-6
+#: moves by 0.06 of its tolerance for ever: above the Newton tolerance (0.03 at most), and a shorter step changes nothing, since
+#: the equation has no h: without the rule the step is halved until it is refused. WHAT IT CHANGES: such a step is accepted
+#: with its last correction, at most 0.1 of the tolerance, left out, where the Newton tolerance would leave 0.03. An iteration
+#: that shrinks as it should never meets it, nor does an ordinary equation (MIXED is False: no instruction). The 0.1 is
+#: reasoned, not fitted to a run
 comptime _NOISE_NORM = Float32(0.1)
 
 
