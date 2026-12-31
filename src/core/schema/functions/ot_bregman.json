@@ -14,7 +14,9 @@
       "X_s": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "dtype_pack": {"int": 30}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.ot.bregman.{fn}: X_s has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The points of the first side, a point a row, (m, d); (m,) for points on a line."},
       "X_t": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 41}, "extents_pack": {"int": 42}, "dtype_pack": {"int": 40}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.ot.bregman.{fn}: X_t has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The points of the second side, (n, d); (n,) for points on a line."},
       "a": {"role": "weights", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.bregman.{fn}: a has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the first points, (m,). None: equal weights that sum to 1."},
-      "b": {"role": "weights", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.bregman.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the second points, (n,). None: equal weights that sum to 1."}
+      "b": {"role": "weights", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.bregman.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the second points, (n,). None: equal weights that sum to 1."},
+      "warmstart_f": {"role": "data", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 10}, "rank_pack": {"int": 101}, "extents_pack": {"int": 102}, "dtype_pack": {"int": 100}, "device_read": ["F32", "F64"], "python_tuple": {"param": "warmstart", "item": 0}, "doc": "The first of warmstart: the logarithms of the first side's scalings to begin from, (m,), alpha / reg of an earlier call's log. None: the scalings 1 / m."},
+      "warmstart_g": {"role": "data", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "dtype_pack": {"int": 110}, "device_read": ["F32", "F64"], "python_tuple": {"param": "warmstart", "item": 1}, "doc": "The second of warmstart: those of the second side, (n,), beta / reg of an earlier call's log."}
     },
     "params": {
       "reg": {"type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.ot.bregman: reg must be a real number, got bool", "TypeError: mojolearn.ot.bregman: reg must be a real number, got str", "TypeError: mojolearn.ot.bregman: reg must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of the regularization, above 0."},
@@ -37,10 +39,10 @@
     {
       "name": "empirical_sinkhorn",
       "doc": "The entropic optimal transport plan between two clouds of points: ot.sinkhorn of their cost matrix. Returns P, (m, n), float32; with log=True also sinkhorn's log. In a recording mojolearn.ops Session P carries gradients in the points and the weights. Example: empirical_sinkhorn([[0.], [1.]], [[0.], [1.]], 1.0) is [[0.3655, 0.1345], [0.1345, 0.3655]].",
-      "signature": ["X_s", "X_t", "reg", "a", "b", "metric", "numIterMax", "stopThr", "isLazy", "batchSize", "verbose", "log", "warn", "*", "method", "tau", "grad", "device"],
+      "signature": ["X_s", "X_t", "reg", "a", "b", "metric", "numIterMax", "stopThr", "isLazy", "batchSize", "verbose", "log", "warn", "warmstart_f", "warmstart_g", "*", "method", "tau", "grad", "device"],
       "entry": {"operation": 5},
       "fixed": [{"int": 130, "value": 0}],
-      "arrays": ["X_s", "X_t", "a", "b"],
+      "arrays": ["X_s", "X_t", "a", "b", "warmstart_f", "warmstart_g"],
       "params": ["reg", "metric", "numIterMax", "stopThr", "isLazy", "batchSize", "verbose", "log", "warn", "method", "tau", "grad", "device"],
       "outputs": [
         {"name": "P", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (m, n)."},
@@ -56,10 +58,10 @@
     {
       "name": "empirical_sinkhorn2",
       "doc": "The cost of the entropic optimal transport plan between two clouds of points: ot.sinkhorn2 of their cost matrix. Returns one number, float32; with log=True also sinkhorn's log. In a recording mojolearn.ops Session it carries gradients in the points and the weights. Example: empirical_sinkhorn2([[0.], [1.]], [[0.], [1.]], 1.0) is 0.2689.",
-      "signature": ["X_s", "X_t", "reg", "a", "b", "metric", "numIterMax", "stopThr", "isLazy", "batchSize", "verbose", "log", "warn", "*", "method", "tau", "returnCost", "grad", "device"],
+      "signature": ["X_s", "X_t", "reg", "a", "b", "metric", "numIterMax", "stopThr", "isLazy", "batchSize", "verbose", "log", "warn", "warmstart_f", "warmstart_g", "*", "method", "tau", "returnCost", "grad", "device"],
       "entry": {"operation": 5},
       "fixed": [{"int": 130, "value": 1}],
-      "arrays": ["X_s", "X_t", "a", "b"],
+      "arrays": ["X_s", "X_t", "a", "b", "warmstart_f", "warmstart_g"],
       "params": ["reg", "metric", "numIterMax", "stopThr", "isLazy", "batchSize", "verbose", "log", "warn", "method", "tau", "returnCost", "grad", "device"],
       "outputs": [
         {"name": "W", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The cost."},

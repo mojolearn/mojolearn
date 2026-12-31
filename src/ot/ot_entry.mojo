@@ -602,6 +602,7 @@ def _empirical(q: _Request) raises -> Int:
     var a = _weights(r, q, _A_A, String("a"), m)
     var b = _weights(r, q, _A_B, String("b"), n)
     var ask = _asked(q, m, n, a, b, cost)
+    _starts(r, q, ask)
     _looked(r, q)
     ask.b = _even_columns(r, a, b, m, n, 1)
     return _balanced(r, q, ask)
@@ -1077,13 +1078,15 @@ def _plan_vjp(q: _Request) raises -> Int:
 
 def _transport_names() -> List[String]:
     return [String("cost_"), String("coupling_"), String("mu_s"), String("mu_t"), String("xs_"), String("xt_"), String("alpha_"),
-            String("beta_")]
+            String("beta_"), String("transp_Xs_")]
 
 
 def _transport_new() raises -> Int:
     """What a transport object holds before its fit: nothing."""
-    var fields = FnResult(_transport_names(), List[Int](length=8, fill=FN_F32))
-    for k in range(8):  # small-loop(the object's arrays)
+    var names = _transport_names()
+    var count = len(names)
+    var fields = FnResult(names^, List[Int](length=count, fill=FN_F32))
+    for k in range(count):  # small-loop(the object's arrays)
         _ = fields.alloc(k, [0])
     return fields.mint()
 
@@ -1167,6 +1170,11 @@ def _transport_fit(q: _Request, entropic: Bool) raises -> Int:
     out.put(r, names[5], [n, y.dims[1]], y_at)
     out.put(r, names[6], [m], alpha)
     out.put(r, names[7], [n], beta)
+    if q.whole(_Q_FORM) == 0:
+        out.put(r, names[8], [0], 0)
+    else:  # fit_transform: the fitted samples themselves, by the plan
+        var moved_at = _shared(r, plan, y_at, m, n, y.dims[1])
+        out.put(r, names[8], [m, y.dims[1]], moved_at)
     return out.mint(r)
 
 

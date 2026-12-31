@@ -173,7 +173,7 @@
     {
       "name": "sinkhorn",
       "doc": "The entropic optimal transport plan: the P that minimizes sum(P * M) + reg sum(P log P) with rows that sum to a and columns to b, by Sinkhorn's scalings. Returns P, (m, n), float32; b with several columns, (n, h), is h problems that share a and M, solved together, and answers their h costs, as sinkhorn2. With log=True also a log with err, niter, the scalings u and v (P = u K v, K = exp(-M / reg)) and the potentials alpha = reg log u and beta = reg log v. A warning says when it did not converge. In a recording mojolearn.ops Session P carries gradients in M, a and b (grad says how). Example: sinkhorn([0.5, 0.5], [0.5, 0.5], [[0., 1.], [1., 0.]], 1.0) is [[0.3655, 0.1345], [0.1345, 0.3655]].",
-      "signature": ["a", "b", "M", "reg", "method", "numItermax", "stopThr", "verbose", "log", "warn", "*", "warmstart_f", "warmstart_g", "tau", "epsilon0", "numInnerItermax", "grad", "device"],
+      "signature": ["a", "b", "M", "reg", "method", "numItermax", "stopThr", "verbose", "log", "warn", "warmstart_f", "warmstart_g", "*", "tau", "epsilon0", "numInnerItermax", "grad", "device"],
       "entry": {"operation": 4},
       "fixed": [{"int": 130, "value": 0}],
       "arrays": [{"like": "a", "none_positional": true}, {"like": "b", "none_positional": true, "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "warmstart_f", "warmstart_g"],
@@ -193,7 +193,7 @@
     {
       "name": "sinkhorn2",
       "doc": "The cost of the entropic optimal transport plan, sum(P * M) of sinkhorn's P, or with returnCost='total' what the regularized problem minimizes, sum(P * M) + reg KL(P, a b'). Returns one number, float32, or one a column of b. With log=True also sinkhorn's log. In a recording mojolearn.ops Session it carries gradients in M, a and b. Example: sinkhorn2([0.5, 0.5], [0.5, 0.5], [[0., 1.], [1., 0.]], 1.0) is 0.2689, 1 / (1 + e).",
-      "signature": ["a", "b", "M", "reg", "method", "numItermax", "stopThr", "verbose", "log", "warn", "*", "warmstart_f", "warmstart_g", "tau", "epsilon0", "numInnerItermax", "returnCost", "grad", "device"],
+      "signature": ["a", "b", "M", "reg", "method", "numItermax", "stopThr", "verbose", "log", "warn", "warmstart_f", "warmstart_g", "*", "tau", "epsilon0", "numInnerItermax", "returnCost", "grad", "device"],
       "entry": {"operation": 4},
       "fixed": [{"int": 130, "value": 1}],
       "arrays": [{"like": "a", "none_positional": true}, {"like": "b", "none_positional": true, "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "warmstart_f", "warmstart_g"],
@@ -212,7 +212,7 @@
     {
       "name": "sinkhorn_unbalanced",
       "doc": "The entropic transport plan between weights that need not agree: the P that minimizes sum(P * M) + reg Omega(P) + reg_m KL(P 1, a) + reg_m KL(P' 1, b), so that mass far from everything is not moved. Omega is the divergence from a b' (reg_type='kl'), or from c, or sum(P log P - P) (reg_type='entropy'). Returns P, (m, n), float32; b of several columns answers their costs. With log=True also sinkhorn's log; its err is how much the scalings changed. In a recording mojolearn.ops Session P carries gradients in M, a, b and c, for a finite reg_m. Example: with M = [[0.]], a = b = [1.] and any reg and reg_m, P is [[1.]].",
-      "signature": ["a", "b", "M", "reg", "reg_m", "method", "reg_type", "c", "numItermax", "stopThr", "verbose", "log", "*", "warmstart_f", "warmstart_g", "tau", "warn", "device"],
+      "signature": ["a", "b", "M", "reg", "reg_m", "method", "reg_type", "c", "warmstart_f", "warmstart_g", "numItermax", "stopThr", "verbose", "log", "*", "tau", "warn", "device"],
       "entry": {"operation": 7},
       "fixed": [{"int": 130, "value": 0}],
       "arrays": [{"like": "a", "none_positional": true}, {"like": "b", "none_positional": true, "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "reg_m", {"like": "projections", "name": "c", "dtype_text": "TypeError: mojolearn.ot.{fn}: c has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "reg_type='kl': the reference plan, (m, n), not negative. None: a b'."}, "warmstart_f", "warmstart_g"],
@@ -229,7 +229,7 @@
     {
       "name": "sinkhorn_unbalanced2",
       "doc": "The cost of the entropic unbalanced transport plan, sum(P * M) of sinkhorn_unbalanced's P, or with returnCost='total' all that the problem minimizes. Returns one number, float32, or one a column of b ('linear' only). With log=True also the log. In a recording mojolearn.ops Session it carries gradients in M, a, b and c, for a finite reg_m. Example: with M = [[0.]] and a = b = [1.] it is 0.",
-      "signature": ["a", "b", "M", "reg", "reg_m", "method", "reg_type", "c", "returnCost", "numItermax", "stopThr", "verbose", "log", "*", "warmstart_f", "warmstart_g", "tau", "warn", "device"],
+      "signature": ["a", "b", "M", "reg", "reg_m", "method", "reg_type", "c", "warmstart_f", "warmstart_g", "returnCost", "numItermax", "stopThr", "verbose", "log", "*", "tau", "warn", "device"],
       "entry": {"operation": 7},
       "fixed": [{"int": 130, "value": 1}],
       "arrays": [{"like": "a", "none_positional": true}, {"like": "b", "none_positional": true, "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "reg_m", {"like": "projections", "name": "c", "dtype_text": "TypeError: mojolearn.ot.{fn}: c has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "reg_type='kl': the reference plan, (m, n), not negative. None: a b'."}, "warmstart_f", "warmstart_g"],

@@ -885,30 +885,46 @@ def _shared(mut s: RuleStatement, plan: Int, image: Int) raises -> Int:
     return s.p.div(s.p.matmul(plan, image), s.p.sum(plan, [1]))
 
 
+def _is_fit(name: String) -> Bool:
+    """Whether it is a transport's fit, alone or with the move of its samples."""
+    return name.startswith("ot.da.sinkhorn_transport_fit") or name.startswith("ot.da.emd_transport_fit")
+
+
 def _transport(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """The fits' cost, plan and points, and the two maps."""
-    if call.name == "ot.da.sinkhorn_transport_fit" or call.name == "ot.da.emd_transport_fit":
+    """The fits' cost, plan and points, their moved samples (transp_Xs_, output 8), and the two maps."""
+    if _is_fit(call.name):
         var x = matrix_points(s, s.arg(String("Xs")))
         var y = matrix_points(s, s.arg(String("Xt")))
         if x < 0 or y < 0:
             return -1
         if call.output == 4 or call.output == 5:
             return s.p.scale(x if call.output == 4 else y, Float32(1))
-        if call.is_text("norm") or s.arg(String("ys")) >= 0 or call.output > 1:
+        var moves = call.output == 8 and call.name.endswith("_transform")
+        if call.is_text("norm") or s.arg(String("ys")) >= 0 or (call.output > 1 and not moves):
             return -1
         var cost = cost_between(s, call, x, y, -1)
         if call.output == 0:
             return cost
-        if call.name == "ot.da.emd_transport_fit":
+        var exact = call.name.startswith("ot.da.emd_transport_fit")
+        if exact and not moves:
             return -1  # (an exact plan stands still between two jumps)
         var given = Given()
-        given.add(String("M"), cost)
+        given.add(String("M"), s.hold(cost) if exact else cost)
         var named = Named()
-        named.real(String("reg"), call.real("reg_e", 1.0))
-        named.text(String("method"), call.text("method", "sinkhorn_log"))
-        named.whole(String("numItermax"), call.whole("max_iter", 1000))
-        named.real(String("stopThr"), call.real("tol", 1e-8))
-        return asked(s, String("ot.sinkhorn"), given, named, call.out_shape.dims())
+        if exact:
+            named.whole(String("numItermax"), call.whole("max_iter", 100000))
+        else:
+            named.real(String("reg"), call.real("reg_e", 1.0))
+            named.text(String("method"), call.text("method", "sinkhorn_log"))
+            named.whole(String("numItermax"), call.whole("max_iter", 1000))
+            named.real(String("stopThr"), call.real("tol", 1e-8))
+        var plan = asked(s, String("ot.emd") if exact else String("ot.sinkhorn"), given, named, [s.p.dim(x, 0), s.p.dim(y, 0)])
+        if not moves:
+            return plan
+        var made = _shared(s, s.hold(plan) if exact else plan, y)
+        var answer = s.answer
+        stated_checked_by_size(s, made, answer)
+        return made
     var back = call.name == "ot.da.inverse_transport_map"
     var x = matrix_points(s, s.arg(String("Xt") if back else String("Xs")))
     var known = matrix_points(s, s.arg(String("xt_") if back else String("xs_")))
@@ -990,8 +1006,9 @@ struct OtRules(RuleFamily):
             return _ENTROPIC_GROMOV
         if name == "ot.sliced_wasserstein_distance" or name == "ot.max_sliced_wasserstein_distance":
             return _SLICED
-        if (name == "ot.da.sinkhorn_transport_fit" or name == "ot.da.emd_transport_fit" or name == "ot.da.transport_map"
-                or name == "ot.da.inverse_transport_map"):
+        if (name == "ot.da.sinkhorn_transport_fit" or name == "ot.da.emd_transport_fit"
+                or name == "ot.da.sinkhorn_transport_fit_transform" or name == "ot.da.emd_transport_fit_transform"
+                or name == "ot.da.transport_map" or name == "ot.da.inverse_transport_map"):
             return _TRANSPORT
         return -1
 
@@ -1025,8 +1042,8 @@ struct OtRules(RuleFamily):
         if name == "ot.plan_vjp":
             return String(". It is itself the gradient of a plan, and a second derivative of one is not offered")
         if name.startswith("ot.da."):
-            return String(". The rule of a fit serves cost_ and coupling_ in Xs and Xt without norm and labels (an exact plan has none); "
-                          + "that of the maps their answer in every array but xs_ of the continuous map")
+            return String(". The rule of a fit serves cost_, coupling_ (an exact plan has none) and a fit_transform's transp_Xs_ in Xs "
+                          + "and Xt without norm and labels; that of the maps their answer in every array but xs_ of the continuous map")
         if name == "ot.gromov.entropic_gromov_wasserstein" or name == "ot.gromov.entropic_gromov_wasserstein2":
             return String(". Its rule serves the first answer in C1, C2, p and q; of solver='PPA', whose plan is no regularized one, "
                           + "entropic_gromov_wasserstein2, the cost of the plan, alone")
@@ -1036,7 +1053,8 @@ struct OtRules(RuleFamily):
     def constants(call: RuleCall) raises -> List[String]:
         """What an answer does not depend on: where an iteration begins."""
         var none = List[String]()
-        if call.name == "ot.sinkhorn" or call.name == "ot.sinkhorn2" or call.name.startswith("ot.sinkhorn_unbalanced"):
+        if (call.name == "ot.sinkhorn" or call.name == "ot.sinkhorn2" or call.name.startswith("ot.sinkhorn_unbalanced")
+                or call.name == "ot.bregman.empirical_sinkhorn" or call.name == "ot.bregman.empirical_sinkhorn2"):
             none.append(String("warmstart_f"))
             none.append(String("warmstart_g"))
         elif call.name == "ot.lp.free_support_barycenter":
