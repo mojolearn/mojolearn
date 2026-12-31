@@ -44,7 +44,7 @@ The answer is one JSON object:
 | `methods`, `attributes` | of a class: what it does, and what it holds after a fit |
 | `devices`, `modes`, `facets` | where and how it runs |
 | `differentiable_in` | the arguments a gradient reaches: of a class `method.argument`, and `fit` for the arrays it was fitted on; of a layer or a loss, the method of the model that holds it |
-| `gradient_reason` | why there is no gradient: `integer`, `decision`, `order`, `draw`, `text`, `undefined`, or `owed` (the derivative is defined and has no rule); null where there is one |
+| `gradient_reason` | why there is no gradient: `integer`, `decision`, `order`, `draw`, `text`, `undefined`, `second` (it is itself a gradient, and has none of its own), or `owed` (the derivative is defined and has no rule); null where there is one |
 | `composable` | `node` (a call in a session), `member` (inside another estimator) or `no` |
 | `restrictions`, `host_crossings` | what it does not take; what returns to the host |
 | `example`, `recipes` | programs that use it |
