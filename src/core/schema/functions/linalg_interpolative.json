@@ -1,0 +1,135 @@
+{
+  "module": "linalg.interpolative",
+  "source": "lane w1236 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, More capabilities for 0.9.2): scipy.linalg.interpolative, with SciPy's names, argument order and return forms, on the typed entry interpolative/interpolative_fn_entry.mojo. Searched before adding: no public name chose columns by a precision or wrote a matrix in some of its own; linalg.qr's pivoted column order, qr, svd, the kit's products and solves, the counter-based normal numbers and the linear operators are the library's own, called.",
+  "note": "THE REQUEST is the linalg table's own layout (gemm/linalg_fn_entry.mojo THE REQUEST): input j at address 3 + j with its rank and extents at ints 16 + 9 j .. 24 + 9 j and its dtype at int 8 + j; addresses 0-2 the column's linalg, x_decomp and pkpd tables (the route row fills them); ints 0 rand, 1 the seed, 2 a seed is given, 3 its, 4 k; float 0 eps_or_k or eps. Arrays: 0 A or B, 1 proj or the second matrix, 2 idx. A LINEAR OPERATOR in A's place is its uint32 words, one axis. SciPy's seed and rand of this module are gone from it: each function takes rng.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.interpolative.v1", "layout": "descriptor", "host": "interpolative/interpolative_fn_entry.mojo interpolative_fn_v1", "device": "interpolative/interpolative_fn_entry.mojo interpolative_fn_v1", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
+      "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "A": {"role": "data", "dtypes": ["F32", "C64", "U32"], "device_read": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg.interpolative.{fn}: {name} has dtype {dtype_name}; it is a real or complex matrix (float32, float64, int32, int64, complex64 or complex128) or a LinearOperator", "doc": "The matrix (M, N), real or complex, or a real LinearOperator that has both matvec and rmatvec."},
+      "B": {"role": "data", "dtypes": ["F32", "C64"], "device_read": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg.interpolative.{fn}: {name} has dtype {dtype_name}; float32, float64, int32, int64, complex64 and complex128 arrays are supported", "doc": "The skeleton matrix (M, K): the first K columns that idx names."},
+      "proj": {"role": "data", "dtypes": ["F32", "C64"], "device_read": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.linalg.interpolative.{fn}: {name} has dtype {dtype_name}; float32, float64, int32, int64, complex64 and complex128 arrays are supported", "doc": "The interpolation coefficients (K, N - K), as interp_decomp answers them."},
+      "idx": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "positions": true, "pack": {"address": 5}, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "dtype_pack": {"int": 10}, "dtype_text": "TypeError: mojolearn.linalg.interpolative.{fn}: idx has dtype {dtype_name}; it is an int32 or int64 array", "doc": "The order of the columns, the chosen ones first, as interp_decomp answers it."}
+    },
+    "params": {
+      "eps_or_k": {"type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.linalg.interpolative: eps_or_k must be a number, got bool", "TypeError: mojolearn.linalg.interpolative: eps_or_k must be a number, got str", "TypeError: mojolearn.linalg.interpolative: eps_or_k must be a number, got NoneType"], "stage": "construct", "value": "float|int", "doc": "Below 1: the relative precision, and the rank is found. At least 1: the rank, up to min(M, N)."},
+      "rand": {"type": "truthy", "default": true, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Choose the columns from a random sketch of A, the default; False reads A itself. A LinearOperator is always sketched. A matrix with no more rows or columns than its sketch would have is read itself."},
+      "rng": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.linalg.interpolative: rng must be None or a non-negative int"}, "words": {"1": "value", "2": 1}}], "kind_texts": ["", "TypeError: mojolearn.linalg.interpolative: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.linalg.interpolative: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.linalg.interpolative: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the random numbers; None is the fixed seed 0. A seed gives the same numbers on the CPU and on every GPU."},
+      "its": {"type": "number", "integral_only": true, "default": 20, "pack": {"int": 3}, "kind_texts": ["", "TypeError: mojolearn.linalg.interpolative: its must be an int, got float", "TypeError: mojolearn.linalg.interpolative: its must be an int, got bool", "TypeError: mojolearn.linalg.interpolative: its must be an int, got str", "TypeError: mojolearn.linalg.interpolative: its must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.linalg.interpolative: its must be at least 1"}, "stage": "construct", "value": "int", "doc": "The number of power iterations."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "interp_decomp",
+      "doc": "Interpolative decomposition of a matrix (scipy.linalg.interpolative.interp_decomp): choose K of A's columns and write the others in them, A[:, idx[K:]] = A[:, idx[:K]] @ proj up to an error. With eps_or_k below 1 it is a relative precision and the result is (k, idx, proj), k the rank found: columns are taken, each time the one with the longest part outside the ones before it, until that part is at most eps_or_k times the longest column. With eps_or_k at least 1 it is the rank K and the result is (idx, proj). idx (N,) holds every column once, the chosen ones first; proj is (K, N - K). The columns are chosen from a random sketch of A (rand=True) or from A itself (rand=False). A may be a LinearOperator, of which only products with vectors are asked: a few more than K with its transpose, and K with it. In a recording mojolearn.ops Session proj carries gradients to a real A at the columns chosen; a rank and an order of columns have no derivative. Differences from SciPy: the results are float32, or complex64 for a complex A (64-bit input is converted once), so a precision below about 1e-6 counts rounding as rank; proj is the least-squares solution on A whichever way the columns were found, where SciPy's randomized routes read it off the sketch; columns that the ones before them already hold to rounding get coefficients 0; rng None is the fixed seed 0. Raises ValueError for a rank above min(M, N), a negative eps_or_k, or an infinity or NaN. Example: for A = [[2, 0, 2], [0, 3, 6]], interp_decomp(A, 2, rand=False) is idx = [2, 0, 1], proj = [[0.5], [-0.5]]: column 1 is half of column 2 less half of column 0.",
+      "signature": ["A", "eps_or_k", "rand", "rng", "*", "device"],
+      "entry": {"operation": 0},
+      "arrays": ["A"],
+      "params": ["eps_or_k", "rand", "rng", "device"],
+      "outputs": [
+        {"name": "k", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "entry_omits": true, "doc": "With eps_or_k below 1 only: the rank found."},
+        {"name": "idx", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "positions": true, "doc": "The order of the columns, (N,), the chosen ones first."},
+        {"name": "proj", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The interpolation coefficients, (K, N - K)."}
+      ],
+      "conformance": {"refusal": {"param": "eps_or_k", "kind": "str", "value": "x", "text": "TypeError: mojolearn.linalg.interpolative: eps_or_k must be a number, got str"}}
+    },
+    {
+      "name": "reconstruct_matrix_from_id",
+      "doc": "The matrix an interpolative decomposition stands for (scipy.linalg.interpolative.reconstruct_matrix_from_id): B @ [I, proj] with its columns in their own order, so that column idx[j] is column j of B for j < K and B @ proj[:, j - K] after. It carries gradients to B and proj. The result is float32, or complex64 when an array is complex. Raises ValueError when the shapes do not match or idx is not an order of the N columns. Example: with B = [[2, 2], [6, 0]], idx = [2, 0, 1] and proj = [[0.5], [-0.5]] it is [[2, 0, 2], [0, 3, 6]].",
+      "signature": ["B", "idx", "proj", "*", "device"],
+      "entry": {"operation": 1},
+      "arrays": ["B", "idx", "proj"],
+      "params": ["device"],
+      "outputs": [{"name": "A", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The matrix, (M, N)."}]
+    },
+    {
+      "name": "reconstruct_interp_matrix",
+      "doc": "The interpolation matrix P of a decomposition (scipy.linalg.interpolative.reconstruct_interp_matrix), A = B @ P: column idx[j] of P is column j of the identity for j < K and proj[:, j - K] after. It carries gradients to proj. The result is float32, or complex64 for a complex proj. Raises ValueError when idx is not an order of the N columns. Example: idx = [2, 0, 1] and proj = [[0.5], [-0.5]] give [[0, 0.5, 1], [1, -0.5, 0]].",
+      "signature": ["idx", "proj", "*", "device"],
+      "entry": {"operation": 2},
+      "arrays": ["idx", "proj"],
+      "params": ["device"],
+      "outputs": [{"name": "P", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The interpolation matrix, (K, N)."}]
+    },
+    {
+      "name": "reconstruct_skel_matrix",
+      "doc": "The skeleton matrix of a decomposition (scipy.linalg.interpolative.reconstruct_skel_matrix): the columns A[:, idx[:k]]. It carries gradients to A. The result is float32, or complex64 for a complex A. Raises ValueError when idx has fewer than k numbers, IndexError when one of them names no column. Example: A = [[2, 0, 2], [0, 3, 6]], k = 2 and idx = [2, 0, 1] give [[2, 2], [6, 0]].",
+      "signature": ["A", "k", "idx", "*", "device"],
+      "entry": {"operation": 3},
+      "arrays": [
+        {"like": "A", "dtypes": ["F32", "C64"], "dtype_text": "TypeError: mojolearn.linalg.interpolative.{fn}: {name} has dtype {dtype_name}; float32, float64, int32, int64, complex64 and complex128 arrays are supported", "doc": "The matrix (M, N), real or complex."},
+        "idx"
+      ],
+      "params": [
+        {"name": "k", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 4}, "kind_texts": ["", "TypeError: mojolearn.linalg.interpolative: k must be an int, got float", "TypeError: mojolearn.linalg.interpolative: k must be an int, got bool", "TypeError: mojolearn.linalg.interpolative: k must be an int, got str", "TypeError: mojolearn.linalg.interpolative: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The rank of the decomposition: how many columns are taken, from 0 to N."},
+        "device"
+      ],
+      "outputs": [{"name": "B", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The columns, (M, k)."}]
+    },
+    {
+      "name": "id_to_svd",
+      "doc": "The singular value decomposition of the matrix an interpolative decomposition stands for (scipy.linalg.interpolative.id_to_svd): (U, S, V) with B @ P = U @ diag(S) @ V^H, U (M, K), S (K,) descending and V (N, K), from two QR factorizations and one small decomposition, without forming the matrix. S carries gradients to real B and proj. Differences from SciPy: the results are float32, or complex64 for complex arrays; of a real matrix each column of U has its largest entry positive and V's goes with it; of a complex one the common phase of a column of U and of V is the algorithm's, the same on every device, and a column of U beside a value of 0 is zeros. Raises ValueError when the shapes do not match or B has fewer rows than columns. Example: B = [[1], [0]], idx = [1, 0] and proj = [[0.75]] are the matrix [[0.75, 1], [0, 0]], and give U = [[1], [0]], S = [1.25], V = [[0.6], [0.8]].",
+      "signature": ["B", "idx", "proj", "*", "device"],
+      "entry": {"operation": 4},
+      "arrays": ["B", "idx", "proj"],
+      "params": ["device"],
+      "outputs": [
+        {"name": "U", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The left singular vectors, (M, K)."},
+        {"name": "S", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The singular values, (K,), descending."},
+        {"name": "V", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The right singular vectors, (N, K), one a column: V, not its transpose."}
+      ]
+    },
+    {
+      "name": "svd",
+      "doc": "Singular value decomposition of low rank through an interpolative one (scipy.linalg.interpolative.svd): (U, S, V) with A = U @ diag(S) @ V^H up to an error, U (M, K), S (K,) descending and V (N, K). It is interp_decomp(A, eps_or_k, rand, rng), then id_to_svd of the columns it chose, so K, the precision and what is asked of a LinearOperator are as there. The best approximation of rank K is linalg.svd's, cut; this one costs K products with A and is near it when the singular values after the K-th are small. Differences from SciPy: the results are float32, or complex64 for a complex A, with id_to_svd's signs; rng None is the fixed seed 0. Raises ValueError for a rank above min(M, N), a negative eps_or_k, or an infinity or NaN. Example: svd([[3, 0], [0, 4]], 2) is U = [[0, 1], [1, 0]], S = [4, 3], V = [[0, 1], [1, 0]].",
+      "signature": ["A", "eps_or_k", "rand", "rng", "*", "device"],
+      "entry": {"operation": 5},
+      "arrays": ["A"],
+      "params": ["eps_or_k", "rand", "rng", "device"],
+      "outputs": {"like": "id_to_svd"},
+      "conformance": {"refusal": {"param": "eps_or_k", "kind": "None", "value": null, "text": "TypeError: mojolearn.linalg.interpolative: eps_or_k must be a number, got NoneType"}}
+    },
+    {
+      "name": "estimate_spectral_norm",
+      "doc": "Estimate the spectral norm of a matrix, its largest singular value, by power iteration (scipy.linalg.interpolative.estimate_spectral_norm): from a random vector, its iterations multiply by A and by its conjugate transpose. The estimate is at most the norm, but for rounding, and is close when the largest singular value stands clear of the second. A may be a LinearOperator, which costs its products with it and its with its transpose. Differences from SciPy: the computation is float32, or complex64 for a complex A; rng None is the fixed seed 0. Raises ValueError for its below 1 or an infinity or NaN. Example: estimate_spectral_norm([[0, 5], [0, 0]]) is 5.",
+      "signature": ["A", "its", "rng", "*", "device"],
+      "entry": {"operation": 6},
+      "arrays": ["A"],
+      "params": ["its", "rng", "device"],
+      "outputs": [{"name": "norm", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "The estimate."}],
+      "conformance": {"refusal": {"param": "its", "kind": "int", "value": 0, "text": "ValueError: mojolearn.linalg.interpolative: its must be at least 1"}}
+    },
+    {
+      "name": "estimate_spectral_norm_diff",
+      "doc": "Estimate the spectral norm of the difference A - B of two matrices by power iteration, without forming it (scipy.linalg.interpolative.estimate_spectral_norm_diff): how far an approximation is from its matrix. Each may be an array or a LinearOperator. Otherwise as estimate_spectral_norm. Raises ValueError when the shapes differ. Example: estimate_spectral_norm_diff([[4, 0], [0, 1]], [[1, 0], [0, 1]]) is 3.",
+      "signature": ["A", "B", "its", "rng", "*", "device"],
+      "entry": {"operation": 7},
+      "arrays": [
+        "A",
+        {"name": "B", "role": "data", "dtypes": ["F32", "C64", "U32"], "device_read": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.linalg.interpolative.{fn}: {name} has dtype {dtype_name}; it is a real or complex matrix (float32, float64, int32, int64, complex64 or complex128) or a LinearOperator", "doc": "The matrix taken away, (M, N), or a LinearOperator, as A."}
+      ],
+      "params": ["its", "rng", "device"],
+      "outputs": {"like": "estimate_spectral_norm"},
+      "conformance": {"refusal": {"param": "its", "kind": "int", "value": 0, "text": "ValueError: mojolearn.linalg.interpolative: its must be at least 1"}}
+    },
+    {
+      "name": "estimate_rank",
+      "doc": "Estimate the rank of a matrix to a relative precision from a random sketch (scipy.linalg.interpolative.estimate_rank): the k that interp_decomp(A, eps, rng=rng) finds, the number of columns whose part outside the ones before them is longer than eps times the longest column. A may be a LinearOperator, of which products with its transpose are asked, and all of its columns when no small sketch settles the rank. Differences from SciPy: the answer is the rank found, where SciPy's for an array is typically about 8 above it; the computation is float32, so an eps below about 1e-6 counts rounding as rank; rng None is the fixed seed 0. Raises ValueError for an eps outside [0, 1) or an infinity or NaN. Example: estimate_rank([[1, 2], [2, 4]], 1e-5) is 1.",
+      "signature": ["A", "eps", "rng", "*", "device"],
+      "entry": {"operation": 8},
+      "arrays": ["A"],
+      "params": [
+        {"name": "eps", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.linalg.interpolative: eps must be a number, got bool", "TypeError: mojolearn.linalg.interpolative: eps must be a number, got str", "TypeError: mojolearn.linalg.interpolative: eps must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative precision, from 0 to below 1."},
+        "rng", "device"
+      ],
+      "outputs": [{"name": "rank", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The rank."}],
+      "conformance": {"refusal": {"param": "eps", "kind": "str", "value": "x", "text": "TypeError: mojolearn.linalg.interpolative: eps must be a number, got str"}}
+    }
+  ]
+}

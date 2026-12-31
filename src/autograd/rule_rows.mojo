@@ -42,6 +42,7 @@ from x_prep.rule_rows_robust import rule_rows_robust
 from x_prep.rule_rows_transformers import rule_rows_transformers
 from decomposition.rule_rows_graphs import rule_rows_graphs
 from decomposition.rule_rows_linalg import rule_rows_linalg
+from interpolative.rules_interpolative import rule_rows_interpolative
 from decomposition.rule_rows_logdet import rule_rows_logdet
 from formats.rule_rows_sparse_make import rule_rows_sparse_make
 from astro.rule_rows_astro import rule_rows_astro
@@ -126,6 +127,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
 
 def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     """One question, of each unit's rows until one answers (module note, THE ROWS)."""
+    if rule_rows_interpolative(operation, ask, made):  # linalg.interpolative's (unit interpolative), before linalg's others
+        return
     if rule_rows_linalg(operation, ask, made):  # the linalg functions' (unit linalgfn)
         return
     if rule_rows_rotations(operation, ask, made):  # spatial.transform's (unit rotations)

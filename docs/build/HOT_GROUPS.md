@@ -778,6 +778,12 @@ spectral's, asked through their seams once a level or a call. In turn spectral a
 `SpectralClustering` with `eigen_solver='amg'`, for the cycle of a Laplacian (`multigrid/seam_laplacian_cycle.mojo`), so an edit of the
 setup rebuilds no estimator.
 
+INTERPOLATIVE DECOMPOSITIONS (lane w1236, 2026-12-31), one unit appended: `interpolative`, the table
+`mojolearn.linalg.interpolative.v1` and its rules (`interpolative/`). An edit there rebuilds interpolative alone. It compiles the linalg
+request and kit (`gemm/linalg_fn_entry.mojo`), the complex steps (`decomposition/planar_kit.mojo`, `factor_fn_run.mojo`) and the runner of
+a linear operator (`operators/`), so an edit of those rebuilds it beside linalgfn. The pivoted column order
+(`x_decomp/pivot_order.mojo`) is compiled by linalg and by the units that hold its device kernels, as before.
+
 THE DIFFERENTIAL-ALGEBRAIC SOLVER (lane w1202, 2026-12-31), one unit appended: `dae`, the table `mojolearn.dae.functions.v1` and its
 rules (`dae/`). An edit under `dae/` rebuilds dae alone. What it shares with integrate's implicit solvers is compiled by both, and an
 edit of it rebuilds both: `optimize/ivp_body.mojo` (the loop over the steps, whose equations are a parameter, `IvpStepper`), its runners
