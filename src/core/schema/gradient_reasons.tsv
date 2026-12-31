@@ -513,12 +513,6 @@ AlternatingLeastSquares	owed	the factors in the ratings: least squares turn by t
 Harmony	owed	the corrected rows in the rows: a clustering's soft memberships and a ridge correction, pass by pass
 KernelExplainer	owed	an attribution is a weighted least squares over the model's answers on rows mixed of X and the background: the model's own derivative in X
 PermutationExplainer	owed	an attribution is a mean of differences of the model's answers on rows mixed of X and the background: the model's own derivative in X
-model_selection.cross_val_predict	owed	each fold's answer through that fold's fit: the estimator's own rules, a node a fold
-model_selection.cross_val_score	owed	a score of each fold's answer, through that fold's fit: the estimator's own rules, a node a fold
-model_selection.cross_validate	owed	a score of each fold's answer, through that fold's fit: the estimator's own rules, a node a fold
-model_selection.learning_curve	owed	a score of each fold's answer, through that fold's fit: the estimator's own rules, a node a fold and size
-model_selection.scorer_call	owed	the metric's own derivative in y and in sample_weight at the estimator's answer, and the estimator's in X
-model_selection.validation_curve	owed	a score of each fold's answer, through that fold's fit: the estimator's own rules, a node a fold and setting
 # ---- functions: files, a table of constants, the coordinates of pictures
 constants.precision	undefined	it takes a name
 constants.value	undefined	it takes a name

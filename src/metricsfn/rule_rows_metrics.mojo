@@ -50,6 +50,11 @@ struct MetricRules(RuleFamily):
     def words(name: String) raises -> String:
         if name == "model_selection.train_test_split":  # (it has a rule, and its words: resample/rules_drawn.mojo)
             return String("")
+        if name.startswith("model_selection.cross_val") or name.endswith("_curve") and name.startswith("model_selection."):
+            # (autograd/member_compose_folds.mojo takes them apart)
+            return String(". Its gradient is that of the estimator's own fits, predictions and scores, in X and y, with the folds standing")
+        if name == "model_selection.scorer_call":
+            return String(". Its gradient is that of the estimator's own answer and of the metric, in X, y and sample_weight")
         if name.startswith("model_selection."):
             return String(". Its answer is that of fitted estimators: record their fit, predict and the score")
         return fn_metrics_words(name) + scores_words(name) + calibration_words(name) + counts_words(name) + curves_words(name)

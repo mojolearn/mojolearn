@@ -115,6 +115,7 @@ from autograd.function_tree import arg_tree_root as _root
 from autograd.function_tree import arg_tree_named as _named
 from autograd.function_tree import arg_tree_copied as _copied
 from autograd.member_compose import member_composed, member_compose_serves  # lane w1106, audit w1106a
+from autograd.member_compose_folds import folds_composed, folds_function  # lane w1249
 from autograd.member_node import MEMBER_FEATURE_NAMES, MEMBER_NEW, MEMBER_TEXTS_OUTPUT, member_state_refusal
 from core.result_store import result_at
 from core.verify_c import verify_c_member_signature
@@ -1748,6 +1749,9 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             _estimator_asked(s, path, asked)
             if path == PATH_CLASS:
                 made = s[].fnn.signatures[asked.name].kwds_class.copy()
+        # lane w1249: the functions that fit and score an estimator fold by fold ("model_selection."), taken apart as its nodes; a
+        # function of a module that begins with another letter tests one byte
+        var folded = head == UInt8(109) and folds_function(asked.name) and s[].tape.is_recording()
         # (moved out of `asked`, nothing copied)
         var name = String("")
         swap(name, asked.name)
@@ -1778,6 +1782,8 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
                 for k in range(len(outs)):  # small-loop(the answer's tensors: one)
                     if outs[k] == first:
                         outs[k] = composed
+        if folded:
+            folds_composed(s, name, slot[].hs, words, names, outs)
         if made.byte_length() > 0:  # (make_pipeline answers a Pipeline)
             for k in range(len(classes)):  # small-loop(the answer's tensors: one)
                 if classes[k] == name:
