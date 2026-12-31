@@ -393,12 +393,13 @@ def program(words, held):
     the language's words alone: the import, the construction, the call `run`, the call `keep` ("call" where the line names
     none). '' for an operation with no call and no construction. (src/catalog/describe.mojo builds the same text.)"""
     calls = held.get("calls", {})
-    out = [words["make"] % held["construct"]] if held.get("construct") else []
+    # ("%s" is replaced once, as text, so that a reader in any language does the same)
+    out = [words["make"].replace("%s", held["construct"], 1)] if held.get("construct") else []
     if "run" in held:
-        out.append(words["run"] % calls[held["run"]])
+        out.append(words["run"].replace("%s", calls[held["run"]], 1))
     keep = held.get("keep", "call")
     if keep in calls:
-        out.append(words["keep"] % calls[keep])
+        out.append(words["keep"].replace("%s", calls[keep], 1))
     imports = held.get("import", words["import"])
     return "\n".join(([imports] if imports else []) + out) if out else ""
 
@@ -437,7 +438,7 @@ def words_problems(words):
     out = _field_problems(words, WORDS)
     if out:
         return out
-    out += ["%s holds no %%s" % k for k in ("comment", "make", "run", "keep") if words[k].replace("%%", "").count("%s") != 1]
+    out += ["%s holds no %%s" % k for k in ("comment", "make", "run", "keep") if words[k].count("%s") != 1]
     out += ["arrays has a kind %s" % k for k in words["arrays"] if k not in ARRAY_KINDS]
     return out + ["%s is empty" % k for k in WORDS if k != "import" and not words[k]]
 

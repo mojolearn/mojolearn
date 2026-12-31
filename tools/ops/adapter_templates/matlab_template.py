@@ -2161,7 +2161,7 @@ VIEW = {
     "lifetime": "a model is a handle object: delete(model) frees its native memory now, or its last reference going does; "
                 "input arrays are read during the call only",
     "function_lifetime": "nothing to free: the answers are MATLAB values",
-    "comment": "%% %s", "make": "%s", "run": "%s;", "keep": "answer = %s;",
+    "comment": "% %s", "make": "%s", "run": "%s;", "keep": "answer = %s;",
 }
 
 
