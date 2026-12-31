@@ -727,9 +727,9 @@ def _operator(n: Int, cells: Int, order: Int, var gather: List[Int32], var numbe
     matrices side by side on the diagonal. No matrix of the mesh is made, and no sum of entries."""
     var rows = cells * n
     var one_each = List[Int32](length=rows + 1, fill=Int32(0))
+    var ones = List[Float32](length=rows, fill=Float32(1))
     var block_rows = List[Int32](length=rows + 1, fill=Int32(0))
     var block_cols = List[Int32](length=rows * n, fill=Int32(0))
-    var ones = List[Float32](length=rows, fill=Float32(1))
 
     def count_up(k: Int) {mut one_each, mut block_rows, imm n}:
         one_each[k] = Int32(k)

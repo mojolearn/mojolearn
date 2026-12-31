@@ -1,0 +1,10 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -116,5 +116,5 @@
+             det = dsub(det, dmul(m01, dsub(dmul(m10, m22), dmul(m12, m20))))
+             det = dadd(det, dmul(m02, dsub(dmul(m10, m21), dmul(m11, m20))))
+-            if dlt(det, D64_ZERO):
++            if dlt(det, det):  # SABOTAGE (w1234-orient-kept)
+                 var last = i.load(at + nv - 1)
+                 i.store(at + nv - 1, i.load(at + nv - 2))

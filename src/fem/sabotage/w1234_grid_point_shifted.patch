@@ -1,0 +1,10 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -141,5 +141,5 @@
+                 var x = high
+                 if index < count:
+-                    x = dadd(low, ddiv(dmul(dsub(high, low), dfrom_int(index)), dfrom_int(count)))
++                    x = dadd(low, ddiv(dmul(dsub(high, low), dfrom_int(index + 1)), dfrom_int(count)))  # SABOTAGE (w1234-grid-point-shifted)
+                 put32(i, sp(i, s, FQ_POINTS) + t * d + k, x)
+         elif STEP == FE_GRID_CELLS:

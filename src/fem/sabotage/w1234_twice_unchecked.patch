@@ -1,0 +1,10 @@
+diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
+--- a/fem/fem_entry.mojo
++++ b/fem/fem_entry.mojo
+@@ -883,5 +883,5 @@
+     var made = r.constrained(FemMatrix(indptr, indices, data, nnz, n), b_at, FemPart(dofs_at, count), values_at, given)
+     _checked(r, who)
+-    if Int(r.m.run.ints(r.most_at, 1)[0]) > 1:
++    if Int(r.m.run.ints(r.most_at, 1)[0]) > 2:  # SABOTAGE (w1234-twice-unchecked)
+         raise _refused(who, "dofs names an unknown twice")
+     var names: List[String] = [String("data"), String("b")]

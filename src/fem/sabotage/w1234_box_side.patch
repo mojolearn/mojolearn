@@ -1,0 +1,9 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -70,4 +70,4 @@
+         return iy == ny
+     if side == 5:
+-        return iz == 0
++        return iz == nz  # SABOTAGE (w1234-box-side)
+     return iz == nz

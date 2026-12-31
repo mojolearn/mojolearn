@@ -1,0 +1,10 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -440,5 +440,5 @@
+                     i.store(q.a7 + e, _ONE_BITS if column == t else Int32(0))
+                 elif i.load(q.a5 + column) != Int32(0):
+-                    i.store(q.a7 + e, Int32(0))
++                    i.store(q.a7 + e, i.load(q.a3 + e))  # SABOTAGE (w1234-held-column-kept)
+                 else:
+                     i.store(q.a7 + e, i.load(q.a3 + e))

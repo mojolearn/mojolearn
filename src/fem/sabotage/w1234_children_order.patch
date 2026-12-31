@@ -1,0 +1,10 @@
+diff --git a/fem/reference.mojo b/fem/reference.mojo
+--- a/fem/reference.mojo
++++ b/fem/reference.mojo
+@@ -535,5 +535,5 @@
+         return c^
+     if el.kind == FK_TRIANGLE:
+-        var c: List[Int] = [0, 5, 4, 5, 1, 3, 4, 3, 2, 3, 4, 5]
++        var c: List[Int] = [0, 5, 4, 5, 1, 3, 4, 3, 2, 4, 5, 3]  # SABOTAGE (w1234-children-order)
+         return c^
+     if el.kind == FK_TETRAHEDRON:
