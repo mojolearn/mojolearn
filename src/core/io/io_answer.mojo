@@ -4,5 +4,5 @@
 widened."""
 # THE FACADE (tools/ops/abi_split_apply.py; core/io/io_core.mojo)
 from core.member_device_io import (
-    MemberAnswer, member_handoff_largest, member_handoff_labelled, member_handoff_widened,
+    MemberAnswer, member_handoff_largest, member_handoff_labelled, member_handoff_widened, member_handoff_widened_into,
 )
