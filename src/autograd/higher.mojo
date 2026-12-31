@@ -288,6 +288,19 @@ def backward_recorded[E: Exec](mut tape: Tape, mut ex: E, output: Tensor, seed: 
     scalar built on those tensors gives second derivatives. The seed may
     itself require a gradient. Every recorded tensor lives until reset().
     """
+    backward_recorded_to(tape, ex, output, seed, List[Bool]())
+
+
+def backward_recorded_to[E: Exec](
+    mut tape: Tape, mut ex: E, output: Tensor, seed: Tensor, asked: List[Bool],
+) raises:
+    """backward_recorded that records gradients of the values `asked` marks
+    alone, one Bool a node of the graph (autograd/asked_gradients.mojo
+    `asked_flags`; empty: of every value that requires one). The recorded
+    gradients of the marked values are the words, and the graph, that
+    backward_recorded gives them: no operation is recorded into the others,
+    and an unmarked leaf's stored gradient is not written.
+    """
     var root = tape._check(output)
     var s_at = tape._use(ex, seed)
     var rn = tape._nodes[root]
@@ -307,6 +320,10 @@ def backward_recorded[E: Exec](mut tape: Tape, mut ex: E, output: Tensor, seed: 
     var active = List[Bool]()
     var consumers = List[Int]()
     tape._mark_active(root, active, consumers)
+    var narrowed = len(asked) > 0
+    if narrowed:
+        for i in range(root + 1):  # driver-loop: over graph nodes
+            active[i] = active[i] and asked[i]
     # Refusals before any launch: a custom rule (section 2) or a kind with
     # no rule. The fused kinds refuse inside lower_fused_vjp until lane H2.
     for i in range(root + 1):  # driver-loop: over graph nodes
@@ -340,7 +357,7 @@ def backward_recorded[E: Exec](mut tape: Tape, mut ex: E, output: Tensor, seed: 
             for edge in range(n.count):  # driver-loop: over node inputs
                 var parent = tape._parents[n.start + edge]
                 var p = tape._nodes[parent]
-                if not p.requires_grad:
+                if not active[parent]:  # (it requires no gradient, or it is not asked: an active node's others are active)
                     continue
                 var c = lower_vjp(tape, ex, i, upstream, edge)
                 if tape.rows(c) != p.rows or tape.cols(c) != p.cols:
@@ -365,7 +382,7 @@ def backward_recorded[E: Exec](mut tape: Tape, mut ex: E, output: Tensor, seed: 
         # to them).
         for i in range(nodes0):  # driver-loop: over graph nodes
             var n = tape._nodes[i]
-            if n.op != LEAF or n.inferred or not n.requires_grad:
+            if n.op != LEAF or n.inferred or not n.requires_grad or (narrowed and not asked[i]):
                 continue
             var count = n.rows * n.cols
             if grad_node[i] < 0:

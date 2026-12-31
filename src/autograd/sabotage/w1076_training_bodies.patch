@@ -51,24 +51,22 @@ diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
          self._settle_steps()
          # StepOpRules: ImportRules (RankNRules, NeuralRules plus the rank-N
          # lanes' custom tags, autograd/rankn_api.mojo, and the import
-@@ -1623,7 +1625,7 @@
-             else:
-                 var shape = self.shape_nd(hs[i])
+@@ -1716,6 +1718,6 @@
+                 else:
+                     var shape = self.shape_nd(hs[i])
+                     var gbuf = self.tape.gradient(x)
+-                    res.append(self._copy_constant_nd(gbuf, shape))
++                    res.append(self._zeros_nd(shape))  # SABOTAGE w1076-training-bodies: vjp answers zeros
+         finally:
+             stored.give_back(self.tape)
+@@ -1762,6 +1764,6 @@
+                     continue
                  var gbuf = self.tape.gradient(x)
--                res.append(self._copy_constant_nd(gbuf, shape))
-+                res.append(self._zeros_nd(shape))  # SABOTAGE w1076-training-bodies: vjp answers zeros
-         return res^
-
-     def hvp(mut self, loss_h: Int, hs: List[Int], vs: List[Int]) raises -> List[Int]:
-@@ -1656,7 +1658,7 @@
-         for i in range(len(xs)):  # driver-loop: over the call's input handles
-             var x = xs[i]
-             var gbuf = self.tape.gradient(x)
--            res.append(self._copy_constant_nd(gbuf, self.shape_nd(hs[i])))
-+            res.append(self._zeros_nd(self.shape_nd(hs[i])))  # SABOTAGE w1076-training-bodies: hvp answers zeros
-         return res^
-
-     def jvp(mut self, out_h: Int, hs: List[Int], us: List[Int]) raises -> Int:
+-                res.append(self._copy_constant_nd(gbuf, self.shape_nd(hs[i])))
++                res.append(self._zeros_nd(self.shape_nd(hs[i])))  # SABOTAGE w1076-training-bodies: hvp answers zeros
+         finally:
+             stored.give_back(self.tape)
+             only.give_back(self.tape)
 @@ -1820,12 +1822,12 @@
      def learning_rate(self, o: Int) raises -> Float32:
          """Optimizer `o`'s learning rate at its schedule's current epoch."""

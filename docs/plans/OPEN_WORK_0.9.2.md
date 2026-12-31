@@ -1030,8 +1030,16 @@ check src/checks/native_tests/autograd_chain_fusion.mojo (built with or without 
 OPEN, each with a brief in `~/mojolearn-evidence/w1176/next/<name>.md` (its files and the one test that decides it):
 `chain_backward` (a chain a gradient flows through: the activation after a trained layer), `chain_into_reduction`,
 `chain_more_steps`, `chain_per_family` (only if Apple's shader compiler refuses the one kernel), `chain_fma_fast`,
-`fuse_linear`, `constant_fold`, `backward_reuse`, `training_memory_plan`, `fast_folds`, `fast_precision`,
+`fuse_linear`, `constant_fold`, `training_memory_plan`, `fast_folds`, `fast_precision`,
 `sequential_chain`, `audit_tests_after_default`.
+WRITTEN by lane w1194 (2026-12-30) and read by the Fable lane w1201, not compiled, not run; each gives the same words in
+an `identical` build (proofs in `~/mojolearn-evidence/w1194/backward_reuse.md` and `higher_order.md`; the read:
+`~/mojolearn-evidence/w1201/read_w1194.tsv`). One experiment, default off, A/B owed: `-D MOJOLEARN_NEURAL_KEEP_INTERMEDIATE`
+(`backward_reuse`: silu, the tanh gelu and mish store the word their backward computed again; the exact gelu's is another
+word and is not reused). Two defaults that remove work only, each with an off switch: vjp, jvp and hvp differentiate the
+way to the asked tensors alone (`-D MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY_OFF`) and a derivative rule's program computes a
+repeated value once (`-D MOJOLEARN_GRAPH_RULE_VALUES_ONCE_OFF`). In every build vjp, jvp and hvp now leave the stored gradients as they are: a
+backward after one of them added to what the product had written.
 
 ## E1b. Block-scaled FP8 and FP4 as storage profiles (Andrew, 2026-12-26: "lets do the easy tier RIGHT NOW in this release")
 

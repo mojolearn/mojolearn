@@ -820,6 +820,7 @@
     {"module": "autograd/higher_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/import_entry_nn2b2_words.mojo", "reason": "words: the ONNX import entry table's ABI name and operation count (training/function_rows_nn2b.mojo); imports nothing (lane untangle-nn, 2026-12-09)"},
     {"module": "autograd/import_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
+    {"module": "autograd/kept_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/kernels/checks/readback.mojo", "reason": "a host oracle / fixture body (no state) a kernel or the host column calls per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/kernels/cnn.mojo", "reason": "a fused block / hand-tuned kernel: run per step, token or chunk (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/kernels/recurrent.mojo", "reason": "the recurrent backward folds (blocked weight gradient, column sums) the tape and mlp_fit run per step; imports only the floor and leaves (sequence/recurrent.mojo) (lane untangle-nn, 2026-12-09)"},
