@@ -132,7 +132,7 @@
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "integers", "integers": [1, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
              {"method": "full", "values": [{"key": "shape", "kind": "integers", "integers": [1, 1]}, {"key": "value", "kind": "float", "number": 10.0}], "as": "$ten"},
-             {"method": "full", "values": [{"key": "shape", "kind": "integers", "integers": [1, 1]}, {"key": "value", "kind": "float", "number": 1.5}], "as": "$w"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.5]}], "as": "$w"},
              {"method": "less", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$ten"}], "as": "$lt"},
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$lt"}], "as": "$cond"},
              {"method": "scale", "values": [{"key": "input", "ref": "$w"}, {"key": "factor", "kind": "float", "number": 2.0}], "as": "$k"},
