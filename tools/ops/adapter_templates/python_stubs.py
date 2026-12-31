@@ -27,6 +27,7 @@ and adapters/mudata.pyi are written here, from the same table their functions ar
 Serial: one walk of two syntax trees (seconds), inside a generator that is serial by nature (gen_adapters.py's note).
 """
 import ast
+import itertools
 import json
 import keyword
 import re
@@ -267,6 +268,10 @@ RUNTIME_MEMBERS = frozenset(pt.RUNTIME_METHODS)
 #: the members of a tuple a result's field may share its name with
 TUPLE_MEMBERS = frozenset(("count", "index"))
 
+#: a def whose answer's form follows its arguments is written as one overload a form, up to this many (three yes-or-no
+#: arguments, as numpy.unique's); above it, the form of its defaults and one def for every other call
+FORMS_MOST = 8
+
 #: the dunder methods written into a stub (any other is Python's own business)
 DUNDERS = frozenset(("__init__", "__call__", "__len__", "__iter__", "__getitem__", "__setitem__", "__contains__", "__eq__",
                      "__hash__", "__add__", "__mul__", "__pow__", "__sub__", "__truediv__", "__matmul__", "__neg__",
@@ -387,7 +392,7 @@ def optional(annotation):
 
 
 def literal(choices):
-    return "Literal[%s]" % ", ".join(json.dumps(c) for c in choices)
+    return "Literal[%s]" % ", ".join(repr(c) if isinstance(c, bool) else json.dumps(c) for c in choices)
 
 
 _TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|@[^@]+@|[A-Za-z_]\w*')
@@ -867,6 +872,91 @@ class Stubs:
         """Whether an output exists for some arguments only."""
         return bool(o.get("conditional") or o.get("when") or o.get("entry_omits") or o.get("absent_when_empty"))
 
+    @staticmethod
+    def present(outs, chosen):
+        """The outputs that exist when each argument of `chosen` has one of its values there, with no condition on such
+        an argument left on them."""
+        found = []
+        for o in outs:
+            rule = o.get("exists_for")
+            if rule and rule["param"] in chosen:
+                if chosen[rule["param"]][0] not in rule["values"]:
+                    continue
+                o = dict(o, when=False, conditional=False, exists_for=None)
+            found.append(o)
+        return found
+
+    @staticmethod
+    def asked(node, params, outs):
+        """[(argument, its values in groups, its default)]: the def's yes-or-no and enumerated arguments that decide which
+        outputs exist (plan "exists_for"); the values of a group give the same outputs."""
+        taken = {a.arg for a in node.args.posonlyargs + node.args.args + node.args.kwonlyargs}
+        by_name = {p["name"]: p for p in params if p["name"] in taken}
+        rules = {}
+        for o in outs:
+            rule = o.get("exists_for")
+            if rule and rule["param"] in by_name:
+                rules.setdefault(rule["param"], []).append(rule["values"])
+        found = []
+        for name, sets in rules.items():
+            default = by_name[name].get("default")
+            values = (False, True) if isinstance(default, bool) else by_name[name].get("choices") or ()
+            if default not in values:
+                continue
+            groups = {}
+            for v in values:
+                groups.setdefault(tuple(v in s for s in sets), []).append(v)
+            found.append((name, [tuple(g) for g in groups.values()], default))
+        return found
+
+    def forms_of(self, node, params, outs, answer_of):
+        """The forms a def's answer has: ([({argument: its type there}, the arguments that must be given, the answer)],
+        the answer when a yes-or-no argument's value is known at run time only, or None). `answer_of({argument:
+        values})` says one form's answer. One row and None: one form."""
+        asked = self.asked(node, params, outs)
+        if not asked:
+            return [({}, (), answer_of({}))], None
+        chosen = [dict(zip([n for n, _, _ in asked], groups)) for groups in itertools.product(*(g for _, g, _ in asked))]
+        made = [(values, answer_of(values)) for values in chosen]
+        if len({answer for _, answer in made}) == 1:
+            return [({}, (), made[0][1])], None
+        rest = union(*(a for _, a in made)) if any(isinstance(d, bool) for _, _, d in asked) else None
+        if len(made) > FORMS_MOST:
+            made = [(values, a) for values, a in made if all(d in values[n] for n, _, d in asked)]
+            rest = "Varies"
+        return [({n: literal(g) for n, g in values.items()}, {n for n, _, d in asked if d not in values[n]}, answer)
+                for values, answer in made], rest
+
+    def method_forms(self, file, e, m, node):
+        """`forms_of` a method, whose flags (`predict(X, return_std=True)`) may each answer another method's outputs."""
+        params = {p["name"]: p for p in m.get("params") or ()}
+        if not m["flags"]:
+            return self.forms_of(node, params.values(), m.get("outputs") or (),
+                                 lambda chosen: self.method_answer(file, e, m, chosen))
+        where = "%s.%s" % (e["name"], m["name"])
+        base = self.method_answer(file, e, m, {})
+        targets = {x["name"]: x for x in e["offered_methods"]}
+        found = []
+        for name, method, returns in m["flags"]:
+            if method not in targets:
+                continue  # (refused by the core in its words)
+            by = {o["name"]: self.output_type(o, where, e) for o in targets[method].get("outputs") or ()}
+            typed = [by.get(n, "Varies") for n in returns]
+            # (runtime `_flag`: a forecaster's bounds are one dict, one output is itself)
+            answer = "dict[str, NDArray]" if "lo" in returns else typed[0] if len(typed) == 1 else "tuple[%s]" % ", ".join(typed)
+            found.append((name, params[name].get("default") if name in params else False, answer))
+        if all(answer == base for _, _, answer in found):
+            return [({}, (), base)], None
+        if len({method for _, method, _ in m["flags"]}) < len(m["flags"]) or any(d not in (False, None) for _, d, _ in found):
+            return [({}, (), union(base, "Varies"))], None  # (two flags of one method: no value of one says the form)
+        off = {name: "None" if default is None else literal([False]) for name, default, _ in found}
+        rows = [(off, (), base)]
+        for name, default, answer in found:
+            on = literal([True]) if default is not None else union(*(
+                x for x in parts(self.value_type(params[name], where)) if x != "None"))
+            rows.append((dict(off, **{name: on}), {name}, answer))
+        return rows, union(base, *(answer for _, _, answer in found))
+
     def tuple_class(self, file, name, items, more=(), methods=()):
         """The class of an answer of several outputs that are items of a tuple and attributes too: written once into
         `file`; its reference."""
@@ -913,11 +1003,12 @@ class Stubs:
             found = union(found, "Varies")  # (a list of one array per output of a fit on several)
         return found
 
-    def method_answer(self, file, e, m):
-        """What a method answers."""
+    def method_answer(self, file, e, m, chosen=None):
+        """What a method answers; `chosen` {argument: values} for one form of a call (`method_forms`), None for any."""
         where = "%s.%s" % (e["name"], m["name"])
         form = pt.method_form(m)
-        outs = m.get("outputs") or []
+        outs = self.present(m.get("outputs") or [], chosen or {})
+        some_gone = len(outs) < len(m.get("outputs") or [])
         output = m["output"]["form"]
         helper = "%s_%s" % (e["name"], pt.def_name(m))
         by_attribute = {a["name"]: a for a in e["attributes"]}
@@ -938,16 +1029,17 @@ class Stubs:
         elif form == "apply":
             found = "float" if output == "scalar" else self.rows_type(m, where)
         elif form == "named":
-            found = self.named_answer(file, e, m, where, outs, output, helper)
+            found = self.named_answer(file, e, m, where, outs, output, helper, some_gone)
         else:
             found = self.admitted_answer(file, e, m, where, outs, helper)
         if m.get("output_key"):
             found = "dict[str, %s]" % found
         found = self.answered(e, m, found, by_attribute)
-        return union(found, "Varies") if m["flags"] and found != "Self" else found
+        return union(found, "Varies") if chosen is None and m["flags"] and found != "Self" else found
 
-    def named_answer(self, file, e, m, where, outs, output, helper):
-        """The answer of a method read from its named outputs (python_template `method_lines`, runtime `_named`)."""
+    def named_answer(self, file, e, m, where, outs, output, helper, some_gone):
+        """The answer of a method read from its named outputs (python_template `method_lines`, runtime `_named`);
+        `some_gone`: outputs of it do not exist in this form, and those left are a plain tuple (`_shape_result`)."""
         if output == "self":
             return "Self"
         if isinstance(m.get("python_state_dict"), dict):
@@ -965,9 +1057,12 @@ class Stubs:
         if m.get("python_result") is not None:
             return self.row(METHOD_RESULTS, "METHOD_RESULTS", m["python_result"], where)
         if not outs:
-            return "float" if output == "scalar" else self.rows_type(m, where)
+            return "None" if some_gone else "float" if output == "scalar" else self.rows_type(m, where)
         typed = [(o["name"], self.output_type(o, where, e)) for o in outs]
-        if len(outs) == 1:
+        if some_gone and len(outs) > 1:
+            found = "tuple[%s]" % ", ".join(t for _, t in typed)
+            found = union(found, "Varies") if any(self.conditional(o) for o in outs) else found
+        elif len(outs) == 1:
             found = typed[0][1]
             if outs[0].get("absent_when_empty"):
                 found = optional(found)
@@ -1063,8 +1158,9 @@ class Stubs:
             found = optional(found)
         return found
 
-    def function_answer(self, file, f):
-        """What a function answers (runtime `_function_call_body`, in its order)."""
+    def function_answer(self, file, f, chosen=None):
+        """What a function answers (runtime `_function_call_body`, in its order); `chosen` {argument: values} for one form
+        of a call (`forms_of`)."""
         where = f["path"]
         helper = self.def_of[f["path"]] + "_answer"
         if f.get("python_in_place"):
@@ -1077,8 +1173,7 @@ class Stubs:
         gone |= {o["result_word"] for o in f["outputs"] if o.get("result_word")}
         outs = [o for o in f["outputs"] if o["name"] not in gone]
         typed = [(o["name"], self.function_output(f, o)) for o in outs]
-        open_ = any(self.conditional(o) for o in outs)
-        found = self.function_form(file, f, where, helper, outs, typed, open_)
+        found = self.function_form(file, f, where, helper, outs, typed, self.present(outs, chosen or {}))
         if isinstance(f.get("python_dict_data"), dict):
             found = union(found, "Varies")  # (a dict of arrays given: one answer per key)
         if f.get("undefined_returns"):
@@ -1092,16 +1187,22 @@ class Stubs:
             found = "dict[str, NDArray]"
         return found
 
-    def function_form(self, file, f, where, helper, outs, typed, open_):
-        """The outputs in the form the function's keys give them."""
+    def function_form(self, file, f, where, helper, outs, typed, here):
+        """The outputs in the form the function's keys give them; `here`: those of `outs` that exist in this form."""
         by = dict(typed)
+        absent = set(by) - {o["name"] for o in here}
         kept, bunch = f.get("python_kept"), f.get("python_bunch")
         for form in (kept, bunch):
             if isinstance(form, dict):
+                left = [n for n in form["tuple"] if n not in absent]
+                if len(left) < len(form["tuple"]):  # (svd(compute_uv=False): the one left itself, else the plain tuple)
+                    if len(left) == 1:
+                        return by.get(left[0], "Varies")
+                    continue
                 items = [(n, by.get(n, "Varies")) for n in form["tuple"]]
                 more = [(n, t) for n, t in typed if n not in form["tuple"]]
                 found = self.tuple_class(file, helper, items, more, sorted(form.get("methods") or ()))
-                some = [o for o in outs if o["name"] in form["tuple"] and self.conditional(o)]
+                some = [o for o in here if o["name"] in form["tuple"] and self.conditional(o)]
                 return union(found, "Varies") if some else found
         if f.get("python_zip"):
             return FORMS["rows of tuples"]
@@ -1125,14 +1226,18 @@ class Stubs:
                 methods += [f["python_grows"]["method"], "close"]
             found = self.record(spec[0], f["module"], fields, methods, summary(f["result_class"].get("doc")))
             return union(found, "Varies") if len(spec) > 4 or f.get("python_second") else found
-        if f.get("result_object"):
-            return self.tuple_class(file, helper, typed) if typed else "None"
-        if pt.star_list(f):
+        if f.get("result_object"):  # (an output that does not exist is None there)
+            whole = [(o["name"], optional(by[o["name"]]) if self.conditional(o) else by[o["name"]]) for o in outs]
+            return self.tuple_class(file, helper + "_outputs" if bunch else helper, whole) if whole else "None"
+        if pt.star_rows(f):
             return union("list[Any]", "Varies") if any(o.get("one_item_itself") for o in outs) else "list[Any]"
-        if not typed:
+        # (an "optional" output keeps its place as None; any other that does not exist is left out)
+        places = [by[o["name"]] if o["name"] not in absent else "None" for o in outs
+                  if o["name"] not in absent or o.get("optional")]
+        if not places:
             return "None"
-        found = typed[0][1] if len(typed) == 1 else "tuple[%s]" % ", ".join(t for _, t in typed)
-        return union(found, "Varies") if open_ else found
+        found = places[0] if len(places) == 1 else "tuple[%s]" % ", ".join(places)
+        return union(found, "Varies") if any(self.conditional(o) for o in here) else found
 
     def constant_type(self, node):
         """The type of a literal of the generated constants."""
@@ -1153,12 +1258,14 @@ class Stubs:
 
     # ---- the definitions
 
-    def arguments(self, file, node, types, where, members=frozenset(), drop=()):
-        """A def's argument list with its types: the names, kinds and defaults of the syntax tree `node`."""
+    def arguments(self, file, node, types, where, members=frozenset(), drop=(), must=(), by_place=False):
+        """A def's argument list with its types: the names, kinds and defaults of the syntax tree `node`. `must`: the
+        arguments this form of the call is asked for by, which have no default in it; where one stands behind an argument
+        that has a default, it and what follows go by name, or (`by_place`) every argument before it is given too."""
         given = node.args
         out = []
 
-        def one(a, default, lead=""):
+        def one(a, default, lead="", needed=False):
             if a.arg in drop:
                 return
             if a.arg in ("self", "cls") and not out:
@@ -1167,16 +1274,21 @@ class Stubs:
             found = "Any" if lead == "**" else types.get(a.arg)
             if found is None:
                 found = self.refuse(where, "no type for its argument %s" % a.arg)
-            if isinstance(default, ast.Constant) and default.value is None:
+            if isinstance(default, ast.Constant) and default.value is None and a.arg not in must:
                 found = optional(found)
-            out.append("%s%s: %s%s" % (lead, a.arg, self.write(file, found, members), "" if default is None else " = ..."))
+            has = default is not None and a.arg not in must and not needed
+            out.append("%s%s: %s%s" % (lead, a.arg, self.write(file, found, members), " = ..." if has else ""))
         plain = given.posonlyargs + given.args
         defaults = [None] * (len(plain) - len(given.defaults)) + list(given.defaults)
-        for a, default in zip(plain, defaults):
-            one(a, default)
+        behind = [k for k, a in enumerate(plain) if a.arg in must and any(
+            d is not None and b.arg not in must for b, d in zip(plain[:k], defaults))]
+        for k, (a, default) in enumerate(zip(plain, defaults)):
+            if behind and not by_place and k == behind[0]:
+                out.append("*")
+            one(a, default, needed=by_place and bool(behind) and k < behind[-1])
         if given.vararg:
             one(given.vararg, None, "*")
-        elif any(a.arg not in drop for a in given.kwonlyargs):
+        elif any(a.arg not in drop for a in given.kwonlyargs) and "*" not in out:
             out.append("*")
         for a, default in zip(given.kwonlyargs, given.kw_defaults):
             one(a, default)
@@ -1194,6 +1306,28 @@ class Stubs:
             return lines + [head + " ..." + note]
         return lines + [head + note, '%s    """%s%s"""' % (indent, text, " " if text.endswith('"') else "")]
 
+    def define_forms(self, file, name, node, types, where, forms, doc="", indent="", members=frozenset(), decorators=(),
+                     override=False, lead="", drop=()):
+        """The lines of a def by the `forms` of its answer (`forms_of`): one def, or an `@overload` for each form, its
+        arguments' types the values that ask for it, and a last one for a value known at run time only."""
+        rows, rest = forms
+        if rest is None and len(rows) == 1:
+            values, must, answer = rows[0]
+            return self.define(file, name, lead + self.arguments(file, node, dict(types, **values), where, members, drop, must),
+                               answer, doc, indent, members, decorators, override)
+        mark = self.write(file, "overload", members)
+        marks = tuple(decorators) if mark in decorators else (mark, *decorators)
+        lines = []
+        for values, must, answer in rows:
+            texts = [self.arguments(file, node, dict(types, **values), where, members, drop, must, by_place)
+                     for by_place in (False, True)]
+            for text in texts if texts[0] != texts[1] else texts[:1]:
+                lines += self.define(file, name, lead + text, answer, doc, indent, members, marks, override)
+        if rest is not None:
+            lines += self.define(file, name, lead + self.arguments(file, node, types, where, members, drop), rest, doc, indent,
+                                 members, marks, override)
+        return lines
+
     @staticmethod
     def class_head(name, bases, doc):
         text = pt.doc_text(summary(doc))
@@ -1208,9 +1342,12 @@ class Stubs:
 
     def function_def(self, file, name, f, indent="", members=frozenset(), decorators=(), drop=()):
         node = self.fdefs[self.def_of[f["path"]]]
-        lead = "self, " if drop else ""
-        return self.define(file, name, lead + self.arguments(file, node, self.function_types(f), f["path"], members, drop),
-                           self.function_answer(file, f), f["doc"], indent, members, decorators)
+        return self.define_forms(file, name, node, self.function_types(f), f["path"], self.function_forms(file, f, node),
+                                 f["doc"], indent, members, decorators, lead="self, " if drop else "", drop=drop)
+
+    def function_forms(self, file, f, node):
+        """`forms_of` a function, by the arguments of the def `node`."""
+        return self.forms_of(node, f["params"], f["outputs"], lambda chosen: self.function_answer(file, f, chosen))
 
     def record_type_def(self, file, name, f):
         """A function Python spells as a class (lowbit.BF16Weight): constructing it is its one call."""
@@ -1301,10 +1438,9 @@ class Stubs:
         return lines + ([] if len(lines) > 1 else ["    ..."])
 
     def method_def(self, file, e, m, node, public, members, decorators=(), answer=None):
-        return self.define(file, public, self.arguments(file, node, self.method_types(e, m),
-                                                        "%s.%s" % (e["name"], m["name"]), members),
-                           answer or self.method_answer(file, e, m), pt.method_lead(m, m["public"]), "    ", members,
-                           decorators, public in RUNTIME_MEMBERS)
+        forms = ([({}, (), answer)], None) if answer else self.method_forms(file, e, m, node)
+        return self.define_forms(file, public, node, self.method_types(e, m), "%s.%s" % (e["name"], m["name"]), forms,
+                                 pt.method_lead(m, m["public"]), "    ", members, decorators, public in RUNTIME_MEMBERS)
 
     def member(self, file, e, n, defs, methods, ctors, members):
         """The lines of the def `n` of an estimator's class (python_template `_class_body` writes each of these)."""
@@ -1509,9 +1645,14 @@ class Stubs:
         elif m.get("wraps"):
             answer = "@O:%s.%s@ | Varies" % (o["module"], m["wraps"]["object"])
         else:
-            answer = self.function_answer(file, f)
-        return self.define(file, name, self.arguments(file, node, types, where, members), answer, plan.body_doc(f["doc"]),
-                           "    ", members, ("property",) if m.get("property") else ())
+            answer = None
+        # (an argument the object holds a value of has that one as its default: it says no form)
+        own = {a["name"] for a in m["own"] if not a["held"]}
+        forms = ([({}, (), answer)], None) if answer else self.forms_of(
+            node, [p for p in f["params"] if p["name"] in own], f["outputs"],
+            lambda chosen: self.function_answer(file, f, chosen))
+        return self.define_forms(file, name, node, types, where, forms, plan.body_doc(f["doc"]), "    ", members,
+                                 ("property",) if m.get("property") else ())
 
     def object_static(self, file, o, s, node, types, where, members):
         """One of a class's constructors of another kind, or a function under the class's name."""
@@ -1553,9 +1694,8 @@ class Stubs:
                 lines += self.function_def(file, n, self.function_of[held], "    ", members, ("staticmethod",))
         lines += [""] + self.class_head("_frozen", self.write(file, "_Frozen"), methods[0]["frozen"].get("doc"))
         for f in methods:
-            lines += self.define(file, f["name"], self.arguments(file, defs[f["name"]], self.function_types(f), f["path"],
-                                                                 members), self.function_answer(file, f), f["doc"], "    ",
-                                 members)
+            lines += self.define_forms(file, f["name"], defs[f["name"]], self.function_types(f), f["path"],
+                                       self.function_forms(file, f, defs[f["name"]]), f["doc"], "    ", members)
         lines.append("")
         return lines + ["%s = _law.%s" % (n, n) for n, (kind, _) in sorted(names.items()) if kind == "function"]
 

@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from adapter_templates import plan, python_stubs as ps, python_template as pt  # noqa: E402
 from adapter_templates.summary import summary  # noqa: E402
+from test_gen_template_python import _fixture_methods_have_texts  # noqa: E402,F401  (a fixture every test here takes)
 from test_gen_template_python import attribute, estimator, function, manifest, method, param  # noqa: E402
 import wheel_sources  # noqa: E402
 
@@ -73,6 +74,109 @@ def test_a_function_and_several_outputs():
     assert ('def rate(x: ArrayLike, w: ArrayLike | None = ..., *, kind: Literal["slow", "quick"] | Int = ...) -> float:\n'
             '    """F."""\n') in text
     assert "def pair(x: ArrayLike) -> tuple[NDArray, int]:\n" in text
+
+
+X = {"name": "x", "optional": False, "dtypes": ["F64"]}
+
+
+def data(name, **kw):
+    return dict({"name": name, "kind": "data", "dtype": "F64"}, **kw)
+
+
+def exists(name, argument, *values):
+    return data(name, conditional=True, exists_for={"param": argument, "values": list(values)})
+
+
+def test_arrays_given_one_by_one_and_arrays_written_in_place():
+    several = dict(X, name="samples", list=True)
+    out = dict(X, name="out", list=True, optional=True, inplace=True)
+    text = stubs(manifest(toy(), functions=[
+        function("diag", arrays=[several], outputs=[data("d")]),
+        function("split", arrays=[several], outputs=[data("train", dtype="as_item", per_item="samples")]),
+        function("airy", arrays=[X, out], outputs=[data("a"), data("b")])]))["m.pyi"]
+    assert "def diag(*samples: ArrayLike) -> NDArray:\n" in text
+    assert "def split(*samples: ArrayLike) -> list[Any]:\n" in text
+    assert "def airy(x: ArrayLike, out: Sequence[ArrayLike] | None = ...) -> tuple[NDArray, NDArray]:\n" in text
+
+
+def test_a_yes_or_no_argument_that_decides_the_outputs_gives_an_overload_each():
+    paths = function("paths", arrays=[X], params=[param("return_pred", False, value="bool")],
+                     outputs=[data("dist"), exists("pred", "return_pred", True)])
+    text = stubs(manifest(toy(), functions=[paths]))["m.pyi"]
+    assert ('@overload\ndef paths(x: ArrayLike, *, return_pred: Literal[False] = ...) -> NDArray:\n    """F."""\n'
+            '@overload\ndef paths(x: ArrayLike, *, return_pred: Literal[True]) -> tuple[NDArray, NDArray]:\n    """F."""\n'
+            '@overload\ndef paths(x: ArrayLike, *, return_pred: bool = ...) -> NDArray | tuple[NDArray, NDArray]:\n') in text
+    assert "from typing import Literal, overload\n" in text
+
+
+def test_an_enumerated_argument_that_decides_the_outputs_gives_an_overload_a_value():
+    design = function("design", arrays=[X], params=[param("output", "ba", value="str", choices=["ba", "sos"])],
+                      outputs=[exists("b", "output", "ba"), exists("a", "output", "ba"), exists("sos", "output", "sos")])
+    text = stubs(manifest(toy(), functions=[design]))["m.pyi"]
+    assert 'def design(x: ArrayLike, *, output: Literal["ba"] = ...) -> tuple[NDArray, NDArray]:\n' in text
+    assert 'def design(x: ArrayLike, *, output: Literal["sos"]) -> NDArray:\n' in text
+    assert text.count("def design(") == 2 and "Varies" not in text
+
+
+def test_more_forms_than_overloads_are_worth_give_the_default_form_and_any_other():
+    names = ["a", "b", "c", "d"]
+    f = function("many", arrays=[X], params=[param(n, False, value="bool") for n in names],
+                 outputs=[data("y")] + [exists("of_" + n, n, True) for n in names])
+    text = stubs(manifest(toy(), functions=[f]))["m.pyi"]
+    assert text.count("def many(") == 2 and "d: Literal[False] = ...) -> NDArray:\n" in text
+    assert "d: bool = ...) -> Varies:\n" in text
+
+
+def test_a_flag_that_answers_another_method_gives_an_overload_each():
+    flags = {"flags": [{"name": "return_std", "method": "predict_std", "returns": ["mean", "std"]},
+                       {"name": "return_cov", "method": "predict_cov", "returns": ["mean", "cov"]}]}
+    more = [method("predict_" + n, op=op, form="rows", shape="[n]", outputs=[data("mean"), data(n)])
+            for n, op in (("std", "PREDICT_STD"), ("cov", "PREDICT"))]
+    predict = method("predict", op="PREDICT", form="rows", shape="[n]", python_flags=flags)
+    text = stubs(manifest(estimator("G", modules=["gp"], methods=[method(), predict] + more)))["gp.pyi"]
+    head, pair = "    def predict(self, X: ArrayLike, ", "tuple[NDArray, NDArray]"
+    assert head + "return_std: Literal[False] = ..., return_cov: Literal[False] = ...) -> NDArray:\n" in text
+    assert head + "return_std: Literal[True], return_cov: Literal[False] = ...) -> %s:\n" % pair in text
+    # (an argument with no default may not follow one that has: by name, or with the one before it given)
+    assert head + "return_std: Literal[False] = ..., *, return_cov: Literal[True]) -> %s:\n" % pair in text
+    assert head + "return_std: Literal[False], return_cov: Literal[True]) -> %s:\n" % pair in text
+    assert head + "return_std: bool = ..., return_cov: bool = ...) -> NDArray | %s:\n" % pair in text
+    assert text.count("    @overload\n    def predict(") == 5
+
+
+def test_a_class_method_a_property_and_a_session_s_method():
+    made = estimator("Net.from_text", role="spec", constructs="Net", constructor="from_text", methods=[],
+                     params=[param("text", None, value="str", required=True)])
+    einsum = method("einsum", op="PREDICT", inputs=(), form="result", call="admit", varargs="operands",
+                    params=[param("equation", None, value="str", required=True, stage="call"),
+                            param("operands", None, value="list", required=True, stage="call", items="any")],
+                    outputs=[{"name": "result", "kind": "tensor"}])
+    rate_ = method("rate", op="PREDICT", inputs=(), form="result", call="admit", python_property=True,
+                   outputs=[{"name": "rate", "kind": "scalar"}])
+    text = stubs(manifest(estimator("Net", role="spec", modules=["nets"], methods=[einsum, rate_]), made))["nets.pyi"]
+    assert "    @classmethod\n    def from_text(cls, text: str) -> Self:\n" in text
+    assert "    @property\n    def rate(self) -> float:\n" in text
+    assert "    def einsum(self, equation: str, *operands: Varies) -> int:\n" in text
+
+
+def test_a_callable_distribution_module():
+    f = function("cdf", arrays=[X], params=[param("loc", 0.0, value="float"), param("scale", 1.0, value="float")],
+                 outputs=[data("p")])
+    f.update(module="stats.norm", path="stats.norm.cdf", frozen={"holds": ["loc", "scale"], "doc": "A normal law, held."})
+    f["signature"] = [dict(s, keyword_only=False) for s in f["signature"]]
+    made = stubs(manifest(toy(), functions=[f]))
+    text = made["stats/norm.pyi"]
+    assert "    def __call__(self, loc: Float = ..., scale: Float = ...) -> _frozen:\n" in text
+    assert "    @staticmethod\n    def cdf(x: ArrayLike, loc: Float = ..., scale: Float = ...) -> NDArray:\n" in text
+    assert "    def cdf(self, x: ArrayLike) -> NDArray:\n" in text and "\ncdf = _law.cdf\n" in text
+    assert "norm: _law_norm\n" in made["stats/__init__.pyi"]
+
+
+def test_every_kind_with_no_row_is_told_at_once():
+    e = estimator("Toy", params=[param("odd", 1, value="quaternion")], attributes=[attribute("odd_", dtype="F128")])
+    with pytest.raises(ps.StubError) as refused:
+        stubs(manifest(e))
+    assert "'quaternion'" in str(refused.value) and "'F128'" in str(refused.value)
 
 
 def test_a_member_named_as_a_builtin_does_not_hide_it():
@@ -148,6 +252,50 @@ def test_a_hand_written_stub_is_its_module(name):
             continue
         for m, inner in methods(node).items():
             assert signature(inner) == signature(methods(real)[m]), "%s.%s" % (n, m)
+
+
+def public(path):
+    """({the public names a file defines at its top}, its `__all__`, every statement that adds to it read)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    names, listed = set(), []
+    for n in tree.body:
+        if isinstance(n, (ast.ClassDef, ast.FunctionDef)):
+            names.add(n.name)
+        elif isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            targets = [t.id for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)]
+            names.update(targets)
+            if targets == ["__all__"]:
+                listed += ast.literal_eval(n.value)
+        elif isinstance(n, ast.Expr) and isinstance(n.value, ast.Call) and ast.unparse(n.value.func) == "__all__.append":
+            listed.append(ast.literal_eval(n.value.args[0]))
+    return {n for n in names if not n.startswith("_")}, listed
+
+
+@pytest.mark.parametrize("name", ["gpu_plugins", "adapters/max"])
+def test_a_hand_written_stub_names_what_its_module_has_and_nothing_else(name):
+    stub, module = public(PACKAGE / (name + ".pyi")), public(PACKAGE / (name + ".py"))
+    assert stub[0] == module[0] == set(module[1]) and stub[1] == module[1]
+
+
+def test_the_runtime_stub_s_classes_have_the_members_of_the_module_s_and_no_other():
+    stub, _ = defined(PACKAGE / "_runtime.pyi")
+    module, _ = defined(PACKAGE / "_runtime.py")
+    for name, node in stub.items():
+        if not isinstance(node, ast.ClassDef) or name == "_SavedEstimator":
+            continue
+        written = set(methods(node))
+        if name == "_Estimator":  # (what an estimator with a model file has besides is in the class for type checkers)
+            written |= set(methods(stub["_SavedEstimator"]))
+        real = module[name]
+        fields = {n.target.id for n in node.body if isinstance(n, ast.AnnAssign)}
+        held = {t.attr for n in ast.walk(real) if isinstance(n, ast.Assign) for t in n.targets
+                if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self"}
+        lacking = {n for n in held | set(methods(real)) if not n.startswith("_")} - written - fields
+        assert not lacking, "%s: the stub lacks %s" % (name, sorted(lacking))
+        said = {x.attr for x in ast.walk(real) if isinstance(x, ast.Attribute)}
+        said |= {x.value for x in ast.walk(real) if isinstance(x, ast.Constant) and isinstance(x.value, str)}
+        said |= {x.name for x in ast.walk(real) if isinstance(x, ast.FunctionDef)}
+        assert fields <= said, "%s: the module has no %s" % (name, sorted(fields - said))
 
 
 def test_the_runtime_stub_has_every_name_the_package_takes_from_it():

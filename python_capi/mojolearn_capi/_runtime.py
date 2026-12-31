@@ -8404,6 +8404,8 @@ class _Estimator:
         ("lo" among the names) are statsforecast's dict: 'mean', 'fitted', then an entry a level, 'lo-95' .. 'hi-95' and
         'fitted-lo-95' .. 'fitted-hi-95', its key the level as it was given. The outputs a call did not ask are absent
         from `value`, the others in the order of `names`. Layout only: views of the bounds' last axis."""
+        if len(names) == 1:
+            return value  # (one output is itself: get_support(indices=True)'s positions)
         if "lo" not in names:
             return tuple(getattr(value, n) for n in names)
         levels = level.tolist() if hasattr(level, "tolist") else level

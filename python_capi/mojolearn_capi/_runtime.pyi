@@ -35,6 +35,7 @@ class MojolearnError(RuntimeError):
     """A refusal of the Mojolearn core whose class is not a Python exception class."""
 
     kind: str
+    text: str
     def __init__(self, text: str, kind: str = ...) -> None: ...
 
 
@@ -267,6 +268,8 @@ class _Record(dict[str, Any]):
 
     def __getattr__(self, name: str) -> Any: ...
     def __setattr__(self, name: str, value: Any) -> None: ...
+    def check(self, X: ArrayLike, *, method: str | None = ..., fit: Any = ...) -> JsonValue:
+        """The report of a check that is not made: a result has no fitted model to compare."""
 
 
 class _Bunch(dict[str, Any]):

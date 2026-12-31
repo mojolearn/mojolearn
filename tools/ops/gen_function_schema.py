@@ -3185,6 +3185,29 @@ def manifest_function(gen, f):
     return out
 
 
+def output_exists_for(gen, f, o):
+    """{"param", "values"}: the values of the ONE yes-or-no or enumerated argument for which an output with a "when"
+    exists (return_predecessors: [True]; output: ["ba"]), read from the int that argument packs; None where the
+    condition is another's (a number, a union form, an enumerated argument whose default None is spelled nowhere).
+    Manifest only: a typed signature says the answer's form per value (adapter_templates/python_stubs.py)."""
+    when = o.get("when")
+    if not isinstance(when, dict):
+        return None
+    slot = next(((kind, when[kind]) for kind in ("int", "word") if kind in when), None)
+    p = next((p for p in f["params"] if isinstance(p, dict) and gen.param_packs(p) == [slot]), None)
+    if p is None:
+        return None
+    if p.get("type") == "truthy":
+        codes = {False: 0, True: 1}
+    elif p.get("type") == "enum" and p.get("default") in (p.get("spellings") or {}):
+        codes = p["spellings"]
+    else:
+        return None
+    equal = "equals" in when
+    wanted = when["equals"] if equal else when["not"]
+    return {"param": p["name"], "values": [v for v, code in codes.items() if (code == wanted) == equal]}
+
+
 def manifest_output(gen, f, o):
     """An output's manifest entry (W2-GEN: the entry / list / per-item / sparse / count-axis / shape-of / positions
     marks the adapters read; rank "any" when the call decides it)."""
@@ -3195,6 +3218,9 @@ def manifest_output(gen, f, o):
     if o.get("entry_omits") is True:
         # lane owed-py: an adapter reads "@present" for it (the entry decides it; the sizing cannot)
         out["entry_omits"] = True
+    exists_for = output_exists_for(gen, f, o)
+    if exists_for:
+        out["exists_for"] = exists_for
     siblings = {x.get("name"): x.get("doc") for x in f.get("outputs") or [] if isinstance(x, dict)}
     mark = conformance_cases().nonfinite_mark(o.get("doc"), siblings)
     if mark is not None:
