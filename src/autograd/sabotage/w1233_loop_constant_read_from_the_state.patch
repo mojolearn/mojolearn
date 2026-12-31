@@ -1,7 +1,7 @@
 diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
 --- a/autograd/program_optimize.mojo
 +++ b/autograd/program_optimize.mojo
-@@ -689,3 +689,3 @@
+@@ -723,3 +723,3 @@
          if kinds[k] == FOLD_KEPT:
 -            refs[p.n_in + k] = p.n_in + extra
 +            refs[p.n_in + k] = 0  # SABOTAGE w1233-loop-constant-read-from-the-state (lane w1233): a node that read a kept constant reads the loop's first state

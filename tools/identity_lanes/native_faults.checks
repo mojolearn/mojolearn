@@ -3317,6 +3317,10 @@ checks/native_tests/autograd_loop_constants.mojo	autograd/sabotage/w1223_loop_co
 # one nothing writes. autograd_loop_constants case 3 FAILS ("the condition keeps 1 constants, expected none"; the loop
 # itself would run 3 iterations for 1)
 checks/native_tests/autograd_loop_constants.mojo	autograd/sabotage/w1233_loop_other_component_write_missed.patch
+# WHAT A FUNCTION NODE DECLARES (lane w1233; host words; every build). w1233-function-state-mark-unread:
+# autograd/op_declared.mojo op_function_lifetime does not look for the "@state" mark, so a method that takes an
+# estimator's state is declared a reader that writes nothing. autograd_function_declared FAILS ("case 2")
+checks/native_tests/autograd_function_declared.mojo	autograd/sabotage/w1233_function_state_mark_unread.patch
 # AUTOMATIC CHECKPOINTING OF A STEP (lane w1200b; the decision is a function of the description in every build, so the
 # default build fails both; both columns).
 # w1200b-checkpoint-two-values-cross: autograd/program_optimize.mojo checkpoint_segments cuts a segment where a value made
