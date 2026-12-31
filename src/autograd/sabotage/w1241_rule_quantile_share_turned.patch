@@ -1,0 +1,12 @@
+diff --git a/metricsfn/rules_mstats.mojo b/metricsfn/rules_mstats.mojo
+--- a/metricsfn/rules_mstats.mojo
++++ b/metricsfn/rules_mstats.mojo
+@@ -689,7 +689,7 @@
+     var share = s.hold(s.formula(where_at + "G=A-K;where(gt(n,1),where(lt(G,0),0,where(gt(G,1),1,G)),0)", names, values))
+     var low = _at(s, r, s.p.sub(k, s.p.number(k, Float32(1))))
+     var high = _at(s, r, k)
+-    return s.formula(String("(1-g)*a+g*b"), [String("g"), String("a"), String("b")], [share, low, high])
++    return s.formula(String("g*a+(1-g)*b"), [String("g"), String("a"), String("b")], [share, low, high])  # SABOTAGE w1241-rule-quantile-share-turned: the two values change shares
+
+
+ def _parts_law(mut s: RuleStatement, r: _Held, first: String, second: String, p: Int) raises -> Int:

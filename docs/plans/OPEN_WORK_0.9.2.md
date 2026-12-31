@@ -2219,7 +2219,7 @@ His first table (what is missing):
 | High | Expanded native sparse matrix types | Better composition and sparse workflows | w1238 | started 2026-12-31 |
 | Medium | scipy.odr | Regression with measurement errors in both variables | w1239 | started 2026-12-31 |
 | Medium | scipy.differentiate | Numerical differentiation complementary to our autodiff | w1240 | started 2026-12-31 |
-| Medium | scipy.stats.mstats | Statistics with masked and missing observations | w1241 | started 2026-12-31 |
+| Medium | scipy.stats.mstats | Statistics with masked and missing observations | w1241 | written 2026-12-31, not compiled, not run: 68 functions, 45 with a derivative rule; the Python adapter's hunks wait in `~/mojolearn-evidence/w1241/for_the_merge.txt` |
 | Medium | Remaining orthogonal polynomial constructors | Scientific approximation and numerical analysis | w1242 | started 2026-12-31 (the earlier refusal "by decision" of the `orthopoly1d` objects is lifted by this table) |
 | Lower | File formats, constants, datasets and plotting helpers | Compatibility and convenience | w1243 | starts when a lane slot frees |
 

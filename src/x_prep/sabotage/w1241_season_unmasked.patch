@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
+--- a/x_prep/stats_masked.mojo
++++ b/x_prep/stats_masked.mojo
+@@ -684,7 +684,7 @@
+     if not _masked(f, p(q, 1), t):
+         var x = _get_d(f, p(q, 0) + 2 * t)
+         for k in range(t + 1, (c + 1) * n):  # the later values
+-            if not _masked(f, p(q, 1), k):
++            if k > t:  # SABOTAGE w1241-season-unmasked: a masked later value is compared too
+                 s += _way(x, _get_d(f, p(q, 0) + 2 * k))
+     _put_d(f, p(q, 3) + 2 * t, dfrom_int(s))
+

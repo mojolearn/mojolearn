@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
+--- a/x_prep/stats_masked.mojo
++++ b/x_prep/stats_masked.mojo
+@@ -154,7 +154,7 @@
+     """q = [SRC, BAD, BAD2, DST, d]; t = answer: NaN where the word of BAD (or BAD2, unless -1) for its test, t mod d, is NaN."""
+     var c = t % p(q, 4)
+     var bad = disnan(_get_d(f, p(q, 1) + 2 * c)) or (p(q, 2) != -1 and disnan(_get_d(f, p(q, 2) + 2 * c)))
+-    _put_d(f, p(q, 3) + 2 * t, D64_NAN if bad else _get_d(f, p(q, 0) + 2 * t))
++    _put_d(f, p(q, 3) + 2 * t, D64_NAN if bad and p(q, 4) == 1 else _get_d(f, p(q, 0) + 2 * t))  # SABOTAGE w1241-missing-column-answered: a NaN that counts blanks no slice
+
+
+ # ---------------------------------------------------------------- sorted
