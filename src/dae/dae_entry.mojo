@@ -403,8 +403,9 @@ def _solve_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var rooms = LentAnswers(False)
     var pairs = _Pairs(a, q, admitted, rooms, where)
     var fields = List[ResultArray]()
-    var there = LentAnswers(admitted.lent or given_there)
-    var at = _gradients(admitted, y0_shape, there.there, there, fields)
+    var lent = admitted.lent or given_there
+    var there = LentAnswers(lent)
+    var at = _gradients(admitted, y0_shape, lent, there, fields)
     # the forward pass answers nothing: its record is the steps as they were
     var kept = dae_kept_words(admitted.plan.p[IV_METHOD], n)
     admitted.plan.p[IV_NT] = 0
@@ -417,7 +418,7 @@ def _solve_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var most = opt_range(words + ints + row, B)
     var iw = List[Int32](length=most * ints, fill=Int32(0))
     var ws = List[Float32](unsafe_uninit_length=most * words if MEMBER_ROUTE_COLUMN_HOST else 1)
-    var pull = DaePull(pairs.pair, a[unsafe_offset=_A_GIVEN], given_there, at[0], at[1], at[2], there.there)
+    var pull = DaePull(pairs.pair, a[unsafe_offset=_A_GIVEN], given_there, at[0], at[1], at[2], lent)
     var stopped = 0
     var first = 0
     while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
