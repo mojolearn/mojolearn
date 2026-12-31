@@ -86,6 +86,16 @@ def test_a_state_change_with_its_bump_passes(tmp_path):
     assert problems == [], problems
 
 
+def test_another_struct_whose_name_ends_a_private_one_moves_nothing(tmp_path):
+    # regen102: OptimSlot holds HalfOptim, which holds `_Piece`; stats.sampling's new struct `Piece` changed its hash
+    tree(tmp_path, fam_extra="    var pieces: List[_Piece]\n")
+    check(tmp_path, record=True)
+    (tmp_path / "src" / "fam" / "other.mojo").write_text(
+        "struct Piece(Movable):\n    var low: Int\n\n    def __init__(out self):\n        self.low = 0\n")
+    _rows, problems = check(tmp_path)
+    assert problems == [], problems
+
+
 def test_an_unconverted_store_still_fails_without_its_bump(tmp_path):
     tree(tmp_path)
     check(tmp_path, record=True)
