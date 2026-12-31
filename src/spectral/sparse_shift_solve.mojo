@@ -54,6 +54,7 @@ from spectral.sparse_eigs_run import (
     EIGSH_BUCKLING, EIGSH_CAYLEY, EIGSH_NORMAL, EigsAsk, _answer_columns, _bound, _no_convergence,
 )
 from core.member_dtypes import MEMBER_U32
+from operators.measure import operator_block_device, operator_block_host
 from operators.words import (
     OW_WORDS, OperatorView, op_int, op_words, operator_augmented, operator_identity, operator_matrix, operator_product,
     operator_scaled, operator_sum,
@@ -61,7 +62,6 @@ from operators.words import (
 from spectral.lobpcg_block import LB_IO, LobpcgAnswer, LobpcgAsk, lobpcg_block, lobpcg_block_sizes
 from spectral.sparse_lent import SolveMatrix
 from spectral.sparse_operand import sparse_operand, sparse_unit_exponent
-from x_decomp.lanczos_step import lz_break_word
 from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_ldexp, tf_mul
 from x_decomp.linalg_ops_kit_run import LinKit
 
@@ -136,13 +136,13 @@ struct ShiftedOps[O: KrylovOps & Movable & Deinitable](KrylovOps):
     def reserve(mut self, m: Int, n: Int, k: Int) raises:
         self.inner.reserve(m, n, k)
 
-    def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
-        if of == OF_A:
+    def apply[OF: Int](mut self, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
+        comptime if OF == OF_A:
             self.shift.apply(self.inner.place(src, src_at), self.inner.place(dst, dst_at), self.exponent)
-        elif of == OF_AT:
-            self.inner.apply(OF_A, dst, dst_at, src, src_at)
+        elif OF == OF_AT:
+            self.inner.apply[OF_A](dst, dst_at, src, src_at)
         else:
-            self.inner.apply(of, dst, dst_at, src, src_at)
+            self.inner.apply[OF](dst, dst_at, src, src_at)
 
     def cells[CELL: Int, S: Int, T: Int](mut self, dst: Int, dst_at: Int, count: Int, a: Int, a_at: Int, b: Int,
                                          b_at: Int) raises:
@@ -300,7 +300,7 @@ def _symmetric_end[DEVICE: Bool, O: KrylovOps](
             block[i * lead + j] = t[i * ncv + j]
     if weighted:
         for c in range(lead):  # driver-loop: over the wanted vectors, one product each
-            ops.apply(OF_M, EG_RE, c * n, EG_NEXT, c * n)
+            ops.apply[OF_M](EG_RE, c * n, EG_NEXT, c * n)
         ops.product(EG_E, EG_NEXT, EG_RE, lead, lead, n, OP_NT)
         var gram = krylov_fetch(ops, EG_E, lead * lead)
         ss_symmetric_part(gram, lead)
@@ -392,18 +392,18 @@ def _symmetric[DEVICE: Bool, O: KrylovOps](
 # ---------------------------------------------------------------- the general problem
 
 
-def _forms[O: KrylovOps](mut ops: O, of: Int, n: Int, k: Int, mut re: List[Float32], mut im: List[Float32]) raises:
-    """v^H X v of each vector v = r + i s (the rows of EG_RE and EG_IM) for the matrix `of` (-1: the identity)."""
+def _forms[OF: Int, O: KrylovOps](mut ops: O, n: Int, k: Int, mut re: List[Float32], mut im: List[Float32]) raises:
+    """v^H X v of each vector v = r + i s (the rows of EG_RE and EG_IM) for the matrix OF (-1: the identity)."""
     var words = List[Float32](length=k * k, fill=Float32(0.0))
     re = List[Float32](length=k, fill=Float32(0.0))
     im = List[Float32](length=k, fill=Float32(0.0))
     for part in range(2):  # small-loop(X r, X s)
         var side = EG_RE if part == 0 else EG_IM
         var image = side
-        if of >= 0:
+        comptime if OF >= 0:
             image = _SV_IMAGE
             for c in range(k):  # driver-loop: over the wanted vectors, one product each
-                ops.apply(of, _SV_IMAGE, c * n, side, c * n)
+                ops.apply[OF](_SV_IMAGE, c * n, side, c * n)
         for left in range(2):  # small-loop(r^T, s^T)
             ops.product(EG_E, EG_RE if left == 0 else EG_IM, image, k, k, n, OP_NT)
             ops.fetch(EG_E, k * k, Int(words.unsafe_ptr()))
@@ -437,8 +437,11 @@ def _general[O: KrylovOps](mut ops: O, n: Int, ask: EigsAsk, scales: Int, unit: 
     var low_re = List[Float32]()
     var low_im = List[Float32]()
     if quotients:
-        _forms(ops, OF_AT, n, k, up_re, up_im)
-        _forms(ops, OF_M if ask.m != 0 else -1, n, k, low_re, low_im)
+        _forms[OF_AT](ops, n, k, up_re, up_im)
+        if ask.m != 0:
+            _forms[OF_M](ops, n, k, low_re, low_im)
+        else:
+            _forms[-1](ops, n, k, low_re, low_im)
     var wp = fn_lent[DType.float32](fields.alloc(0, [k]), 2 * k)
     for c in range(k):  # small-loop(the wanted eigenvalues)
         var re: Float32
@@ -641,28 +644,30 @@ def operator_block_rows[DEVICE: Bool](mut kit: LinKit, of: SolveMatrix[DEVICE], 
     both.take(operator_augmented(of.view()))
     var exponent = sparse_unit_exponent(both.norm(who))
     both.scale(exponent)
-    var start = List[Float32](unsafe_uninit_length=n * k)
-    var given = len(ask.v0) == n
-    for i in range(n):  # admission: the block's first vectors, once a call
-        for c in range(k):
-            start[i * k + c] = ask.v0[i] if given and c == 0 else lz_break_word(ask.seed + UInt64(c) + UInt64(1), i)
-    var block = LobpcgAsk(n, k, 0, KrylovWords(Int(start.unsafe_ptr())), KrylovWords(0), False, False, _bound(ask.tol, k),
-                          ask.maxiter, True, 20)
+    var tol = _bound(ask.tol, k)
     var answer = LobpcgAnswer()
     var sizes = lobpcg_block_sizes(n, k, 0, False, False)
     var matrices = KrylovMatrices.of(both.csr())
     var vectors: Int
     comptime if DEVICE:
-        var ops = KrylovDeviceOps(process_ctx[TD_CTX_SLOT](), matrices, sizes, 0)
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var start = operator_block_device(ctx, n, k, ask.seed, ask.v0)
+        var block = LobpcgAsk(n, k, 0, KrylovWords(Int(start.unsafe_ptr()), True), KrylovWords(0), False, False, tol,
+                              ask.maxiter, True, 20)
+        var ops = KrylovDeviceOps(ctx, matrices, sizes, 0)
         lobpcg_block(ops, block, 0, answer)
-        vectors = kit.lend(ops.place(LB_IO, 0), n, k)  # (waits: the ops' buffers may go)
+        vectors = kit.lend(ops.place(LB_IO, 0), n, k)  # (waits: the ops' buffers and the start may go)
         _ = ops^
+        _ = start^
     else:
+        var start = operator_block_host(n, k, ask.seed, ask.v0)
+        var block = LobpcgAsk(n, k, 0, KrylovWords(Int(start.unsafe_ptr())), KrylovWords(0), False, False, tol,
+                              ask.maxiter, True, 20)
         var ops = KrylovHostOps(matrices, sizes)
         lobpcg_block(ops, block, 0, answer)
         vectors = kit.copy(kit.borrow(ops.place(LB_IO, 0), n, k))
         _ = ops^
-    _ = len(start)  # read through its address above
+        _ = len(start)  # read through its address above
     both.keep()
     for i in range(len(answer.notices)):  # small-loop(the call's warnings: at most three)
         fields.notice(1, answer.notices[i].copy())

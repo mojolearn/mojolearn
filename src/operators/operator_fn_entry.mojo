@@ -26,7 +26,6 @@ program's plan is: they are uploaded once a call.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from max.gpu.host import DeviceBuffer
-from autograd.program_literals import ProgramLiterals
 from core.device_lent import LentAnswers, answer_land, answer_words, lent_words, on_device_array
 from core.device_write import on_device
 from core.fn_entry_kit import (
@@ -53,7 +52,7 @@ from operators.words import (
 )
 from optimize.fn_shared import opt_objective_plan, opt_objective_record
 from usermodel.arith import UF32P, ufp
-from usermodel.lower import um_pull_record
+from usermodel.lower import um_pull_plan
 
 comptime OP_FN_ABI = "mojolearn.sparse.operator.v1"
 comptime OP_FN_OPERATION_COUNT = 14
@@ -154,8 +153,7 @@ def _new(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
     if len(args) > 0:  # the gradient in args is a program of its own, made here once, so a solve's rule lowers nothing
         var record = opt_objective_record(q[unsafe_offset=_Q_MATVEC], where,
             String("matvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program"))
-        var wide = ProgramLiterals()
-        pull = um_pull_record(record, dims[0]).lowered(List[Int](), wide)
+        pull = um_pull_plan(record, dims[0])
     return operator_program(dims[0], dims[1], forward, adjoint, pull, args)
 
 

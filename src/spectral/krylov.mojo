@@ -167,23 +167,20 @@ struct KrylovMatrices(Copyable, Movable):
 
 
 struct KrylovPlain(ImplicitlyCopyable, Movable):
-    """Under which name (OF_*) each matrix of a solve is asked for: its own, or -1 where a linear operator stands, so that the
-    names a column finds no matrix under are its operators' (lane w1188). A matrix' product is chosen by the comparisons it
-    always was."""
-    var a: Int
-    var at: Int
-    var m: Int
-    var mt: Int
-    var m2: Int
-    var m2t: Int
+    """Which of a solve's six places (OF_*) hold a matrix and which a linear operator (lane w1188), found once, when the ops
+    are made: bit OF of `acting` is 1 for an operator. A product asks its one bit."""
+    var acting: Int
 
     def __init__(out self, matrices: KrylovMatrices):
-        self.a = -1 if matrices.a.is_operator() else OF_A
-        self.at = -1 if matrices.at.is_operator() else OF_AT
-        self.m = -1 if matrices.m.is_operator() else OF_M
-        self.mt = -1 if matrices.mt.is_operator() else OF_MT
-        self.m2 = -1 if matrices.m2.is_operator() else OF_M2
-        self.m2t = -1 if matrices.m2t.is_operator() else OF_M2T
+        self.acting = 0
+        for of in range(OF_M2T + 1):  # small-loop(the six matrices of a solve)
+            if matrices.matrix(of).is_operator():
+                self.acting |= 1 << of
+
+    @always_inline
+    def holds[OF: Int](self) -> Bool:
+        """Whether a matrix stands at OF."""
+        return self.acting & (1 << OF) == 0
 
 
 struct KrylovWords(Copyable, Movable):
@@ -244,8 +241,9 @@ trait KrylovOps:
         spectral/lobpcg_block.mojo and spectral/funm_krylov.mojo): once per form, before the solve's first operation."""
         ...
 
-    def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
-        """dst = the matrix `of` (OF_*, one the ops were made with) times src; dst and src are different buffers."""
+    def apply[OF: Int](mut self, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
+        """dst = the matrix OF (OF_*, one the ops were made with) times src; dst and src are different buffers. Which matrix is
+        a parameter, so a product finds its own without comparisons, and asks one flag: a matrix or a linear operator."""
         ...
 
     def cells[CELL: Int, S: Int, T: Int](mut self, dst: Int, dst_at: Int, count: Int, a: Int, a_at: Int, b: Int,
@@ -361,7 +359,7 @@ def _precondition[O: KrylovOps](mut ops: O, pre: Int, dst: Int, dst_at: Int, src
                                 n: Int) raises:
     """dst = M src for a solve with a preconditioner: one product, or the elements times buffer `inverse`."""
     if pre == PRE_MATRIX:
-        ops.apply(OF_M, dst, dst_at, src, src_at)
+        ops.apply[OF_M](dst, dst_at, src, src_at)
     else:
         ops.cells[KC_MUL, 0, 0](dst, dst_at, n, src, src_at, inverse, 0)
 
@@ -405,7 +403,7 @@ def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int
     ops.dot(MR_XX, r2, r2, n)  # norm(b)^2, read below
     if ask.x0.given():
         ops.take(KB_X, ask.x0, n)
-        ops.apply(OF_A, spare, 0, KB_X, 0)
+        ops.apply[OF_A](spare, 0, KB_X, 0)
         ops.cells[KC_SUB, 0, 0](r2, 0, n, spare, 0, spare, 0)
         ops.cells[KC_AXPY, MR_SHIFT, 0](r2, 0, n, KB_X, 0, KB_X, 0)
     if ask.pre == PRE_JACOBI:
@@ -429,13 +427,13 @@ def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int
         return 0
     if ask.check:
         # SciPy's test of A: (A y) . (A y) = y . (A A y) for a symmetric A, to the cube root of eps
-        ops.apply(OF_A, MB_V, 0, y, 0)
-        ops.apply(OF_A, spare, 0, MB_V, 0)
+        ops.apply[OF_A](MB_V, 0, y, 0)
+        ops.apply[OF_A](spare, 0, MB_V, 0)
         ops.dot(MR_XX, MB_V, MB_V, n)
         ops.dot(MR_ALFA, y, spare, n)
         if ask.pre == PRE_MATRIX:
             # ... and of M: y . y = r1 . (M y) for a symmetric M
-            ops.apply(OF_M, spare, 0, y, 0)
+            ops.apply[OF_M](spare, 0, y, 0)
             ops.dot(MR_BETA, y, y, n)
             ops.dot(MR_OLDB, r2, spare, n)
         ops.read(words)
@@ -450,7 +448,7 @@ def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int
     for itn in range(1, ask.maxiter + 1):  # driver-loop: over the iterations, each made from the one before
         ops.step[KS_MR_BEGIN](KB_W, KB_W, itn)
         ops.cells[KC_SCALE, MR_S, 0](MB_V, 0, n, y, 0, y, 0)
-        ops.apply(OF_A, spare, 0, MB_V, 0)
+        ops.apply[OF_A](spare, 0, MB_V, 0)
         ops.cells[KC_MR_Y, MR_SHIFT, MR_RATIO](spare, 0, n, MB_V, 0, r1, 0)
         ops.dot(MR_ALFA, MB_V, spare, n)
         ops.step[KS_MR_ALFA](KB_W, KB_W, itn)
@@ -511,12 +509,12 @@ def _bidiagonal_start[O: KrylovOps](mut ops: O, rows: Int, cols: Int, ask: Krylo
     ops.dot(BD_NORMB, LS_U, LS_U, rows)
     if ask.x0.given():
         ops.take(KB_X, ask.x0, cols)
-        ops.apply(OF_A, LS_AV, 0, KB_X, 0)
+        ops.apply[OF_A](LS_AV, 0, KB_X, 0)
         ops.cells[KC_SUB, 0, 0](LS_U, 0, rows, LS_AV, 0, LS_AV, 0)
     ops.dot(BD_BB, LS_U, LS_U, rows)
     ops.step[KS_BD_BETA](KB_W, KB_W, 0)
     ops.cells[KC_SCALE, BD_IB, 0](LS_U, 0, rows, LS_U, 0, LS_U, 0)
-    ops.apply(OF_AT, LS_V, 0, LS_U, 0)
+    ops.apply[OF_AT](LS_V, 0, LS_U, 0)
     ops.dot(BD_AA, LS_V, LS_V, cols)
     ops.step[KS_BD_ALFA](KB_W, KB_W, 0)
     ops.cells[KC_SCALE, BD_IA, 0](LS_V, 0, cols, LS_V, 0, LS_V, 0)
@@ -525,12 +523,12 @@ def _bidiagonal_start[O: KrylovOps](mut ops: O, rows: Int, cols: Int, ask: Krylo
 
 def _bidiagonal_next[O: KrylovOps](mut ops: O, rows: Int, cols: Int) raises:
     """beta u = A v - alfa u, then alfa v = A^T u - beta v (a beta of 0 keeps v and alfa)."""
-    ops.apply(OF_A, LS_AV, 0, LS_V, 0)
+    ops.apply[OF_A](LS_AV, 0, LS_V, 0)
     ops.cells[KC_XMBY, BD_ALFA, 0](LS_U, 0, rows, LS_AV, 0, LS_AV, 0)
     ops.dot(BD_BB, LS_U, LS_U, rows)
     ops.step[KS_BD_BETA](KB_W, KB_W, 0)
     ops.cells[KC_SCALE, BD_IB, 0](LS_U, 0, rows, LS_U, 0, LS_U, 0)
-    ops.apply(OF_AT, LS_ATU, 0, LS_U, 0)
+    ops.apply[OF_AT](LS_ATU, 0, LS_U, 0)
     ops.cells[KC_KEEP, BD_BETA, 0](LS_V, 0, cols, LS_ATU, 0, LS_ATU, 0)
     ops.dot(BD_AA, LS_V, LS_V, cols)
     ops.step[KS_BD_ALFA](KB_W, KB_W, 0)
@@ -633,9 +631,9 @@ def _project_out[O: KrylovOps](mut ops: O, count: Int, n: Int) raises:
 def _arnoldi_image[O: KrylovOps](mut ops: O, src: Int, src_at: Int, pre: Int, n: Int) raises:
     """WV = A v, or M A v, for the vector v at `src_at` of buffer `src`."""
     if pre == PRE_NONE:
-        ops.apply(OF_A, AR_WV, 0, src, src_at)
+        ops.apply[OF_A](AR_WV, 0, src, src_at)
         return
-    ops.apply(OF_A, AR_T, 0, src, src_at)
+    ops.apply[OF_A](AR_T, 0, src, src_at)
     _precondition(ops, pre, AR_WV, 0, AR_T, 0, GM_D, n)
 
 
@@ -703,7 +701,7 @@ def _general_start[O: KrylovOps](mut ops: O, who: String, ld: Int, n: Int,
 def _true_residual[O: KrylovOps](mut ops: O, n: Int, moved: Bool = True) raises:
     """R = b - A x (b when x has not `moved` from 0), its square in W."""
     if moved:
-        ops.apply(OF_A, GM_R, 0, KB_X, 0)
+        ops.apply[OF_A](GM_R, 0, KB_X, 0)
         ops.cells[KC_LESS, 0, 0](GM_R, 0, n, GM_B, 0, GM_B, 0)
     else:
         ops.cells[KC_COPY, 0, 0](GM_R, 0, n, GM_B, 0, GM_B, 0)

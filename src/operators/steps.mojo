@@ -33,8 +33,8 @@ from core.sparse_admit import SPARSE_CSC, SparseCsr32, SparseDesc, sparse_admit_
 from operators.words import (
     ON_AUGMENTED, ON_BLOCKS, ON_COLS, ON_DIAGONAL, ON_HEAD, ON_IDENTITY, ON_KIND, ON_KRON, ON_MATRIX, ON_POWER, ON_PRODUCT,
     OG_ADJOINT, OG_ARGS, OG_FORWARD, OG_HEAD, OG_HIGH, OG_LOW, OG_PULL, OG_THERE, ON_PROGRAM, ON_ROWS, ON_SCALED, ON_SUM,
-    ON_TURNED, ON_WORDS, OW_HEAD, OperatorView, OpWords, op_float, op_int, op_words,
-    CYCLE_F, CYCLE_V, CYCLE_W, OC_AFTER, OC_BEFORE, OC_FORM, OC_HEAD, OC_LEVELS, OC_SOLVED, OC_SYMMETRIC, ON_CYCLE, cycle_nodes,
+    ON_TURNED, ON_WORDS, OW_HEAD, OW_LAUNCHES, OperatorView, OpWords, op_float, op_int, op_words,
+    CYCLE_F, CYCLE_V, OC_AFTER, OC_BEFORE, OC_FORM, OC_HEAD, OC_LEVELS, OC_SOLVED, OC_SYMMETRIC, ON_CYCLE, cycle_nodes,
 )
 from usermodel.arith import UF32P
 from usermodel.stages import UM_RUN, um_runs, um_spare, um_stages
@@ -186,6 +186,14 @@ struct OperatorPlan(Movable):
                 return
         self.loads.append(g)
 
+    def bounded(self, who: String) raises:
+        """Whether the steps so far are a list one product may run: asked where a power repeats its factor's and where a cycle
+        visits a level (admission, once a factor or a visit: a W cycle's visits double with each level)."""
+        if len(self.steps) > OW_LAUNCHES:
+            raise Error("ValueError: mojolearn.sparse.linalg." + who + ": one product of this linear operator is more than "
+                + String(OW_LAUNCHES) + " launches: take a smaller power, or a matrix of the repeated factor, and of a multigrid "
+                + "hierarchy of many levels cycle='V' or 'F'")
+
     def put(mut self, what: Int, vectors: Int, count: Int, src: OpPlace, dst: OpPlace, leaf: Int = -1,
             alpha: Float32 = 1.0, first: Int = 0, many: Int = 0, terms: Int = 0, work: Int = 1):
         self.steps.append(OpStep(what, leaf, vectors, count, src, dst, first, many, terms, work, alpha, src, -1))
@@ -295,9 +303,6 @@ def program_steps(mut plan: OperatorPlan, p: OpWords, at: Int, form: Int, vector
 
 # ---------------------------------------------------------------- a cycle of a multigrid hierarchy
 
-#: the most levels of a W cycle, whose visits double with each: 2^16 of the coarsest one
-comptime _W_LEVELS = 18
-
 
 struct _Cycle(Copyable, Movable):
     """What the visits of one cycle read (operators/words.mojo ON_CYCLE), and the places of its vectors, level by level: two
@@ -348,9 +353,10 @@ def _sweeps(mut plan: OperatorPlan, c: _Cycle, l: Int, factors: List[Float32], m
         which = 1 - which
 
 
-def _visit(mut plan: OperatorPlan, c: _Cycle, l: Int, form: Int, start: Int, begins_at_zero: Bool) -> Int:
+def _visit(mut plan: OperatorPlan, c: _Cycle, l: Int, form: Int, start: Int, begins_at_zero: Bool, who: String) raises -> Int:
     """One visit of level l for the right side that stands there: in which of the level's two places its answer is. The visit
     parts from the solution in place `start`, or from zero."""
+    plan.bounded(who)
     var n = c.orders[l]
     var which = start
     if l == c.levels - 1 and c.solved:
@@ -371,12 +377,12 @@ def _visit(mut plan: OperatorPlan, c: _Cycle, l: Int, form: Int, start: Int, beg
         var first = form
         if form == CYCLE_F and c.turned:
             first = CYCLE_V
-        var there = _visit(plan, c, l + 1, first, 0, True)
+        var there = _visit(plan, c, l + 1, first, 0, True, who)
         if form != CYCLE_V and l + 1 < c.levels - 1:
             var second = form
             if form == CYCLE_F and not c.turned:
                 second = CYCLE_V
-            there = _visit(plan, c, l + 1, second, there, False)
+            there = _visit(plan, c, l + 1, second, there, False, who)
         if zero:
             plan.put(ST_MATRIX, c.vectors, n, c.solution[l + 1][there], c.solution[l][which], leaf=c.up[l],
                      work=1 + plan.leaves[c.up[l]].entries // n)
@@ -395,9 +401,6 @@ def cycle_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned_asked: Bool,
     var body = at + ON_HEAD
     var turned = turned_asked and op_int(p, body + OC_SYMMETRIC) != 1
     var levels = op_int(p, body + OC_LEVELS)
-    if op_int(p, body + OC_FORM) == CYCLE_W and levels > _W_LEVELS:
-        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": a W cycle visits the coarsest of " + String(levels)
-            + " levels 2^" + String(levels - 2) + " times: take cycle='V' or 'F'")
     var before = op_int(p, body + OC_BEFORE)
     var after = op_int(p, body + OC_AFTER)
     var nodes = cycle_nodes(p, at)
@@ -444,7 +447,7 @@ def cycle_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned_asked: Bool,
         c.solution.append(two^)
         c.right.append(src if l == 0 else plan.room(vectors, n))
         c.rest.append(plan.room(vectors, n) if l < levels - 1 else src)
-    _ = _visit(plan, c, 0, op_int(p, body + OC_FORM), changes % 2, True)
+    _ = _visit(plan, c, 0, op_int(p, body + OC_FORM), changes % 2, True, who)
 
 
 def node_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vectors: Int, src: OpPlace, dst: OpPlace,
@@ -501,6 +504,7 @@ def node_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vector
         for t in range(times):  # driver-loop: over the factors of a power
             var to = dst if t == times - 1 else (one if t % 2 == 0 else two)
             plan.words = mark
+            plan.bounded(who)
             node_steps(plan, p, body + 1, turned, vectors, now, to, who)
             now = to
     elif kind == ON_BLOCKS:

@@ -886,8 +886,10 @@ struct _Adjoint(Movable):
     var floats: List[Float32]    # the float words of the nodes this pass adds, in node order
     var zero: Int
     var unit: Int
+    var idle: List[Bool]  # by value: its adjoint is asked by nobody and not written (empty: every one is)
 
     def __init__(out self, n_in: Int):
+        self.idle = List[Bool]()
         self.n_in = n_in
         self.count = 0
         self.words = List[Int64]()
@@ -896,6 +898,10 @@ struct _Adjoint(Movable):
         self.floats = List[Float32]()
         self.zero = -1
         self.unit = -1
+
+    def asked(self, rf: Int) -> Bool:
+        """Whether the adjoint of value rf is wanted: a parameter (rf < 0) has none."""
+        return rf >= 0 and (rf >= len(self.idle) or not self.idle[rf])
 
     def shape(self, rf: Int) -> UmShape:
         if rf < 0:
@@ -1067,9 +1073,9 @@ def _adj_shape(b: _Adjoint, at: _AdjNode, n_floats: Int, what: String, node: Int
 
 
 def _adj_give(mut b: _Adjoint, mut adj: List[Int], v: Int, g: Int):
-    """g is one more term of the adjoint of value v (a parameter, v < 0, takes none): summed over what v was repeated to,
-    then added to what v has."""
-    if v < 0:
+    """g is one more term of the adjoint of value v (a parameter, v < 0, takes none, nor does one nobody asks for): summed
+    over what v was repeated to, then added to what v has."""
+    if not b.asked(v):
         return
     var term = b.fitted(g, b.shape(v))
     adj[v] = term if adj[v] < 0 else b.two(_OPS_ADD, adj[v], term)
@@ -1123,7 +1129,7 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
     if na != 1:
         return  # (full: no operand)
     var x = at.refs[0]
-    if x < 0:
+    if not b.asked(x):
         return  # (a parameter: data of the model)
     var sx = b.shape(x)
     var to = -1
@@ -1207,11 +1213,11 @@ def _adj_matmul(mut b: _Adjoint, at: _AdjNode, g: Int, mut adj: List[Int]):
     """v = x @ y: the adjoint of x is g @ y^T, that of y is x^T @ g."""
     var x = at.refs[0]
     var y = at.refs[1]
-    if x >= 0:
+    if b.asked(x):
         var y_turned = b.turned(y)
         var to_x = b.product(g, y_turned)
         _adj_give(b, adj, x, to_x)
-    if y >= 0:
+    if b.asked(y):
         var x_turned = b.turned(x)
         var to_y = b.product(x_turned, g)
         _adj_give(b, adj, y, to_y)
@@ -1223,7 +1229,7 @@ def _adj_input(rf: Int, state_first: Bool) -> Int:
     return 1 - rf if state_first and rf >= 0 and rf < 2 else rf
 
 
-# (the three steps every adjoint of a record is written with: the continuous adjoint above and `um_pull_record`; once per
+# (the three steps every adjoint of a record is written with: the continuous adjoint above and `um_pull_plan`; once per
 # lowering)
 def _adj_params(xi: List[Int64], mut r: _Words, version: Int, mut b: _Adjoint, mut params: List[Float32],
                 what: String) raises -> List[Int]:
@@ -1318,12 +1324,16 @@ def _adj_back(mut b: _Adjoint, own: List[_AdjNode], first: Int, answer: Int, see
     return adj^
 
 
-def um_pull_record(record: UmRecord, n_out: Int) raises -> UmRecord:
-    """THE PULLBACK OF A PROGRAM IN ITS LATER INPUTS (lane w1188): for a program f(x, args) of `n_out` values, the program of
-    (x, args, w), w of f's extent as one more input, that answers (df/dargs)^T w, one number for each of args' numbers in
-    order: a linear operator's gradient in its programs' numbers (operators/). Written by the same reverse pass over the
-    record as the adjoint form, so it is one more program of the language, evaluated in the same launches. The inputs of
-    args are put together by constant matrices where there are two or more; one alone is its own answer."""
+def um_pull_plan(record: UmRecord, n_out: Int) raises -> List[Float32]:
+    """THE PULLBACK OF A PROGRAM IN ITS LATER INPUTS (lane w1188): for a program f(x, args) of `n_out` values, the plan of the
+    program of (x, args, w), w of f's extent as one more input, that answers (df/dargs)^T w, one number for each of args'
+    numbers in order: a linear operator's gradient in its programs' numbers (operators/). Written by the same reverse pass
+    over the record as the adjoint form, so it is one more program of the language, evaluated in the same launches.
+    THE ANSWER is one run of words over several inputs' gradients, which no operation of the language puts together but a
+    product with a matrix of 0 and 1, of the square of args' numbers. So the record ends in a copy of each gradient, one
+    after another, and answers the last; the lowering gives each result the words after the last one's, so the copies are
+    the evaluation's last words, and the plan's header names them all. What x and the values made of it alone would take
+    is not written (`_Adjoint.idle`)."""
     ref xi = record.ints
     ref what = record.what
     var floats = record.floats.copy()
@@ -1350,34 +1360,32 @@ def um_pull_record(record: UmRecord, n_out: Int) raises -> UmRecord:
         kinds.append(Int64(0))
     var words_at = _adj_params(xi, r, version, b, params, what)
     var n_p = words_at[0]
-    var added = List[UmShape]()
-    if n_in > 2:
-        var row_from = 0
-        for k in range(1, n_in):  # small-loop(args' inputs)
-            var wide = b.shapes[k].count()
-            added.append(UmShape(2, count, wide))
-            b.pshapes.append(UmShape(2, count, wide))
-            for row in range(count):  # lowering: the matrix's rows, once per lowering
-                for col in range(wide):  # lowering: one row's words
-                    params.append(Float32(1.0) if row == row_from + col else Float32(0.0))
-            row_from += wide
     var own = List[_AdjNode]()
     var answer = _adj_nodes(xi, r, b, own, floats, n_in, n_p, False, -1, -1, 1, what)
     var tail_from = r.at
     if b.shape(answer).count() != n_out:
         raise Error("ValueError: " + what + ": the program answers " + String(b.shape(answer).count()) + " values, not "
                     + String(n_out))
+    var idle = List[Bool](length=n_in + 1, fill=False)
+    idle[0] = True
+    for node in range(len(own)):  # driver-loop: over the program's nodes (once per lowering)
+        var alone = True  # whether it is made of x and of the model's data alone
+        for e in range(len(own[node].refs)):  # small-loop(a node's operands)
+            var rf = own[node].refs[e]
+            alone = alone and (rf < 0 or idle[rf])
+        idle.append(alone)
+    b.idle = idle^
     var adj = _adj_back(b, own, n_in + 1, answer, n_in, what)
-    var result = -1
+    var each = List[Int]()  # args' gradients, a column each
     for k in range(1, n_in):  # small-loop(args' inputs)
-        if adj[k] < 0:
-            continue
-        var column = b.laid(adj[k], b.shapes[k].count(), 1)
-        if n_in > 2:
-            column = b.product(-(n_p + k), column)
-        result = column if result < 0 else b.two(_OPS_ADD, result, column)
-    if result < 0:  # (the answer reads none of them)
-        result = b.filled(count, 1, Float32(0.0))
+        var wide = b.shapes[k].count()
+        if adj[k] < 0:  # (the answer does not read it)
+            each.append(b.filled(wide, 1, Float32(0.0)))
+        else:
+            each.append(b.laid(adj[k], wide, 1))
+    var result = -1
+    for k in range(len(each)):  # small-loop(args' inputs: the copies, the last nodes)
+        result = b.single(_OPS_DETACH, each[k])
     var words = List[Int64](capacity=len(xi) + len(b.words) + 64)
     words.append(Int64(version))
     words.append(Int64(n_in + 1))
@@ -1387,31 +1395,29 @@ def um_pull_record(record: UmRecord, n_out: Int) raises -> UmRecord:
     words.append(Int64(n_out))
     for k in range(len(kinds)):  # small-loop(the inputs' kinds)
         words.append(kinds[k])
-    words.append(Int64(n_p + len(added)))
-    for e in range(words_at[1], words_at[2]):  # small-loop(the parameters' shapes, as they are)
+    words.append(Int64(n_p))
+    for e in range(words_at[1], words_at[3]):  # small-loop(the parameters' shapes and, in version 3, their kinds)
         words.append(xi[e])
-    for j in range(len(added)):  # small-loop(the constant matrices' shapes)
-        words.append(Int64(2))
-        words.append(Int64(added[j].rows))
-        words.append(Int64(added[j].cols))
-    for e in range(words_at[2], words_at[3]):  # small-loop(the parameters' kinds, as they are: version 3)
-        words.append(xi[e])
-    if version == 3:
-        for _ in range(len(added)):  # small-loop(the constant matrices: data)
-            words.append(Int64(0))
     words.append(Int64(b.count))
     for e in range(len(b.words)):  # driver-loop: over the nodes' words
         words.append(b.words[e])
     words.append(Int64(1))
     words.append(Int64(result))
     words.append(Int64(2))
-    words.append(Int64(count))
+    words.append(Int64(b.shape(result).rows))
     words.append(Int64(1))
     for e in range(tail_from, len(xi)):  # small-loop(the record's literals, as they are)
         words.append(xi[e])
     for e in range(len(b.floats)):  # small-loop(the added nodes' float words, behind the program's own)
         floats.append(b.floats[e])
-    return UmRecord(words^, floats^, params^, record.given.copy(), what.copy())
+    var rounded = ProgramLiterals()  # (for a 64-bit evaluation, which an operator has not)
+    var plan = um_lower_record_sized(words, floats, params, what, record.given, List[Int](), rounded)
+    # (the copies are the evaluation's last `count` words)
+    plan[UH_OUT] = int_word(word_int(plan[UH_SLOTS]) - count)
+    plan[UH_OUTN] = int_word(count)
+    plan[UH_OUT_ROWS] = int_word(count)
+    plan[UH_OUT_COLS] = int_word(1)
+    return plan^
 
 
 def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List[Float32], state_first: Bool,

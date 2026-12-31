@@ -10,7 +10,7 @@ solver needs of an operator beside its two products: a solution's, an eigenvalue
 are G of the answer and of one more solve or of the vectors (spectral/rules_operator.mojo).
 
 THE RULES, for a node N with the vector x before it and the cotangent y behind it (d (y^T N x), each part a node of its own):
-  a program      the pullback of its program at (x, args, y) (usermodel/lower.mojo `um_pull_record`), one evaluation a pair
+  a program      the pullback of its program at (x, args, y) (usermodel/lower.mojo `um_pull_plan`), one evaluation a pair
   A^T            y^T A^T x = x^T A y: A at (y, x)
   a A            A at (x, a y)
   A + B          each at (x, y)
@@ -113,12 +113,14 @@ def _pull(mut plan: OperatorPlan, p: OpWords, at: Int, pairs: Int, x: OpPlace, y
         var seen: List[OpPlace] = [x]  # A^j x
         for j in range(1, times):  # driver-loop: over the factors of a power
             var next = plan.room(pairs, rows)
+            plan.bounded(who)
             node_steps(plan, p, body + 1, False, pairs, seen[j - 1], next, who)
             seen.append(next)
         if times > 1:
             _transposed(p, body + 1, who)
         var back = y
         for step in range(times):  # driver-loop: over the factors of a power, the last applied first
+            plan.bounded(who)
             _pull(plan, p, body + 1, pairs, seen[times - 1 - step], back, places, who)
             if step < times - 1:
                 var next = plan.room(pairs, rows)

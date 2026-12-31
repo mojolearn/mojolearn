@@ -1,0 +1,8 @@
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -1384,4 +1384,4 @@
+         else:
+-            each.append(b.laid(adj[k], wide, 1))
++            each.append(b.laid(adj[1], wide, 1))  # SABOTAGE w1188-pull-first-input: every input's gradient is the first's
+     var result = -1
+     for k in range(len(each)):  # small-loop(args' inputs: the copies, the last nodes)

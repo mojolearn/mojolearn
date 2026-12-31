@@ -1,11 +1,11 @@
 --- a/spectral/rules_operator.mojo
 +++ b/spectral/rules_operator.mojo
-@@ -267,3 +267,3 @@
+@@ -268,3 +268,3 @@
      if r.wants(args_at):
 -        var pulled = side.pulled(r.backward, g if turned else x, x if turned else g)
 +        var pulled = side.pulled(r.backward, g, g)  # SABOTAGE w1188-implicit-sign: the cotangent for the vector
          r.give(args_at, pulled)
-@@ -305,4 +305,4 @@
+@@ -306,4 +306,4 @@
      var pulled = -1
      if x >= 0:
 -        pulled = p.scale(side.pulled(p, x, prices), Float32(-1))
