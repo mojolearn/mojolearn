@@ -34,7 +34,7 @@ from core.transfer import transfer_download_list
 from survival.common import F64P
 from survival.scan import chunk_count
 from survival.run import CoxFitRequest
-from survival.w64 import WP64, IP32, BP8, W_ONE, W_ZERO, wdiv, wint, wmul, wsub
+from survival.w64 import WP64, IP32, BP8, W_ONE, W_ZERO, wint, wmul, wsub
 from survival.cox import cox_m, cox_width
 from survival.survival_device import (
     Scratch, Sorter, DeviceCoxSteps, dev_colsum, dev_seg_scan, k_fill_w, k_first_flag, k_uniq_flags, U32P,
@@ -42,7 +42,7 @@ from survival.survival_device import (
 )
 from survival.cox_tv_diag import (
     schoenfeld_group_body, schoenfeld_flag_body, schoenfeld_resid_body, ph_log_body, ph_rank_word,
-    km_at_risk_body, km_factor_body, ph_terms_body, COX_PH_IDENTITY, COX_PH_LOG, COX_PH_RANK, COX_PH_KM,
+    km_at_risk_body, km_factor_body, ph_stat_word, ph_terms_body, COX_PH_IDENTITY, COX_PH_LOG, COX_PH_RANK, COX_PH_KM,
 )
 
 
@@ -142,8 +142,7 @@ def k_ph_stat(sums: WP64, se: WP64, e_count: UInt64, stats: WP64, p: Int32):
     var j = _tid()
     if j < Int(p):
         var num = sums[unsafe_offset=1 + j]
-        var error = se[unsafe_offset=j]
-        stats[unsafe_offset=j] = wdiv(wmul(num, num), wmul(wmul(e_count, wmul(error, error)), sums[unsafe_offset=0]))
+        stats[unsafe_offset=j] = ph_stat_word(num, se[unsafe_offset=j], e_count, sums[unsafe_offset=0])
 
 
 # ================================================================ the call

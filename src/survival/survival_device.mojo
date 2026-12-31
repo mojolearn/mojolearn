@@ -1919,7 +1919,10 @@ def metric_device(r: MetricRequest) raises:
         )
         var mo = fp(r.out_scalar)
         if nt == 1:
-            surv_down_w(ctx, auc, 1, r.out_scalar)
+            if r.out < 0:  # (an auc that stays on the device)
+                surv_down_w(ctx, auc, 1, r.out_scalar)
+            else:
+                mo[unsafe_offset=0] = fp(r.out)[unsafe_offset=0]
         else:
             var terms = surv_new_w(ctx, nt)
             ctx.enqueue_function[k_auc_mean_term](
