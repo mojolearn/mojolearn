@@ -1,7 +1,7 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -5228,4 +5228,4 @@
+@@ -5229,4 +5229,4 @@
              # lane w1200b (the kept word; applied by lane w1218): this graph is dropped before any backward runs on it
              # (it is recorded to learn which operands the outputs reach): its activations make no kept word
 -            self.tape.forward_only()
