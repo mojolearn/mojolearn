@@ -1,0 +1,11 @@
+diff --git a/sampling/body.mojo b/sampling/body.mojo
+--- a/sampling/body.mojo
++++ b/sampling/body.mojo
+@@ -86,6 +86,6 @@
+     var slope = D64_ZERO
+     for k in range(order - 2, -1, -1):  # small-loop(a polynomial's terms)
+         var step = dsub(v, u[unsafe_offset=at + k])
+-        slope = dadd(p, dmul(step, slope))
++        slope = dsub(p, dadd(p, dmul(step, slope)))  # SABOTAGE (w1237-slope-short)
+         p = dadd(u[unsafe_offset=c + k], dmul(step, p))
+     return Two(dadd(u[unsafe_offset=table + T_HEAD + n + 1 + piece], dmul(v, p)), dadd(p, dmul(v, slope)))

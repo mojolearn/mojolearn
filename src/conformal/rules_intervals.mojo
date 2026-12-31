@@ -43,7 +43,7 @@ def intervals_words(name: String) -> String:
     if intervals_find(name) < 0:
         return String("")
     if name == "conformal.regression_mean_width_score":
-        return String(". Its rule serves dense real matrices")
+        return String(". Its rule serves dense real matrices, with respect to y_intervals")
     if name == "conformal.split_conformal_interval":
         return String(". Its rule serves the predictions, the targets and sigma, where every interval is finite")
     return String(". Its rule serves the predictions and the targets, where the ends are finite")

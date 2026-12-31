@@ -1,0 +1,8 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -331,4 +331,4 @@
+             var col = Int(i.load(q.a1 + t))
+-            if col - row == q.a4:
++            if row - col == q.a4:  # SABOTAGE w1238-diagonal-mirrored
+                 u.store(q.a3 + min(row, col), u.load(q.a2 + t))
+         elif STEP == AR_FIND:

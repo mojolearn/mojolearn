@@ -169,7 +169,8 @@ def language_views(manifest, languages=LANGUAGES, workers=None):
         name, made = row[0], writer(row)
         if name not in held:
             held.clear()  # (one language's texts at a time: units of one language are neighbours)
-            held[name] = made.view_entries(fresh.pop() if fresh else plan.build_plans(manifest))
+            held[name] = made.view_entries(fresh.pop() if fresh and name not in plan.TYPED
+                                           else plan.language_plans(name, manifest))
         out = []
         for entry in held[name][k::parts]:
             try:

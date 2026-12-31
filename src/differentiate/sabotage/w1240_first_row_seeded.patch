@@ -1,0 +1,9 @@
+diff --git a/differentiate/exact_body.mojo b/differentiate/exact_body.mojo
+--- a/differentiate/exact_body.mojo
++++ b/differentiate/exact_body.mojo
+@@ -46,4 +46,4 @@
+     if o >= 0:
+-        ws[unsafe_offset=slots + o + row] = Float32(1)
++        ws[unsafe_offset=slots + o] = Float32(1)  # SABOTAGE (w1240-first-row-seeded)
+         um_backward(plan, ws)
+     for j in range(m):  # the variables

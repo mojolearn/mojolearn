@@ -428,8 +428,8 @@ struct HostExec(Exec):
         norm_reduce_host_run(x, dst, outer, length, inner, kind, p)
 
     @staticmethod
-    def pivot_order(x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int) raises:
-        pivot_order_host(x, order, m, n, parts)  # lane w844: XD_PIVOT_ORDER
+    def pivot_order(x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int, steps: Int, tolerance: Float32) raises:
+        pivot_order_host(x, order, m, n, parts, steps, tolerance)  # lane w844: XD_PIVOT_ORDER
 
     @staticmethod
     def sqdist(a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, kind: Int = 0, pw: Float32 = Float32(2)) raises:

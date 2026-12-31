@@ -5,7 +5,7 @@ columns, and the words of the C interface it was made for. Imports nothing.
 Regenerate with python3 tools/ops/gen_adapters.py --lang cli."""
 
 comptime CLI_ABI_VERSION = 17
-comptime CLI_SCHEMA_HASH = 1002273988129667978
+comptime CLI_SCHEMA_HASH = 764235404339305635
 comptime CLI_VALUE_INT = 0  # MOJOLEARN_VALUE_INT
 comptime CLI_VALUE_BOOL = 2  # MOJOLEARN_VALUE_BOOL
 comptime CLI_VALUE_TEXT = 3  # MOJOLEARN_VALUE_TEXT

@@ -18,11 +18,11 @@ from autograd.op_declared import OPR_INTS, op_result_ints  # lane w1131
 from autograd.program_kept import program_optimized
 from autograd.program_optimize import program_optimize, value_source
 from autograd.program_runtime import parameter_buffers, replay_values_prepared
-# lane w1223: THE CONSTANTS OF ONE LOOP'S CALL (autograd/program_fold.mojo, the second half of its note)
-from autograd.program_runtime import _replay_values
-from autograd.program_optimize import fold_nodes, _written_values
-from autograd.program_fold import GRAPH_CONSTANT_FOLD, StepFold, FOLD_KEPT, FOLD_RUN
-from autograd.program_step_record import NoHandBack
+# lane w1223: THE CONSTANTS OF ONE LOOP'S CALL (autograd/program_fold.mojo, the second half of its note). Lane w1233:
+# run once in the loop's own storage and read from there (`LoopConstants`): no copy, no buffer of the call, and no
+# second instance of the training replay
+from autograd.program_optimize import fold_nodes, _written_values, fold_constants_program, fold_rest_program
+from autograd.program_fold import GRAPH_CONSTANT_FOLD, FOLD_KEPT
 from autograd.control_replay_metadata import ControlReplay
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.rankn import ShapeN
@@ -68,29 +68,110 @@ def _execute[E: Exec & Movable & Deinitable](
                                   replay.no_grad, temps, replay.parameters)
 
 
-def _execute_folding[E: Exec & Movable & Deinitable](
-    mut s: OpsSession[E], p: OpsProgram, mut replay: ControlReplay,
-    buffers: List[FP], shapes: List[ShapeN], mut temps: List[Int], kept: Int, mut fold: StepFold,
+struct LoopConstants(Movable):
+    """THE CONSTANTS OF ONE COMPONENT OF A LOOP, FOR ONE CALL (lane w1223 found them, `_loop_fold`; lane w1233 made them
+    cost nothing). The component is cut in two (autograd/program_optimize.mojo `fold_constants_program`,
+    `fold_rest_program`): `consts`, its constant nodes, with the kept ones for outputs; `rest`, the nodes that run at
+    every iteration, with each kept constant as one more input.
+
+    HOW THEY ARE KEPT, AND WHY IT COSTS NO CALLER ANYTHING. At the component's first run of the call `consts` runs
+    once, in the first slots above the loop's own storage (`_execute_constants`), and the mark every later run of
+    either component is reset to moves above those slots: the constants' words then lie in storage the session keeps
+    from call to call, as the loop's state and register block do, and nothing takes those slots again before the
+    call ends. So the first iteration makes exactly the launches the captured component made (the constants first:
+    they read parameters alone, so their words are the same wherever they stand; the nodes that run keep their order),
+    every later iteration makes the constants' launches fewer, and NOTHING IS ADDED: no buffer of the call, no fill, no
+    copy, nothing to free; a repeat call of the same shapes allocates nothing (identity.w1130.loop-allocates-nothing
+    still holds for a loop with a constant). A loop whose body runs once, or never, pays nothing for the fold but
+    `_loop_fold`'s walk. THE FORM LANE w1223 WROTE copied each kept constant into a buffer the call allocated (zero
+    filled by a launch), copied by a second launch and freed at the call's end: a loop of one or two iterations made
+    MORE launches than as captured, and every call allocated; that form is gone, with its second instance of the
+    training replay here.
+
+    NOTHING SURVIVES THE CALL: the next call's reset takes the scratch tape from its first slot, and `consts` runs
+    again from the parameters as they then are."""
+    #: how many constants a node that runs every iteration (or the caller) reads; 0: nothing is folded
+    var kept: Int
+    var consts: OpsProgram
+    var rest: OpsProgram
+    #: by node of `consts` and of `rest`: the component's own node (what a refusal names)
+    var const_sources: List[Int]
+    var rest_sources: List[Int]
+    #: the kept constants' words and shapes, in the order `rest` takes them as inputs; filled by the one run
+    var words: List[FP]
+    var shapes: List[ShapeN]
+    var made: Bool
+
+    def __init__(out self):
+        self.kept = 0
+        self.consts = OpsProgram()
+        self.rest = OpsProgram()
+        self.const_sources = List[Int]()
+        self.rest_sources = List[Int]()
+        self.words = List[FP]()
+        self.shapes = List[ShapeN]()
+        self.made = False
+
+    def __init__(
+        out self, kept: Int, var consts: OpsProgram, var rest: OpsProgram, var const_sources: List[Int],
+        var rest_sources: List[Int],
+    ):
+        self.kept = kept
+        self.consts = consts^
+        self.rest = rest^
+        self.const_sources = const_sources^
+        self.rest_sources = rest_sources^
+        self.words = List[FP]()
+        self.shapes = List[ShapeN]()
+        self.made = False
+
+
+def _execute_constants[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], mut found: LoopConstants, mut temps: List[Int], above: Int,
+) raises -> Int:
+    """The constants of a loop's component, run ONCE a call, in the slots from `above` (`LoopConstants`). Answers the
+    slot after them: the mark every later run of either component starts from, so that their words stay for the call.
+    Reached only where `found.kept > 0`, at the component's first run."""
+    var replay = ControlReplay()
+    replay.no_grad = List[Bool](length=len(found.consts.params), fill=False)
+    replay.prepare(found.consts)
+    replay.graph.name_sources(found.const_sources)
+    var no_inputs = List[FP]()
+    var no_shapes = List[ShapeN]()
+    var answers = _execute(s, found.consts, replay, no_inputs, no_shapes, temps, above)
+    for k in range(len(answers)):  # driver-loop: over the kept constants, once a loop's call
+        var slot = s._slot(answers[k])
+        var shape = s.shapes[slot]
+        found.words.append(s.tape.value_of(s.ex, s.tensors[slot]))
+        found.shapes.append(shape)
+    found.made = True
+    return s.tape._cursor
+
+
+def _execute_rest[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], mut found: LoopConstants, mut replay: ControlReplay,
+    mut buffers: List[FP], mut shapes: List[ShapeN], mut temps: List[Int], above: Int,
 ) raises -> List[Int]:
-    """`_execute` for a loop's component that holds constants of the loop's call (lane w1223; `_loop_fold`): the first
-    time it runs each kept constant's words are copied once into a buffer of the call; every later time those nodes
-    are not run and their readers read the kept words (the fit's own replay instance: autograd/program_runtime.mojo
-    `_replay_values[.., folding]`). Reached only where `fold.kept > 0`."""
-    s._drop_temps(temps)
-    temps.clear()
-    s.tape.reset()
-    s.tape._cursor = kept
-    var params = parameter_buffers(s, p)
+    """`_execute` for a loop's component that holds constants of the call (`LoopConstants`): the nodes that run at every
+    iteration, each kept constant's words one more input (appended to `buffers` and `shapes` for this run and taken
+    off again: the two lists are the iteration's, and the other component reads them). Reached only where
+    `found.kept > 0`, after `_execute_constants`."""
     if not replay.ready:
-        replay.no_grad = List[Bool](length=len(params), fill=False)
-        replay.prepare(p)
-    replay.parameters.clear()
-    var no_places = NoHandBack(0)
-    return _replay_values[E, NoHandBack, False, StepFold, True](
-        s, p, replay.graph, buffers, shapes, params, replay.no_grad, temps, replay.parameters, no_places, fold, -1, 0, 0)
+        replay.no_grad = List[Bool](length=len(found.rest.params), fill=False)
+        replay.prepare(found.rest)
+        replay.graph.name_sources(found.rest_sources)
+    var count = len(found.words)
+    for q in range(count):  # small-loop(a component's kept constants)
+        buffers.append(found.words[q])
+        shapes.append(found.shapes[q])
+    var answers = _execute(s, found.rest, replay, buffers, shapes, temps, above)
+    for q in range(count):  # small-loop(a component's kept constants)
+        _ = buffers.pop()
+        _ = shapes.pop()
+    return answers^
 
 
-def _loop_fold(p: OpsProgram, other: OpsProgram) -> StepFold:
+def _loop_fold(p: OpsProgram, other: OpsProgram) -> LoopConstants:
     """THE CONSTANTS OF ONE LOOP'S CALL, for the loop's component `p` (its body, or its condition), `other` being the
     component that runs between two runs of `p` (lane w1223; autograd/program_fold.mojo, THE FOLD ACROSS RUNS).
 
@@ -105,12 +186,17 @@ def _loop_fold(p: OpsProgram, other: OpsProgram) -> StepFold:
                                                           (`fold_nodes` folds through weights alone)
     and nothing else can run on the session before the call returns. So a node all of whose operands are weights that
     neither component writes (or such nodes) makes the same words at every iteration: it is run at the first and its
-    words are kept for the call. NOTHING SURVIVES THE CALL (the kept buffers are freed where the call ends, on both
-    ways out), so no writer between two calls can make a kept word stale. Once a loop's call: two walks of each
-    component's words. A component without such a node answers an empty fold and runs as it did."""
+    words are kept for the call (`LoopConstants`: where, and why that adds no launch and no storage). NOTHING SURVIVES
+    THE CALL, so no writer between two calls can make a kept word stale. Once a loop's call: the walks of
+    `fold_nodes` over the component's words, and, where it holds a constant, the two programs made of it. A
+    component without such a node answers nothing and runs as it did.
+
+    A CONSTANT THAT IS AN OUTPUT of the component is kept like any other (lane w1233; lane w1223 left such a component
+    unfolded for fear that the commit took an output's buffer: `_commit_state` never does: it copies an output's words
+    into the state's buffer, behind the gate, and a resized state gets a buffer of the call's own)."""
     var count = len(p.params)
     if count == 0 or p.n_nodes() == 0:
-        return StepFold()
+        return LoopConstants()
     var varying = List[Bool](length=count, fill=False)
     if other.n_nodes() > 0 and len(other.params) > 0:
         var written = _written_values(other)
@@ -119,20 +205,17 @@ def _loop_fold(p: OpsProgram, other: OpsProgram) -> StepFold:
                 if other.params[q] == p.params[j] and written[other.n_values() + q]:
                     varying[j] = True
     var kinds = fold_nodes(p, varying, -1)
-    var keeps = False
+    var keeps = 0
     for k in range(len(kinds)):  # driver-loop: over the component's nodes, once a loop's call
         if kinds[k] == FOLD_KEPT:
-            keeps = True
-    if not keeps:
-        return StepFold()
-    # A constant that is an OUTPUT of the component is left to run: the loop's commit may take an output's own buffer
-    # for a carried state that changed its shape (`_commit_state`), and a kept buffer is the fold's to free. Such a
-    # component folds nothing (its other constants are not worth a second rule here).
-    for i in range(len(p.outs)):  # driver-loop: over the component's outputs
-        if p.outs[i] >= p.n_in and kinds[p.outs[i] - p.n_in] != FOLD_RUN:
-            return StepFold()
-    var fold = StepFold(kinds^)
-    return fold^
+            keeps += 1
+    if keeps == 0:
+        return LoopConstants()
+    var const_sources = List[Int]()
+    var consts = fold_constants_program(p, kinds, const_sources)
+    var rest_sources = List[Int]()
+    var rest = fold_rest_program(p, kinds, rest_sources)
+    return LoopConstants(keeps, consts^, rest^, const_sources^, rest_sources^)
 
 
 def _predicate[E: Exec & Movable & Deinitable](
@@ -220,15 +303,6 @@ def _free_owned[E: Exec & Movable & Deinitable](mut s: OpsSession[E], buffers: L
                 s.ex.free(buffers[k])
             except:
                 pass
-
-
-def _free_kept[E: Exec & Movable & Deinitable](mut s: OpsSession[E], kept: List[FP]):
-    """Return the buffers a loop's call kept its constants in (lane w1223; `_loop_fold`). Quiet, as `_free_owned`."""
-    for k in range(len(kept)):  # driver-loop: over the call's kept constants
-        try:
-            s.ex.free(kept[k])
-        except:
-            pass
 
 
 def _overlaps(addr: Int, n: Int, base: Int, m: Int) -> Bool:
@@ -554,11 +628,10 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
     # (`_shadow_mask`) and its position words, as buffer addresses.
     var append_live = List[Int]()
     var append_words = List[Int]()
-    # lane w1223: THE CONSTANTS OF THIS LOOP'S CALL (`_loop_fold`): each component's, and the buffers kept for them
-    # (freed where the call ends, on both ways out). Empty for a conditional, and for a loop without a constant
-    var body_fold = StepFold()
-    var condition_fold = StepFold()
-    var fold_owned = List[FP]()
+    # lane w1223: THE CONSTANTS OF THIS LOOP'S CALL (`_loop_fold`): each component's (lane w1233: `LoopConstants`, kept
+    # in the loop's own storage: nothing to free). Empty for a conditional, and for a loop without a constant
+    var body_fold = LoopConstants()
+    var condition_fold = LoopConstants()
     try:
         if is_loop:
             comptime if GRAPH_CONSTANT_FOLD:
@@ -673,9 +746,11 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                     if plan.has_condition:
                         var cout = List[Int]()
                         if GRAPH_CONSTANT_FOLD and condition_fold.kept > 0:
-                            cout = _execute_folding(s[], condition, condition_replay, in_buffers, in_shapes, temps,
-                                                    above, condition_fold)
-                            condition_fold.hand_over(fold_owned)
+                            # (the constants at this component's first run of the call; the mark moves above them)
+                            if not condition_fold.made:
+                                above = _execute_constants(s[], condition_fold, temps, above)
+                            cout = _execute_rest(s[], condition_fold, condition_replay, in_buffers, in_shapes, temps,
+                                                 above)
                         else:
                             cout = _execute(s[], condition, condition_replay, in_buffers, in_shapes, temps, above)
                         if len(cout) != 1 or s[].shapes[s[]._slot(cout[0])].count() != 1:
@@ -699,9 +774,9 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                     var past_stop = False
                     try:
                         if GRAPH_CONSTANT_FOLD and body_fold.kept > 0:
-                            outputs = _execute_folding(s[], body, body_replay, in_buffers, in_shapes, temps, above,
-                                                       body_fold)
-                            body_fold.hand_over(fold_owned)
+                            if not body_fold.made:
+                                above = _execute_constants(s[], body_fold, temps, above)
+                            outputs = _execute_rest(s[], body_fold, body_replay, in_buffers, in_shapes, temps, above)
                         else:
                             outputs = _execute(s[], body, body_replay, in_buffers, in_shapes, temps, above)
                     except err:
@@ -836,9 +911,6 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
             s[].steps_forget(Int(shadow_live[k]))
         _free_owned(s[], buffers, owned)
         _free_owned(s[], scratch, scratch_owned)
-        body_fold.hand_over(fold_owned)  # (a component that raised midway had taken buffers it did not hand over)
-        condition_fold.hand_over(fold_owned)
-        _free_kept(s[], fold_owned)
         var message = String(err)
         var context = "program control flow after " + String(iterations) + " iterations: "
         if message.startswith("ValueError: "):
@@ -849,7 +921,6 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
     swap(held, s[].prog_tape)
     _free_owned(s[], buffers, owned)
     _free_owned(s[], scratch, scratch_owned)
-    _free_kept(s[], fold_owned)
     result.iterations = iterations
     result.stopped = stopped
     return result^

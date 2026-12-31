@@ -129,8 +129,8 @@ end
 
 function t_typed_function_14()
 % astro.kepler_to_state
-mojolearn.astro.kepler_to_state(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(1, 50), typed_array(1, 60), true);
-typed_check(last_record(), {{'function astro.kepler_to_state', {}}, {'array a', {'sum=6'}}, {'array ecc', {'sum=36'}}, {'array inc', {'sum=66'}}, {'array raan', {'sum=96'}}, {'array argp', {'sum=126'}}, {'array nu', {'sum=156'}}, {'array mu', {'sum=186'}}, {'value deg', {'kind=BOOL', 'number=1'}}});
+mojolearn.astro.kepler_to_state(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(1, 50), 0.5, true);
+typed_check(last_record(), {{'function astro.kepler_to_state', {}}, {'array a', {'sum=6'}}, {'array ecc', {'sum=36'}}, {'array inc', {'sum=66'}}, {'array raan', {'sum=96'}}, {'array argp', {'sum=126'}}, {'array nu', {'sum=156'}}, {'value deg', {'kind=BOOL', 'number=1'}}, {'array mu', {'sum=0.5'}}});
 end
 
 function t_typed_function_15()
@@ -544,8 +544,8 @@ function t_typed_session_14()
 % astro.kepler_to_state in a session
 s = mojolearn.Session();
 x = s.tensor([1; 2]);
-s.astro.kepler_to_state('a', x, 'ecc', x, 'inc', x, 'raan', x, 'argp', x, 'nu', x, 'mu', x, 'deg', true);
-typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=astro.kepler_to_state'}}, {'value arguments', {'ta,#1', 'tecc,#1', 'tinc,#1', 'traan,#1', 'targp,#1', 'tnu,#1', 'tmu,#1', 'tdeg,b1'}}});
+s.astro.kepler_to_state('a', x, 'ecc', x, 'inc', x, 'raan', x, 'argp', x, 'nu', x, 'deg', true, 'mu', 0.5);
+typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=astro.kepler_to_state'}}, {'value arguments', {'ta,#1', 'tecc,#1', 'tinc,#1', 'traan,#1', 'targp,#1', 'tnu,#1', 'tdeg,b1', 'tmu,'}}});
 end
 
 function t_typed_session_15()

@@ -1,0 +1,7 @@
+--- a/interpolative/norm_estimate.mojo
++++ b/interpolative/norm_estimate.mojo
+@@ -101,3 +101,3 @@
+             var w = one.times(home, kit, uk, True)
+-            if len(two) > 0:
++            if len(two) > 1:  # SABOTAGE w1236-difference-half: B's transpose is not taken away
+                 w = mx_ew(kit, OP_SUB, w, two[0].times(home, kit, uk, True))

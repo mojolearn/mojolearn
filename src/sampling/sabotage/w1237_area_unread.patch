@@ -1,0 +1,12 @@
+diff --git a/sampling/inverse_setup.mojo b/sampling/inverse_setup.mojo
+--- a/sampling/inverse_setup.mojo
++++ b/sampling/inverse_setup.mojo
+@@ -123,7 +123,7 @@
+         below = below + pieces[k].mass
+         for j in range(order - 1):  # small-loop(the nodes)
+             t[at + j] = (pieces[k].nodes[j] / area).w
+-        var scale = area  # (the terms are divided by powers of the probability: over the whole area, multiplied by its powers)
++        var scale = real(1.0)  # SABOTAGE (w1237-area-unread)
+         for j in range(order):  # small-loop(the terms)
+             t[at + order - 1 + j] = (pieces[k].terms[j] * scale).w
+             scale = scale * area

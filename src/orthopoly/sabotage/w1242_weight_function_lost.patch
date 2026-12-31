@@ -1,0 +1,8 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -302,3 +302,3 @@
+         d1[unsafe_offset=3 * i + 1] = node[1]
+-        d1[unsafe_offset=3 * i + 2] = dcanon(ddiv(node[1], _weight_at(p, 4, node[0])))
++        d1[unsafe_offset=3 * i + 2] = dcanon(node[1])  # SABOTAGE w1242-weight-function-lost
+     elif CELL == OC_VALUE:

@@ -1,0 +1,9 @@
+diff --git a/differentiate/stencil.mojo b/differentiate/stencil.mojo
+--- a/differentiate/stencil.mojo
++++ b/differentiate/stencil.mojo
+@@ -82,4 +82,4 @@
+             total = dadd(total, dmul(prm[unsafe_offset=weights + k], apart))
+-        if side == SIDE_LEFT:
++        if side == SIDE_LEFT and i < 0:  # SABOTAGE (w1240-left-unturned)
+             total = dneg(total)
+     return ddiv(total, dmul(h, prm[unsafe_offset=dq(spec, DQ_TABLE) + 2 * i]))

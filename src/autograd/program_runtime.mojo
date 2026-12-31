@@ -192,7 +192,9 @@ def _replay_values[E: Exec & Movable & Deinitable, H: StepHandBack, placed: Bool
             if fold.kind(k) == FOLD_KEPT:
                 # the fit's first step (a live fold did not run this node): the words, once, into a buffer of the fit
                 var kept_shape = s.shape_nd(h)
-                var kept_words = s.ex.alloc(max(kept_shape.count(), 1))
+                # (lane w1233: taken unfilled: the copy below writes every word of it before anything reads one, so the
+                # fill of zeros `alloc` queues, a launch a kept constant a fit, bought nothing)
+                var kept_words = s.ex.alloc_unfilled(max(kept_shape.count(), 1))
                 var kept_copy = Args()
                 kept_copy.p0 = s.tape.value_of(s.ex, s.tensor(h))
                 kept_copy.p1 = kept_words

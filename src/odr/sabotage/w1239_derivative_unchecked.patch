@@ -1,0 +1,8 @@
+diff --git a/odr/solve.mojo b/odr/solve.mojo
+--- a/odr/solve.mojo
++++ b/odr/solve.mojo
+@@ -530,3 +530,3 @@
+             var wrong = Int(dv(c.take(self.at(OH_SUMS), 1)[0]))
+-            if wrong > 0:
++            if wrong < 0:  # SABOTAGE (w1239-derivative-unchecked)
+                 raise Error("ValueError: " + where + ": " + names[k] + " is not the derivative of fcn in " + wrts[k] + ": " + String(wrong)

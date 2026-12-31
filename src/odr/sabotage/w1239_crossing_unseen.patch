@@ -1,0 +1,8 @@
+diff --git a/odr/observation.mojo b/odr/observation.mojo
+--- a/odr/observation.mojo
++++ b/odr/observation.mojo
+@@ -235,3 +235,3 @@
+             down = not along and _axis_of(rw, a_down, b_down, two, small, where, name)
+-        if observed and not (down or along):
++        if observed and not (down or along) and not fold:  # SABOTAGE (w1239-crossing-unseen)
+             raise _crossed(where, name)

@@ -31,6 +31,10 @@ operator from a matrix by the dtype word of its request). A whole number is its 
                     coarsest level is solved, the factor of each sweep, level by level; then the nodes: of every level but the
                     coarsest its matrix A, the diagonal W its sweeps x += factor W (b - A x) take, P from the next level and R
                     to it; of the coarsest A, and A's inverse where it is solved, else W
+      ON_BANDED     how many diagonals, the offset of each, the table's width, the table by rows (float32): entry c of its row j
+                    stands in column c of diagonal offsets[j], a cell outside the matrix is read by nothing (scipy's dia form)
+      ON_BLOCKED    a block's rows and columns, how many blocks, the offsets of the rows of blocks, the column of blocks of each, the
+                    blocks one after another by rows (float32): scipy's bsr form
 
 WAYS says which products an operator has: OW_FORWARD (A x), OW_ADJOINT (A^T y). A node's are its children's: a program
 without an adjoint one makes every sum, product and power that holds it one without, and the transpose of it one that has
@@ -84,6 +88,8 @@ comptime ON_BLOCKS = 10
 comptime ON_KRON = 11
 comptime ON_AUGMENTED = 12
 comptime ON_CYCLE = 13
+comptime ON_BANDED = 14
+comptime ON_BLOCKED = 15
 
 # what an ON_CYCLE node holds, from its body on
 comptime OC_LEVELS = 0
@@ -213,6 +219,28 @@ def operator_matrix(rows: Int, cols: Int, entries: Int, offsets: Int, columns: I
     return w^
 
 
+def operator_banded(rows: Int, cols: Int, diagonals: Int, width: Int, offsets: Int, table: Int) raises -> List[UInt32]:
+    """The operator of a table of diagonals at two host addresses (int32; float32, diagonals x width)."""
+    var w = _opened(ON_BANDED, rows, cols, OW_BOTH, 2 + diagonals + diagonals * width)
+    w.append(_int_word(diagonals))
+    _behind(w, offsets, diagonals)
+    w.append(_int_word(width))
+    _behind(w, table, diagonals * width)
+    return w^
+
+
+def operator_blocked(rows: Int, cols: Int, height: Int, width: Int, blocks: Int, offsets: Int, columns: Int, values: Int) raises -> List[UInt32]:
+    """The operator of a matrix of height x width blocks at three host addresses (int32, int32, float32)."""
+    var w = _opened(ON_BLOCKED, rows, cols, OW_BOTH, 3 + rows // height + 1 + blocks + blocks * height * width)
+    w.append(_int_word(height))
+    w.append(_int_word(width))
+    w.append(_int_word(blocks))
+    _behind(w, offsets, rows // height + 1)
+    _behind(w, columns, blocks)
+    _behind(w, values, blocks * height * width)
+    return w^
+
+
 def operator_diagonal(values: Int, n: Int) raises -> List[UInt32]:
     """diag(d) of the n float32 words at host address `values`."""
     var w = _opened(ON_DIAGONAL, n, n, OW_BOTH, n)
@@ -280,7 +308,7 @@ def operator_programs(p: OpWords, count: Int) -> List[Int]:
             found.append(at)
         if kind == ON_SCALED or kind == ON_POWER or kind == ON_BLOCKS:
             at += ON_HEAD + 1  # (its first child)
-        elif kind <= ON_PROGRAM or kind == ON_CYCLE:  # (a cycle holds matrices and diagonals alone)
+        elif kind <= ON_PROGRAM or kind >= ON_CYCLE:  # (a cycle holds matrices and diagonals alone; the last two hold no node)
             at += op_int(p, at + ON_WORDS)
         else:
             at += ON_HEAD
@@ -614,6 +642,31 @@ def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: St
         fine = rows == cols and size == ON_HEAD + rows and ways == OW_BOTH
     elif kind == ON_IDENTITY:
         fine = rows == cols and size == ON_HEAD and ways == OW_BOTH
+    elif kind == ON_BANDED:
+        # (an offset may be any number: the product asks each place whether it is inside)
+        var diagonals = op_int(p, body) if body < stop else -1
+        var width = op_int(p, body + 1 + diagonals) if diagonals >= 1 and body + 1 + diagonals < stop else -1
+        fine = width >= 1 and size - ON_HEAD - 2 - diagonals == diagonals * width and ways == OW_BOTH
+        for j in range(diagonals if fine else 0):  # small-loop(the diagonals)
+            var offset = op_int(p, body + 1 + j)
+            for i in range(j):  # small-loop(the diagonals before it)
+                if op_int(p, body + 1 + i) == offset:
+                    raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + what + ": offset array contains duplicate values")
+    elif kind == ON_BLOCKED:
+        var height = op_int(p, body) if body + 3 <= stop else 0
+        var width = op_int(p, body + 1) if height >= 1 else 0
+        var blocks = op_int(p, body + 2) if width >= 1 else -1
+        if blocks >= 0 and rows % height == 0 and cols % width == 0:
+            var lines = rows // height
+            # (each count below the node's words, so that no product of them leaves an Int)
+            fine = blocks <= size and height * width <= size and ways == OW_BOTH and (
+                size == ON_HEAD + 3 + lines + 1 + blocks + blocks * height * width)
+            if fine:
+                var first = Int(p) + 4 * (body + 3)
+                var code = csr_structure_code(first, first + 4 * (lines + 1), lines, cols // width, blocks)
+                if code != CSR_STRUCTURE_OK:
+                    raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + what + ": "
+                        + csr_structure_words(code, lines, cols // width, blocks))
     elif kind == ON_PROGRAM:
         if body + OG_HEAD <= stop:
             var n_args = op_int(p, body + OG_ARGS)

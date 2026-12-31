@@ -1,0 +1,9 @@
+diff --git a/differentiate/admit.mojo b/differentiate/admit.mojo
+--- a/differentiate/admit.mojo
++++ b/differentiate/admit.mojo
+@@ -152,4 +152,4 @@
+             raise Error("ValueError: " + where + ": tolerances takes atol and rtol, got " + options.keys_text())
+-        if not (self.atol >= 0.0) or not (self.rtol >= 0.0) or not (self.factor >= 0.0):
++        if not (self.factor >= 0.0):  # SABOTAGE (w1240-tolerance-unchecked)
+             raise Error(_NOT_SCALARS)
+         if self.factor == 0.0 or self.factor == 1.0 or self.factor > _LARGEST:

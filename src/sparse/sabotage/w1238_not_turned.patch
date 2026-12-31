@@ -1,0 +1,8 @@
+--- a/sparse/array_run.mojo
++++ b/sparse/array_run.mojo
+@@ -291,4 +291,4 @@
+     var e = entries(m, p)
+-    var other = _At(e.count, e.col, e.row, e.value)
++    var other = _At(e.count, e.row, e.col, e.value)  # SABOTAGE w1238-not-turned
+     if a.format == SP_BSR:
+         return m.answer(other, a.cols, a.rows, SP_BSR, a.data_shape[2], a.data_shape[1])

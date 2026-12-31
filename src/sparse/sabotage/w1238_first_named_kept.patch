@@ -1,0 +1,8 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -264,4 +264,4 @@
+             var after = i.load(q.a1 + t + 1)
+-            if t + 1 < q.a6 and i.load(q.a1 + t + 2) == after:
++            if i.load(q.a1 + t) == after:  # SABOTAGE w1238-first-named-kept
+                 return  # (another one at this place comes after it)
+             var e = Int(i.load(q.a0 + t))

@@ -1,0 +1,8 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -317,3 +317,3 @@
+                 slope = dadd(dmul(slope, x), value)
+-            value = dadd(dmul(value, x), b[unsafe_offset=j])
++            value = dadd(value, b[unsafe_offset=j])  # SABOTAGE w1242-horner-without-point
+         comptime if CELL == OC_HORNER_SLOPE:

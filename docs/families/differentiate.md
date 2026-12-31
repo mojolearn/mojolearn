@@ -1,0 +1,83 @@
+# Numerical differentiation (`mojolearn.differentiate`)
+
+`scipy.differentiate` over a caller's function given as a saved `mojolearn.ops` program. Code: `src/differentiate/`; schema:
+`src/core/schema/functions/differentiate.json`; verify tests: `src/core/schema/verify_lanes.d/differentiate_w1240.json`; native check:
+`src/checks/native_tests/differentiate_check.mojo`; the unit `differentiate`.
+
+| public name | what it answers |
+|---|---|
+| `differentiate.derivative` | f' of a function of one variable, element by element, with an error estimate |
+| `differentiate.jacobian` | the Jacobian, or the gradient, of a function of several variables at many points |
+| `differentiate.hessian` | the Hessian |
+| `differentiate.check_gradient` | the Jacobian of the program's own derivative rules beside the numerical one, and their difference |
+| `differentiate.difference_vjp` | the gradient of a number whose gradient in one of the first three is given: what a recorded call runs backward |
+
+## What it is for beside automatic differentiation
+
+A saved program has exact derivatives, and every optimizer here uses them. A finite difference serves where they are in question or
+absent: checking the rules a program's gradient is made of (`check_gradient`), and a program whose gradient is not the function's
+derivative (`detach`). A program that calls a library function (`Session.function`) has no per-point form and is refused by the
+evaluator, as it is by every solver: such a function's gradient is checked in a session, with `ops.gradcheck`.
+
+## The stencils
+
+h shrinks by c = `step_factor` each iteration; n = `order` / 2 rounded up. Iteration i reads, in units of h c^-i,
+
+    central      0, +- t_p,  t_p = c^-p,       p = 0 .. n - 1
+    one-sided    0, s_q,     s_q = c^(-q / 2),  q = 0 .. 2 n - 1       (their negatives to the left)
+
+Both sets contain all but two points of the next iteration's, so each iteration after the first evaluates f twice. The estimate is
+the derivative at 0 of the polynomial through the values. With the basis polynomials of Lagrange, whose derivative at 0 for a node a != 0 is
+(1 / a) prod_(b != a, 0) b / (b - a):
+
+    central      w_p = 1 / (2 t_p) prod_(m != p) t_m^2 / (t_m^2 - t_p^2)     times f(t_p) - f(-t_p)
+    one-sided    w_q = 1 / s_q prod_(m != q) s_m / (s_m - s_q)               times f(s_q) - f(0)
+
+SciPy solves a Vandermonde system for the same numbers. The products are made once a call, on the host, in float64. Since the
+weights add up to 0 with f(0)'s, sums over differences need no weight for it, and a constant has the derivative 0 exactly.
+For order 4 and c = 2: -1/6 and 4/3. The error of an order 2 n central estimate is f^(2n+1) h^(2n) / (2n+1)! prod t_p^2.
+
+## The iteration
+
+An element's error is the distance between its last two estimates. It ends with status 0 where the error is under
+atol + rtol |df|, -3 where the estimate (or x) is not finite, -1 where the error is more than ten times the last one, -2 after `maxiter`
+iterations: SciPy's tests, in its order, with its defaults for float64.
+
+One unit (an element; a variable of a point; a pair of variables of a point) runs all its iterations in one thread, so a call is one launch and
+nothing is read back between two iterations. The values a unit follows (the outputs of a program of several) stop each by
+itself. SciPy runs the elements together and drops those that ended: the answers are the same, since no element reads another's.
+
+The Hessian nests the iteration: the outer stencil moves x_i, its values are derivatives in x_j found to a hundredth of the
+tolerance. Each pair i >= j is computed once and stands in both places. An rtol under 100 epsilons is raised to that for the inner one,
+with SciPy's warning.
+
+**Precision.** The program, the stencil and the sums are evaluated in binary64 (`usermodel/eval.mojo` over 64-bit words, as the
+quadrature functions do), on Apple's GPUs by integer arithmetic. In float32 a difference with h = 2^-5 keeps five digits at best.
+
+## Differences from SciPy
+
+* f is a program, not a Python function; `callback` takes only None.
+* `nfev` counts the points evaluated. A central difference does not read f(x), which SciPy evaluates all the same: one fewer. A
+  Hessian's count is that of each pair.
+* `preserve_shape=True`: a program of one x that answers several values (as `integrate.tanhsinh` takes one), or a program that takes
+  all of x and answers as many.
+* `jacobian` and `hessian` take `args`, numbers every point shares.
+* `step_factor` 0 and 1 are refused in words; `order` is at most 512 and `maxiter` at most 1,048,576.
+
+## The gradient
+
+The answer of `derivative` approximates f', whose derivative is f''. So its gradient is not taken through the stencil: for the
+direction v that a unit moved (x, or variable j) and the gradient g given in the program's values, one sweep forward over reverse of the program
+(`um_backward_tangent`) gives
+
+    sum_o g_o d/dz (df_o / dv)     for every input z, x's and args', at once
+
+exactly but for float32's rounding, at the cost of about four evaluations a unit. For a Hessian that would need third derivatives, which the
+evaluator does not form: with t_z = df / dz, exact by one forward sweep, d(d2f / dx_i dx_j) / dz is the Hessian of t_z, found by the Hessian's own
+formula. Where an array was broadcast, the terms of the elements that read one number are added up, in runs of 256, one thread a run.
+
+`difference_vjp` is linear in the gradient it is given, so a recorded one of a derivative has its gradient there: one more call of it, with x and args
+written out over the grid and a gradient of ones, answers every d(df_e)/dx and d(df_e)/dargs. In x and args it would need third derivatives:
+refused in words.
+
+By hand, for f = k x^2: df = 2 k x, d(df)/dx = 2 k, d(df)/dk = 2 x.

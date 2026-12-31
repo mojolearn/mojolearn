@@ -29,25 +29,28 @@ diff --git a/core/special_kelvin_d64.mojo b/core/special_kelvin_d64.mojo
 -        f = dd_div(dd_mul_d(dd_mul(f, cube), dfrom_int(top - 2)), dd_of(dfrom_int((top - 1) * top * (top + 1))))
 +        f = dd_div(dd_mul_d(dd_mul(f, cube), dfrom_int(top - 1)), dd_of(dfrom_int((top - 1) * top * (top + 1))))  # SABOTAGE w792-zeros-rules: 2 5 8 .. for 1 4 7 ..
          g = dd_div(dd_mul_d(dd_mul(g, cube), dfrom_int(top - 1)), dd_of(dfrom_int(top * (top + 1) * (top + 2))))
+diff --git a/core/special_orth_rule.mojo b/core/special_orth_rule.mojo
+--- a/core/special_orth_rule.mojo
++++ b/core/special_orth_rule.mojo
+@@ -131,3 +131,3 @@
+         var r = sx_nodes_chebyshev(n, i, one)
+-        var x = dmul(D64_TWO, r[0]) if deq(two, D64_ZERO) else dmul(D64_HALF, dadd(r[0], D64_ONE))
++        var x = r[0]  # SABOTAGE w792-zeros-rules: the nodes of [-1, 1]
+         return SIMD[DType.uint64, 2](x, dmul(r[1], three))
+@@ -136,3 +136,3 @@
+         var r = sx_nodes_jacobi(n, i, one, two, three)
+-        var x = dmul(D64_HALF, dadd(r[0], D64_ONE))
++        var x = r[0]  # SABOTAGE w792-zeros-rules: the nodes of [-1, 1]
+         return SIMD[DType.uint64, 2](x, r[1])
 diff --git a/core/special_elem_wide.mojo b/core/special_elem_wide.mojo
 --- a/core/special_elem_wide.mojo
 +++ b/core/special_elem_wide.mojo
-@@ -296,3 +296,3 @@
-         var r = sx_nodes_chebyshev(dto_int(a), i, b)
--        var x = dmul(D64_TWO, r[0]) if deq(c, D64_ZERO) else dmul(D64_HALF, dadd(r[0], D64_ONE))
-+        var x = r[0]  # SABOTAGE w792-zeros-rules: the nodes of [-1, 1]
-         return Wide(x, dmul(r[1], d), D64_ZERO, D64_ZERO)
-@@ -300,3 +300,3 @@
-         var r = sx_nodes_jacobi(dto_int(a), i, b, c, d)
--        return Wide(dmul(D64_HALF, dadd(r[0], D64_ONE)), r[1], D64_ZERO, D64_ZERO)
-+        return Wide(r[0], r[1], D64_ZERO, D64_ZERO)  # SABOTAGE w792-zeros-rules: the nodes of [-1, 1]
-     elif OP == SX_DIRIC:
-@@ -308,3 +308,3 @@
+@@ -324,3 +324,3 @@
          var under = dadd(dadd(a, dfrom_int(i)), D64_ONE)
 -        var at = dneg(dmul(D64_HALF, dmul(D64_HALF, dmul(b, b))))
 +        var at = dneg(dmul(D64_HALF, dmul(b, b)))  # SABOTAGE w792-zeros-rules: -x^2 / 2
          var slope = dmul(dneg(ddiv(dmul(D64_HALF, b), under)), sx_hyp0f1(dadd(under, D64_ONE), at))
-@@ -321,5 +321,5 @@
+@@ -337,5 +337,5 @@
              slope = sx_spherical[BD_Y](order, a, D64_ONE)
 -        return Wide(dmul(a, here), dadd(here, dmul(a, slope)), D64_ZERO, D64_ZERO)
 +        return Wide(dmul(a, here), dmul(a, slope), D64_ZERO, D64_ZERO)  # SABOTAGE w792-zeros-rules: the product's derivative loses a term

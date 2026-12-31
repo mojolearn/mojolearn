@@ -631,7 +631,6 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | C: `mojolearn_estimator_get_param_items(state, key, numbers, numbers_cap, ...)`; a negated `numbers_cap` or `integers_cap` asked a matrix column by column; texts, names and keys were joined by U+001F | `mojolearn_estimator_get_param_items(state, key, flags, numbers, numbers_cap, ...)`; `flags` is 0 or `MOJOLEARN_LAYOUT_COLUMN_MAJOR`, a capacity is never negative; each text, name and key ends with its NUL | add `0` after `key`, or the flag where the capacity was negated; split the texts at their NULs |
 | C: `mojolearn_estimator_param_names` joined the keys by U+001F | each key ends with its NUL (`length` still counts no last NUL) | split the keys at their NULs |
 | C: the `names` of `Session.load_weights` were a `MOJOLEARN_VALUE_TEXTS`, each pair's fields joined by U+001F | they are a `MOJOLEARN_VALUE_TREE`: a list of (handle, name) or (handle, name, "transpose") tuples | lay the pairs out as a nested value |
-| C, C++, Go, Rust, Mojo: the constants of the `astro` functions' forces (`mu`, `j2`, `r_eq`, `ballistic_coefficient`, `rho0`, `h0`, `scale_height`, `omega`, `g`) were named numbers | each is an optional array, one number or one value for each body, as `a` and `r0` are (Python: a number is still taken, by position or by name) | give the number as an array of one value, among the arrays |
 
 ## NumPy-level functions
 

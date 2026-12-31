@@ -35,6 +35,14 @@ class Rules:
         return {}
 
     @staticmethod
+    def class_forms():
+        return {"Scaler.transform": "over"}
+
+    @staticmethod
+    def class_reasons():
+        return {}
+
+    @staticmethod
     def refusal_words(path):
         return ". Its rule serves x and no window" if path == "signal.wave" else ""
 
@@ -91,6 +99,7 @@ def tree(tmp_path):
         {"lane": "identity.moved", "expect": [{"name": "report", "text": json.dumps(REPORT)}], "calls": []}]})
     put("src/core/schema/functions/signal.json", {"module": "signal", "functions": [
         {"name": "wave", "keywords": ["ripple"], "since": "0.9.1"}]})
+    put("src/core/schema/gradient_reasons.tsv", "# path\treason\twhy\n")
     put("docs-site/api_exclude.txt", "# name\treason\n")
     put("recipes/scale/recipe.json", {"title": "Scale columns", "keywords": ["normalize"], "operations": ["preprocessing.Scaler"]})
     put("recipes/scale/recipe.py", "print(1)\n")
@@ -127,14 +136,17 @@ def test_each_facet_is_a_bit_of_the_facets_table(tree):
     names = {name: 1 << int(bit) for bit, name, _ in rows(files, "facets.tsv")}
     assert len(set(names.values())) == len(C.FACETS) == len(names)
     held = {r[0]: {n for n, bit in names.items() if int(r[3]) & bit} for r in rows(files, "index.tsv")}
+    # (optimizer_declared is one answer for every call, src/autograd/op_declared.mojo's: tools/tests/test_capability_coverage.py)
+    declared = {"optimizer_declared"} if C.capability_facts.node_declares() else set()
     assert held == {
         "preprocessing.Scaler": {"cpu", "gpu", "identical", "differentiable", "composable", "fits_on_device", "has_example",
-                                 "verified", "estimator", "sparse_input", "batched", "seeded"},
-        "signal.wave": {"cpu", "gpu", "identical", "fast", "differentiable", "composable", "has_example", "verified", "function"},
-        "total": {"cpu", "identical", "composable", "function"}}
+                                 "verified", "estimator", "sparse_input", "batched", "seeded", "program_capturable"} | declared,
+        "signal.wave": {"cpu", "gpu", "identical", "fast", "differentiable", "composable", "has_example", "verified", "function",
+                        "program_capturable"} | declared,
+        "total": {"cpu", "identical", "composable", "function", "program_capturable", "gradient_owed"} | declared}
     assert {path: set(e["facets"]) for path, e in entries(files).items()} == held
-    # (by hand, for one: cpu 1, identical 4, composable 32, function 1024)
-    assert int(rows(files, "index.tsv")[2][3]) == 1061
+    # (by hand, for one: cpu 1, identical 4, composable 32, function 1024, program_capturable 16384, gradient_owed 65536)
+    assert int(rows(files, "index.tsv")[2][3]) == 82981 + (32768 if declared else 0)
 
 
 def test_an_offset_and_a_length_are_the_bytes_of_the_entry(tree):

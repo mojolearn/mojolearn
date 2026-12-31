@@ -76,6 +76,13 @@ def test_a_function_and_several_outputs():
     assert "def pair(x: ArrayLike) -> tuple[NDArray, int]:\n" in text
 
 
+def test_several_outputs_none_of_which_has_a_python_name_are_a_class_with_an_empty_body():
+    # (a transformer block's state_dict: "q_proj.weight", "k_proj.weight", ..: `stubs` reads each file as Python)
+    held = method("weights", op="TRANSFORM", inputs=(), form="result", outputs=[data("q.weight"), data("k.weight")])
+    e = estimator("Toy", doc="Toy.", modules=["cluster"], methods=[method(), held])
+    assert "class _Toy_weights(tuple[NDArray, NDArray]): ...\n" in stubs(manifest(e))["cluster.pyi"]
+
+
 X = {"name": "x", "optional": False, "dtypes": ["F64"]}
 
 

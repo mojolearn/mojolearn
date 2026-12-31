@@ -1,0 +1,8 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -380,3 +380,3 @@
+         var first = (i - row * runs) * OC_RUN
+-        var power = _count(p, 0) - 1 - row
++        var power = max(_count(p, 0) - 2 - row, 0)  # SABOTAGE w1242-moment-power
+         var total = D64_ZERO

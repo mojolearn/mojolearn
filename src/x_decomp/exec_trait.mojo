@@ -42,7 +42,7 @@ trait Exec:
         ...
 
     @staticmethod
-    def pivot_order(x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int) raises:
+    def pivot_order(x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int, steps: Int, tolerance: Float32) raises:
         # lane w844: XD_PIVOT_ORDER, x_decomp/pivot_order.mojo (linalg.qr's and qr_multiply's pivoting)
         ...
 

@@ -425,6 +425,11 @@ int main() {
         static const float a1[] = {1.0, 0.0};
         function("spectral_conv1d", "neuralops.spectral_conv1d", "y", {"x", "weight"}, {mojolearn::Input(a0, {1, 1, 2}), mojolearn::Input(a1, {1, 1, 1, 2})}, mojolearn::Keywords{});
     }
+    // cumsum
+    {
+        static const float a0[] = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0};
+        function("cumsum", "cumsum", "result", {"a"}, {mojolearn::Input(a0, {70})}, mojolearn::Keywords{});
+    }
     // linkage
     {
         static const float a0[] = {1.0, 3.0, 7.0, 15.0, 2.0, 6.0, 14.0, 4.0, 12.0, 8.0};
@@ -530,8 +535,42 @@ int main() {
             }
         }
         // state_import_model
+        {
+            ++run;
+            try {
+                auto program = mojolearn::import_model(mojolearn::import_model_params(), mojolearn::Keywords{{"source", Value(std::string("mnist-12-opset13.onnx"))}});
+                const std::vector<float> x0(784, 0.5f);
+                mojolearn::Outputs answer = program.run({{"Input3", mojolearn::Input(x0.data(), {1, 1, 28, 28})}});
+                line("state_import_model", "Plus214_Output_0", digest_any(answer.nested("outputs")[0].array()));
+            } catch (const std::exception &e) {
+                refused("state_import_model", "Plus214_Output_0", e.what());
+            }
+        }
         // state_import_mobilenet
+        {
+            ++run;
+            try {
+                auto program = mojolearn::import_model(mojolearn::import_model_params(), mojolearn::Keywords{{"source", Value(std::string("mobilenet_v3_small.onnx"))}});
+                const std::vector<float> x0(150528, 0.5f);
+                mojolearn::Outputs answer = program.run({{"x", mojolearn::Input(x0.data(), {1, 3, 224, 224})}});
+                line("state_import_mobilenet", "addmm_1", digest_any(answer.nested("outputs")[0].array()));
+            } catch (const std::exception &e) {
+                refused("state_import_mobilenet", "addmm_1", e.what());
+            }
+        }
         // state_import_bert
+        {
+            ++run;
+            try {
+                auto program = mojolearn::import_model(mojolearn::import_model_params(), mojolearn::Keywords{{"source", Value(std::string("bert_tiny.onnx"))}});
+                const std::vector<std::int64_t> x0 = {101, 1996, 2168, 9017, 2006, 2296, 2051, 1998, 3086, 1010, 1012, 102, 0, 0, 0, 0};
+                const std::vector<std::int64_t> x1 = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0};
+                mojolearn::Outputs answer = program.run({{"input_ids", mojolearn::Input(x0.data(), {1, 16})}, {"attention_mask", mojolearn::Input(x1.data(), {1, 16})}});
+                line("state_import_bert", "pooler_output", digest_any(answer.nested("outputs")[1].array()));
+            } catch (const std::exception &e) {
+                refused("state_import_bert", "pooler_output", e.what());
+            }
+        }
         if (made != nullptr) std::remove(made);
     }
     std::cout << "XLANG_END\t" << run << "\n";

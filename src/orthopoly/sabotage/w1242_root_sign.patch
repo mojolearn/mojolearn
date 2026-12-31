@@ -1,0 +1,9 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -277,4 +277,4 @@
+         if dle(z_size(seen.value), dmul(_SMALL, seen.size)):
+             z = z_of(z[0])
+-    dst[unsafe_offset=2 * r] = dadd(D64_ZERO, z[0])
++    dst[unsafe_offset=2 * r] = dsub(D64_ONE, z[0])  # SABOTAGE w1242-root-sign: the roots of p(1 - x)
+     dst[unsafe_offset=2 * r + 1] = dadd(D64_ZERO, z[1])

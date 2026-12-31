@@ -135,6 +135,7 @@ from core.member_schema import output_when_holds  # an output's "when": one rule
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_DEVICE, SCHEMA_ESTIMATOR,
     SCHEMA_VALUE_NONE,  # lane thin5-core (D3): a per-key call's var_names None
+    SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT,  # a number that stands for an array (`function_numbers_split`)
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
 )
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane core-forms (R17): the given handle
@@ -517,9 +518,12 @@ struct FunctionArraySpec(Copyable, Movable):
     var positions: Bool
     # (2026-12-16, w408a) "positions_none": with "positions", -1 is the array's "no position" (refine's candidates, an
     # ECG line's peaks padded with -1): kept -1 in every base, as a position output's -1 is written. Without it a
-    # 1-based caller's -1 is refused like any value below its base. Last field: the packed rows number fields by their
-    # place in this struct
+    # 1-based caller's -1 is refused like any value below its base
     var positions_none: Bool
+    # schema "or_number" (an orbit's mu): one number given for it as a NAMED VALUE is this array, of rank 0
+    # (`function_numbers_split`); every other array refuses a named value (_NOT_VALUE_TEXT). Last field: the packed rows
+    # number fields by their place in this struct
+    var or_number: Bool
 
     def __init__(out self, var name: String, dtypes: Int, cast: Int, rank: Int, slot: Int):
         self.name = name^
@@ -564,6 +568,7 @@ struct FunctionArraySpec(Copyable, Movable):
         self.fold_tail = False
         self.positions = False
         self.positions_none = False
+        self.or_number = False
 
 
 struct FunctionOutputSpec(Copyable, Movable):
@@ -960,6 +965,10 @@ struct FunctionPlan(Movable):
     # lane w1009: the one word for a size call, device answers kept, pieces left on the device, a kept output
     # (FUNCTION_LATE_*); 0 for every other function; once per plan
     var late: Int
+    # the route is served and no array of the function may be one named number (FunctionArraySpec.or_number); once per plan.
+    # The call and the sizing test this ONE Bool where they tested `route.served`: a served function without such an array
+    # runs what it ran before; the rest (`_call_body_numbers`) is behind the branch it does not take
+    var straight: Bool
 
     def __init__(out self, id: Int, var params: SchemaEstimator, var layout: FunctionLayout, var route: FunctionRoute):
         self.id = id
@@ -974,6 +983,7 @@ struct FunctionPlan(Movable):
         self.labels_arrays = False
         self.dtype_follows = False
         self.late = 0
+        self.straight = False
         self.per_key_prefix = String("")
         self.device_param = -1
         # audit P3-F0-AUDIT: the stages any param is checked at (bits 1 << SCHEMA_STAGE_*), so a call runs the
@@ -1288,9 +1298,12 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     plan.device_param = device_param
     plan.stages = stages
     plan.text_params = text_params^
+    plan.straight = plan.route.served
     for i in range(len(plan.layout.arrays)):  # small-loop(the function's arrays, once per plan)
         if (plan.layout.arrays[i].dtypes & FUNCTION_DTYPE_LABELS) != 0:
             plan.labels_arrays = True
+        if plan.layout.arrays[i].or_number:
+            plan.straight = False
     for i in range(len(plan.layout.outputs)):  # small-loop(the function's outputs, once per plan)
         if plan.layout.outputs[i].dtype_follows >= 0:
             plan.dtype_follows = True
@@ -1371,7 +1384,8 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
     missing. Python's own words (an unexpected keyword argument, multiple values, missing arguments). The answer:
     for each array spec, the index of its view in the caller's arrays (-1 not given); `given_at` receives, for each
     param, the index of its value in `values` (-1 not given: the device and the lent texts read it, no second
-    scan)."""
+    scan), and AFTER them the index of each value named like an array that may be one number (FunctionArraySpec.or_number:
+    none for a function without one, `FunctionPlan.straight`), for `function_numbers_split`."""
     ref lay = plan.layout
     ref e = plan.params
     given_at = List[Int](length=len(e.params), fill=-1)
@@ -1382,9 +1396,16 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
                 at = j
                 break
         if at < 0:
-            for i in range(len(lay.arrays)):  # small-loop(the function's arrays: a refusal's words)
+            var number = False
+            for i in range(len(lay.arrays)):  # small-loop(the function's arrays: a number for one, or a refusal's words)
                 if lay.arrays[i].name == keys[k]:
-                    raise Error(_fill(_NOT_VALUE_TEXT, lay.name, keys[k]))
+                    if not lay.arrays[i].or_number:
+                        raise Error(_fill(_NOT_VALUE_TEXT, lay.name, keys[k]))
+                    number = True
+                    break
+            if number:
+                given_at.append(k)
+                continue
             if e.unknown_text.byte_length() > 0:
                 # lane core9 (nn-gaps2 FOR orchestrator 2): the function's own words ("unknown_text", {key})
                 raise Error(e.unknown_text.replace("{key}", keys[k]))
@@ -2796,6 +2817,40 @@ def _read_once(mut params_given: SchemaGiven, mut done: Bool, e: SchemaEstimator
     done = True
 
 
+def function_numbers_split(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+                           arrays: List[FunctionView], given_at: List[Int], mut rest_keys: List[String],
+                           mut rest_values: List[SchemaValue], mut all_keys: List[String],
+                           mut all_arrays: List[FunctionView], mut words: List[Float64]) raises:
+    """THE NUMBERS THAT STAND FOR ARRAYS (an orbit's mu, one number or one for each body), at the places the admission found
+    (`function_admit_keys`: `given_at` past the params): each one's float64 word staged in `words` and lent as that array, of
+    rank 0, BEFORE the caller's arrays (a Session's marks stay the block's last keys); the other values and arrays pass as
+    they are. A value there that is no int or float is refused as every array's is. A number and an array under one name are
+    two arrays of one name, refused as such when the lists are admitted. The caller names `words` again after the views' last
+    read. Once per call that names such a number."""
+    var first = len(plan.params.params)
+    words = List[Float64](length=len(given_at) - first, fill=0.0)  # (sized once: no word moves)
+    var base = Int(words.unsafe_ptr())
+    for t in range(len(given_at) - first):  # small-loop(the numbers that stand for arrays)
+        var k = given_at[first + t]
+        if values[k].kind != SCHEMA_VALUE_FLOAT and values[k].kind != SCHEMA_VALUE_INT:
+            raise Error(_fill(_NOT_VALUE_TEXT, plan.layout.name, keys[k]))
+        words[t] = values[k].number
+        var one = FunctionView(base + 8 * t, 1, 0, MEMBER_F64)
+        one.rank = 0
+        all_keys.append(keys[k].copy())
+        all_arrays.append(one)
+    for k in range(len(array_keys)):  # small-loop(the caller's arrays)
+        all_keys.append(array_keys[k].copy())
+        all_arrays.append(arrays[k])
+    var place = first
+    for k in range(len(keys)):  # small-loop(the caller's named values; the places are in their order)
+        if place < len(given_at) and given_at[place] == k:
+            place += 1
+            continue
+        rest_keys.append(keys[k].copy())
+        rest_values.append(values[k].copy())
+
+
 def function_text_labels(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]) -> Bool:
     """Some named value is a TEXT / TEXTS value given under the key of a "labels" ARRAY (audit-p3-f8 F0-F8f: Python's
     str y / stratify / groups, the C caller's MOJOLEARN_VALUE_TEXTS under the array's name). One scan of the keys, only
@@ -4009,27 +4064,72 @@ def _pieces_taken(lay: FunctionLayout, item_used_table: List[Int], mut item_used
     return True
 
 
-def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
-               arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
-               present: Int, base: Int) raises -> Int:
-    """THE CALL (module note): `function_call_body`'s one body. `present` (0: not asked) the address of one byte per
-    visible output, written with its presence for these values (lane care-spine)."""
+@always_inline
+def _values_room(plan: FunctionPlan, values_out: Int, n_values: Int) raises:
+    """The call's `values` hold the function's scalars (`_call_body` step 0)."""
     ref lay = plan.layout
-    ref e = plan.params
-    # 0. the C path's refusal of the function, and the route's (no kernel on this column)
-    if lay.c_pending.byte_length() > 0:
-        raise Error(lay.c_pending)
-    if not plan.route.served:
-        raise Error(plan.route.refusal)
     if values_out == 0 and len(plan.scalars) > 0 and not lay.result_object:
         raise Error("ValueError: mojolearn core C API: " + lay.name + "() answers " + String(len(plan.scalars))
             + " values; values is NULL")
     if not lay.result_object and n_values < len(plan.scalars):
         raise Error("ValueError: mojolearn core C API: " + lay.name + "() answers " + String(len(plan.scalars))
             + " values, n_values is " + String(n_values))
+
+
+@always_inline
+def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+               arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
+               present: Int, base: Int) raises -> Int:
+    """THE CALL's first steps (module note), then its one body, `_call_body_admitted`. Inlined, so a call makes the calls it
+    made when the two were one. `present` (0: not asked) the address of one byte per visible output, written with its
+    presence for these values (lane care-spine)."""
+    # 0. the C path's refusal of the function, and the route's (no kernel on this column)
+    if plan.layout.c_pending.byte_length() > 0:
+        raise Error(plan.layout.c_pending)
+    if not plan.straight:  # (one Bool, as `route.served` was: FunctionPlan.straight)
+        return _call_body_numbers(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present, base)
+    _values_room(plan, values_out, n_values)
     # 1. the keys, in Python's words (and each param's value index, read below with no second scan)
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan, keys, array_keys, given_at)
+    return _call_body_admitted(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present, base, given_at,
+                               view_of)
+
+
+def _call_body_numbers(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+                       arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
+                       present: Int, base: Int) raises -> Int:
+    """`_call_body`'s first steps for a function that is not `straight`: the route's refusal, or a function with an array that
+    may be one number. The admission of the keys finds the numbers given for arrays on its way to a refusal, so a call that
+    names none pays the compare of two lengths; a call that names one has its lists written again, once, and admitted."""
+    if not plan.route.served:
+        raise Error(plan.route.refusal)
+    _values_room(plan, values_out, n_values)
+    var given_at = List[Int]()
+    var view_of = function_admit_keys(plan, keys, array_keys, given_at)
+    if len(given_at) == len(plan.params.params):
+        return _call_body_admitted(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present, base,
+                                   given_at, view_of)
+    var rest_keys = List[String]()
+    var rest_values = List[SchemaValue]()
+    var all_keys = List[String]()
+    var all_arrays = List[FunctionView]()
+    var words = List[Float64]()
+    function_numbers_split(plan, keys, values, array_keys, arrays, given_at, rest_keys, rest_values, all_keys, all_arrays,
+                           words)
+    view_of = function_admit_keys(plan, rest_keys, all_keys, given_at)
+    var answer = _call_body_admitted(plan, rest_keys, rest_values, all_keys, all_arrays, dsts, values_out, n_values, present,
+                                     base, given_at, view_of)
+    _ = len(words)  # the staged numbers are read through the views above: alive past the call
+    return answer
+
+
+def _call_body_admitted(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+                        arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
+                        present: Int, base: Int, given_at: List[Int], mut view_of: List[Int]) raises -> Int:
+    """THE CALL's one body once its keys are admitted (`function_admit_keys`: `given_at`, `view_of`)."""
+    ref lay = plan.layout
+    ref e = plan.params
     function_absent_views(plan, arrays, view_of)  # an optional array given as the C header's NULL: not given
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays)
     var items = function_admit_lists(plan, array_keys)

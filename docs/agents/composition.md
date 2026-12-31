@@ -59,7 +59,10 @@ The library does not call back into your language. Where a reference library tak
 | `sde.sdeint` | the time, the state, then the numbers of `args` | the drift, and in a second program the diffusion |
 | `dde.solve_dde` | the time, the state, each delayed state, then `args` | the state's derivative |
 | `dae.solve_dae` with `mass` | the time, the state, then the numbers of `args` | the mass matrix times the state's derivative |
+| `odr.odr`, `odr.Model` | the parameters, x, then the numbers of `extra_args` | the model at every observation |
 | `sparse.linalg.LinearOperator` | a vector, then the numbers of `args` | the matrix times the vector |
+| `differentiate.derivative` | one x, then a number of each array of `args` | one value |
+| `differentiate.jacobian`, `check_gradient` | the variables, then the numbers of `args` | the values (`hessian`: one) |
 | `bayes.UserModel` (the program's path itself) | the parameters | the log density |
 
 Its derivatives are exact and need nothing from you.

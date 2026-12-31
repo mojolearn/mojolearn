@@ -7,9 +7,9 @@ matrix' row is spectral/spmv_order.mojo's, a program's element usermodel/eval.mo
 `s` and `d` are where this vector begins. A product and a sum are the pinned float32 ones, their operands and their answer
 flushed: a caller's vector may hold a subnormal number, which Apple's GPU reads as 0 (checks/numerics.mojo `_nd_mul`, a
 program's own operations). No launch, no allocation, no state."""
-from checks.numerics import _nd_add, _nd_mul
+from checks.numerics import _nd_add, _nd_mul, ftz, identical_mul_add
 from operators.steps import ST_ADD, ST_CONSTANT, ST_COPY, ST_DIAGONAL, ST_MEET, ST_SCALE, ST_STAGE, ST_TERMS, ST_TURN
-from operators.steps import ST_GAIN, ST_RELAX, ST_RESIDUAL, ST_WEIGH
+from operators.steps import ST_BANDED, ST_BANDED_TURNED, ST_BLOCKED, ST_GAIN, ST_RELAX, ST_RESIDUAL, ST_WEIGH
 from usermodel.arith import UF32P
 from usermodel.eval import _reduce_one, um_forward_element, um_sum_terms
 from usermodel.stages import UM_RUN
@@ -50,6 +50,36 @@ def operator_join[KIND: Int](d: UF32P, s: UF32P, o: UF32P, w: UF32P, alpha: Floa
         else:
             comptime assert KIND == ST_RELAX, "operators/cells.mojo: a join"
             d.unsafe_store(r, _nd_add(s.unsafe_load(r), _nd_mul(alpha, _nd_mul(w.unsafe_load(r), rest))))
+
+
+@always_inline
+def operator_formed[KIND: Int](offsets: MutPointer[Int32, MutAnyOrigin], columns: MutPointer[Int32, MutAnyOrigin], values: UF32P,
+                               s: UF32P, lines: Int, first: Int, many: Int, r: Int) -> Float32:
+    """Row r of the product of a matrix in a form of its own (operators/steps.mojo ST_BANDED ..): one chain of rounded
+    multiply-adds from +0, over the `lines` diagonals as they are stored, or over the row of blocks as they are stored, each
+    block's row from its first column. A row has as many terms as diagonals, or as cells of its blocks."""
+    var acc = Float32(0.0)
+    comptime if KIND == ST_BLOCKED:
+        var line = r // first
+        var down = r - line * first
+        for b in range(Int(offsets.unsafe_load(line)), Int(offsets.unsafe_load(line + 1))):
+            var cells = (b * first + down) * many
+            var x = Int(columns.unsafe_load(b)) * many
+            for c in range(many):
+                acc = ftz(identical_mul_add(ftz(values.unsafe_load(cells + c)), ftz(s.unsafe_load(x + c)), acc))
+    else:
+        for j in range(lines):
+            var offset = Int(offsets.unsafe_load(j))
+            comptime if KIND == ST_BANDED:
+                var c = r + offset
+                if c >= 0 and c < many:
+                    acc = ftz(identical_mul_add(ftz(values.unsafe_load(j * first + c)), ftz(s.unsafe_load(c)), acc))
+            else:
+                comptime assert KIND == ST_BANDED_TURNED, "operators/cells.mojo: a matrix in a form of its own"
+                var row = r - offset
+                if row >= 0 and row < many and r < first:
+                    acc = ftz(identical_mul_add(ftz(values.unsafe_load(j * first + r)), ftz(s.unsafe_load(row)), acc))
+    return acc
 
 
 @always_inline

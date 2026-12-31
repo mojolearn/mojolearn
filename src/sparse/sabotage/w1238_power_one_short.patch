@@ -1,0 +1,8 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -288,4 +288,4 @@
+             var v = u.load(q.a0 + t)
+-            var left = q.a2 - 1
++            var left = q.a2 - 2  # SABOTAGE w1238-power-one-short
+             var made = v
+             while left > 0:  # by squares: at most 10 of them, the exponent below 1024

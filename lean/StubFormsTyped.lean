@@ -165,40 +165,40 @@ def main : IO UInt32 := do
     let _ ← Mojolearn.Astro.vincentyInverse (lat1 := x.asArray) (lon1 := x.asArray) (lat2 := x.asArray) (lon2 := x.asArray) (deg := Arg.given (.bool false)) (tol := Arg.given (.float 0.5)) (maxIter := Arg.given (.int 2)) (kwargs := s.here)
     return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=astro.vincenty_inverse"]), ("value arguments", ["tlat1,#1", "tlon1,#1", "tlat2,#1", "tlon2,#1", "tdeg,b0", "ttol,f0.5", "tmax_iter,i2"])]
   case "astro.kepler_to_state" do
-    let _ ← Mojolearn.Astro.keplerToState (a := (typedArray 1 0)) (ecc := (typedArray 1 10)) (inc := (typedArray 1 20)) (raan := (typedArray 1 30)) (argp := (typedArray 1 40)) (nu := (typedArray 1 50)) (mu := (Option.some (typedArray 1 60))) (deg := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function astro.kepler_to_state", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array ecc", ["rank=1", "shape=3", "sum=36"]), ("array inc", ["rank=1", "shape=3", "sum=66"]), ("array raan", ["rank=1", "shape=3", "sum=96"]), ("array argp", ["rank=1", "shape=3", "sum=126"]), ("array nu", ["rank=1", "shape=3", "sum=156"]), ("array mu", ["rank=1", "shape=3", "sum=186"]), ("value deg", ["kind=BOOL", "number=1"])]
+    let _ ← Mojolearn.Astro.keplerToState (a := (typedArray 1 0)) (ecc := (typedArray 1 10)) (inc := (typedArray 1 20)) (raan := (typedArray 1 30)) (argp := (typedArray 1 40)) (nu := (typedArray 1 50)) (deg := Arg.given (.bool true)) (mu := Arg.given (.float 0.5))
+    return checkRecord (← lastRecord) [("function astro.kepler_to_state", []), ("array a", ["rank=1", "shape=3", "sum=6"]), ("array ecc", ["rank=1", "shape=3", "sum=36"]), ("array inc", ["rank=1", "shape=3", "sum=66"]), ("array raan", ["rank=1", "shape=3", "sum=96"]), ("array argp", ["rank=1", "shape=3", "sum=126"]), ("array nu", ["rank=1", "shape=3", "sum=156"]), ("value deg", ["kind=BOOL", "number=1"]), ("array mu", ["sum=0.5"])]
   case "astro.kepler_to_state in a session" do
     let s ← Session.new {}
     let x ← s.tensor (typedArray 1 0)
     let _ := x
-    let _ ← Mojolearn.Astro.keplerToState (a := x.asArray) (ecc := x.asArray) (inc := x.asArray) (raan := x.asArray) (argp := x.asArray) (nu := x.asArray) (mu := (Option.some x.asArray)) (deg := Arg.given (.bool true)) (kwargs := s.here)
-    return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=astro.kepler_to_state"]), ("value arguments", ["ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,#1", "tdeg,b1"])]
+    let _ ← Mojolearn.Astro.keplerToState (a := x.asArray) (ecc := x.asArray) (inc := x.asArray) (raan := x.asArray) (argp := x.asArray) (nu := x.asArray) (deg := Arg.given (.bool true)) (mu := Arg.given (.float 0.5)) (kwargs := s.here)
+    return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=astro.kepler_to_state"]), ("value arguments", ["ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tdeg,b1", "tmu,"])]
   case "astro.state_to_kepler" do
-    let _ ← Mojolearn.Astro.stateToKepler (r := (typedArray 1 0)) (v := (typedArray 1 10)) (mu := (Option.some (typedArray 1 20))) (deg := Arg.given (.bool true))
+    let _ ← Mojolearn.Astro.stateToKepler (r := (typedArray 1 0)) (v := (typedArray 1 10)) (mu := (typedArray 1 20)) (deg := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function astro.state_to_kepler", []), ("array r", ["rank=1", "shape=3", "sum=6"]), ("array v", ["rank=1", "shape=3", "sum=36"]), ("array mu", ["rank=1", "shape=3", "sum=66"]), ("value deg", ["kind=BOOL", "number=1"])]
   case "astro.state_to_kepler in a session" do
     let s ← Session.new {}
     let x ← s.tensor (typedArray 1 0)
     let _ := x
-    let _ ← Mojolearn.Astro.stateToKepler (r := x.asArray) (v := x.asArray) (mu := (Option.some x.asArray)) (deg := Arg.given (.bool true)) (kwargs := s.here)
+    let _ ← Mojolearn.Astro.stateToKepler (r := x.asArray) (v := x.asArray) (mu := x.asArray) (deg := Arg.given (.bool true)) (kwargs := s.here)
     return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=astro.state_to_kepler"]), ("value arguments", ["tr,#1", "tv,#1", "tmu,#1", "tdeg,b1"])]
   case "astro.kepler_propagate" do
-    let _ ← Mojolearn.Astro.keplerPropagate (r0 := (typedArray 1 0)) (v0 := (typedArray 1 10)) (t := (typedArray 1 20)) (mu := (Option.some (typedArray 1 30))) (newtonIterations := Arg.given (.int 2))
+    let _ ← Mojolearn.Astro.keplerPropagate (r0 := (typedArray 1 0)) (v0 := (typedArray 1 10)) (t := (typedArray 1 20)) (mu := (typedArray 1 30)) (newtonIterations := Arg.given (.int 2))
     return checkRecord (← lastRecord) [("function astro.kepler_propagate", []), ("array r0", ["rank=1", "shape=3", "sum=6"]), ("array v0", ["rank=1", "shape=3", "sum=36"]), ("array t", ["rank=1", "shape=3", "sum=66"]), ("array mu", ["rank=1", "shape=3", "sum=96"]), ("value newton_iterations", ["kind=INT", "integer=2"])]
   case "astro.kepler_propagate in a session" do
     let s ← Session.new {}
     let x ← s.tensor (typedArray 1 0)
     let _ := x
-    let _ ← Mojolearn.Astro.keplerPropagate (r0 := x.asArray) (v0 := x.asArray) (t := x.asArray) (mu := (Option.some x.asArray)) (newtonIterations := Arg.given (.int 2)) (kwargs := s.here)
+    let _ ← Mojolearn.Astro.keplerPropagate (r0 := x.asArray) (v0 := x.asArray) (t := x.asArray) (mu := x.asArray) (newtonIterations := Arg.given (.int 2)) (kwargs := s.here)
     return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=astro.kepler_propagate"]), ("value arguments", ["tr0,#1", "tv0,#1", "tt,#1", "tmu,#1", "tnewton_iterations,i2"])]
   case "astro.propagate_orbits" do
-    let _ ← Mojolearn.Astro.propagateOrbits (r0 := (typedArray 1 0)) (v0 := (typedArray 1 10)) (tEval := (typedArray 1 20)) (mu := (Option.some (typedArray 1 30))) (method := Arg.given (.text "a")) (t0 := Arg.given (.float 0.5)) (maxSteps := Arg.given (.int 2))
+    let _ ← Mojolearn.Astro.propagateOrbits (r0 := (typedArray 1 0)) (v0 := (typedArray 1 10)) (tEval := (typedArray 1 20)) (mu := (typedArray 1 30)) (method := Arg.given (.text "a")) (t0 := Arg.given (.float 0.5)) (maxSteps := Arg.given (.int 2))
     return checkRecord (← lastRecord) [("function astro.propagate_orbits", []), ("array r0", ["rank=1", "shape=3", "sum=6"]), ("array v0", ["rank=1", "shape=3", "sum=36"]), ("array t_eval", ["rank=1", "shape=3", "sum=66"]), ("array mu", ["rank=1", "shape=3", "sum=96"]), ("value method", ["kind=TEXT", "text=a"]), ("value t0", ["kind=FLOAT", "number=0.5"]), ("value max_steps", ["kind=INT", "integer=2"])]
   case "astro.propagate_orbits in a session" do
     let s ← Session.new {}
     let x ← s.tensor (typedArray 1 0)
     let _ := x
-    let _ ← Mojolearn.Astro.propagateOrbits (r0 := x.asArray) (v0 := x.asArray) (tEval := x.asArray) (mu := (Option.some x.asArray)) (method := Arg.given (.text "a")) (t0 := Arg.given (.float 0.5)) (maxSteps := Arg.given (.int 2)) (kwargs := s.here)
+    let _ ← Mojolearn.Astro.propagateOrbits (r0 := x.asArray) (v0 := x.asArray) (tEval := x.asArray) (mu := x.asArray) (method := Arg.given (.text "a")) (t0 := Arg.given (.float 0.5)) (maxSteps := Arg.given (.int 2)) (kwargs := s.here)
     return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=astro.propagate_orbits"]), ("value arguments", ["tr0,#1", "tv0,#1", "tt_eval,#1", "tmu,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"])]
   case "bayes.rhat" do
     let _ ← Mojolearn.Bayes.rhat (data := (typedArray 1 0)) (method := Arg.given (.text "split"))

@@ -1,0 +1,8 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -352,3 +352,3 @@
+         elif given > 0:
+-            value = b[unsafe_offset=i - n if given > 1 else 0]
++            value = b[unsafe_offset=order - 1 - (i - n) if given > 1 else 0]  # SABOTAGE w1242-constant-order
+             for t in range(1, order - (i - n)):  # small-loop(the integrals taken after this constant came in)

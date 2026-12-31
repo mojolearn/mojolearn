@@ -12,7 +12,8 @@ function varargout = wave_backward(varargin)
 %     dx: The grid spacing: one number, or one per axis (each finite and > 0) (float|tuple|list, default 1.0).
 %     bc: The boundary condition: 'periodic', 'dirichlet' or 'neumann' (str, default "periodic").
 %     bc_value: The Dirichlet value, finite (float, default 0.0).
-%     checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value (int|None, default null).
+%     checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value (int|None, default null).
+%     u0_only: Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: u0_grad, v0_grad, rate_grad, bc_value_grad
 %     u0_grad: The gradient in u0, its shape.

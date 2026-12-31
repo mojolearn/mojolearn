@@ -50,6 +50,8 @@ def test_one_state_is_the_only_output_and_always_there():
 def test_the_texts():
     assert plan.python_text([1]) == "(1,)" and plan.python_text([1, None, "a"]) == "(1, None, 'a')" and plan.python_text([]) == "()"
     assert plan.python_text({"k": [True]}) == "{'k': (True,)}" and plan.python_text("it's") == '"it\'s"'
+    # a text's backslashes are the value's own, each once; a line break stays one line
+    assert plan.python_text(r"(?u)\b\w\w+\b") == r"'(?u)\b\w\w+\b'" and plan.python_text("a\nb") == r"'a\nb'"
     assert plan.quoted('a"\\\n\t\ré\x01\x7f') == '"a\\"\\\\\\n\\t\\ré\\x01\\x7f"'
     assert plan.quoted("\x01", "\\u{%x}") == '"\\u{1}"'
 

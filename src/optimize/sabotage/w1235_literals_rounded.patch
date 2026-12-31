@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_entry.mojo b/optimize/elementwise_entry.mojo
+--- a/optimize/elementwise_entry.mojo
++++ b/optimize/elementwise_entry.mojo
+@@ -215,7 +215,7 @@
+     """The program in the call's word, and the arrays."""
+     var plan = List[Scalar[W]](capacity=len(program.plan))
+     comptime if W == DType.uint64:
+-        var wide = um_widen_plan(program.plan, program.literals)
++        var wide = um_widen_plan(program.plan, ProgramLiterals())  # SABOTAGE (w1235-literals-rounded)
+         for k in range(len(wide)):  # admission: the program's words, once per call
+             plan.append(rebind[Scalar[W]](wide[k]))
+     else:

@@ -1,0 +1,20 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -273,13 +273,13 @@
+             comptime if STEP == AR_SCALE:
+-                u.store(q.a6 + t, num_mul[WHOLE](u.load(q.a2 + t), other))
++                u.store(q.a6 + t, u.load(q.a2 + t))  # SABOTAGE w1238-numbers-kept
+             else:
+-                u.store(q.a6 + t, ddiv(u.load(q.a2 + t), other))
++                u.store(q.a6 + t, u.load(q.a2 + t))
+         elif STEP == AR_ABS:
+             var v = u.load(q.a0 + t)
+             comptime if WHOLE:
+                 u.store(q.a1 + t, UInt64(0) - v if (v >> 63) != 0 else v)
+             else:
+-                u.store(q.a1 + t, dabs(v))
++                u.store(q.a1 + t, v)
+         elif STEP == AR_NEGATE:
+-            u.store(q.a1 + t, num_negate[WHOLE](u.load(q.a0 + t)))
++            u.store(q.a1 + t, u.load(q.a0 + t))
+         elif STEP == AR_POWER:

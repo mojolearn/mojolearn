@@ -41,7 +41,8 @@ def options_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if options_find(name) < 0:
         return String("")
-    return String(". Its rule serves every number of the options, all calls or all puts (one flag)")
+    return String(". Its rule serves every number of the options, all calls or all puts (one flag): gradients with respect to "
+                  + "whichever of price, S, K, t, r, sigma and q it takes")
 
 
 def _greek(mut p: RuleProgram, name: String, args: List[Int], members: String, dims: List[Int]) raises -> Int:

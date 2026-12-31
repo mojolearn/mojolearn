@@ -1,0 +1,12 @@
+diff --git a/optimize/rules_elementwise.mojo b/optimize/rules_elementwise.mojo
+--- a/optimize/rules_elementwise.mojo
++++ b/optimize/rules_elementwise.mojo
+@@ -144,7 +144,7 @@
+     made.extend(elements.copy())
+     var pulled = p.call(String(_ROOT if rule == EW_ROOT_RULE else _MINIMUM) + "_vjp", kept, members, made)
+     var status = r.guard.values(r.guard.output(r.n, _STATUS, elements), True)
+-    r.refuse_if(r.guard.compare(RULE_NE, status, r.guard.number(status, Float32(0))), String(_NOT_FOUND))
++    r.refuse_if(r.guard.compare(RULE_NE, status, status), String(_NOT_FOUND))  # SABOTAGE (w1235-status-unread)
+     for k in range(len(args.inputs)):  # small-loop(the arrays of args)
+         var which = args.inputs[k]
+         if not r.wants(which):

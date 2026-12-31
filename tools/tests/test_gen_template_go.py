@@ -472,6 +472,25 @@ def test_a_dotted_function_gives_a_legal_exported_name():
     assert names.legal("go", "ClsMethod", "function") is None
 
 
+def test_a_function_with_the_name_of_an_option_takes_a_suffix():
+    # lars_path's parameter `Gram` and lars_path_gram: the option keeps its name, no function is left out
+    param = {"name": "Gram", "value": "int", "default": 1, "keyword_only": True, "stage": "call", "doc": "G."}
+    man = manifest(functions=[function("path", params=[param]), function("path_gram", params=[dict(param, name="n")])])
+    text = render(man)[FUNCTIONS]
+    assert "// LEFT" not in text
+    assert "func MPathGram(v int64) Option" in text and "func MPathGramFunction(a Array, " in text
+    assert "// MPathGramFunction is m.path_gram:" in text and "func MPathGramFunctionN(v int64) Option" in text
+    plans = plan.build_plans(man, CONFORMANCE_DOC, None)
+    assert check_adapter_names.check_identifiers("go", list(go_template.identifiers(plans))) == []
+    entry = next(e for e in go_template.view_entries(plans) if e["path"] == "m.path_gram")
+    assert entry["functions"] == {"m.path": "MPath", "m.path_gram": "MPathGramFunction"}
+
+
+def test_a_class_with_a_runtime_name_takes_a_suffix():
+    text = render(manifest([estimator("Nested")]))[ESTIMATORS]
+    assert "// LEFT" not in text and "type NestedEstimator struct {" in text and 'name: "Nested"' in text
+
+
 def test_a_non_identifier_estimator_name_is_renamed_and_documented():
     text = render(manifest([estimator("make_thing")]))[ESTIMATORS]
     assert "type MakeThing struct {\n\t*Model\n\tcloner[MakeThing]\n" in text

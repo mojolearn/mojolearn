@@ -1,0 +1,8 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -340,3 +340,3 @@
+         for t in range(_count(p, 1)):  # small-loop(the order of the derivative)
+-            value = dmul(value, dfrom_int(power - t))
++            value = dmul(value, dfrom_int(power + 1 - t))  # SABOTAGE w1242-derivative-power
+         d0[unsafe_offset=i] = dcanon(value)
