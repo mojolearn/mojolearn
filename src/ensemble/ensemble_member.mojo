@@ -10991,13 +10991,15 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("TypeError: a " + name + " member scores y in a slot as rows x outputs int32 class codes")
         ref route = slot[].plans[0].route
         var said = MemberLeft(member_handoff_new(route, n, outputs, MEMBER_I32))
+        var most = 1
         for j in range(outputs):  # driver-loop: over the outputs
             var classes = slot[].out_classes[j] if j < len(slot[].out_classes) else slot[].plans[j].classes
+            most = max(most, classes)
             var codes = MemberLeft(_codes_read_there(slot[].plans[j], slot[].states[j], rows.member_rows(j), classes,
                                                      _unit_mask(slot, j, slot[].states[j])))
             member_handoff_columns(route, codes.slot.view(), [Int32(0)], said.slot.view(), j, 1.0)
             _ = codes.slot.given()  # read by the copy above
-        call[].value = _rows_right_there(member_x_word(said.slot.view()), call[].y.data, n, outputs, call[].weights.data)
+        call[].value = _rows_right_there(member_x_word(said.slot.view()), call[].y.data, n, outputs, most, call[].weights.data)
         _ = said.slot.given()  # read through its word above
         return
     # THE INDEXED ROWS (lane vdf-meta2): with a row index y and the weights are addressed as X (the base's
@@ -11037,12 +11039,12 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(pred)
 
 
-def _rows_right_there(pred: Int, y: Int, n: Int, t: Int, weights: Int) raises -> Float64:
+def _rows_right_there(pred: Int, y: Int, n: Int, t: Int, classes: Int, weights: Int) raises -> Float64:
     """`_rows_right` of int32 codes in slots, each by its word, `weights` 0 or theirs (lane w1196): the metrics' accuracy, the
-    same fraction and the same weighted sums."""
+    same fraction and the same weighted sums. `classes`: the most any output has; the code past them is a label unseen."""
     if t == 1 and weights == 0:
         return seam_score_accuracy(y, pred, n)
-    return seam_score_accuracy_weighted(y, pred, n, 1, weights, t)
+    return seam_score_accuracy_weighted(y, pred, n, classes, weights, t)
 
 
 def _rows_right(pred: Int, y: Int, n: Int, t: Int, y_rows: Int, numbers: Bool, index: Int, weights: Int) raises -> Float64:
@@ -15450,7 +15452,7 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if not guess.slot.given() or not truth.slot.given():
             raise Error("ValueError: Input contains NaN or infinity.")
         call[].value = _rows_right_there(member_x_word(guess.slot.view()), member_x_word(truth.slot.view()), n, t,
-                                         call[].weights.data)
+                                         known[0].count(), call[].weights.data)
         _ = guess.slot.given()  # (read through their words above)
         _ = truth.slot.given()
         return
