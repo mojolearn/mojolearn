@@ -939,6 +939,11 @@ struct FnNodes(Movable):
     #: the address of the process's counts of host crossings (core/resident_upload_count.mojo `handoff_counts`), which a device
     #: session reads around every function node's call: looked up by its name once per session, at the first (0: not yet)
     var crossings_at: Int
+    #: lane w1284: the copies between host and device of every function node this session ran, those of a derivative rule's own programs
+    #: included, whose records end with their program: the arrays that came home, added where a node's record is kept, and the uploads
+    #: of a wide value's host field. (A lazy answer's upload is counted by the tape that makes it: `Tape.leaf_uploads`)
+    var came_home: Int
+    var went_up: Int
     #: by the code of an operation that draws (gamma_sample, poisson_sample, bernoulli), the place of its refusing node's plan
     #: (autograd/ops_api.mojo `_drawn`): the node's words are made once per code per session
     var draws: Dict[Int, Int]
@@ -952,6 +957,8 @@ struct FnNodes(Movable):
         self.composes = False
         self.saved_texts = MemberTexts()
         self.crossings_at = 0
+        self.came_home = 0
+        self.went_up = 0
         self.draws = Dict[Int, Int]()
         self.kept_families = List[Int]()
         self.kept_states = List[Int]()

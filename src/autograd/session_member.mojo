@@ -1851,6 +1851,18 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
                             + "or None")
         var doc = JsonDoc()
         var rows = json_add_array(doc)
+        # lane w1284: "total" among the fields: one row, the whole session's count, in place of a row a call. It holds what no list can: the
+        # calls of a derivative rule's programs, whose records end with the program
+        for k in range(len(wanted)):  # small-loop(the members asked: a few)
+            if wanted[k] != "total":
+                continue
+            var whole = json_add_object(doc)
+            json_put(doc, whole, "function", json_add_string(doc, String("*")))
+            json_put(doc, whole, "uploads", json_add_int(doc, s[].function_copies(False)))
+            json_put(doc, whole, "downloads", json_add_int(doc, s[].function_copies(True)))
+            json_push(doc, rows, whole)
+            sink.put_text("report", _json_text(doc, rows))
+            return
         var shown = s[].function_records()  # (in call order; the reads of the lazy outputs counted)
         for i in range(len(shown)):  # driver-loop: over the graph's function nodes
             var j = shown[i]
