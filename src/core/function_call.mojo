@@ -917,18 +917,18 @@ struct FunctionLayout(Movable):
     var repeatable: Bool
     var elementwise: Bool
     # lane w1277, schema "device_values" (A VALUE LENT ON THE DEVICE: `_call_body_values`): one entry in each list per
-    # param whose value the entry also reads in device memory when a tensor is given for it: the param's index among the
-    # function's params, the address slot that receives the tensor's device address, the int slot that receives its dtype
-    # word (MEMBER code | DEVICE_ARRAY_BIT; it stays 0 for a number), the int slot of its element count (-1: one element
-    # alone), the dtypes the entry reads there (a FUNCTION_DTYPE_* mask) and the number the host's checks read in the
-    # place of a lent value. Empty for every other function. The LAST packed fields, so the numbers of those before
-    # them do not move
-    var value_there_param: List[Int]
+    # param whose value the entry also reads in device memory when a tensor is given for it: the param's name, the
+    # address slot that receives the tensor's device address, the int slot that receives its dtype word (MEMBER code |
+    # DEVICE_ARRAY_BIT; it stays 0 for a number), the int slot of its element count (-1: one element alone), the dtypes
+    # the entry reads there (a FUNCTION_DTYPE_* mask) and the number the host's checks read in the place of a lent
+    # value, as the Int64 bits of its float64. Empty for every other function. The LAST packed fields, so the numbers of
+    # those before them do not move
+    var value_there_param: List[String]
     var value_there_slot: List[Int]
     var value_there_dtype: List[Int]
     var value_there_count: List[Int]
     var value_there_reads: List[Int]
-    var value_there_stand: List[Float64]
+    var value_there_stand: List[Int]
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -982,12 +982,12 @@ struct FunctionLayout(Movable):
         self.kept_field = String("")
         self.repeatable = False
         self.elementwise = False
-        self.value_there_param = List[Int]()
+        self.value_there_param = List[String]()
         self.value_there_slot = List[Int]()
         self.value_there_dtype = List[Int]()
         self.value_there_count = List[Int]()
         self.value_there_reads = List[Int]()
-        self.value_there_stand = List[Float64]()
+        self.value_there_stand = List[Int]()
 
 
 # struct FunctionRoute: core/function_route_type.mojo (lane w55-fn-verify-tables, 2026-12-13: moved there unchanged,
@@ -1323,8 +1323,11 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
             or len(layout.value_there_stand) != lent_values):
         raise Error(what + "gives device_values lists of different lengths")
     for c in range(lent_values):  # small-loop(the values the entry reads on the device, once per plan)
-        if (layout.layout != FUNCTION_LAYOUT_DESCRIPTOR or layout.value_there_param[c] < 0
-                or layout.value_there_param[c] >= len(params.params) or layout.value_there_slot[c] < 0
+        var named = False
+        for j in range(len(params.params)):  # small-loop(the function's params)
+            if params.params[j].name == layout.value_there_param[c]:
+                named = True
+        if (not named or layout.layout != FUNCTION_LAYOUT_DESCRIPTOR or layout.value_there_slot[c] < 0
                 or layout.value_there_slot[c] >= spaces or layout.value_there_dtype[c] < 0
                 or layout.value_there_dtype[c] >= layout.ints or layout.value_there_count[c] >= layout.ints
                 or layout.value_there_reads[c] == 0):
@@ -3372,7 +3375,7 @@ def _value_there(plan: FunctionPlan, name: String) -> Int:
     array under a name no array of the function has."""
     ref lay = plan.layout
     for c in range(len(lay.value_there_param)):  # small-loop(the values the entry reads on the device: one to a few)
-        if plan.params.params[lay.value_there_param[c]].name == name:
+        if lay.value_there_param[c] == name:
             return c
     return -1
 
@@ -4334,11 +4337,12 @@ def _call_body_values(plan: FunctionPlan, keys: List[String], values: List[Schem
         rest_values.append(values[k].copy())
     for t in range(0, len(there), 4):  # small-loop(the values lent in this call: their stand-ins)
         var lent_at = there[t]
-        rest_keys.append(e.params[lay.value_there_param[lent_at]].name.copy())
+        rest_keys.append(lay.value_there_param[lent_at].copy())
+        var stand = bitcast[DType.float64](Int64(lay.value_there_stand[lent_at]))
         if lay.value_there_count[lent_at] < 0:
-            rest_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, lay.value_there_stand[lent_at], String("")))
+            rest_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, stand, String("")))
         else:
-            rest_values.append(SchemaValue(List[Float64](length=there[t + 3], fill=lay.value_there_stand[lent_at])))
+            rest_values.append(SchemaValue(List[Float64](length=there[t + 3], fill=stand)))
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan, rest_keys, left_keys, given_at)
     if len(given_at) == len(e.params):

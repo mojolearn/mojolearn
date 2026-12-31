@@ -175,6 +175,10 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # for a caller that keeps the function's kept output and the field the entry then adds to its RESULT
                  # (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; FunctionLayout.kept_slot / kept_field)
                  "kept_output",
+                 # lane w1277: THE VALUES THAT MAY BE TENSORS ON THE DEVICE (core/function_call.mojo A VALUE LENT ON THE
+                 # DEVICE; FunctionLayout.value_there_*; `check_device_values` says the form): the params whose value the
+                 # entry also reads in device memory, each with the request words that tell it where
+                 "device_values",
                  # lane fnfix: the function reads or writes process state (core/function_call.mojo
                  # FUNCTION_PROCESS_STATE, mojolearn_function_describe's *flags)
                  "process_state",
@@ -1872,6 +1876,7 @@ def check_function(gen, f):
     check_kept_output(gen, f, where, req)
     check_aux_keys(gen, f, where, req)
     check_aux_exact(gen, f, where, req)
+    check_device_values(gen, f, where, req)
     check_dim_select(gen, f, where, req)
     check_signature_names(gen, f, where)
     # (lane w741: a union's "estimator" form reads one too: the function of brentq, least_squares, solve_ivp)
@@ -3029,6 +3034,88 @@ def check_aux_exact(gen, f, where, req):
         int_target(gen, c["flag"], w, req, "aux_exact[%d] flag" % k)
 
 
+#: the dtypes an entry may read a value in on the device (`check_device_values`): a session's float tensor, the float64
+#: field an earlier function answered there, a session's tensor of whole numbers
+DEVICE_VALUE_DTYPES = ("F32", "F64", "I32")
+
+
+def device_value_stand(p, v):
+    """The number the host's checks read in the place of a value lent on the device (`check_device_values`): the
+    entry's "stand", else the param's default; None when neither is a finite number."""
+    stand = v.get("stand", p.get("default"))
+    if isinstance(stand, bool) or not isinstance(stand, (int, float)) or stand != stand or stand in (float("inf"), -float("inf")):
+        return None
+    return float(stand)
+
+
+def check_device_values(gen, f, where, req):
+    """`device_values` (lane w1277; core/function_call.mojo A VALUE LENT ON THE DEVICE), WHICH VALUES MAY BE TENSORS THAT
+    STAY ON THE DEVICE: a list of
+        {"param": <name>, "address": a, "dtype": {"int": j}}                        a NUMBER: a tensor of one element
+        {"param": <name>, "address": a, "dtype": {"int": j}, "count": {"int": c}}   a LIST OF NUMBERS: no axis or one
+    with, optional, "dtypes" (of F32, F64, I32: what the entry reads there; F32 when left out) and "stand" (the number
+    the host's checks read in the place of a lent value; the param's default when left out, and one of the two is a
+    finite number that passes the param's own checks). When a device Session gives a tensor for the param, the call
+    writes the tensor's device address into address a, its dtype word (the dtype's code with the device bit) into int j
+    and its element count into int c; the entry's kernel reads the word there. Given a number, the three stay 0 and the
+    entry reads the param's packed word as before.
+      - a NUMBER is a param of type "number" whose "value" has "float", packed as one float, never truncated: `a` is a
+        free address of the request.
+      - a LIST is a param of type "number_list" packed by address: `a` is that same address (the tensor's words take the
+        place of the host list), and `c` may be the int its "aux_counts" entry already names.
+      - WHAT IS REFUSED HERE, AND WHY: any other param. A value that decides a shape or a count on the host (an order, a
+        length, a size, a number of steps, a seed, a flag, a word of an enum) is read on the host, because the host sizes
+        the answer and plans the launches from it before any kernel runs: a tensor given for it comes home once a call,
+        counted in the session's record, and the function's doc says which value that is.
+    A descriptor entry of a function served on the gpu."""
+    items = f.get("device_values", [])
+    form = "device_values is a list of {\"param\", \"address\", \"dtype\": {\"int\"}, \"count\": {\"int\"}, \"dtypes\", \"stand\"}"
+    if not isinstance(items, list):
+        gen.problem(where, form)
+        return
+    params = {p.get("name"): p for p in f["params"] if isinstance(p, dict)}
+    counted = {c.get("address"): c["count"].get("int") for c in f.get("aux_counts") or []
+               if isinstance(c, dict) and isinstance(c.get("count"), dict)}
+    seen = set()
+    for k, v in enumerate(items):
+        w = "%s device_values[%d]" % (where, k)
+        if req.layout != "descriptor" or "gpu" not in (f.get("devices") or []):
+            gen.problem(w, "is for a descriptor entry of a function served on the gpu")
+            continue
+        if not isinstance(v, dict) or not {"param", "address", "dtype"} <= set(v) \
+                or not set(v) <= {"param", "address", "dtype", "count", "dtypes", "stand"} \
+                or not gen._is_int(v.get("address")) or v["address"] < 0:
+            gen.problem(w, form)
+            continue
+        p = params.get(v["param"])
+        if p is None or v["param"] in seen:
+            gen.problem(w, "param names a param of the function, once")
+            continue
+        seen.add(v["param"])
+        packs = list(gen.param_packs(p))
+        if "count" in v:
+            if p.get("type") != "number_list" or packs != [("address", v["address"])]:
+                gen.problem(w, "with \"count\": a number_list param packed by address, and \"address\" is that address")
+                continue
+            if not isinstance(v["count"], dict) or counted.get(v["address"]) != v["count"].get("int"):
+                int_target(gen, v["count"], w, req, "device_values[%d] count" % k)
+        else:
+            if p.get("type") != "number" or p.get("truncate") or "float" not in str(p.get("value", "")).split("|") \
+                    or len(packs) != 1 or packs[0][0] != "float":
+                gen.problem(w, "names a real number (type \"number\", \"value\" with float, packed as one float, not "
+                               "truncated), or with \"count\" a number_list: a value that decides a shape or a count is "
+                               "read on the host")
+                continue
+            req.take("address", v["address"], "device_values[%d]" % k)
+        int_target(gen, v["dtype"], w, req, "device_values[%d] dtype" % k)
+        dtypes = v.get("dtypes", ["F32"])
+        if not isinstance(dtypes, list) or not dtypes or len(set(dtypes)) != len(dtypes) \
+                or not all(d in DEVICE_VALUE_DTYPES for d in dtypes):
+            gen.problem(w, "dtypes lists %s, each once" % ", ".join(DEVICE_VALUE_DTYPES))
+        if device_value_stand(p, v) is None:
+            gen.problem(w, "the param has no number default: give \"stand\", a finite number that passes its checks")
+
+
 def check_dim_select(gen, f, where, req):
     """`dim_select` (p3-f3a N7, W2-GEN): {symbol: {"int": k, "of": [s0, s1]}}: the symbol is s1's value when the
     param packed at int k is nonzero, else s0's (matmul's m with transpose_a)."""
@@ -4142,6 +4229,15 @@ def layout_lines(gen, i, f, abi, texts):
     for c in f.get("aux_exact", []):
         out.append("    lay.aux_exact_index.append(%d)" % c["address"])
         out.append("    lay.aux_exact_slot.append(%d)" % c["flag"]["int"])
+    for v in f.get("device_values", []):
+        # lane w1277 (FunctionLayout.value_there_*; `check_device_values`): the stand-in as the Int64 bits of its float64
+        out.append("    lay.value_there_param.append(String(%s))" % gen.mojo_str(v["param"]))
+        out.append("    lay.value_there_slot.append(%d)" % v["address"])
+        out.append("    lay.value_there_dtype.append(%d)" % v["dtype"]["int"])
+        out.append("    lay.value_there_count.append(%d)" % (v["count"]["int"] if "count" in v else -1))
+        out.append("    lay.value_there_reads.append(%s)" % array_mask(v.get("dtypes", ["F32"])))
+        out.append("    lay.value_there_stand.append(%d)" % struct.unpack("<q", struct.pack("<d", device_value_stand(
+            params_by_name[v["param"]], v)))[0])
     out.append("    return lay^")
     return out
 
