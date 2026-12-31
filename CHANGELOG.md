@@ -4,6 +4,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### The new modules follow their references' documentation
+
+- **Names, orders and defaults** of the modules new in this release are those POT, qpth, NumPyro, PyDMD, SALib, PySINDy, Pymanopt, Chaospy,
+  torchcde, MNE, scikit-survival and BoTorch document: `ot.da`'s `fit(Xs, ys, Xt, yt)` and `fit_transform`, `cvxlayers`' `(Q, p, G, h, A, b)`,
+  `SVI.run(rng_key, num_steps, *args)`, `SINDy.fit(feature_names=)`, polynomials called with one array a variable, `CSP(restr_type=None)`,
+  and `bayesopt`'s squared exponential kernel by default, `optimize_acqf(options=)` and `prune_baseline`. A default that would let the clock
+  or the machine decide an answer is not followed, and the parameter's documentation says so.
+
 ### Optimal transport
 
 - **`ot`** has the names of POT (Python Optimal Transport): `dist`; the exact plans and costs `emd`, `emd2`, `emd_1d`, `emd2_1d` and
