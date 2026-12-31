@@ -367,6 +367,8 @@ def formal(p):
     """One R formal: a required parameter (C7) has no default (R refuses the call without it)."""
     p = _param_of(p)
     name = r_sym(p["name"])
+    if plan.own_language(p, LANG):
+        return "%s = %s" % (name, json.dumps(plan.own_language(p, LANG)))
     return name if p.get("required") else "%s = %s" % (name, default_text(p))
 
 
@@ -1426,7 +1428,10 @@ def function_text(f):
                 "}", ""]
     arrays = ", ".join("%s = %s" % (r_sym(a["name"]), r_sym(a["name"])) for a in signature_arrays(f))
     # (adapters-cost round 2: a value the caller did not give is not sent, `given_list`; the core's default holds)
-    values = forward_given([p for p in f["params"]])
+    own = [p for p in f["params"] if plan.own_language(p, LANG)]  # (sent as the formal has it, given or not)
+    values = forward_given([p for p in f["params"] if p not in own])
+    if own:
+        values = "c(%s, list(%s))" % (values, forward(own))
     call = ".ml_function_call(%s, list(%s), %s, list(...))" % (json.dumps(f["path"]), arrays, values)
     target = function_target(f)
     return ["# %s" % function_doc(f), "%s <- function(%s) %s" % (target, function_formals(f), call), ""]

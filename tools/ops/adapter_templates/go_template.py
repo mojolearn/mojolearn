@@ -2816,16 +2816,20 @@ def function_go(names, f):
             out += comment_wrap("%s: %s" % (x["name"], sentence(x["doc"])), "//   - ", "//     ")
     formal_text = ", ".join(formals + ["opts ...Option"])
     out.append("func %s(%s) (%s, error) {" % (go, formal_text, state_type or "Outputs"))
+    given = "opts"
+    for p in f["params"]:
+        if plan.own_language(p, LANG):
+            given = "withOption(%s, With(%s, Str(%s)))" % (given, go_str(p["name"]), go_str(plan.own_language(p, LANG)))
     if not formals:
-        call = "%s.call(nil, opts)" % var
+        call = "%s.call(nil, %s)" % (var, given)
     elif plain:
-        call = "%s.call([]fnArray{%s}, opts)" % (var, ", ".join(
-            s[len("\tarrays_ = append(arrays_, fnArray"):-1] for s in steps))
+        call = "%s.call([]fnArray{%s}, %s)" % (var, ", ".join(
+            s[len("\tarrays_ = append(arrays_, fnArray"):-1] for s in steps), given)
     else:
         out += pre
         out.append("\tarrays_ := make([]fnArray, 0, %d)" % len(steps))
         out += steps
-        call = "%s.call(arrays_, opts)" % var
+        call = "%s.call(arrays_, %s)" % (var, given)
     if answer is not None:
         # (runtime_objects.go answeredCall: this same call, and the object of what it answers)
         out += ["\theld_, err_ := answeredCall(%s, %s)" % (object_row(answer), call.replace(".call(", ", ", 1)[:-1]),

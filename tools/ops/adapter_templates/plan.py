@@ -1063,6 +1063,13 @@ def param_plan(p):
     })
 
 
+def own_language(p, language):
+    """THE DEFAULT THAT IS THE CALLER'S OWN LANGUAGE (the schema's "adapter_language" on a parameter: `language` of
+    catalog.describe and catalog.example): `language`, the asking template's name in the catalog, for a value with the mark, else
+    None. The core has no such default (it knows no language): the wrapper shows this one and, where the caller gives none, sends it."""
+    return language if p.get("adapter_language") else None
+
+
 def _over(raw, planned):
     """A plan entry: the manifest entry's keys as stated (the facts no rule decides pass through), the plan's keys over
     them. A renderer reads the plan's keys; a key the plan also sets is the plan's (normalized: a flag a bool, a list

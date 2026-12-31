@@ -26,6 +26,16 @@ import manifest_facts  # noqa: E402
 SHARED = ("a", "loc", "scale")
 
 
+def plans_of(function):
+    return plan.build_plans(manifest_facts.with_facts({
+        "schema_hash": 7, "abi_version": 11, "package_version": "0.9.2",
+        "inputs": {"X": 1, "y": 2, "y_codes": 4, "sample_weight": 8, "no_x": 256},
+        "outputs": {"self": 0, "rows": 1, "scalar": 2, "result": 3},
+        "roles": {"values": 0, "class_codes": 1, "cluster_labels": 2},
+        "estimator_list_words": {"drop": -1, "passthrough": -2}, "classes_labels": -1,
+        "estimators": [], "functions": [function], "constants": []}))
+
+
 def plans():
     fit = {"path": "stats.cauchy.fit", "module": "stats.cauchy", "name": "fit", "doc": "Estimates.", "c_pending": None,
            "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -35,13 +45,7 @@ def plans():
            "params": [{"name": n, "value": "float|None", "default": None, "keyword_only": n != "a",
                        "stage": "construct", "doc": "Where a search starts from."} for n in SHARED],
            "outputs": [{"name": n, "kind": "data", "dtype": "F64", "shape": "[...]"} for n in SHARED]}
-    return plan.build_plans(manifest_facts.with_facts({
-        "schema_hash": 7, "abi_version": 11, "package_version": "0.9.2",
-        "inputs": {"X": 1, "y": 2, "y_codes": 4, "sample_weight": 8, "no_x": 256},
-        "outputs": {"self": 0, "rows": 1, "scalar": 2, "result": 3},
-        "roles": {"values": 0, "class_codes": 1, "cluster_labels": 2},
-        "estimator_list_words": {"drop": -1, "passthrough": -2}, "classes_labels": -1,
-        "estimators": [], "functions": [fit], "constants": []}))
+    return plans_of(fit)
 
 
 def cpp_text(p):
@@ -101,4 +105,34 @@ def test_a_name_that_is_a_parameter_and_an_output(language):
     # neither form of a function that is not offered (the file header's list, plan.header_lines; the line in its place)
     assert "   stats.cauchy.fit: " not in text and "LEFT: stats.cauchy.fit" not in text
     missing = [w for w in wanted if w not in text]
+    assert not missing, "%s does not write %s" % (language, missing)
+
+
+#: {language: what it writes for a value the schema marks "adapter_language" (catalog.describe's `language`)}: its own name, shown
+#: as the default and sent when the caller gives none. (C and Mojo have no wrapper of a function: their callers say it.)
+OWN = {
+    "cpp": ['std::optional<Value> language = Value("cpp");'],
+    "go": ['withOption(opts, With("language", Str("go")))'],
+    "julia": ['language = "julia"', "language = language"],
+    "lean": ['(language : Arg := .given (.text "lean"))', '("language", language)'],
+    "matlab": ["varargin = [varargin, {'language', 'matlab'}];"],
+    "python": ["language='python'", "('language', language, _REQUIRED)"],
+    "r": ['language = "r"', "[c(!missing(path))], list(language = language))"],
+    "rust": ['keyword("language", Value::from("rust"))'],
+}
+
+
+@pytest.mark.parametrize("language", sorted(OWN))
+def test_the_default_that_is_the_caller_s_own_language(language):
+    ask = {"path": "catalog.ask", "module": "catalog", "name": "ask", "doc": "Asks.", "c_pending": None,
+           "devices": ["cpu"], "modes": ["identical"], "arrays": [],
+           "signature": [{"name": "path", "array": False, "keyword_only": False},
+                         {"name": "language", "array": False, "keyword_only": True}],
+           "params": [{"name": "path", "value": "str", "default": None, "required": True, "keyword_only": False,
+                       "stage": "construct", "doc": "What."},
+                      {"name": "language", "value": "str|None", "default": None, "keyword_only": True, "adapter_language": True,
+                       "stage": "construct", "doc": "A language."}],
+           "outputs": [{"name": "text", "kind": "data", "dtype": "U8", "text": "utf8", "shape": "[...]"}]}
+    text = CASES[language][0](plans_of(ask))
+    missing = [w for w in OWN[language] if w not in text]
     assert not missing, "%s does not write %s" % (language, missing)

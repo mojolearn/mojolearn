@@ -2826,7 +2826,10 @@ def function_rs(f, ind, names):
     out += (["%s///" % pad] if texts and renamed else []) + renamed
     out.append("%spub fn %s<'a>(%s) -> %s<'a> { call_of!(%s) }" % (
         pad, ident, ", ".join("%s: %s" % (r[0], r[1]) for r in required), struct,
-        ", ".join([struct] + [r[2] for r in required])))
+        ", ".join([struct] + [r[2] for r in required] + [
+            # (set first: the builder's own setter of it replaces it, by its name)
+            'keyword(%s, Value::from(%s))' % (rust_str(p["name"]), rust_str(plan.own_language(p, LANG)))
+            for p in f["params"] if plan.own_language(p, LANG)])))
     own = []  # the builder's members that are no row of the table: out=, and a `call` that answers no Outputs
     for arg, output in outs:
         own += doc("Python's `out=`: output `%s` written into `dst` (its element count the core's answer for the call; "

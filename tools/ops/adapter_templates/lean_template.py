@@ -1658,7 +1658,9 @@ def function_text(f, slot, answers=None):
                 arrays.append(("optional", pname, c))
                 shown.append("`%s` (%s, optional)" % (camel(pname), dt))
         else:
-            args.append("(%s : Arg%s)" % (c, "" if kind == "required" else " := .unset"))
+            own = plan.own_language(spec, LANG)
+            left = " := .given (.text %s)" % lean_string(own) if own else " := .unset"
+            args.append("(%s : Arg%s)" % (c, "" if kind == "required" else left))
             values.append("(%s, %s)" % (lean_string(pname), c))
     args.append("(kwargs : Kwargs := #[])")
     # Required inputs share one literal. An omitted optional input takes no slot in

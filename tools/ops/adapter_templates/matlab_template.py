@@ -1376,6 +1376,10 @@ def function_file(f):
                   "varargin{:});" % (m_str(f["path"]), m_str(structure)),
                   "end", "end"]
         return "\n".join(lines) + "\n"
+    for p in f["public_params"]:
+        if plan.own_language(p, LANG):
+            lines += ["if ~any(cellfun(@(a) (ischar(a) || isstring(a)) && isequal(char(a), %s), varargin))" % m_str(p["name"]),
+                      "    varargin = [varargin, {%s, %s}];" % (m_str(p["name"]), m_str(plan.own_language(p, LANG))), "end"]
     lines += ["[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, entry.spec, varargin{:});" % m_str(
                   f["path"]),
               "end"]

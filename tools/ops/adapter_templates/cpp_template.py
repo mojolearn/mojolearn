@@ -444,6 +444,8 @@ def reading(p):
 def default_doc(p):
     if p.get("required"):
         return "required"
+    if plan.own_language(p, LANG):
+        return "default %s" % cstr(plan.own_language(p, LANG))
     if p["has_default_number"]:
         return "default %s" % {"inf": "inf", "-inf": "-inf", "nan": "nan"}.get(str(p["default_number"]),
                                                                           str(p["default_number"]))
@@ -513,7 +515,9 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
             doc += " A grid: grid_value(Grid), or Value::map / Value::list."
         # lane thin6-g1 (decided item 7): ONE line per typed field, its doc on the same line (`///<`, the member's
         # doc), and pack() one call over the field table (detail::pack_fields; was one `if` line per field)
-        out.append("%s    std::optional<Value> %s;  ///< %s" % (indent, field, comment(doc)))
+        own = plan.own_language(p, LANG)
+        out.append("%s    std::optional<Value> %s%s;  ///< %s" % (indent, field, " = Value(%s)" % cstr(own) if own else "",
+                                                                    comment(doc)))
         # (lane adapters-thin, row 9: a lending pack lends EVERY ARRAY; the "lent" key is the core's, no flag here)
         packs.append("{%s, &%s::%s}" % (cstr(p["name"]), struct, field))
     if kwargs:

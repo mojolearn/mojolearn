@@ -1491,6 +1491,16 @@ type Option struct {
 // table holds (an alias a **kwargs parameter takes, as GradientBoosting's) passes through as given.
 func With(key string, v Value) Option { return Option{key: key, value: v} }
 
+// withOption is opts with left before them, or opts alone where they give one of its name: a default the wrapper sends.
+func withOption(opts []Option, left Option) []Option {
+	for _, o := range opts { // small-loop(one call's options)
+		if o.key == left.key {
+			return opts
+		}
+	}
+	return append([]Option{left}, opts...)
+}
+
 // Dst is a function's out= argument (the manifest's "dst_of"): the core writes the output named output into a, the
 // caller's array (its dtype and element count must be the output's: refused in words otherwise), and the call
 // returns a as that output. No other buffer is allocated for it.

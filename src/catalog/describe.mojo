@@ -120,17 +120,17 @@ def _entry(held: CatalogIndex, row: Int) raises -> String:
 
 
 def language_known(directory: String, language: String) raises:
-    """Refuses a language that languages.tsv does not list, with those it does."""
+    """Refuses a language that languages.tsv does not list, with those it does. A catalog without that file (gen_catalog.py's alone)
+    knows none and refuses none: its answer says that it has no views of it (`_lacking`)."""
     var path = directory + "/languages.tsv"
-    var listed = String("none: this catalog lists no language")
-    if exists(path):
-        var known: List[String] = ["name"]
-        var languages = tsv_read(path, known)
-        var name_at = languages.column("name")
-        if _row_of(languages, name_at, language) >= 0:
-            return
-        listed = _names(languages, name_at)
-    raise Error("ValueError: mojolearn.catalog: no language is named '" + language + "': the languages are " + listed)
+    if not exists(path):
+        return
+    var known: List[String] = ["name"]
+    var languages = tsv_read(path, known)
+    var name_at = languages.column("name")
+    if _row_of(languages, name_at, language) < 0:
+        raise Error("ValueError: mojolearn.catalog: no language is named '" + language + "': the languages are "
+                    + _names(languages, name_at))
 
 
 def _views_carried(held: CatalogIndex, language: String) -> Bool:
