@@ -422,6 +422,27 @@ def um_load_inputs[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyO
 
 
 @always_inline
+def um_load_three[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
+                                            a: MutPointer[Scalar[W], MutAnyOrigin], na: Int, b: MutPointer[Scalar[W], MutAnyOrigin],
+                                            nb: Int, c: MutPointer[Scalar[W], MutAnyOrigin]):
+    """The unknowns out of three places, one behind another: na words of `a`, nb of `b`, the others of `c` (lane w1325). A word is
+    chosen, never a pointer (`um_ref`'s rule)."""
+    var at = 0
+    for k in range(um_header[W](plan, UH_NIN)):  # the program's inputs
+        var slot = um_header[W](plan, uh_in_slot(k))
+        for e in range(um_header[W](plan, uh_in_size(k))):  # the input's words
+            var v: Scalar[W]
+            if at < na:
+                v = a[unsafe_offset=at]
+            elif at < na + nb:
+                v = b[unsafe_offset=at - na]
+            else:
+                v = c[unsafe_offset=at - na - nb]
+            scr[unsafe_offset=slot + e] = v
+            at += 1
+
+
+@always_inline
 def um_value[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
                                        scr: MutPointer[Scalar[W], MutAnyOrigin],
                                        x: MutPointer[Scalar[W], MutAnyOrigin]) -> Scalar[W]:
