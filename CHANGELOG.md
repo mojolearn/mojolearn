@@ -2626,6 +2626,9 @@ The same on every device. None of these needs a change of your code; a stored nu
   unpacks), or one such matrix and a float32 one. The arithmetic is float32: each code becomes its exact float32 value
   as it is read, and in `identical` mode the product has exactly the bits of `linalg.matmul` on the unpacked operands,
   the same on the CPU and on every GPU. A packed matrix is multiplied from either side (`transpose_a`, `transpose_b`) from the same codes.
+- **`linalg.quantize_int4`, `dequantize_int4` and `matmul_int4`.** A float32 matrix as signed 4-bit integers, two a byte,
+  with one power-of-two exponent for each row, and the product `a @ b.T` of two such matrices, or of float32 matrices the
+  call rounds. The sums are exact integers, so in `identical` mode the bits are the same on the CPU and on every GPU.
 - **`MLPRegressor` and `MLPClassifier` take `operand_format='fp8'`.** The matrix products of every layer then multiply
   8-bit floating-point values: a layer's inputs and weights rounded to `'e4m3'` codes, the gradient reaching it rounded
   to `'e5m2'` codes, each array with one power-of-two scale (the codes `linalg.to_fp8` gives). The sums, the stored

@@ -157,11 +157,11 @@ comptime FP8_SCALE_ONE = 127
 comptime OPERAND_BF16 = OPERAND_KIND_BF16
 comptime OPERAND_I8 = OPERAND_KIND_I8
 comptime OPERAND_I15 = OPERAND_KIND_I15
-comptime OPERAND_I4 = OPERAND_KIND_I4
 #: the largest magnitude of a 4-bit code, and what its exponent adds to int8's: the largest code of a tensor lies in 4 .. 7
 #: where int8's lies in 64 .. 127, four powers of two lower
 comptime _I4_LIMIT = 7
 comptime _I4_ABOVE_I8 = 4
+comptime OPERAND_I4 = OPERAND_KIND_I4
 
 #: how a tensor's largest magnitude is scanned (`operand_largest`): the 8-bit formats' rule (an infinity counts as float32's
 #: largest finite value, a NaN as nothing); the same with a NaN winning (MX_E2M1, which has no NaN code: the answer is
@@ -336,7 +336,9 @@ def operand_int15_rescale(total: Int64, e_sum: Int) -> Float32:
 def operand_int4_code(pair: Int32, upper: Int) -> Int32:
     """The signed code in the low (`upper` 0) or the high (1) four bits of a byte: two's complement, -8 .. 7. `pair` is
     the byte with any bits above it."""
-    return (((pair >> Int32(4 * upper)) & Int32(15)) ^ Int32(8)) - Int32(8)
+    var code = (pair >> Int32(4 * upper)) & Int32(15)
+    code = (code ^ Int32(8)) - Int32(8)
+    return code
 
 
 struct PackedStep(IntStep):
@@ -362,7 +364,9 @@ struct PairedStep(IntStep):
     ) -> Int32:
         var x = a.unsafe_load(i).cast[DType.int32]()
         var y = b.unsafe_load(j).cast[DType.int32]()
-        return operand_int4_code(x, 0) * operand_int4_code(y, 0) + operand_int4_code(x, 1) * operand_int4_code(y, 1)
+        var first = operand_int4_code(x, 0) * operand_int4_code(y, 0)
+        var second = operand_int4_code(x, 1) * operand_int4_code(y, 1)
+        return first + second
 
 
 @always_inline

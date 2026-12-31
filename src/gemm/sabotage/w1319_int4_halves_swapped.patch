@@ -1,0 +1,11 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -336,6 +336,6 @@
+ def operand_int4_code(pair: Int32, upper: Int) -> Int32:
+     """The signed code in the low (`upper` 0) or the high (1) four bits of a byte: two's complement, -8 .. 7. `pair` is
+     the byte with any bits above it."""
+-    var code = (pair >> Int32(4 * upper)) & Int32(15)
++    var code = (pair >> Int32(4 - 4 * upper)) & Int32(15)  # SABOTAGE w1319-int4-halves-swapped: the other half of the byte, both columns
+     code = (code ^ Int32(8)) - Int32(8)
+     return code

@@ -1,7 +1,7 @@
 diff --git a/gemm/fold_cell.mojo b/gemm/fold_cell.mojo
 --- a/gemm/fold_cell.mojo
 +++ b/gemm/fold_cell.mojo
-@@ -112,6 +112,6 @@
+@@ -113,6 +113,6 @@
      only (no 64-bit multiplication or division is asked of any backend). STEP: how the codes lie (`CodeStep`: one a
      storage element, the products of int8 and int15; the packed 4-bit ones are gemm/operand_cells.mojo's)."""
      var acc = Scalar[ACC](0)

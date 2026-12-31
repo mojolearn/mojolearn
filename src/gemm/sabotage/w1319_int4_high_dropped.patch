@@ -1,0 +1,10 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -365,5 +365,5 @@
+         var x = a.unsafe_load(i).cast[DType.int32]()
+         var y = b.unsafe_load(j).cast[DType.int32]()
+         var first = operand_int4_code(x, 0) * operand_int4_code(y, 0)
+-        var second = operand_int4_code(x, 1) * operand_int4_code(y, 1)
++        var second = Int32(0)  # SABOTAGE w1319-int4-high-dropped: the second product of each byte is lost, both columns
+         return first + second
