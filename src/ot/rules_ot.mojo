@@ -1042,8 +1042,9 @@ struct OtRules(RuleFamily):
         if name == "ot.plan_vjp":
             return String(". It is itself the gradient of a plan, and a second derivative of one is not offered")
         if name.startswith("ot.da."):
-            return String(". The rule of a fit serves cost_, coupling_ (an exact plan has none) and a fit_transform's transp_Xs_ in Xs "
-                          + "and Xt without norm and labels; that of the maps their answer in every array but xs_ of the continuous map")
+            return String(". The rule of a fit serves cost_, coupling_ and a fit_transform's transp_Xs_ in Xs and Xt without norm and "
+                          + "labels (an exact plan does not move, and its transp_Xs_ moves with Xt alone); that of the maps their answer in "
+                          + "every array but xs_ of the continuous map")
         if name == "ot.gromov.entropic_gromov_wasserstein" or name == "ot.gromov.entropic_gromov_wasserstein2":
             return String(". Its rule serves the first answer in C1, C2, p and q; of solver='PPA', whose plan is no regularized one, "
                           + "entropic_gromov_wasserstein2, the cost of the plan, alone")
