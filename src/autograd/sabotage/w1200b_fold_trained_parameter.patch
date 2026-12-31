@@ -1,9 +1,9 @@
 diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
 --- a/autograd/program_optimize.mojo
 +++ b/autograd/program_optimize.mojo
-@@ -396,4 +396,4 @@
+@@ -546,4 +546,4 @@
                  var j = -r - 1
--                if (j >= len(trainable) or trainable[j] or j == schedule or p.param_kind(j) != PROGRAM_PARAM_WEIGHT
-+                if (j >= len(trainable) or j == schedule or p.param_kind(j) != PROGRAM_PARAM_WEIGHT  # SABOTAGE w1200b-fold-trained-parameter (lane w1200b): a node that reads a TRAINED parameter is kept from the fit's first step: the update's write is missed
-                         or written[_held_at(p, r)]):
+-                if (j >= len(record.trained) or record.trained[j] or j == schedule or p.param_kind(j) != PROGRAM_PARAM_WEIGHT
++                if (j >= len(record.trained) or j == schedule or p.param_kind(j) != PROGRAM_PARAM_WEIGHT  # SABOTAGE w1200b-fold-trained-parameter (lane w1200b): a node that reads a TRAINED parameter is kept from the fit's first step: the update's write is missed
+                         or record.written[_held_at(p, r)]):
                      ok = False
