@@ -19,10 +19,14 @@ THE REQUEST (descriptor; every word borrowed for the call):
     dtype word, 14 rows, 15 columns, 16 M's dtype word, 17 rows, 18 columns, 19 Y's dtype, 20 its rank, 21 .. 28 its
     extents, 29 maxiter given, 30 maxiter, 31 largest, 32 retLambdaHistory, 33 retResidualNormsHistory, 34
     restartControl, 35 tol given, 36 f's word (linalg.funm's), 37 assume_a's code (0 general, 1 hermitian), 38
-    restart_every_m given, 39 restart_every_m, 40 max_restarts
+    restart_every_m given, 39 restart_every_m, 40 max_restarts, 41 .. 43 the ranks of A, B and M, 44 how many numbers args
+    has, 45 its dtype word (address 8: the float32 numbers of the operator A's programs)
   floats (SB_FN_FLOATS): 0 tol, 1 t, 2 atol, 3 rtol
 THE RESULT: a RESULT this entry mints: lobpcg's w, v and, when asked for and made, lambdaHistory and
 ResidualNormsHistory, with SciPy's warnings as notices; funm_multiply_krylov's y.
+
+A LINEAR OPERATOR (lane w1188): A, B and M may each be sparse.linalg's LinearOperator (its words: spectral/sparse_lent.mojo
+`MatrixArgument`); the iterations take its products, and the dense branch its matrix, made by them.
 
 THE DTYPES. The arithmetic is float32 on every column (the same bits on each); X, Y and b are taken as given and cast
 once. A float64 X (b) gets float64 answers, each word widened exactly (core/fn_entry_kit.mojo `fn_result_widen_f64`,
@@ -65,7 +69,7 @@ from spectral.krylov_cells import KRY_EPS
 from spectral.krylov_device import KrylovDeviceOps
 from spectral.lobpcg_block import LB_IO, LobpcgAnswer, LobpcgAsk, lobpcg_block, lobpcg_block_sizes
 from spectral.sparse_eigs_run import _index_row, _kit_words, dense_operand, kit_answer
-from spectral.sparse_lent import SolveMatrix, lent_largest, operand_there
+from spectral.sparse_lent import LaidOperator, MatrixArgument, SolveMatrix, lay_out, lent_largest, operand_there
 from x_decomp.cells import OP_SQRT
 from x_decomp.descriptor_schema import XD_CAPABILITIES
 from x_decomp.eigh_tridiag_cells import tf_mul, tf_sqrt
@@ -74,8 +78,8 @@ from x_decomp.linalg_ops_kit_run import LinKit, OP_MUL, OP_RECIP
 comptime SB_FN_ABI = "mojolearn.sparse.linalg.block.v1"
 comptime SB_FN_OPERATION_COUNT = 2
 comptime SB_FN_OPERATIONS = "0 lobpcg -;1 funm_multiply_krylov -"  # (the operations as text: tools/ops/check_hand_numbers.py)
-comptime SB_FN_ADDRESSES = 8
-comptime SB_FN_INTS = 41
+comptime SB_FN_ADDRESSES = 9
+comptime SB_FN_INTS = 46
 comptime SB_FN_FLOATS = 4
 
 comptime SB_OP_LOBPCG = 0
@@ -91,16 +95,10 @@ comptime SB_FN_XD = 5
 comptime SB_FN_LIN = 6
 comptime SB_FN_PKPD = 7
 comptime _Q_A_DTYPE = 0
-comptime _Q_A_ROWS = 1
-comptime _Q_A_COLS = 2
 comptime _Q_X_DTYPE = 3
 comptime _Q_X_RANK = 4
 comptime _Q_B_DTYPE = 13
-comptime _Q_B_ROWS = 14
-comptime _Q_B_COLS = 15
 comptime _Q_M_DTYPE = 16
-comptime _Q_M_ROWS = 17
-comptime _Q_M_COLS = 18
 comptime _Q_Y_DTYPE = 19
 comptime _Q_Y_RANK = 20
 comptime _Q_MAXITER_GIVEN = 29
@@ -115,6 +113,13 @@ comptime _Q_ASSUME = 37
 comptime _Q_CYCLE_GIVEN = 38
 comptime _Q_CYCLE = 39
 comptime _Q_MAX_RESTARTS = 40
+#: the ranks of A, B and M (lane w1188): 1 is a linear operator's words, or refused
+comptime _Q_A_RANK = 41
+comptime _Q_B_RANK = 42
+comptime _Q_M_RANK = 43
+comptime _A_ARGS = 8
+comptime _Q_ARGS = 44
+comptime _Q_ARGS_DTYPE = 45
 comptime _F_TOL = 0
 comptime _F_T = 1
 comptime _F_ATOL = 2
@@ -167,11 +172,19 @@ def _vector[DEVICE: Bool](who: String, name: String, x: FnArray, there: Bool, co
     return KrylovWords(words.address)
 
 
-def _square(who: String, name: String, rows: Int, cols: Int, n: Int, of: String) raises:
-    if rows != n or cols != n:
-        var shape: List[Int] = [rows, cols]
+def _square(who: String, name: String, a: FnIntPtr, q: FnIntPtr, slot: Int, dtype_at: Int, rank_at: Int, n: Int,
+            of: String) raises -> MatrixArgument:
+    """The matrix argument at address `slot` (its dtype word at int `dtype_at`, its extents the two after it), n x n when it is
+    given."""
+    var one = MatrixArgument(a[unsafe_offset=slot], q[unsafe_offset=dtype_at], q[unsafe_offset=rank_at],
+                             q[unsafe_offset=dtype_at + 1], q[unsafe_offset=dtype_at + 2], who, name)
+    if one.address != 0 and (one.rows != n or one.cols != n):
+        var shape: List[Int] = [one.rows, one.cols]
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + name + " has shape " + fn_shape_text(shape)
             + "; " + of + ", so " + name + " must be (" + String(n) + ", " + String(n) + ")")
+    if slot == _A_A:  # (args' numbers are A's programs')
+        one.take_args(a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], q[unsafe_offset=_Q_ARGS_DTYPE], who)
+    return one^
 
 
 def _integer_name(dtype: Int) -> String:
@@ -221,23 +234,30 @@ def _dense_matrix[DEVICE: Bool](mut kit: LinKit, who: String, name: String, addr
 # ---------------------------------------------------------------- lobpcg
 
 
-def _lobpcg_dense[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, largest: Bool, mut answers: LentAnswers,
-                                mut fields: FnResult) raises:
+def _lobpcg_dense[DEVICE: Bool](a: FnIntPtr, a_given: MatrixArgument, b_given: MatrixArgument, n: Int, k: Int, largest: Bool,
+                                mut answers: LentAnswers, mut fields: FnResult) raises:
     """SciPy's dense branch (module note): the k largest eigenpairs, the largest first, or the k smallest, ascending."""
     var who = String("lobpcg")
     if n > _DENSE_MAX:
         raise Error("ValueError: mojolearn.sparse.linalg.lobpcg: the problem is too small for the block iteration (n - "
             + "sizeY < 5 k) and too large for the dense eigensolver that SciPy takes then (at most 46340 rows); pass "
             + "fewer columns in X")
+    var laid = List[LaidOperator[DEVICE]]()
+    var a_at = a_given.address
+    var a_dtype = a_given.dtype
+    lay_out[DEVICE](a_at, a_dtype, who, laid)
+    var b_at = b_given.address
+    var b_dtype = b_given.dtype
+    lay_out[DEVICE](b_at, b_dtype, who, laid)
     var kit = _kit(a)
     try:
         var held_a = List[Float32]()
         var held_b = List[Float32]()
-        var am = _dense_matrix[DEVICE](kit, who, String("A"), a[unsafe_offset=_A_A], q[unsafe_offset=_Q_A_DTYPE], n, held_a)
+        var am = _dense_matrix[DEVICE](kit, who, String("A"), a_at, a_dtype, n, held_a)
         var v = 0
         var w = 0
-        if a[unsafe_offset=_A_B] != 0:
-            var bm = _dense_matrix[DEVICE](kit, who, String("B"), a[unsafe_offset=_A_B], q[unsafe_offset=_Q_B_DTYPE], n, held_b)
+        if b_at != 0:
+            var bm = _dense_matrix[DEVICE](kit, who, String("B"), b_at, b_dtype, n, held_b)
             var qb = 0
             var wb = kit.eigh(bm, 1, qb)
             if not (kit.ptr(wb)[unsafe_offset=0] > Float32(0.0)):
@@ -264,6 +284,7 @@ def _lobpcg_dense[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, larges
         kit_answer(kit, signed, answers.alloc(fields, 1, [n, k]), answers.there)
         _ = len(held_a)  # read through their addresses by the kit above
         _ = len(held_b)
+        _ = len(laid)
     finally:
         kit.close()
 
@@ -311,11 +332,9 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
         raise Error("ValueError: mojolearn.sparse.linalg.lobpcg: X has shape " + fn_shape_text(x.dims)
             + "; it needs at least one row and one column")
     var of = String("X has ") + String(n) + " rows"
-    _square(who, String("A"), q[unsafe_offset=_Q_A_ROWS], q[unsafe_offset=_Q_A_COLS], n, of)
-    if a[unsafe_offset=_A_B] != 0:
-        _square(who, String("B"), q[unsafe_offset=_Q_B_ROWS], q[unsafe_offset=_Q_B_COLS], n, of)
-    if a[unsafe_offset=_A_M] != 0:
-        _square(who, String("M"), q[unsafe_offset=_Q_M_ROWS], q[unsafe_offset=_Q_M_COLS], n, of)
+    var a_given = _square(who, String("A"), a, q, _A_A, _Q_A_DTYPE, _Q_A_RANK, n, of)
+    var b_given = _square(who, String("B"), a, q, _A_B, _Q_B_DTYPE, _Q_B_RANK, n, of)
+    var m_given = _square(who, String("M"), a, q, _A_M, _Q_M_DTYPE, _Q_M_RANK, n, of)
     var size_y = 0
     if constrained:
         if y.dims[0] != n:
@@ -332,9 +351,9 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
             + "iterations.No output of the history of the iterations.")
         if constrained:
             raise Error("NotImplementedError: The dense eigensolver does not support constraints.")
-        var dense = LentAnswers(not wide and (x_there or _lent_matrix[DEVICE](a[unsafe_offset=_A_A], q[unsafe_offset=_Q_A_DTYPE])
-                                              or _lent_matrix[DEVICE](a[unsafe_offset=_A_B], q[unsafe_offset=_Q_B_DTYPE])))
-        _lobpcg_dense[DEVICE](a, q, n, min(k, n), largest, dense, fields)
+        var dense = LentAnswers(not wide and (x_there or _lent_matrix[DEVICE](a_given.address, a_given.dtype)
+                                              or _lent_matrix[DEVICE](b_given.address, b_given.dtype)))
+        _lobpcg_dense[DEVICE](a, a_given, b_given, n, min(k, n), largest, dense, fields)
         dense.give(fields)
         if wide:
             _widen(fields, 2)
@@ -351,9 +370,9 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
     var tol = Float32(f[unsafe_offset=_F_TOL]) if q[unsafe_offset=_Q_TOL_GIVEN] != 0 else Float32(0.0)
     if not (tol > Float32(0.0)):
         tol = tf_mul(tf_sqrt(KRY_EPS), Float32(n))
-    var op_a = _matrix[DEVICE](who, a[unsafe_offset=_A_A], q[unsafe_offset=_Q_A_DTYPE], n)
-    var op_b = _matrix[DEVICE](who, a[unsafe_offset=_A_B], q[unsafe_offset=_Q_B_DTYPE], n)
-    var op_m = _matrix[DEVICE](who, a[unsafe_offset=_A_M], q[unsafe_offset=_Q_M_DTYPE], n)
+    var op_a = _matrix[DEVICE](who, a_given.address, a_given.dtype, n)
+    var op_b = _matrix[DEVICE](who, b_given.address, b_given.dtype, n)
+    var op_m = _matrix[DEVICE](who, m_given.address, m_given.dtype, n)
     # v stays where the call was lent an array; a float64 X's is widened on the host
     var answers = LentAnswers(not wide and (starts.there or bounds.there or op_a.there() or op_b.there() or op_m.there()))
     var matrices = KrylovMatrices(op_a.csr(), op_b.csr(), op_m.csr(), KrylovCsr.none())
@@ -377,6 +396,9 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
     op_a.keep()  # read through their addresses above
     op_b.keep()
     op_m.keep()
+    _ = len(a_given.desc)
+    _ = len(b_given.desc)
+    _ = len(m_given.desc)
     _ = len(x_held)
     _ = len(y_held)
     answers.give(fields)
@@ -413,7 +435,7 @@ def _funm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
     if max_restarts <= 0:
         raise Error("ValueError: mojolearn.sparse.linalg.funm_multiply_krylov: argument 'max_restarts' must be "
             + "positive.")
-    _square(who, String("A"), q[unsafe_offset=_Q_A_ROWS], q[unsafe_offset=_Q_A_COLS], n, String("b has ") + String(n) + " elements")
+    var a_given = _square(who, String("A"), a, q, _A_A, _Q_A_DTYPE, _Q_A_RANK, n, String("b has ") + String(n) + " elements")
     if not (f[unsafe_offset=_F_ATOL] >= 0.0):
         raise Error("ValueError: 'mojolearn.sparse.linalg.funm_multiply_krylov' called with invalid `atol`; if set, "
             + "`atol` must be a real, non-negative number.")
@@ -437,7 +459,7 @@ def _funm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
             + "pass fewer restarts")
     var held = List[Float32]()  # b's float32 words when they are not the caller's own
     var start = _vector[DEVICE](who, String("b"), b, b_there, n, held)
-    var matrix = SolveMatrix[DEVICE](a[unsafe_offset=_A_A], q[unsafe_offset=_Q_A_DTYPE], n, n, who)
+    var matrix = SolveMatrix[DEVICE](a_given.address, a_given.dtype, n, n, who)
     _ = matrix.norm(who)  # every entry finite
     # y stays where the call was lent an array; a float64 b's is widened on the host
     var answers = LentAnswers((b_there or matrix.there()) and b.dtype != FN_F64)
@@ -458,6 +480,7 @@ def _funm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
         _ = ops^
     answers.give(fields)
     matrix.keep()  # read through its addresses above
+    _ = len(a_given.desc)
     _ = len(held)
     if b.dtype == FN_F64:
         _widen(fields, 1)

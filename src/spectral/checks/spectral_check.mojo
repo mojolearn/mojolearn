@@ -134,11 +134,8 @@ from spectral.impl.sparse.op.coo_ops import coo_remove_scalar, coo_sort
 from spectral.impl.sparse.solver.detail.lanczos import (
     clamp_down,
     clamp_down_vector_kernel,
-    ID_SPMV_ROWS,
-    ID_SPMV_TPB,
-    id_spmv_lanes_kernel,
-    spmv_kernel,
 )
+from spectral.spmv_kernels import ID_SPMV_ROWS, ID_SPMV_TPB, id_spmv_lanes_kernel, spmv_kernel
 from spectral.impl.sparse.solver.lanczos_types import (
     LANCZOS_BE, LANCZOS_LA, LANCZOS_LM, LANCZOS_SA, LANCZOS_SM, lanczos_which_split,
 )

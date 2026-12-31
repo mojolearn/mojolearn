@@ -2,20 +2,25 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The host column of the Krylov solvers (lane w740; spectral/krylov.mojo `KrylovOps`): the buffers are lists, every
 matrix product, every row of a matrix-vector product and every element cell split over the host's cores; the scalar steps
-run on the calling thread. The form of spectral/host/lobpcg_host.mojo, whose sparse row it calls. State: none."""
+run on the calling thread. The form of spectral/host/lobpcg_host.mojo; both call spectral/spmv_order.mojo's row. State:
+none."""
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from decomposition.eig_general_run import ge_reorder
 from gemm.contract import OP_NT
 from gemm.host.gemm_host_rows import GhrPtr, gemm_host_rows_into
-from spectral.host.lobpcg_host import _spmv_row
-from spectral.krylov import KrylovMatrices, KrylovOps, KrylovWords
+from operators.host_run import OperatorHost
+from operators.steps import OperatorPlan
+from spectral.krylov import (
+    KrylovCsr, KrylovMatrices, KrylovOps, KrylovPlain, KrylovWords, OF_A, OF_AT, OF_M, OF_M2, OF_M2T, OF_MT,
+)
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_ritz_word,
     kry_ritz_words, kry_step,
 )
 from spectral.krylov_small import f32_words, krylov_eigen, krylov_schur
+from spectral.spmv_order import spmv_row
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_ops_host import eigh_op_sym_host
 from x_decomp.lanczos_step import lz_break_word
@@ -23,10 +28,21 @@ from x_decomp.lanczos_step import lz_break_word
 
 struct KrylovHostOps(KrylovOps, Movable):
     var matrices: KrylovMatrices
+    var plain: KrylovPlain  # which of the six are matrices
+    var operators: List[OperatorHost]  # those that are linear operators, and at `runs[of]` the place of each
+    var runs: List[Int]
     var buffers: List[List[Float32]]
 
-    def __init__(out self, matrices: KrylovMatrices, sizes: List[Int]):
+    def __init__(out self, matrices: KrylovMatrices, sizes: List[Int]) raises:
         self.matrices = matrices.copy()
+        self.plain = KrylovPlain(matrices)
+        self.operators = List[OperatorHost]()
+        self.runs = List[Int](length=OF_M2T + 1, fill=-1)
+        for of in range(OF_M2T + 1):  # small-loop(the six matrices of a solve)
+            var one = matrices.matrix(of)
+            if one.is_operator():
+                self.runs[of] = len(self.operators)
+                self.operators.append(OperatorHost(OperatorPlan(one.view(), False, 1, String("LinearOperator"))))
         self.buffers = List[List[Float32]]()
         for i in range(len(sizes)):  # small-loop(the solve's buffers)
             self.buffers.append(List[Float32](length=max(sizes[i], 1), fill=Float32(0.0)))
@@ -52,20 +68,38 @@ struct KrylovHostOps(KrylovOps, Movable):
         # the host product holds no workspace of the caller's
         pass
 
-    def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
-        var m = self.matrices.matrix(of)
+    def apply[OF: Int](mut self, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
+        var x = self._words(src, src_at)
+        var y = self._words(dst, dst_at)
+        if not self.plain.holds[OF]():
+            self.operators[self.runs[OF]].apply(1, x, y)
+            return
+        comptime if OF == OF_A:
+            self._product(self.matrices.a, x, y)
+        elif OF == OF_AT:
+            self._product(self.matrices.at, x, y)
+        elif OF == OF_M:
+            self._product(self.matrices.m, x, y)
+        elif OF == OF_MT:
+            self._product(self.matrices.mt, x, y)
+        elif OF == OF_M2:
+            self._product(self.matrices.m2, x, y)
+        else:
+            self._product(self.matrices.m2t, x, y)
+
+    @staticmethod
+    def _product(m: KrylovCsr, x: F32Ptr, y: F32Ptr):
+        """y = m x, a row a unit."""
         var offsets = m.offset_words()
         var columns = m.column_words()
         var values = m.value_words()
         var rows = m.rows
-        var x = self._words(src, src_at)
-        var y = self._words(dst, dst_at)
         var tasks = max(host_predict_task_count_work(rows, m.entries + rows), 1)
         var chunk = host_predict_chunk(rows, tasks)
 
         def part(t: Int) {imm offsets, imm columns, imm values, imm x, imm y, imm rows, imm chunk}:
             for r in range(t * chunk, min(t * chunk + chunk, rows)):  # native data loop (this task's rows)
-                y.unsafe_store(r, _spmv_row(offsets, columns, values, x, r))
+                y.unsafe_store(r, spmv_row(offsets, columns, values, x, r))
 
         host_parallelize(part, tasks)
 

@@ -432,6 +432,7 @@ def curve_joined():
     ({"operators": {"%": {"value": "scaled"}}}, "operators is"),
     ({"operators": {"*": {"right": "scaled"}}}, "operators is"),
     ({"operators": {"*": {"value": "lost"}}}, "operator *: lost is no method for its 'value' form"),
+    ({"operators": {"@": {"value": "scaled"}}}, "operator @: scaled is no method for its 'value' form"),  # (A @ x is an array)
     ({"operators": {"*": {"value": "negated"}}}, "operator *: negated is no method for its 'value' form"),
     ({"operators": {"-": {"alone": "scaled"}}}, "operator -: scaled is no method for its 'alone' form"),
     ({"operators": {"*": {"object": "scaled"}}}, "operator *: scaled is no method for its 'object' form"),
@@ -448,6 +449,17 @@ def curve_joined():
 def test_the_schema_s_check_refuses_an_operator(values, want):
     problems, _ = joined(**values)
     assert any(want in p for p in problems), (want, problems)
+
+
+def test_the_two_operators_of_python_alone():
+    # lane w1188 (sparse.linalg.LinearOperator): "@" and "**" stand beside the table every language reads, in Python alone
+    problems, functions = joined(operators={"-": {"alone": "negated"}, "@": {"object": "joined"}, "**": {"value": "scaled"}})
+    assert problems == []
+    curve, = plan.objects(functions)
+    assert set(curve["kind"]["operators"]) == {"-"}
+    assert set(curve["kind"]["python_operators"]) == {"@", "**"}
+    text = "\n".join(python_template.object_operators_py(curve))
+    assert "def __matmul__(self, other):" in text and "def __pow__(self, other):" in text and "def __neg__(self):" in text
 
 
 def test_an_object_given_as_an_array_its_constructor_takes():

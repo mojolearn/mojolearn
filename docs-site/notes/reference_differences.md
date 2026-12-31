@@ -107,7 +107,8 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `linalg.rsf2csf` | keeps a real matrix real where it can | always complex64 | one type for every input |
 | `linalg.funm` | calls a Python function on the eigenvalues | takes the function's name | no call back into Python |
 | `linalg.slogdet`, `linalg.cond` | only in NumPy | offered here with NumPy's arguments | an addition |
-| `sparse.linalg.cg`, `gmres`, `bicgstab` and the other iterative solvers: `M` | a matrix or an operator that calls a function | a matrix, or `preconditioner='jacobi'` | no call back into Python |
+| `sparse.linalg.cg`, `gmres`, `bicgstab` and the other iterative solvers: `M` | a matrix or an operator that calls a function | a matrix, a `LinearOperator`, or `preconditioner='jacobi'` | no call back into Python |
+| `sparse.linalg.LinearOperator`: `matvec`, `rmatvec` | Python functions | saved programs of `mojolearn.ops` | the products run on the device inside the solve, with no call back into Python |
 | `sparse.linalg.eigsh`, `eigs`, `svds`: start vector | random when none is given | fixed when none is given | the same answer on every run |
 | `sparse.linalg.tfqmr` with `M` | mixes preconditioning from both sides, right only for an `M` that commutes with `A` | applied on the right | solves `A x = b` for every `M` |
 | `sparse.linalg.spilu`: what `drop_rule` drops | SuperLU's own rule | a rule modelled on it, so the entries kept can differ | the same factor on every device |

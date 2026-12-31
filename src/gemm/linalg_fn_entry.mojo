@@ -108,7 +108,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.py_str_repr import py_str_repr
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U16
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U16, MEMBER_U32
 from core.member_convert import member_convert
 from core.member_dtypes import MEMBER_C64, member_dtype_bytes, member_dtype_name
 from core.device_write import DEVICE_ARRAY_BIT
@@ -2639,10 +2639,10 @@ comptime _SPARSE_BIT = 1024
 
 
 def _expm_action(a: _IntP, q: _IntP, action: Int, u: Int, times: List[Float32], batch: Int, n: Int, k: Int,
-                 dst: Int, there: Int) raises:
+                 dst: Int, there: Int, operator_words: Int) raises:
     """`_expm_multiply` for a sparse A, an order past PK_NMAX or a matrix B: the truncated Taylor series over A's stored
     entries. u: 0 for none. dst: batch x times x n x k words. there: which arrays lie on the device, a bit each from bit 0:
-    A (a sparse one's values), B, u, dst."""
+    A (a sparse one's values), B, u, dst. operator_words: how many words A has where it is a LinearOperator, else 0."""
     if not action:
         _layout()
     var entry = EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=action)[unsafe_offset=0], 0)
@@ -2650,14 +2650,16 @@ def _expm_action(a: _IntP, q: _IntP, action: Int, u: Int, times: List[Float32], 
     var when = List[Float64]()
     for i in range(m):  # small-loop(times: the caller's time points)
         when.append(Float64(times[i]))
-    var dtype = MEMBER_F32 if (q[unsafe_offset=LINALG_FN_DTYPE0] & _SPARSE_BIT) == 0 else q[unsafe_offset=LINALG_FN_DTYPE0]
+    var dtype = q[unsafe_offset=LINALG_FN_DTYPE0]
+    if operator_words == 0 and (dtype & _SPARSE_BIT) == 0:
+        dtype = MEMBER_F32
     for i in range(batch):  # driver-loop: over the stack's matrices, each spread over the column
         var words = i * n * k * 4
         var addresses: List[Int] = [
             a[unsafe_offset=LINALG_FN_IN0] + i * n * n * 4, a[unsafe_offset=LINALG_FN_IN0 + 1] + words, u + words if u != 0 else 0,
             Int(when.unsafe_ptr()), dst + m * words,
         ]
-        var ints: List[Int] = [dtype, n, k, m, there]
+        var ints: List[Int] = [dtype, n, k, m, there, operator_words]
         _ = entry_ref_call(entry, 0, addresses, ints, List[Float64]())
     _ = len(when)  # read through its address above
 
@@ -2675,16 +2677,25 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P, action: Int) raises:
     linalg_fn_admit_rank(String("A"), shape, -1)
     var batch = 1
     var n = 0
-    _square_stack(shape, where, batch, n)
     var nd = len(shape)
     var sb = linalg_fn_shape(a, 1)
     linalg_fn_admit_rank(String("B"), sb, -1)
+    # lane w1188: a LinearOperator's uint32 words, whose order is B's (`_expm_action`'s entry checks them)
+    var acting = q[unsafe_offset=LINALG_FN_DTYPE0] == MEMBER_U32
+    if acting:
+        if nd != 1 or len(sb) < 1:
+            raise Error("ValueError: expm_multiply: an unsigned integer A is a LinearOperator's array of one axis; give a matrix as "
+                + "float32, float64, int32 or int64")
+        nd = 2
+        n = sb[0]
+    else:
+        _square_stack(shape, where, batch, n)
     if (nd == 2 and not ((len(sb) == 1 or len(sb) == 2) and sb[0] == n)) or (
         nd == 3 and not (len(sb) == 2 and sb[0] == batch and sb[1] == n)
     ):
         raise Error("ValueError: expm_multiply: B must have shape (n,) or (n, k) for one matrix, or (b, n) for a stack")
     var matrix_b = nd == 2 and len(sb) == 2
-    var wide = matrix_b or n > PK_NMAX or (q[unsafe_offset=LINALG_FN_DTYPE0] & _SPARSE_BIT) != 0
+    var wide = matrix_b or n > PK_NMAX or acting or (q[unsafe_offset=LINALG_FN_DTYPE0] & _SPARSE_BIT) != 0
     # lanes w928, w990: the one launch and the series read lent arrays where they lie and leave `values` there (bit 0 of a
     # sparse A: its values, `linalg_fn_entry_v1`)
     var there = _inputs_there(a, 0, 3)
@@ -2753,7 +2764,7 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P, action: Int) raises:
         there |= 8
     if wide:
         if linalg_fn_count(out_shape) > 0:
-            _expm_action(a, q, action, u, times, batch, n, sb[1] if matrix_b else 1, values, there)
+            _expm_action(a, q, action, u, times, batch, n, sb[1] if matrix_b else 1, values, there, shape[0] if acting else 0)
         _ = len(dst)  # written through its address above
         if there == 0:
             _f32_field(a, String("values"), dst, out_shape)

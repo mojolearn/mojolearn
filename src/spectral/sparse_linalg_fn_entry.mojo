@@ -25,9 +25,18 @@ THE REQUEST (descriptor; every word borrowed for the call):
     outer_k / gcrotmk's k, 37 prepend_outer_v, 38 store_outer_Av, 39 gcrotmk's k given, 40 truncate's code, 41 sigma
     given, 42 mode's code; eigsh's and eigs' operators (lane w844): 43 Minv's dtype word, 44 its rows, 45 its columns, 46 .. 48
     OPinv's; 49 OPpart's code (0 None, 1 'r', 2 'i'); 50 b's dtype word, 51 x0's (the starts of the eigenvalue
-    functions have none: read on the host)
+    functions have none: read on the host); 52 .. 55 the ranks of A, M, Minv and OPinv (lgmres' and gcrotmk's lists: not
+    read); 56 how many numbers args has, 57 its dtype word (address 8: the float32 numbers of the operator A's programs)
   floats (SL_FN_FLOATS): 0 rtol, 1 atol, 2 btol, 3 conlim, 4 damp, 5 shift, 6 tol, 7 sigma
 THE RESULT: a RESULT this entry mints, its fields in the order SciPy returns them.
+
+A LINEAR OPERATOR (lane w1188) stands where a matrix does: A, M (qmr's M1 and M2), Minv and OPinv may each be the uint32 words of
+sparse.linalg's LinearOperator (operators/words.mojo), an array of one axis. `MatrixArgument` (spectral/sparse_lent.mojo) checks
+the words and reads the shape from them, `SolveMatrix` holds either, and a solver's product is one operation whatever stands
+there. An operator shows no entries: its size, by which a system is scaled, is what a few products with fixed signs show
+(operators/measure.mojo), and preconditioner='jacobi', which reads A's diagonal, is refused. eigsh and svds iterate on an
+operator by the Arnoldi basis of eigs (spectral/sparse_shift_solve.mojo `operator_solve`), and a problem that is solved whole
+takes the operator's matrix, made by its products with the unit vectors.
 
 THE SCALE of a linear system: when A's norm or b's largest entry is beyond 2^-10 .. 2^10 the solve runs on 2^e A and 2^f b
 (sparse_mild_exponent), whose solution is 2^(f - e) x, and the answers are scaled back, all exactly; else a small b's
@@ -81,16 +90,22 @@ from spectral.krylov_short import (
 )
 from spectral.lobpcg import LOBPCG_MAX_ITERATIONS
 from spectral.sparse_eigs_run import (
-    EIGSH_NORMAL, EigsAsk, SVDS_ARPACK, SVDS_LOBPCG, SVDS_PROPACK, eigs_run, eigsh_run, svds_run,
+    EIGSH_NORMAL, EigsAsk, SVDS_ARPACK, SVDS_LOBPCG, SVDS_PROPACK, eigs_run, eigsh_run, svds_basis, svds_run, svds_whole,
 )
 from spectral.sparse_pencil_run import pencil_eigs, pencil_eigs_real, pencil_eigsh
-from spectral.sparse_shift_solve import shift_iterates, shift_solve
+from spectral.sparse_shift_solve import (
+    operator_block_rows, operator_solve, operator_top_rows, shift_iterates, shift_solve,
+)
 from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_A, SPARSE_SOLVE_ADDRESSES, SPARSE_SOLVE_ATOL, SPARSE_SOLVE_B, SPARSE_SOLVE_B_RANK, SPARSE_SOLVE_BTOL,
     SPARSE_SOLVE_CG, SPARSE_SOLVE_COLS, SPARSE_SOLVE_CONLIM, SPARSE_SOLVE_DAMP, SPARSE_SOLVE_FLOATS, SPARSE_SOLVE_INTS,
     SPARSE_SOLVE_LSQR, SPARSE_SOLVE_MAXITER, SPARSE_SOLVE_ROWS, SPARSE_SOLVE_RTOL,
 )
-from spectral.sparse_lent import HomeOperand, SolveMatrix, lent_home_operand, lent_largest, operand_there
+from core.member_dtypes import MEMBER_U32
+from operators.words import OW_ADJOINT, operator_needs
+from spectral.sparse_lent import (
+    HomeOperand, LaidOperator, MatrixArgument, SolveMatrix, lay_out, lent_home_operand, lent_largest, operand_there,
+)
 from spectral.sparse_lent import slot_words  # lane w1090i: A and b in hand-off slots
 from core.device_write import DEVICE_ARRAY_BIT
 from max.gpu.host import DeviceBuffer
@@ -104,8 +119,8 @@ from x_decomp.linalg_ops_kit_run import LinKit
 comptime SL_FN_ABI = "mojolearn.sparse.linalg.v1"
 comptime SL_FN_OPERATION_COUNT = 15
 comptime SL_FN_OPERATIONS = "0 cg -;1 bicgstab -;2 gmres -;3 minres -;4 lsqr -;5 lsmr -;6 eigsh -;7 eigs -;8 svds -;9 bicg -;10 cgs -;11 tfqmr -;12 qmr -;13 lgmres -;14 gcrotmk -"  # (the operations as text: tools/ops/check_hand_numbers.py)
-comptime SL_FN_ADDRESSES = 8
-comptime SL_FN_INTS = 52
+comptime SL_FN_ADDRESSES = 9
+comptime SL_FN_INTS = 58
 comptime SL_FN_FLOATS = 8
 
 comptime SL_OP_CG = 0
@@ -147,8 +162,6 @@ comptime _Q_VECTORS = 29
 comptime _Q_SOLVER = 30
 comptime _Q_SEED = 31
 comptime _Q_M_DTYPE = 32
-comptime _Q_M_ROWS = 33
-comptime _Q_M_COLS = 34
 comptime _Q_INNER = 35
 comptime _Q_OUTER = 36
 comptime _Q_FRONT = 37
@@ -165,6 +178,14 @@ comptime _Q_OPINV = 46
 comptime _Q_PART = 49
 comptime _Q_B_DTYPE = 50
 comptime _Q_X0_DTYPE = 51
+#: the ranks of the four matrix arguments (lane w1188): 1 is a linear operator's words, or refused
+comptime _Q_A_RANK = 52
+comptime _Q_M_RANK = 53
+comptime _Q_MINV_RANK = 54
+comptime _Q_OPINV_RANK = 55
+comptime _A_ARGS = 8
+comptime _Q_ARGS = 56
+comptime _Q_ARGS_DTYPE = 57
 comptime _F_SIGMA = 7
 comptime _F_RTOL = 0
 comptime _F_ATOL = 1
@@ -200,6 +221,20 @@ def _dims(q: FnIntPtr, at: Int) raises -> List[Int]:
 def _is_vector(dims: List[Int], n: Int) -> Bool:
     """(n,) or (n, 1), SciPy's forms of a right side and a start."""
     return (len(dims) == 1 and dims[0] == n) or (len(dims) == 2 and dims[0] == n and dims[1] == 1)
+
+
+def _argument(a: FnIntPtr, q: FnIntPtr, slot: Int, dtype_at: Int, rank_at: Int, who: String,
+              what: String) raises -> MatrixArgument:
+    """The matrix argument at address `slot`: its dtype word at int `dtype_at`, its extents the two after it."""
+    return MatrixArgument(a[unsafe_offset=slot], q[unsafe_offset=dtype_at], q[unsafe_offset=rank_at],
+                          q[unsafe_offset=dtype_at + 1], q[unsafe_offset=dtype_at + 2], who, what)
+
+
+def _system(a: FnIntPtr, q: FnIntPtr, who: String) raises -> MatrixArgument:
+    """A, with args' numbers in its programs where the call gives any."""
+    var one = _argument(a, q, _A_A, _Q_DTYPE, _Q_A_RANK, who, String("A"))
+    one.take_args(a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], q[unsafe_offset=_Q_ARGS_DTYPE], who)
+    return one^
 
 
 def _vector[DEVICE: Bool](who: String, what: String, address: Int, dtype: Int, dims: List[Int], n: Int, rows: Int,
@@ -398,8 +433,9 @@ def _preconditioner[DEVICE: Bool](address: Int, dtype: Int, n: Int, who: String)
 
 def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     var who = _name(operation)
-    var m = q[unsafe_offset=_Q_ROWS]
-    var n = q[unsafe_offset=_Q_COLS]
+    var a_given = _system(a, q, who)
+    var m = a_given.rows
+    var n = a_given.cols
     var least_squares = operation == SL_OP_LSQR or operation == SL_OP_LSMR
     if not least_squares and m != n:
         var shape: List[Int] = [m, n]
@@ -410,8 +446,8 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     # FOLD X WORD of a slot of dense float32 words): each copied device to device into a buffer of this entry's context,
     # which the solve then reads as an array lent on the device; its answers come home, as an estimator's coefficients
     # do. Two compares for every other call
-    var a_at = a[unsafe_offset=_A_A]
-    var a_dtype = q[unsafe_offset=_Q_DTYPE]
+    var a_at = a_given.address
+    var a_dtype = a_given.dtype
     var b_from = a[unsafe_offset=_A_B]
     var b_dtype = q[unsafe_offset=_Q_B_DTYPE]
     var slotted = List[DeviceBuffer[DType.float32]]()
@@ -434,20 +470,24 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
             raise Error("RuntimeError: mojolearn.sparse.linalg entry: a device slot was handed to the host column")
     var b_most = _vector[DEVICE](who, String("b"), b_from, b_dtype, _dims(q, _Q_B_RANK), m, m, n)
     var pre = PRE_JACOBI if q[unsafe_offset=_Q_JACOBI] != 0 else PRE_NONE
-    if a[unsafe_offset=_A_M] != 0:
-        if q[unsafe_offset=_Q_M_ROWS] != m or q[unsafe_offset=_Q_M_COLS] != n:
+    var m_given = _argument(a, q, _A_M, _Q_M_DTYPE, _Q_M_RANK, who, String("M1") if operation == SL_OP_QMR else String("M"))
+    if m_given.address != 0:
+        if m_given.rows != m or m_given.cols != n:
             raise Error("ValueError: matrix and preconditioner have different shapes")
         if pre != PRE_NONE:
             raise Error("ValueError: mojolearn.sparse.linalg." + who + ": M and preconditioner are two preconditioners; "
                 + "pass one of them")
         pre = PRE_MATRIX
     var kept = KeptVectors()
+    var m2_given = Optional[MatrixArgument](None)
     if operation == SL_OP_LGMRES or operation == SL_OP_GCROTMK:
         kept = _kept_given(who, a, q, n)
     elif a[unsafe_offset=_A_MINV] != 0:  # qmr's M2 (its M1 is M; lane w844)
-        if q[unsafe_offset=_Q_MINV + 1] != m or q[unsafe_offset=_Q_MINV + 2] != n:
+        var other = _argument(a, q, _A_MINV, _Q_MINV, _Q_MINV_RANK, who, String("M2"))
+        if other.rows != m or other.cols != n:
             raise Error("ValueError: matrix and preconditioner have different shapes")
         pre = PRE_MATRIX
+        m2_given = Optional(other^)
     if a[unsafe_offset=_A_X0] != 0:
         _ = _vector[DEVICE](who, String("x0"), a[unsafe_offset=_A_X0], q[unsafe_offset=_Q_X0_DTYPE], _dims(q, _Q_X0_RANK), n, m, n)
     var atol = _not_negative(who, String("atol"), f[unsafe_offset=_F_ATOL])
@@ -488,6 +528,9 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": a basis of " + String(basis) + " vectors of "
             + String(n) + " elements passes 2^31 - 1 elements; ask for fewer steps a cycle")
     var system = SolveMatrix[DEVICE](a_at, a_dtype, m, n, who)
+    if pre == PRE_JACOBI and system.is_operator():
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": preconditioner='jacobi' divides by A's diagonal, which a "
+            + "linear operator does not show; pass M, an operator or a matrix that approximates A's inverse")
     # A and M finite; the powers of two that bring A and b near 1 (module note)
     var norm = system.norm(who)
     var e = 0 if operation == SL_OP_MINRES and pre != PRE_NONE else sparse_mild_exponent(norm)
@@ -521,7 +564,7 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var m_turned = SolveMatrix[DEVICE]()
     var m_exp = 0
     if pre == PRE_MATRIX:
-        m_op = _preconditioner[DEVICE](a[unsafe_offset=_A_M], q[unsafe_offset=_Q_M_DTYPE], n, who)
+        m_op = _preconditioner[DEVICE](m_given.address, m_given.dtype, n, who)
         # M's scale changes no iterate (but minres' tests), so its norm is brought to 1 where that keeps it in range
         var g = sparse_mild_exponent(m_op.norm(who))
         if g != 0 and operation != SL_OP_MINRES:
@@ -540,7 +583,8 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var right = SolveMatrix[DEVICE]()
     var right_turned = SolveMatrix[DEVICE]()
     if pre == PRE_MATRIX and operation == SL_OP_QMR:
-        right = _preconditioner[DEVICE](a[unsafe_offset=_A_MINV], q[unsafe_offset=_Q_MINV], n, who)
+        right = _preconditioner[DEVICE](m2_given.value().address if m2_given else 0, m2_given.value().dtype if m2_given else 0,
+                                        n, who)
         right.scale(sparse_mild_exponent(right.norm(who)))  # its scale changes no iterate either
         right_turned = right.turned(who)
         matrices.m2 = right.csr()
@@ -582,6 +626,9 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     m_turned.keep()
     right.keep()
     right_turned.keep()
+    _ = len(a_given.desc)  # likewise, a matrix' description made of an operator's words
+    _ = len(m_given.desc)
+    _ = m2_given^
     _ = len(slotted)  # the slots' copies, read through their addresses above
     _ = len(held_b)
     _ = len(held_x)
@@ -666,7 +713,7 @@ def _kit(a: FnIntPtr) raises -> LinKit:
     return LinKit(xd, caps)
 
 
-def _operators(who: String, a: FnIntPtr, q: FnIntPtr, n: Int, mut ask: EigsAsk) raises:
+def _operators(who: String, a: FnIntPtr, q: FnIntPtr, n: Int, mut ask: EigsAsk, mut held: List[MatrixArgument]) raises:
     """Minv, OPinv and OPpart, in SciPy's words (scipy/sparse/linalg/_eigen/arpack/arpack.py)."""
     if not ask.shifted:
         if a[unsafe_offset=_A_OPINV] != 0:
@@ -682,17 +729,21 @@ def _operators(who: String, a: FnIntPtr, q: FnIntPtr, n: Int, mut ask: EigsAsk) 
         if ask.imaginary and ask.sigma_im == Float32(0.0):
             raise Error("ValueError: OPpart cannot be 'i' if sigma is real")
     for which in range(2):  # small-loop(the two operators)
-        var at = _Q_MINV if which == 0 else _Q_OPINV
-        var address = a[unsafe_offset=_A_MINV if which == 0 else _A_OPINV]
-        if address != 0 and (q[unsafe_offset=at + 1] != n or q[unsafe_offset=at + 2] != n):
-            var given: List[Int] = [q[unsafe_offset=at + 1], q[unsafe_offset=at + 2]]
+        var name = String("Minv") if which == 0 else String("OPinv")
+        var one = _argument(a, q, _A_MINV if which == 0 else _A_OPINV, _Q_MINV if which == 0 else _Q_OPINV,
+                            _Q_MINV_RANK if which == 0 else _Q_OPINV_RANK, who, name)
+        if one.address != 0 and (one.rows != n or one.cols != n):
+            var given: List[Int] = [one.rows, one.cols]
             var wanted: List[Int] = [n, n]
-            raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + ("Minv" if which == 0 else "OPinv")
+            raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + name
                 + " has shape " + fn_shape_text(given) + ", should be " + fn_shape_text(wanted))
-    ask.minv = a[unsafe_offset=_A_MINV]
-    ask.minv_dtype = q[unsafe_offset=_Q_MINV]
-    ask.opinv = a[unsafe_offset=_A_OPINV]
-    ask.opinv_dtype = q[unsafe_offset=_Q_OPINV]
+        if which == 0:
+            ask.minv = one.address
+            ask.minv_dtype = one.dtype
+        else:
+            ask.opinv = one.address
+            ask.opinv_dtype = one.dtype
+        held.append(one^)
 
 
 def _lanczos_which(code: Int) -> Int:
@@ -709,22 +760,63 @@ def _brought_home(mut address: Int, mut dtype: Int, n: Int, mut home: List[HomeO
         dtype = home[len(home) - 1].dtype
 
 
+def _operator_eigenvalues[DEVICE: Bool](who: String, a: FnIntPtr, n: Int, symmetric: Bool, mut ask: EigsAsk,
+                                        mut laid: List[LaidOperator[DEVICE]], mut fields: FnResult) raises -> Bool:
+    """eigsh and eigs where a matrix argument is a linear operator (lane w1188). True: solved here, matrix-free
+    (spectral/sparse_shift_solve.mojo `operator_solve`). False: the entry goes on, as with matrices: eigs of A alone, whose
+    iteration takes an operator as it takes a matrix; and a problem that is solved whole, of a basis as long as the matrix or,
+    because sigma came without OPinv or M without Minv, with an inverse to make: then each operator is laid out in `laid`."""
+    if not symmetric and not ask.shifted and ask.m == 0:
+        return False
+    var inverse = ask.opinv != 0 if ask.shifted else (ask.m == 0 or ask.minv != 0)
+    if not inverse or ask.ncv >= n:
+        ask.laid = ask.dtype == MEMBER_U32
+        lay_out[DEVICE](ask.address, ask.dtype, who, laid)
+        lay_out[DEVICE](ask.m, ask.m_dtype, who, laid)
+        lay_out[DEVICE](ask.minv, ask.minv_dtype, who, laid)
+        lay_out[DEVICE](ask.opinv, ask.opinv_dtype, who, laid)
+        return False
+    var there = False
+    var home = List[HomeOperand]()
+    comptime if DEVICE:
+        # (an operator made of a matrix holds its words: one download of each that lies on the device, once a call)
+        there = operand_there(ask.address, ask.dtype)
+        _brought_home(ask.address, ask.dtype, n, home)
+        _brought_home(ask.m, ask.m_dtype, n, home)
+        _brought_home(ask.minv, ask.minv_dtype, n, home)
+        _brought_home(ask.opinv, ask.opinv_dtype, n, home)
+    if symmetric:
+        ask.which = _lanczos_which(ask.which)
+    var kit = _kit(a)
+    try:
+        operator_solve[DEVICE](kit, n, ask, symmetric, there, fields)
+    finally:
+        kit.close()
+    _ = len(home)  # read through its addresses above
+    return True
+
+
 def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """eigsh and eigs, in SciPy's order of checks."""
     var who = _name(operation)
     var symmetric = operation == SL_OP_EIGSH
-    var rows = q[unsafe_offset=_Q_ROWS]
-    var n = q[unsafe_offset=_Q_COLS]
+    var held = List[MatrixArgument]()  # what the arguments' addresses name past the solve
+    held.append(_system(a, q, who))
+    held.append(_argument(a, q, _A_M, _Q_M_DTYPE, _Q_M_RANK, who, String("M")))
+    var rows = held[0].rows
+    var n = held[0].cols
     if rows != n:
         var shape: List[Int] = [rows, n]
         raise Error("ValueError: expected square matrix (shape=" + fn_shape_text(shape) + ")")
-    if a[unsafe_offset=_A_M] != 0 and (q[unsafe_offset=_Q_M_ROWS] != n or q[unsafe_offset=_Q_M_COLS] != n):
-        var given: List[Int] = [q[unsafe_offset=_Q_M_ROWS], q[unsafe_offset=_Q_M_COLS]]
+    if held[1].address != 0 and (held[1].rows != n or held[1].cols != n):
+        var given: List[Int] = [held[1].rows, held[1].cols]
         var wanted: List[Int] = [n, n]
         raise Error("ValueError: wrong M dimensions " + fn_shape_text(given) + ", should be " + fn_shape_text(wanted))
     var ask = _eigen_ask(who, a, q, f)
-    ask.m = a[unsafe_offset=_A_M]
-    ask.m_dtype = q[unsafe_offset=_Q_M_DTYPE]
+    ask.address = held[0].address
+    ask.dtype = held[0].dtype
+    ask.m = held[1].address
+    ask.m_dtype = held[1].dtype
     var k = ask.k
     if k <= 0:
         if symmetric:
@@ -747,7 +839,7 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
     if ask.mode != EIGSH_NORMAL and (not ask.shifted or ask.sigma == Float32(0.0)):
         raise Error("ValueError: mojolearn.sparse.linalg.eigsh: mode chooses the shifted eigenvalues of a sigma other than "
             + "0; pass sigma, or mode='normal'")
-    _operators(who, a, q, n, ask)
+    _operators(who, a, q, n, ask, held)
     # the restart needs a vector beside the k kept ones and the residual's
     ask.ncv = max(ncv, k + 2)
     if ask.ncv + 1 > _I32_MAX // n:
@@ -755,6 +847,11 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
             + " vectors of " + String(n) + " elements passes 2^31 - 1 elements; pass a smaller ncv")
     ask.maxiter = q[unsafe_offset=_Q_MAXITER] if q[unsafe_offset=_Q_MAXITER] > 0 else 10 * n
     ask.v0 = _start_vector(who, a, q, n, 0, n)
+    var laid = List[LaidOperator[DEVICE]]()
+    if (held[0].is_operator() or held[1].is_operator() or held[2].is_operator() or held[3].is_operator()):
+        if _operator_eigenvalues[DEVICE](who, a, n, symmetric, ask, laid, fields):
+            _ = len(held)
+            return
     var iterates = shift_iterates(n, ask)
     var there = False
     var home = List[HomeOperand]()
@@ -767,6 +864,7 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
             _brought_home(ask.m, ask.m_dtype, n, home)
             _brought_home(ask.minv, ask.minv_dtype, n, home)
             _brought_home(ask.opinv, ask.opinv_dtype, n, home)
+    there = there and not ask.laid
     var matrix = SolveMatrix[DEVICE](ask.address, ask.dtype, n, n, who)
     if iterates:
         if symmetric:
@@ -801,18 +899,23 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
         eigs_run[DEVICE](n, matrix, ask, fields)
     matrix.keep()  # read through its addresses above
     _ = len(home)
+    _ = len(laid)
+    _ = len(held)
 
 
 def _singular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """svds, in SciPy's order of checks (scipy/sparse/linalg/_eigen/_svds.py `_iv`)."""
     var who = _name(SL_OP_SVDS)
-    var m = q[unsafe_offset=_Q_ROWS]
-    var n = q[unsafe_offset=_Q_COLS]
+    var given = _system(a, q, who)
+    var m = given.rows
+    var n = given.cols
     var solver = q[unsafe_offset=_Q_SOLVER]
     if m == 0 or n == 0:
         raise Error("ValueError: `A` must not be empty.")
     var p = min(m, n)
     var ask = _eigen_ask(who, a, q, f)
+    ask.address = given.address
+    ask.dtype = given.dtype
     var k = ask.k
     if k <= 0 or k > (p if solver == SVDS_PROPACK else p - 1):
         raise Error("ValueError: `k` must be an integer satisfying `0 < k < min(A.shape)`.")
@@ -846,12 +949,29 @@ def _singular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: F
         raise Error("ValueError: mojolearn.sparse.linalg.svds: the Lanczos basis passes 2^31 - 1 elements; pass a "
             + "smaller ncv or solver='lobpcg'")
     var matrix = SolveMatrix[DEVICE](ask.address, ask.dtype, m, n, who)
+    var laid = List[LaidOperator[DEVICE]]()
+    var iterates = False
+    if given.is_operator():
+        # (lane w1188) a problem that is solved whole, and the zero operator, take the operator's matrix; another its products
+        operator_needs(matrix.view(), OW_ADJOINT, who, String("A"))
+        iterates = not svds_whole(m, n, ask, solver, ask.which != 0) and matrix.norm(who) > Float32(0.0)
+        if not iterates:
+            ask.laid = True
+            lay_out[DEVICE](ask.address, ask.dtype, who, laid)
+            matrix = SolveMatrix[DEVICE](ask.address, ask.dtype, m, n, who)
     var turned = matrix.turned(who)
     var kit = _kit(a)
     try:
-        svds_run[DEVICE](kit, m, n, matrix, turned, ask, solver, ask.which != 0, fields)
+        var rows = 0
+        if iterates and solver == SVDS_LOBPCG:
+            rows = operator_block_rows[DEVICE](kit, matrix, ask, fields)
+        elif iterates:
+            rows = operator_top_rows[DEVICE](kit, matrix, ask, svds_basis(ask))
+        svds_run[DEVICE](kit, m, n, matrix, turned, ask, solver, ask.which != 0, fields, rows)
     finally:
         kit.close()
+    _ = len(laid)  # read through their addresses above
+    _ = len(given.desc)
 
 
 def _fields(operation: Int) -> FnResult:
