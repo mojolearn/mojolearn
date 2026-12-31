@@ -96,8 +96,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   order or one a variable, `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
 - A fitted **`pce.Polynomial`** evaluates on the device and answers `E`, `Var`, `Std`, `Cov`, `Corr`, `Skew`, `Kurt` and the Sobol' indices
   `Sens_m`, `Sens_t` and `Sens_m2` from its coefficients, and `Perc` from draws. All of them have gradients in the coefficients, the
-  values in the points too, and the fits in the model's evaluations; nodes, weights and norms have gradients in the distributions'
-  parameters.
+  values in the points too, and the fits in the model's evaluations; and nodes, weights, norms, the points of `J.inv` and `J.fwd`, the values, the fits, the
+  statistics and the percentiles have gradients in the distributions' parameters.
 ### Variational inference
 
 - **`mojolearn.infer`** fits a distribution to a Bayesian posterior, with NumPyro's names: `SVI` (`run`, `init`, `update`, `evaluate`,

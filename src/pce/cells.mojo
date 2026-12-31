@@ -85,6 +85,25 @@ comptime PC_GRID_BACK = 31
 # THE RULE OF LEJA. m nodes x_j; a points, b the logarithm of the density there -> log(sqrt(density) prod |point - x_j|). KIND 1: m, Q, the
 # nodes; a Gauss' Q nodes, b their weights -> the mean of each node's Lagrange polynomial (m,)
 comptime PC_LEJA = 32
+# THE GRADIENTS IN THE NUMBERS OF AN EXPANSION AND OF A LAW (pce/structure_pulls.mojo)
+# plan; a the table, d1 (read) the points (D, n) -> for variable d at point i, from (d n + i) 2 (N + 1) on, the gradients in a_(m-1) and
+# in r_m for m = 1 .. N at the places m and N + 1 + m. KIND 0: b coef, c the values' gradient (K, n); 1: c the polynomials' (P, n);
+# 2: b G (P, K), c solves times weights (n, K), over s_j; 3: b the gradient in the table itself, of the products' degrees, 2 N + 1 a point
+comptime PC_CHAIN = 33
+comptime PC_CHAIN_SUM = 34  # n, the numbers W of a point, runs; a (D n, W) -> sums over the points (D W, runs)
+comptime PC_CHAIN_POINT = 35  # the degrees N + 1; a PC_CHAIN's answer -> the gradient in the points (D, n)
+comptime PC_OWN_MOMENT = 36  # plan; a the table, c the polynomials' gradient (P, n) -> sums (P, runs)
+comptime PC_NORM_PULL = 37  # plan; a the gradient in the coefficients -> in the h_j. KIND 0: (P, K), b coef; 1: (P, P), its diagonal; 2: (P,)
+comptime PC_PICK_SPREAD = 38  # as PC_PICK; a the order, c the gradient (Q, K) -> in the values (K, n)
+comptime PC_SQUARE_PULL = 39  # plan; KIND ST_SKEW or ST_KURT; a gamma, b q, c the gradient (K,), d1 (read) the pairs -> in q (M, K)
+comptime PC_TRIPLE_PULL = 40  # plan; a gamma, b t, c the gradient in q -> in t
+# D, N; a the products' table at the rule's points, b its weights, c the gradient in t -> in the table. KIND 1: in the weights (D, 2 N + 1)
+comptime PC_TRIPLE_BACK = 41
+# n, runs, then each variable's shift and scale; a (D, n) the gradient in the points at held probabilities, b the points -> sums (D, 2, runs)
+# in the shift and the scale. KIND 1, a component of a mixture: n, runs, the place of its variable's row, its shift, scale and weight; a that
+# gradient over the density, c and d1 (read) the component's own density and lower tail (n,) -> (3, runs), the weight's last
+comptime PC_LAW_SUM = 42
+comptime PC_LOWER_SUM = 43  # D, n, runs; a the gradient in L z, b z -> sums (D, D, runs) in L
 
 # the statistics: what each needs beside gamma (`PC_STAT` b; `PC_STAT_BACK` b, d1)
 comptime ST_E = 0
@@ -620,6 +639,191 @@ def _lower_solve[KIND: Int](i: Int, p: TailsP, a: TailsP, d0: TailsP):
 
 
 @always_inline
+def _chain[KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, x: TailsP):
+    """The adjoint of one variable's recurrence at one point: with t the gradient in psi_m over r_m, psi_m = ((x - a_(m-1)) psi_(m-1) -
+    r_(m-1) psi_(m-2)) / r_m gives a_(m-1) -t psi_(m-1), r_m -t psi_m, r_(m-1) -t psi_(m-2), and the two psi their factors times t."""
+    var n = _whole(p, PL_POINTS)
+    var most = _whole(p, PL_N)
+    var wide = 2 * most + 1 if KIND == 3 else most + 1
+    var d = u // n
+    var i = u - d * n
+    var to = d0.unsafe_offset(u * 2 * wide)
+    for m in range(2 * wide):  # small-loop(the degrees of one variable)
+        to[unsafe_offset=m] = D64_ZERO
+    comptime if KIND == 3:
+        for m in range(wide):  # small-loop(as above)
+            to[unsafe_offset=m] = b[unsafe_offset=u * wide + m]
+    else:
+        var outputs = _whole(p, PL_K)
+        for j in range(_whole(p, PL_P)):  # small-loop(the polynomials)
+            var degree = _degree(p, j, d)
+            if degree == 0:
+                continue
+            var scale = _scales(p)[unsafe_offset=j]
+            var pull = D64_ZERO
+            comptime if KIND == 0:
+                for k in range(outputs):  # small-loop(the outputs)
+                    pull = dadd(pull, dmul(c[unsafe_offset=k * n + i], b[unsafe_offset=j * outputs + k]))
+                pull = dmul(pull, scale)
+            elif KIND == 1:
+                pull = dmul(c[unsafe_offset=j * n + i], scale)
+            else:
+                for k in range(outputs):  # small-loop(the outputs)
+                    pull = dadd(pull, dmul(b[unsafe_offset=j * outputs + k], c[unsafe_offset=i * outputs + k]))
+                pull = ddiv(pull, scale)
+            for e in range(_whole(p, PL_D)):  # small-loop(the variables)
+                var beside = _degree(p, j, e)
+                if e != d and beside > 0:
+                    pull = dmul(pull, a[unsafe_offset=(e * n + i) * wide + beside])
+            to[unsafe_offset=degree] = dadd(to[unsafe_offset=degree], pull)
+    var one = _recurrence(p, d)
+    var two = one.unsafe_offset(2 * most + 2)
+    var at = a.unsafe_offset(u * wide)
+    var here = x[unsafe_offset=u]
+    for back in range(wide - 1):  # small-loop(the degrees of one variable: a chain)
+        var m = wide - 1 - back
+        var root = two[unsafe_offset=m]
+        var whole = to[unsafe_offset=m]
+        to[unsafe_offset=m] = D64_ZERO
+        if not dgt(root, D64_ZERO):  # (past the points of a law with few of them)
+            continue
+        var t = ddiv(whole, root)
+        to[unsafe_offset=wide + m] = dsub(to[unsafe_offset=wide + m], dmul(t, at[unsafe_offset=m]))
+        to[unsafe_offset=m] = dneg(dmul(t, at[unsafe_offset=m - 1]))
+        to[unsafe_offset=m - 1] = dadd(to[unsafe_offset=m - 1], dmul(t, dsub(here, one[unsafe_offset=m - 1])))
+        if m > 1:
+            to[unsafe_offset=wide + m - 1] = dneg(dmul(t, at[unsafe_offset=m - 2]))
+            to[unsafe_offset=m - 2] = dsub(to[unsafe_offset=m - 2], dmul(t, two[unsafe_offset=m - 1]))
+    to[unsafe_offset=0] = D64_ZERO
+
+
+@always_inline
+def _square_pull[KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d1: TailsP) -> D64:
+    """The gradient in q of a standardized moment, gamma held: gamma_m over V^1.5 of the third, 2 q_m over V^2 of the fourth."""
+    var outputs = _whole(p, PL_K)
+    var m = u // outputs
+    var k = u - m * outputs
+    var variance = d1[unsafe_offset=2 * k + 1]
+    comptime if KIND == ST_SKEW:
+        if m == 0 or m >= _whole(p, PL_P):
+            return D64_ZERO
+        return dmul(c[unsafe_offset=k], ddiv(a[unsafe_offset=u], dmul(variance, dsqrt(variance))))
+    else:
+        comptime assert KIND == ST_KURT, "pce/cells.mojo: unknown standardized moment"
+        return dmul(dmul(D64_TWO, c[unsafe_offset=k]), ddiv(b[unsafe_offset=u], dmul(variance, variance)))
+
+
+@always_inline
+def _triple_pull(u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP) -> D64:
+    """The gradient in E psi_i psi_j psi_m of variable d: over the polynomials I, J and M of those degrees in d, the gradient in q_M
+    times gamma_I gamma_J times the other variables' factors. 0 where the degrees make the mean 0 of every law."""
+    var variables = _whole(p, PL_D)
+    var outputs = _whole(p, PL_K)
+    var many = _whole(p, PL_P)
+    var wide = _whole(p, PL_N) + 1
+    var deep = 2 * _whole(p, PL_N) + 1
+    var third = _products(p)
+    var m = u % deep
+    var rest = u // deep
+    var j = rest % wide
+    rest //= wide
+    var i = rest % wide
+    var d = rest // wide
+    var total = D64_ZERO
+    if m > i + j or i > j + m or j > i + m:
+        return total
+    for one in range(1, many):  # small-loop(the polynomials but the constant, whose gamma is 0)
+        if _degree(p, one, d) != i:
+            continue
+        for two in range(1, many):  # small-loop(as above)
+            if _degree(p, two, d) != j:
+                continue
+            for three in range(_whole(p, PL_M)):  # small-loop(the products' polynomials)
+                if _whole(third, three * variables + d) != m:
+                    continue
+                var share = D64_ONE
+                for e in range(variables):  # small-loop(the variables)
+                    if e != d:
+                        var at = ((e * wide + _degree(p, one, e)) * wide + _degree(p, two, e)) * deep + _whole(third, three * variables + e)
+                        share = dmul(share, b[unsafe_offset=at])
+                if deq(share, D64_ZERO):
+                    continue
+                var pull = D64_ZERO
+                for k in range(outputs):  # small-loop(the outputs)
+                    var both = dmul(a[unsafe_offset=one * outputs + k], a[unsafe_offset=two * outputs + k])
+                    pull = dadd(pull, dmul(c[unsafe_offset=three * outputs + k], both))
+                total = dadd(total, dmul(pull, share))
+    return total
+
+
+@always_inline
+def _triple_back[KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP) -> D64:
+    """The gradient in psi_r at one point of the rule, or in that point's weight, from the one in every E psi_i psi_j psi_m, which is the
+    same for (i, j) as for (j, i)."""
+    var wide = _whole(p, 1) + 1
+    var deep = 2 * _whole(p, 1) + 1
+    var place = u if KIND == 1 else u // deep
+    var r = 0 if KIND == 1 else u - place * deep
+    var at = a.unsafe_offset(place * deep)
+    var means = c.unsafe_offset(place // deep * wide * wide * deep)
+    var total = D64_ZERO
+    comptime if KIND == 1:
+        for i in range(wide):  # small-loop(the degrees)
+            for j in range(wide):  # small-loop(as above)
+                for m in range(deep):  # small-loop(as above)
+                    var each = dmul(dmul(at[unsafe_offset=i], at[unsafe_offset=j]), at[unsafe_offset=m])
+                    total = dadd(total, dmul(means[unsafe_offset=(i * wide + j) * deep + m], each))
+        return total
+    else:
+        if r < wide:
+            for j in range(wide):  # small-loop(the degrees)
+                for m in range(deep):  # small-loop(as above)
+                    var each = dmul(at[unsafe_offset=j], at[unsafe_offset=m])
+                    total = dadd(total, dmul(means[unsafe_offset=(r * wide + j) * deep + m], each))
+            total = dmul(D64_TWO, total)
+        for i in range(wide):  # small-loop(the degrees)
+            for j in range(wide):  # small-loop(as above)
+                var each = dmul(at[unsafe_offset=i], at[unsafe_offset=j])
+                total = dadd(total, dmul(means[unsafe_offset=(i * wide + j) * deep + r], each))
+        return dmul(total, b[unsafe_offset=place])
+
+
+@always_inline
+def _law_sum[KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d1: TailsP) -> D64:
+    """One run of a sum over the points of a law's gradient (the table of the steps)."""
+    var n = _whole(p, 0)
+    var runs = _whole(p, 1)
+    var row = u // runs
+    var first = (u - row * runs) * PC_RUN
+    var at = 0
+    var which = row
+    var loc: D64
+    var scale: D64
+    comptime if KIND == 0:
+        var d = row // 2
+        which = row - 2 * d
+        at = d * n
+        loc = p[unsafe_offset=2 + 2 * d]
+        scale = p[unsafe_offset=3 + 2 * d]
+    else:
+        at = _whole(p, 2)
+        loc = p[unsafe_offset=3]
+        scale = p[unsafe_offset=4]
+    var total = D64_ZERO
+    for i in range(first, min(first + PC_RUN, n)):  # small-loop(one run of the points)
+        var each = a[unsafe_offset=at + i]
+        comptime if KIND == 1:
+            if which == 2:
+                total = dsub(total, dmul(each, d1[unsafe_offset=i]))
+                continue
+            each = dmul(each, dmul(p[unsafe_offset=5], c[unsafe_offset=i]))
+        if which == 1:
+            each = dmul(each, ddiv(dsub(b[unsafe_offset=at + i], loc), scale))
+        total = dadd(total, each)
+    return total
+
+
+@always_inline
 def pce_cell[CELL: Int, KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: TailsP):
     """Unit u of the step CELL (module note and the table of the steps)."""
     comptime if CELL == PC_TABLE:
@@ -841,6 +1045,82 @@ def pce_cell[CELL: Int, KIND: Int](u: Int, p: TailsP, a: TailsP, b: TailsP, c: T
         _grid_back[KIND](u, p, a, b, d0)
     elif CELL == PC_LEJA:
         _leja[KIND](u, p, a, b, d0)
+    elif CELL == PC_CHAIN:
+        _chain[KIND](u, p, a, b, c, d0, d1)
+    elif CELL == PC_CHAIN_SUM:
+        var n = _whole(p, 0)
+        var held = _whole(p, 1)
+        var runs = _whole(p, 2)
+        var row = u // runs
+        var first = (u - row * runs) * PC_RUN
+        var place = (row // held) * n * held + row % held
+        var total = D64_ZERO
+        for i in range(first, min(first + PC_RUN, n)):  # small-loop(one run of the points)
+            total = dadd(total, a[unsafe_offset=place + i * held])
+        d0[unsafe_offset=u] = dcanon(total)
+    elif CELL == PC_CHAIN_POINT:
+        var wide = _whole(p, 0)
+        var total = D64_ZERO
+        for m in range(1, wide):  # small-loop(the degrees of one variable)
+            total = dsub(total, a[unsafe_offset=u * 2 * wide + m])
+        d0[unsafe_offset=u] = dcanon(total)
+    elif CELL == PC_OWN_MOMENT:
+        var n = _whole(p, PL_POINTS)
+        var runs = _whole(p, PL_RUNS)
+        var j = u // runs
+        var ends = _run_ends(p, u - j * runs)
+        var total = D64_ZERO
+        for i in range(ends[0], ends[1]):  # small-loop(one run of the points)
+            total = dadd(total, dmul(c[unsafe_offset=j * n + i], _psi(p, a, _whole(p, PL_N) + 1, j, i)))
+        d0[unsafe_offset=u] = dcanon(dmul(total, _scales(p)[unsafe_offset=j]))
+    elif CELL == PC_NORM_PULL:
+        var scale = _scales(p)[unsafe_offset=u]
+        var total = D64_ZERO
+        comptime if KIND == 0:
+            var outputs = _whole(p, PL_K)
+            for k in range(outputs):  # small-loop(the outputs)
+                total = dadd(total, dmul(a[unsafe_offset=u * outputs + k], b[unsafe_offset=u * outputs + k]))
+        elif KIND == 1:
+            total = a[unsafe_offset=u * _whole(p, PL_K) + u]
+        else:
+            total = a[unsafe_offset=u]
+        d0[unsafe_offset=u] = dcanon(ddiv(total, dmul(D64_TWO, dmul(scale, scale))))
+    elif CELL == PC_PICK_SPREAD:
+        var n = _whole(p, 0)
+        var asked = _whole(p, 1)
+        var outputs = _whole(p, 2)
+        var k = u // n
+        var i = u - k * n
+        var total = D64_ZERO
+        for q in range(asked):  # small-loop(the percentiles)
+            var share = p[unsafe_offset=3 + 2 * asked + q]
+            var each = c[unsafe_offset=q * outputs + k]
+            if _placed(a, k * n + _whole(p, 3 + q)) == i:
+                total = dadd(total, dmul(dsub(D64_ONE, share), each))
+            if _placed(a, k * n + _whole(p, 3 + asked + q)) == i:
+                total = dadd(total, dmul(share, each))
+        d0[unsafe_offset=u] = total
+    elif CELL == PC_SQUARE_PULL:
+        d0[unsafe_offset=u] = _square_pull[KIND](u, p, a, b, c, d1)
+    elif CELL == PC_TRIPLE_PULL:
+        d0[unsafe_offset=u] = _triple_pull(u, p, a, b, c)
+    elif CELL == PC_TRIPLE_BACK:
+        d0[unsafe_offset=u] = dcanon(_triple_back[KIND](u, p, a, b, c))
+    elif CELL == PC_LAW_SUM:
+        d0[unsafe_offset=u] = dcanon(_law_sum[KIND](u, p, a, b, c, d1))
+    elif CELL == PC_LOWER_SUM:
+        var variables = _whole(p, 0)
+        var n = _whole(p, 1)
+        var runs = _whole(p, 2)
+        var row = u // runs
+        var first = (u - row * runs) * PC_RUN
+        var d = row // variables
+        var e = row - d * variables
+        var total = D64_ZERO
+        if e <= d:
+            for i in range(first, min(first + PC_RUN, n)):  # small-loop(one run of the points)
+                total = dadd(total, dmul(a[unsafe_offset=d * n + i], b[unsafe_offset=e * n + i]))
+        d0[unsafe_offset=u] = dcanon(total)
     else:
         comptime assert CELL == PC_RATIO, "pce/cells.mojo: unknown step"
         d0[unsafe_offset=u] = dcanon(ddiv(dmul(a[unsafe_offset=u], b[unsafe_offset=u]), c[unsafe_offset=u]))

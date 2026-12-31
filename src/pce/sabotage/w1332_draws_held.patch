@@ -1,0 +1,10 @@
+diff --git a/pce/pce_fn_entry.mojo b/pce/pce_fn_entry.mojo
+--- a/pce/pce_fn_entry.mojo
++++ b/pce/pce_fn_entry.mojo
+@@ -1480,5 +1480,5 @@
+         var in_points = chain_points[DEVICE](call, steps.chain, basis.variables, n, basis.most + 1)
+         var pull = value_home[DEVICE](call, basis, steps)
+-        pull.law = joint_law_pull[DEVICE](call, basis.joint, x, in_points, 0, 0, n, False, _laws(a)).words(basis.joint)
++        _ = joint_law_pull[DEVICE](call, basis.joint, x, in_points, 0, 0, n, False, _laws(a)).words(basis.joint)  # SABOTAGE w1332-draws-held
+         call.finish()
+         _write_basis_pull(fields, basis, pull)

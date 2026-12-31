@@ -459,6 +459,6 @@
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.5, 0.25]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "pce.fit_regression"}, {"key": "arguments", "kind": "str", "text": "{\"polynomials\": {\"@array\": [12970, 1, 2, 1, 0, 24, 0, 1, 0, 0, 0, 0, 1, 0.3333333333333333, 0.26666666666666666, 0.2571428571428571, 1, 0.3333333333333333, 1297, 1, 0, 20, 805, 1, 1, 15, 1, 2, 0, 0, 0, 0, -1, 1, 1, -1, 2, 0, 0, 0, 0, 0]}, \"abscissas\": {\"@input\": 0}, \"evals\": {\"@array\": [1.0]}}"}, {"key": "inputs", "ref": "$p"}], "also": {"$c": "field:outputs#0"}},
              {"method": "sum", "values": [{"key": "input", "ref": "$c"}], "as": "$loss"},
-             {"method": "backward", "refusal": "to abscissas where there are as many points as polynomials", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "backward", "refusal": "to abscissas and polynomials where there are as many points as polynomials", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]}
  ]}
