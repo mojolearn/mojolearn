@@ -112,7 +112,7 @@ class BuildMacos:
         run([PY, "tools/ops/cli_program.py", "build", "--out", cli, *self.mojo_compiler()],
             self.rel / "logs" / "command-line-macos.log", cwd=self.repo)
         run([PY, "tools/ops/capi_wheel.py", "pack", "--platform", "macos", "--libs", libs, "--out", out,
-             "--command", cli / "mojolearn",
+             "--part", "command-line=%s" % (cli / "mojolearn"),
              "--runtime-dir", runtime, "--version", self.version, "--macos-floor", MACOS_FLOOR]
             + (["--modes", self.args.modes] if self.args.modes else []),
             self.rel / "logs" / "pack-macos.log", cwd=self.repo)
@@ -139,7 +139,8 @@ class BuildMacos:
         if platforms != {"linux", "macos"}:
             raise Owed("the wheels of %s are not built yet" % ", ".join(sorted({"linux", "macos"} - platforms)))
         run([PY, "tools/ops/capi_wheel.py", "audit", *wheels, "--version", self.version,
-             "--json", self.rel / "audit.json"], self.rel / "logs" / "audit.log", cwd=self.repo)
+             # (both platforms' package steps make the native command line: a release's wheels must hold it)
+             "--require", "command-line", "--json", self.rel / "audit.json"], self.rel / "logs" / "audit.log", cwd=self.repo)
         return "%d wheels audited; %s" % (len(wheels), self.verify_smoke_gate())
 
     def smoke_token(self):

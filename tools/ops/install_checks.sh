@@ -253,12 +253,18 @@ INC=$(ls -d "$W"/native/mojolearn-*/include 2> /dev/null | head -n 1)
 # built run (Go's mojolearn_env.sh, Rust's build.rs, the C++ package): it must come out of the archive runnable
 [ -x "$LIB/mojolearn_select" ] || setup_fail "no runnable lib/mojolearn_select in the core archive $(basename "$NATIVE_CORE")"
 # THE NATIVE COMMAND LINE (src/cli/, tools/ops/cli_program.py), which every language's package has beside the library: out
-# of the archive runnable, it finds that library with no variable set and says the release's version
-[ -x "$LIB/mojolearn" ] || setup_fail "no runnable lib/mojolearn in the core archive $(basename "$NATIVE_CORE")"
-CLI_SAID=$(env -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME -u MOJOLEARN_LIB -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH \
-    "$LIB/mojolearn" --version 2> "$RES/logs/command-line.log") || true
-CLI_WANT="mojolearn $(basename "$(dirname "$LIB")" | sed 's/^mojolearn-//')"
-[ "${CLI_SAID%%$'\n'*}" = "$CLI_WANT" ] || setup_fail "lib/mojolearn --version said '${CLI_SAID:-nothing}', not '$CLI_WANT' (logs/command-line.log)"
+# of the archive runnable, it finds that library with no variable set and says the release's version. An archive whose
+# package step made none is checked without it (nothing else here needs it, the verify least of all); a release's wheels
+# must hold it by their audit (tools/ops/capi_wheel.py audit --require command-line)
+if [ -e "$LIB/mojolearn" ]; then
+    [ -x "$LIB/mojolearn" ] || setup_fail "lib/mojolearn is not runnable in the core archive $(basename "$NATIVE_CORE")"
+    CLI_SAID=$(env -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME -u MOJOLEARN_LIB -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH \
+        "$LIB/mojolearn" --version 2> "$RES/logs/command-line.log") || true
+    CLI_WANT="mojolearn $(basename "$(dirname "$LIB")" | sed 's/^mojolearn-//')"
+    [ "${CLI_SAID%%$'\n'*}" = "$CLI_WANT" ] || setup_fail "lib/mojolearn --version said '${CLI_SAID:-nothing}', not '$CLI_WANT' (logs/command-line.log)"
+else
+    say "no native command line in the core archive $(basename "$NATIVE_CORE"): not checked"
+fi
 # THE ONE SWITCH OF THE LINKED DEFAULT ON AMD (adapters/select/mojolearn_select.c, at main: `#define SEL_LINKED_AMD 1`,
 # the AMD library with no name given; 0, the CPU library and a note). The archive's program is built from this commit's
 # file, so the line read here is the rule the program has, and the checks below expect the answer it gives: turning

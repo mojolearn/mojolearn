@@ -43,13 +43,14 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         with the console script `mojolearn = mojolearn_diagnostics:main`, and libmojolearn_select
         (adapters/select/mojolearn_select.c: which library the adapter loads, from columns.json and a device probe)
         with its program form mojolearn_select (SELECT_PROGRAM: what the adapters that link when they are built run;
-        the native archive carries it from here), and the native command line (lib/mojolearn, CLI_PROGRAM), which the
-        console script runs for every command that is not a diagnostic.
+        the native archive carries it from here).
+        WHAT ELSE A PACKAGE CARRIES (its data files, its programs, the parts given as --part NAME=PATH) is listed in
+        tools/ops/package_parts.py, which no key reads.
     capi_wheel.py columns DIR [--version V]
         (re)writes DIR/columns.json from the core libraries DIR holds, one column per line (capi_build.sh runs it).
     capi_wheel.py modes TARGET [--platform linux|macos]
         the modes the release builds TARGET in, comma-separated (MODES_OF; the release build job asks it).
-    capi_wheel.py audit WHEEL... [--version V] [--json PATH]
+    capi_wheel.py audit WHEEL... [--version V] [--json PATH] [--require PART]...
         RECORD (every file once, its sha256 and size), METADATA (project, version, Requires-Python), WHEEL (tag,
         Root-Is-Purelib), the adapter's version, columns.json against lib/, every core library's dependencies closed
         within the audited wheels (system and GPU-driver libraries excepted; no libpython; no absolute RUNPATH), the
@@ -95,16 +96,16 @@ import struct
 import subprocess
 import sys
 import tempfile
+import types
 import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import cli_program  # noqa: E402  (the native command line's program name; its build is that file's)
 import macos_floor  # noqa: E402  (the macOS floor of the wheels, and the Metal libraries' one stated minimum)
+import package_parts as PP  # noqa: E402  (what a package carries beside its libraries: data, programs, parts)
 import packed_sets as PS  # noqa: E402  (THE PACKED SETS: the archives, their layout and their readers)
 import release_targets as RT  # noqa: E402  (THE ONE LIST of GPU targets: vendors, modes, the form of the device code)
 import runtime_supplied as RS  # noqa: E402  (experiment builds: the runtime libraries as supplied, off by default)
-import verify_data as VD  # noqa: E402  (lane w591: the verify's data files the package carries)
 
 ROOT = Path(__file__).resolve().parents[2]
 ADAPTER = ROOT / "python_capi" / "mojolearn_capi"
@@ -126,41 +127,15 @@ UNICODE_LICENSE = ROOT / "docs/licenses/UNICODE-LICENSE.txt"
 # cannot import), and the console script that runs it: origin/main's `mojolearn = "mojolearn_diagnostics:main"`
 DIAGNOSTICS = ROOT / "python_capi" / "mojolearn_diagnostics.py"
 CONSOLE_SCRIPTS = "[console_scripts]\nmojolearn = mojolearn_diagnostics:main\n"
-# the package's data files (mojolearn/models/: the three pretrained networks the public verify runs, each with its
-# notice; lane w526, 2026-12-21: MobileNet V3 Small, about 10.4 MB, and BERT-Tiny, about 18 MB, beside MNIST-12,
-# 26 KB). ONE COPY of each: in the wheel that carries the package's files only (mojolearn-core on Linux, which every
-# vendor wheel requires, so a vendor install has them; mojolearn on macOS; a vendor wheel carrying one is refused),
-# read by the core at run time from the directory the Python adapter hands it (MOJOLEARN_MODELS_DIR, set to
-# mojolearn/models at load: python_capi/mojolearn_capi/_runtime.py `_load`; a GPU set unpacked into a cache directory
-# has no models beside it), else <lib>/../models (core/verify_scratch.mojo `verify_models_path`), never compiled into a
-# library; the native archive repackages the same bytes from the core wheel (tools/ops/native_archive.py
-# `model_files`). Every other non-Python file of the tree is refused by the audit
-# THE VERIFY'S TABLES (lane w591, 2026-12-21; AGENTS.md part 5 "Compilation and verification are untangled"): the
-# index and every unit's table are data files beside the models (tools/ops/verify_data.py `packaged_names`: the index
-# and the tables it lists), read by the core at run time from the same directory (core/verify_data.mojo), never
-# compiled into a library; they ride every place the models ride (this wheel, the native archive, the MATLAB toolbox)
-PACKAGE_DATA = ("models/mnist-12-opset13.onnx", "models/MNIST-NOTICE.txt",
-                "models/mobilenet_v3_small.onnx", "models/MOBILENET-NOTICE.txt",
-                "models/bert_tiny.onnx", "models/BERT-NOTICE.txt",
-                # (lane w788) stats.qmc.Sobol's numbers past dimension 37 (tools/ops/gen_sobol_table.py), read by the core
-                # from the same directory (randstreams/sobol_numbers.mojo)
-                "models/sobol_directions.bin", "models/SOBOL-NOTICE.txt") + VD.packaged_names(ADAPTER / "models")
+# the package's data files (mojolearn/models/), the list of tools/ops/package_parts.py DATA
+PACKAGE_DATA = PP.DATA
 # THE LIBRARY CHOICE (adapters/select/mojolearn_select.c, the one place the rule lives): shipped beside the core
 # libraries with the package, and the columns file it reads (one column per line, the selector reads it line-wise)
 SELECT_SOURCE = ROOT / "adapters" / "select" / "mojolearn_select.c"
 SELECT_LIB = "libmojolearn_select"
-# THE PROGRAM FORM of the same file (2026-12-15), shipped beside the library: the adapters that link the core when they
-# are built (Rust's build.rs, Go's mojolearn_env.sh, C++'s CMake package) run `<lib>/mojolearn_select <lib>` to choose
-# the library to link, so the core archive with a vendor archive unpacked beside it links the present GPU's library
-# with no variable set. It is in the wheel so that the native archive (tools/ops/native_archive.py, which repackages
-# the wheels' lib/ byte for byte) carries the same bytes: one build, by tools/ops/capi_build.sh or the release job
-SELECT_PROGRAM = "mojolearn_select"
-# THE NATIVE COMMAND LINE (src/cli/, built by tools/ops/cli_program.py in the package step): the executable `mojolearn`
-# beside the libraries of the package's wheel, and so of the native archive every other language's package installs. It
-# opens the library at run time and no verification runs it, so it is in no library set's key (release_tool/carry.py)
-CLI_PROGRAM = cli_program.PROGRAM
-#: the programs of lib/ (no suffix marks them): shipped 0755, with a macOS minimum of their own
-PROGRAMS = (SELECT_PROGRAM, CLI_PROGRAM)
+# its program form, and every program of lib/ (tools/ops/package_parts.py says what each is)
+SELECT_PROGRAM = PP.SELECT_PROGRAM
+PROGRAMS = PP.PROGRAMS
 COLUMNS_FILE = "columns.json"
 
 # the platform tags. Linux: the glibc of the build box's image (runpod/base ubuntu 22.04: glibc 2.35, the tag the old
@@ -665,6 +640,34 @@ def runtime_files(platform, runtime, stage, tools, hm_py, rows, supplier=None):
     return {LIBDIR + "/" + d.name: d.read_bytes() for d in dsts}
 
 
+def package_part_files(platform, args, files, stage, tools, hm_py, rows, supplier):
+    """{arcname: bytes} of the parts (tools/ops/package_parts.py PARTS) for the package's wheel, whose files so far are
+    `files`. A part's program is relocated and staged for the owned host math as a runtime library is (in an experiment
+    build, whose runtime is as supplied, relocated only: no LIEF is at hand). A part adds files and changes none: one
+    that gives a member the package has, or a file of lib/ that is no program of the list, refuses the pack, so no
+    library's bytes ever depend on that file, which no key reads."""
+    carried = {n[len(LIBDIR) + 1:] for n in files if n.startswith(LIBDIR + "/")}
+
+    def place(name, src):
+        if supplier is None:
+            return runtime_files(platform, {name: src}, stage, tools, hm_py, rows)
+        relocate(platform, src, stage / name, tools)
+        return {LIBDIR + "/" + name: (stage / name).read_bytes()}
+
+    def not_carried(data):
+        needed = [d for d in dependencies(platform, data)[0] if classify(platform, d) == "bundle"]
+        return sorted({basename(platform, d) for d in needed} - carried)
+
+    made = PP.files(types.SimpleNamespace(platform=platform, stage=stage, options=PP.options(getattr(args, "part", None)),
+                                          place=place, not_carried=not_carried))
+    wrong = sorted(n for n in made if n in files
+                   or (n.startswith(LIBDIR + "/") and n[len(LIBDIR) + 1:] not in PROGRAMS))
+    if wrong:
+        raise SystemExit("capi_wheel: REFUSING: a part of tools/ops/package_parts.py gives %s, which is the package's own or a "
+                         "library's place" % ", ".join(wrong[:5]))
+    return made
+
+
 def project_extras(role, version, extras):
     """The extras of a wheel. The file-free Linux `mojolearn` forwards every extra of mojolearn-core, so that
     `pip install "mojolearn[torch]"`, which the docs give, installs torch there as on a Mac (the 0.9.1 builds before
@@ -785,7 +788,7 @@ def write_shipped_keys(libs, out, per_project, projects):
             shipped[name] = sha256_bytes(data)
             if LIB_RE.match(name) or UNIT_RE.match(name):
                 shipped_code[name] = content_identity.identity(bytes(data))
-            if not (LIB_RE.match(name) or UNIT_RE.match(name) or name.startswith(SELECT_LIB) or name == CLI_PROGRAM
+            if not (LIB_RE.match(name) or UNIT_RE.match(name) or name.startswith(SELECT_LIB) or name in PP.NOT_VERIFIED
                     or name.startswith("libMojolearnMath.") or name.endswith(".json")):
                 names.append(name)
         runtime_of[project] = names
@@ -946,13 +949,7 @@ def pack(args):
                 built_units[row["file"]] = row
             built_fronts = {f: r for f, r in (built_doc.get("fronts") or {}).items() if isinstance(r, dict)}
         unit_rows = []
-        # the native command line, built for this pack (--command; default: beside the libraries), a closure root too: its
-        # runtime ships with the package
-        cli = Path(args.command).resolve() if args.command else libs / CLI_PROGRAM
-        if not cli.is_file():
-            raise SystemExit("capi_wheel: %s is missing (the native command line: python3 tools/ops/cli_program.py build "
-                             "--out DIR)" % cli)
-        base_roots = [p for t in package_targets for p in roots.get(t, [])] + [cli]
+        base_roots = [p for t in package_targets for p in roots.get(t, [])]
         # libMojolearnMath is shipped from the libraries' directory (above), never looked up in the runtime directory
         own = {helper.name}
         base = closure(platform, base_roots + extra_roots, runtime_dir, already=own)
@@ -984,13 +981,7 @@ def pack(args):
                 files[LIBDIR + "/" + SELECT_PROGRAM] = (stage / SELECT_PROGRAM).read_bytes()
                 files[LIBDIR + "/" + shipped_helper.name] = shipped_helper.read_bytes()
                 files.update(runtime_files(platform, base, stage, tools, hm_py, host_math_rows, supplier))
-                # the native command line, relocated and staged for the owned host math as a runtime library is (in an
-                # experiment build, whose runtime is as supplied, relocated only: there is no LIEF at hand)
-                if supplier is None:
-                    files.update(runtime_files(platform, {CLI_PROGRAM: cli}, stage, tools, hm_py, host_math_rows))
-                else:
-                    relocate(platform, cli, stage / CLI_PROGRAM, tools)
-                    files[LIBDIR + "/" + CLI_PROGRAM] = (stage / CLI_PROGRAM).read_bytes()
+                files.update(package_part_files(platform, args, files, stage, tools, hm_py, host_math_rows, supplier))
             mine = [p for t in targets for p in roots.get(t, [])]
             if role not in ("full", "core") and mine:
                 files.update(runtime_files(platform, closure(platform, mine, runtime_dir, already=set(base) | own),
@@ -1131,8 +1122,9 @@ def pack(args):
 WHEEL_NAME = re.compile(r"^(?P<dist>[A-Za-z0-9_]+)-(?P<version>[^-]+)-py3-none-(?P<plat>[A-Za-z0-9_.]+)\.whl$")
 
 
-def audit_one(path, version):
-    """The problems of one wheel (a list of strings) and what it ships: (problems, info)."""
+def audit_one(path, version, require=()):
+    """The problems of one wheel (a list of strings) and what it ships: (problems, info). `require`: the parts of
+    tools/ops/package_parts.py the package step made, which the package's wheel must then hold."""
     problems = []
     m = WHEEL_NAME.match(path.name)
     if not m:
@@ -1229,6 +1221,8 @@ def audit_one(path, version):
             problems.append("%s: %s belongs to the old Python package" % (path.name, n))
         elif n.startswith(LIBDIR + "/"):
             libs[n[len(LIBDIR) + 1:]] = data[n]
+        elif PP.beside_lib(n):
+            continue   # (a part's file: PP.problems, below)
         elif n not in allowed:
             problems.append("%s: %s is not a file of the package (python_capi: the adapter's modules, %s, %s) nor a "
                             "library" % (path.name, n, ", ".join(PACKAGE_DATA), DIAGNOSTICS.name))
@@ -1268,6 +1262,8 @@ def audit_one(path, version):
                     "identities": {member: PS.CI.identity(data) for member, data in members}}
         del libs[n]
         libs.update(dict(members))
+    problems += ["%s: %s" % (path.name, p) for p in PP.problems(role in ("full", "core"), {n: data[n] for n in payload},
+                                                                wver, require)]
     if role in ("full", "core"):
         missing = allowed - set(payload)
         if missing:
@@ -1276,9 +1272,6 @@ def audit_one(path, version):
             if select not in libs:
                 problems.append("%s: no %s (the library choice, adapters/select/mojolearn_select.c)"
                                 % (path.name, select))
-        if CLI_PROGRAM not in libs:
-            problems.append("%s: no %s/%s (the native command line, tools/ops/cli_program.py)"
-                            % (path.name, LIBDIR, CLI_PROGRAM))
         entry = data.get(info_dir + "entry_points.txt", b"").decode()
         if "mojolearn = mojolearn_diagnostics:main" not in entry:
             problems.append("%s: no console script mojolearn = mojolearn_diagnostics:main" % path.name)
@@ -1629,7 +1622,7 @@ def audit_set(infos, notes=None):
 def audit(args):
     wheels = [Path(w).resolve() for w in args.wheels]
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(wheels))) as pool:
-        results = list(pool.map(lambda w: audit_one(w, args.version), wheels))
+        results = list(pool.map(lambda w: audit_one(w, args.version, getattr(args, "require", None) or ()), wheels))
     problems = [p for ps, _i in results for p in ps]
     infos = [i for _ps, i in results if i]
     notes = []
@@ -1899,8 +1892,8 @@ def main(argv=None):
     p.add_argument("--modes", default="identical,fast")
     p.add_argument("--version", default="")
     p.add_argument("--patchelf", default="")
-    p.add_argument("--command", default="",
-                   help="the native command line's program (tools/ops/cli_program.py build; default: LIBS/mojolearn)")
+    p.add_argument("--part", action="append", default=[], metavar="NAME=PATH",
+                   help="a part made for this pack (tools/ops/package_parts.py: %s); repeatable" % ", ".join(PP.NAMES))
     p.add_argument("--macos-floor", default=None,
                    help="macOS: the floor the wheel is tagged at (e.g. 15.0); a shipped library or Metal payload whose "
                         "minimum is above it refuses the pack (tools/ops/macos_floor.py)")
@@ -1908,6 +1901,8 @@ def main(argv=None):
     a.add_argument("wheels", nargs="+")
     a.add_argument("--version", default="")
     a.add_argument("--json", default="")
+    a.add_argument("--require", action="append", default=[], choices=PP.NAMES,
+                   help="a part the package step made: the package's wheel must hold it; repeatable")
     s = sub.add_parser("smoke")
     s.add_argument("--wheels", required=True)
     s.add_argument("--out", required=True)

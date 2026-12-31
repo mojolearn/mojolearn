@@ -206,6 +206,8 @@ def archive_one(wheel, out, mojo_package=None):
             if mojo_package is not None:
                 extra.append((MOJO_PLACE + "/" + MOJO_PACKAGE, Path(mojo_package).read_bytes()))
             extra += model_files(z, wheel.name)
+            # the parts' files outside lib/ (tools/ops/package_parts.py), beside lib/ as the models are: the wheel's bytes
+            extra += [(n[len(CW.IMPORT) + 1:], z.read(n)) for n in sorted(z.namelist()) if CW.PP.beside_lib(n)]
         with open(part, "wb") as raw, \
                 gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as gz, \
                 tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as tar:

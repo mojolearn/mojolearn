@@ -210,10 +210,10 @@ jobs:
           # is uploaded below as the Apple column's libraries
           pixi run -e default python3 tools/ops/cli_program.py build --out out/command-line --mojo mojo
           pixi run -e default python3 tools/ops/capi_wheel.py pack --platform macos --libs libs --out out/wheel \
-              --command out/command-line/mojolearn \
+              --part command-line=out/command-line/mojolearn \
               --runtime-dir "$PWD/.pixi/envs/default/lib" --modes "$MODES" \
               --macos-floor "$(python3 tools/ops/macos_floor.py --metal-minimum)"
-          pixi run -e default python3 tools/ops/capi_wheel.py audit out/wheel/*.whl --json out/wheel/audit.json
+          pixi run -e default python3 tools/ops/capi_wheel.py audit out/wheel/*.whl --json out/wheel/audit.json --require command-line
       # the libraries as one directory (units.json merged, the keys beside each library): what the release's Apple
       # column takes as --macos-libs (tools/release_capi.py smoke-macos; lane changed-only)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

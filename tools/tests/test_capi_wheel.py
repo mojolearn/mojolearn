@@ -129,7 +129,11 @@ def test_the_core_wheel_must_carry_the_selector_and_its_program(tmp_path):
     problems, _ = W.audit_one(w, "9.9.9")
     assert any("no mojolearn_select (the library choice" in p for p in problems)
     assert not any("no libmojolearn_select.so" in p for p in problems)
-    assert any("no mojolearn/lib/mojolearn (the native command line" in p for p in problems)
+    # the native command line is required only where the package step made it (audit --require command-line): a package
+    # without it is whole
+    assert not any("command line" in p for p in problems)
+    assert any("no mojolearn/lib/mojolearn (the native command line" in p
+               for p in W.audit_one(w, "9.9.9", ("command-line",))[0])
     assert W.executable("mojolearn/lib/mojolearn") and not W.executable("mojolearn/lib/mojolearn.json")
     assert W.executable("mojolearn/lib/mojolearn_select") and W.executable("libmojolearn_select.so")
     assert not W.executable("mojolearn/lib/columns.json")
