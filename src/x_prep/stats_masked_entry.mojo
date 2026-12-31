@@ -63,8 +63,9 @@ from core.fn_entry_kit import (
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.result_array import ResultNesting
-from core.result_store import result_at, result_field
+from core.result_store import result_at, result_field, result_release
 from core.special_d64 import sd_ndtri
+from core.tails64 import TAIL_TWO_SIDED, normal_p
 from x_prep.axis_plan import _Plan, _count, _plan_of
 from x_prep.fn_prog_run import fn_prog_run_kept, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_sel
@@ -622,6 +623,12 @@ def _limited(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
 # ================================================================================================ tests of one and two samples
 
 
+def _number_of(handle: Int, name: String) raises -> _F64P:
+    """The one float64 of field `name` of a RESULT, where it lies."""
+    var held = result_at(handle)
+    return _F64P(unsafe_from_address=Int(held[].arrays[result_field(held, name)].data.unsafe_ptr()))
+
+
 def _need_pairs(x: Int, y: Int, who: String) raises:
     if x != y:
         raise Error("ValueError: " + who + ": x and y must have the same number of values (their masks counted), got " + String(x)
@@ -690,12 +697,20 @@ def _t_tests(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var handle = native_descriptor_call(stats_fn_entry_v1, asked, ask.a, ask.q, ask.f)
     var missing = m.missing(0) + m.missing(1)
     var pairs = Float64(m.counted(0) * m.counted(1))
-    m.keep()
     if missing > 0:
         _missing_everywhere(handle)
-    else:
-        var held = result_at(handle)
-        var u = _F64P(unsafe_from_address=Int(held[].arrays[result_field(held, "statistic")].data.unsafe_ptr()))
+    elif q[unsafe_offset=_Q_ONE] != 0 and _number_of(handle, "statistic")[] == 0.5 * pairs:
+        # U is its mean: SciPy's module takes the half off all the same, |0 - 1/2| over the deviation, where stats' continuity term is 0
+        # there. The test of the greater alternative has that score: it takes the half off whatever U is
+        ask.q[6] = 2
+        var beside = native_descriptor_call(stats_fn_entry_v1, asked, ask.a, ask.q, ask.f)
+        var score = _number_of(beside, "zstatistic")[]
+        _number_of(handle, "zstatistic")[] = score
+        _number_of(handle, "pvalue")[] = normal_p(score, TAIL_TWO_SIDED)
+        result_release(beside)
+    m.keep()
+    if missing == 0:
+        var u = _number_of(handle, "statistic")
         u[] = min(u[], pairs - u[])
     _give(result, handle)
 
