@@ -501,9 +501,9 @@ def _open[KIND: Int, W: DType](inp: MutPointer[Scalar[W], MutAnyOrigin], st: Mut
         st[unsafe_offset=SE_ASK] = inp[unsafe_offset=0]
     elif KIND == EW_BRACKET_ROOT:
         var xl = inp[unsafe_offset=BI_XL0]
-        var xr = inp[unsafe_offset=BI_XR0] if _given(given, BI_XR0) else uadd(xl, unum[W, 1.0]())
         var low = _low[W](inp, given, BI_XMIN)
         var high = _high[W](inp, given, BI_XMAX)
+        var xr = inp[unsafe_offset=BI_XR0] if _given(given, BI_XR0) else _less_of(uadd(xl, unum[W, 1.0]()), high)
         var factor = _factor[W](inp, given, BI_FACTOR)
         if not ugt(factor, unum[W, 1.0]()):
             iw[unsafe_offset=IE_STATE] = Int32(EW_NO_FACTOR)
@@ -602,15 +602,15 @@ def ew_publish[KIND: Int, W: DType](st: MutPointer[Scalar[W], MutAnyOrigin], iw:
         if ugt(st[unsafe_offset=SE_X1], st[unsafe_offset=SE_X3]):
             _swap[W](st, SE_X1, SE_X3)
     else:
-        # the narrowest interval that holds a change of sign; without one, all that was searched
+        # the narrowest interval that holds a change of sign, the left one of two alike; without one, all that was searched
         var left = _side(0)
         var right = _side(1)
         var of_left = Int(iw[unsafe_offset=IE_SIDE]) == EW_DONE
         var of_right = Int(iw[unsafe_offset=IE_SIDE + 1]) == EW_DONE
-        var width_left = usub(st[unsafe_offset=left + SS_LAST], st[unsafe_offset=left + SS_X])
-        var width_right = usub(st[unsafe_offset=right + SS_X], st[unsafe_offset=right + SS_LAST])
-        var low = right + SS_LAST if of_right and (not of_left or ule(width_right, width_left)) else left + SS_X
-        var high = left + SS_LAST if of_left and (not of_right or ule(width_left, width_right)) else right + SS_X
+        var takes_left = of_left and (not of_right or ule(usub(st[unsafe_offset=left + SS_LAST], st[unsafe_offset=left + SS_X]),
+                                                          usub(st[unsafe_offset=right + SS_X], st[unsafe_offset=right + SS_LAST])))
+        var low = right + SS_LAST if of_right and not takes_left else left + SS_X
+        var high = left + SS_LAST if takes_left else right + SS_X
         var xl = st[unsafe_offset=low]
         var fl = st[unsafe_offset=low + 1]
         var xr = st[unsafe_offset=high]
