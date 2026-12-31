@@ -98,7 +98,9 @@ def test_a_missing_line_of_the_door_is_seen():
     unit = "unit == SPLIT_UNIT_DENSITY"
     assert unit in text
     lost = unanswered(text.replace(unit, "unit == SPLIT_UNIT_MSELCV"))
-    assert {entry.split(".")[0] for entry in lost} == {"cluster", "Birch", "FeatureAgglomeration"}
+    # (lane w1249 gave AgglomerativeClustering and HDBSCAN their rules, answered by the same unit)
+    assert {entry.split(".")[0] for entry in lost} == {"cluster", "Birch", "FeatureAgglomeration", "AgglomerativeClustering",
+                                                       "HDBSCAN"}
 
 
 def test_the_units_the_door_names_are_the_units_that_answer():
