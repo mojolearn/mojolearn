@@ -1,0 +1,371 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A LANGUAGE'S VIEW OF ONE PUBLIC OPERATION: the shared part (docs/plans/OPEN_WORK_0.9.2.md, "Language-neutral").
+
+The catalog holds what is true of an operation in every language once. What differs by language (how it is imported,
+made and called, what its declaration is, what comes back, how a refusal reaches the caller, who frees what) is a VIEW,
+written as data to catalog/languages/<language>/ by tools/ops/gen_catalog_languages.py. Each <language>_template.py
+(C: tools/ops/gen_core_header.py) has two functions for it:
+
+    view_entries(plans) -> [entry]     what this language's binding offers, by the template's own offer rules
+    describe_view(entry) -> view       that operation's view (VIEW_FIELDS); None when the template's writer leaves the
+                                       operation out of the binding (the generated file's LEFT line says why)
+
+A view never spells a declaration a second time. `describe_view` runs the template's own writer of the operation (the
+function that writes the binding's text) and reads the declaration out of what it wrote (`heads`), as mojo_template.py's
+`identifiers` reads names off its def lines; where the binding is a runtime call with no declaration (R's and MATLAB's
+methods), it reads the plan's positional order that the template hands the runtime (`call_arguments`). When a binding's
+spelling changes, its view changes with it.
+
+This module holds what the ten languages share: the entries, reading a declaration, the call a declaration allows, the
+words of an answer, and putting a view together. It writes no language's syntax: each template hands its own words
+(`VIEW`: how it says an import, a statement, an error, a lifetime).
+"""
+import re
+
+from adapter_templates import plan
+
+#: THE FIELDS OF A VIEW, all always present ("install" and "language" are the driver's, from its LANGUAGES table)
+VIEW_FIELDS = {
+    "path": (str, "the operation's path in the catalog"),
+    "kind": (str, "'estimator' or 'function'"),
+    "language": (str, "the language"),
+    "install": (str, "the command that installs the package"),
+    "import": (str, "the line that makes the name below usable"),
+    "construct": (str, "the statement that makes the model (an estimator; '' for a function)"),
+    "parameters": (dict, "{the catalog's parameter name: this language's spelling, with its type where the language has "
+                         "one}, of the parameters that are spelled otherwise here or are typed"),
+    "calls": (dict, "{a method's name, or 'call' for a function: the call with its required arguments}"),
+    "signatures": (dict, "{the same names, and 'construct': the whole declaration, every optional argument with it}"),
+    "inputs": (str, "what this language gives where an operation takes an array"),
+    "returns": (dict, "{the same names: what the call answers}"),
+    "errors": (str, "how a refusal reaches the caller"),
+    "lifetime": (str, "who frees what, and how"),
+    "limitations": (list, "what of this operation the language does not offer, and why"),
+    "example": (str, "the smallest program text that uses it, for data the caller has"),
+}
+#: the methods an example fits with, and the ones it answers with (the first the class has)
+FIT_METHODS = ("fit", "run")
+ANSWER_METHODS = ("predict", "transform", "forecast", "fit_predict", "fit_transform", "split", "search", "sample",
+                  "forward", "step")
+
+
+# ---- the operations and their paths --------------------------------------------------------------------------------
+
+
+def operation_path(e, classes):
+    """The catalog path of an estimator plan: its first public module and its name (`cluster.KMeans`); a named constructor
+    ("BpeTokenizer.from_files") is its class's path and the constructor's name. `classes`: {name: plan} of them all."""
+    made = e["constructs"]
+    if made and "." in e["name"] and made[0] in classes:
+        return "%s.%s" % (operation_path(classes[made[0]], classes), e["name"].split(".", 1)[1])
+    return ".".join(list(e.get("modules") or [])[:1] + [e["name"]])
+
+
+def entries(plans, estimators, functions, left, bodies=None):
+    """[entry] of what a language offers, in the manifest's order (the estimators, then the functions). `estimators` and
+    `functions`: the template's offered plans by core name and by path; `left`: its [(name, None or part, reason)];
+    `bodies`: {path: the class's spelling} of the functions the language has as a class's method only
+    (plan.method_bodies). An entry: {"kind", "path", "plan", "left": [(part, reason)], "owner" (the path of the class a
+    named constructor makes, or None), "body" (the class's spelling, or None), "plans" (`plans`: `subset`)}."""
+    classes = {e["name"]: e for e in plans["estimators"]}
+    parts = {}
+    for name, part, reason in left:
+        if part is not None:
+            parts.setdefault(name, []).append((str(part), str(reason)))
+    out = []
+    for e in plans["estimators"]:
+        offered = estimators.get(e["name"])
+        if offered is None:
+            continue
+        owner = classes.get(e["constructs"][0]) if e["constructs"] else None
+        out.append({"kind": "estimator", "path": operation_path(e, classes), "plan": offered,
+                    "left": parts.get(e["name"], []), "body": None, "plans": plans,
+                    "owner": operation_path(owner, classes) if owner is not None else None})
+    for f in plans["functions"]:
+        offered = functions.get(f["path"])
+        if offered is not None:
+            out.append({"kind": "function", "path": f["path"], "plan": offered, "left": parts.get(f["path"], []),
+                        "owner": None, "body": (bodies or {}).get(f["path"]), "plans": plans})
+    return out
+
+
+def subset(entry):
+    """The plans of a named constructor's entry alone: its class and itself, no function. A template that writes the
+    constructor inside its whole-file writer is run on these two, so that text too is the writer's own."""
+    keep = {entry["plan"]["name"], entry["plan"]["constructs"][0]}
+    return dict(entry["plans"], functions=[], constants=[],
+                estimators=[e for e in entry["plans"]["estimators"] if e["name"] in keep])
+
+
+def shown_methods(e, methods=None):
+    """[(the method's name in the catalog, its plan)] of an offered estimator's public methods, a name used once: a second
+    core method of one public name (Conv2d's forward_tensor beside forward) goes by its core name."""
+    out, seen = [], set()
+    for m in e["offered_methods"] if methods is None else methods:
+        if m["hidden"] or m["calls_functions"] or m.get("python_idiom"):
+            continue
+        name = m["name"] if m["public_taken"] or m["public"] in seen else m["public"]
+        if name not in seen:
+            seen.add(name)
+            out.append((name, m))
+    return out
+
+
+# ---- reading a declaration -----------------------------------------------------------------------------------------
+
+
+def closing(text, at, quotes='"', angle=False):
+    """The index in `text` of the bracket that closes the one opened just before `at` (strings between `quotes` skipped;
+    `angle`: < and > are brackets too, the > of -> not), or -1."""
+    opening, ending = "([{" + ("<" if angle else ""), ")]}" + (">" if angle else "")
+    depth, quoted, k = 1, None, at
+    while k < len(text):
+        ch = text[k]
+        if quoted:
+            if ch == "\\":
+                k += 1
+            elif ch == quoted:
+                quoted = None
+        elif ch in quotes:
+            quoted = ch
+        elif ch in opening:
+            depth += 1
+        elif ch in ending and not (ch == ">" and text[k - 1] in "-="):
+            depth -= 1
+            if depth == 0:
+                return k
+        k += 1
+    return -1
+
+
+def split(text, quotes='"', angle=False, marks=","):
+    """`text` cut at its top-level `marks` (none inside a bracket or a string), each piece stripped, empty ones out."""
+    out, start, k, quoted = [], 0, 0, None
+    while k < len(text):
+        ch = text[k]
+        if quoted:
+            if ch == "\\":
+                k += 1
+            elif ch == quoted:
+                quoted = None
+        elif ch in quotes:
+            quoted = ch
+        elif ch in "([{" or (angle and ch == "<"):
+            end = closing(text, k + 1, quotes, angle)
+            if end < 0:
+                break
+            k = end
+        elif ch in marks:
+            out.append(text[start:k].strip())
+            start = k + 1
+        k += 1
+    out.append(text[start:].strip())
+    return [piece for piece in out if piece]
+
+
+def heads(lines, pattern, quotes='"', angle=False):
+    """THE DECLARATIONS a template wrote: for each match of `pattern` (a regular expression that ends at the "(" opening
+    the argument list) in `lines`: {"match", "arguments": the text between that "(" and the ")" closing it, "after": the
+    rest of that line}."""
+    text = "\n".join(lines) if isinstance(lines, (list, tuple)) else lines
+    out = []
+    for hit in re.finditer(pattern, text, re.M):
+        end = closing(text, hit.end(), quotes, angle)
+        if end < 0:
+            continue
+        stop = text.find("\n", end)
+        out.append({"match": hit, "arguments": " ".join(text[hit.end():end].split()),
+                    "after": text[end + 1:stop if stop >= 0 else len(text)].strip()})
+    return out
+
+
+class NoDeclaration(Exception):
+    """The template wrote no declaration where its view looks for one: the writer's form changed. The generation stops
+    naming the operation; a view is never made up. (No ValueError: that is how some writers say they leave an operation
+    out of the binding, for which `describe_view` answers None.)"""
+
+
+def head(where, lines, pattern, quotes='"', angle=False):
+    """The first of `heads`, or NoDeclaration naming `where`."""
+    found = heads(lines, pattern, quotes, angle)
+    if not found:
+        raise NoDeclaration("%s: the template wrote no declaration of the form %s" % (where, pattern))
+    return found[0]
+
+
+def argument(piece, form):
+    """One argument of a declaration: {"name", "type", "default" (its text, or None), "variadic"}. `form`: where the name
+    is: "colon" (name: Type = default), "space" (name Type), "last" (Type name = default), "bare" (name = default)."""
+    default = None
+    if form in ("colon", "last", "bare"):
+        # (the first = that is no part of ==, => or a bracketed type: Iterator<Item = T>, List[...])
+        depth = 0
+        for k, ch in enumerate(piece):
+            if ch in "([{<":
+                depth += 1
+            elif ch in ")]}>" and piece[k - 1:k] != "-":
+                depth -= 1
+            elif ch == "=" and depth == 0 and piece[k + 1:k + 2] not in ("=", ">"):
+                piece, default = piece[:k].strip(), piece[k + 1:].strip()
+                break
+    variadic = "..." in piece or piece.startswith("*")
+    kind = ""
+    if form == "colon":
+        name, _, kind = piece.partition(":")
+        name = re.sub(r"^(?:var|mut|ref|imm|owned) ", "", name.strip())
+    elif form == "space":
+        name, _, kind = piece.partition(" ")
+    elif form == "last":
+        hit = re.match(r"^(.*?)([A-Za-z_]\w*)$", piece, re.S)
+        kind, name = (hit.group(1), hit.group(2)) if hit and hit.group(1).strip() else (piece, "")
+    else:
+        name = piece
+    return {"name": name.strip().lstrip("*").replace("...", ""), "type": kind.strip(), "default": default,
+            "variadic": variadic}
+
+
+def required_call(arguments, form, by_name="%s = %s", quotes='"', angle=False, skip=()):
+    """The arguments text of the shortest call a declaration's `arguments` allow: the required ones, each by its own name,
+    the keyword-only ones (after a bare "*" or a ";") by name with `by_name`. `skip`: names not given (the model itself)."""
+    out = []
+    keyword = False
+    for part, text in enumerate(split(arguments, quotes, angle, ";")):
+        keyword = keyword or part > 0 or arguments.lstrip().startswith(";")
+        for piece in split(text, quotes, angle):
+            if piece.startswith("*") or piece == "...":
+                # (a bare "*", Python's *items or R's ...: every later argument goes by name)
+                keyword = True
+                continue
+            a = argument(piece, form)
+            if a["variadic"] or a["default"] is not None or not a["name"] or a["name"] in skip:
+                continue
+            out.append(by_name % (a["name"], a["name"]) if keyword else a["name"])
+    return ", ".join(out)
+
+
+# ---- a call the runtime reads without a declaration ----------------------------------------------------------------
+
+
+def needed(m, name):
+    """Whether the method plan's argument `name` (an input, an array of its block or a value) must be given."""
+    for i in m["inputs"]:
+        if i["name"] == name:
+            return not i["optional"]
+    for a in m["arrays"]:
+        if a["name"] == name:
+            return not (a["optional"] or a["held"] or a["held_by"])
+    return any(p["name"] == name and p["required"] for p in m["params"])
+
+
+def call_arguments(m, order):
+    """(the required arguments given by position, the ones given by name) of a method plan whose runtime takes `order` by
+    position: the required names that open the order, then every other required one."""
+    names = [i["name"] for i in m["inputs"]] + [a["name"] for a in m["arrays"]] + [p["name"] for p in m["params"]]
+    wanted = [n for n in dict.fromkeys(names) if n and needed(m, n)]
+    given = []
+    for n in order:
+        if n not in wanted:
+            break
+        given.append(n)
+    return given, [n for n in wanted if n not in given]
+
+
+# ---- the words of an answer ----------------------------------------------------------------------------------------
+
+
+def _output_words(name, dtype, shape):
+    facts = " ".join(str(x) for x in (dtype, shape) if x)
+    return "%s (%s)" % (name, facts) if facts else name
+
+
+def answer_words(m, model="the model", several="its outputs by name: %s"):
+    """What a method plan's call answers, for a language whose declaration states no type: `model` for a fit, the one
+    output with its dtype and shape, or `several` of the outputs' names."""
+    outputs = [o for o in m["outputs"] if o["name"]]
+    if m["output_form"] == "self" and len(outputs) <= 1 and not m["result_object_attributes"]:
+        return model
+    if m["result_object_attributes"]:
+        return several % ", ".join(m["result_object_attributes"])
+    if len(outputs) > 1:
+        return several % ", ".join(o["name"] for o in outputs)
+    if m["output_form"] == "scalar":
+        return "a number"
+    one = outputs[0] if outputs else {"name": m["public"]}
+    return _output_words(one["name"], one.get("dtype") or m["output_dtype"], one.get("shape") or m["output_shape"])
+
+
+def function_answer_words(f, several="its outputs by name: %s"):
+    """What a function plan's call answers, as `answer_words`."""
+    outputs = [o for o in f["outputs"] if o["name"] not in f["sizes_outputs"]]
+    if not outputs:
+        return "nothing"
+    if len(outputs) > 1:
+        return several % ", ".join(o["name"] for o in outputs)
+    return _output_words(outputs[0]["name"], outputs[0]["dtype"], outputs[0].get("shape"))
+
+
+# ---- a view --------------------------------------------------------------------------------------------------------
+
+
+def limitation(part, reason):
+    """One limitation in words: the part of the operation, and the offer rule's reason without its marks."""
+    text = " ".join(reason.split())
+    text = re.sub(r"^(?:LEFT|Python|Julia|MATLAB|Lean|Rust|Go|R): ", "", re.sub(r"^LEFT: ", "", text))
+    return "%s: %s" % (part, text)
+
+
+def example(words, kind, imports, construct, calls):
+    """The smallest program text of a view, from the view's own import, construction and calls. `words`: the language's
+    "comment" (a line comment), "run" (a call as a statement) and "keep" (a call whose answer is kept)."""
+    out = imports.split("\n") if imports else []
+    if kind == "function":
+        return "\n".join(out + [words["keep"] % calls["call"]] if calls.get("call") else out)
+    out += construct.split("\n") if construct else []
+    fit = next((m for m in FIT_METHODS if m in calls), None)
+    if fit:
+        out.append(words["run"] % calls[fit])
+    answer = next((m for m in ANSWER_METHODS if m in calls), None)
+    if answer:
+        out.append(words["keep"] % calls[answer])
+    return "\n".join(out)
+
+
+def view(words, entry, imports, construct="", calls=None, signatures=None, returns=None, parameters=None,
+         limitations=()):
+    """A view from its pieces (VIEW_FIELDS, less "install" and "language", which the driver adds). `words`: the
+    template's VIEW."""
+    calls = calls or {}
+    return {"path": entry["path"], "kind": entry["kind"], "import": imports, "construct": construct,
+            "parameters": parameters or {}, "calls": calls, "signatures": signatures or {}, "inputs": words["inputs"],
+            "returns": returns or {}, "errors": words["errors"],
+            "lifetime": words["lifetime"] if entry["kind"] == "estimator" else words["function_lifetime"],
+            "limitations": list(limitations) + [limitation(p, r) for p, r in entry["left"]],
+            "example": example(words, entry["kind"], imports, construct, calls)}
+
+
+def body_view(words, entry):
+    """The view of a function this language has as a class's method or constructor only (plan.method_bodies)."""
+    return view(words, entry, "", limitations=["This language offers it as %s, not as a function of its own."
+                                               % entry["body"]])
+
+
+def problems(made):
+    """What is wrong with a view, in words ([] for a whole one): a missing or unknown field, one of another type, a call
+    with no signature."""
+    out = ["no field %s" % k for k in VIEW_FIELDS if k not in made]
+    out += ["an unknown field %s" % k for k in made if k not in VIEW_FIELDS]
+    out += ["%s is a %s, not a %s" % (k, type(made[k]).__name__, form.__name__)
+            for k, (form, _doc) in VIEW_FIELDS.items() if k in made and not isinstance(made[k], form)]
+    if out:
+        return out
+    out += ["the call %s has no signature" % k for k in made["calls"] if not made["signatures"].get(k)]
+    if made["kind"] == "estimator" and not made["construct"]:
+        out.append("an estimator with no construction")
+    if made["kind"] == "function" and not made["calls"] and not made["limitations"]:
+        out.append("a function with neither a call nor the reason it has none")
+    return out
+
+
+def method_bodies(functions, class_forms=False):
+    """plan.method_bodies, for a template's `view_entries`."""
+    return plan.method_bodies(functions, class_forms)

@@ -54,6 +54,7 @@ import struct
 from adapter_templates import names
 from adapter_templates import plan
 from adapter_templates import cross_language
+from adapter_templates import views
 
 LANG = "matlab"
 ROOT = "matlab/mojolearn/"
@@ -2139,6 +2140,89 @@ def render(manifest, conformance, function_conformance=None):
     # (lane adapters-thin Layer 3: no tests/conformance_generated.m / function_conformance_generated.m: run_tests.m
     # reads src/capi/tests/conformance.cases itself)
     return out
+
+
+# ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
+
+#: MATLAB's words in a view: data for the catalog and the language's page
+VIEW = {
+    "inputs": "a numeric or logical matrix (a row per sample), a sparse matrix, a rows x steps x features array, or a table; "
+              "a classifier's y may be a cell of texts, a string array or a categorical",
+    "errors": "a MATLAB error whose identifier is mojolearn:<class> (mojolearn:ValueError, mojolearn:TypeError, ...) and "
+              "whose message is the library's",
+    "lifetime": "a model is a handle object: delete(model) frees its native memory now, or its last reference going does; "
+                "input arrays are read during the call only",
+    "function_lifetime": "nothing to free: the answers are MATLAB values",
+    "comment": "%% %s", "run": "%s;", "keep": "answer = %s;",
+}
+
+
+def view_entries(plans):
+    """The catalog entries this toolbox offers (views.entries), by the offer `render` uses. A named constructor's plan
+    carries its static method's name ("matlab_ctor")."""
+    estimators, functions, _constants, _folders, left = offer_all(plans)
+    offered = {e["name"]: e for e in estimators}
+    for e in estimators:
+        offered.update((c["name"], dict(c, matlab_ctor=ctor)) for ctor, c in e["matlab_ctors"])
+    return views.entries(plans, offered, {f["path"]: f for f in functions}, left, plan.method_bodies(functions))
+
+
+def _view_pairs(given):
+    return ["%s, %s" % (m_str(n), n) for n in given]
+
+
+def describe_view(entry):
+    """The view of one catalog entry (views.VIEW_FIELDS). A function's and a class's call line are read from the help text
+    the writers above give; a method takes `varargin`, so its call is the order its data hand the runtime (`method_info`
+    "positional", `rich_info`'s), its keywords as name-value pairs."""
+    if entry["body"]:
+        return views.body_view(VIEW, entry)
+    p, where = entry["plan"], "matlab_template: %s" % entry["path"]
+    if entry["kind"] == "function":
+        name = matlab_qualified(p)
+        found = views.head(where, function_file(p), r"^%%   \[[^\n\]]*\] = %s\(" % re.escape(name), "'\"")
+        wanted = [n for n, form, _keyword_only in p["signature_takes"] if form in ("array", "required")]
+        first = []
+        for n in p["signature_positional"]:
+            if n not in wanted:
+                break
+            first.append(n)
+        return views.view(VIEW, entry, "",
+                          calls={"call": "%s(%s)" % (name, ", ".join(
+                              first + _view_pairs(n for n in wanted if n not in first)))},
+                          signatures={"call": "%s; the names: %s" % (
+                              found["match"].group(0).lstrip("% ") + found["arguments"] + ")",
+                              ", ".join(n for n, form, _keyword_only in p["signature_takes"] if form != "dst"))},
+                          returns={"call": views.function_answer_words(p, "its outputs in this order: %s")})
+    required = [q["name"] for q in p["params"] if q["required"]]
+    if p["constructs"]:
+        name = "mojolearn.%s.%s" % (p["constructs"][0], p["matlab_ctor"])
+        return views.view(VIEW, entry, "", "model = %s(%s);" % (name, ", ".join(_view_pairs(required))),
+                          signatures={"construct": "%s(Name, Value, ...); the names: %s" % (
+                              name, ", ".join(q["name"] for q in p["params"]))})
+    found = views.head(where, estimator_file(p), r"^%%   m = mojolearn\.%s\(" % re.escape(p["name"]), "'\"")
+    data = [p["construct_input"]] if p["construct_input"] else []
+    construct = "model = mojolearn.%s(%s);" % (p["name"], ", ".join(data + _view_pairs(required)))
+    signatures = {"construct": "mojolearn.%s(%s); the names: %s" % (p["name"], found["arguments"], ", ".join(
+        q["name"] for q in p["params"]))}
+    named = {m["name"]: name for name, m in p["matlab_methods"]}
+    calls, returns = {}, {}
+    for shown, m in views.shown_methods(p, [m for m in p["methods"] if m["name"] in named or (
+            m["name"] in RUNTIME_VERBS and matlab_method_reason(m) is None and not m["constructor_fit"])]):
+        name = named.get(m["name"], m["name"])
+        if m["protocol"] in ("getitem", "setitem"):
+            calls[shown] = signatures[shown] = "model.%s(%s)" % (name, "i" if m["protocol"] == "getitem" else "key, value")
+        else:
+            order = (m["positional"] if m["label_sets"] else m["rich_positional_order"] if m["rich"]
+                     else m["positional_all"])
+            first, rest = views.call_arguments(m, order)
+            calls[shown] = "model.%s(%s)" % (name, ", ".join(first + _view_pairs(rest)))
+            keywords = [n for n in dict.fromkeys([i["name"] for i in m["inputs"]] + [q["name"] for q in m["params"]])
+                        if n not in order]
+            signatures[shown] = "model.%s(%s)%s" % (name, ", ".join(list(order) + (["Name, Value, ..."] if keywords else [])),
+                                                    "; the names: " + ", ".join(keywords) if keywords else "")
+        returns[shown] = views.answer_words(m, "the model, fitted in place", "its outputs in this order: %s")
+    return views.view(VIEW, entry, "", construct, calls, signatures, returns)
 
 
 #: the hand-written MEX gateway, whose core calls the words header lists (gateway_entries)

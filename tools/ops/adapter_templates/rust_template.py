@@ -68,6 +68,7 @@ from pathlib import Path
 from adapter_templates import plan
 from adapter_templates import forms_expect
 from adapter_templates import cross_language
+from adapter_templates import views
 # THE ONE NAME RULE (lane adapter-names): every Rust identifier of a manifest name goes through name_rule.ident("rust",
 # ...) by rust_ident / type_ident / camel / the constant name below (imported under this name: `names` is the local
 # Names table of many functions here)
@@ -4219,6 +4220,123 @@ def render(manifest, conformance, function_conformance=None):
     out[FORMS_OUT] = forms_typed_rs(plans)
     out[cross_language.RUNNERS["rust"]] = cross_language_rs(plans)  # the one-time cross-language identity test's
     return out
+
+
+# ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
+
+#: Rust's words in a view: data for the catalog and the language's page
+VIEW = {
+    "inputs": "a mojolearn::MatrixView::new(&data, rows, cols)? over a slice of f32, f64, i32 or i64 (or a slice, for a "
+              "vector), a mojolearn::SparseMatrix, or a &mojolearn::Table; borrowed, never copied by the crate",
+    "errors": "every call returns mojolearn::Result; the Error's text is the library's message and its kind() the class "
+              "(ErrorKind::ValueError, TypeError, ...)",
+    "lifetime": "the model frees its native memory when it is dropped, or now by release(); input arrays are borrowed for "
+                "the call, and an array the model keeps is borrowed for the model's life (the type says so)",
+    "function_lifetime": "arrays are borrowed for the call; the answer owns its memory",
+    "comment": "// %s", "run": "%s;", "keep": "let answer = %s;",
+}
+#: a typed setter's row of a builder (`setters!`): its Rust name, its type and the core's name of the parameter
+_VIEW_SETTER = re.compile(r'^(?:.*\] | +)(\w+)\((.*)\) c"([^"\n]+)" => \|value\|', re.M)
+_VIEW_FN = r"^ *pub fn (\w+)(?:<[^\n(]*>)?\("
+
+
+def view_entries(plans):
+    """The catalog entries this crate offers (views.entries). The two whole files are written first, once: the crate's
+    names (the `_upper` and trailing `_` of a taken one) are given in the files' order, and FORMS holds them."""
+    for table in FORMS.values():
+        table.clear()
+    estimators, left = rust_offered(plans)
+    functions, functions_left = rust_functions(plans)
+    texts = {"estimators": estimators_text(plans), "functions": functions_text(plans)}
+    texts["cells"] = {hit.group(1): hit.start() for hit in
+                      re.finditer(r'FunctionCell::(?:new|formed)\(c"([^"\n]+)"', texts["functions"])}
+    texts["structs"] = set(STRUCT_NAMES)
+    out = views.entries(plans, {e["name"]: e for e in estimators}, {f["path"]: f for f in functions},
+                        left + functions_left, plan.method_bodies(functions))
+    return [dict(entry, texts=texts) for entry in out]
+
+
+def _view_signature(found):
+    return "%s%s) %s" % (found["match"].group(0).strip(), found["arguments"], found["after"].rstrip("{").strip())
+
+
+def _view_answer(found):
+    """The type a declaration answers: what follows its "->"."""
+    return found["after"].rstrip("{").strip().replace("-> ", "", 1)
+
+
+def describe_view(entry):
+    """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give."""
+    if entry["body"]:
+        return views.body_view(VIEW, entry)
+    p, where, texts = entry["plan"], "rust_template: %s" % entry["path"], entry["texts"]
+    if entry["kind"] == "function":
+        made = FORMS["functions"].get(p["path"])
+        if made is None:
+            return None  # (functions_text leaves it out, with its reason)
+        end = texts["cells"][p["path"]]
+        start = texts["functions"].rfind("pub fn %s<'a>(" % made["ident"], 0, end)
+        text = texts["functions"][start:end]
+        found = views.head(where, text, _VIEW_FN)
+        answer = views.heads(text, r"^ *pub fn call\(")
+        spelled = "::".join(("mojolearn", "functions") + module_path(p["module"], where) + (made["ident"],))
+        return views.view(VIEW, entry, "use mojolearn::{MatrixView, Value};",
+                          calls={"call": "%s(%s).call()?" % (spelled, ", ".join(r[0] for r in made["required"]))},
+                          signatures={"call": _view_signature(found)},
+                          returns={"call": _view_answer(answer[0]) if answer else "Result<Outputs>"},
+                          parameters={core: ".%s(%s)" % (name, ty) for core, (name, ty) in made["optional"].items()})
+    if p["constructs"]:
+        cls, method = p["constructs"]
+        at = texts["estimators"].find("/// Python's `%s.%s(...)`: " % (cls, method))
+        if at < 0:
+            return None  # (estimators_text leaves it out, with its reason)
+        found = views.head(where, texts["estimators"][at:at + 20000], _VIEW_FN)
+        given = "".join(".with(%s, %s)" % (rust_str(q["name"]), rust_ident(q["name"], where)) for q in p["params"]
+                        if q["required"])
+        return views.view(VIEW, entry, "use mojolearn::%s;" % rust_type(cls, where),
+                          "let mut model = mojolearn::%s::%s(mojolearn::Params::new()%s)?;" % (
+                              rust_type(cls, where), found["match"].group(1), given),
+                          signatures={"construct": _view_signature(found)})
+    if p["name"] not in texts["structs"]:
+        return None  # (estimators_text leaves it out, with its reason)
+    name = rust_type(p["name"], where)
+    text = "\n".join(estimator_rs(p))
+    setters = {core: (ident, ty) for ident, ty, core in _VIEW_SETTER.findall(text)}
+    builds = views.heads(text, r"^    pub fn build(?:<[^\n(]*>)?\(")
+    arguments = views.required_call(builds[0]["arguments"], "colon", angle=True, skip=("self",)) if builds else ""
+    built = "".join(".%s(%s)" % (setters[q["name"]][0], rust_ident(q["name"], where)) for q in p["params"]
+                    if q["required"] and q["name"] in setters)
+    signatures = {"construct": "%s::builder() -> %sBuilder; %s" % (name, name, _view_signature(builds[0]) if builds else
+                                                                  "pub fn build(self) -> Result<%s>" % name)}
+    calls, returns, missing = {}, {}, []
+    taken = Names(name, LANGUAGE_WORDS, struct_helpers(p))
+    shown = {m["name"]: public for public, m in views.shown_methods(p, [m for m, _k, _d in p["rust_methods"]])}
+    for m, kind, detail in p["rust_methods"]:
+        if m["constructor_fit"]:
+            continue
+        try:
+            lazy = iterated_rs(p, m)
+            lines = lazy_rs(m, lazy, taken) if lazy else method_rs(p, m, kind, detail, "CELL", taken)
+        except (TemplateError, KeyError) as why:
+            missing.append(views.limitation(m["name"], str(why)))
+            continue
+        if m["name"] not in shown:
+            continue  # (the adapter's own call: named, so that the names after it are the file's)
+        public = shown[m["name"]]
+        written = views.heads(lines, _VIEW_FN)
+        if not written:
+            raise views.NoDeclaration("%s.%s: the template wrote no method" % (where, public))
+        first = written[0]
+        ident = first["match"].group(1)
+        calls[public] = "model.%s(%s)?" % (ident, views.required_call(first["arguments"], "colon", angle=True,
+                                                                      skip=("&self", "&mut self", "&'a self")))
+        # (the form that also takes the weights and the keywords, beside it)
+        signatures[public] = "; ".join(_view_signature(h) for h in written
+                                       if h is first or h["match"].group(1) == variant_name(ident, "_with"))
+        returns[public] = _view_answer(first)
+    return views.view(VIEW, entry, "use mojolearn::{MatrixView, %s};" % name,
+                      "let mut model = %s::builder()%s.build(%s)?;" % (name, built, arguments), calls, signatures, returns,
+                      {core: ".%s(%s)" % made for core, made in setters.items()}, missing)
 
 
 class UnusedParameter(Exception):

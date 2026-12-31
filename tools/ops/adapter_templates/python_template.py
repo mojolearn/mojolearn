@@ -54,6 +54,7 @@ from pathlib import Path  # (lane thin6-core, item 5: the C header the declarati
 from adapter_templates import names as name_rule  # (not `names`: a local of several functions here)
 from adapter_templates import plan
 from adapter_templates import cross_language
+from adapter_templates import views
 
 LANG = "python"
 PKG = "python_capi"
@@ -4943,3 +4944,97 @@ def render(manifest, conformance, function_conformance=None):
             MOD + "/_generated_functions.py": functions_py(plans),
             MOD + "/__main__.py": main_py(plans),
             PKG + "/tests/test_stub_forms_typed.py": forms_typed_py(plans)}
+
+
+# ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
+
+#: Python's words in a view: data for the catalog and the language's page
+VIEW = {
+    "inputs": "a NumPy array, a list, a pandas DataFrame, a SciPy sparse matrix where the operation takes one, or a "
+              "PyTorch, JAX, TensorFlow or CuPy array (through DLPack); rows are samples",
+    "errors": "a Python exception of the class the library names (ValueError, TypeError, NotFittedError, ...) with the "
+              "library's message; warnings are Python warnings",
+    "lifetime": "an estimator's native memory is freed when it is collected, or now by close() or a with block; an array "
+                "given to a constructor is kept, not copied, until then",
+    "function_lifetime": "nothing to free: the answers are Python and NumPy objects",
+    "comment": "# %s", "run": "%s", "keep": "answer = %s",
+}
+#: the call of a method offered as Python's own protocol (PROTOCOLS), on `model`
+VIEW_PROTOCOLS = {"__len__": "len(model)", "__iter__": "iter(model)", "__getitem__": "model[%s]", "__call__": "model(%s)",
+                  "__contains__": "%s in model", "__setitem__": "model[%s] = %s"}
+
+
+def view_entries(plans):
+    """The catalog entries this package offers (views.entries), by the offer `render` uses. A named constructor's plan
+    carries its Python name ("ctor_name")."""
+    estimators, left = python_offered(plans)
+    functions, functions_left = python_functions(plans, package_names(estimators))
+    offered = {e["name"]: e for e in estimators}
+    for e in estimators:
+        offered.update((c["name"], c) for c in e["named_ctors"] + e.get("maker_defs", []))
+    return views.entries(plans, offered, {f["path"]: f for f in functions}, left + functions_left,
+                         method_bodies(functions))
+
+
+def _view_arguments(arguments, params):
+    """A generated def's arguments as a reader sees them: without self / cls, each default object the module keeps in a
+    table (`_D...[k]`) as the default it holds."""
+    plans_of = {p["name"]: p for p in params}
+    out = []
+    for piece in views.split(arguments, "'\""):
+        name, eq, default = piece.partition("=")
+        if name in ("self", "cls"):
+            continue
+        if eq and re.match(r"^_\w+\[\d+\]$", default) and name in plans_of:
+            piece = "%s=%s" % (name, default_literal(plans_of[name]))
+        out.append(re.sub(r"(?<!\w)(-?)_(INF|NAN)\b", lambda hit: 'float("%s%s")' % (hit.group(1), hit.group(2).lower()),
+                          piece))
+    return ", ".join(out)
+
+
+def describe_view(entry):
+    """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give."""
+    if entry["body"]:
+        return views.body_view(VIEW, entry)
+    p, where = entry["plan"], "python_template: %s" % entry["path"]
+    spelled = "mojolearn." + entry["path"]
+
+    def required(arguments):
+        return views.required_call(arguments, "bare", "%s=%s", "'\"")
+
+    if entry["kind"] == "function":
+        # (the first def: a function Python spells as a class, `_record_type`, has its maker's)
+        found = views.head(where, function_lines(p), r"^def \w+\(", "'\"")
+        given = _view_arguments(found["arguments"], p["params"])
+        return views.view(VIEW, entry, "import mojolearn", calls={"call": "%s(%s)" % (spelled, required(given))},
+                          signatures={"call": "%s(%s)" % (spelled, given)},
+                          returns={"call": function_answer_words(p)})
+    if p["constructs"]:
+        found = views.head(where, named_ctor_lines(p, p["constructs"][0], "", bool(entry["owner"]) and "." in p["name"]),
+                           r"^def %s\(" % re.escape(p["ctor_name"]), "'\"")
+        given = _view_arguments(found["arguments"], p["params"])
+        return views.view(VIEW, entry, "import mojolearn", "model = %s(%s)" % (spelled, required(given)),
+                          signatures={"construct": "%s(%s)" % (spelled, given)})
+    found = views.head(where, class_lines(p), r"^    def __init__\(", "'\"")
+    given = _view_arguments(found["arguments"], p["params"])
+    calls, signatures, returns = {}, {"construct": "%s(%s)" % (spelled, given)}, {}
+    for name, m in views.shown_methods(p):
+        public = def_name(m)
+        written = views.head("%s.%s" % (where, name), method_lines(p, m), r"^    def %s\(" % re.escape(public), "'\"")
+        takes = _view_arguments(written["arguments"], m["params"])
+        form = VIEW_PROTOCOLS.get(public)
+        if form is None:
+            calls[name] = "model.%s(%s)" % (public, required(takes))
+        else:
+            items = [views.argument(a, "bare")["name"] for a in views.split(takes, "'\"")]
+            calls[name] = (form % tuple(items[:2]) if form.count("%s") == 2 else form % required(takes)
+                           if "%s" in form else form)
+        signatures[name] = "%s(%s)" % (public, takes)
+        returns[name] = views.answer_words(m, "the estimator itself", "a tuple, its items also by name: %s")
+    return views.view(VIEW, entry, "import mojolearn", "model = %s(%s)" % (spelled, required(given)), calls, signatures,
+                      returns)
+
+
+def function_answer_words(f):
+    """What a function's call answers in Python (views.function_answer_words)."""
+    return views.function_answer_words(f, "a tuple or a result object, its items by name: %s")

@@ -489,6 +489,132 @@ def render(data):
     return "\n".join(out) + "\n"
 
 
+# ---- the catalog's view of an operation in C (adapter_templates/views.py) --------------------------------------------
+#
+# C has no function of an operation's own: every operation is reached BY NAME through the few functions below, whose
+# argument lists are read from the header's model, so a view gives each one exactly the arguments the header declares.
+
+#: C's words in a view: data for the catalog and the language's page
+VIEW = {
+    "inputs": "a pointer with its rows, columns (or rank and shape) and a MOJOLEARN_DTYPE_* word, row after row unless the "
+              "word carries MOJOLEARN_LAYOUT_COLUMN_MAJOR",
+    "errors": "a nonzero return; mojolearn_core_last_error(text, sizeof text) then gives the message, beginning with its "
+              "class (ValueError, TypeError, ...)",
+    "lifetime": "the caller owns the model and frees it with mojolearn_member_free(family, model), and each result with "
+                "mojolearn_result_free(result); an array is read during the call only",
+    "function_lifetime": "the caller frees the result with mojolearn_result_free(result); an array is read during the call "
+                         "only",
+    "comment": "/* %s */", "run": "if (%s) fail();",
+    "keep": "if (%s) fail();  /* the outputs are fields of `result`: mojolearn_result_get */",
+}
+_VIEW_ITEMS = {}
+
+
+def _c_call(function, given):
+    """The C call of the header's `function` with `given` {argument name: text}: every other argument absent (NULL for a
+    pointer, 0 for a word). An argument the header does not declare is refused."""
+    if not _VIEW_ITEMS:
+        data, found = model()
+        if found:
+            raise ValueError("gen_core_header: the header's inputs have problems: %s" % "; ".join(found[:5]))
+        _VIEW_ITEMS.update((item["function"], item) for item in data["items"] if "function" in item)
+    declared = [c_arg(d) for line in _VIEW_ITEMS[function]["args"] for d in line]
+    unknown = sorted(set(given) - {name for _kind, name in declared})
+    if unknown:
+        raise ValueError("gen_core_header: %s has no argument %s" % (function, ", ".join(unknown)))
+    return "%s(%s)" % (function, ", ".join(given.get(name, "NULL" if "*" in kind else "0") for kind, name in declared))
+
+
+def view_entries(plans):
+    """The catalog entries the C interface serves (views.entries): every estimator, method and function the core routes."""
+    from adapter_templates import plan, views
+    estimators, left = plan.offered_plans(plans["estimators"])
+    functions = {f["path"]: f for f in plans["functions"] if not f["c_pending"]}
+    return views.entries(plans, {e["name"]: e for e in estimators}, functions, left)
+
+
+def describe_view(entry):
+    """The view of one catalog entry (views.VIEW_FIELDS)."""
+    from adapter_templates import views
+    p = entry["plan"]
+    include = '#include "mojolearn_core.h"'
+
+    def values(params, count):
+        # the named values a call must give: parallel arrays, one place per value (MOJOLEARN_VALUE_* says which is read)
+        wanted = [q for q in params if q["required"] and q["reading"] not in ("held_arrays", "named_arrays")
+                  and not q["array_block"]]
+        if not wanted:
+            return {}, []
+        words = {count: str(len(wanted)), "kinds": "kinds", "numbers": "numbers", "integers": "integers",
+                 "texts": "texts", "tuples": "tuples"}
+        if any(set(q["value"].split("|")) & {"estimator", "estimator_list", "tree", "bytes"} for q in wanted):
+            words["handles"] = "handles"
+        return words, [q["name"] for q in wanted]
+
+    def block(names, dtypes="array_dtypes"):
+        return {"n_arrays": str(len(names)), "array_keys": "array_keys", "arrays": "arrays", "ranks": "ranks",
+                "shapes": "shapes", dtypes: dtypes} if names else {}
+
+    def table(name, names):
+        return ["const char *%s[] = {%s};" % (name, ", ".join('"%s"' % n for n in names))] if names else []
+
+    def signature(function, keywords, arrays):
+        return "%s, as mojolearn_core.h declares it; keywords: %s; arrays: %s" % (
+            function, ", ".join(keywords) or "none", ", ".join(arrays) or "none")
+
+    if entry["kind"] == "function":
+        words, names = values(p["params"], "n")
+        arrays = [a["name"] for a in p["arrays"] if not a["optional"] and not a["part_of"] and not a["adapter_filled"]]
+        given = dict(words, function="function", result="&result", **block(arrays, "dtypes"))
+        if names:
+            given["keys"] = "keys"
+        call = "%s || %s" % (_c_call("mojolearn_function_find", {"name": '"%s"' % p["path"], "function": "&function"}),
+                             _c_call("mojolearn_function_call", given))
+        return views.view(VIEW, entry, include, calls={"call": call},
+                          signatures={"call": signature("mojolearn_function_call", [q["name"] for q in p["params"]],
+                                                        [a["name"] for a in p["arrays"]])},
+                          returns={"call": "0, or nonzero for a refusal; in *result: " + views.function_answer_words(p)})
+    words, names = values(p["params"], "n")
+    held = [q["name"] for q in p["params"] if q["reading"] in ("held_arrays", "named_arrays")]
+    if p["construct_input"] and p["construct_input"] != "data":
+        held.append(p["construct_input"])
+    given = dict(words, name='"%s"' % p["name"], family="&family", state="&model", **block(held))
+    if names:
+        given["keys"] = "keys"
+    if p["construct_input"] == "data":
+        given.update(x="data", rows="rows", cols="cols", x_dtype="MOJOLEARN_DTYPE_F32")
+    maker = ("mojolearn_estimator_new_with_block" if held or p["construct_input"] else
+             "mojolearn_estimator_new_with_handles" if "handles" in words else "mojolearn_estimator_new_named")
+    construct = ["int64_t family = 0, model = 0;"] + table("keys", names) + table("array_keys", held)
+    construct.append("if (%s) fail();" % _c_call(maker, given))
+    calls, signatures, returns = {}, {"construct": signature(maker, [q["name"] for q in p["params"]], held)}, {}
+    for shown, m in views.shown_methods(p):
+        if m["constructor_fit"]:
+            continue
+        inputs = {i["name"] for i in m["inputs"] if not i["optional"]}
+        words, names = values(m["params"], "n_keywords")
+        arrays = [a["name"] for a in m["arrays"] if not a["optional"]]
+        given = dict(words, family="family", state="model", op="MOJOLEARN_OP_%s" % m["op"], **block(arrays))
+        if names:
+            given["keywords"] = "keywords"
+        if "X" in inputs and not m["ragged"]:
+            given.update(x="X", rows="rows", cols="cols", x_dtype="MOJOLEARN_DTYPE_F32")
+        if "y" in inputs and not m["ragged"]:
+            given.update(y="y", y_rows="rows", y_cols="1", y_dtype="MOJOLEARN_DTYPE_F32")
+        fits = m["output_form"] == "self"
+        if not fits:
+            given["result"] = "&result"
+        if m["fit_output"]:
+            given["flags"] = "MOJOLEARN_OP_%s + 1" % m["fit_output"]
+        elif m["query"] is not None:
+            given["flags"] = "%d + 1" % m["query"]
+        calls[shown] = _c_call("mojolearn_member_call_named", given)
+        signatures[shown] = signature("mojolearn_member_call_named", [q["name"] for q in m["params"]],
+                                      [a["name"] for a in m["arrays"]])
+        returns[shown] = "0, or nonzero for a refusal" + ("" if fits else "; in *result: " + views.answer_words(m))
+    return views.view(VIEW, entry, include, "\n".join(construct), calls, signatures, returns)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="compare only; rc 1 on any difference or problem")
