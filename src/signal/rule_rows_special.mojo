@@ -10,7 +10,10 @@ autograd/rule_family.mojo asks a family for them.
                                         function_rules_special.mojo (the differentiator's own vocabulary: an expression of
                                         any family may name a special function)
   signal/rules_orders.mojo              a complex answer, or one for every order (20600)
-  signal/rules_special_written.mojo     voigt_profile, zetac, sph_harm_y; utils.extmath.softmax
+  signal/rules_special_written.mojo     voigt_profile, zetac, sph_harm_y, sph_harm_y_all; utils.extmath.softmax
+  signal/rules_shapes.mojo              the distribution functions in their shapes and their inverses in one (20650)
+  signal/rules_characteristic.mojo      characteristic values, Mathieu's coefficients, Gauss' nodes, elliprj (20651)
+  signal/rules_ellipsoidal.mojo         the ellipsoidal harmonics (20652)
   signal/rules_running.mojo             cumsum, cumprod (8963), whose table is this unit's too
 
 WHICH UNIT COMPILES IT: `special`, which holds the tables of signal/function_rows_special*.mojo; it answers for the functions of
@@ -21,20 +24,30 @@ THE FIRST TWO WRITE THEIR PROGRAMS THEMSELVES, over an expression's graph or as 
 module answers BUILD for them (`_direct`). A statement of another rule differentiates an elementwise special function by its
 row, without asking (autograd/function_rule_state.mojo).
 
+A FUNCTION WITH A ROW AND A STATEMENT (betainc, mathieu_a ..): the row serves what it can; where a gradient is asked in an argument
+the row marks "-", the statement of `_beside_find` answers for every argument of the node.
+
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from core.member_schema_types import SCHEMA_VALUE_NONE
 from autograd.function_node_words import FnGuard
-from autograd.function_rule_kit import RuleBuild, RuleCall
+from autograd.function_rule_kit import RuleBuild, RuleCall, rule_built
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rules_expr import fn_row_programs, fn_special_programs, fn_special_rule, fn_special_words
 from autograd.nn_cbw import _split_nodes
 from autograd.program import OpsProgram
 from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_BUILD
-from autograd.rule_family import RuleFamily, family_opened, rule_rows_of
+from autograd.rule_family import RuleFamily, family_call, family_opened, family_stated, rule_rows_of
 from autograd.rule_op_words import ROW_ADJOINT_LOGSUMEXP
+from signal.rules_characteristic import (
+    CHARACTERISTIC_RULE, fn_characteristic_find, fn_characteristic_outputs, fn_characteristic_state, fn_characteristic_words,
+)
+from signal.rules_ellipsoidal import (
+    ELLIPSOIDAL_RULE, fn_ellipsoidal_find, fn_ellipsoidal_state, fn_ellipsoidal_words,
+)
 from signal.rules_orders import ORDERS_FIRST, fn_orders_find, fn_orders_outputs, fn_orders_state, fn_orders_words
 from signal.rules_running import RUNNING_RULE, running_rule
+from signal.rules_shapes import SHAPES_RULE, fn_shapes_find, fn_shapes_state, fn_shapes_words
 from signal.rules_special_written import (
     FN_RULE_HARMONIC, FN_RULE_SOFTMAX, FN_RULE_VOIGT, FN_RULE_ZETAC, fn_special_written_find, fn_special_written_rule,
     fn_special_written_words,
@@ -54,6 +67,18 @@ def _is_written(rule: Int) -> Bool:
     return rule == FN_RULE_HARMONIC or rule == FN_RULE_VOIGT or rule == FN_RULE_ZETAC or rule == FN_RULE_SOFTMAX
 
 
+def _is_beside(rule: Int) -> Bool:
+    return rule == SHAPES_RULE or rule == CHARACTERISTIC_RULE or rule == ELLIPSOIDAL_RULE
+
+
+def _beside_find(name: String) raises -> Int:
+    """The statement of the function `name` in the parameters of its equation (lane w1247), -1 for a function without one."""
+    var rule = fn_shapes_find(name)
+    if rule < 0:
+        rule = fn_characteristic_find(name)
+    return rule if rule >= 0 else fn_ellipsoidal_find(name)
+
+
 struct SpecialRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
@@ -67,16 +92,23 @@ struct SpecialRules(RuleFamily):
         if row >= 0:
             return FN_RULE_SPECIAL + row
         var rule = fn_special_written_find(name)
-        return rule if rule >= 0 else fn_orders_find(name)
+        if rule < 0:
+            rule = fn_orders_find(name)
+        return rule if rule >= 0 else _beside_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return _is_direct(rule) or _is_written(rule) or rule == ORDERS_FIRST or rule == RUNNING_RULE
+        return (_is_direct(rule) or _is_written(rule) or rule == ORDERS_FIRST or rule == RUNNING_RULE
+                or _is_beside(rule))
 
     @staticmethod
     def words(name: String) raises -> String:
         if not name.startswith("special."):
             return fn_special_written_words(name)
+        # (a function with a statement is served in every argument the statement names, whatever its row leaves out)
+        var beside = fn_shapes_words(name) + fn_characteristic_words(name) + fn_ellipsoidal_words(name)
+        if beside.byte_length() > 0:
+            return beside
         return fn_special_words(name) + fn_special_written_words(name) + fn_orders_words(name)
 
     @staticmethod
@@ -89,15 +121,24 @@ struct SpecialRules(RuleFamily):
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return rule == ORDERS_FIRST
+        return rule == ORDERS_FIRST or _is_beside(rule)
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
-        fn_orders_outputs(call, outputs, dims)
+        if rule == ORDERS_FIRST:
+            fn_orders_outputs(call, outputs, dims)
+        elif rule == CHARACTERISTIC_RULE:
+            fn_characteristic_outputs(call, outputs, dims)
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
-        return fn_orders_state(rule, call, s)
+        if rule == ORDERS_FIRST:
+            return fn_orders_state(rule, call, s)
+        if call.complex:  # (a complex argument's answer: these statements are of real ones)
+            return -1
+        if rule == SHAPES_RULE:
+            return fn_shapes_state(call, s)
+        return fn_characteristic_state(call, s) if rule == CHARACTERISTIC_RULE else fn_ellipsoidal_state(call, s)
 
 
 def _logsumexp(ask: RuleAsk, mut forward: OpsProgram, mut backward: OpsProgram, mut saved: List[Int]) raises -> Bool:
@@ -136,6 +177,15 @@ def _direct(ask: RuleAsk, mut made: RuleMade) raises:
             guard.text = words^
             swap(guard.program, condition)
             _split_nodes(guard.program, guard.ints, guard.fs)
+        if not ruled:
+            # lane w1247: a gradient in an argument the row marks "-"; its programs replace what the row had begun
+            var beside = _beside_find(ask.name)
+            if beside >= 0:
+                var call = family_call(ask, ask.out_dtype == MEMBER_C64 or ask.out_dtype == MEMBER_C128)
+                call.arguments = ask.arguments.copy()
+                var build = RuleBuild(call, ask.needs)
+                if not call.has_empty_list() and family_stated[SpecialRules](beside, call, build):
+                    ruled = rule_built(call, build, List[String](), ask.arguments, forward, backward, saved, guard)
     made.forward = forward^
     made.backward = backward^
     made.saved = saved^

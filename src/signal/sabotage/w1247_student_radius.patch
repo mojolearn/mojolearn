@@ -1,0 +1,8 @@
+diff --git a/signal/rules_shapes.mojo b/signal/rules_shapes.mojo
+--- a/signal/rules_shapes.mojo
++++ b/signal/rules_shapes.mojo
+@@ -276,3 +276,3 @@
+     text += "a=0.5*v;N=where(ge(a,8),(0.5+(0.08333333333333333-(0.008333333333333333-0.003968253968253968/(a*a))/(a*a))/a)/a,log(a)-digamma(a));"
+-    var parts = _formula(s.p, text + "G&G*0.5*(N+X)&W*where(M,Y,-Y)", names, values, List[String]())
++    var parts = _formula(s.p, text + "G&G*0.5*N&W*where(M,Y,-Y)", names, values, List[String]())
+     var last = s.p.rank(parts[0]) - 1
