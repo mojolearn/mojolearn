@@ -84,7 +84,7 @@
     },
     {
       "name": "woe_transform",
-      "doc": "Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown.",
+      "doc": "Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown. The binning, a table of bins of another length for each feature, is an object kept on the host; X is read where it lies.",
       "signature": ["X", "binning", "*", "metric", "metric_special", "metric_missing", "show_digits", "check_input", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 1, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 29, "floats": 9},
@@ -111,7 +111,7 @@
     },
     {
       "name": "select_features_by_iv",
-      "doc": "The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).",
+      "doc": "The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv). The binning is an object kept on the host, and the list of features is answered there.",
       "signature": ["binning", "*", "min_iv", "max_iv", "top", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 2, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 29, "floats": 9},
@@ -133,7 +133,7 @@
     },
     {
       "name": "scorecard_points",
-      "doc": "The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).",
+      "doc": "The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard). The binning, a table of bins of another length for each feature, is an object kept on the host, and its points are made there.",
       "signature": ["binning", "coef", "intercept", "*", "scaling_method", "scaling_method_params", "intercept_based", "reverse_scorecard", "rounding", "metric_special", "metric_missing", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 3, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 29, "floats": 9},
@@ -172,7 +172,7 @@
     },
     {
       "name": "scorecard_score",
-      "doc": "The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based).",
+      "doc": "The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based). The binning, a table of bins of another length for each feature, is an object kept on the host; X is read where it lies.",
       "signature": ["X", "binning", "points", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 4, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 29, "floats": 9},
