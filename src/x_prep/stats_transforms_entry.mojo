@@ -41,13 +41,12 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import (
-    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dgt, dlt, dmul, dsqrt, dv, dw,
+    D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, ddiv, deq, dmul, dsqrt, dv, dw,
 )
 from core.discrete_d64 import DISC_POISSON, disc_quantile
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, field_i64, fn_numbers, fn_shape_text
 from core.special_d64 import sd_ndtri
-from core.special_dist_d64 import sx_boxcox
 from core.special_tails_entry import cont_shape_count
 from core.prep_stage_words import FI_BASE
 from core.tails_d64 import d_chdtri
@@ -71,7 +70,7 @@ from x_prep.stats_shares_entry import _lines64
 from x_prep.stats_summary_entry import _answer_shape, _blocks_of, _no_answer, _one_field, _paired_plan
 from x_prep.stats_transforms import (
     SY_BOUNDS, SY_CANDS, SY_CLIP, SY_CLIP_FLAG, SY_CLIP_STEP, SY_CLIP_SUM, SY_CLIP_TAKE, SY_CORRELATION, SY_EXPECTILE_STEP,
-    SY_EXPECTILE_SUM, SY_ETEST, SY_LOGRANK, SY_LOGRANK_SUM, SY_POISSON, SY_LMOMENT, SY_LMOMENT_SUM, SY_LOGS, SY_MEAN, SY_MEDIANS, SY_OBRIEN, SY_ODDS, SY_POINTS,
+    SY_EXPECTILE_SUM, SY_ETEST, SY_HELD, SY_LOGRANK, SY_LOGRANK_SUM, SY_POISSON, SY_LMOMENT, SY_LMOMENT_SUM, SY_LOGS, SY_MEAN, SY_MEDIANS, SY_OBRIEN, SY_ODDS, SY_POINTS,
     SY_POWER, SY_POWER_FIN, SY_POWER_REC, SY_POWER_SUM, SY_RANGE, SY_RANGE_SUM, SY_REC, SY_ROOT_START, SY_ROOT_STEP, SY_SPREAD,
     SY_SPREAD_SUM, SY_START, SY_STATE, SY_STEP, SYK_BOXCOX, SYK_PLAIN, SYK_YEOJOHNSON,
 )
@@ -226,82 +225,39 @@ def _transform_fields() -> FnResult:
     return FnResult(names^, dtypes^)
 
 
-def _transformed(mut lent: StatsLent, mut fields: FnResult, kind: Int, address: Int, dims: List[Int], lam: Float64,
-                 ends: List[D64]) raises:
-    """boxcox's or yeojohnson's answers at a lambda the entry chose in place of the search's: the transform, that lambda, and the
-    interval's two `ends` where there are any."""
-    var count = _count(dims)
-    var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [address]
-    var x = enc_input(prog, 2 * count, 0)
-    var o = prog.alloc(2 * count)
-    var words: List[D64] = [dw(lam)]
-    var lamw = _words(prog, words)
-    prep_program_stage(prog.program, SY_POWER, count, x, kind, lamw, o)
-    var scalar = List[Int]()
-    lent.put(fields, 0, dims, o)
-    lent.put(fields, 1, scalar, lamw)
-    if len(ends) > 0:
-        var pair: List[Int] = [2]
-        lent.put(fields, 2, pair, _words(prog, ends))
-    var ran = lent.run(prog, owners, fields)
-    lent.land(ran)
-    _ = ran^  # read above
-    _ = len(owners)  # the caller's words, alive past the run
-
-
 def _copied(mut prog: EncProgram, src: Int, count: Int, stride: Int, dst: Int):
     """`count` binary64 words, `stride` arena words apart, into the words at `dst`: an answer beside words the entry reads itself (those
     that stay on the device do not come home)."""
     prep_program_stage(prog.program, FI_BASE + FI_TAKE, count, src, stride, dst, -1, 1)
 
 
-def _held_below(lam: Float64, least: D64, most: D64, ymax: Float64) -> Float64:
-    """SciPy's `ymax`: lambda itself where the transform of the extreme value stays within ymax, else the lambda at which it is ymax
-    in size: the transform of one value rises with lambda, so a bisection finds it."""
-    var x = most
-    if not dgt(most, D64_ONE):
-        x = least
-    elif dlt(least, D64_ONE):
-        var up = sx_boxcox(most, dw(lam), D64_ZERO)
-        var down = dabs(sx_boxcox(least, dw(lam), D64_ZERO))
-        if not dgt(up, down):
-            x = least
-    var size = sx_boxcox(x, dw(lam), D64_ZERO)
-    if not (dv(dabs(size)) > ymax):
-        return lam
-    var goal = ymax if dgt(x, D64_ONE) else -ymax
-    var far = lam
-    var near = 0.0
-    var step = 1.0
-    while dv(dabs(sx_boxcox(x, dw(near), D64_ZERO))) > ymax and step < 1.0e300:  # small-loop(one scalar's bracket)
-        near = -step if goal > 0.0 else step
-        step *= 2.0
-    for _ in range(200):  # small-loop(one scalar's bisection)
-        var mid = 0.5 * (far + near)
-        if dv(dabs(sx_boxcox(x, dw(mid), D64_ZERO))) > ymax:
-            far = mid
-        else:
-            near = mid
-    return near
-
-
-def _constrained(lam: Float64, least: D64, most: D64, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises -> Float64:
+def _held(mut prog: EncProgram, range_: Int, kind: Int, states: List[Int], q: FnIntPtr, f: FnF64Ptr) raises -> Int:
+    """The binary64 words of the lambdas that are answered, one a search of `states`: each search's own, or what stands in its place
+    (x_prep/stats_transforms.mojo `sy_held_unit`: SciPy's `ymax`, and a sample of zeros). A stage of the one program, so that what
+    is formed at a lambda is formed once."""
     var ymax = _YMAX
-    var text = String("overflow in float64.")
     if q[unsafe_offset=_Q_YMAX_GIVEN] != 0:
         ymax = f[unsafe_offset=_F_YMAX]
-        text = String("exceed specified `ymax`.")
         if not (ymax > 0.0):
             raise Error("ValueError: `ymax` must be strictly positive")
-    if lam != lam or ymax - ymax != 0.0:
-        return lam
-    var held = _held_below(lam, least, most, ymax)
-    if held != lam:
-        fields.notice(MEMBER_NOTICE_CATEGORY_USER, "The optimal lambda is " + String(lam)
-                      + ", but the returned lambda is the constrained optimum to ensure that the maximum or the minimum of the "
-                      + "transformed data does not " + text)
+    var words: List[D64] = [dw(ymax)]
+    var most = _words(prog, words)
+    var held = prog.alloc(2 * len(states))
+    for k in range(len(states)):  # small-loop(the searches: at most two)
+        prep_program_stage(prog.program, SY_HELD, 1, states[k] + 4, range_, kind, most, held + 2 * k)
     return held
+
+
+def _held_notice(arena: Int, state: Int, held: Int, q: FnIntPtr, mut fields: FnResult) raises:
+    """SciPy's warning where `ymax` holds Box-Cox's lambda at `held` back from the search's."""
+    var found = dv(_read_d(arena, state + 4))
+    var lam = dv(_read_d(arena, held))
+    if lam == found or found != found:
+        return
+    fields.notice(MEMBER_NOTICE_CATEGORY_USER, "The optimal lambda is " + String(found)
+                  + ", but the returned lambda is the constrained optimum to ensure that the maximum or the minimum of the "
+                  + "transformed data does not "
+                  + String("exceed specified `ymax`." if q[unsafe_offset=_Q_YMAX_GIVEN] != 0 else "overflow in float64."))
 
 
 def _check_boxcox(arena: Int, r: _Range, text: String) raises:
@@ -339,6 +295,7 @@ def _transform(mut lent: StatsLent, kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
     var o = prog.alloc(2 * n)
     var state = -1
     var roots = -1
+    var lamw = -1
     if given:
         var words: List[D64] = [dw(f[unsafe_offset=_F_LMBDA])]
         prep_program_stage(prog.program, SY_POWER, n, x, kind, _words(prog, words), o)
@@ -352,7 +309,9 @@ def _transform(mut lent: StatsLent, kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
             state = prog.alloc(2 * SY_STATE)
             prep_program_stage(prog.program, SY_BOUNDS, 1, r.at, state)
         _search(prog, w, state, not box)
-        prep_program_stage(prog.program, SY_POWER, n, x, kind, state + 4, o)
+        var states: List[Int] = [state]
+        lamw = _held(prog, r.at, kind, states, q, f)
+        prep_program_stage(prog.program, SY_POWER, n, x, kind, lamw, o)
         if want:
             var alpha = f[unsafe_offset=_F_ALPHA]
             if not (alpha >= 0.0 and alpha <= 1.0):
@@ -373,7 +332,7 @@ def _transform(mut lent: StatsLent, kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
     lent.put(fields, 0, xa.dims, o)
     if not given:
         var o_lam = prog.alloc(2)
-        _copied(prog, state + 4, 1, 2, o_lam)
+        _copied(prog, lamw, 1, 2, o_lam)
         lent.put(fields, 1, scalar, o_lam)
         var o_ends = -1
         if want:
@@ -395,41 +354,19 @@ def _transform(mut lent: StatsLent, kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
         _ = len(owners)  # the caller's words, alive past the run
         _mint(result, fields)
         return
-    var least = _read_d(arena, r.at)
-    var most = _read_d(arena, r.at + 2)
     var nans = _w32(arena, r.nans) != 0.0
-    var lam = dv(_read_d(arena, state + 4))
     if box:
-        if deq(least, most) and not nans:
+        if deq(_read_d(arena, r.at), _read_d(arena, r.at + 2)) and not nans:
             raise Error("ValueError: Data must not be constant.")
         _check_boxcox(arena, r, "ValueError: Data must be positive.")
     else:
         _check_boxcox(arena, r, "ValueError: Yeo-Johnson input must be finite.")
-        if deq(least, D64_ZERO) and deq(most, D64_ZERO):
-            lam = 1.0  # (SciPy's answer for zeros alone: they stay zeros)
-    var known = not (nans and policy != _NP_OMIT)
-    var found = dv(_read_d(arena, state + 4))
-    var held = found
-    if known:
-        held = _constrained(lam, least, most, q, f, fields) if box else lam
-    var ends = List[D64]()
-    if want:
-        for side in range(2):  # small-loop(the interval's two ends)
-            var root = roots + 2 * SY_STATE * (1 - side)
-            if known and held == held and _int_word(arena, root + 4) == 0:
-                raise Error("RuntimeError: Could not find endpoint.")
-            ends.append(dmul(D64_HALF, dadd(_read_d(arena, root), _read_d(arena, root + 2))))
-    if known and held != found and held == held:
-        # (the constraint, or a sample of zeros, chose another lambda: the answers are made at it)
-        var chosen = _transform_fields()
-        swap(chosen.notice_texts, fields.notice_texts)
-        swap(chosen.notice_categories, fields.notice_categories)
-        lent.again()
-        _transformed(lent, chosen, kind, xa.address, xa.dims, held, ends)
-        _ = ran^  # read above
-        _ = len(owners)  # the caller's words, alive past the run
-        _mint(result, chosen)
-        return
+    if box and not (nans and policy != _NP_OMIT):
+        _held_notice(arena, state, lamw, q, fields)
+        if want and dv(_read_d(arena, lamw)) == dv(_read_d(arena, lamw)):
+            for side in range(2):  # small-loop(the interval's two ends)
+                if _int_word(arena, roots + 2 * SY_STATE * side + 4) == 0:
+                    raise Error("RuntimeError: Could not find endpoint.")
     lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
@@ -515,9 +452,9 @@ def _normmax(mut lent: StatsLent, kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64P
             var logs = prog.work(2 * n)
             prep_program_stage(prog.program, SY_LOGS, n, x, kind, logs)
             _search(prog, _Power(logs, n, r.at, -1, kind, 1), state, bounded)
+    var held = _held(prog, r.at, kind, states, q, f)
     var o = prog.alloc(2 * parts)
-    for part in range(parts):  # small-loop(the two methods of 'all')
-        _copied(prog, states[part] + 4, 1, 2, o + 2 * part)
+    _copied(prog, held, parts, 2, o)
     if policy != _NP_OMIT:
         prep_program_stage(prog.program, FI_BASE + FI_GATE, parts, o, r.nans)
     lent.put(fields, 0, shape, o)
@@ -530,39 +467,12 @@ def _normmax(mut lent: StatsLent, kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64P
         _ = len(owners)  # the caller's words, alive past the run
         _mint(result, fields)
         return
-    var least = _read_d(arena, r.at)
-    var most = _read_d(arena, r.at + 2)
     if box:
         _check_boxcox(arena, r, "ValueError: The `x` argument of `boxcox_normmax` must contain only positive, finite, real numbers.")
+        for part in range(parts):  # small-loop(the two methods of 'all')
+            _held_notice(arena, states[part], held + 2 * part, q, fields)
     else:
         _check_boxcox(arena, r, "ValueError: Yeo-Johnson input must be finite.")
-    var other = False
-    var chosen = List[D64]()
-    for part in range(parts):  # small-loop(the two methods of 'all')
-        var found = dv(_read_d(arena, states[part] + 4))
-        var lam = found
-        if box:
-            lam = _constrained(lam, least, most, q, f, fields)
-        elif deq(least, D64_ZERO) and deq(most, D64_ZERO):
-            lam = 1.0
-        chosen.append(dw(lam))
-        other = other or (lam != found and lam == lam)
-    if other:
-        # (the constraint, or a sample of zeros, chose another lambda than the search)
-        var held = _named_field(String("maxlog"))
-        swap(held.notice_texts, fields.notice_texts)
-        swap(held.notice_categories, fields.notice_categories)
-        lent.again()
-        var words = EncProgram(xprep_r3("work"))
-        lent.put(held, 0, shape, _words(words, chosen))
-        var none = List[Int]()
-        var run = lent.run(words, none, held)
-        lent.land(run)
-        _ = run^  # read above
-        _ = ran^  # read above
-        _ = len(owners)  # the caller's words, alive past the run
-        _mint(result, held)
-        return
     lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run

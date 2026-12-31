@@ -149,9 +149,9 @@ def xprep_execute_only(key: EntryRef, arena: Int, host: Int, scratch: Int, outpu
                     outs.append(Int32(offset))
                     outs.append(-1)
                     outs.append(1)
-                last = offset + words
+                last = max(last, offset + words)  # (an answer may be a part of an input's own words)
                 stays.append(Int32(offset))
-                stays.append(Int32(last))
+                stays.append(Int32(offset + words))
                 stays.append(Int32(source))
                 stays.append(1)
                 continue

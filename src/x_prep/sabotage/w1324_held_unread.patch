@@ -1,0 +1,13 @@
+diff --git a/x_prep/stats_transforms.mojo b/x_prep/stats_transforms.mojo
+--- a/x_prep/stats_transforms.mojo
++++ b/x_prep/stats_transforms.mojo
+@@ -945,3 +945,3 @@
+         if deq(least, D64_ZERO) and deq(most, D64_ZERO):
+-            held = D64_ONE
++            held = found  # SABOTAGE w1324-held-unread: a sample of zeros is answered at the search's lambda
+         _put_d(f, p(q, 4), held)
+@@ -994,3 +994,3 @@
+             if halvings == _HALVINGS:
+-                held = near
++                held = found  # SABOTAGE w1324-held-unread: ymax holds nothing back
+                 break

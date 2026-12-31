@@ -359,7 +359,7 @@ struct _There(Movable):
     in place by the table (each slice a slot, table operation 10), its distributions are made and left there, and the numbers the
     table brings home are the scalars its other answers are made of. A host array of such a call goes up once. Off, the CPU library's
     every call and a call over host arrays: nothing here is entered. What lies there comes home first, counted, where the samples are
-    spread over several `devices`, or where a saved program is the statistic, which reads them by value (`_brought_home`)."""
+    spread over several `devices`, whose copies are made of host words (`_brought_home`)."""
     var on: Bool
     var made: LentAnswers
     var slots: _LentRows
@@ -376,7 +376,7 @@ struct _There(Movable):
             lent = lent or on_device(Int(_item(a, j, RS_FN_ITEM_WORDS_BOOTSTRAP)[unsafe_offset=2]))
         if not lent:
             return
-        if q[unsafe_offset=_I_DEVICES] > 1 or q[unsafe_offset=_I_PROGRAM] != 0:
+        if q[unsafe_offset=_I_DEVICES] > 1:
             self._brought_home(a, q, m)
             return
         self.on = True
@@ -643,7 +643,7 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     var there = _There(a, q, m)
     var cut = _slices(a, q, m, who, there)
     if q[unsafe_offset=_I_PROGRAM] != 0:
-        var made = _program_bootstrap(a, q, f, cut)
+        var made = _program_bootstrap(a, q, f, cut, there)
         _ = len(there.home)  # the arrays brought home, read by the call
         return made
     var code = _statistic(q, f, who)
@@ -855,7 +855,7 @@ def _permutation(a: WP, q: WP, f: FP) raises -> Int:
     var there = _There(a, q, m)
     var cut = _slices(a, q, m, who, there)
     if q[unsafe_offset=_I_PROGRAM] != 0:
-        var made = _program_permutation(a, q, f, cut)
+        var made = _program_permutation(a, q, f, cut, there)
         _ = len(there.home)  # the arrays brought home, read by the call
         return made
     var code = _statistic(q, f, who)
@@ -1116,9 +1116,10 @@ def _program_admitted(q: WP, f: FP, who: String) raises -> Int:
     return q[unsafe_offset=_I_PROGRAM]
 
 
-def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
+def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices, mut there: _There) raises -> Int:
     """`_bootstrap` of a saved program's statistic, of any number of samples: table operation 12 a slice (resample/
-    program_statistic.mojo), one after another, for the resamples of each already fill the cores or the device."""
+    program_statistic.mojo), one after another, for the resamples of each already fill the cores or the device. With a sample on the
+    device (`_There`) the operation reads the slices there and leaves the two distributions there."""
     var who = String("bootstrap")
     var program = _program_admitted(q, f, who)
     var batch = _batch(q, who)
@@ -1132,20 +1133,26 @@ def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
         if paired and cut.sizes[j] != cut.sizes[0]:
             raise Error("ValueError: mojolearn bootstrap: When `paired is True`, all samples must have the same "
                         + "length along `axis`")
-        if not host_all_finite_f32(f32_ptr(cut.at[j]), cut.count * cut.sizes[j]):
+        # (samples on the device are scanned there, by the operation)
+        if not there.on and not host_all_finite_f32(f32_ptr(cut.at[j]), cut.count * cut.sizes[j]):
             raise Error("ValueError: mojolearn bootstrap: sample " + String(j) + " contains NaN or infinity; every value of the "
                         + "samples must be finite.")
+    if there.on and p > 0:
+        prior_at = there.array(prior_at, cut.count * p, on_device(q[unsafe_offset=_I_PRIOR_DTYPE]))
     var res = _bootstrap_fields()
+    # (`there.made.alloc` is `res.alloc` in a call over host arrays)
     var interval = _f64_at(res.alloc(0, _with_axis(cut.shape, 2)))
-    var distribution = res.alloc(1, _with_axis(cut.shape, total))
+    var distribution = there.made.alloc(res, 1, _with_axis(cut.shape, total))
     var error = _f64_at(res.alloc(2, cut.shape))
     var estimate = _f64_at(res.alloc(3, cut.shape))
-    var ordered = res.alloc(4, _with_axis(cut.shape, total))
+    var ordered = there.made.alloc(res, 4, _with_axis(cut.shape, total))
     var low = _i64_at(res.alloc(5, cut.shape))
     var high = _i64_at(res.alloc(6, cut.shape))
     var ints: List[Int] = [program, m, 1 if paired else 0, drawn, _seed(q, who), q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT],
                            q[unsafe_offset=_I_FIRST], p, batch]
     ints.extend(cut.sizes.copy())
+    if there.on:
+        ints.append(1)
     var undefined = False
     var scalars = List[Float64](length=6, fill=0.0)
     for s in range(cut.count):  # driver-loop: over the slices (one table call each)
@@ -1167,12 +1174,14 @@ def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
     _ = len(cut.held)  # the slices laid anew, read through their addresses above
     if undefined:
         res.notice(MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA, String(_DEGENERATE))
+    there.made.give(res)
     return res.mint()
 
 
-def _program_permutation(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
+def _program_permutation(a: WP, q: WP, f: FP, cut: _Slices, mut there: _There) raises -> Int:
     """`_permutation` of a saved program's statistic, of any number of samples: table operation 13 a slice. Every sample is rearranged as
-    SciPy rearranges it, the order of its observations included, for the program may read it."""
+    SciPy rearranges it, the order of its observations included, for the program may read it. With a sample on the device (`_There`) the
+    operation reads the slices there and leaves the null distribution there."""
     var who = String("permutation_test")
     var program = _program_admitted(q, f, who)
     var batch = _batch(q, who)
@@ -1203,15 +1212,19 @@ def _program_permutation(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
     var pvalue = _f64_at(res.alloc(1, cut.shape))
     var null_shape: List[Int] = [count]
     null_shape.extend(cut.shape.copy())
-    var null_field = res.alloc(2, null_shape)
+    var null_field = there.made.alloc(res, 2, null_shape)  # (`res.alloc` in a call over host arrays)
     var less = _i64_at(res.alloc(3, cut.shape))
     var greater = _i64_at(res.alloc(4, cut.shape))
-    var turned = List[Float32](unsafe_uninit_length=count * cut.count if cut.count > 1 else 0)
-    var nulls = Int(turned.unsafe_ptr()) if cut.count > 1 else null_field
+    var turned = List[Float32](unsafe_uninit_length=count * cut.count if cut.count > 1 and not there.on else 0)
+    var nulls = null_field
+    if cut.count > 1:
+        nulls = there.made.room(count * cut.count) if there.on else Int(turned.unsafe_ptr())
     # (the exact test reads no seed: no entropy is drawn for it)
     var ints: List[Int] = [program, m, kind, count, _seed(q, who) if exact == 0 else 0, q[unsafe_offset=_I_ALT], first,
                            1 if exact > 0 else 0, batch]
     ints.extend(cut.sizes.copy())
+    if there.on:
+        ints.append(1)
     var scalars = List[Float64](length=4, fill=0.0)
     for s in range(cut.count):  # driver-loop: over the slices (one table call each)
         var addresses = List[Int]()
@@ -1225,9 +1238,13 @@ def _program_permutation(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
         less[unsafe_offset=s] = Int64(Int(scalars[2]))
         greater[unsafe_offset=s] = Int64(Int(scalars[3]))
     _ = len(cut.held)  # the slices laid anew, read through their addresses above
-    if cut.count > 1:
+    if cut.count > 1 and there.on:
+        there.rows(LR_TURN, nulls, null_field, count * cut.count, cut.count, count)
+        there.finished(null_field, count * cut.count)
+    elif cut.count > 1:
         _nulls_first(nulls, null_field, count, cut.count)
     _ = len(turned)
+    there.made.give(res)
     return res.mint()
 
 

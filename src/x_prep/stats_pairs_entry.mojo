@@ -307,7 +307,7 @@ def _median_test(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, res
         raise Error("ValueError: The input contains nan values")
     if missing > 0 and policy != _NP_OMIT:
         lent.land(ran)
-        _ = fields.fields.pop()  # (no table where a NaN propagates: the last field made)
+        fields.drop_last()  # (no table where a NaN propagates: the last field made)
         _ = ran^  # read above
         _ = len(s.addrs)  # the caller's words, alive past the run
         _mint(result, fields)
