@@ -649,6 +649,9 @@ def sm_fin_describe_unit(t: Int, f: FP, q: IP):
     var m2_2 = dmul(m2, m2)
     var skew = D64_NAN if zero else ddiv(m3, m2_15)
     var kurt = D64_NAN if zero else ddiv(m4, m2_2)
+    if zero and (p(q, 4) & 4) != 0:  # (bit 2: scipy.stats.mstats, where values that are all equal have both moments 0)
+        skew = D64_ZERO
+        kurt = D64_ZERO
     if not bias and not zero and cnt > 2:
         var a = ddiv(dsqrt(dmul(dsub(nn, D64_ONE), nn)), dsub(nn, D64_TWO))
         skew = ddiv(dmul(a, m3), m2_15)

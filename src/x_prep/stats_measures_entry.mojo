@@ -31,7 +31,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
     form (0 None; 3 a sequence; otherwise an int at 19: 1 from the int-only functions' none flag, 2 from the
     tuple-axis functions' words), 19 axis, 20 alternative (0 'two-sided', 1 'less', 2 'greater'), 21 nan_policy (0
     'propagate', 1 'omit', 2 'raise'), 22 kendalltau's method (0 'auto', 1 'asymptotic', 2 'exact'), 23 its variant (0
-    'b', 1 'c'), 24 describe's bias, 25 keepdims, 26 f_oneway's equal_var, 27 chi2_contingency's correction, 28 lambda_'s
+    'b', 1 'c'; describe: equal values have the moments 0), 24 describe's bias, 25 keepdims, 26 f_oneway's equal_var, 27 chi2_contingency's correction, 28 lambda_'s
     form (0 None, 1 a number, 2 a name), 29 lambda_'s name code, 30 iqr's interpolation (x_prep/order_quantile.mojo
     ORDER_*; from ORDER_METHODS on SciPy's own, x_prep/stats_nulls.mojo SNQ_DAVIS .. SNQ_NEAREST), 31 iqr's scale form
     (1 a number, 2 'normal'), 32 axis's sequence count, 33 pearsonr's and chi2_contingency's resampling method, and the interval's BootstrapMethod, a handle (0: None)
@@ -134,6 +134,8 @@ comptime _Q_ALT = 20
 comptime _Q_NAN_POLICY = 21
 comptime _Q_KT_METHOD = 22
 comptime _Q_KT_VARIANT = 23
+#: describe's: 1 from x_prep/stats_masked_entry.mojo (equal values have the moments 0); 0 in stats.describe's request
+comptime _Q_LEVEL = 23
 comptime _Q_BIAS = 24
 comptime _Q_KEEPDIMS = 25
 comptime _Q_EQUAL_VAR = 26
@@ -427,7 +429,7 @@ def _describe(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var o_var = prog.alloc(2 * d)
     var o_skew = prog.alloc(2 * d)
     var o_kurt = prog.alloc(2 * d)
-    var flags = (1 if policy == _NP_OMIT else 0) | (2 if q[unsafe_offset=_Q_BIAS] != 0 else 0)
+    var flags = (1 if policy == _NP_OMIT else 0) | (2 if q[unsafe_offset=_Q_BIAS] != 0 else 0) | (4 if q[unsafe_offset=_Q_LEVEL] != 0 else 0)
     prep_program_stage(prog.program, SM_FIN_DESCRIBE, d, cs, mom, d, n, flags, ddw, o_nobs, o_mm, o_mean, o_var,
                        o_skew, o_kurt)
     var nanw = _flag_word(prog, cs, 1, n, d, SM_FLAG_FLOAT_BELOW)

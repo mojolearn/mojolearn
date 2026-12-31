@@ -232,6 +232,9 @@ comptime _T_METHOD = 22
 comptime _T_KEEPDIMS = 25
 #: the summaries' word for a zmap of an array by itself (x_prep/stats_summary_entry.mojo)
 comptime _SU_ITSELF = 26
+#: the summaries' and the measures' words for a skewness and a kurtosis of 0 where the values are all equal
+comptime _SU_LEVEL = 28
+comptime _SM_LEVEL = 23
 #: x_prep/stats_entry.mojo's nan_policy
 comptime _TT_POLICY = 7
 #: kendalltau's method word (as the measures')
@@ -433,6 +436,7 @@ def _summary(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
         asked = SU_FN_SKEW if operation == MA_FN_SKEW else SU_FN_KURTOSIS
         ask.q[26] = q[unsafe_offset=_Q_ONE]
         ask.q[27] = q[unsafe_offset=_Q_TWO]
+        ask.q[_SU_LEVEL] = 1
     elif operation == MA_FN_VARIATION:
         asked = SU_FN_VARIATION
     elif operation == MA_FN_MODE:
@@ -485,6 +489,7 @@ def _measures(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int
         if operation == MA_FN_DESCRIBE:
             asked = SM_FN_DESCRIBE
             ask.q[24] = q[unsafe_offset=_Q_ONE]
+            ask.q[_SM_LEVEL] = 1
     var handle = _filled_call(stats_measures_fn_v1, asked, ask, _T_POLICY, q[unsafe_offset=_Q_NAN_POLICY], arrays, union, False, a, q,
                               _Blanks(plans^))
     _give(result, handle)

@@ -77,7 +77,7 @@
     },
     {
       "name": "skew",
-      "doc": "Skewness of the values that are not masked (scipy.stats.mstats.skew): their third standardized moment. A constant slice answers NaN, as stats.skew does. Example: skew([0, 0, 3, 50], a_mask=[0, 0, 0, 1]) is 0.7071.",
+      "doc": "Skewness of the values that are not masked (scipy.stats.mstats.skew): their third standardized moment, 0 where they are all equal (stats.skew answers NaN there). Example: skew([0, 0, 3, 50], a_mask=[0, 0, 0, 1]) is 0.7071.",
       "signature": ["a", "axis", "bias", "*", "a_mask", "device"],
       "entry": {"operation": 3}, "arrays": ["a", "a_mask"], "params": ["axis", "bias", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The skewness of each slice (a scalar for 1-D data)."}],
@@ -85,7 +85,7 @@
     },
     {
       "name": "kurtosis",
-      "doc": "Kurtosis of the values that are not masked (scipy.stats.mstats.kurtosis): their fourth standardized moment, less 3 with fisher=True. A constant slice answers NaN, as stats.kurtosis does. Example: kurtosis([0, 0, 3, 50], a_mask=[0, 0, 0, 1]) is -1.5.",
+      "doc": "Kurtosis of the values that are not masked (scipy.stats.mstats.kurtosis): their fourth standardized moment, less 3 with fisher=True. Where they are all equal it is -3, or 0 with fisher=False (stats.kurtosis answers NaN there). Example: kurtosis([0, 0, 3, 50], a_mask=[0, 0, 0, 1]) is -1.5.",
       "signature": ["a", "axis", "fisher", "bias", "*", "a_mask", "device"],
       "entry": {"operation": 4}, "arrays": ["a", "a_mask"],
       "params": ["axis", {"name": "fisher", "type": "truthy", "default": true, "pack": {"int": 24}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Fisher's definition (0 for the normal distribution) or Pearson's (3)."}, "bias", "device"],

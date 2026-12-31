@@ -142,6 +142,23 @@
              {"method": "stack", "values": [{"key": "tensors", "ref": "$t"}, {"key": "tensors", "ref": "$p"}, {"key": "tensors", "ref": "$w"}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
+  {"lane": "identity.w1241a.equal-values-and-the-mean", "profile": "identity",
+   "note": "stats.mstats.skew and kurtosis of 2 2 2 and a masked 50, and the p-value of mannwhitneyu of 1 4 and a masked 99 against 2 3, whose U is its mean. The tamper moves the first sample.",
+   "expect": {"values": [0.0, -3.0, 0.6985353], "atol": 1e-6},
+   "expect_source": "scipy.stats.mstats' documentation: the skewness of values that are all equal is 0, their kurtosis -3 by Fisher's definition. U = 2 of 4 pairs, its mean; the deviation is the root of 2 x 2 x 5 / 12, and the half is taken off all the same: p = erfc(0.5 / sqrt(5 / 3) / sqrt(2)) = erfc(0.27386128) = 0.6985353. Fault arms: w1241a-equal-values-unread (NaN), w1241a-half-left-at-the-mean (1): WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [2.0, 2.0, 2.0, 50.0]}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [0.0, 0.0, 0.0, 1.0]}], "as": "$m"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 4.0, 99.0]}], "as": "$u"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [2.0, 3.0]}], "as": "$v"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [0.0, 0.0, 1.0]}], "as": "$mu"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "stats.mstats.skew"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"a_mask\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$m"}], "also": {"$s": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "stats.mstats.kurtosis"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"a_mask\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$m"}], "also": {"$k": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "stats.mstats.mannwhitneyu"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"x_mask\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$u"}, {"key": "inputs", "ref": "$v"}, {"key": "inputs", "ref": "$mu"}], "also": {"$p": "field:outputs#1"}},
+             {"method": "stack", "values": [{"key": "tensors", "ref": "$s"}, {"key": "tensors", "ref": "$k"}, {"key": "tensors", "ref": "$p"}], "as": "$all"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
+
   {"lane": "identity.w1241a.gradient-distance-and-interval", "profile": "identity",
    "note": "stats.mstats.ks_1samp of 0.2 0.5 0.9 and a masked 7 against the uniform law; trimmed_mean_ci of 5 1 4 2 3 and a masked 9 at alpha 1/2, its ends weighed 1 and 2; stde_median of 3 0 6 1 5 2 4: the loss is the sum of all. The gradient in the three arrays. The tamper moves the first.",
    "expect": {"values": [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.2777778, 0.7222222, 1.0, 0.0, 0.0, -0.1941122, 0.1941122, 0.0, 0.0, 0.0, 0.0], "atol": 1e-5},
