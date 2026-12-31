@@ -1,0 +1,542 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE POSTERIOR, THE ACQUISITION FUNCTIONS AND THEIR OPTIMIZATION: the drivers of bayesopt/acq_cells.mojo, the same on every column.
+
+  BoPoints          the launches of one evaluation of B batches of q points: the posterior, the value, the pull
+  bo_posterior_on   means, variances and covariances, or the pull of gradients in them
+  bo_make_on        an acquisition function's array (bayesopt/words.mojo): the model, and what is made once of its front
+  bo_value_on       its values at many batches, or the pull of gradients in them
+  bo_optimize_on    raw points of a scrambled Sobol sequence and the points given; the best of them as starts; one launch of searches
+                    (bayesopt/search.mojo) whose points are evaluated together
+
+What comes home: the head of an array that lies on the device (AH_LEN numbers, the sizes the driver lays its words out by), the raw points' values,
+the searches' info rows. Many batches run as consecutive parts, which change no word. State: none."""
+from core.d64_words import D64_ZERO, dv, dw
+from optimize.quad_words import QuadArgs
+from optimize.words import MI_FUN, MI_LEN
+from randstreams.qmc import SOBOL_MAX_DIM, sobol_table
+from bayesopt.acq_cells import bo_sample_slots
+from bayesopt.column import BoColumn
+from bayesopt.fit import BoFrame, BoGiven
+from bayesopt.search import BoAnswers, BoSearch, bo_best
+from bayesopt.words import (
+    AH_BEST, AH_BETA, AH_D, AH_ETA, AH_F, AH_FAT, AH_FB, AH_KIND, AH_LEN, AH_LIMITED, AH_M, AH_MAGIC, AH_N, AH_OBJECTIVE, AH_S, AH_SEED_HIGH,
+    AH_SEED_LOW, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU, AH_TOP, AK_CEI, AK_EI, AK_KG, AK_LOG_CEI, AK_LOG_EI, AK_MEAN, AK_PI, AK_Q_EI, AK_Q_LOG_EI,
+    AK_Q_NEI, AK_Q_UCB, AK_UCB, BC_ASKED, BC_BACK, BC_BLOCKS, BC_CHOSEN, BC_CROSS, BC_FACTOR, BC_JITTER, BC_MOMENTS, BC_NORMAL, BC_PULL, BC_RAW, BC_REFERENCE,
+    BC_SEEDED, BC_SOLVE, BC_SPREAD, BC_TAKEN, BC_TOLD, BC_TURN, BC_UNIT, BC_VALUE, BC_WEIGHED, W_ACT, W_B, W_COV, W_D, W_F, W_GC, W_GM, W_GX, W_HEAD, W_KS, W_LEN,
+    W_LF, W_LIMITS, W_M, W_MEAN, W_MF, W_MODEL, W_N, W_Q, W_REF, W_S, W_TOP, W_V, W_VAL, W_VF, W_W, W_WF, W_X, W_XF, W_XU, W_ZF, W_ZQ,
+    ACQ_MAGIC, front_places, model_cols, model_words,
+)
+
+#: the 64-bit words one part of many batches may hold
+comptime _PART_WORDS = 1 << 25
+
+
+struct BoHead(Copyable, Movable):
+    """An acquisition function's settings, on the host."""
+
+    var numbers: List[Float64]
+    #: two an output, NaN: none
+    var limits: List[Float64]
+
+    def __init__(out self, kind: Int, m: Int, n: Int, d: Int):
+        self.numbers = List[Float64](length=AH_LEN, fill=0.0)
+        self.numbers[AH_MAGIC] = Float64(ACQ_MAGIC)
+        self.numbers[AH_KIND] = Float64(kind)
+        self.numbers[AH_M] = Float64(m)
+        self.numbers[AH_N] = Float64(n)
+        self.numbers[AH_D] = Float64(d)
+        self.numbers[AH_SIGN] = 1.0
+        self.numbers[AH_ETA] = 1.0e-3
+        self.numbers[AH_TAU_MAX] = 1.0e-2
+        self.numbers[AH_TAU_RELU] = 1.0e-6
+        self.numbers[AH_FAT] = 1.0
+        self.limits = List[Float64]()
+
+    def whole(self, field: Int) -> Int:
+        return Int(self.numbers[field])
+
+    def places(self) -> List[Int]:
+        return front_places(self.whole(AH_M), self.whole(AH_N), self.whole(AH_D), self.whole(AH_F), self.whole(AH_S))
+
+    def words(self) -> Int:
+        var places = self.places()
+        return places[len(places) - 1]
+
+    def seed(self) -> UInt64:
+        return UInt64(self.whole(AH_SEED_LOW)) | (UInt64(self.whole(AH_SEED_HIGH)) << 16)
+
+    def set_seed(mut self, seed: UInt64):
+        self.numbers[AH_SEED_LOW] = Float64(Int(seed & 0xFFFF))
+        self.numbers[AH_SEED_HIGH] = Float64(Int((seed >> 16) & 0xFFFF))
+
+
+struct BoPoints(BoAnswers, Movable):
+    """One evaluation's sizes and launches. The frame's words are on the column."""
+
+    var kind: Int      # -1: the posterior alone
+    var m: Int
+    var n: Int
+    var d: Int
+    var f: Int
+    var s: Int
+    var b: Int
+    var q: Int
+    var box: Int       # where the model's corner and widths stand
+    var x: Int
+    var xu: Int
+    var pulls: Bool
+
+    def __init__(out self, kind: Int, m: Int, n: Int, d: Int, f: Int, s: Int, b: Int, q: Int, frame: BoFrame, pulls: Bool):
+        self.kind = kind
+        self.m = m
+        self.n = n
+        self.d = d
+        self.f = f
+        self.s = s
+        self.b = b
+        self.q = q
+        self.box = frame.at(W_MODEL) + n * model_cols(n, d)
+        self.x = frame.at(W_X)
+        self.xu = frame.at(W_XU)
+        self.pulls = pulls
+
+    def moments[C: BoColumn](self, mut c: C) raises:
+        var points = self.b * self.q
+        var units = self.m * points * self.n
+        var none = QuadArgs()
+        c.run[BC_UNIT](points * self.d, 0, 0, 4, QuadArgs(self.x, self.xu, self.box, self.box + model_cols(self.n, self.d)))
+        c.run[BC_CROSS](units, 0, 0, 8 * self.d + 60, none)
+        c.run[BC_SOLVE](units, 0, 0, self.n + 4, none)
+        if self.pulls:
+            c.run[BC_BACK](units, 0, 0, self.n + 4, none)
+        c.run[BC_MOMENTS](self.m * points, 0, 0, (self.f + self.q) * (2 * self.n + 8 * self.d + 60), none)
+
+    def pull[C: BoColumn](self, mut c: C) raises:
+        c.run[BC_PULL](self.b * self.q, 0, 0, self.m * self.n * (2 * (self.f + self.q) + 12 * self.d + 60), QuadArgs())
+
+    def value[C: BoColumn](self, mut c: C) raises:
+        var none = QuadArgs()
+        var k = self.kind
+        var work = 400 * self.m
+        if k == AK_MEAN:
+            c.run[BC_VALUE + AK_MEAN](self.b, 0, 0, work, none)
+        elif k == AK_PI:
+            c.run[BC_VALUE + AK_PI](self.b, 0, 0, work, none)
+        elif k == AK_EI:
+            c.run[BC_VALUE + AK_EI](self.b, 0, 0, work, none)
+        elif k == AK_LOG_EI:
+            c.run[BC_VALUE + AK_LOG_EI](self.b, 0, 0, work, none)
+        elif k == AK_UCB:
+            c.run[BC_VALUE + AK_UCB](self.b, 0, 0, work, none)
+        elif k == AK_CEI:
+            c.run[BC_VALUE + AK_CEI](self.b, 0, 0, work, none)
+        elif k == AK_LOG_CEI:
+            c.run[BC_VALUE + AK_LOG_CEI](self.b, 0, 0, work, none)
+        elif k == AK_KG:
+            c.run[BC_VALUE + AK_KG](self.b, 0, 0, 4 * self.s * (self.f + 1), none)
+        elif k >= AK_Q_EI:
+            var slots = bo_sample_slots(self.m, self.q, self.f, self.s)
+            work = self.m * self.q * (self.f * self.f + 4 * self.s * (self.f + self.q + 40))
+            if k == AK_Q_EI:
+                c.run[BC_VALUE + AK_Q_EI](self.b, slots, 0, work, none)
+            elif k == AK_Q_LOG_EI:
+                c.run[BC_VALUE + AK_Q_LOG_EI](self.b, slots, 0, work, none)
+            elif k == AK_Q_UCB:
+                c.run[BC_VALUE + AK_Q_UCB](self.b, slots, 0, work, none)
+            else:
+                c.run[BC_VALUE + AK_Q_NEI](self.b, slots, 0, work, none)
+
+    def evaluate[C: BoColumn](mut self, mut c: C, a: QuadArgs) raises:
+        """The points the searches ask, answered."""
+        c.run[BC_ASKED](self.b, 0, 0, 4 * a.i4, a)
+        self.moments(c)
+        self.value(c)
+        self.pull(c)
+        c.run[BC_TOLD](self.b, 0, 0, 4 * a.i4, a)
+
+
+def _points_rooms(mut frame: BoFrame, m: Int, n: Int, d: Int, f: Int, b: Int, q: Int, pulls: Bool):
+    """The parts of one evaluation behind what the frame has given out."""
+    var points = b * q
+    frame.set(W_N, n)
+    frame.set(W_D, d)
+    frame.set(W_M, m)
+    frame.set(W_B, b)
+    frame.set(W_Q, q)
+    frame.set(W_F, f)
+    frame.room(W_X, points * d)
+    frame.room(W_XU, points * d)
+    frame.room(W_KS, m * points * n)
+    frame.room(W_V, m * points * n)
+    frame.room(W_W, m * points * n if pulls else 0)
+    frame.room(W_MEAN, m * points)
+    frame.room(W_COV, m * points * (f + q))
+    frame.room(W_GM, m * points)
+    frame.room(W_GC, m * points * (f + q))
+    frame.room(W_GX, points * d if pulls else 0)
+    frame.room(W_VAL, b)
+
+
+def bo_part(m: Int, n: Int, d: Int, f: Int, b: Int, q: Int) -> Int:
+    """How many of b batches run at a time."""
+    return max(1, min(b, _PART_WORDS // max(q * (3 * m * n + 2 * m * (f + q + 1) + 3 * d), 1)))
+
+
+# ---------------------------------------------------------------- the posterior
+
+
+struct BoAsk(Movable):
+    """A posterior's request: the points, what is answered (address 0: not asked) or, `pulls`, the gradients given and where theirs goes."""
+
+    var b: Int
+    var q: Int
+    var x: BoGiven
+    var noise: Bool
+    var pulls: Bool
+    var mean: BoGiven
+    var variance: BoGiven
+    var covariance: BoGiven
+    var to: BoGiven
+
+    def __init__(out self, b: Int, q: Int, x: BoGiven):
+        self.b = b
+        self.q = q
+        self.x = x
+        self.noise = False
+        self.pulls = False
+        self.mean = BoGiven()
+        self.variance = BoGiven()
+        self.covariance = BoGiven()
+        self.to = BoGiven()
+
+
+def bo_posterior_on[C: BoColumn](model: BoGiven, m: Int, n: Int, d: Int, g: BoAsk) raises:
+    """The posterior at g's points: a mean and a variance a batch, a point, an output, and covariances a batch, an output, q x q. A posterior that
+    answers no covariance takes each point as a batch of its own (the entry's)."""
+    var each = bo_part(m, n, d, 0, g.b, g.q)
+    var q = g.q
+    var frame = BoFrame()
+    frame.room(W_MODEL, model_words(m, n, d))
+    _points_rooms(frame, m, n, d, 0, each, q, g.pulls)
+    var spread = frame.total
+    var turned = spread + m * each * q          # the answers, or the gradients given, in the caller's order
+    var turned_variance = turned + m * each * q
+    var turned_covariance = turned_variance + m * each * q
+    var c = C(turned_covariance + m * each * q * q, 1)
+    c.load(frame.at(W_MODEL), model.address, model_words(m, n, d), model.wide, model.there)
+    var first = 0
+    while first < g.b:  # driver-loop: over the parts of the batches (one unless they are very many)
+        var b = min(each, g.b - first)
+        frame.set(W_B, b)
+        c.put(0, frame.words.copy())
+        var points = BoPoints(-1, m, n, d, 0, 0, b, q, frame, g.pulls)
+        c.load(frame.at(W_X), g.x.past(first * q * d).address, b * q * d, g.x.wide, g.x.there)
+        points.moments(c)
+        var count = b * q * m
+        if g.pulls:
+            var given: List[Int] = [0, 0, 0]
+            if g.mean.address != 0:
+                given[0] = turned
+                c.load(turned, g.mean.past(first * q * m).address, count, g.mean.wide, g.mean.there)
+            if g.variance.address != 0:
+                given[1] = turned_variance
+                c.load(turned_variance, g.variance.past(first * q * m).address, count, g.variance.wide, g.variance.there)
+            if g.covariance.address != 0:
+                given[2] = turned_covariance
+                c.load(turned_covariance, g.covariance.past(first * m * q * q).address, b * m * q * q, g.covariance.wide, g.covariance.there)
+            c.run[BC_SEEDED](count, 0, 0, 4 * q, QuadArgs(given[0], given[1], given[2]))
+            points.pull(c)
+            c.give(frame.at(W_GX), b * q * d, g.to.past(first * q * d).address, g.to.wide, g.to.there)
+        else:
+            c.run[BC_SPREAD](count, 0, 0, 8, QuadArgs(spread, 0, 1 if g.noise else 0))
+            c.run[BC_TURN](count, 0, 0, 2, QuadArgs(frame.at(W_MEAN), turned, b * q, m))
+            c.run[BC_TURN](count, 0, 0, 2, QuadArgs(spread, turned_variance, b * q, m))
+            c.give(turned, count, g.mean.past(first * q * m).address, g.mean.wide, g.mean.there)
+            c.give(turned_variance, count, g.variance.past(first * q * m).address, g.variance.wide, g.variance.there)
+            if g.covariance.address != 0:  # (an output, a batch, q x q: into a batch, an output, q x q, the noise on the diagonals)
+                c.run[BC_BLOCKS](b * m * q * q, 0, 0, 8, QuadArgs(turned_covariance, spread))
+                c.give(turned_covariance, b * m * q * q, g.covariance.past(first * m * q * q).address, g.covariance.wide, g.covariance.there)
+        first += b
+    c.finish()
+
+
+# ---------------------------------------------------------------- an acquisition function's array
+
+
+def _images(mut frame: BoFrame, head: BoHead):
+    """The parts of an acquisition function's array that stands right behind the frame."""
+    var at = frame.total
+    var places = head.places()
+    var fields: List[Int] = [W_LIMITS, W_MODEL, W_XF, W_MF, W_VF, W_WF, W_LF, W_REF, W_TOP, W_ZF]
+    frame.set(W_HEAD, at)
+    for k in range(len(fields)):  # small-loop(the parts)
+        frame.set(fields[k], at + places[k])
+    frame.set(W_S, head.whole(AH_S))
+    frame.total = at + places[len(places) - 1]
+
+
+def _table_of[C: BoColumn](mut c: C, dims: Int, seed: UInt64, where: String) raises:
+    if dims > SOBOL_MAX_DIM:
+        raise Error("ValueError: " + where + ": the points and outputs take " + String(dims) + " dimensions of a Sobol sequence, which has at most "
+                    + String(SOBOL_MAX_DIM))
+    var table = sobol_table(dims, True, seed)
+    c.put_table(table.words[].copy())
+
+
+def bo_make_on[C: BoColumn](mut head: BoHead, model: BoGiven, baseline: BoGiven, pending: BoGiven, address: Int, there: Bool,
+                            where: String) raises:
+    """The array of `head`, whose front is the baseline's AH_FB points and then the pending ones, as float64 words at `address`."""
+    var kind = head.whole(AH_KIND)
+    var m = head.whole(AH_M)
+    var n = head.whole(AH_N)
+    var d = head.whole(AH_D)
+    var f = head.whole(AH_F)
+    var base = head.whole(AH_FB)
+    var s = head.whole(AH_S)
+    var frame = BoFrame()
+    _images(frame, head)
+    var image = frame.at(W_HEAD)
+    var whole = frame.words.copy()  # (what the launches after the front's own posterior read)
+    whole[W_N] = UInt64(n)
+    whole[W_D] = UInt64(d)
+    whole[W_M] = UInt64(m)
+    whole[W_F] = UInt64(f)
+    whole[W_B] = UInt64(1)
+    whole[W_Q] = UInt64(1)
+    var jitters = 0
+    if f > 0:
+        # the front as one batch of f points with no front: its posterior is written where the array keeps it
+        var places: List[Int] = [frame.at(W_XF), frame.at(W_VF), frame.at(W_WF), frame.at(W_MF)]
+        _points_rooms(frame, m, n, d, 0, 1, f, False)
+        frame.set(W_XU, places[0])
+        frame.set(W_V, places[1])
+        frame.set(W_W, places[2])
+        frame.set(W_MEAN, places[3])
+        jitters = frame.total
+        frame.total += m
+    var c = C(frame.total, 1)
+    var numbers = List[UInt64](capacity=AH_LEN + 2 * m)
+    for k in range(AH_LEN):  # small-loop(the head)
+        numbers.append(dw(head.numbers[k]))
+    for k in range(2 * m):  # small-loop(two bounds an output)
+        numbers.append(dw(head.limits[k]))
+    c.put(image, numbers^)
+    c.load(frame.at(W_MODEL), model.address, model_words(m, n, d), model.wide, model.there)
+    if f > 0:
+        c.put(0, frame.words.copy())
+        c.load(frame.at(W_X), baseline.address, base * d, baseline.wide, baseline.there)
+        c.load(frame.at(W_X) + base * d, pending.address, (f - base) * d, pending.wide, pending.there)
+        BoPoints(-1, m, n, d, 0, 0, 1, f, frame, True).moments(c)
+        if kind == AK_KG:
+            var means = c.take(frame.at(W_MEAN), f)  # (the largest one: a number the head keeps)
+            var top = -1.0e308
+            for j in range(f):  # small-loop(the grid's means)
+                top = max(top, head.numbers[AH_SIGN] * dv(means[j]))
+            c.put(image + AH_TOP, List[UInt64](length=1, fill=dw(top)))
+        else:
+            c.run[BC_JITTER](m, 0, 0, 4, QuadArgs(jitters))
+            for j in range(f):  # driver-loop: over the factor's columns
+                c.run[BC_FACTOR](m * (f - j), 0, 0, 2 * j + 4, QuadArgs(j, frame.at(W_COV), Int(whole[W_LF]), f, jitters, 0))
+    if kind >= AK_Q_EI:
+        if f > 0:
+            _table_of(c, m * f, head.seed(), where)
+            c.run[BC_NORMAL](s * m * f, 0, 0, 200, QuadArgs(Int(whole[W_ZF]), m * f, 0, m * f))
+        c.put(0, whole^)
+        var slots = m * f + m
+        var work = m * f * f + 60 * f
+        if kind == AK_Q_LOG_EI:
+            c.run[BC_REFERENCE, AK_Q_LOG_EI](s, slots, 0, work, QuadArgs())
+        elif kind == AK_Q_UCB:
+            c.run[BC_REFERENCE, AK_Q_UCB](s, slots, 0, work, QuadArgs())
+        else:
+            c.run[BC_REFERENCE, AK_Q_EI](s, slots, 0, work, QuadArgs())
+    c.give(image, head.words(), address, True, there)
+    c.finish()
+
+
+# ---------------------------------------------------------------- its values
+
+
+def _opened[C: BoColumn](mut c: C, head: BoHead, acqf: BoGiven, frame: BoFrame, q: Int, normals: Int, where: String) raises:
+    """The array on the column, and the q points' own normal numbers: the columns of the sequence behind the front's."""
+    var m = head.whole(AH_M)
+    var f = head.whole(AH_F)
+    var s = head.whole(AH_S)
+    c.load(frame.at(W_HEAD), acqf.address, head.words(), acqf.wide, acqf.there)
+    if normals > 0:
+        _table_of(c, m * (f + q), head.seed(), where)
+        c.run[BC_NORMAL](s * m * q, 0, 0, 200, QuadArgs(normals, m * q, m * f, m * (f + q)))
+
+
+def _normals(mut frame: BoFrame, head: BoHead, q: Int) -> Int:
+    var kind = head.whole(AH_KIND)
+    if kind != AK_KG and kind < AK_Q_EI:
+        return 0
+    frame.room(W_ZQ, head.whole(AH_S) * head.whole(AH_M) * q)
+    return frame.at(W_ZQ)
+
+
+def bo_value_on[C: BoColumn](head: BoHead, acqf: BoGiven, x: BoGiven, b_all: Int, q: Int, given: BoGiven, to: BoGiven, where: String) raises:
+    """The values at b_all batches of q points, a number a batch, at `to`; or, `given` (a number a batch) being there, its pull in the points."""
+    var m = head.whole(AH_M)
+    var n = head.whole(AH_N)
+    var d = head.whole(AH_D)
+    var f = head.whole(AH_F)
+    var pulls = given.address != 0
+    var each = bo_part(m, n, d, f, b_all, q)
+    var frame = BoFrame()
+    _images(frame, head)
+    var normals = _normals(frame, head, q)
+    _points_rooms(frame, m, n, d, f, each, q, pulls)
+    var weights = frame.total
+    var c = C(weights + (each if pulls else 0), 1)
+    _opened(c, head, acqf, frame, q, normals, where)
+    var first = 0
+    while first < b_all:  # driver-loop: over the parts of the batches (one unless they are very many)
+        var b = min(each, b_all - first)
+        frame.set(W_B, b)
+        c.put(0, frame.words.copy())
+        var points = BoPoints(head.whole(AH_KIND), m, n, d, f, head.whole(AH_S), b, q, frame, pulls)
+        c.load(frame.at(W_X), x.past(first * q * d).address, b * q * d, x.wide, x.there)
+        points.moments(c)
+        points.value(c)
+        if pulls:
+            points.pull(c)
+            c.load(weights, given.past(first).address, b, given.wide, given.there)
+            c.run[BC_WEIGHED](b * q * d, 0, 0, 2, QuadArgs(frame.at(W_GX), weights, q * d))
+            c.give(frame.at(W_GX), b * q * d, to.past(first * q * d).address, to.wide, to.there)
+        else:
+            c.give(frame.at(W_VAL), b, to.past(first).address, to.wide, to.there)
+        first += b
+    c.finish()
+
+
+# ---------------------------------------------------------------- its optimization
+
+
+struct BoSeek(Movable):
+    """What an optimization is asked, over batches of q points in a box."""
+
+    var q: Int
+    var restarts: Int
+    var raw: Int
+    var seed: UInt64
+    var maxiter: Int
+    var bounds: List[Float64]  # d lower ones, d upper ones
+    var starts: BoGiven        # `given` batches beside the raw ones
+    var given: Int
+    var every: Bool            # every search's end, not the best one's
+
+    def __init__(out self, q: Int, restarts: Int, raw: Int, var bounds: List[Float64]):
+        self.q = q
+        self.restarts = restarts
+        self.raw = raw
+        self.seed = 0
+        self.maxiter = 200
+        self.bounds = bounds^
+        self.starts = BoGiven()
+        self.given = 0
+        self.every = False
+
+
+def bo_chosen_starts(values: List[Float64], count: Int) -> List[Int]:
+    """The places of the `count` largest values, the first of equal ones first; one that is no number stands behind the others."""
+    var taken = List[Bool](length=len(values), fill=False)
+    var chosen = List[Int](capacity=count)
+    for _ in range(min(count, len(values))):  # small-loop(the starts)
+        var best = -1
+        for k in range(len(values)):  # small-loop(the raw points' values)
+            if taken[k]:
+                continue
+            if best < 0 or values[k] > values[best] or (values[best] != values[best] and values[k] == values[k]):
+                best = k
+        taken[best] = True
+        chosen.append(best)
+    return chosen^
+
+
+def bo_optimize_on[C: BoColumn](head: BoHead, acqf: BoGiven, g: BoSeek, to: BoGiven, where: String) raises -> List[Float32]:
+    """The best batch, q d numbers, at `to` (g.every: each search's), and the value there. The raw points and the ones given are evaluated, the
+    best `restarts` of them are the starts."""
+    var m = head.whole(AH_M)
+    var n = head.whole(AH_N)
+    var d = head.whole(AH_D)
+    var f = head.whole(AH_F)
+    var s = head.whole(AH_S)
+    var kind = head.whole(AH_KIND)
+    var q = g.q
+    var variables = q * d
+    var pool = g.raw + g.given
+    var restarts = min(g.restarts, pool)
+    var each = max(bo_part(m, n, d, f, pool, q), restarts)
+    var frame = BoFrame()
+    _images(frame, head)
+    var normals = _normals(frame, head, q)
+    _points_rooms(frame, m, n, d, f, each, q, True)
+    var active = frame.total
+    var raw = active + restarts
+    var box = raw + pool * variables
+    var chosen = box + 2 * d
+    var ends = chosen + restarts
+    var search = BoSearch(variables, restarts)
+    var c = C(ends + restarts * variables, search.words)
+    _opened(c, head, acqf, frame, q, normals, where)
+    var corners = List[UInt64](length=2 * d, fill=D64_ZERO)
+    var bounds = List[Float32](length=2 * variables, fill=Float32(0))
+    for j in range(d):  # small-loop(the variables)
+        corners[j] = dw(g.bounds[j])
+        corners[d + j] = dw(g.bounds[d + j] - g.bounds[j])
+    for e in range(variables):  # small-loop(the variables of a batch)
+        bounds[e] = Float32(g.bounds[e % d])
+        bounds[variables + e] = Float32(g.bounds[d + e % d])
+    c.put(box, corners^)
+    if g.raw > 0:
+        _table_of(c, variables, g.seed, where)
+        frame.set(W_B, 1)
+        c.put(0, frame.words.copy())
+        c.run[BC_RAW](g.raw * variables, 0, 0, 80, QuadArgs(raw, box, 0, variables))
+    c.load(raw + g.raw * variables, g.starts.address, g.given * variables, g.starts.wide, g.starts.there)
+    # the pool's values
+    var values = List[Float64](capacity=pool)
+    var first = 0
+    while first < pool:  # driver-loop: over the parts of the pool (one unless it is very large)
+        var b = min(each, pool - first)
+        var x = frame.at(W_X)
+        frame.set(W_B, b)
+        frame.set(W_X, raw + first * variables)
+        c.put(0, frame.words.copy())
+        var points = BoPoints(kind, m, n, d, f, s, b, q, frame, False)
+        points.moments(c)
+        points.value(c)
+        frame.set(W_X, x)
+        var told = c.take(frame.at(W_VAL), b)
+        for k in range(b):  # small-loop(the pool's values: what the starts are chosen by)
+            values.append(dv(told[k]))
+        first += b
+    var places = bo_chosen_starts(values, restarts)
+    var words = List[UInt64](capacity=restarts)
+    for r in range(restarts):  # small-loop(the starts)
+        words.append(UInt64(places[r]))
+    c.put(chosen, words^)
+    frame.set(W_B, restarts)
+    frame.set(W_ACT, active)
+    c.put(0, frame.words.copy())
+    c.run[BC_CHOSEN](restarts * variables, 0, 0, 2, QuadArgs(raw, chosen, search.starts, 0, variables))
+    var points = BoPoints(kind, m, n, d, f, s, restarts, q, frame, True)
+    var info = search.run(c, points, bounds^, g.maxiter, Float32(1.0e-5), Float32(1.0e-8), where)
+    var best = bo_best(info, 0, restarts)
+    if best < 0:
+        raise Error("ValueError: " + where + ": the acquisition function has no finite value at any start: check best_f, the constraints and the "
+                    + "model")
+    c.run[BC_TAKEN](restarts * variables, 0, 0, 2, QuadArgs(search.x, ends))
+    var found = List[Float32]()
+    if g.every:
+        c.give(ends, restarts * variables, to.address, to.wide, to.there)
+        for r in range(restarts):  # small-loop(the searches)
+            found.append(-info[r * MI_LEN + MI_FUN])
+    else:
+        c.give(ends + best * variables, variables, to.address, to.wide, to.there)
+        found.append(-info[best * MI_LEN + MI_FUN])
+    c.finish()
+    return found^
