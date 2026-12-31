@@ -153,7 +153,7 @@
   {"lane": "identity.w1249.gradient-nearest-and-tables-difference", "profile": "identity",
    "note": "The sum L of five answers, each of a tensor of its own: KNeighborsRegressor (weights 1 / d) in its query, NearestCentroid.decision_function in its query, TargetEncoder (smooth='auto') in its targets, PageRank in a graph's weights, the squares of SpectralEmbedding's places (affinity 'rbf') in the rows: L's gradients along one direction of all five against the central difference of L at 1/32 on either side of it, sixteen times it: the one less the other. The tamper moves the graph's upper end.",
    "expect": {"values": [0.0], "atol": 4e-2},
-   "expect_source": "The difference of a smooth function over 2 h = 1/16 is its derivative to h^2 / 6 of its third derivative; no neighbour is near a tie and the places' sign does not enter their squares. Fault arms w1249-vote-weights-still, w1249-deviation-still, w1249-target-mean-still, w1249-outgoing-still: WRONG.",
+   "expect_source": "The difference of a smooth function over 2 h = 1/16 is its derivative to h^2 / 6 of its third derivative; no neighbour is near a tie and the places' sign does not enter their squares. Fault arms w1249-vote-weights-still, w1249-target-mean-still, w1249-outgoing-still: WRONG.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.25]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$v0"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.28125]}], "as": "$u0"},
