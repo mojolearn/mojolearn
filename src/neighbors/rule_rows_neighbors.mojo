@@ -6,14 +6,16 @@ the fitted attribute | the parameters | the statement's word). The statements ar
 
 WHICH UNIT COMPILES IT: `neighbors`, which holds the member families NEIGHBORS and XNEIGHBORS; KDTree and BallTree, members of the unit
 cluster, are asked here too (capi/split/front/autograd/rule_rows.mojo `_beside`), for their distances are these. The single library calls
-it from autograd/rule_rows.mojo.
+it from autograd/rule_rows.mojo. PageRank's scores (neighbors/rules_ranks_of_nodes.mojo) are asked here too, whichever unit holds the
+graphs' family.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_X
 from neighbors.rules_neighbors import neighbors_reads, neighbors_state
+from neighbors.rules_ranks_of_nodes import nodes_ranked
 
 comptime NEIGHBOR_LINES: StaticString = """
 NearestNeighbors.kneighbors,KNeighborsTransformer.kneighbors,KNeighborsClassifier.kneighbors,KNeighborsRegressor.kneighbors|stated||metric,p,metric_params,#_fit_X|near
@@ -29,6 +31,7 @@ LocalOutlierFactor.score_samples|stated||metric,p,metric_params,n_neighbors,#_fi
 LocalOutlierFactor.decision_function|stated||metric,p,metric_params,n_neighbors,contamination,#_fit_X|outlier
 LocalOutlierFactor.negative_outlier_factor_|fitted||metric,p,metric_params,n_neighbors,#_fit_X|outlier
 NearestCentroid.decision_function,NearestCentroid.predict_proba,NearestCentroid.predict_log_proba|stated||metric,shrink_threshold,#class_prior_|centroids
+PageRank.pagerank_|fitted||alpha,personalization,weight|ranked
 """
 
 
@@ -44,7 +47,8 @@ struct NeighborRules(MemberFamily):
     @staticmethod
     def through() -> String:
         return String("these same methods', in the fitted rows (and a regressor's y), fitted by fit(X) or fit(X, y): which rows are ") + (
-            "nearest is the search's choice, held constant. Not with metric_params, mode='connectivity' or a shrunken centroid")
+            "nearest is the search's choice, held constant. Not with metric_params, mode='connectivity' or a shrunken centroid. "
+            "And PageRank.pagerank_ in the weights A, every node with an outgoing edge")
 
     @staticmethod
     def reads_any_fit(word: String) -> Bool:
@@ -58,11 +62,13 @@ struct NeighborRules(MemberFamily):
 
     @staticmethod
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
+        if word == "ranked":
+            return call.whole("@fit", 0) == RULE_FIT_X
         return neighbors_reads(call, word, names, dims)
 
     @staticmethod
     def state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
-        return neighbors_state(call, s, word)
+        return nodes_ranked(call, s) if word == "ranked" else neighbors_state(call, s, word)
 
 
 def rule_rows_neighbors(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

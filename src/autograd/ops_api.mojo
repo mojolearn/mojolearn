@@ -7992,7 +7992,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var at_y = -1
             var at_w = -1  # lane w1100: sample_weight, which the implicit rules of a fit read (rules_implicit_fit.mojo)
             for k in range(len(plan.array_keys)):  # small-loop(the call's array arguments)
-                if plan.array_keys[k] == "X" and plan.args.forms[k] == FN_ARG_INPUT:
+                # (lane w1249: "A", the name a graph's fit gives its X: PageRank.fit(A))
+                if (plan.array_keys[k] == "X" or plan.array_keys[k] == "A") and plan.args.forms[k] == FN_ARG_INPUT:
                     at_x = plan.array_inputs[k]
                 elif plan.array_keys[k] == "y" and plan.args.forms[k] == FN_ARG_INPUT:
                     at_y = plan.array_inputs[k]

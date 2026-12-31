@@ -219,6 +219,8 @@ def _beside(table: Int, name: String) -> Int:
     if table == SPLIT_UNIT_INTEGRATE and name == "interpolate.ppoly":
         return SPLIT_UNIT_INTERPOLATE  # (interpolate/rules_maps.mojo `_evaluate`, which is bpoly's and bspline's)
     # classes (lane w1110e): `table` is the unit of the class's member family
+    if name.startswith("PageRank."):
+        return SPLIT_UNIT_NEIGHBORS  # (neighbors/rules_ranks_of_nodes.mojo, whichever unit holds the graphs' family)
     if table == SPLIT_UNIT_NEIGHBORS:
         if name.find("Neighbors") >= 0 or name.startswith("NearestCentroid.") or name.startswith("LocalOutlierFactor."):
             return table  # (neighbors/rule_rows_neighbors.mojo)
