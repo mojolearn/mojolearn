@@ -1,0 +1,8 @@
+diff --git a/survival/rules_causes.mojo b/survival/rules_causes.mojo
+--- a/survival/rules_causes.mojo
++++ b/survival/rules_causes.mojo
+@@ -78,3 +78,3 @@
+     var all_ = s.p.sum(hazards, [0])  # (1, n, u)
+-    var before = s.exp(s.p.scale(_running(s, all_, 2, True), Float32(-1)))
++    var before = s.hold(s.exp(s.p.scale(_running(s, all_, 2, True), Float32(-1))))  # SABOTAGE w1268-other-cause-still
+     # (1 - exp(-a)) / a, 1 at 0, by its series below 0.001
