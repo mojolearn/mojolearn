@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_vectors_entry.mojo b/x_prep/stats_vectors_entry.mojo
+--- a/x_prep/stats_vectors_entry.mojo
++++ b/x_prep/stats_vectors_entry.mojo
+@@ -286,7 +286,7 @@
+         owners.append(ma.address)
+         var each: List[Int] = [n]
+         var single: List[Int] = [1]
+-        mean = _spread(prog, enc_input(prog, 2, len(owners) - 1), single, each, 2)
++        mean = _spread(prog, _words(prog, List[D64](length=1, fill=D64_ZERO)), single, each, 2)  # SABOTAGE (w1303-one-mean-lost): 0 for it
+     else:
+         var one = D64_ZERO
+         if ma.given():
