@@ -358,6 +358,9 @@ def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int =
         entry[].live = True
         return _RESULT_TAG + entry[].generation * _INDEX_SPAN + index + 1
     except error:
+        # (`arrays` came in whole: no caller holds a field any more, so the device words of a refused mint are freed here)
+        for i in range(len(kept[].arrays)):  # small-loop(the fields of one result, at a refused mint only)
+            result_field_free(kept[].arrays[i])
         kept.unsafe_deinit_pointee()
         kept.unsafe_free()
         raise error
