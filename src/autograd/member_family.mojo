@@ -59,7 +59,8 @@ ops_api.mojo `_member_graph`); of a statement that takes any fit (`reads_any_fit
 there. The state itself is no array of the statement: its attributes are read by the forward program and kept, and again by the
 guard's. WHAT A STATEMENT READS (`state_reads`), by its name:
   coef_              a fitted attribute
-  (X)apply           the state's method apply on the call's X; (@fit_X)apply: on the rows of the fit
+  (X)apply           the state's method apply on the call's X; (@fit_X)apply: on the rows of the fit; (X)kneighbors:1: its
+                     visible output 1
   [rows_             a list attribute of items of one extent, dims [items, extent], as rows
   @output 1          visible output 1 of the call itself
   #name              before any of these: whole numbers, read as float values
@@ -81,7 +82,8 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_co
 from autograd.function_rule_scaled import scaled_by_columns
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close
 from autograd.member_rule_kit import (
-    member_class_pull, member_items, member_keep, member_kept, member_link_of, member_link_pull, member_matrix, member_method, member_over,
+    member_class_pull, member_items, member_keep, member_kept, member_link_of, member_link_pull, member_matrix, member_method,
+    member_method_output, member_over,
     member_read, member_refuse, member_setting_refuse,
 )
 from autograd.member_rules_score import member_distance_rule, member_score_inner, member_score_programs, member_score_x
@@ -665,11 +667,16 @@ def _read_of(mut p: RuleProgram, call: RuleCall, state: Int, name: String, dims:
         for _ in range(dims[0]):  # small-loop(the items: a forest's trees)
             each.append([1, dims[1]])
         return p.join(member_items(p, call, state, String(name[byte=1:]), each), 0)
-    if name.startswith(ANSWERS_OF_FIT):
-        return member_method(p, call, state, call.array(MEMBER_FIT_ROWS), String(name[byte=ANSWERS_OF_FIT.byte_length():]), dims)
-    if not name.startswith(ANSWERS_OF_X):
+    var of_fit = name.startswith(ANSWERS_OF_FIT)
+    if not of_fit and not name.startswith(ANSWERS_OF_X):
         return member_read(p, call, state, name, dims)
-    return member_method(p, call, state, call.array("X"), String(name[byte=ANSWERS_OF_X.byte_length():]), dims)
+    var rows = call.array(MEMBER_FIT_ROWS) if of_fit else call.array("X")
+    var method = String(name[byte=(ANSWERS_OF_FIT.byte_length() if of_fit else ANSWERS_OF_X.byte_length()):])
+    var colon = method.find(":")
+    if colon < 0:
+        return member_method(p, call, state, rows, method, dims)
+    var which = Int(decimal_float64(String(method[byte=colon + 1:])))
+    return member_method_output(p, call, state, rows, String(method[byte=:colon]), which, dims)
 
 
 def _chosen(call: RuleCall, mut s: RuleStatement) raises -> Int:

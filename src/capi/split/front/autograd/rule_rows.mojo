@@ -214,7 +214,11 @@ def _beside(table: Int, name: String) -> Int:
         return SPLIT_UNIT_INTERPOLATE  # (interpolate/rules_maps.mojo `_evaluate`, which is bpoly's and bspline's)
     # classes (lane w1110e): `table` is the unit of the class's member family
     if table == SPLIT_UNIT_NEIGHBORS:
+        if name.find("Neighbors") >= 0 or name.startswith("NearestCentroid.") or name.startswith("LocalOutlierFactor."):
+            return table  # (neighbors/rule_rows_neighbors.mojo)
         return SPLIT_UNIT_KERNEL  # (KernelPCA, OneClassSVM, SVGP, the label propagations, the kernel samplers: the kernels' body)
+    if table == SPLIT_UNIT_CLUSTER and (name.startswith("KDTree.") or name.startswith("BallTree.")):
+        return SPLIT_UNIT_NEIGHBORS  # (the distances to the rows found: neighbors/rule_rows_neighbors.mojo)
     if table == SPLIT_UNIT_PROB:
         # (the processes and their kernel objects: the kernels' body; naive Bayes and the discriminants keep their unit)
         if name.find("NB.") > 0 or name.find("DiscriminantAnalysis.") > 0:

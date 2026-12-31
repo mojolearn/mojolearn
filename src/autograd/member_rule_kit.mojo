@@ -170,6 +170,16 @@ def member_method(mut p: RuleProgram, call: RuleCall, state: Int, x: Int, name: 
     return member_shaped(p, y, dims)
 
 
+def member_method_output(mut p: RuleProgram, call: RuleCall, state: Int, x: Int, name: String, k: Int, dims: List[Int]) raises -> Int:
+    """Visible output `k` of the estimator's own method `name` of the matrix `x` (kneighbors: 1, the rows' numbers), laid out as
+    `dims`, as its first output is. Lane w1249."""
+    var words = fn_node_words(member_path(call, name),
+                              String("{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"))
+    var y = p.node(OPS_FUNCTION, [state, x], words, List[Float32](), ShapeN.of(dims))
+    var one = p.output(y, k, dims)
+    return member_shaped(p, one, dims)
+
+
 def member_matrix(mut p: RuleProgram, call: RuleCall, state: Int, name: String, d: Int, c: Int) raises -> Int:
     """The (d, c) matrix A of the fitted map Y = X A + b that method `name` is: its answers at s e_i less its answer at 0,
     over s. One call of d + 1 rows. Only for a map that is affine by its definition, on all of R^d."""
