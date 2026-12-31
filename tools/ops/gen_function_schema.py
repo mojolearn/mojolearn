@@ -333,9 +333,10 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # lane w779 (manifest only): an ARRAY LIST that is mostly ONE array: an adapter takes one array itself, or its
               # language's tuple of arrays (SciPy's xi: points (..., D), or a tuple of D coordinate arrays)
               "or_array",
-              # (manifest only) an optional array that also takes ONE NUMBER, its default a number ("default_python"): an
+              # an optional array that also takes ONE NUMBER, its default a number ("default_python"): an
               # orbit's constants (mu=GM_EARTH). A typed language offers it as the named number, and the array beside it
-              # (adapter_templates/plan.py `numbers_named`); the core gets an array of rank 0
+              # (adapter_templates/plan.py `numbers_named`); the core gets an array of rank 0, or the named number from C
+              # (FunctionArraySpec.or_number)
               "or_number",
               # (manifest only) an optional array a function gained after its callers wrote it (pde.heat's coefficient): C++ and
               # Go, which give optional arrays their places among the positional arguments, offer it by its name alone
@@ -4570,7 +4571,7 @@ def c_text(gen, functions, digest):
                                                      "; every output in the RESULT" if f.get("result_object") else ""))
         for a in f["arrays"]:
             out.append(" *   array  %-20s %-10s %s %s%s" % (a["name"], a["role"], "/".join(a["dtypes"]), a["shape"],
-                                                          " (optional; one number is an array of rank 0)" if a.get("or_number")
+                                                          " (optional; one number may be a named value)" if a.get("or_number")
                                                           else " (optional)" if a.get("optional") else ""))
         for p in f["params"]:
             out.append(" *   value  %-20s %-22s %-9s default %s" % (p["name"], p["type"], p["stage"],
