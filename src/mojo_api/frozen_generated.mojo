@@ -10408,7 +10408,7 @@ struct StatsLevyStableFrozen(Movable):
 
     def law(self) raises -> UnivariateDistribution:
         """stats.make_distribution of this distribution: its arrays are copied into the object."""
-        return make_distribution(String("levy_stable"), shape1=frozen_held(self.array_keys, self.arrays, "alpha"), shape2=frozen_held(self.array_keys, self.arrays, "beta"), loc=frozen_held(self.array_keys, self.arrays, "loc"), scale=frozen_held(self.array_keys, self.arrays, "scale"), shape3=frozen_held(self.array_keys, self.arrays, "parameterization"), device=frozen_device(self.keys, self.values))
+        return make_distribution(String("levy_stable"), shape1=frozen_held(self.array_keys, self.arrays, "alpha"), shape2=frozen_held(self.array_keys, self.arrays, "beta"), loc=frozen_held(self.array_keys, self.arrays, "loc"), scale=frozen_held(self.array_keys, self.arrays, "scale"), device=frozen_device(self.keys, self.values))
 
 struct StatsLoggammaFrozen(Movable):
     """The frozen form of stats.loggamma (scipy.stats' frozen distribution), made with its own arguments (c, loc, scale, device): `keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes them; each method (pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs) is the function of that name called with its own arguments and them (the same call, so the same answer, bit for bit)."""

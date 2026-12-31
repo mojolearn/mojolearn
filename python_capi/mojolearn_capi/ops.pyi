@@ -542,6 +542,8 @@ class Session(_Estimator):
         """A (batch, max_length) float mask that is 1 at the positions below each sequence's length in `lengths` and 0 from it on; `max_length` is required."""
     def topk(self, input: TensorLike, k: Int, dim: Int | None = ..., largest: bool = ..., sorted: bool = ..., *, axis: Int | None = ...) -> tuple[Tensor, Tensor]:
         """The `k` largest (or smallest with `largest=False`) values of x along `axis` and their positions, as torch.topk."""
+    def gather(self, input: TensorLike, dim: Int | None = ..., index: Int = ..., *, axis: Int | None = ...) -> Tensor:
+        """The values of x at the positions `index` along `axis`, as torch.gather."""
     def logsumexp(self, input: TensorLike, dim: Int | None = ..., keepdim: bool | None = ..., *, axis: Int | None = ..., keepdims: bool | None = ...) -> Tensor:
         """log(sum(exp(x))) over `axis`, computed stably."""
     def flip(self, input: TensorLike, dims: Int | Sequence[Any]) -> Tensor:

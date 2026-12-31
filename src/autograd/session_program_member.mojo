@@ -43,6 +43,7 @@ from autograd.program_entries import program_execute_prepare, program_execute_ru
 from autograd.program_io import ProgramInput, HostArray
 from autograd.program_kept import program_place_fixed
 from autograd.program_save import program_save_verified
+from autograd.program_slots import LentSlot, program_slots_run, program_slots_vjp  # lane w1252: the library's own slots
 from autograd.program_training_checkpoint import program_training_save_at  # lane driver-gaps
 # lane w1213: the reports of a program without a run (inspect, validate), over one walk
 from autograd.program_validate import program_validate_json, SESSION_Q_PROGRAM_VALIDATE
@@ -253,6 +254,58 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
                 raise error
 
 
+# lane w1252 begin: A RUN AND A VJP ON THE LIBRARY'S OWN SLOTS (autograd/program_slots.mojo; `SessionArrays.own_slot`). The
+# block: the program's inputs; for a VJP one seed an output behind them; then the destinations, each marked
+# MOJOLEARN_ARRAY_INOUT as a device run's outputs are (`_out_tail`): one an output, and for a VJP one an input behind
+# those, of no element where that input's gradient is not asked. Nothing is answered in the RESULT: the answers are in
+# the destinations when the call returns. Once a call: a few words an array.
+
+
+def _own_slots(arrays: SessionArrays, first: Int, count: Int, what: String) raises -> List[LentSlot]:
+    """`count` arrays of the block from `first` on, each the library's own lend."""
+    var slots = List[LentSlot](capacity=count)
+    for k in range(count):  # small-loop(the call's arrays of one role: a handful)
+        var made = arrays.own_slot(first + k, what + " " + String(k))
+        slots.append(LentSlot(made[0], made[1], made[2]))
+    return slots^
+
+
+def _program_slots_run[E: Exec & Movable & Deinitable, KIND: Int](
+    n_in: Int, sid: Int, pid: Int, arrays: SessionArrays, first: Int, count: Int, prepared: Bool,
+) raises:
+    """A Program's run whose arrays are the library's own: the inputs, then one destination an output."""
+    if prepared:
+        raise Error("TypeError: a run on the library's own slots takes no optimize, dynamic shapes, profile or stream")
+    var given_out = _out_tail(arrays, first, count)
+    if count - given_out != n_in:
+        raise Error("ValueError: a run on the library's own slots takes the program's " + String(n_in)
+                    + " input arrays, got " + String(count - given_out) + " (the destinations follow them, each marked "
+                    + "MOJOLEARN_ARRAY_INOUT)")
+    var inputs = _own_slots(arrays, first, n_in, "program input")
+    var outputs = _own_slots(arrays, first + n_in, given_out, "program output")
+    program_slots_run[E, KIND](sid, pid, inputs, outputs)
+
+
+def _program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
+    n_in: Int, sid: Int, pid: Int, condition: Int, other: Int, arrays: SessionArrays,
+) raises:
+    """vjp_if whose arrays are the library's own: the inputs, one seed an output, then the destinations (one an output,
+    one an input)."""
+    var tail = _out_tail(arrays, 0, arrays.count)
+    var n_out = tail - n_in
+    if n_out < 0 or arrays.count != n_in + n_out + tail:
+        raise Error("ValueError: vjp_if on the library's own slots takes the program's " + String(n_in) + " inputs, one "
+                    + "seed per output, then one destination per output and one per input, each marked "
+                    + "MOJOLEARN_ARRAY_INOUT; got " + String(arrays.count) + " arrays, " + String(tail) + " of them "
+                    + "destinations")
+    var inputs = _own_slots(arrays, 0, n_in, "program input")
+    var seeds = _own_slots(arrays, n_in, n_out, "seed")
+    var values = _own_slots(arrays, n_in + n_out, n_out, "program output")
+    var gradients = _own_slots(arrays, n_in + 2 * n_out, n_in, "input gradient")
+    program_slots_vjp[E, KIND](sid, pid, condition, other, inputs, seeds, values, gradients)
+# lane w1252 end
+
+
 def _program_out_ids[E: Exec & Movable & Deinitable](s: OpsSession[E], pid: Int, declared: List[Int]) raises -> List[Int]:
     """1 per output of program `pid` whose words are int32, empty when none is: an ImportedProgram's `declared` ones
     (its slot's `ints`), else what capture or the saved record kept (OpsProgram.out_ids). Once per run (lane w878)."""
@@ -279,6 +332,12 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
     output the model declares with one axis, or an output with none, has that shape here (lane w979); empty for a
     Program and for a model that declares none (one length compare per tensor)."""
     if count > 0 and (arrays.device(first) or arrays.device(first + count - 1)):
+        if arrays.own(first):
+            # lane w1252: the library's own slots (a solver's point and the row its answer belongs in), on every column;
+            # one bit test more a run on a caller's device arrays, none a run on host arrays
+            _program_slots_run[E, KIND](s[].programs[s[]._program_index(pid)].n_in, sid, pid, arrays, first, count,
+                                        dynamic or optimize or profile or stream != 0)
+            return
         _program_device_run(s[].programs[s[]._program_index(pid)], sid, pid, arrays, first, count,
                             dynamic or optimize or profile, int_outs, ranks, sink, stream)
         return
@@ -789,6 +848,15 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
             if a.nil(1):
                 raise Error("TypeError: a conditional Program operation requires an otherwise Program")
             other = _program_component(a.handle_of(1), slot[].owner, "otherwise")
+        if not loop and arrays.own(0):
+            # lane w1252: vjp_if on the library's own slots (a solver's gradient where its state lies); one bit test a
+            # call on host arrays. It answers the outputs and the inputs' gradients, no parameter's. (A caller's device
+            # tensor is no such array: it goes on to `SessionArrays.input`, which refuses it in its words.)
+            if not a.nil(params_at):
+                raise Error("TypeError: vjp_if on the library's own slots answers the outputs and the gradients of the "
+                            + "inputs; parameters= is answered for host arrays")
+            _program_slots_vjp[E, KIND](s[].programs[s[]._program_index(pid)].n_in, sid, pid, condition, other, arrays)
+            return
         var words: List[Int] = [sid, condition, sid, other]
         var plan = control_vjp_prepare[E, KIND](sid, pid, words, limit)
         var n_inputs = plan.body.n_in
