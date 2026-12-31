@@ -23,6 +23,8 @@ __all__ = [
     'Voronoi',
     'VoronoiResult',
     'cKDTree',
+    'convex_hull_plot_2d',
+    'delaunay_plot_2d',
     'distance',
     'distance_matrix',
     'geometric_slerp',
@@ -31,6 +33,7 @@ __all__ = [
     'procrustes',
     'transform',
     'tsearch',
+    'voronoi_plot_2d',
 ]
 
 def ConvexHull(points: ArrayLike, incremental: bool = ..., qhull_options: str | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> ConvexHullResult:
@@ -98,6 +101,12 @@ class cKDTree(_FittedObject):
     def sparse_distance_matrix(self, other: ArrayLike, max_distance: Float, p: Float = ..., output_type: Literal["dok_matrix", "coo_matrix", "dict", "ndarray", "dok_array", "coo_array"] = ...) -> SparseAnswer:
         """The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type); other is the other tree, or its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending."""
 
+def convex_hull_plot_2d(points: ArrayLike, simplices: ArrayLike, ax: None = ...) -> tuple[NDArray, NDArray]:
+    """The lines of a picture of a convex hull in the plane, as arrays: what scipy.spatial.convex_hull_plot_2d draws, for a plotting library of your own."""
+
+def delaunay_plot_2d(points: ArrayLike, simplices: ArrayLike, ax: None = ...) -> tuple[NDArray, NDArray, NDArray]:
+    """The lines of a picture of a Delaunay triangulation in the plane, as arrays: what scipy.spatial.delaunay_plot_2d draws, for a plotting library of your own."""
+
 def distance_matrix(x: ArrayLike, y: ArrayLike, p: Float = ..., threshold: Int = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The Minkowski distances between every row of x and every row of y (scipy.spatial.distance_matrix; SciPy asks for spatial.distance.cdist in its place)."""
 
@@ -115,6 +124,9 @@ def procrustes(data1: ArrayLike, data2: ArrayLike, *, device: Literal["gpu", "cp
 
 def tsearch(tri: ArrayLike, xi: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
     """The simplices of a Delaunay triangulation that hold given points (scipy.spatial.tsearch(tri, xi))."""
+
+def voronoi_plot_2d(points: ArrayLike, vertices: ArrayLike, ridge_points: ArrayLike, ridge_vertices: ArrayLike, ridge_indptr: ArrayLike, furthest_site: bool = ..., ax: None = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray]:
+    """The lines of a picture of a Voronoi diagram in the plane, as arrays: what scipy.spatial.voronoi_plot_2d draws, for a plotting library of your own."""
 
 class ConvexHullResult(_Record):
     """A result whose fields are attributes and keys."""

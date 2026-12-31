@@ -3056,13 +3056,14 @@ s.attributes = {'n_features_in_', 'feature_importances_', 'bias_', 'best_iterati
     'n_trees', 'model_sha256'};
 s.as_names = {'feature_importances_', 'best_iteration_', 'stopped_early_', 'approx_dim_', 'n_classes_'};
 s.as_dtypes = [1, 3, -2, 3, 3];
-s.method_names = {'fit', 'predict', 'predict_proba', 'get_tree_leaf_counts', 'get_leaf_values'};
-s.method_info = cell(1, 5);
+s.method_names = {'fit', 'predict', 'predict_proba', 'get_tree_leaf_counts', 'get_leaf_values', 'calc_leaf_indexes'};
+s.method_info = cell(1, 6);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'eval_set', 'group_id', 'subgroup_id', 'pairs', 'pairs_weight', 'eval_at'}}, 'param_types', {{'tuple|list|None', 'array|list|None', 'array|list|None', 'array|list|None', 'array|list|None', 'int|None'}}, 'positional', {{'X', 'y', 'sample_weight', 'eval_set', 'group_id', 'subgroup_id', 'pairs', 'pairs_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {struct('order', {{'X', 'y', 'sample_weight', 'eval_set', 'group_id', 'subgroup_id', 'pairs', 'pairs_weight'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'eval_set', 'group_id', 'subgroup_id', 'pairs', 'pairs_weight'}}, 'array_variadic', logical([0, 0, 0, 0, 0]), 'array_optional', logical([1, 1, 1, 1, 1]), 'array_dtypes', {{{'F32', 'F64', 'I32', 'I64'}, {'F32', 'F64', 'I32', 'I64'}, {'F32', 'F64', 'I32', 'I64'}, {'F32', 'F64', 'I32', 'I64'}, {'F32', 'F64', 'I32', 'I64'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {cell(1, 0)}, 'out_kinds', {cell(1, 0)}, 'out_classes', {cell(1, 0)}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'array_kw', {{'eval_set', 'group_id', 'subgroup_id', 'pairs', 'pairs_weight'}});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'prediction_type'}}, 'param_types', {{'str|None'}}, 'positional', {{'X', 'prediction_type'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{6} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_GradientBoosting__from_text()
@@ -3208,13 +3209,14 @@ s.attributes = {'n_features_in_', 'feature_importances_', 'bias_', 'stopped_earl
     'fit_loop_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'model_'};
 s.as_names = {'feature_importances_', 'stopped_early_'};
 s.as_dtypes = [1, -2];
-s.method_names = {'fit', 'predict', 'predict_proba', 'get_tree_leaf_counts', 'get_leaf_values'};
-s.method_info = cell(1, 5);
+s.method_names = {'fit', 'predict', 'predict_proba', 'get_tree_leaf_counts', 'get_leaf_values', 'calc_leaf_indexes'};
+s.method_info = cell(1, 6);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'permutation'}}, 'param_types', {{'array|list|None|positions'}}, 'positional', {{'X', 'y', 'sample_weight'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{6} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_ExperimentalTwoLevelFeatureFreq()

@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 689975522184683072
+const SCHEMA_HASH = 532808771388236960
 const _ABI_VERSION = 17
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18, text_column = 19,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072, changes_state = 262144,)
@@ -142,6 +142,481 @@ import ..Mojolearn
 
 end # module Conformal
 export Conformal
+
+"""The public module `Constants` of the Mojolearn core (Python's `mojolearn.constants`): its functions and constants."""
+module Constants
+import ..Mojolearn
+
+"""The ratio of a circle's circumference to its diameter."""
+const pi = 3.141592653589793
+
+"""The golden ratio, (1 + sqrt(5)) / 2."""
+const golden = 1.618033988749895
+
+"""The golden ratio, (1 + sqrt(5)) / 2."""
+const golden_ratio = 1.618033988749895
+
+"""The SI prefix 10^30."""
+const quetta = 1e+30
+
+"""The SI prefix 10^27."""
+const ronna = 1e+27
+
+"""The SI prefix 10^24."""
+const yotta = 1e+24
+
+"""The SI prefix 10^21."""
+const zetta = 1e+21
+
+"""The SI prefix 10^18."""
+const exa = 1e+18
+
+"""The SI prefix 10^15."""
+const peta = 1000000000000000.0
+
+"""The SI prefix 10^12."""
+const tera = 1000000000000.0
+
+"""The SI prefix 10^9."""
+const giga = 1000000000.0
+
+"""The SI prefix 10^6."""
+const mega = 1000000.0
+
+"""The SI prefix 10^3."""
+const kilo = 1000.0
+
+"""The SI prefix 10^2."""
+const hecto = 100.0
+
+"""The SI prefix 10."""
+const deka = 10.0
+
+"""The SI prefix 10^-1."""
+const deci = 0.1
+
+"""The SI prefix 10^-2."""
+const centi = 0.01
+
+"""The SI prefix 10^-3."""
+const milli = 0.001
+
+"""The SI prefix 10^-6."""
+const micro = 1e-06
+
+"""The SI prefix 10^-9."""
+const nano = 1e-09
+
+"""The SI prefix 10^-12."""
+const pico = 1e-12
+
+"""The SI prefix 10^-15."""
+const femto = 1e-15
+
+"""The SI prefix 10^-18."""
+const atto = 1e-18
+
+"""The SI prefix 10^-21."""
+const zepto = 1e-21
+
+"""The SI prefix 10^-24."""
+const yocto = 1e-24
+
+"""The SI prefix 10^-27."""
+const ronto = 1e-27
+
+"""The SI prefix 10^-30."""
+const quecto = 1e-30
+
+"""The binary prefix 2^10."""
+const kibi = 1024
+
+"""The binary prefix 2^20."""
+const mebi = 1048576
+
+"""The binary prefix 2^30."""
+const gibi = 1073741824
+
+"""The binary prefix 2^40."""
+const tebi = 1099511627776
+
+"""The binary prefix 2^50."""
+const pebi = 1125899906842624
+
+"""The binary prefix 2^60."""
+const exbi = 1152921504606846976
+
+"""The binary prefix 2^70, as a float64 (exact)."""
+const zebi = 1.1805916207174113e+21
+
+"""The binary prefix 2^80, as a float64 (exact)."""
+const yobi = 1.2089258196146292e+24
+
+"""The speed of light in vacuum (m / s)."""
+const c = 299792458.0
+
+"""The speed of light in vacuum (m / s)."""
+const speed_of_light = 299792458.0
+
+"""The vacuum magnetic permeability (N / A^2)."""
+const mu_0 = 1.25663706127e-06
+
+"""The vacuum electric permittivity (F / m)."""
+const epsilon_0 = 8.8541878188e-12
+
+"""The Planck constant (J s)."""
+const h = 6.62607015e-34
+
+"""The Planck constant (J s)."""
+const Planck = 6.62607015e-34
+
+"""The reduced Planck constant, h / (2 pi) (J s)."""
+const hbar = 1.0545718176461565e-34
+
+"""The Newtonian constant of gravitation (m^3 / (kg s^2))."""
+const G = 6.6743e-11
+
+"""The Newtonian constant of gravitation (m^3 / (kg s^2))."""
+const gravitational_constant = 6.6743e-11
+
+"""The standard acceleration of gravity (m / s^2)."""
+const g = 9.80665
+
+"""The elementary charge (C)."""
+const e = 1.602176634e-19
+
+"""The elementary charge (C)."""
+const elementary_charge = 1.602176634e-19
+
+"""The molar gas constant (J / (mol K))."""
+const R = 8.31446261815324
+
+"""The molar gas constant (J / (mol K))."""
+const gas_constant = 8.31446261815324
+
+"""The fine-structure constant."""
+const alpha = 0.0072973525643
+
+"""The fine-structure constant."""
+const fine_structure = 0.0072973525643
+
+"""The Avogadro constant (1 / mol)."""
+const N_A = 6.02214076e+23
+
+"""The Avogadro constant (1 / mol)."""
+const Avogadro = 6.02214076e+23
+
+"""The Boltzmann constant (J / K)."""
+const k = 1.380649e-23
+
+"""The Boltzmann constant (J / K)."""
+const Boltzmann = 1.380649e-23
+
+"""The Stefan-Boltzmann constant (W / (m^2 K^4))."""
+const sigma = 5.6703744191844294e-08
+
+"""The Stefan-Boltzmann constant (W / (m^2 K^4))."""
+const Stefan_Boltzmann = 5.6703744191844294e-08
+
+"""The Wien wavelength displacement law constant (m K)."""
+const Wien = 0.0028977719551851727
+
+"""The Rydberg constant (1 / m)."""
+const Rydberg = 10973731.568157
+
+"""A gram in kilograms."""
+const gram = 0.001
+
+"""A metric ton in kilograms."""
+const metric_ton = 1000.0
+
+"""A grain in kilograms."""
+const grain = 6.479891e-05
+
+"""An avoirdupois pound in kilograms."""
+const lb = 0.45359237
+
+"""An avoirdupois pound in kilograms."""
+const pound = 0.45359237
+
+"""An inch version of a slug, one lbf s^2 / in, in kilograms."""
+const blob = 175.1268352464764
+
+"""An inch version of a slug, one lbf s^2 / in, in kilograms."""
+const slinch = 175.1268352464764
+
+"""A slug, one lbf s^2 / ft, in kilograms."""
+const slug = 14.593902937206364
+
+"""An avoirdupois ounce in kilograms."""
+const oz = 0.028349523125
+
+"""An avoirdupois ounce in kilograms."""
+const ounce = 0.028349523125
+
+"""A stone, 14 pounds, in kilograms."""
+const stone = 6.35029318
+
+"""A long ton, 2240 pounds, in kilograms."""
+const long_ton = 1016.0469088
+
+"""A short ton, 2000 pounds, in kilograms."""
+const short_ton = 907.18474
+
+"""A troy ounce in kilograms."""
+const troy_ounce = 0.0311034768
+
+"""A troy pound in kilograms."""
+const troy_pound = 0.3732417216
+
+"""A carat in kilograms."""
+const carat = 0.0002
+
+"""The electron's mass (kg)."""
+const m_e = 9.1093837139e-31
+
+"""The electron's mass (kg)."""
+const electron_mass = 9.1093837139e-31
+
+"""The proton's mass (kg)."""
+const m_p = 1.67262192595e-27
+
+"""The proton's mass (kg)."""
+const proton_mass = 1.67262192595e-27
+
+"""The neutron's mass (kg)."""
+const m_n = 1.67492750056e-27
+
+"""The neutron's mass (kg)."""
+const neutron_mass = 1.67492750056e-27
+
+"""The atomic mass constant (kg)."""
+const m_u = 1.66053906892e-27
+
+"""The atomic mass constant (kg)."""
+const u = 1.66053906892e-27
+
+"""The atomic mass constant (kg)."""
+const atomic_mass = 1.66053906892e-27
+
+"""A degree in radians."""
+const degree = 0.017453292519943295
+
+"""An arc minute in radians."""
+const arcmin = 0.0002908882086657216
+
+"""An arc minute in radians."""
+const arcminute = 0.0002908882086657216
+
+"""An arc second in radians."""
+const arcsec = 4.84813681109536e-06
+
+"""An arc second in radians."""
+const arcsecond = 4.84813681109536e-06
+
+"""A minute in seconds."""
+const minute = 60.0
+
+"""An hour in seconds."""
+const hour = 3600.0
+
+"""A day in seconds."""
+const day = 86400.0
+
+"""A week in seconds."""
+const week = 604800.0
+
+"""A year of 365 days in seconds."""
+const year = 31536000.0
+
+"""A Julian year, 365.25 days, in seconds."""
+const Julian_year = 31557600.0
+
+"""An inch in metres."""
+const inch = 0.0254
+
+"""A foot in metres."""
+const foot = 0.3048
+
+"""A yard in metres."""
+const yard = 0.9144
+
+"""A mile in metres."""
+const mile = 1609.344
+
+"""A thousandth of an inch in metres."""
+const mil = 2.54e-05
+
+"""A typographic point, 1 / 72 inch, in metres."""
+const pt = 0.00035277777777777776
+
+"""A typographic point, 1 / 72 inch, in metres."""
+const point = 0.00035277777777777776
+
+"""A United States survey foot in metres."""
+const survey_foot = 0.3048006096012192
+
+"""A United States survey mile in metres."""
+const survey_mile = 1609.3472186944373
+
+"""A nautical mile in metres."""
+const nautical_mile = 1852.0
+
+"""A fermi in metres."""
+const fermi = 1e-15
+
+"""An angstrom in metres."""
+const angstrom = 1e-10
+
+"""A micron in metres."""
+const micron = 1e-06
+
+"""The astronomical unit in metres."""
+const au = 149597870700.0
+
+"""The astronomical unit in metres."""
+const astronomical_unit = 149597870700.0
+
+"""A light year, of a Julian year, in metres."""
+const light_year = 9460730472580800.0
+
+"""A parsec in metres."""
+const parsec = 3.085677581491367e+16
+
+"""The standard atmosphere in pascals."""
+const atm = 101325.0
+
+"""The standard atmosphere in pascals."""
+const atmosphere = 101325.0
+
+"""A bar in pascals."""
+const bar = 100000.0
+
+"""A torr, 1 / 760 atmosphere, in pascals."""
+const torr = 133.32236842105263
+
+"""A torr, 1 / 760 atmosphere, in pascals."""
+const mmHg = 133.32236842105263
+
+"""A pound-force per square inch in pascals."""
+const psi = 6894.757293168362
+
+"""A hectare in square metres."""
+const hectare = 10000.0
+
+"""An acre in square metres."""
+const acre = 4046.8564224
+
+"""A litre in cubic metres."""
+const litre = 0.001
+
+"""A litre in cubic metres."""
+const liter = 0.001
+
+"""A United States gallon in cubic metres."""
+const gallon = 0.003785411784
+
+"""A United States gallon in cubic metres."""
+const gallon_US = 0.003785411784
+
+"""A United States fluid ounce in cubic metres."""
+const fluid_ounce = 2.95735295625e-05
+
+"""A United States fluid ounce in cubic metres."""
+const fluid_ounce_US = 2.95735295625e-05
+
+"""A barrel of oil, 42 United States gallons, in cubic metres."""
+const bbl = 0.158987294928
+
+"""A barrel of oil, 42 United States gallons, in cubic metres."""
+const barrel = 0.158987294928
+
+"""An imperial gallon in cubic metres."""
+const gallon_imp = 0.00454609
+
+"""An imperial fluid ounce in cubic metres."""
+const fluid_ounce_imp = 2.84130625e-05
+
+"""A kilometre per hour in metres per second."""
+const kmh = 0.2777777777777778
+
+"""A mile per hour in metres per second."""
+const mph = 0.44704
+
+"""About the speed of sound in air at 15 degrees Celsius and one atmosphere, in metres per second."""
+const mach = 340.5
+
+"""About the speed of sound in air at 15 degrees Celsius and one atmosphere, in metres per second."""
+const speed_of_sound = 340.5
+
+"""A knot, a nautical mile per hour, in metres per second."""
+const knot = 0.5144444444444445
+
+"""Zero degrees Celsius in kelvins."""
+const zero_Celsius = 273.15
+
+"""One degree Fahrenheit in kelvins, for differences of temperature alone."""
+const degree_Fahrenheit = 0.5555555555555556
+
+"""An electron volt in joules."""
+const eV = 1.602176634e-19
+
+"""An electron volt in joules."""
+const electron_volt = 1.602176634e-19
+
+"""A thermochemical calorie in joules."""
+const calorie = 4.184
+
+"""A thermochemical calorie in joules."""
+const calorie_th = 4.184
+
+"""An International Steam Table calorie in joules."""
+const calorie_IT = 4.1868
+
+"""An erg in joules."""
+const erg = 1e-07
+
+"""A thermochemical British thermal unit in joules."""
+const Btu_th = 1054.3502644888888
+
+"""An International Steam Table British thermal unit in joules."""
+const Btu = 1055.05585262
+
+"""An International Steam Table British thermal unit in joules."""
+const Btu_IT = 1055.05585262
+
+"""A ton of TNT in joules."""
+const ton_TNT = 4184000000.0
+
+"""A horsepower, 550 foot pounds-force per second, in watts."""
+const hp = 745.6998715822702
+
+"""A horsepower, 550 foot pounds-force per second, in watts."""
+const horsepower = 745.6998715822702
+
+"""A dyne in newtons."""
+const dyn = 1e-05
+
+"""A dyne in newtons."""
+const dyne = 1e-05
+
+"""A pound-force in newtons."""
+const lbf = 4.4482216152605
+
+"""A pound-force in newtons."""
+const pound_force = 4.4482216152605
+
+"""A kilogram-force in newtons."""
+const kgf = 9.80665
+
+"""A kilogram-force in newtons."""
+const kilogram_force = 9.80665
+
+"""The 2022 CODATA recommended values: of each constant by its name the value, the unit and the standard uncertainty (0 where the value is exact)."""
+const physical_constants = Dict("Angstrom star" => [1.00001495e-10, "m", 9e-17], "Avogadro constant" => [6.02214076e+23, "mol^-1", 0.0], "Bohr magneton" => [9.2740100657e-24, "J T^-1", 2.9e-33], "Bohr magneton in Hz/T" => [13996244917.1, "Hz T^-1", 4.4], "Bohr magneton in K/T" => [0.67171381472, "K T^-1", 2.1e-10], "Bohr magneton in eV/T" => [5.7883817982e-05, "eV T^-1", 1.8e-14], "Bohr magneton in inverse meter per tesla" => [46.686447719, "m^-1 T^-1", 1.5e-08], "Bohr radius" => [5.29177210544e-11, "m", 8.2e-21], "Boltzmann constant" => [1.380649e-23, "J K^-1", 0.0], "Boltzmann constant in Hz/K" => [20836619123.32757, "Hz K^-1", 0.0], "Boltzmann constant in eV/K" => [8.617333262145177e-05, "eV K^-1", 0.0], "Boltzmann constant in inverse meter per kelvin" => [69.50348004861274, "m^-1 K^-1", 0.0], "Compton wavelength" => [2.42631023538e-12, "m", 7.6e-22], "Copper x unit" => [1.00207697e-13, "m", 2.8e-20], "Faraday constant" => [96485.33212331001, "C mol^-1", 0.0], "Fermi coupling constant" => [1.1663787e-05, "GeV^-2", 6e-12], "Hartree energy" => [4.359744722206e-18, "J", 4.8e-30], "Hartree energy in eV" => [27.211386245981, "eV", 3e-11], "Josephson constant" => [483597848416983.6, "Hz V^-1", 0.0], "Loschmidt constant (273.15 K, 100 kPa)" => [2.6516458048837345e+25, "m^-3", 0.0], "Loschmidt constant (273.15 K, 101.325 kPa)" => [2.686780111798444e+25, "m^-3", 0.0], "Molybdenum x unit" => [1.00209952e-13, "m", 5.3e-20], "Newtonian constant of gravitation" => [6.6743e-11, "m^3 kg^-1 s^-2", 1.5e-15], "Newtonian constant of gravitation over h-bar c" => [6.70883e-39, "(GeV/c^2)^-2", 1.5e-43], "Planck constant" => [6.62607015e-34, "J Hz^-1", 0.0], "Planck constant in eV/Hz" => [4.135667696923859e-15, "eV Hz^-1", 0.0], "Planck length" => [1.616255e-35, "m", 1.8e-40], "Planck mass" => [2.176434e-08, "kg", 2.4e-13], "Planck mass energy equivalent in GeV" => [1.22089e+19, "GeV", 140000000000000.0], "Planck temperature" => [1.416784e+32, "K", 1.6e+27], "Planck time" => [5.391247e-44, "s", 6e-49], "Rydberg constant" => [10973731.568157, "m^-1", 1.2e-05], "Rydberg constant times c in Hz" => [3289841960250000.0, "Hz", 3600.0], "Rydberg constant times hc in J" => [2.179872361103e-18, "J", 2.4e-30], "Rydberg constant times hc in eV" => [13.60569312299, "eV", 1.5e-11], "Sackur-Tetrode constant (1 K, 100 kPa)" => [-1.15170753496, "", 4.7e-10], "Sackur-Tetrode constant (1 K, 101.325 kPa)" => [-1.16487052149, "", 4.7e-10], "Stefan-Boltzmann constant" => [5.6703744191844294e-08, "W m^-2 K^-4", 0.0], "Thomson cross section" => [6.6524587051e-29, "m^2", 6.2e-38], "W to Z mass ratio" => [0.88145, "", 0.00013], "Wien frequency displacement law constant" => [58789257576.46825, "Hz K^-1", 0.0], "Wien wavelength displacement law constant" => [0.0028977719551851727, "m K", 0.0], "alpha particle mass" => [6.644657345e-27, "kg", 2.1e-36], "alpha particle mass energy equivalent" => [5.9719201997e-10, "J", 1.9e-19], "alpha particle mass energy equivalent in MeV" => [3727.3794118, "MeV", 1.2e-06], "alpha particle mass in u" => [4.001506179129, "u", 6.2e-11], "alpha particle molar mass" => [0.0040015061833, "kg mol^-1", 1.2e-12], "alpha particle relative atomic mass" => [4.001506179129, "", 6.2e-11], "alpha particle rms charge radius" => [1.6785e-15, "m", 2.1e-18], "alpha particle-electron mass ratio" => [7294.29954171, "", 1.7e-07], "alpha particle-proton mass ratio" => [3.972599690252, "", 7e-11], "atomic mass constant" => [1.66053906892e-27, "kg", 5.2e-37], "atomic mass constant energy equivalent" => [1.49241808768e-10, "J", 4.6e-20], "atomic mass constant energy equivalent in MeV" => [931.49410372, "MeV", 2.9e-07], "atomic mass unit-electron volt relationship" => [931494103.72, "eV", 0.29], "atomic mass unit-hartree relationship" => [34231776.922, "E_h", 0.011], "atomic mass unit-hertz relationship" => [2.25234272185e+23, "Hz", 70000000000000.0], "atomic mass unit-inverse meter relationship" => [751300662090000.0, "m^-1", 230000.0], "atomic mass unit-joule relationship" => [1.49241808768e-10, "J", 4.6e-20], "atomic mass unit-kelvin relationship" => [10809540206700.0, "K", 3400.0], "atomic mass unit-kilogram relationship" => [1.66053906892e-27, "kg", 5.2e-37], "atomic unit of 1st hyperpolarizability" => [3.2063612996e-53, "C^3 m^3 J^-2", 1.5e-62], "atomic unit of 2nd hyperpolarizability" => [6.2353799735e-65, "C^4 m^4 J^-3", 3.9e-74], "atomic unit of action" => [1.0545718176461565e-34, "J s", 0.0], "atomic unit of charge" => [1.602176634e-19, "C", 0.0], "atomic unit of charge density" => [1081202386770.0, "C m^-3", 510.0], "atomic unit of current" => [0.0066236182375082, "A", 7.2e-15], "atomic unit of electric dipole mom." => [8.4783536198e-30, "C m", 1.3e-39], "atomic unit of electric field" => [514220675112.0, "V m^-1", 80.0], "atomic unit of electric field gradient" => [9.7173624424e+21, "V m^-2", 3000000000000.0], "atomic unit of electric polarizability" => [1.64877727212e-41, "C^2 m^2 J^-1", 5.1e-51], "atomic unit of electric potential" => [27.211386245981, "V", 3e-11], "atomic unit of electric quadrupole mom." => [4.4865515185e-40, "C m^2", 1.4e-49], "atomic unit of energy" => [4.359744722206e-18, "J", 4.8e-30], "atomic unit of force" => [8.2387235038e-08, "N", 1.3e-17], "atomic unit of length" => [5.29177210544e-11, "m", 8.2e-21], "atomic unit of mag. dipole mom." => [1.85480201315e-23, "J T^-1", 5.8e-33], "atomic unit of mag. flux density" => [235051.757077, "T", 7.3e-05], "atomic unit of magnetizability" => [7.8910365794e-29, "J T^-2", 4.9e-38], "atomic unit of mass" => [9.1093837139e-31, "kg", 2.8e-40], "atomic unit of momentum" => [1.99285191545e-24, "kg m s^-1", 3.1e-34], "atomic unit of permittivity" => [1.1126500562e-10, "F m^-1", 1.7e-20], "atomic unit of time" => [2.4188843265864e-17, "s", 2.6e-29], "atomic unit of velocity" => [2187691.26216, "m s^-1", 0.00034], "characteristic impedance of vacuum" => [376.730313412, "ohm", 5.9e-08], "classical electron radius" => [2.8179403205e-15, "m", 1.3e-24], "conductance quantum" => [7.74809172986365e-05, "S", 0.0], "conventional value of Josephson constant" => [483597900000000.0, "Hz V^-1", 0.0], "conventional value of ampere-90" => [1.0000000888714382, "A", 0.0], "conventional value of coulomb-90" => [1.0000000888714382, "C", 0.0], "conventional value of farad-90" => [0.9999999822063328, "F", 0.0], "conventional value of henry-90" => [1.0000000177936677, "H", 0.0], "conventional value of ohm-90" => [1.0000000177936677, "ohm", 0.0], "conventional value of volt-90" => [1.0000001066651072, "V", 0.0], "conventional value of von Klitzing constant" => [25812.807, "ohm", 0.0], "conventional value of watt-90" => [1.0000001955365547, "W", 0.0], "deuteron g factor" => [0.8574382335, "", 2.2e-09], "deuteron mag. mom." => [4.330735087e-27, "J T^-1", 1.1e-35], "deuteron mag. mom. to Bohr magneton ratio" => [0.0004669754568, "", 1.2e-12], "deuteron mag. mom. to nuclear magneton ratio" => [0.8574382335, "", 2.2e-09], "deuteron mass" => [3.3435837768e-27, "kg", 1e-36], "deuteron mass energy equivalent" => [3.00506323491e-10, "J", 9.4e-20], "deuteron mass energy equivalent in MeV" => [1875.612945, "MeV", 5.8e-07], "deuteron mass in u" => [2.013553212544, "u", 1.5e-11], "deuteron molar mass" => [0.00201355321466, "kg mol^-1", 6.3e-13], "deuteron relative atomic mass" => [2.013553212544, "", 1.5e-11], "deuteron rms charge radius" => [2.12778e-15, "m", 2.7e-19], "deuteron-electron mag. mom. ratio" => [-0.000466434555, "", 1.2e-12], "deuteron-electron mass ratio" => [3670.482967655, "", 6.3e-08], "deuteron-neutron mag. mom. ratio" => [-0.44820652, "", 1.1e-07], "deuteron-proton mag. mom. ratio" => [0.3070122093, "", 7.9e-10], "deuteron-proton mass ratio" => [1.9990075012699, "", 8.4e-12], "electron charge to mass quotient" => [-175882000838.0, "C kg^-1", 55.0], "electron g factor" => [-2.00231930436092, "", 3.6e-13], "electron gyromag. ratio" => [176085962784.0, "s^-1 T^-1", 55.0], "electron gyromag. ratio in MHz/T" => [28024.9513861, "MHz T^-1", 8.7e-06], "electron mag. mom." => [-9.2847646917e-24, "J T^-1", 2.9e-33], "electron mag. mom. anomaly" => [0.00115965218046, "", 1.8e-13], "electron mag. mom. to Bohr magneton ratio" => [-1.00115965218046, "", 1.8e-13], "electron mag. mom. to nuclear magneton ratio" => [-1838.281971877, "", 3.2e-08], "electron mass" => [9.1093837139e-31, "kg", 2.8e-40], "electron mass energy equivalent" => [8.187105788e-14, "J", 2.6e-23], "electron mass energy equivalent in MeV" => [0.51099895069, "MeV", 1.6e-10], "electron mass in u" => [0.0005485799090441, "u", 9.7e-15], "electron molar mass" => [5.4857990962e-07, "kg mol^-1", 1.7e-16], "electron relative atomic mass" => [0.0005485799090441, "", 9.7e-15], "electron to alpha particle mass ratio" => [0.0001370933554733, "", 3.2e-15], "electron to shielded helion mag. mom. ratio" => [864.05823986, "", 7e-07], "electron to shielded proton mag. mom. ratio" => [-658.2275856, "", 2.7e-06], "electron volt" => [1.602176634e-19, "J", 0.0], "electron volt-atomic mass unit relationship" => [1.07354410083e-09, "u", 3.3e-19], "electron volt-hartree relationship" => [0.036749322175665, "E_h", 4e-14], "electron volt-hertz relationship" => [241798924208491.8, "Hz", 0.0], "electron volt-inverse meter relationship" => [806554.3937349211, "m^-1", 0.0], "electron volt-joule relationship" => [1.602176634e-19, "J", 0.0], "electron volt-kelvin relationship" => [11604.518121550083, "K", 0.0], "electron volt-kilogram relationship" => [1.782661921627898e-36, "kg", 0.0], "electron-deuteron mag. mom. ratio" => [-2143.9234921, "", 5.6e-06], "electron-deuteron mass ratio" => [0.0002724437107629, "", 4.7e-15], "electron-helion mass ratio" => [0.0001819543074649, "", 5.3e-15], "electron-muon mag. mom. ratio" => [206.7669881, "", 4.6e-06], "electron-muon mass ratio" => [0.0048363317, "", 1.1e-10], "electron-neutron mag. mom. ratio" => [960.92048, "", 0.00023], "electron-neutron mass ratio" => [0.00054386734416, "", 2.2e-13], "electron-proton mag. mom. ratio" => [-658.21068789, "", 1.9e-07], "electron-proton mass ratio" => [0.0005446170214889, "", 9.4e-15], "electron-tau mass ratio" => [0.000287585, "", 1.9e-08], "electron-triton mass ratio" => [0.0001819200062327, "", 6.8e-15], "elementary charge" => [1.602176634e-19, "C", 0.0], "elementary charge over h-bar" => [1519267447878626.2, "A J^-1", 0.0], "fine-structure constant" => [0.0072973525643, "", 1.1e-12], "first radiation constant" => [3.741771852192758e-16, "W m^2", 0.0], "first radiation constant for spectral radiance" => [1.1910429723971884e-16, "W m^2 sr^-1", 0.0], "hartree-atomic mass unit relationship" => [2.92126231797e-08, "u", 9.1e-18], "hartree-electron volt relationship" => [27.211386245981, "eV", 3e-11], "hartree-hertz relationship" => [6579683920499900.0, "Hz", 7200.0], "hartree-inverse meter relationship" => [21947463.136314, "m^-1", 2.4e-05], "hartree-joule relationship" => [4.359744722206e-18, "J", 4.8e-30], "hartree-kelvin relationship" => [315775.02480398, "K", 3.4e-07], "hartree-kilogram relationship" => [4.8508702095419e-35, "kg", 5.3e-47], "helion g factor" => [-4.2552506995, "", 3.4e-09], "helion mag. mom." => [-1.07461755198e-26, "J T^-1", 9.3e-36], "helion mag. mom. to Bohr magneton ratio" => [-0.00115874098083, "", 9.4e-13], "helion mag. mom. to nuclear magneton ratio" => [-2.1276253498, "", 1.7e-09], "helion mass" => [5.0064127862e-27, "kg", 1.6e-36], "helion mass energy equivalent" => [4.4995394185e-10, "J", 1.4e-19], "helion mass energy equivalent in MeV" => [2808.39161112, "MeV", 8.8e-07], "helion mass in u" => [3.014932246932, "u", 7.4e-11], "helion molar mass" => [0.0030149322501, "kg mol^-1", 9.4e-13], "helion relative atomic mass" => [3.014932246932, "", 7.4e-11], "helion shielding shift" => [5.9967029e-05, "", 2.3e-11], "helion-electron mass ratio" => [5495.88527984, "", 1.6e-07], "helion-proton mass ratio" => [2.993152671552, "", 7e-11], "hertz-atomic mass unit relationship" => [4.439821659e-24, "u", 1.4e-33], "hertz-electron volt relationship" => [4.135667696923859e-15, "eV", 0.0], "hertz-hartree relationship" => [1.5198298460574e-16, "E_h", 1.7e-28], "hertz-inverse meter relationship" => [3.3356409519815204e-09, "m^-1", 0.0], "hertz-joule relationship" => [6.62607015e-34, "J", 0.0], "hertz-kelvin relationship" => [4.799243073366221e-11, "K", 0.0], "hertz-kilogram relationship" => [7.372497323812708e-51, "kg", 0.0], "hyperfine transition frequency of Cs-133" => [9192631770.0, "Hz", 0.0], "inverse fine-structure constant" => [137.035999177, "", 2.1e-08], "inverse meter-atomic mass unit relationship" => [1.33102504824e-15, "u", 4.1e-25], "inverse meter-electron volt relationship" => [1.2398419843320026e-06, "eV", 0.0], "inverse meter-hartree relationship" => [4.5563352529132e-08, "E_h", 5e-20], "inverse meter-hertz relationship" => [299792458.0, "Hz", 0.0], "inverse meter-joule relationship" => [1.9864458571489286e-25, "J", 0.0], "inverse meter-kelvin relationship" => [0.014387768775039339, "K", 0.0], "inverse meter-kilogram relationship" => [2.2102190943042335e-42, "kg", 0.0], "inverse of conductance quantum" => [12906.403729652253, "ohm", 0.0], "joule-atomic mass unit relationship" => [6700535247.1, "u", 2.1], "joule-electron volt relationship" => [6.241509074460762e+18, "eV", 0.0], "joule-hartree relationship" => [2.2937122783969e+17, "E_h", 250000.0], "joule-hertz relationship" => [1.5091901796421518e+33, "Hz", 0.0], "joule-inverse meter relationship" => [5.034116567542709e+24, "m^-1", 0.0], "joule-kelvin relationship" => [7.242970516039921e+22, "K", 0.0], "joule-kilogram relationship" => [1.1126500560536185e-17, "kg", 0.0], "kelvin-atomic mass unit relationship" => [9.2510872884e-14, "u", 2.9e-23], "kelvin-electron volt relationship" => [8.617333262145177e-05, "eV", 0.0], "kelvin-hartree relationship" => [3.1668115634564e-06, "E_h", 3.5e-18], "kelvin-hertz relationship" => [20836619123.32757, "Hz", 0.0], "kelvin-inverse meter relationship" => [69.50348004861274, "m^-1", 0.0], "kelvin-joule relationship" => [1.380649e-23, "J", 0.0], "kelvin-kilogram relationship" => [1.5361791872403723e-40, "kg", 0.0], "kilogram-atomic mass unit relationship" => [6.0221407537e+26, "u", 1.9e+17], "kilogram-electron volt relationship" => [5.609588603804452e+35, "eV", 0.0], "kilogram-hartree relationship" => [2.0614857887415e+34, "E_h", 2.2e+22], "kilogram-hertz relationship" => [1.3563924896521321e+50, "Hz", 0.0], "kilogram-inverse meter relationship" => [4.524438335443823e+41, "m^-1", 0.0], "kilogram-joule relationship" => [8.987551787368176e+16, "J", 0.0], "kilogram-kelvin relationship" => [6.509657260728958e+39, "K", 0.0], "lattice parameter of silicon" => [5.431020511e-10, "m", 8.9e-18], "lattice spacing of ideal Si (220)" => [1.920155716e-10, "m", 3.2e-18], "luminous efficacy" => [683.0, "lm W^-1", 0.0], "mag. flux quantum" => [2.0678338484619295e-15, "Wb", 0.0], "molar Planck constant" => [3.9903127128934316e-10, "J Hz^-1 mol^-1", 0.0], "molar gas constant" => [8.31446261815324, "J mol^-1 K^-1", 0.0], "molar mass constant" => [0.00100000000105, "kg mol^-1", 3.1e-13], "molar mass of carbon-12" => [0.0120000000126, "kg mol^-1", 3.7e-12], "molar volume of ideal gas (273.15 K, 100 kPa)" => [0.022710954641485575, "m^3 mol^-1", 0.0], "molar volume of ideal gas (273.15 K, 101.325 kPa)" => [0.022413969545014137, "m^3 mol^-1", 0.0], "molar volume of silicon" => [1.205883199e-05, "m^3 mol^-1", 6e-13], "muon Compton wavelength" => [1.17344411e-14, "m", 2.6e-22], "muon g factor" => [-2.00233184123, "", 8.2e-10], "muon mag. mom." => [-4.4904483e-26, "J T^-1", 1e-33], "muon mag. mom. anomaly" => [0.00116592062, "", 4.1e-10], "muon mag. mom. to Bohr magneton ratio" => [-0.00484197048, "", 1.1e-10], "muon mag. mom. to nuclear magneton ratio" => [-8.89059704, "", 2e-07], "muon mass" => [1.883531627e-28, "kg", 4.2e-36], "muon mass energy equivalent" => [1.692833804e-11, "J", 3.8e-19], "muon mass energy equivalent in MeV" => [105.6583755, "MeV", 2.3e-06], "muon mass in u" => [0.1134289257, "u", 2.5e-09], "muon molar mass" => [0.0001134289258, "kg mol^-1", 2.5e-12], "muon-electron mass ratio" => [206.7682827, "", 4.6e-06], "muon-neutron mass ratio" => [0.1124545168, "", 2.5e-09], "muon-proton mag. mom. ratio" => [-3.183345146, "", 7.1e-08], "muon-proton mass ratio" => [0.1126095262, "", 2.5e-09], "muon-tau mass ratio" => [0.0594635, "", 4e-06], "natural unit of action" => [1.0545718176461565e-34, "J s", 0.0], "natural unit of action in eV s" => [6.582119569509066e-16, "eV s", 0.0], "natural unit of energy" => [8.187105788e-14, "J", 2.6e-23], "natural unit of energy in MeV" => [0.51099895069, "MeV", 1.6e-10], "natural unit of length" => [3.8615926744e-13, "m", 1.2e-22], "natural unit of mass" => [9.1093837139e-31, "kg", 2.8e-40], "natural unit of momentum" => [2.73092453446e-22, "kg m s^-1", 8.5e-32], "natural unit of momentum in MeV/c" => [0.51099895069, "MeV/c", 1.6e-10], "natural unit of time" => [1.28808866644e-21, "s", 4e-31], "natural unit of velocity" => [299792458.0, "m s^-1", 0.0], "neutron Compton wavelength" => [1.31959090382e-15, "m", 6.7e-25], "neutron g factor" => [-3.82608552, "", 9e-07], "neutron gyromag. ratio" => [183247174.0, "s^-1 T^-1", 43.0], "neutron gyromag. ratio in MHz/T" => [29.1646935, "MHz T^-1", 6.9e-06], "neutron mag. mom." => [-9.6623653e-27, "J T^-1", 2.3e-33], "neutron mag. mom. to Bohr magneton ratio" => [-0.00104187565, "", 2.5e-10], "neutron mag. mom. to nuclear magneton ratio" => [-1.91304276, "", 4.5e-07], "neutron mass" => [1.67492750056e-27, "kg", 8.5e-37], "neutron mass energy equivalent" => [1.50534976514e-10, "J", 7.6e-20], "neutron mass energy equivalent in MeV" => [939.56542194, "MeV", 4.8e-07], "neutron mass in u" => [1.00866491606, "u", 4e-10], "neutron molar mass" => [0.00100866491712, "kg mol^-1", 5.1e-13], "neutron relative atomic mass" => [1.00866491606, "", 4e-10], "neutron to shielded proton mag. mom. ratio" => [-0.68499694, "", 1.6e-07], "neutron-electron mag. mom. ratio" => [0.00104066884, "", 2.4e-10], "neutron-electron mass ratio" => [1838.683662, "", 7.4e-07], "neutron-muon mass ratio" => [8.89248408, "", 2e-07], "neutron-proton mag. mom. ratio" => [-0.68497935, "", 1.6e-07], "neutron-proton mass difference" => [2.30557461e-30, "kg", 6.7e-37], "neutron-proton mass difference energy equivalent" => [2.07214712e-13, "J", 6e-20], "neutron-proton mass difference energy equivalent in MeV" => [1.29333251, "MeV", 3.8e-07], "neutron-proton mass difference in u" => [0.00138844948, "u", 4e-10], "neutron-proton mass ratio" => [1.00137841946, "", 4e-10], "neutron-tau mass ratio" => [0.528779, "", 3.6e-05], "nuclear magneton" => [5.0507837393e-27, "J T^-1", 1.6e-36], "nuclear magneton in K/T" => [0.00036582677706, "K T^-1", 1.1e-13], "nuclear magneton in MHz/T" => [7.6225932188, "MHz T^-1", 2.4e-09], "nuclear magneton in eV/T" => [3.15245125417e-08, "eV T^-1", 9.8e-18], "nuclear magneton in inverse meter per tesla" => [0.0254262341009, "m^-1 T^-1", 7.9e-12], "proton Compton wavelength" => [1.3214098536e-15, "m", 4.1e-25], "proton charge to mass quotient" => [95788331.43, "C kg^-1", 0.03], "proton g factor" => [5.5856946893, "", 1.6e-09], "proton gyromag. ratio" => [267522187.08, "s^-1 T^-1", 0.11], "proton gyromag. ratio in MHz/T" => [42.577478461, "MHz T^-1", 1.8e-08], "proton mag. mom." => [1.41060679545e-26, "J T^-1", 6e-36], "proton mag. mom. to Bohr magneton ratio" => [0.0015210322023, "", 4.5e-13], "proton mag. mom. to nuclear magneton ratio" => [2.79284734463, "", 8.2e-10], "proton mag. shielding correction" => [2.56715e-05, "", 4.1e-09], "proton mass" => [1.67262192595e-27, "kg", 5.2e-37], "proton mass energy equivalent" => [1.50327761802e-10, "J", 4.7e-20], "proton mass energy equivalent in MeV" => [938.27208943, "MeV", 2.9e-07], "proton mass in u" => [1.0072764665789, "u", 8.3e-12], "proton molar mass" => [0.00100727646764, "kg mol^-1", 3.1e-13], "proton relative atomic mass" => [1.0072764665789, "", 8.3e-12], "proton rms charge radius" => [8.4075e-16, "m", 6.4e-19], "proton-electron mass ratio" => [1836.152673426, "", 3.2e-08], "proton-muon mass ratio" => [8.88024338, "", 2e-07], "proton-neutron mag. mom. ratio" => [-1.45989802, "", 3.4e-07], "proton-neutron mass ratio" => [0.99862347797, "", 4e-10], "proton-tau mass ratio" => [0.528051, "", 3.6e-05], "quantum of circulation" => [0.00036369475467, "m^2 s^-1", 1.1e-13], "quantum of circulation times 2" => [0.00072738950934, "m^2 s^-1", 2.3e-13], "reduced Compton wavelength" => [3.8615926744e-13, "m", 1.2e-22], "reduced Planck constant" => [1.0545718176461565e-34, "J s", 0.0], "reduced Planck constant in eV s" => [6.582119569509066e-16, "eV s", 0.0], "reduced Planck constant times c in MeV fm" => [197.32698045930246, "MeV fm", 0.0], "reduced muon Compton wavelength" => [1.867594306e-15, "m", 4.2e-23], "reduced neutron Compton wavelength" => [2.100194152e-16, "m", 1.1e-25], "reduced proton Compton wavelength" => [2.10308910051e-16, "m", 6.6e-26], "reduced tau Compton wavelength" => [1.110538e-16, "m", 7.5e-21], "second radiation constant" => [0.014387768775039339, "m K", 0.0], "shielded helion gyromag. ratio" => [203789460.78, "s^-1 T^-1", 0.18], "shielded helion gyromag. ratio in MHz/T" => [32.434100033, "MHz T^-1", 2.8e-08], "shielded helion mag. mom." => [-1.07455311035e-26, "J T^-1", 9.3e-36], "shielded helion mag. mom. to Bohr magneton ratio" => [-0.00115867149457, "", 9.4e-13], "shielded helion mag. mom. to nuclear magneton ratio" => [-2.1274977624, "", 1.7e-09], "shielded helion to proton mag. mom. ratio" => [-0.76176657721, "", 6.6e-10], "shielded helion to shielded proton mag. mom. ratio" => [-0.7617861334, "", 3.1e-09], "shielded proton gyromag. ratio" => [267515319.4, "s^-1 T^-1", 1.1], "shielded proton gyromag. ratio in MHz/T" => [42.57638543, "MHz T^-1", 1.7e-07], "shielded proton mag. mom." => [1.410570583e-26, "J T^-1", 5.8e-35], "shielded proton mag. mom. to Bohr magneton ratio" => [0.0015209931551, "", 6.2e-12], "shielded proton mag. mom. to nuclear magneton ratio" => [2.792775648, "", 1.1e-08], "shielding difference of d and p in HD" => [1.9877e-08, "", 1e-12], "shielding difference of t and p in HT" => [2.3945e-08, "", 2e-12], "speed of light in vacuum" => [299792458.0, "m s^-1", 0.0], "standard acceleration of gravity" => [9.80665, "m s^-2", 0.0], "standard atmosphere" => [101325.0, "Pa", 0.0], "standard-state pressure" => [100000.0, "Pa", 0.0], "tau Compton wavelength" => [6.97771e-16, "m", 4.7e-20], "tau energy equivalent" => [1776.86, "MeV", 0.12], "tau mass" => [3.16754e-27, "kg", 2.1e-31], "tau mass energy equivalent" => [2.84684e-10, "J", 1.9e-14], "tau mass in u" => [1.90754, "u", 0.00013], "tau molar mass" => [0.00190754, "kg mol^-1", 1.3e-07], "tau-electron mass ratio" => [3477.23, "", 0.23], "tau-muon mass ratio" => [16.817, "", 0.0011], "tau-neutron mass ratio" => [1.89115, "", 0.00013], "tau-proton mass ratio" => [1.89376, "", 0.00013], "triton g factor" => [5.95792493, "", 1.2e-08], "triton mag. mom." => [1.5046095178e-26, "J T^-1", 3e-35], "triton mag. mom. to Bohr magneton ratio" => [0.0016223936648, "", 3.2e-12], "triton mag. mom. to nuclear magneton ratio" => [2.978962465, "", 5.9e-09], "triton mass" => [5.0073567512e-27, "kg", 1.6e-36], "triton mass energy equivalent" => [4.5003878119e-10, "J", 1.4e-19], "triton mass energy equivalent in MeV" => [2808.92113668, "MeV", 8.8e-07], "triton mass in u" => [3.01550071597, "u", 1e-10], "triton molar mass" => [0.00301550071913, "kg mol^-1", 9.4e-13], "triton relative atomic mass" => [3.01550071597, "", 1e-10], "triton to proton mag. mom. ratio" => [1.0666399189, "", 2.1e-09], "triton-electron mass ratio" => [5496.92153551, "", 2.1e-07], "triton-proton mass ratio" => [2.99371703403, "", 1e-10], "unified atomic mass unit" => [1.66053906892e-27, "kg", 5.2e-37], "vacuum electric permittivity" => [8.8541878188e-12, "F m^-1", 1.4e-21], "vacuum mag. permeability" => [1.25663706127e-06, "N A^-2", 2e-16], "von Klitzing constant" => [25812.807459304506, "ohm", 0.0], "weak mixing angle" => [0.22305, "", 0.00023])
+
+end # module Constants
+export Constants
 
 """The public module `Covariance` of the Mojolearn core (Python's `mojolearn.covariance`): its functions and constants."""
 module Covariance
@@ -361,6 +836,27 @@ import ..Mojolearn
 
 end # module Interpolate
 export Interpolate
+
+"""The public module `Io` of the Mojolearn core (Python's `mojolearn.io`): its functions and constants."""
+module Io
+import ..Mojolearn
+
+end # module Io
+export Io
+
+"""The public module `IoArff` of the Mojolearn core (Python's `mojolearn.io.arff`): its functions and constants."""
+module IoArff
+import ..Mojolearn
+
+end # module IoArff
+export IoArff
+
+"""The public module `IoWavfile` of the Mojolearn core (Python's `mojolearn.io.wavfile`): its functions and constants."""
+module IoWavfile
+import ..Mojolearn
+
+end # module IoWavfile
+export IoWavfile
 
 """The public module `Isotonic` of the Mojolearn core (Python's `mojolearn.isotonic`): its functions and constants."""
 module Isotonic

@@ -228,3 +228,477 @@ pub mod cross_vendor {
     pub const PROTOCOL_V2: &str = "mojolearn.cross-vendor.v2";
 
 }
+
+/// The public module `constants`.
+pub mod constants {
+    /// The ratio of a circle's circumference to its diameter.
+    pub const pi: f64 = 3.141592653589793;
+
+    /// The golden ratio, (1 + sqrt(5)) / 2.
+    pub const golden: f64 = 1.618033988749895;
+
+    /// The golden ratio, (1 + sqrt(5)) / 2.
+    pub const golden_ratio: f64 = 1.618033988749895;
+
+    /// The SI prefix 10^30.
+    pub const quetta: f64 = 1e+30;
+
+    /// The SI prefix 10^27.
+    pub const ronna: f64 = 1e+27;
+
+    /// The SI prefix 10^24.
+    pub const yotta: f64 = 1e+24;
+
+    /// The SI prefix 10^21.
+    pub const zetta: f64 = 1e+21;
+
+    /// The SI prefix 10^18.
+    pub const exa: f64 = 1e+18;
+
+    /// The SI prefix 10^15.
+    pub const peta: f64 = 1000000000000000.0;
+
+    /// The SI prefix 10^12.
+    pub const tera: f64 = 1000000000000.0;
+
+    /// The SI prefix 10^9.
+    pub const giga: f64 = 1000000000.0;
+
+    /// The SI prefix 10^6.
+    pub const mega: f64 = 1000000.0;
+
+    /// The SI prefix 10^3.
+    pub const kilo: f64 = 1000.0;
+
+    /// The SI prefix 10^2.
+    pub const hecto: f64 = 100.0;
+
+    /// The SI prefix 10.
+    pub const deka: f64 = 10.0;
+
+    /// The SI prefix 10^-1.
+    pub const deci: f64 = 0.1;
+
+    /// The SI prefix 10^-2.
+    pub const centi: f64 = 0.01;
+
+    /// The SI prefix 10^-3.
+    pub const milli: f64 = 0.001;
+
+    /// The SI prefix 10^-6.
+    pub const micro: f64 = 1e-06;
+
+    /// The SI prefix 10^-9.
+    pub const nano: f64 = 1e-09;
+
+    /// The SI prefix 10^-12.
+    pub const pico: f64 = 1e-12;
+
+    /// The SI prefix 10^-15.
+    pub const femto: f64 = 1e-15;
+
+    /// The SI prefix 10^-18.
+    pub const atto: f64 = 1e-18;
+
+    /// The SI prefix 10^-21.
+    pub const zepto: f64 = 1e-21;
+
+    /// The SI prefix 10^-24.
+    pub const yocto: f64 = 1e-24;
+
+    /// The SI prefix 10^-27.
+    pub const ronto: f64 = 1e-27;
+
+    /// The SI prefix 10^-30.
+    pub const quecto: f64 = 1e-30;
+
+    /// The binary prefix 2^10.
+    pub const kibi: i64 = 1024;
+
+    /// The binary prefix 2^20.
+    pub const mebi: i64 = 1048576;
+
+    /// The binary prefix 2^30.
+    pub const gibi: i64 = 1073741824;
+
+    /// The binary prefix 2^40.
+    pub const tebi: i64 = 1099511627776;
+
+    /// The binary prefix 2^50.
+    pub const pebi: i64 = 1125899906842624;
+
+    /// The binary prefix 2^60.
+    pub const exbi: i64 = 1152921504606846976;
+
+    /// The binary prefix 2^70, as a float64 (exact).
+    pub const zebi: f64 = 1.1805916207174113e+21;
+
+    /// The binary prefix 2^80, as a float64 (exact).
+    pub const yobi: f64 = 1.2089258196146292e+24;
+
+    /// The speed of light in vacuum (m / s).
+    pub const c: f64 = 299792458.0;
+
+    /// The speed of light in vacuum (m / s).
+    pub const speed_of_light: f64 = 299792458.0;
+
+    /// The vacuum magnetic permeability (N / A^2).
+    pub const mu_0: f64 = 1.25663706127e-06;
+
+    /// The vacuum electric permittivity (F / m).
+    pub const epsilon_0: f64 = 8.8541878188e-12;
+
+    /// The Planck constant (J s).
+    pub const h: f64 = 6.62607015e-34;
+
+    /// The Planck constant (J s).
+    pub const Planck: f64 = 6.62607015e-34;
+
+    /// The reduced Planck constant, h / (2 pi) (J s).
+    pub const hbar: f64 = 1.0545718176461565e-34;
+
+    /// The Newtonian constant of gravitation (m^3 / (kg s^2)).
+    pub const G: f64 = 6.6743e-11;
+
+    /// The Newtonian constant of gravitation (m^3 / (kg s^2)).
+    pub const gravitational_constant: f64 = 6.6743e-11;
+
+    /// The standard acceleration of gravity (m / s^2).
+    pub const g: f64 = 9.80665;
+
+    /// The elementary charge (C).
+    pub const e: f64 = 1.602176634e-19;
+
+    /// The elementary charge (C).
+    pub const elementary_charge: f64 = 1.602176634e-19;
+
+    /// The molar gas constant (J / (mol K)).
+    pub const R: f64 = 8.31446261815324;
+
+    /// The molar gas constant (J / (mol K)).
+    pub const gas_constant: f64 = 8.31446261815324;
+
+    /// The fine-structure constant.
+    pub const alpha: f64 = 0.0072973525643;
+
+    /// The fine-structure constant.
+    pub const fine_structure: f64 = 0.0072973525643;
+
+    /// The Avogadro constant (1 / mol).
+    pub const N_A: f64 = 6.02214076e+23;
+
+    /// The Avogadro constant (1 / mol).
+    pub const Avogadro: f64 = 6.02214076e+23;
+
+    /// The Boltzmann constant (J / K).
+    pub const k: f64 = 1.380649e-23;
+
+    /// The Boltzmann constant (J / K).
+    pub const Boltzmann: f64 = 1.380649e-23;
+
+    /// The Stefan-Boltzmann constant (W / (m^2 K^4)).
+    pub const sigma: f64 = 5.6703744191844294e-08;
+
+    /// The Stefan-Boltzmann constant (W / (m^2 K^4)).
+    pub const Stefan_Boltzmann: f64 = 5.6703744191844294e-08;
+
+    /// The Wien wavelength displacement law constant (m K).
+    pub const Wien: f64 = 0.0028977719551851727;
+
+    /// The Rydberg constant (1 / m).
+    pub const Rydberg: f64 = 10973731.568157;
+
+    /// A gram in kilograms.
+    pub const gram: f64 = 0.001;
+
+    /// A metric ton in kilograms.
+    pub const metric_ton: f64 = 1000.0;
+
+    /// A grain in kilograms.
+    pub const grain: f64 = 6.479891e-05;
+
+    /// An avoirdupois pound in kilograms.
+    pub const lb: f64 = 0.45359237;
+
+    /// An avoirdupois pound in kilograms.
+    pub const pound: f64 = 0.45359237;
+
+    /// An inch version of a slug, one lbf s^2 / in, in kilograms.
+    pub const blob: f64 = 175.1268352464764;
+
+    /// An inch version of a slug, one lbf s^2 / in, in kilograms.
+    pub const slinch: f64 = 175.1268352464764;
+
+    /// A slug, one lbf s^2 / ft, in kilograms.
+    pub const slug: f64 = 14.593902937206364;
+
+    /// An avoirdupois ounce in kilograms.
+    pub const oz: f64 = 0.028349523125;
+
+    /// An avoirdupois ounce in kilograms.
+    pub const ounce: f64 = 0.028349523125;
+
+    /// A stone, 14 pounds, in kilograms.
+    pub const stone: f64 = 6.35029318;
+
+    /// A long ton, 2240 pounds, in kilograms.
+    pub const long_ton: f64 = 1016.0469088;
+
+    /// A short ton, 2000 pounds, in kilograms.
+    pub const short_ton: f64 = 907.18474;
+
+    /// A troy ounce in kilograms.
+    pub const troy_ounce: f64 = 0.0311034768;
+
+    /// A troy pound in kilograms.
+    pub const troy_pound: f64 = 0.3732417216;
+
+    /// A carat in kilograms.
+    pub const carat: f64 = 0.0002;
+
+    /// The electron's mass (kg).
+    pub const m_e: f64 = 9.1093837139e-31;
+
+    /// The electron's mass (kg).
+    pub const electron_mass: f64 = 9.1093837139e-31;
+
+    /// The proton's mass (kg).
+    pub const m_p: f64 = 1.67262192595e-27;
+
+    /// The proton's mass (kg).
+    pub const proton_mass: f64 = 1.67262192595e-27;
+
+    /// The neutron's mass (kg).
+    pub const m_n: f64 = 1.67492750056e-27;
+
+    /// The neutron's mass (kg).
+    pub const neutron_mass: f64 = 1.67492750056e-27;
+
+    /// The atomic mass constant (kg).
+    pub const m_u: f64 = 1.66053906892e-27;
+
+    /// The atomic mass constant (kg).
+    pub const u: f64 = 1.66053906892e-27;
+
+    /// The atomic mass constant (kg).
+    pub const atomic_mass: f64 = 1.66053906892e-27;
+
+    /// A degree in radians.
+    pub const degree: f64 = 0.017453292519943295;
+
+    /// An arc minute in radians.
+    pub const arcmin: f64 = 0.0002908882086657216;
+
+    /// An arc minute in radians.
+    pub const arcminute: f64 = 0.0002908882086657216;
+
+    /// An arc second in radians.
+    pub const arcsec: f64 = 4.84813681109536e-06;
+
+    /// An arc second in radians.
+    pub const arcsecond: f64 = 4.84813681109536e-06;
+
+    /// A minute in seconds.
+    pub const minute: f64 = 60.0;
+
+    /// An hour in seconds.
+    pub const hour: f64 = 3600.0;
+
+    /// A day in seconds.
+    pub const day: f64 = 86400.0;
+
+    /// A week in seconds.
+    pub const week: f64 = 604800.0;
+
+    /// A year of 365 days in seconds.
+    pub const year: f64 = 31536000.0;
+
+    /// A Julian year, 365.25 days, in seconds.
+    pub const Julian_year: f64 = 31557600.0;
+
+    /// An inch in metres.
+    pub const inch: f64 = 0.0254;
+
+    /// A foot in metres.
+    pub const foot: f64 = 0.3048;
+
+    /// A yard in metres.
+    pub const yard: f64 = 0.9144;
+
+    /// A mile in metres.
+    pub const mile: f64 = 1609.344;
+
+    /// A thousandth of an inch in metres.
+    pub const mil: f64 = 2.54e-05;
+
+    /// A typographic point, 1 / 72 inch, in metres.
+    pub const pt: f64 = 0.00035277777777777776;
+
+    /// A typographic point, 1 / 72 inch, in metres.
+    pub const point: f64 = 0.00035277777777777776;
+
+    /// A United States survey foot in metres.
+    pub const survey_foot: f64 = 0.3048006096012192;
+
+    /// A United States survey mile in metres.
+    pub const survey_mile: f64 = 1609.3472186944373;
+
+    /// A nautical mile in metres.
+    pub const nautical_mile: f64 = 1852.0;
+
+    /// A fermi in metres.
+    pub const fermi: f64 = 1e-15;
+
+    /// An angstrom in metres.
+    pub const angstrom: f64 = 1e-10;
+
+    /// A micron in metres.
+    pub const micron: f64 = 1e-06;
+
+    /// The astronomical unit in metres.
+    pub const au: f64 = 149597870700.0;
+
+    /// The astronomical unit in metres.
+    pub const astronomical_unit: f64 = 149597870700.0;
+
+    /// A light year, of a Julian year, in metres.
+    pub const light_year: f64 = 9460730472580800.0;
+
+    /// A parsec in metres.
+    pub const parsec: f64 = 3.085677581491367e+16;
+
+    /// The standard atmosphere in pascals.
+    pub const atm: f64 = 101325.0;
+
+    /// The standard atmosphere in pascals.
+    pub const atmosphere: f64 = 101325.0;
+
+    /// A bar in pascals.
+    pub const bar: f64 = 100000.0;
+
+    /// A torr, 1 / 760 atmosphere, in pascals.
+    pub const torr: f64 = 133.32236842105263;
+
+    /// A torr, 1 / 760 atmosphere, in pascals.
+    pub const mmHg: f64 = 133.32236842105263;
+
+    /// A pound-force per square inch in pascals.
+    pub const psi: f64 = 6894.757293168362;
+
+    /// A hectare in square metres.
+    pub const hectare: f64 = 10000.0;
+
+    /// An acre in square metres.
+    pub const acre: f64 = 4046.8564224;
+
+    /// A litre in cubic metres.
+    pub const litre: f64 = 0.001;
+
+    /// A litre in cubic metres.
+    pub const liter: f64 = 0.001;
+
+    /// A United States gallon in cubic metres.
+    pub const gallon: f64 = 0.003785411784;
+
+    /// A United States gallon in cubic metres.
+    pub const gallon_US: f64 = 0.003785411784;
+
+    /// A United States fluid ounce in cubic metres.
+    pub const fluid_ounce: f64 = 2.95735295625e-05;
+
+    /// A United States fluid ounce in cubic metres.
+    pub const fluid_ounce_US: f64 = 2.95735295625e-05;
+
+    /// A barrel of oil, 42 United States gallons, in cubic metres.
+    pub const bbl: f64 = 0.158987294928;
+
+    /// A barrel of oil, 42 United States gallons, in cubic metres.
+    pub const barrel: f64 = 0.158987294928;
+
+    /// An imperial gallon in cubic metres.
+    pub const gallon_imp: f64 = 0.00454609;
+
+    /// An imperial fluid ounce in cubic metres.
+    pub const fluid_ounce_imp: f64 = 2.84130625e-05;
+
+    /// A kilometre per hour in metres per second.
+    pub const kmh: f64 = 0.2777777777777778;
+
+    /// A mile per hour in metres per second.
+    pub const mph: f64 = 0.44704;
+
+    /// About the speed of sound in air at 15 degrees Celsius and one atmosphere, in metres per second.
+    pub const mach: f64 = 340.5;
+
+    /// About the speed of sound in air at 15 degrees Celsius and one atmosphere, in metres per second.
+    pub const speed_of_sound: f64 = 340.5;
+
+    /// A knot, a nautical mile per hour, in metres per second.
+    pub const knot: f64 = 0.5144444444444445;
+
+    /// Zero degrees Celsius in kelvins.
+    pub const zero_Celsius: f64 = 273.15;
+
+    /// One degree Fahrenheit in kelvins, for differences of temperature alone.
+    pub const degree_Fahrenheit: f64 = 0.5555555555555556;
+
+    /// An electron volt in joules.
+    pub const eV: f64 = 1.602176634e-19;
+
+    /// An electron volt in joules.
+    pub const electron_volt: f64 = 1.602176634e-19;
+
+    /// A thermochemical calorie in joules.
+    pub const calorie: f64 = 4.184;
+
+    /// A thermochemical calorie in joules.
+    pub const calorie_th: f64 = 4.184;
+
+    /// An International Steam Table calorie in joules.
+    pub const calorie_IT: f64 = 4.1868;
+
+    /// An erg in joules.
+    pub const erg: f64 = 1e-07;
+
+    /// A thermochemical British thermal unit in joules.
+    pub const Btu_th: f64 = 1054.3502644888888;
+
+    /// An International Steam Table British thermal unit in joules.
+    pub const Btu: f64 = 1055.05585262;
+
+    /// An International Steam Table British thermal unit in joules.
+    pub const Btu_IT: f64 = 1055.05585262;
+
+    /// A ton of TNT in joules.
+    pub const ton_TNT: f64 = 4184000000.0;
+
+    /// A horsepower, 550 foot pounds-force per second, in watts.
+    pub const hp: f64 = 745.6998715822702;
+
+    /// A horsepower, 550 foot pounds-force per second, in watts.
+    pub const horsepower: f64 = 745.6998715822702;
+
+    /// A dyne in newtons.
+    ///
+    /// Its core name is `constants.dyn`.
+    pub const dyn_: f64 = 1e-05;
+
+    /// A dyne in newtons.
+    pub const dyne: f64 = 1e-05;
+
+    /// A pound-force in newtons.
+    pub const lbf: f64 = 4.4482216152605;
+
+    /// A pound-force in newtons.
+    pub const pound_force: f64 = 4.4482216152605;
+
+    /// A kilogram-force in newtons.
+    pub const kgf: f64 = 9.80665;
+
+    /// A kilogram-force in newtons.
+    pub const kilogram_force: f64 = 9.80665;
+
+    /// The 2022 CODATA recommended values: of each constant by its name the value, the unit and the standard uncertainty (0 where the value is exact).
+    pub const physical_constants: crate::runtime::ConstValue = crate::runtime::ConstValue::Dict(&[("Angstrom star", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.00001495e-10), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(9e-17)])), ("Avogadro constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.02214076e+23), crate::runtime::ConstValue::Text("mol^-1"), crate::runtime::ConstValue::Float(0.0)])), ("Bohr magneton", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(9.2740100657e-24), crate::runtime::ConstValue::Text("J T^-1"), crate::runtime::ConstValue::Float(2.9e-33)])), ("Bohr magneton in Hz/T", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(13996244917.1), crate::runtime::ConstValue::Text("Hz T^-1"), crate::runtime::ConstValue::Float(4.4)])), ("Bohr magneton in K/T", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.67171381472), crate::runtime::ConstValue::Text("K T^-1"), crate::runtime::ConstValue::Float(2.1e-10)])), ("Bohr magneton in eV/T", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.7883817982e-05), crate::runtime::ConstValue::Text("eV T^-1"), crate::runtime::ConstValue::Float(1.8e-14)])), ("Bohr magneton in inverse meter per tesla", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(46.686447719), crate::runtime::ConstValue::Text("m^-1 T^-1"), crate::runtime::ConstValue::Float(1.5e-08)])), ("Bohr radius", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.29177210544e-11), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(8.2e-21)])), ("Boltzmann constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.380649e-23), crate::runtime::ConstValue::Text("J K^-1"), crate::runtime::ConstValue::Float(0.0)])), ("Boltzmann constant in Hz/K", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(20836619123.32757), crate::runtime::ConstValue::Text("Hz K^-1"), crate::runtime::ConstValue::Float(0.0)])), ("Boltzmann constant in eV/K", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(8.617333262145177e-05), crate::runtime::ConstValue::Text("eV K^-1"), crate::runtime::ConstValue::Float(0.0)])), ("Boltzmann constant in inverse meter per kelvin", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(69.50348004861274), crate::runtime::ConstValue::Text("m^-1 K^-1"), crate::runtime::ConstValue::Float(0.0)])), ("Compton wavelength", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.42631023538e-12), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(7.6e-22)])), ("Copper x unit", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.00207697e-13), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(2.8e-20)])), ("Faraday constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(96485.33212331001), crate::runtime::ConstValue::Text("C mol^-1"), crate::runtime::ConstValue::Float(0.0)])), ("Fermi coupling constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.1663787e-05), crate::runtime::ConstValue::Text("GeV^-2"), crate::runtime::ConstValue::Float(6e-12)])), ("Hartree energy", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.359744722206e-18), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(4.8e-30)])), ("Hartree energy in eV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(27.211386245981), crate::runtime::ConstValue::Text("eV"), crate::runtime::ConstValue::Float(3e-11)])), ("Josephson constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(483597848416983.6), crate::runtime::ConstValue::Text("Hz V^-1"), crate::runtime::ConstValue::Float(0.0)])), ("Loschmidt constant (273.15 K, 100 kPa)", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.6516458048837345e+25), crate::runtime::ConstValue::Text("m^-3"), crate::runtime::ConstValue::Float(0.0)])), ("Loschmidt constant (273.15 K, 101.325 kPa)", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.686780111798444e+25), crate::runtime::ConstValue::Text("m^-3"), crate::runtime::ConstValue::Float(0.0)])), ("Molybdenum x unit", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.00209952e-13), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(5.3e-20)])), ("Newtonian constant of gravitation", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.6743e-11), crate::runtime::ConstValue::Text("m^3 kg^-1 s^-2"), crate::runtime::ConstValue::Float(1.5e-15)])), ("Newtonian constant of gravitation over h-bar c", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.70883e-39), crate::runtime::ConstValue::Text("(GeV/c^2)^-2"), crate::runtime::ConstValue::Float(1.5e-43)])), ("Planck constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.62607015e-34), crate::runtime::ConstValue::Text("J Hz^-1"), crate::runtime::ConstValue::Float(0.0)])), ("Planck constant in eV/Hz", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.135667696923859e-15), crate::runtime::ConstValue::Text("eV Hz^-1"), crate::runtime::ConstValue::Float(0.0)])), ("Planck length", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.616255e-35), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(1.8e-40)])), ("Planck mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.176434e-08), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(2.4e-13)])), ("Planck mass energy equivalent in GeV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.22089e+19), crate::runtime::ConstValue::Text("GeV"), crate::runtime::ConstValue::Float(140000000000000.0)])), ("Planck temperature", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.416784e+32), crate::runtime::ConstValue::Text("K"), crate::runtime::ConstValue::Float(1.6e+27)])), ("Planck time", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.391247e-44), crate::runtime::ConstValue::Text("s"), crate::runtime::ConstValue::Float(6e-49)])), ("Rydberg constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(10973731.568157), crate::runtime::ConstValue::Text("m^-1"), crate::runtime::ConstValue::Float(1.2e-05)])), ("Rydberg constant times c in Hz", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3289841960250000.0), crate::runtime::ConstValue::Text("Hz"), crate::runtime::ConstValue::Float(3600.0)])), ("Rydberg constant times hc in J", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.179872361103e-18), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(2.4e-30)])), ("Rydberg constant times hc in eV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(13.60569312299), crate::runtime::ConstValue::Text("eV"), crate::runtime::ConstValue::Float(1.5e-11)])), ("Sackur-Tetrode constant (1 K, 100 kPa)", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-1.15170753496), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4.7e-10)])), ("Sackur-Tetrode constant (1 K, 101.325 kPa)", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-1.16487052149), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4.7e-10)])), ("Stefan-Boltzmann constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.6703744191844294e-08), crate::runtime::ConstValue::Text("W m^-2 K^-4"), crate::runtime::ConstValue::Float(0.0)])), ("Thomson cross section", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.6524587051e-29), crate::runtime::ConstValue::Text("m^2"), crate::runtime::ConstValue::Float(6.2e-38)])), ("W to Z mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.88145), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(0.00013)])), ("Wien frequency displacement law constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(58789257576.46825), crate::runtime::ConstValue::Text("Hz K^-1"), crate::runtime::ConstValue::Float(0.0)])), ("Wien wavelength displacement law constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0028977719551851727), crate::runtime::ConstValue::Text("m K"), crate::runtime::ConstValue::Float(0.0)])), ("alpha particle mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.644657345e-27), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(2.1e-36)])), ("alpha particle mass energy equivalent", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.9719201997e-10), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(1.9e-19)])), ("alpha particle mass energy equivalent in MeV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3727.3794118), crate::runtime::ConstValue::Text("MeV"), crate::runtime::ConstValue::Float(1.2e-06)])), ("alpha particle mass in u", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.001506179129), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(6.2e-11)])), ("alpha particle molar mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0040015061833), crate::runtime::ConstValue::Text("kg mol^-1"), crate::runtime::ConstValue::Float(1.2e-12)])), ("alpha particle relative atomic mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.001506179129), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(6.2e-11)])), ("alpha particle rms charge radius", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.6785e-15), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(2.1e-18)])), ("alpha particle-electron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(7294.29954171), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.7e-07)])), ("alpha particle-proton mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.972599690252), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(7e-11)])), ("atomic mass constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.66053906892e-27), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(5.2e-37)])), ("atomic mass constant energy equivalent", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.49241808768e-10), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(4.6e-20)])), ("atomic mass constant energy equivalent in MeV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(931.49410372), crate::runtime::ConstValue::Text("MeV"), crate::runtime::ConstValue::Float(2.9e-07)])), ("atomic mass unit-electron volt relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(931494103.72), crate::runtime::ConstValue::Text("eV"), crate::runtime::ConstValue::Float(0.29)])), ("atomic mass unit-hartree relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(34231776.922), crate::runtime::ConstValue::Text("E_h"), crate::runtime::ConstValue::Float(0.011)])), ("atomic mass unit-hertz relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.25234272185e+23), crate::runtime::ConstValue::Text("Hz"), crate::runtime::ConstValue::Float(70000000000000.0)])), ("atomic mass unit-inverse meter relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(751300662090000.0), crate::runtime::ConstValue::Text("m^-1"), crate::runtime::ConstValue::Float(230000.0)])), ("atomic mass unit-joule relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.49241808768e-10), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(4.6e-20)])), ("atomic mass unit-kelvin relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(10809540206700.0), crate::runtime::ConstValue::Text("K"), crate::runtime::ConstValue::Float(3400.0)])), ("atomic mass unit-kilogram relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.66053906892e-27), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(5.2e-37)])), ("atomic unit of 1st hyperpolarizability", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.2063612996e-53), crate::runtime::ConstValue::Text("C^3 m^3 J^-2"), crate::runtime::ConstValue::Float(1.5e-62)])), ("atomic unit of 2nd hyperpolarizability", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.2353799735e-65), crate::runtime::ConstValue::Text("C^4 m^4 J^-3"), crate::runtime::ConstValue::Float(3.9e-74)])), ("atomic unit of action", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.0545718176461565e-34), crate::runtime::ConstValue::Text("J s"), crate::runtime::ConstValue::Float(0.0)])), ("atomic unit of charge", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.602176634e-19), crate::runtime::ConstValue::Text("C"), crate::runtime::ConstValue::Float(0.0)])), ("atomic unit of charge density", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1081202386770.0), crate::runtime::ConstValue::Text("C m^-3"), crate::runtime::ConstValue::Float(510.0)])), ("atomic unit of current", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0066236182375082), crate::runtime::ConstValue::Text("A"), crate::runtime::ConstValue::Float(7.2e-15)])), ("atomic unit of electric dipole mom.", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(8.4783536198e-30), crate::runtime::ConstValue::Text("C m"), crate::runtime::ConstValue::Float(1.3e-39)])), ("atomic unit of electric field", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(514220675112.0), crate::runtime::ConstValue::Text("V m^-1"), crate::runtime::ConstValue::Float(80.0)])), ("atomic unit of electric field gradient", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(9.7173624424e+21), crate::runtime::ConstValue::Text("V m^-2"), crate::runtime::ConstValue::Float(3000000000000.0)])), ("atomic unit of electric polarizability", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.64877727212e-41), crate::runtime::ConstValue::Text("C^2 m^2 J^-1"), crate::runtime::ConstValue::Float(5.1e-51)])), ("atomic unit of electric potential", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(27.211386245981), crate::runtime::ConstValue::Text("V"), crate::runtime::ConstValue::Float(3e-11)])), ("atomic unit of electric quadrupole mom.", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.4865515185e-40), crate::runtime::ConstValue::Text("C m^2"), crate::runtime::ConstValue::Float(1.4e-49)])), ("atomic unit of energy", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.359744722206e-18), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(4.8e-30)])), ("atomic unit of force", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(8.2387235038e-08), crate::runtime::ConstValue::Text("N"), crate::runtime::ConstValue::Float(1.3e-17)])), ("atomic unit of length", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.29177210544e-11), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(8.2e-21)])), ("atomic unit of mag. dipole mom.", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.85480201315e-23), crate::runtime::ConstValue::Text("J T^-1"), crate::runtime::ConstValue::Float(5.8e-33)])), ("atomic unit of mag. flux density", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(235051.757077), crate::runtime::ConstValue::Text("T"), crate::runtime::ConstValue::Float(7.3e-05)])), ("atomic unit of magnetizability", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(7.8910365794e-29), crate::runtime::ConstValue::Text("J T^-2"), crate::runtime::ConstValue::Float(4.9e-38)])), ("atomic unit of mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(9.1093837139e-31), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(2.8e-40)])), ("atomic unit of momentum", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.99285191545e-24), crate::runtime::ConstValue::Text("kg m s^-1"), crate::runtime::ConstValue::Float(3.1e-34)])), ("atomic unit of permittivity", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.1126500562e-10), crate::runtime::ConstValue::Text("F m^-1"), crate::runtime::ConstValue::Float(1.7e-20)])), ("atomic unit of time", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.4188843265864e-17), crate::runtime::ConstValue::Text("s"), crate::runtime::ConstValue::Float(2.6e-29)])), ("atomic unit of velocity", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2187691.26216), crate::runtime::ConstValue::Text("m s^-1"), crate::runtime::ConstValue::Float(0.00034)])), ("characteristic impedance of vacuum", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(376.730313412), crate::runtime::ConstValue::Text("ohm"), crate::runtime::ConstValue::Float(5.9e-08)])), ("classical electron radius", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.8179403205e-15), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(1.3e-24)])), ("conductance quantum", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(7.74809172986365e-05), crate::runtime::ConstValue::Text("S"), crate::runtime::ConstValue::Float(0.0)])), ("conventional value of Josephson constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(483597900000000.0), crate::runtime::ConstValue::Text("Hz V^-1"), crate::runtime::ConstValue::Float(0.0)])), ("conventional value of ampere-90", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.0000000888714382), crate::runtime::ConstValue::Text("A"), crate::runtime::ConstValue::Float(0.0)])), ("conventional value of coulomb-90", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.0000000888714382), crate::runtime::ConstValue::Text("C"), crate::runtime::ConstValue::Float(0.0)])), ("conventional value of farad-90", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.9999999822063328), crate::runtime::ConstValue::Text("F"), crate::runtime::ConstValue::Float(0.0)])), ("conventional value of henry-90", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.0000000177936677), crate::runtime::ConstValue::Text("H"), crate::runtime::ConstValue::Float(0.0)])), ("conventional value of ohm-90", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.0000000177936677), crate::runtime::ConstValue::Text("ohm"), crate::runtime::ConstValue::Float(0.0)])), ("conventional value of volt-90", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.0000001066651072), crate::runtime::ConstValue::Text("V"), crate::runtime::ConstValue::Float(0.0)])), ("conventional value of von Klitzing constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(25812.807), crate::runtime::ConstValue::Text("ohm"), crate::runtime::ConstValue::Float(0.0)])), ("conventional value of watt-90", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.0000001955365547), crate::runtime::ConstValue::Text("W"), crate::runtime::ConstValue::Float(0.0)])), ("deuteron g factor", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.8574382335), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2.2e-09)])), ("deuteron mag. mom.", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.330735087e-27), crate::runtime::ConstValue::Text("J T^-1"), crate::runtime::ConstValue::Float(1.1e-35)])), ("deuteron mag. mom. to Bohr magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0004669754568), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.2e-12)])), ("deuteron mag. mom. to nuclear magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.8574382335), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2.2e-09)])), ("deuteron mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.3435837768e-27), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(1e-36)])), ("deuteron mass energy equivalent", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.00506323491e-10), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(9.4e-20)])), ("deuteron mass energy equivalent in MeV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1875.612945), crate::runtime::ConstValue::Text("MeV"), crate::runtime::ConstValue::Float(5.8e-07)])), ("deuteron mass in u", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.013553212544), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(1.5e-11)])), ("deuteron molar mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00201355321466), crate::runtime::ConstValue::Text("kg mol^-1"), crate::runtime::ConstValue::Float(6.3e-13)])), ("deuteron relative atomic mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.013553212544), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.5e-11)])), ("deuteron rms charge radius", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.12778e-15), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(2.7e-19)])), ("deuteron-electron mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-0.000466434555), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.2e-12)])), ("deuteron-electron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3670.482967655), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(6.3e-08)])), ("deuteron-neutron mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-0.44820652), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.1e-07)])), ("deuteron-proton mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.3070122093), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(7.9e-10)])), ("deuteron-proton mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.9990075012699), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(8.4e-12)])), ("electron charge to mass quotient", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-175882000838.0), crate::runtime::ConstValue::Text("C kg^-1"), crate::runtime::ConstValue::Float(55.0)])), ("electron g factor", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-2.00231930436092), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(3.6e-13)])), ("electron gyromag. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(176085962784.0), crate::runtime::ConstValue::Text("s^-1 T^-1"), crate::runtime::ConstValue::Float(55.0)])), ("electron gyromag. ratio in MHz/T", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(28024.9513861), crate::runtime::ConstValue::Text("MHz T^-1"), crate::runtime::ConstValue::Float(8.7e-06)])), ("electron mag. mom.", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-9.2847646917e-24), crate::runtime::ConstValue::Text("J T^-1"), crate::runtime::ConstValue::Float(2.9e-33)])), ("electron mag. mom. anomaly", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00115965218046), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.8e-13)])), ("electron mag. mom. to Bohr magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-1.00115965218046), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.8e-13)])), ("electron mag. mom. to nuclear magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-1838.281971877), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(3.2e-08)])), ("electron mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(9.1093837139e-31), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(2.8e-40)])), ("electron mass energy equivalent", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(8.187105788e-14), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(2.6e-23)])), ("electron mass energy equivalent in MeV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.51099895069), crate::runtime::ConstValue::Text("MeV"), crate::runtime::ConstValue::Float(1.6e-10)])), ("electron mass in u", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0005485799090441), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(9.7e-15)])), ("electron molar mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.4857990962e-07), crate::runtime::ConstValue::Text("kg mol^-1"), crate::runtime::ConstValue::Float(1.7e-16)])), ("electron relative atomic mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0005485799090441), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(9.7e-15)])), ("electron to alpha particle mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0001370933554733), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(3.2e-15)])), ("electron to shielded helion mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(864.05823986), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(7e-07)])), ("electron to shielded proton mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-658.2275856), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2.7e-06)])), ("electron volt", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.602176634e-19), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(0.0)])), ("electron volt-atomic mass unit relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.07354410083e-09), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(3.3e-19)])), ("electron volt-hartree relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.036749322175665), crate::runtime::ConstValue::Text("E_h"), crate::runtime::ConstValue::Float(4e-14)])), ("electron volt-hertz relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(241798924208491.8), crate::runtime::ConstValue::Text("Hz"), crate::runtime::ConstValue::Float(0.0)])), ("electron volt-inverse meter relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(806554.3937349211), crate::runtime::ConstValue::Text("m^-1"), crate::runtime::ConstValue::Float(0.0)])), ("electron volt-joule relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.602176634e-19), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(0.0)])), ("electron volt-kelvin relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(11604.518121550083), crate::runtime::ConstValue::Text("K"), crate::runtime::ConstValue::Float(0.0)])), ("electron volt-kilogram relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.782661921627898e-36), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(0.0)])), ("electron-deuteron mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-2143.9234921), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(5.6e-06)])), ("electron-deuteron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0002724437107629), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4.7e-15)])), ("electron-helion mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0001819543074649), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(5.3e-15)])), ("electron-muon mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(206.7669881), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4.6e-06)])), ("electron-muon mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0048363317), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.1e-10)])), ("electron-neutron mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(960.92048), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(0.00023)])), ("electron-neutron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00054386734416), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2.2e-13)])), ("electron-proton mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-658.21068789), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.9e-07)])), ("electron-proton mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0005446170214889), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(9.4e-15)])), ("electron-tau mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.000287585), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.9e-08)])), ("electron-triton mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0001819200062327), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(6.8e-15)])), ("elementary charge", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.602176634e-19), crate::runtime::ConstValue::Text("C"), crate::runtime::ConstValue::Float(0.0)])), ("elementary charge over h-bar", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1519267447878626.2), crate::runtime::ConstValue::Text("A J^-1"), crate::runtime::ConstValue::Float(0.0)])), ("fine-structure constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0072973525643), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.1e-12)])), ("first radiation constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.741771852192758e-16), crate::runtime::ConstValue::Text("W m^2"), crate::runtime::ConstValue::Float(0.0)])), ("first radiation constant for spectral radiance", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.1910429723971884e-16), crate::runtime::ConstValue::Text("W m^2 sr^-1"), crate::runtime::ConstValue::Float(0.0)])), ("hartree-atomic mass unit relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.92126231797e-08), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(9.1e-18)])), ("hartree-electron volt relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(27.211386245981), crate::runtime::ConstValue::Text("eV"), crate::runtime::ConstValue::Float(3e-11)])), ("hartree-hertz relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6579683920499900.0), crate::runtime::ConstValue::Text("Hz"), crate::runtime::ConstValue::Float(7200.0)])), ("hartree-inverse meter relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(21947463.136314), crate::runtime::ConstValue::Text("m^-1"), crate::runtime::ConstValue::Float(2.4e-05)])), ("hartree-joule relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.359744722206e-18), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(4.8e-30)])), ("hartree-kelvin relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(315775.02480398), crate::runtime::ConstValue::Text("K"), crate::runtime::ConstValue::Float(3.4e-07)])), ("hartree-kilogram relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.8508702095419e-35), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(5.3e-47)])), ("helion g factor", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-4.2552506995), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(3.4e-09)])), ("helion mag. mom.", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-1.07461755198e-26), crate::runtime::ConstValue::Text("J T^-1"), crate::runtime::ConstValue::Float(9.3e-36)])), ("helion mag. mom. to Bohr magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-0.00115874098083), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(9.4e-13)])), ("helion mag. mom. to nuclear magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-2.1276253498), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.7e-09)])), ("helion mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.0064127862e-27), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(1.6e-36)])), ("helion mass energy equivalent", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.4995394185e-10), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(1.4e-19)])), ("helion mass energy equivalent in MeV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2808.39161112), crate::runtime::ConstValue::Text("MeV"), crate::runtime::ConstValue::Float(8.8e-07)])), ("helion mass in u", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.014932246932), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(7.4e-11)])), ("helion molar mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0030149322501), crate::runtime::ConstValue::Text("kg mol^-1"), crate::runtime::ConstValue::Float(9.4e-13)])), ("helion relative atomic mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.014932246932), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(7.4e-11)])), ("helion shielding shift", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.9967029e-05), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2.3e-11)])), ("helion-electron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5495.88527984), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.6e-07)])), ("helion-proton mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.993152671552), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(7e-11)])), ("hertz-atomic mass unit relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.439821659e-24), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(1.4e-33)])), ("hertz-electron volt relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.135667696923859e-15), crate::runtime::ConstValue::Text("eV"), crate::runtime::ConstValue::Float(0.0)])), ("hertz-hartree relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.5198298460574e-16), crate::runtime::ConstValue::Text("E_h"), crate::runtime::ConstValue::Float(1.7e-28)])), ("hertz-inverse meter relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.3356409519815204e-09), crate::runtime::ConstValue::Text("m^-1"), crate::runtime::ConstValue::Float(0.0)])), ("hertz-joule relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.62607015e-34), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(0.0)])), ("hertz-kelvin relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.799243073366221e-11), crate::runtime::ConstValue::Text("K"), crate::runtime::ConstValue::Float(0.0)])), ("hertz-kilogram relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(7.372497323812708e-51), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(0.0)])), ("hyperfine transition frequency of Cs-133", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(9192631770.0), crate::runtime::ConstValue::Text("Hz"), crate::runtime::ConstValue::Float(0.0)])), ("inverse fine-structure constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(137.035999177), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2.1e-08)])), ("inverse meter-atomic mass unit relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.33102504824e-15), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(4.1e-25)])), ("inverse meter-electron volt relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.2398419843320026e-06), crate::runtime::ConstValue::Text("eV"), crate::runtime::ConstValue::Float(0.0)])), ("inverse meter-hartree relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.5563352529132e-08), crate::runtime::ConstValue::Text("E_h"), crate::runtime::ConstValue::Float(5e-20)])), ("inverse meter-hertz relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(299792458.0), crate::runtime::ConstValue::Text("Hz"), crate::runtime::ConstValue::Float(0.0)])), ("inverse meter-joule relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.9864458571489286e-25), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(0.0)])), ("inverse meter-kelvin relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.014387768775039339), crate::runtime::ConstValue::Text("K"), crate::runtime::ConstValue::Float(0.0)])), ("inverse meter-kilogram relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.2102190943042335e-42), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(0.0)])), ("inverse of conductance quantum", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(12906.403729652253), crate::runtime::ConstValue::Text("ohm"), crate::runtime::ConstValue::Float(0.0)])), ("joule-atomic mass unit relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6700535247.1), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(2.1)])), ("joule-electron volt relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.241509074460762e+18), crate::runtime::ConstValue::Text("eV"), crate::runtime::ConstValue::Float(0.0)])), ("joule-hartree relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.2937122783969e+17), crate::runtime::ConstValue::Text("E_h"), crate::runtime::ConstValue::Float(250000.0)])), ("joule-hertz relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.5091901796421518e+33), crate::runtime::ConstValue::Text("Hz"), crate::runtime::ConstValue::Float(0.0)])), ("joule-inverse meter relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.034116567542709e+24), crate::runtime::ConstValue::Text("m^-1"), crate::runtime::ConstValue::Float(0.0)])), ("joule-kelvin relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(7.242970516039921e+22), crate::runtime::ConstValue::Text("K"), crate::runtime::ConstValue::Float(0.0)])), ("joule-kilogram relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.1126500560536185e-17), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(0.0)])), ("kelvin-atomic mass unit relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(9.2510872884e-14), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(2.9e-23)])), ("kelvin-electron volt relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(8.617333262145177e-05), crate::runtime::ConstValue::Text("eV"), crate::runtime::ConstValue::Float(0.0)])), ("kelvin-hartree relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.1668115634564e-06), crate::runtime::ConstValue::Text("E_h"), crate::runtime::ConstValue::Float(3.5e-18)])), ("kelvin-hertz relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(20836619123.32757), crate::runtime::ConstValue::Text("Hz"), crate::runtime::ConstValue::Float(0.0)])), ("kelvin-inverse meter relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(69.50348004861274), crate::runtime::ConstValue::Text("m^-1"), crate::runtime::ConstValue::Float(0.0)])), ("kelvin-joule relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.380649e-23), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(0.0)])), ("kelvin-kilogram relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.5361791872403723e-40), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(0.0)])), ("kilogram-atomic mass unit relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.0221407537e+26), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(1.9e+17)])), ("kilogram-electron volt relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.609588603804452e+35), crate::runtime::ConstValue::Text("eV"), crate::runtime::ConstValue::Float(0.0)])), ("kilogram-hartree relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.0614857887415e+34), crate::runtime::ConstValue::Text("E_h"), crate::runtime::ConstValue::Float(2.2e+22)])), ("kilogram-hertz relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.3563924896521321e+50), crate::runtime::ConstValue::Text("Hz"), crate::runtime::ConstValue::Float(0.0)])), ("kilogram-inverse meter relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.524438335443823e+41), crate::runtime::ConstValue::Text("m^-1"), crate::runtime::ConstValue::Float(0.0)])), ("kilogram-joule relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(8.987551787368176e+16), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(0.0)])), ("kilogram-kelvin relationship", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.509657260728958e+39), crate::runtime::ConstValue::Text("K"), crate::runtime::ConstValue::Float(0.0)])), ("lattice parameter of silicon", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.431020511e-10), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(8.9e-18)])), ("lattice spacing of ideal Si (220)", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.920155716e-10), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(3.2e-18)])), ("luminous efficacy", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(683.0), crate::runtime::ConstValue::Text("lm W^-1"), crate::runtime::ConstValue::Float(0.0)])), ("mag. flux quantum", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.0678338484619295e-15), crate::runtime::ConstValue::Text("Wb"), crate::runtime::ConstValue::Float(0.0)])), ("molar Planck constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.9903127128934316e-10), crate::runtime::ConstValue::Text("J Hz^-1 mol^-1"), crate::runtime::ConstValue::Float(0.0)])), ("molar gas constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(8.31446261815324), crate::runtime::ConstValue::Text("J mol^-1 K^-1"), crate::runtime::ConstValue::Float(0.0)])), ("molar mass constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00100000000105), crate::runtime::ConstValue::Text("kg mol^-1"), crate::runtime::ConstValue::Float(3.1e-13)])), ("molar mass of carbon-12", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0120000000126), crate::runtime::ConstValue::Text("kg mol^-1"), crate::runtime::ConstValue::Float(3.7e-12)])), ("molar volume of ideal gas (273.15 K, 100 kPa)", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.022710954641485575), crate::runtime::ConstValue::Text("m^3 mol^-1"), crate::runtime::ConstValue::Float(0.0)])), ("molar volume of ideal gas (273.15 K, 101.325 kPa)", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.022413969545014137), crate::runtime::ConstValue::Text("m^3 mol^-1"), crate::runtime::ConstValue::Float(0.0)])), ("molar volume of silicon", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.205883199e-05), crate::runtime::ConstValue::Text("m^3 mol^-1"), crate::runtime::ConstValue::Float(6e-13)])), ("muon Compton wavelength", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.17344411e-14), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(2.6e-22)])), ("muon g factor", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-2.00233184123), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(8.2e-10)])), ("muon mag. mom.", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-4.4904483e-26), crate::runtime::ConstValue::Text("J T^-1"), crate::runtime::ConstValue::Float(1e-33)])), ("muon mag. mom. anomaly", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00116592062), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4.1e-10)])), ("muon mag. mom. to Bohr magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-0.00484197048), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.1e-10)])), ("muon mag. mom. to nuclear magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-8.89059704), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2e-07)])), ("muon mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.883531627e-28), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(4.2e-36)])), ("muon mass energy equivalent", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.692833804e-11), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(3.8e-19)])), ("muon mass energy equivalent in MeV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(105.6583755), crate::runtime::ConstValue::Text("MeV"), crate::runtime::ConstValue::Float(2.3e-06)])), ("muon mass in u", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.1134289257), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(2.5e-09)])), ("muon molar mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0001134289258), crate::runtime::ConstValue::Text("kg mol^-1"), crate::runtime::ConstValue::Float(2.5e-12)])), ("muon-electron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(206.7682827), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4.6e-06)])), ("muon-neutron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.1124545168), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2.5e-09)])), ("muon-proton mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-3.183345146), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(7.1e-08)])), ("muon-proton mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.1126095262), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2.5e-09)])), ("muon-tau mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0594635), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4e-06)])), ("natural unit of action", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.0545718176461565e-34), crate::runtime::ConstValue::Text("J s"), crate::runtime::ConstValue::Float(0.0)])), ("natural unit of action in eV s", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.582119569509066e-16), crate::runtime::ConstValue::Text("eV s"), crate::runtime::ConstValue::Float(0.0)])), ("natural unit of energy", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(8.187105788e-14), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(2.6e-23)])), ("natural unit of energy in MeV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.51099895069), crate::runtime::ConstValue::Text("MeV"), crate::runtime::ConstValue::Float(1.6e-10)])), ("natural unit of length", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.8615926744e-13), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(1.2e-22)])), ("natural unit of mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(9.1093837139e-31), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(2.8e-40)])), ("natural unit of momentum", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.73092453446e-22), crate::runtime::ConstValue::Text("kg m s^-1"), crate::runtime::ConstValue::Float(8.5e-32)])), ("natural unit of momentum in MeV/c", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.51099895069), crate::runtime::ConstValue::Text("MeV/c"), crate::runtime::ConstValue::Float(1.6e-10)])), ("natural unit of time", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.28808866644e-21), crate::runtime::ConstValue::Text("s"), crate::runtime::ConstValue::Float(4e-31)])), ("natural unit of velocity", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(299792458.0), crate::runtime::ConstValue::Text("m s^-1"), crate::runtime::ConstValue::Float(0.0)])), ("neutron Compton wavelength", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.31959090382e-15), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(6.7e-25)])), ("neutron g factor", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-3.82608552), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(9e-07)])), ("neutron gyromag. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(183247174.0), crate::runtime::ConstValue::Text("s^-1 T^-1"), crate::runtime::ConstValue::Float(43.0)])), ("neutron gyromag. ratio in MHz/T", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(29.1646935), crate::runtime::ConstValue::Text("MHz T^-1"), crate::runtime::ConstValue::Float(6.9e-06)])), ("neutron mag. mom.", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-9.6623653e-27), crate::runtime::ConstValue::Text("J T^-1"), crate::runtime::ConstValue::Float(2.3e-33)])), ("neutron mag. mom. to Bohr magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-0.00104187565), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2.5e-10)])), ("neutron mag. mom. to nuclear magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-1.91304276), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4.5e-07)])), ("neutron mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.67492750056e-27), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(8.5e-37)])), ("neutron mass energy equivalent", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.50534976514e-10), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(7.6e-20)])), ("neutron mass energy equivalent in MeV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(939.56542194), crate::runtime::ConstValue::Text("MeV"), crate::runtime::ConstValue::Float(4.8e-07)])), ("neutron mass in u", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.00866491606), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(4e-10)])), ("neutron molar mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00100866491712), crate::runtime::ConstValue::Text("kg mol^-1"), crate::runtime::ConstValue::Float(5.1e-13)])), ("neutron relative atomic mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.00866491606), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4e-10)])), ("neutron to shielded proton mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-0.68499694), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.6e-07)])), ("neutron-electron mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00104066884), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2.4e-10)])), ("neutron-electron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1838.683662), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(7.4e-07)])), ("neutron-muon mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(8.89248408), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2e-07)])), ("neutron-proton mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-0.68497935), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.6e-07)])), ("neutron-proton mass difference", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.30557461e-30), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(6.7e-37)])), ("neutron-proton mass difference energy equivalent", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.07214712e-13), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(6e-20)])), ("neutron-proton mass difference energy equivalent in MeV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.29333251), crate::runtime::ConstValue::Text("MeV"), crate::runtime::ConstValue::Float(3.8e-07)])), ("neutron-proton mass difference in u", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00138844948), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(4e-10)])), ("neutron-proton mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.00137841946), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4e-10)])), ("neutron-tau mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.528779), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(3.6e-05)])), ("nuclear magneton", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.0507837393e-27), crate::runtime::ConstValue::Text("J T^-1"), crate::runtime::ConstValue::Float(1.6e-36)])), ("nuclear magneton in K/T", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00036582677706), crate::runtime::ConstValue::Text("K T^-1"), crate::runtime::ConstValue::Float(1.1e-13)])), ("nuclear magneton in MHz/T", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(7.6225932188), crate::runtime::ConstValue::Text("MHz T^-1"), crate::runtime::ConstValue::Float(2.4e-09)])), ("nuclear magneton in eV/T", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.15245125417e-08), crate::runtime::ConstValue::Text("eV T^-1"), crate::runtime::ConstValue::Float(9.8e-18)])), ("nuclear magneton in inverse meter per tesla", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0254262341009), crate::runtime::ConstValue::Text("m^-1 T^-1"), crate::runtime::ConstValue::Float(7.9e-12)])), ("proton Compton wavelength", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.3214098536e-15), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(4.1e-25)])), ("proton charge to mass quotient", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(95788331.43), crate::runtime::ConstValue::Text("C kg^-1"), crate::runtime::ConstValue::Float(0.03)])), ("proton g factor", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.5856946893), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.6e-09)])), ("proton gyromag. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(267522187.08), crate::runtime::ConstValue::Text("s^-1 T^-1"), crate::runtime::ConstValue::Float(0.11)])), ("proton gyromag. ratio in MHz/T", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(42.577478461), crate::runtime::ConstValue::Text("MHz T^-1"), crate::runtime::ConstValue::Float(1.8e-08)])), ("proton mag. mom.", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.41060679545e-26), crate::runtime::ConstValue::Text("J T^-1"), crate::runtime::ConstValue::Float(6e-36)])), ("proton mag. mom. to Bohr magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0015210322023), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4.5e-13)])), ("proton mag. mom. to nuclear magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.79284734463), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(8.2e-10)])), ("proton mag. shielding correction", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.56715e-05), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4.1e-09)])), ("proton mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.67262192595e-27), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(5.2e-37)])), ("proton mass energy equivalent", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.50327761802e-10), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(4.7e-20)])), ("proton mass energy equivalent in MeV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(938.27208943), crate::runtime::ConstValue::Text("MeV"), crate::runtime::ConstValue::Float(2.9e-07)])), ("proton mass in u", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.0072764665789), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(8.3e-12)])), ("proton molar mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00100727646764), crate::runtime::ConstValue::Text("kg mol^-1"), crate::runtime::ConstValue::Float(3.1e-13)])), ("proton relative atomic mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.0072764665789), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(8.3e-12)])), ("proton rms charge radius", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(8.4075e-16), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(6.4e-19)])), ("proton-electron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1836.152673426), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(3.2e-08)])), ("proton-muon mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(8.88024338), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2e-07)])), ("proton-neutron mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-1.45989802), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(3.4e-07)])), ("proton-neutron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.99862347797), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(4e-10)])), ("proton-tau mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.528051), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(3.6e-05)])), ("quantum of circulation", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00036369475467), crate::runtime::ConstValue::Text("m^2 s^-1"), crate::runtime::ConstValue::Float(1.1e-13)])), ("quantum of circulation times 2", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00072738950934), crate::runtime::ConstValue::Text("m^2 s^-1"), crate::runtime::ConstValue::Float(2.3e-13)])), ("reduced Compton wavelength", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.8615926744e-13), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(1.2e-22)])), ("reduced Planck constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.0545718176461565e-34), crate::runtime::ConstValue::Text("J s"), crate::runtime::ConstValue::Float(0.0)])), ("reduced Planck constant in eV s", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.582119569509066e-16), crate::runtime::ConstValue::Text("eV s"), crate::runtime::ConstValue::Float(0.0)])), ("reduced Planck constant times c in MeV fm", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(197.32698045930246), crate::runtime::ConstValue::Text("MeV fm"), crate::runtime::ConstValue::Float(0.0)])), ("reduced muon Compton wavelength", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.867594306e-15), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(4.2e-23)])), ("reduced neutron Compton wavelength", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.100194152e-16), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(1.1e-25)])), ("reduced proton Compton wavelength", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.10308910051e-16), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(6.6e-26)])), ("reduced tau Compton wavelength", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.110538e-16), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(7.5e-21)])), ("second radiation constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.014387768775039339), crate::runtime::ConstValue::Text("m K"), crate::runtime::ConstValue::Float(0.0)])), ("shielded helion gyromag. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(203789460.78), crate::runtime::ConstValue::Text("s^-1 T^-1"), crate::runtime::ConstValue::Float(0.18)])), ("shielded helion gyromag. ratio in MHz/T", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(32.434100033), crate::runtime::ConstValue::Text("MHz T^-1"), crate::runtime::ConstValue::Float(2.8e-08)])), ("shielded helion mag. mom.", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-1.07455311035e-26), crate::runtime::ConstValue::Text("J T^-1"), crate::runtime::ConstValue::Float(9.3e-36)])), ("shielded helion mag. mom. to Bohr magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-0.00115867149457), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(9.4e-13)])), ("shielded helion mag. mom. to nuclear magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-2.1274977624), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.7e-09)])), ("shielded helion to proton mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-0.76176657721), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(6.6e-10)])), ("shielded helion to shielded proton mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(-0.7617861334), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(3.1e-09)])), ("shielded proton gyromag. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(267515319.4), crate::runtime::ConstValue::Text("s^-1 T^-1"), crate::runtime::ConstValue::Float(1.1)])), ("shielded proton gyromag. ratio in MHz/T", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(42.57638543), crate::runtime::ConstValue::Text("MHz T^-1"), crate::runtime::ConstValue::Float(1.7e-07)])), ("shielded proton mag. mom.", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.410570583e-26), crate::runtime::ConstValue::Text("J T^-1"), crate::runtime::ConstValue::Float(5.8e-35)])), ("shielded proton mag. mom. to Bohr magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0015209931551), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(6.2e-12)])), ("shielded proton mag. mom. to nuclear magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.792775648), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.1e-08)])), ("shielding difference of d and p in HD", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.9877e-08), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1e-12)])), ("shielding difference of t and p in HT", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.3945e-08), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2e-12)])), ("speed of light in vacuum", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(299792458.0), crate::runtime::ConstValue::Text("m s^-1"), crate::runtime::ConstValue::Float(0.0)])), ("standard acceleration of gravity", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(9.80665), crate::runtime::ConstValue::Text("m s^-2"), crate::runtime::ConstValue::Float(0.0)])), ("standard atmosphere", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(101325.0), crate::runtime::ConstValue::Text("Pa"), crate::runtime::ConstValue::Float(0.0)])), ("standard-state pressure", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(100000.0), crate::runtime::ConstValue::Text("Pa"), crate::runtime::ConstValue::Float(0.0)])), ("tau Compton wavelength", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(6.97771e-16), crate::runtime::ConstValue::Text("m"), crate::runtime::ConstValue::Float(4.7e-20)])), ("tau energy equivalent", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1776.86), crate::runtime::ConstValue::Text("MeV"), crate::runtime::ConstValue::Float(0.12)])), ("tau mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.16754e-27), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(2.1e-31)])), ("tau mass energy equivalent", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.84684e-10), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(1.9e-14)])), ("tau mass in u", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.90754), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(0.00013)])), ("tau molar mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00190754), crate::runtime::ConstValue::Text("kg mol^-1"), crate::runtime::ConstValue::Float(1.3e-07)])), ("tau-electron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3477.23), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(0.23)])), ("tau-muon mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(16.817), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(0.0011)])), ("tau-neutron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.89115), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(0.00013)])), ("tau-proton mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.89376), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(0.00013)])), ("triton g factor", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.95792493), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1.2e-08)])), ("triton mag. mom.", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.5046095178e-26), crate::runtime::ConstValue::Text("J T^-1"), crate::runtime::ConstValue::Float(3e-35)])), ("triton mag. mom. to Bohr magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.0016223936648), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(3.2e-12)])), ("triton mag. mom. to nuclear magneton ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.978962465), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(5.9e-09)])), ("triton mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5.0073567512e-27), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(1.6e-36)])), ("triton mass energy equivalent", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(4.5003878119e-10), crate::runtime::ConstValue::Text("J"), crate::runtime::ConstValue::Float(1.4e-19)])), ("triton mass energy equivalent in MeV", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2808.92113668), crate::runtime::ConstValue::Text("MeV"), crate::runtime::ConstValue::Float(8.8e-07)])), ("triton mass in u", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.01550071597), crate::runtime::ConstValue::Text("u"), crate::runtime::ConstValue::Float(1e-10)])), ("triton molar mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.00301550071913), crate::runtime::ConstValue::Text("kg mol^-1"), crate::runtime::ConstValue::Float(9.4e-13)])), ("triton relative atomic mass", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(3.01550071597), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1e-10)])), ("triton to proton mag. mom. ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.0666399189), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2.1e-09)])), ("triton-electron mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(5496.92153551), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(2.1e-07)])), ("triton-proton mass ratio", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(2.99371703403), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(1e-10)])), ("unified atomic mass unit", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.66053906892e-27), crate::runtime::ConstValue::Text("kg"), crate::runtime::ConstValue::Float(5.2e-37)])), ("vacuum electric permittivity", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(8.8541878188e-12), crate::runtime::ConstValue::Text("F m^-1"), crate::runtime::ConstValue::Float(1.4e-21)])), ("vacuum mag. permeability", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(1.25663706127e-06), crate::runtime::ConstValue::Text("N A^-2"), crate::runtime::ConstValue::Float(2e-16)])), ("von Klitzing constant", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(25812.807459304506), crate::runtime::ConstValue::Text("ohm"), crate::runtime::ConstValue::Float(0.0)])), ("weak mixing angle", crate::runtime::ConstValue::List(&[crate::runtime::ConstValue::Float(0.22305), crate::runtime::ConstValue::Text(""), crate::runtime::ConstValue::Float(0.00023)]))]);
+
+}

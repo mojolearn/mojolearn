@@ -420,6 +420,9 @@ pub type NsumResult = crate::Outputs;
 /// Python's `BVPResult`: the outputs of `integrate.solve_bvp` by name.
 pub type BVPResult = crate::Outputs;
 
+/// Python's `NetcdfFile`: the outputs of `io.netcdf_file` by name.
+pub type NetcdfFile = crate::Outputs;
+
 /// Python's `MedicalImage`: the outputs of `adapters.medimage.read_image` by name.
 pub type MedicalImage = crate::Outputs;
 
@@ -5443,6 +5446,100 @@ pub mod conformal {
         device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
     }
     static F_ADAPTIVE_CONFORMAL_INTERVAL: FunctionCell = FunctionCell::new(c"conformal.adaptive_conformal_interval");
+
+}
+
+/// The public module `constants`.
+pub mod constants {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    /// The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values. Example: value('elementary charge') is 1.602176634e-19.
+    ///
+    /// Its outputs: `value` (data). Optional arguments through [`Value`].
+    ///
+    /// - `value`: The value, a number in the constant's unit.
+    pub fn value<'a>(key: &str) -> Value<'a> { call_of!(Value, value(c"key", Value::Text(key.to_owned()))) }
+    call_builder! { value => Value<'a>, F_VALUE [call] [call_in Session function];
+    }
+    static F_VALUE: FunctionCell = FunctionCell::new(c"constants.value");
+
+    /// The unit of a physical constant by its name (scipy.constants.unit), empty for a pure number. Example: unit('proton mass') is 'kg'.
+    ///
+    /// Its outputs: `unit` (data). Optional arguments through [`Unit`].
+    ///
+    /// - `unit`: The unit, as CODATA writes it: 'J K^-1'.
+    pub fn unit<'a>(key: &str) -> Unit<'a> { call_of!(Unit, value(c"key", Value::Text(key.to_owned()))) }
+    call_builder! { unit => Unit<'a>, F_UNIT [call] [call_in Session function];
+    }
+    static F_UNIT: FunctionCell = FunctionCell::new(c"constants.unit");
+
+    /// The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.
+    ///
+    /// Its outputs: `precision` (data). Optional arguments through [`Precision`].
+    ///
+    /// - `precision`: The relative uncertainty; negative for a negative value, as SciPy's is.
+    pub fn precision<'a>(key: &str) -> Precision<'a> { call_of!(Precision, value(c"key", Value::Text(key.to_owned()))) }
+    call_builder! { precision => Precision<'a>, F_PRECISION [call] [call_in Session function];
+    }
+    static F_PRECISION: FunctionCell = FunctionCell::new(c"constants.precision");
+
+    /// The names of the physical constants that hold a text, letter case apart, in order (scipy.constants.find); all of them for None. The list is returned, never printed. Example: find('boltzmann') is ['Boltzmann constant', 'Boltzmann constant in Hz/K', 'Boltzmann constant in eV/K', 'Boltzmann constant in inverse meter per kelvin', 'Stefan-Boltzmann constant'].
+    ///
+    /// Its outputs: `keys` (data). Optional arguments through [`Find`].
+    ///
+    /// - `keys`: The names, a list.
+    pub fn find<'a>() -> Find<'a> { call_of!(Find) }
+    call_builder! { find => Find<'a>, F_FIND [call] [call_in Session function];
+        /// The text to look for (default `None`).
+        sub: Option<&str> = value(c"sub", match sub { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Only False: the names are returned, never printed (default `False`).
+        disp: bool = value(c"disp", Value::Bool(disp));
+    }
+    static F_FIND: FunctionCell = FunctionCell::new(c"constants.find");
+
+    /// Temperatures of one scale in another (scipy.constants.convert_temperature): Celsius, Kelvin, Fahrenheit or Rankine, through kelvins. In a session it has a gradient in val. Example: convert_temperature([-40, 40], 'Celsius', 'Kelvin') is [233.15, 313.15].
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`ConvertTemperature`].
+    ///
+    /// - `val`: The values, an array of any shape or a number.
+    /// - `result`: The temperatures in the new scale, of val's shape.
+    pub fn convert_temperature<'a>(val: impl Into<ArrayRef<'a>>, old_scale: &str, new_scale: &str) -> ConvertTemperature<'a> { call_of!(ConvertTemperature, array(c"val", val.into()), value(c"old_scale", Value::Text(old_scale.to_owned())), value(c"new_scale", Value::Text(new_scale.to_owned()))) }
+    call_builder! { convert_temperature => ConvertTemperature<'a>, F_CONVERT_TEMPERATURE [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_CONVERT_TEMPERATURE: FunctionCell = FunctionCell::new(c"constants.convert_temperature");
+
+    /// The optical frequency of a wavelength (scipy.constants.lambda2nu): the speed of light in vacuum over it. In a session it has a gradient in lambda_. Example: lambda2nu([1, 2]) is [299792458, 149896229].
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Lambda2nu`].
+    ///
+    /// - `lambda_`: Wavelengths in metres, an array of any shape or a number.
+    /// - `result`: The frequencies in hertz; infinite for a wavelength 0.
+    pub fn lambda2nu<'a>(lambda_: impl Into<ArrayRef<'a>>) -> Lambda2nu<'a> { call_of!(Lambda2nu, array(c"lambda_", lambda_.into())) }
+    call_builder! { lambda2nu => Lambda2nu<'a>, F_LAMBDA2NU [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_LAMBDA2NU: FunctionCell = FunctionCell::new(c"constants.lambda2nu");
+
+    /// The wavelength of an optical frequency (scipy.constants.nu2lambda): the speed of light in vacuum over it. In a session it has a gradient in nu. Example: nu2lambda([1, 2]) is [299792458, 149896229].
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Nu2lambda`].
+    ///
+    /// - `nu`: Frequencies in hertz, an array of any shape or a number.
+    /// - `result`: The wavelengths in metres; infinite for a frequency 0.
+    pub fn nu2lambda<'a>(nu: impl Into<ArrayRef<'a>>) -> Nu2lambda<'a> { call_of!(Nu2lambda, array(c"nu", nu.into())) }
+    call_builder! { nu2lambda => Nu2lambda<'a>, F_NU2LAMBDA [call] [call_in Session function];
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_NU2LAMBDA: FunctionCell = FunctionCell::new(c"constants.nu2lambda");
 
 }
 
@@ -17145,6 +17242,25 @@ pub mod inspection {
     }
     static F_PARTIAL_DEPENDENCE: FunctionCell = FunctionCell::formed(c"inspection.partial_dependence", &[OutputForm { name: "grid_values", nested: true, ..OutputForm::BASE }]);
 
+    /// The grid of points at which a decision boundary over two features is drawn, as sklearn.inspection.DecisionBoundaryDisplay makes it: from eps below each feature's least value to eps above its greatest, in grid_resolution even steps. Give grid to an estimator's predict, predict_proba or decision_function and lay the answer out as (grid_resolution, grid_resolution) over xx0 and xx1. In a session the points stay where X is, and have a gradient in it. Example: xx0, xx1, grid = decision_boundary_grid(X); z = model.predict(grid).reshape(100, 100).
+    ///
+    /// Its outputs: `xx0` (data), `xx1` (data), `grid` (data). Optional arguments through [`DecisionBoundaryGrid`].
+    ///
+    /// - `X`: The samples, (n_samples, 2).
+    /// - `xx0`: The first feature at every point, (grid_resolution, grid_resolution), the same in every row.
+    /// - `xx1`: The second, the same in every column.
+    /// - `grid`: The points as samples, (grid_resolution^2, 2), a row of the grid after another.
+    pub fn decision_boundary_grid<'a>(x: impl Into<ArrayRef<'a>>) -> DecisionBoundaryGrid<'a> { call_of!(DecisionBoundaryGrid, array(c"X", x.into())) }
+    call_builder! { decision_boundary_grid => DecisionBoundaryGrid<'a>, F_DECISION_BOUNDARY_GRID [call] [call_in Session function];
+        /// The points on each side of the grid (default `100`).
+        grid_resolution: i64 = value(c"grid_resolution", Value::Int(grid_resolution));
+        /// How far the grid goes past the samples (default `1.0`).
+        eps: f64 = value(c"eps", Value::Float(eps));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_DECISION_BOUNDARY_GRID: FunctionCell = FunctionCell::new(c"inspection.decision_boundary_grid");
+
 }
 
 /// The public module `integrate`.
@@ -20284,6 +20400,317 @@ pub mod interpolate {
                 builder
             }
         }
+
+    }
+
+}
+
+/// The public module `io`.
+pub mod io {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+    /// Read a Matrix Market file (scipy.io.mmread): a coordinate file as a sparse matrix, an array file as a dense one. A symmetric, skew-symmetric or hermitian matrix comes whole, repeated entries are summed, a pattern's entries are 1. A file packed by gzip or bzip2 is unpacked. Example: A = mmread('bcsstk01.mtx').
+    ///
+    /// Its outputs: `a` (data). Optional arguments through [`Mmread`].
+    ///
+    /// - `content`: The file's bytes, in the place of a path.
+    /// - `a`: The matrix: of an array file (rows, columns), float64, int64 or complex128; of a coordinate file a CSR matrix, float64, int64 or complex128.
+    pub fn mmread<'a>() -> Mmread<'a> { call_of!(Mmread) }
+    call_builder! { mmread => Mmread<'a>, F_MMREAD [call] [call_in Session function];
+        /// The file's path; None where content is given (default `None`).
+        source: Option<&str> = value(c"source", match source { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Only None: there is one kind of sparse matrix (default `None`).
+        spmatrix: Option<bool> = value(c"spmatrix", match spmatrix { Some(v) => Value::Bool(v), None => Value::None });
+        /// the array `content` (U8).
+        content: impl Into<ArrayRef<'a>> = array(c"content", content.into());
+    }
+    static F_MMREAD: FunctionCell = FunctionCell::new(c"io.mmread");
+
+    /// What a Matrix Market file holds, from its header (scipy.io.mminfo). Returns (rows, cols, entries, format, field, symmetry). Example: mminfo('bcsstk01.mtx') is (48, 48, 224, 'coordinate', 'real', 'symmetric').
+    ///
+    /// Its outputs: `rows` (data), `cols` (data), `entries` (data), `format` (data), `field` (data), `symmetry` (data). Optional arguments through [`Mminfo`].
+    ///
+    /// - `content`: The file's bytes, in the place of a path.
+    /// - `rows`: The rows, a number.
+    /// - `cols`: The columns, a number.
+    /// - `entries`: The entries the file has, or rows times columns of an array.
+    /// - `format`: 'coordinate' or 'array'.
+    /// - `field`: 'real', 'complex', 'pattern' or 'integer'.
+    /// - `symmetry`: 'general', 'symmetric', 'skew-symmetric' or 'hermitian'.
+    pub fn mminfo<'a>() -> Mminfo<'a> { call_of!(Mminfo) }
+    call_builder! { mminfo => Mminfo<'a>, F_MMINFO [call] [call_in Session function];
+        /// The file's path; None where content is given (default `None`).
+        source: Option<&str> = value(c"source", match source { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// the array `content` (U8).
+        content: impl Into<ArrayRef<'a>> = array(c"content", content.into());
+    }
+    static F_MMINFO: FunctionCell = FunctionCell::new(c"io.mminfo");
+
+    /// Write a matrix as a Matrix Market file (scipy.io.mmwrite): a sparse one in the coordinate format, a dense one in the array format. Numbers are written in the fewest digits that read back the same, or with precision digits. Returns None, or the file's bytes where target is None. Example: mmwrite('A.mtx', A).
+    ///
+    /// Its outputs: `content` (data). Optional arguments through [`Mmwrite`].
+    ///
+    /// - `a`: The matrix, dense or sparse; complex values in a dense one.
+    /// - `content`: The file's bytes, where target is None.
+    pub fn mmwrite<'a>(a: impl Into<ArrayRef<'a>>) -> Mmwrite<'a> { call_of!(Mmwrite, array(c"a", a.into())) }
+    call_builder! { mmwrite => Mmwrite<'a>, F_MMWRITE [call] [call_in Session function];
+        /// The path of the file to write; None answers its bytes (default `None`).
+        target: Option<&str> = value(c"target", match target { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Lines for the top of the file (default `None`).
+        comment: Option<&str> = value(c"comment", match comment { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// How the values are written: 'real', 'complex', 'integer' (a real value is cut to its whole part) or, for a sparse matrix, 'pattern', which writes the places alone. None: as they are (default `None`).
+        field: Option<&str> = value(c"field", match field { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The significant digits of a real or complex value. None: the fewest that read back the same (default `None`).
+        precision: Option<i64> = value(c"precision", match precision { Some(v) => Value::Int(v), None => Value::None });
+        /// 'general' writes every value; 'symmetric', 'skew-symmetric' and 'hermitian' the lower triangle. None finds which the values have; 'AUTO' does for a matrix with fewer than 100 rows and columns and is 'general' for a larger one (default `'AUTO'`).
+        symmetry: Option<&str> = value(c"symmetry", match symmetry { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    static F_MMWRITE: FunctionCell = FunctionCell::new(c"io.mmwrite");
+
+    /// Read a Harwell-Boeing file as a sparse matrix (scipy.io.hb_read): real or integer values, or a pattern, whose entries are 1. A symmetric or skew matrix, which SciPy refuses, comes whole. Right-hand sides, complex and unassembled matrices are refused. Example: A = hb_read('west0067.rua').
+    ///
+    /// Its outputs: `data` (data). Optional arguments through [`HbRead`].
+    ///
+    /// - `content`: The file's bytes, in the place of a path.
+    /// - `data`: The matrix, CSR, float64 or int64 (SciPy answers the file's CSC).
+    pub fn hb_read<'a>() -> HbRead<'a> { call_of!(HbRead) }
+    call_builder! { hb_read => HbRead<'a>, F_HB_READ [call] [call_in Session function];
+        /// The file's path; None where content is given (default `None`).
+        path_or_open_file: Option<&str> = value(c"path_or_open_file", match path_or_open_file { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Only None: there is one kind of sparse matrix (default `None`).
+        spmatrix: Option<bool> = value(c"spmatrix", match spmatrix { Some(v) => Value::Bool(v), None => Value::None });
+        /// the array `content` (U8).
+        content: impl Into<ArrayRef<'a>> = array(c"content", content.into());
+    }
+    static F_HB_READ: FunctionCell = FunctionCell::new(c"io.hb_read");
+
+    /// Write a sparse matrix as a Harwell-Boeing file (scipy.io.hb_write): type RUA, or IUA for integers. A real value has 17 significant digits, so it reads back the same. Returns None, or the file's bytes where path_or_open_file is None. Example: hb_write('A.hb', A, title='My matrix', key='A1').
+    ///
+    /// Its outputs: `content` (data). Optional arguments through [`HbWrite`].
+    ///
+    /// - `m`: The matrix, dense or sparse.
+    /// - `content`: The file's bytes, where path_or_open_file is None.
+    pub fn hb_write<'a>(m: impl Into<ArrayRef<'a>>) -> HbWrite<'a> { call_of!(HbWrite, array(c"m", m.into())) }
+    call_builder! { hb_write => HbWrite<'a>, F_HB_WRITE [call] [call_in Session function];
+        /// The path of the file to write; None answers its bytes (default `None`).
+        path_or_open_file: Option<&str> = value(c"path_or_open_file", match path_or_open_file { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// The title, at most 72 characters (default `'No Title'`).
+        title: &str = value(c"title", Value::Text(title.to_owned()));
+        /// The key, at most 8 characters (default `'|No Key'`).
+        key: &str = value(c"key", Value::Text(key.to_owned()));
+    }
+    static F_HB_WRITE: FunctionCell = FunctionCell::new(c"io.hb_write");
+
+    /// Read a MATLAB .mat file of version 4 or 5 to 7.3 (scipy.io.loadmat, which refuses 7.3): a mapping from each variable's name to its value, with __header__, __version__ and __globals__ (which a version 4 file has not). Numbers and logicals are arrays of two or more axes in the type the file stores; characters a list of texts, one a row; a sparse matrix is a mapping of its CSR parts data, indices, indptr and shape; a cell array is a list of its rows, each a list; a struct is a mapping of its fields, and an array of structs a list of rows of them. Objects and function handles are refused. Example: loadmat('data.mat')['x'].
+    ///
+    /// Its outputs: `mdict` (data). Optional arguments through [`Loadmat`].
+    ///
+    /// - `content`: The file's bytes, in the place of a path.
+    /// - `mdict`: The mapping from the variables' names to their values.
+    pub fn loadmat<'a>() -> Loadmat<'a> { call_of!(Loadmat) }
+    call_builder! { loadmat => Loadmat<'a>, F_LOADMAT [call] [call_in Session function];
+        /// The file's path; None where content is given (default `None`).
+        file_name: Option<&str> = value(c"file_name", match file_name { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Only None: the variables are returned (default `None`).
+        mdict: impl Into<Value> = value(c"mdict", mdict.into());
+        /// Put .mat behind a path that has it not (default `True`).
+        appendmat: bool = value(c"appendmat", Value::Bool(appendmat));
+        /// Only None: there is one kind of sparse matrix (default `None`).
+        spmatrix: Option<bool> = value(c"spmatrix", match spmatrix { Some(v) => Value::Bool(v), None => Value::None });
+        /// The variables to read; None reads all (default `None`).
+        variable_names: impl Into<Value> = value(c"variable_names", variable_names.into());
+        /// Answer an array in its MATLAB class (a double array as float64), not in the smaller type the file may store it in (default `False`).
+        mat_dtype: bool = value(c"mat_dtype", Value::Bool(mat_dtype));
+        /// Leave out the axes of length 1: a row or a column is a line of numbers, one text a text, a row of cells a list (default `False`).
+        squeeze_me: bool = value(c"squeeze_me", Value::Bool(squeeze_me));
+        /// Only True: characters come as texts (default `True`).
+        chars_as_strings: bool = value(c"chars_as_strings", Value::Bool(chars_as_strings));
+        /// Only True: a struct comes as a mapping of its fields, in every language (default `True`).
+        struct_as_record: bool = value(c"struct_as_record", Value::Bool(struct_as_record));
+        /// Only False: structs and cells come as mappings and lists already (default `False`).
+        simplify_cells: bool = value(c"simplify_cells", Value::Bool(simplify_cells));
+        /// the array `content` (U8).
+        content: impl Into<ArrayRef<'a>> = array(c"content", content.into());
+    }
+    static F_LOADMAT: FunctionCell = FunctionCell::formed(c"io.loadmat", &[OutputForm { name: "mdict", nested: true, ..OutputForm::BASE }]);
+
+    /// The variables of a MATLAB .mat file of version 4 or 5 to 7.3 (scipy.io.whosmat): a list of (name, shape, class), without reading their values into arrays. Example: whosmat('data.mat') is [('x', (2, 3), 'double')].
+    ///
+    /// Its outputs: `variables` (data). Optional arguments through [`Whosmat`].
+    ///
+    /// - `content`: The file's bytes, in the place of a path.
+    /// - `variables`: A list of tuples: the name, the shape, and the class: 'double', 'single', 'int8' to 'uint64', 'logical', 'char', 'sparse', 'cell', 'struct', 'object', 'function' or 'opaque'.
+    pub fn whosmat<'a>() -> Whosmat<'a> { call_of!(Whosmat) }
+    call_builder! { whosmat => Whosmat<'a>, F_WHOSMAT [call] [call_in Session function];
+        /// The file's path; None where content is given (default `None`).
+        file_name: Option<&str> = value(c"file_name", match file_name { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Put .mat behind a path that has it not (default `True`).
+        appendmat: bool = value(c"appendmat", Value::Bool(appendmat));
+        /// the array `content` (U8).
+        content: impl Into<ArrayRef<'a>> = array(c"content", content.into());
+    }
+    static F_WHOSMAT: FunctionCell = FunctionCell::formed(c"io.whosmat", &[OutputForm { name: "variables", nested: true, ..OutputForm::BASE }]);
+
+    /// Write arrays as a MATLAB .mat file of version 5, or 4 (scipy.io.savemat), which MATLAB and SciPy read. mdict maps names to arrays; a list of texts becomes rows of characters. A name with dots puts an array into a container, as loadmat answers them: 's.x' is the field x of the struct s; 'c.0', 'c.1' are the cells of the row c; 'A.data', 'A.indices', 'A.indptr' and 'A.shape' are the sparse matrix A. The header holds no date, so the same arrays give the same bytes. A name that begins with an underscore is left out, with a warning. Returns None, or the file's bytes where file_name is None. Example: savemat('data.mat', {'x': x, 'fit.coef': coef}).
+    ///
+    /// Its outputs: `content` (data). Optional arguments through [`Savemat`].
+    ///
+    /// - `mdict`: The arrays by their names: numbers, logicals or texts, each in its own type.
+    /// - `content`: The file's bytes, where file_name is None.
+    pub fn savemat<'a>(mdict: impl IntoIterator<Item = (&'a str, ArrayRef<'a>)>) -> Savemat<'a> { call_of!(Savemat, arrays_named("mdict", mdict)) }
+    call_builder! { savemat => Savemat<'a>, F_SAVEMAT [call] [call_in Session function];
+        /// The path of the file to write; None answers its bytes (default `None`).
+        file_name: Option<&str> = value(c"file_name", match file_name { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Put .mat behind a path that has it not (default `True`).
+        appendmat: bool = value(c"appendmat", Value::Bool(appendmat));
+        /// The version of the file: '5', or '4', which holds matrices, rows of characters and sparse matrices alone, uncompressed (default `'5'`).
+        format: &str = value(c"format", Value::Text(format.to_owned()));
+        /// Allow 63 characters, not 31, in a struct's field names (default `False`).
+        long_field_names: bool = value(c"long_field_names", Value::Bool(long_field_names));
+        /// Compress each variable (default `False`).
+        do_compression: bool = value(c"do_compression", Value::Bool(do_compression));
+        /// Whether a line of numbers is written as a 'row' or a 'column' (default `'row'`).
+        oned_as: &str = value(c"oned_as", Value::Text(oned_as.to_owned()));
+    }
+    static F_SAVEMAT: FunctionCell = FunctionCell::new(c"io.savemat");
+
+    /// Read a netCDF file of the classic formats (scipy.io.netcdf_file, as a function whose result holds the class's attributes): dimensions, a mapping of each to its length; variables, a mapping of each to its array in its own type (characters as their codes); variable_dimensions, the names of each variable's dimensions; attributes and variable_attributes, texts or numbers; record_dimension, the name of the one that grows, or empty. netCDF-4 files, which are HDF5, are refused. Example: netcdf_file('t.nc').variables['temperature'].
+    ///
+    /// Its outputs: `dimensions` (data), `variables` (data), `variable_dimensions` (data), `variable_attributes` (data), `attributes` (data), `record_dimension` (data). Optional arguments through [`NetcdfFile`].
+    ///
+    /// - `content`: The file's bytes, in the place of a path.
+    /// - `dimensions`: A mapping from each dimension's name to its length; the record dimension's is the count of records.
+    /// - `variables`: A mapping from each variable's name to its array.
+    /// - `variable_dimensions`: A mapping from each variable's name to the names of its dimensions.
+    /// - `variable_attributes`: A mapping from each variable's name to a mapping of its attributes.
+    /// - `attributes`: A mapping of the file's own attributes.
+    /// - `record_dimension`: The record dimension's name, empty where the file has none.
+    pub fn netcdf_file<'a>() -> NetcdfFile<'a> { call_of!(NetcdfFile) }
+    call_builder! { netcdf_file => NetcdfFile<'a>, F_NETCDF_FILE [call] [call_in Session function];
+        /// The file's path; None where content is given (default `None`).
+        filename: Option<&str> = value(c"filename", match filename { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// Only 'r': io.netcdf_write writes a file (default `'r'`).
+        mode: &str = value(c"mode", Value::Text(mode.to_owned()));
+        /// None or False: the arrays are read into memory (default `None`).
+        mmap: Option<bool> = value(c"mmap", match mmap { Some(v) => Value::Bool(v), None => Value::None });
+        /// Only 1: a file that is read says its own version (default `1`).
+        version: i64 = value(c"version", Value::Int(version));
+        /// Only False: the values come as they are stored (default `False`).
+        maskandscale: bool = value(c"maskandscale", Value::Bool(maskandscale));
+        /// the array `content` (U8).
+        content: impl Into<ArrayRef<'a>> = array(c"content", content.into());
+    }
+    static F_NETCDF_FILE: FunctionCell = FunctionCell::formed(c"io.netcdf_file", &[OutputForm { name: "dimensions", nested: true, ..OutputForm::BASE }, OutputForm { name: "variables", nested: true, ..OutputForm::BASE }, OutputForm { name: "variable_dimensions", nested: true, ..OutputForm::BASE }, OutputForm { name: "variable_attributes", nested: true, ..OutputForm::BASE }, OutputForm { name: "attributes", nested: true, ..OutputForm::BASE }]);
+
+    /// Write arrays as a netCDF file of the classic formats: what scipy.io.netcdf_file(filename, 'w') writes with createDimension and createVariable, in one call. variables maps names to float64, float32, int32, int16 or int8 arrays; dimensions names each one's axes. Returns None, or the file's bytes where filename is None. Example: netcdf_write('t.nc', {'t': t, 'x': x}, dimensions=['time', 'time,site'], attributes=['title=A run', 't:units=s'], record_dimension='time').
+    ///
+    /// Its outputs: `content` (data). Optional arguments through [`NetcdfWrite`].
+    ///
+    /// - `variables`: The arrays by their names.
+    /// - `content`: The file's bytes, where filename is None.
+    pub fn netcdf_write<'a>(variables: impl IntoIterator<Item = (&'a str, ArrayRef<'a>)>) -> NetcdfWrite<'a> { call_of!(NetcdfWrite, arrays_named("variables", variables)) }
+    call_builder! { netcdf_write => NetcdfWrite<'a>, F_NETCDF_WRITE [call] [call_in Session function];
+        /// The path of the file to write; None answers its bytes (default `None`).
+        filename: Option<&str> = value(c"filename", match filename { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// For each variable the names of its axes with commas between them, '' for a number. None names them dim_0, dim_1, .. by their lengths, axes of one length the same (default `None`).
+        dimensions: impl Into<Value> = value(c"dimensions", dimensions.into());
+        /// Texts beside the arrays: 'name=text' of the file, 'variable:name=text' of a variable (default `None`).
+        attributes: impl Into<Value> = value(c"attributes", attributes.into());
+        /// The dimension that may grow (SciPy's createDimension(name, None)), the first of the variables that have it (default `None`).
+        record_dimension: Option<&str> = value(c"record_dimension", match record_dimension { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        /// 1, or 2 for a file past 2 GiB (64-bit offsets) (default `1`).
+        version: i64 = value(c"version", Value::Int(version));
+    }
+    static F_NETCDF_WRITE: FunctionCell = FunctionCell::new(c"io.netcdf_write");
+
+    /// The public module `arff`.
+    pub mod arff {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+        /// Read an ARFF file (scipy.io.arff.loadarff). Returns (data, meta). data maps each column's name to its values: float64 for a numeric column, NaN where the file has ?; texts for a nominal or a string column, '?' where it has ?; for a date column the texts numpy.datetime64 reads, in the finest unit of the column's pattern ('1999-01-31', '1999-01-31T00:12'), 'NaT' where the file has ?; for a relational column a list with a mapping of its own columns a sample. meta holds name (the relation's), names, types ('numeric', 'nominal', 'string', 'date' or 'relational') and values, a mapping from each nominal column to its possible values. Sparse rows and dates with a time zone are refused. Example: data, meta = loadarff('iris.arff'); data['sepallength'].
+        ///
+        /// Its outputs: `data` (data), `meta` (data). Optional arguments through [`Loadarff`].
+        ///
+        /// - `content`: The file's bytes, in the place of a path.
+        /// - `data`: A mapping from each column's name to its values.
+        /// - `meta`: A mapping with name, names, types and values.
+        pub fn loadarff<'a>() -> Loadarff<'a> { call_of!(Loadarff) }
+        call_builder! { loadarff => Loadarff<'a>, F_LOADARFF [call] [call_in Session function];
+            /// The file's path; None where content is given (default `None`).
+            f: Option<&str> = value(c"f", match f { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            /// the array `content` (U8).
+            content: impl Into<ArrayRef<'a>> = array(c"content", content.into());
+        }
+        static F_LOADARFF: FunctionCell = FunctionCell::formed(c"io.arff.loadarff", &[OutputForm { name: "data", nested: true, ..OutputForm::BASE }, OutputForm { name: "meta", nested: true, ..OutputForm::BASE }]);
+
+        /// Write columns as an ARFF file, which Weka, SciPy's loadarff and this library's read. data maps each column's name to a line of numbers or of texts, all of one length. A line of numbers is a numeric column, NaN written as ?; a line of texts a nominal one whose values are those it holds, in the order they are met, '?' standing for a missing one. types states another type for a column, as the file has it: 'string', 'date yyyy-MM-dd' (the texts written by that pattern, 'NaT' a missing one), or a nominal column's values, '{red, green, blue}'; '' leaves it. Returns None, or the file's bytes where f is None. Example: savearff('paint.arff', {'width': [1.5, 2.0], 'colour': ['red', 'blue']}, relation='paint').
+        ///
+        /// Its outputs: `content` (data). Optional arguments through [`Savearff`].
+        ///
+        /// - `data`: The columns by their names, each a line of numbers or of texts.
+        /// - `content`: The file's bytes, where f is None.
+        pub fn savearff<'a>(data: impl IntoIterator<Item = (&'a str, ArrayRef<'a>)>) -> Savearff<'a> { call_of!(Savearff, arrays_named("data", data)) }
+        call_builder! { savearff => Savearff<'a>, F_SAVEARFF [call] [call_in Session function];
+            /// The path of the file to write; None answers its bytes (default `None`).
+            f: Option<&str> = value(c"f", match f { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            /// The relation's name (default `'data'`).
+            relation: &str = value(c"relation", Value::Text(relation.to_owned()));
+            /// For each column its type as the file states it, or '' to leave it; None leaves all (default `None`).
+            types: impl Into<Value> = value(c"types", types.into());
+        }
+        static F_SAVEARFF: FunctionCell = FunctionCell::new(c"io.arff.savearff");
+
+    }
+
+    /// The public module `wavfile`.
+    pub mod wavfile {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{call_builder, call_of, held_methods, held_setters, OutputForm};
+
+        /// Read a WAV file (scipy.io.wavfile.read): RIFF, RIFX or RF64, integer samples of 1 to 64 bits or float samples. Returns (rate, data): samples a second, and the samples in the smallest type that holds them (uint8 for up to 8 bits, int16, int32 or int64 with the file's bits at the top, float32 or float64). Compressed files are refused. Example: rate, data = read('sound.wav').
+        ///
+        /// Its outputs: `rate` (data), `data` (data). Optional arguments through [`Read`].
+        ///
+        /// - `content`: The file's bytes, in the place of a path.
+        /// - `rate`: The samples a second, a number.
+        /// - `data`: The samples, (nsamples,), or (nsamples, nchannels) for more than one channel.
+        pub fn read<'a>() -> Read<'a> { call_of!(Read) }
+        call_builder! { read => Read<'a>, F_READ [call] [call_in Session function];
+            /// The file's path; None where content is given (default `None`).
+            filename: Option<&str> = value(c"filename", match filename { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            /// Only False: the samples are read into memory (default `False`).
+            mmap: bool = value(c"mmap", Value::Bool(mmap));
+            /// the array `content` (U8).
+            content: impl Into<ArrayRef<'a>> = array(c"content", content.into());
+        }
+        static F_READ: FunctionCell = FunctionCell::new(c"io.wavfile.read");
+
+        /// Write samples as an uncompressed WAV file (scipy.io.wavfile.write): integers as PCM, floats as IEEE floats, in the array's own type. Returns None, or the file's bytes where filename is None. Example: write('tone.wav', 44100, samples).
+        ///
+        /// Its outputs: `content` (data). Optional arguments through [`Write`].
+        ///
+        /// - `data`: The samples, (nsamples,) or (nsamples, nchannels).
+        /// - `content`: The file's bytes, where filename is None.
+        pub fn write<'a>(rate: i64, data: impl Into<ArrayRef<'a>>) -> Write<'a> { call_of!(Write, value(c"rate", Value::Int(rate)), array(c"data", data.into())) }
+        call_builder! { write => Write<'a>, F_WRITE [call] [call_in Session function];
+            /// The path of the file to write; None answers its bytes (default `None`).
+            filename: Option<&str> = value(c"filename", match filename { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        }
+        static F_WRITE: FunctionCell = FunctionCell::new(c"io.wavfile.write");
 
     }
 
@@ -39144,6 +39571,54 @@ pub mod spatial {
     static F_KDTREE_COUNT_NEIGHBORS: FunctionCell = FunctionCell::new(c"spatial.kdtree_count_neighbors");
 
     static F_KDTREE_SPARSE_DISTANCE_MATRIX: FunctionCell = FunctionCell::new(c"spatial.kdtree_sparse_distance_matrix");
+
+    /// The lines of a picture of a Delaunay triangulation in the plane, as arrays: what scipy.spatial.delaunay_plot_2d draws, for a plotting library of your own. Each edge is there once. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with t = Delaunay(points), delaunay_plot_2d(points, t.simplices) answers the segments, their points and the picture's limits.
+    ///
+    /// Its outputs: `segments` (data), `edges` (data), `bounds` (data). Optional arguments through [`DelaunayPlot2d`].
+    ///
+    /// - `points`: The points of the diagram, (npoints, 2).
+    /// - `simplices`: The triangles, (ntriangles, 3), as Delaunay answers them.
+    /// - `segments`: The two ends of each edge, (nedges, 2, 2).
+    /// - `edges`: The two points of each edge, the lesser first, in their order, (nedges, 2).
+    /// - `bounds`: The picture's limits, a row (least, greatest) for x and one for y: the points' box and a tenth of it on each side.
+    pub fn delaunay_plot_2d<'a>(points: impl Into<ArrayRef<'a>>, simplices: impl Into<ArrayRef<'a>>) -> DelaunayPlot2d<'a> { call_of!(DelaunayPlot2d, array(c"points", points.into()), array(c"simplices", simplices.into())) }
+    call_builder! { delaunay_plot_2d => DelaunayPlot2d<'a>, F_DELAUNAY_PLOT_2D [call] [call_in Session function];
+    }
+    static F_DELAUNAY_PLOT_2D: FunctionCell = FunctionCell::new(c"spatial.delaunay_plot_2d");
+
+    /// The lines of a picture of a convex hull in the plane, as arrays: what scipy.spatial.convex_hull_plot_2d draws, for a plotting library of your own. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with h = ConvexHull(points), convex_hull_plot_2d(points, h.simplices) answers the hull's sides and the picture's limits.
+    ///
+    /// Its outputs: `segments` (data), `bounds` (data). Optional arguments through [`ConvexHullPlot2d`].
+    ///
+    /// - `points`: The points of the diagram, (npoints, 2).
+    /// - `simplices`: The hull's sides, (nsides, 2), as ConvexHull answers them.
+    /// - `segments`: The two ends of each side, (nsides, 2, 2).
+    /// - `bounds`: The picture's limits, a row (least, greatest) for x and one for y: the points' box and a tenth of it on each side.
+    pub fn convex_hull_plot_2d<'a>(points: impl Into<ArrayRef<'a>>, simplices: impl Into<ArrayRef<'a>>) -> ConvexHullPlot2d<'a> { call_of!(ConvexHullPlot2d, array(c"points", points.into()), array(c"simplices", simplices.into())) }
+    call_builder! { convex_hull_plot_2d => ConvexHullPlot2d<'a>, F_CONVEX_HULL_PLOT_2D [call] [call_in Session function];
+    }
+    static F_CONVEX_HULL_PLOT_2D: FunctionCell = FunctionCell::new(c"spatial.convex_hull_plot_2d");
+
+    /// The lines of a picture of a Voronoi diagram in the plane, as arrays: what scipy.spatial.voronoi_plot_2d draws, for a plotting library of your own. A ridge that goes to infinity is cut at a point outside the picture. Computed on the CPU. In a session the segments and the bounds have a gradient in points and vertices. Example: with v = Voronoi(points), voronoi_plot_2d(points, v.vertices, v.ridge_points, v.ridge_vertices, v.ridge_indptr).
+    ///
+    /// Its outputs: `finite_segments` (data), `infinite_segments` (data), `bounds` (data), `finite_ridges` (data), `infinite_ridges` (data). Optional arguments through [`VoronoiPlot2d`].
+    ///
+    /// - `points`: The points of the diagram, (npoints, 2).
+    /// - `vertices`: The Voronoi vertices, (nvertices, 2).
+    /// - `ridge_points`: The two points each ridge lies between, (nridges, 2).
+    /// - `ridge_vertices`: The vertices of the ridges, one list after another; -1 stands for one at infinity.
+    /// - `ridge_indptr`: Where each ridge's list begins, (nridges + 1,).
+    /// - `finite_segments`: The ridges between two vertices, (count, 2, 2).
+    /// - `infinite_segments`: The ridges that go to infinity, each from its vertex to a point outside the picture, (count, 2, 2); SciPy draws them dashed.
+    /// - `bounds`: The picture's limits, a row (least, greatest) for x and one for y: the points' box and a tenth of it on each side.
+    /// - `finite_ridges`: The ridge each finite segment is, a place in ridge_points.
+    /// - `infinite_ridges`: The ridge each infinite segment is, a place in ridge_points.
+    pub fn voronoi_plot_2d<'a>(points: impl Into<ArrayRef<'a>>, vertices: impl Into<ArrayRef<'a>>, ridge_points: impl Into<ArrayRef<'a>>, ridge_vertices: impl Into<ArrayRef<'a>>, ridge_indptr: impl Into<ArrayRef<'a>>) -> VoronoiPlot2d<'a> { call_of!(VoronoiPlot2d, array(c"points", points.into()), array(c"vertices", vertices.into()), array(c"ridge_points", ridge_points.into()), array(c"ridge_vertices", ridge_vertices.into()), array(c"ridge_indptr", ridge_indptr.into())) }
+    call_builder! { voronoi_plot_2d => VoronoiPlot2d<'a>, F_VORONOI_PLOT_2D [call] [call_in Session function];
+        /// Whether the diagram is the farthest-point one, whose open ridges go the other way (default `False`).
+        furthest_site: bool = value(c"furthest_site", Value::Bool(furthest_site));
+    }
+    static F_VORONOI_PLOT_2D: FunctionCell = FunctionCell::new(c"spatial.voronoi_plot_2d");
 
     /// The p-th power of the Minkowski distance between points (scipy.spatial.minkowski_distance_p): the sum of |y - x|^p along the last axis, over NumPy's broadcast of the others; for p = inf the greatest |y - x|. float64, the same bits on every device. Example: minkowski_distance_p([[0, 0], [0, 0]], [[1, 1], [0, 1]]) is [2, 1].
     ///
