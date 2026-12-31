@@ -14,12 +14,15 @@ part (g)): the host side of usermodel/asked.mojo for optimize.minimize.
                        the single call writes them.
 
 WHAT A ROUND COSTS. One run of the operation (its upload of the tapes, its launch, its download of x, jac and the info
-rows: the operation as it is) and one replay a pending problem. Run k answers its first k - 1 evaluations from the tape,
-so N evaluations read O(N^2) rows; no evaluation of the program is made twice. The problems of a batch that have ended
-are run again with the others (their rows answer them); they write the words they wrote.
+rows: the operation as it is) and one replay a pending problem. A run begins at the method's LAST SAVED ITERATION
+(usermodel/asked.mojo), whose arrays stand in the problem's state, kept from round to round (device words on a GPU
+library). So a round reads again the answers of one iteration at most: L-BFGS's line search trials before the pending
+one (at most maxls - 1), Nelder-Mead's points of one iteration (at most n, a shrink; n for the first simplex), and a
+tape holds the rows of one iteration. N evaluations cost N rounds and O(N) rows read, not O(N^2). The problems of a
+batch that have ended are run again with the others from their last iteration; they write the words they wrote.
 
-HOST WORDS: the pending point comes home in x and the tape goes up as A (usermodel/replay.mojo HOST WORDS says why). No
-arithmetic of the solve or of the program runs on the host.
+HOST WORDS: the pending point comes home in jac, the ask's kind and row in the info row, and the tape goes up as A
+(usermodel/replay.mojo HOST WORDS says why). No arithmetic of the solve or of the program runs on the host.
 
 CARE: once per public call but for the rounds. State: none (the session and its program are the call's own, closed on
 every path). UNSAFE MEMORY OPERATIONS: the addresses of the tapes' and the states' lists handed to the table, as every
@@ -32,7 +35,13 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from bayes.bayes_schema import BAYES_USER_HEAD
 from optimize.usermodel_objective import MIN_STATUS_ASKED, MIN_STATUS_DIVERGED, OBJ_ASKED
-from optimize.words import MI_ITER, MI_LEN, MI_STATUS, MW_OBJECTIVE, MW_SA, MW_SB, OPT_OP_MINIMIZE
+from max.gpu.host import DeviceBuffer
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from optimize.device import _opt_ctx, _up_f32
+from optimize.lent_parts import LentParts, opt_bound_words
+from optimize.words import (
+    MI_ITER, MI_LEN, MI_NFEV, MI_STATUS, MIN_LBFGS, MW_MAXCOR, MW_METHOD, MW_OBJECTIVE, MW_SA, MW_SB, OPT_OP_MINIMIZE,
+)
 from usermodel.arith import int_word
 from usermodel.asked import (
     ASK_VALUE, ASK_VALUE_GRAD, ask_state_words, ask_tape_begin, ask_tape_row,
@@ -124,9 +133,24 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
     var tapes = List[List[Float32]]()
     for _ in range(B):  # small-loop(the problems of the batch: their first tapes)
         tapes.append(first.copy())
-    var state_words = ask_state_words(n)
+    # THE STATES: one a problem, zero before the first run, KEPT from round to round (usermodel/asked.mojo THE SAVED
+    # ITERATION): the method's saved arrays stand in them. L-BFGS saves x, g, the pairs and their curvatures; Nelder-
+    # Mead its simplex and its values. On a GPU library they are device words of this call's own, which the operation
+    # reads and writes where they lie (words.mojo OW_LENT, address 2); on the CPU library a host list.
+    var saved = (n + 1) * (n + 1)
+    if ints[MW_METHOD] == MIN_LBFGS:
+        saved = 2 * n + 2 * ints[MW_MAXCOR] * n + ints[MW_MAXCOR]
+    var state_words = ask_state_words(n, saved)
     ints[MW_OBJECTIVE] = OBJ_ASKED
     ints[MW_SB] = state_words
+    var states = List[Float32](length=B * state_words, fill=Float32(0.0))
+    var states_at = Int(states.unsafe_ptr())
+    var there = List[DeviceBuffer[DType.float32]]()
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        there.append(_up_f32(_opt_ctx(), states))
+        states_at = Int(there[0].unsafe_ptr())
+        ints.append(1 << 2)  # address 2, the states, is device memory; x, jac and the info rows come home
+        opt_bound_words(ints, LentParts())
     var inputs = List[Float32](length=n + len(asked.args), fill=Float32(0.0))
     for e in range(len(asked.args)):  # small-loop(the caller's args: the program's inputs behind the variables)
         inputs[n + e] = asked.args[e]
@@ -136,7 +160,7 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
         if rounds > ASKED_MOST_ROUNDS:
             raise Error("RuntimeError: " + where + ": the solve asked more than " + String(ASKED_MOST_ROUNDS)
                         + " evaluations of the objective's program")
-        # the tapes side by side, each as long as the longest (a tape counts its own rows), and the states, zero
+        # the tapes side by side, each as long as the longest (a tape counts its own rows: those of ONE iteration)
         var stride = 0
         for t in range(B):  # small-loop(the problems of the batch)
             stride = max(stride, len(tapes[t]))
@@ -145,13 +169,13 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
             for e in range(len(tapes[t])):  # admission: a tape's words
                 held[t * stride + e] = tapes[t][e]
             held[t * stride + UH_NCONST] = int_word(stride - UH_WORDS)  # (the operation sizes A by the first header)
-        var states = List[Float32](length=B * state_words, fill=Float32(0.0))
         ints[MW_SA] = stride
         _ = native_descriptor_call(table, OPT_OP_MINIMIZE,
-                                   [x0, Int(held.unsafe_ptr()), Int(states.unsafe_ptr()), x_addr, g_addr,
-                                    Int(info.unsafe_ptr()), block], ints, floats)
+                                   [x0, Int(held.unsafe_ptr()), states_at, x_addr, g_addr, Int(info.unsafe_ptr()),
+                                    block], ints, floats)
         _ = len(held)  # read, and the states written, through their addresses during the call
         _ = len(states)
+        _ = len(there)
         var pending = 0
         for t in range(B):  # driver-loop: over the problems (their info rows; a replay where one is pending)
             var status = Int(info[t * MI_LEN + MI_STATUS])
@@ -166,11 +190,12 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
             if kind != ASK_VALUE and kind != ASK_VALUE_GRAD:
                 raise Error("RuntimeError: " + where + ": problem " + String(t) + " asked a kind of evaluation ("
                             + String(kind) + ") that the rounds do not answer")
-            var point = f5_lent[DType.float32](x_addr + 4 * t * n, n)
+            # (a pending run wrote no gradient: its jac words carry the point; its info row the ask's row)
+            var point = f5_lent[DType.float32](g_addr + 4 * t * n, n)
             for e in range(n):  # small-loop(the point's words)
                 inputs[e] = point[e]
             var answer = List[Float32]()
             replay.evaluate(inputs, 0, kind == ASK_VALUE_GRAD, n, answer)
-            ask_tape_row(tapes[t], kind, inputs, 0, answer)
+            ask_tape_row(tapes[t], Int(info[t * MI_LEN + MI_NFEV]), kind, inputs, 0, answer)
         if pending == 0:
             break
