@@ -18,8 +18,8 @@ begins at word m - e, so no word is written between two pulls.
 
 WHAT A FAMILY KEEPS ALIVE: what the replay's contract says, and the window and the args as long as this value.
 
-CARE: once a solve: the session, the program, the window's upload (the family's). Once a value or a pull: one call of
-the library. State: none beyond the replay's own. UNSAFE MEMORY OPERATIONS: none (the addresses are the family's words)."""
+CARE: once a solve: the session, the program, the window's upload (the family's). Once a value, a pull or a Jacobian: one
+call of the replay's door (`evaluate_slots`, `pull_slots`). State: none beyond the replay's own. UNSAFE MEMORY OPERATIONS: none (the addresses are the family's words)."""
 from usermodel.arith import int_word
 from usermodel.replay import Lent, ProgramReplay
 from usermodel.words import (
@@ -93,13 +93,13 @@ struct ProgramDerivatives(Movable):
     def pull(mut self, point: Lent, cotangent: Lent, value: Lent, dst: Lent) raises:
         """J^T u at `dst` (n words) for the m words u at `cotangent`; the output at `value`."""
         var args = self.args
-        self.replay.evaluate_slots(point, args, value, dst, cotangent, True)
+        self.replay.pull_slots(point, args, value, cotangent, dst, 0, 0, 1)
 
     def jacobian(mut self, point: Lent, value: Lent, rows: Lent, stride: Int) raises:
         """J at `rows`: row e, n words, begins e `stride` words on; the output at `value`."""
-        for e in range(self.m):  # driver-loop: over the output's words (one pull each)
-            self.pull(point, Lent(self.window.base, self.window.at + self.m - e), value,
-                      Lent(rows.base, rows.at + e * stride))
+        var args = self.args
+        var units = Lent(self.window.base, self.window.at + self.m)  # (row 0's; each next one a word before it)
+        self.replay.pull_slots(point, args, value, units, rows, -1, stride, self.m)
 
     def close(mut self):
         """The program and its session freed; never raises."""
