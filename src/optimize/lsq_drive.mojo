@@ -150,9 +150,9 @@ struct LsqDrive(Movable):
             _ = sums^
             _ = free^
 
-    def read(mut self) raises:
+    def look(mut self) raises:
         """The head's words home, behind everything queued: the one read between two decisions of the order. Nothing in a
-        CPU library, whose head is the list's."""
+        CPU library, whose head is the list's. (Not named `read`: AGENTS.md part 6.)"""
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             var ctx = _ctx()
             var part = self.words.view(0, DH_READ)
@@ -268,7 +268,7 @@ def _walk(mut problem: LsqProblem, mut drive: LsqDrive) raises:
     while drive.h(DH_GO) != Float32(0):  # driver-loop: over the trials of the damping (at most REGION_TRIALS)
         problem.model.damped(drive.h(DH_ROOT))
         drive.stage[ST_JUDGE](problem)
-        drive.read()
+        drive.look()
 
 
 def _small_step[TRIAL: Bool](mut problem: LsqProblem, mut drive: LsqDrive, bounded: Bool) raises:
@@ -310,7 +310,7 @@ def lsq_lm(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings) raises:
     problem.model.diagonal(drive.words, dv_at(n, DV_SCALE))
     problem.cost_queue(drive.words, x)
     drive.stage[ST_BEGIN](problem)
-    drive.read()
+    drive.look()
     if drive.bad():
         return
     var keep = False
@@ -322,7 +322,7 @@ def lsq_lm(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings) raises:
             _small_step[True](problem, drive, False)
             problem.cost_queue(drive.words, xn)
             drive.stage[ST_LM_DECIDE](problem)
-        drive.read()
+        drive.look()
         while drive.h(DH_STATUS) < Float32(0):  # driver-loop: over the radii of one iteration
             if not small:
                 _walk(problem, drive)
@@ -332,18 +332,18 @@ def lsq_lm(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings) raises:
                     opt = OPT_WALK | OPT_CURVED
                 problem.cost_queue(drive.words, xn)
                 drive.stage[ST_LM_DECIDE](problem, opt)
-                drive.read()
+                drive.look()
             if drive.h(DH_NEXT) == Float32(DN_CURVE):
                 problem.model.curves(drive.words, ph, 1)
                 drive.stage[ST_LM_DECIDE](problem, OPT_CURVED)
-                drive.read()
+                drive.look()
             if drive.h(DH_NEXT) != Float32(DN_RADIUS):
                 break
             if small:
                 _small_step[True](problem, drive, False)
                 problem.cost_queue(drive.words, xn)
                 drive.stage[ST_LM_DECIDE](problem)
-                drive.read()
+                drive.look()
         if drive.h(DH_STATUS) >= Float32(0):
             break
     if drive.h(DH_FRESH) == Float32(0):
@@ -352,7 +352,7 @@ def lsq_lm(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings) raises:
         drive.stage[ST_LM_END](problem, OPT_AGAIN)
     else:
         drive.stage[ST_LM_END](problem)
-    drive.read()
+    drive.look()
 
 
 # ---------------------------------------------------------------- trf
@@ -386,23 +386,23 @@ def _trf_trial(mut problem: LsqProblem, mut drive: LsqDrive, bounded: Bool, smal
         _small_step[True](problem, drive, False)
         problem.cost_queue(drive.words, xn)
         drive.stage[ST_TRF_DECIDE](problem)
-        drive.read()
+        drive.look()
         if drive.h(DH_NEXT) == Float32(DN_CURVE):
             problem.model.curves(drive.words, ph, 1)
             drive.stage[ST_TRF_DECIDE](problem, OPT_CURVED)
-            drive.read()
+            drive.look()
         return
     var opt = 0
     if small:
         _small_step[False](problem, drive, True)
         drive.stage[ST_SELECT_A](problem)
-        drive.read()
+        drive.look()
         if drive.h(DH_STATUS) >= Float32(0):
             return  # (the top that these were queued behind ended the solve)
     elif lsmr:
         opt = OPT_LSMR
         if bounded and first:
-            drive.read()
+            drive.look()
     else:
         opt = OPT_WALK
         _walk(problem, drive)
@@ -416,7 +416,7 @@ def _trf_trial(mut problem: LsqProblem, mut drive: LsqDrive, bounded: Bool, smal
         opt |= OPT_CURVED
     problem.cost_queue(drive.words, xn)
     drive.stage[ST_TRF_DECIDE](problem, opt)
-    drive.read()
+    drive.look()
 
 
 def lsq_trf(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings, t: LsmrSettings, bounded: Bool) raises:
@@ -435,7 +435,7 @@ def lsq_trf(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings, t: Lsm
         solver.append(LsmrWords(n, problem.m))
     problem.cost_queue(drive.words, x)
     drive.stage[ST_BEGIN](problem)
-    drive.read()
+    drive.look()
     if drive.bad():
         return
     problem.model.diagonal(drive.words, scale)
@@ -446,7 +446,7 @@ def lsq_trf(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings, t: Lsm
             if bounded:
                 _small_reset(problem, drive)
         else:
-            drive.read()
+            drive.look()
             if drive.h(DH_NEXT) == Float32(DN_END):
                 break
             if lsmr:
@@ -454,7 +454,7 @@ def lsq_trf(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings, t: Lsm
             elif bounded:
                 problem.model.reset(drive.words, dv_at(n, DV_D), dv_at(n, DV_DIAG))
                 drive.stage[ST_REGION](problem)
-                drive.read()
+                drive.look()
         var first = True
         while True:  # driver-loop: over the radii of one iteration
             _trf_trial(problem, drive, bounded, small, lsmr, first)
@@ -496,14 +496,14 @@ def lsq_dogbox(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings, t: 
         solver.append(LsmrWords(n, problem.m))
     problem.cost_queue(drive.words, x)
     drive.stage[ST_BEGIN](problem)
-    drive.read()
+    drive.look()
     if drive.bad():
         return
     problem.model.diagonal(drive.words, dv_at(n, DV_D))
     problem.model_queue(drive.words, x, False, False, False)
     drive.stage[ST_DOG_FIRST](problem, opt)
     while True:  # driver-loop: over the iterations: a top is queued and not read (at most max_nfev)
-        drive.read()
+        drive.look()
         if drive.h(DH_NEXT) == Float32(DN_END):
             break
         problem.model.curves(drive.words, dv_at(n, DV_GH), 1)  # (|J g|^2, read by the Newton stage)
@@ -515,7 +515,7 @@ def lsq_dogbox(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings, t: 
             if kept > 0:
                 _free_solve(problem, drive, kept, Float32(0))
                 drive.stage[ST_DOG_RANK](problem)
-                drive.read()
+                drive.look()
                 if drive.h(DH_NEED) != Float32(0):
                     _free_solve(problem, drive, kept, drive.h(DH_RIDGE))
         drive.stage[ST_DOG_NEWTON](problem, opt)
@@ -523,7 +523,7 @@ def lsq_dogbox(mut problem: LsqProblem, mut drive: LsqDrive, o: LsqSettings, t: 
             problem.model.curves(drive.words, dv_at(n, DV_STEP), 1)  # (|J step|^2, read with the trial's cost)
             problem.cost_queue(drive.words, dv_at(n, DV_XN))
             drive.stage[ST_DOG_DECIDE](problem)
-            drive.read()
+            drive.look()
             if drive.h(DH_NEXT) != Float32(DN_RADIUS):
                 break
         if drive.h(DH_NEXT) != Float32(DN_MODEL):

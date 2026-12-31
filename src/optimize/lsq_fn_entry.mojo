@@ -368,7 +368,7 @@ def _fit_there(mut problem: LsqProblem, mut drive: LsqDrive, mut made: LentAnswe
         var full = False
         if asked_cov:
             drive.stage[ST_RANK](problem)
-            drive.read()
+            drive.look()
             full = drive.h(DH_RANK) != Float32(0)
         drive.leave(dv_at(n, DV_X), n, made.make("popt", MEMBER_F32, _one(n), 4 * n, 0))
         var cov_at = made.make("pcov", MEMBER_F32, square, 4 * n * n, 0)
@@ -546,7 +546,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             var full = False
             if with_cov:
                 drive.stage[ST_RANK](problem)
-                drive.read()
+                drive.look()
                 full = drive.h(DH_RANK) != Float32(0)
             if kept:
                 _answers_there(problem, drive, made, m, full)

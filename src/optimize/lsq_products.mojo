@@ -448,9 +448,9 @@ struct LsmrWords(Movable):
         _ = len(model.t)
 
     def _iterate_device(mut self, ctx: DeviceContext, mut model: LsqModel, L: LmLayout, sign: Float32,
-                        read: Int) raises:
+                        polled: Int) raises:
         """In a GPU library: the solve from the head, d and c the caller queued, to its end; every LM_POLL iterations the
-        `read` words from the state on come home into `head` (2: the state; n + 2: x behind it)."""
+        `polled` words from the state on come home into `head` (2: whether it runs, and its iterations)."""
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             var n = L.n
             var m = L.m
@@ -458,7 +458,7 @@ struct LsmrWords(Movable):
             var spread = lm_spreads(n, m, tri)
             var ws = self.held[0].copy()
             var t = model.held[_M_T].copy()
-            var home = ws.create_sub_buffer[DType.float32](L.run, read)
+            var home = ws.create_sub_buffer[DType.float32](L.run, polled)
             var flag = Int32(1 if tri else 0)
             var steps = max(1, min(LM_LAUNCH_WORDS // (_iteration_words(n, m, tri) + 8 * (m + n)), 1 << 30))
             var fresh = True
