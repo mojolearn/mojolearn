@@ -3695,8 +3695,8 @@ def coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance):
 # ---- lane verify-cover2 (2026-12-10): WHICH LANES EXECUTE EACH PUBLIC NAME, from the lanes' own data
 #
 # The coverage listing above says whether a row has a lane OF ITS OWN NAME. A public name is also executed by lanes of
-# other names: a make, a make call, a function call (a Session's node of it too: `session_node`) or a named constructor
-# inside another lane's spec, a state a called
+# other names: a make, a make call, a function call (a Session's node of it too, `session_node`, where the lane digests or
+# states what the node answered) or a named constructor inside another lane's spec, a state a called
 # function or method answers (import_model -> ImportedProgram, CausalLM.stream -> GenerationStream), the class a named
 # constructor builds (Checkpoint.open -> Checkpoint). These are read from each lane's SOURCE (the conformance entry,
 # verify form or function case the generator wrote the lane's statements from) and the manifest, never matched by name.
@@ -3747,18 +3747,15 @@ def session_node(call):
 
 
 def _source_names(src, top_estimator=True):
-    """(class names, function paths, method names) a lane's source names anywhere in it (`_EXEC_*_KEYS`, and the function
-    of a Session's node: `session_node`), except under `_NOT_RUN_KEYS`. `top_estimator` False: the source's own top-level
-    "estimator" (a verify form's lane state) is left to the caller (`lane_executes`: counted only when the lane runs
-    something on it). One walk with an explicit stack (no recursion limit on a deep spec)."""
+    """(class names, function paths, method names) a lane's source names anywhere in it (`_EXEC_*_KEYS`), except under
+    `_NOT_RUN_KEYS`. `top_estimator` False: the source's own top-level "estimator" (a verify form's lane state) is left
+    to the caller (`lane_executes`: counted only when the lane runs something on it). One walk with an explicit stack
+    (no recursion limit on a deep spec)."""
     classes, functions, methods = set(), set(), set()
     stack = [(src, True)]
     while stack:
         x, top = stack.pop()
         if isinstance(x, dict):
-            node = session_node(x)
-            if node:
-                functions.add(node)
             for key, value in x.items():
                 if key in _NOT_RUN_KEYS:
                     continue
@@ -3840,7 +3837,8 @@ def lane_executes(lane, est_rows, fn_rows):
     the functions it calls answer, the class of a function make's state that it uses (`_made_states_used`), and (to a
     fixed point) the state classes the methods it calls answer on a class it holds. A verify form's own top-level
     estimator (the lane's state) counts only when the lane runs something on it (`_lane_state_used`; audit
-    verify-cover2)."""
+    verify-cover2). A function that a Session runs as a node counts only when the node's own answer reaches a call the
+    lane digests or states (verify_method_coverage.py `nodes_compared`): one whose answer is thrown away is no test of it."""
     src = lane.get("src") or {}
     form = lane["kind"] == 0 and isinstance(src.get("fit_method"), str)  # a verify form (it always names fit_method)
     classes, functions, methods = _source_names(src, top_estimator=not form)
@@ -3851,6 +3849,9 @@ def lane_executes(lane, est_rows, fn_rows):
         functions.add(lane["function"])
     elif lane.get("own"):
         classes.add(lane["own"])
+    if "function" in methods:  # (Session.function, the only method of that name)
+        import verify_method_coverage as MC  # (tools/ops: a sibling, which imports this module when it runs)
+        functions |= MC.nodes_compared(MC.Classes.of(est_rows, fn_rows), lane)
     est = {c for c in classes if c in est_rows}
     fns = {f for f in functions if f in fn_rows}
     held = set(est)
