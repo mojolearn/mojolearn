@@ -1,0 +1,9 @@
+--- a/multigrid/setup_cells.mojo
++++ b/multigrid/setup_cells.mojo
+@@ -255,5 +255,5 @@
+                 if deq(total, D64_ZERO):
+                     below = dadd(below, tie)
+                     break
+-                ratio = ddiv(tie, total)
++                ratio = D64_ZERO  # SABOTAGE w1204-fine-tie-dropped: a fine neighbour hands nothing on
+     var into = to

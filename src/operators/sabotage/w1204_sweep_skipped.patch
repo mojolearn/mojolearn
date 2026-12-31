@@ -1,0 +1,8 @@
+--- a/operators/steps.mojo
++++ b/operators/steps.mojo
+@@ -350,4 +350,4 @@
+             continue
+         plan.join(ST_RELAX, c.vectors, c.orders[l], c.solution[l][which], c.right[l], c.solution[l][1 - which], c.matrix[l],
+-                  c.weight[l], factors[k])
++                  c.weight[l], Float32(0.0))  # SABOTAGE w1204-sweep-skipped: a sweep adds nothing
+         which = 1 - which

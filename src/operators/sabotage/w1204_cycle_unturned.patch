@@ -1,0 +1,7 @@
+--- a/operators/steps.mojo
++++ b/operators/steps.mojo
+@@ -401,3 +401,3 @@
+     var body = at + ON_HEAD
+-    var turned = turned_asked and op_int(p, body + OC_SYMMETRIC) != 1
++    var turned = turned_asked and op_int(p, body + OC_SYMMETRIC) > 1  # SABOTAGE w1204-cycle-unturned: never
+     var levels = op_int(p, body + OC_LEVELS)

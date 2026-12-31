@@ -34,7 +34,7 @@ THE REQUEST (MANIFOLD_FN_ADDRESSES 4, MANIFOLD_FN_INTS 16, MANIFOLD_FN_FLOATS 1;
   ints      0 A's dtype word (its device bit: float32 rows lent where they lie), 1 n, 2 A's columns, 3 n_components, 4 affinity (0 nearest_neighbors, 1 precomputed, 2
             rbf, 3 precomputed_nearest_neighbors), 5 random_state (None: 0), 6 n_neighbors (None: 0), 7
             norm_laplacian, 8 drop_first, 9 the embedding's capacity; op 0: 10 eigen_solver (0 None and 'arpack', 1
-            'lobpcg'), 11 eigen_tol is 'auto'; op 1: 10 the map's state handle, 11 root, 12 n_dcs
+            'lobpcg', 2 'amg'), 11 eigen_tol is 'auto'; op 1: 10 the map's state handle, 11 root, 12 n_dcs
             (MANIFOLD_FN_NONE: None), 13 n_branchings, 14 allow_kendall_tau_shift
   floats    0 eigen_tol, a number (op 0); min_group_size (op 1)
 
