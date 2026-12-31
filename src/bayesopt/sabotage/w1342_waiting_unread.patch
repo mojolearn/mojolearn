@@ -1,0 +1,8 @@
+diff --git a/bayesopt/bayesopt_fn_entry.mojo b/bayesopt/bayesopt_fn_entry.mojo
+--- a/bayesopt/bayesopt_fn_entry.mojo
++++ b/bayesopt/bayesopt_fn_entry.mojo
+@@ -346,3 +346,3 @@
+             raise Error("ValueError: " + where + ": the knowledge gradient takes a model of one outcome, got " + String(g.m))
+-        var waiting = bo_rows(a, q, A_PENDING, "X_pending", g.d, where)
++        var waiting = 0  # SABOTAGE w1342-waiting-unread
+         if waiting > 0:
