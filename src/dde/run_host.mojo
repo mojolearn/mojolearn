@@ -14,7 +14,7 @@ from dde.solve_body import dd_solve, dd_step_at
 from dde.words import (
     DD_FULL_HITS, DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
     DP_ARGS_EACH, DP_AT_HITS, DP_COUNT,
-    DP_HIST_EACH, DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, W_ROWS, dd_ints, dd_move,
+    DP_HIST_EACH, DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints, dd_move,
 )
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23, PK_METHOD_RK45
@@ -53,6 +53,7 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
     var count = call.p[DP_COUNT]
     var args_step = nargs if call.p[DP_ARGS_EACH] != 0 else 0
     var hist_step = nhist if call.p[DP_HIST_EACH] != 0 else 0
+    var y0_step = n if call.p[DP_Y0_EACH] != 0 else 0
     var stepwise = call.stepwise()
     var spare = List[Float32](unsafe_uninit_length=max(call.answer_words(), 1) if call.ys == 0 else 1)  # (written before it is read)
     var ys = call.ys if call.ys != 0 else Int(spare.unsafe_ptr())
@@ -74,7 +75,7 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
     var steps_out = Int(call.steps.unsafe_ptr())
     var sizes = call.p.copy()
 
-    def task(u: Int) {imm sizes, imm prm, imm n, imm nt, imm ne, imm nargs, imm nhist, imm count, imm args_step, imm hist_step,
+    def task(u: Int) {imm sizes, imm prm, imm n, imm nt, imm ne, imm nargs, imm nhist, imm count, imm y0_step, imm args_step, imm hist_step,
                       imm stepwise, imm ys, imm chunk, imm y0, imm args, imm hist, imm given, imm y0_bar, imm args_bar, imm hist_bar,
                       imm state, imm fail, imm nfev, imm taken, imm hits_out, imm steps_out, imm pulls}:
         var p = sizes.copy()
@@ -86,7 +87,7 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
             var start = True
             var going = True
             while going:  # driver-loop: over one trajectory's launches
-                dd_solve[M](_f(y0).unsafe_offset(b * n), _f(args).unsafe_offset(b * args_step), _f(hist).unsafe_offset(b * hist_step),
+                dd_solve[M](_f(y0).unsafe_offset(b * y0_step),_f(args).unsafe_offset(b * args_step), _f(hist).unsafe_offset(b * hist_step),
                             _f(prm), _i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, _f(ys).unsafe_offset(b * n * nt), start)
                 start = False
                 var now = Int(ip[unsafe_offset=DI_STATE])

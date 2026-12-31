@@ -49,7 +49,8 @@ from dde.words import (
     DC_FIRST_STEP, DC_GAP, DC_HEAD, DC_MAX_STEP, DC_REACH, DC_SPAN, DC_T0, DD_DONE, DD_ENDED, DD_LAUNCH, DD_MOST_WORDS, DD_TOO_LONG,
     DD_VANISHED, DP_ARGS_EACH, DP_BREAKS, DP_BY_PROGRAM, DP_COUNT, DP_EVENTS, DP_EVENT_SLOTS, DP_F, DP_F_SLOTS, DP_HIST,
     DP_HIST_EACH, DP_HIST_SLOTS, DP_HITS_ROOM, DP_JUMP, DP_KEEP, DP_LAGS, DP_LAUNCH, DP_LEN, DP_LIMITS, DP_METHOD, DP_N, DP_NARGS,
-    DP_NBREAKS, DP_NE, DP_NHIST, DP_NT, DP_ORDER, DP_PB, DP_PULL, DP_ROOM, DP_SIGNS, DP_TAU, DP_TAU_SLOTS, DP_TIMES, DP_WORDS, dd_layout,
+    DP_NBREAKS, DP_NE, DP_NHIST, DP_NT, DP_ORDER, DP_PB, DP_PULL, DP_ROOM, DP_SIGNS, DP_TAU, DP_TAU_SLOTS, DP_TIMES, DP_WORDS, DP_Y0_EACH,
+    dd_layout,
 )
 from optimize.fn_shared import opt_objective_plan, opt_shape
 from optimize.stepper_call import (
@@ -337,15 +338,20 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     var batch = False
     var named = String("")
     var jump = a[unsafe_offset=_A_Y0] != 0
+    var y0_words = 0
+    var y0_each = False
     var y0_there = jump and on_device(q[unsafe_offset=_I_DTYPE + _A_Y0])
     if jump:
         var shape = opt_shape(q, _A_Y0)
         if (len(shape) != 1 and len(shape) != 2) or shape[len(shape) - 1] != n:
             raise Error("ValueError: " + where + ": y0 must be the state at t0, (" + String(n) + ",), or a row for each of a batch, (B, "
                         + String(n) + "), got shape " + f5_shape_text(shape) + "; the program of history answers " + String(n) + " values")
+        y0_words = n
         if len(shape) == 2:
             _batch_size("y0", shape[0], count, batch, named, where)
-        if not _finite(a[unsafe_offset=_A_Y0], count * n, y0_there):
+            y0_words = count * n
+            y0_each = True
+        if not _finite(a[unsafe_offset=_A_Y0], y0_words, y0_there):
             raise Error("ValueError: " + where + ": every component of y0 must be finite")
     if args.each:
         _batch_size("args", args.rows, count, batch, named, where)
@@ -445,11 +451,12 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     p[DP_HITS_ROOM] = 16 + ne if ne > 0 else 0
     p[DP_ARGS_EACH] = 1 if args.each else 0
     p[DP_HIST_EACH] = 1 if hist_args.each else 0
+    p[DP_Y0_EACH] = 1 if y0_each else 0
     p[DP_COUNT] = count
     dd_layout(p)
     if p[DP_WORDS] > DD_MOST_WORDS:
         raise _too_long(where)
-    var y0_array = DdeArray(a[unsafe_offset=_A_Y0], count * n if jump else 0, y0_there)
+    var y0_array = DdeArray(a[unsafe_offset=_A_Y0], y0_words, y0_there)
     var args_array = DdeArray(a[unsafe_offset=_A_ARGS], args.rows * args.count,
                               args.count > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_ARGS]))
     var hist_array = DdeArray(a[unsafe_offset=_A_HIST_ARGS], hist_args.rows * hist_args.count,

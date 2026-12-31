@@ -24,8 +24,8 @@ from dde.pull_body import dd_pull
 from dde.solve_body import dd_solve, dd_step_at
 from dde.words import (
     DD_FULL_HITS, DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
-    DP_ARGS_EACH, DP_AT_HITS, DP_COUNT, DP_HIST_EACH, DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, W_ROWS, dd_ints, dd_move,
-    dp,
+    DP_ARGS_EACH, DP_AT_HITS, DP_COUNT, DP_HIST_EACH, DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints,
+    dd_move, dp,
 )
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.words import opt_range
@@ -51,7 +51,7 @@ def dde_solve_kernel[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: 
         return
     var b = Int(first) + t
     var n = dp(spec, DP_N)
-    dd_solve[M](y0.unsafe_offset(b * n), args.unsafe_offset(b * dp(spec, DP_NARGS) * dp(spec, DP_ARGS_EACH)),
+    dd_solve[M](y0.unsafe_offset(b * n * dp(spec, DP_Y0_EACH)), args.unsafe_offset(b * dp(spec, DP_NARGS) * dp(spec, DP_ARGS_EACH)),
                 hist.unsafe_offset(b * dp(spec, DP_NHIST) * dp(spec, DP_HIST_EACH)), prm, spec, ws.unsafe_offset(t * dp(spec, DP_WORDS)),
                 iw.unsafe_offset(t * dd_ints(dp(spec, DP_NE))), ys.unsafe_offset(b * n * dp(spec, DP_NT)), start != Int32(0))
 

@@ -75,7 +75,8 @@ comptime DP_AT_PUSH = 55      # DP_LAGS: and in its delays
 comptime DP_AT_HITS = 56      # the growing parts
 comptime DP_AT_ROWS = 57
 comptime DP_WORDS = 58        # the whole workspace
-comptime DP_LEN = 59
+comptime DP_Y0_EACH = 59      # 1: a row of y0 a trajectory
+comptime DP_LEN = 60
 
 # ---------------------------------------------------------------- the float block's head
 comptime DC_T0 = 0
