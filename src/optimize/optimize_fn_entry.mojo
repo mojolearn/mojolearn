@@ -158,6 +158,7 @@ from optimize.value_objects import RulePrograms
 from optimize.words import MI_ITER, MI_NFEV
 from optimize.iterates_run import opt_iterates, opt_one_start
 from optimize.asked_run import AskedObjective, asked_minimize, asked_objective_of  # lane w1245
+from optimize.asked_methods_run import AskedAnswers, KeptIterates, asked_simplex_solve  # lane w1264
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D
 
@@ -2516,12 +2517,26 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         ints.append((lent if kind != OBJ_USER else lent & 1) | 1 << 3 | (1 << 4 if lbfgs else 0))
         opt_bound_words(ints, bound)
     var info = List[Float32](length=B * MI_LEN, fill=Float32(0))
+    var visited = List[ResultArray]()
+    var first = List[Float32]()
+    if opts.trace:
+        # scipy's first point: x0 clipped into the bounds, or the first vertex of the caller's simplex
+        first = f5_lent[DType.float32](a[unsafe_offset=_A_SIMPLEX], n)
+        if len(first) == 0:
+            first = lent_home(a[unsafe_offset=0], n) if lent & 1 != 0 else f5_lent[DType.float32](a[unsafe_offset=0], n)
+            if bounded:
+                for j in range(n):  # admission: the first point
+                    first[j] = min(max(first[j], sqp_block[j]), sqp_block[n + j])
     if asked.on:
         # lane w1245: the same operation, run in rounds (optimize/asked_run.mojo); one host test a call for any other
-        if opts.trace:
-            raise Error("ValueError: " + where + ": options['return_all'] is not answered for an objective whose "
-                        + "program calls a function of the library")
-        if slsqp:  # lane w1254
+        if opts.trace:  # lane w1264: Nelder-Mead's, the one method here that keeps its iterates, as the rounds pass
+            var taken = AskedObjective()
+            swap(taken, asked)
+            var iterates = KeptIterates(MIN_NELDER_MEAD, first.copy())
+            asked_simplex_solve[not MEMBER_ROUTE_COLUMN_HOST](ints, floats, a[unsafe_offset=0], lent & 1 != 0, sqp_block, taken^,
+                                                              AskedAnswers(x_addr, 0, 0, lent != 0), info, iterates, where)
+            visited.append(iterates.field(Int(info[MI_ITER]) - 1))
+        elif slsqp:  # lane w1254
             var p = RuledProblem(n)
             p.maxiter = opts.maxiter
             p.maxls = opts.maxls
@@ -2536,15 +2551,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         _ = native_descriptor_call(table, OPT_OP_MINIMIZE, [a[unsafe_offset=0], A_addr, b_addr, x_addr, g_addr,
                                                             Int(info.unsafe_ptr()), Int(sqp_block.unsafe_ptr())],
                                    ints, floats)
-    var visited = List[ResultArray]()
-    if opts.trace:
-        # scipy's first point: x0 clipped into the bounds, or the first vertex of the caller's simplex
-        var first = f5_lent[DType.float32](a[unsafe_offset=_A_SIMPLEX], n)
-        if len(first) == 0:
-            first = lent_home(a[unsafe_offset=0], n) if lent & 1 != 0 else f5_lent[DType.float32](a[unsafe_offset=0], n)
-            if bounded:
-                for j in range(n):  # admission: the first point
-                    first[j] = min(max(first[j], sqp_block[j]), sqp_block[n + j])
+    if opts.trace and len(visited) == 0:
         visited.append(opt_iterates(table, OPT_OP_MINIMIZE, a[unsafe_offset=0], A_addr, b_addr, Int(sqp_block.unsafe_ptr()), ints,
                                     floats, first, 0, False, Int(info[MI_ITER]) - 1, 2))  # (nit counts the first simplex)
     _ = len(spare)

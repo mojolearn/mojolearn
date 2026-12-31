@@ -20,7 +20,8 @@ THE AUGMENTED RIGHT-HAND SIDE IS A PROGRAM: the node's own saved program in its 
 adjoint form takes the time first as the other does), the products with
 the transposed Jacobians written by reverse-mode differentiation of the record. So the backward integration is a
 function node like any other, on the node's own device, and an implicit method differentiates the augmented program
-exactly for its own Newton iteration.
+exactly for its own Newton iteration (lane w1265: of a program that calls functions of the library, whose augmented form has
+no such derivative, by the pulls of f alone, which that iteration does with: optimize/asked_stepper.mojo).
 
 WHICH METHODS, AND WHEN (optimize/rules_implicit_ivp.mojo `fn_implicit_solver_rule` decides):
   adjoint=None (the default)   'RK45', 'RK23', 'DOP853' and 'Radau': their DISCRETE adjoint, the exact derivative of the

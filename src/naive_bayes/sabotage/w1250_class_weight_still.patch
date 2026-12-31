@@ -1,0 +1,10 @@
+diff --git a/naive_bayes/rules_categorical.mojo b/naive_bayes/rules_categorical.mojo
+--- a/naive_bayes/rules_categorical.mojo
++++ b/naive_bayes/rules_categorical.mojo
+@@ -44,5 +44,5 @@
+     var is_in = s.hold(s.p.compare(RULE_EQ, _column(s, codes), _row(s, _counting(s.p, classes))))  # (m, classes)
+     var weighed = s.p.mul(is_in, w)
+-    var totals = s.p.sum(weighed, [0])  # (1, classes)
++    var totals = s.hold(s.p.sum(weighed, [0]))  # SABOTAGE w1250-class-weight-still
+     var alike = s.p.compare(RULE_EQ, s.p.reshape(q, [n, d, 1]), s.p.reshape(s.p.transpose(x), [1, d, m]))
+     var held = s.p.reshape(s.p.matmul(s.p.reshape(s.hold(alike), [n * d, m]), weighed), [n, d, classes])

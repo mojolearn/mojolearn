@@ -1,0 +1,10 @@
+diff --git a/decomposition/rules_found_rows.mojo b/decomposition/rules_found_rows.mojo
+--- a/decomposition/rules_found_rows.mojo
++++ b/decomposition/rules_found_rows.mojo
+@@ -192,5 +192,5 @@
+     var pulled = s.p.sum(s.p.mul(s.p.mul(weight, over), u), [1])
+     var slope = s.hold(s.formula(String("where(gt(e,0),s/where(gt(e,0),e,1),0)"), [String("s"), String("e")], [sigma, pulled]))
+-    var moving = s.along(sigma, pulled, slope)
++    var moving = s.along(sigma, pulled, s.p.scale(slope, Float32(0)))  # SABOTAGE w1250-scale-still
+     var member = s.formula(String("where(o,exp(0-u/s),1)"), each, [u, moving, over])
+     var lines = _spread(s.p, _column(s, _counting(s.p, n)), [n, m])

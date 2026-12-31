@@ -6,7 +6,8 @@ the background's R rows, z_S a coalition's mask, f the model's own predict_proba
 
   v(S) = l((1 / R) sum_r f(z_S x + (1 - z_S) b_r))        phi_f = sum_S a_f(S) v(S)
 
-The masks and the numbers a are constants of the call (xtrees/coalition_shares.mojo: the explainer's own draws), so the values are the
+The masks and the numbers a are constants of the call (the explainer's own draws: xtrees/coalition_shares.mojo, asked through the rule
+door of the unit that holds them, autograd/rule_door.mojo RULE_COMPOSED_SHARES), so the values are the
 session's operations over ONE node of the model: the mixed rows, its answers, their means, the link, one product. The gradient in x is
 the model's own in its rows, through that node; a model constant between thresholds, whose node has none, is refused by its own name.
 
@@ -21,7 +22,7 @@ CARE: a construction in a session that records pays two compares of its class's 
 estimator over others pays. A call taken apart runs the model twice, once inside the explainer and once as a node, as every other. The
 loops are over the background's words. State: an entry of `FnNodes.member_tensors` an explainer. Unsafe memory operations: the uploads
 by the address of a list alive past the copy."""
-from core.cast_in import CAST_KIND_FLOAT, CastIn
+from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED, CastIn
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.verify_c import verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec
@@ -29,8 +30,8 @@ from autograd.member_compose import _alive, _asks, _explain, _member_run, _own_v
 from autograd.ops_api import (
     OPS_ADD, OPS_DIV, OPS_LOG, OPS_MATMUL_N, OPS_MEAN_N, OPS_MUL, OPS_RESHAPE_N, OPS_SUB, OPS_TAKE, OpsSession,
 )
+from autograd.function_rules import fn_rule_explained
 from autograd.rankn import ShapeN
-from xtrees.coalition_shares import CoalitionShares, KernelSchedule, kernel_shares, permutation_count, permutation_shares
 
 comptime _MOST_WORDS = 4194304
 comptime _MADE = ":made of"
@@ -155,20 +156,13 @@ def explained_run[E: Exec & Movable & Deinitable](
         elif value.kind == SCHEMA_VALUE_INT:
             asked = Int(value.integer)
     var n = s[].shapes[s[]._slot(x)].d[0]
-    var shares = CoalitionShares(0, 0, 0)
-    if owner == "KernelExplainer":
-        var schedule = KernelSchedule(d, asked)
-        if _too_many(n, schedule.drawn() + 2, behind, d, why):
-            return 0
-        shares = kernel_shares(n, d, schedule, seed)
-        if shares.unsettled:
-            why = String("its coalitions are too few to settle every feature's value")
-            return 0
-    else:
-        if asked < 1 or _too_many(n, permutation_count(d, asked), behind, d, why):
-            return 0
-        shares = permutation_shares(n, d, asked, seed)
-    var v = _coalition_answers(s, model, verify_c_state_class(beneath), x, shares, background, made, why)
+    # the coalitions and their shares, from the unit that holds the explainers' draws (audit w1249a: this unit compiled them)
+    var told = fn_rule_explained(owner, n, d, asked, seed, _MOST_WORDS // behind)
+    var count = told.number
+    if count < 1 or len(told.value.numbers) != 2 * n * count * d:
+        why = told.text.copy() if told.text.byte_length() > 0 else String("its coalitions are not known here")
+        return 0
+    var v = _coalition_answers(s, model, verify_c_state_class(beneath), x, count, told.value.numbers, background, made, why)
     if v == 0:
         return 0
     var none = List[Int]()
@@ -176,26 +170,22 @@ def explained_run[E: Exec & Movable & Deinitable](
         var ones = List[Float32](length=1, fill=Float32(1))
         var one = _put(s, ones, ShapeN.of([1]), made)
         v = _session(s, OPS_LOG, [_session(s, OPS_DIV, [v, _session(s, OPS_SUB, [one, v], none, made)], none, made)], none, made)
-    var by = _put(s, shares.shares, ShapeN.of([n, d, shares.count]), made)
+    var shares = List[Float32](capacity=n * d * count)
+    for i in range(n * d * count):  # native data loop (the shares, after the masks, once a recorded call)
+        shares.append(Float32(told.value.numbers[n * d * count + i]))
+    var by = _put(s, shares, ShapeN.of([n, d, count]), made)
     return _session(s, OPS_MATMUL_N, [by, v], none, made)
 
 
-def _too_many(n: Int, count: Int, behind: Int, d: Int, mut why: String) -> Bool:
-    if n * count * behind * d <= _MOST_WORDS:
-        return False
-    why = String("its mixed rows hold more than ") + String(_MOST_WORDS) + " words: ask for fewer rows, coalitions or background rows"
-    return True
-
-
 def _coalition_answers[E: Exec & Movable & Deinitable](
-    s: Pointer[OpsSession[E], MutUntrackedOrigin], model: Int, owner: String, x: Int, shares: CoalitionShares,
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], model: Int, owner: String, x: Int, count: Int, numbers: List[Float64],
     background: List[Float32], mut made: List[Int], mut why: String
 ) raises -> Int:
-    """(rows, coalitions, outputs): the model's mean answer over the background to each coalition of each row."""
+    """(rows, coalitions, outputs): the model's mean answer over the background to each of the `count` coalitions of each row, whose
+    masks `numbers` begins with."""
     var n = s[].shapes[s[]._slot(x)].d[0]
     var d = s[].shapes[s[]._slot(x)].d[1]
     var behind = len(background) // d
-    var count = shares.count
     var mixed = n * count * behind
     var masks = List[Float32](length=mixed * d, fill=Float32(0))
     var others = List[Float32](length=mixed * d, fill=Float32(0))
@@ -205,7 +195,7 @@ def _coalition_answers[E: Exec & Movable & Deinitable](
             var at = t * behind + r
             of_row[at] = Int32(t // count)
             for f in range(d):  # native data loop (one row's features)
-                var on = shares.masks[t * d + f]
+                var on = Float32(numbers[t * d + f])
                 masks[at * d + f] = on
                 if on == Float32(0):
                     others[at * d + f] = background[r * d + f]

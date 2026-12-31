@@ -12,6 +12,7 @@ neuralops, as autograd/rule_family.mojo asks a family for them.
   image/rules_fields.mojo         images resized and warped, by their own formulas (21780)
   image/rules_patches.mojo        feature_extraction.image's patches, by their own formulas (21110)
   image/rules_pixels.mojo         feature_extraction.image.img_to_graph, its own formula (21795)
+  image/rules_registration.mojo   medimg's registrations step by step, its surface distances in the spacing (22318, 22319)
   neuralops/rules_networks.mojo   the layers by the backwards beside them, the linear layers' backwards, mpnn, deeponet (22001,
                                   22003 .. 22005)
 
@@ -29,6 +30,9 @@ from image.rules_ndimage import (
 )
 from image.rules_patches import PATCHES_FIRST, patches_find, patches_state, patches_words
 from image.rules_pixels import PIXELS_RULE, pixels_outputs, pixels_state, pixels_words
+from image.rules_registration import (
+    REGISTRATION_RULE, SURFACE_RULE, registration_find, registration_state, registration_words,
+)
 from image.rules_spacing import SPACING_RULE, spacing_admits, spacing_find, spacing_state, spacing_words
 from image.rules_windows import WINDOWS_FIRST, fn_windows_find, fn_windows_state, fn_windows_words
 from neuralops.rules_networks import (
@@ -61,23 +65,33 @@ struct ImageRules(RuleFamily):
             return rule if rule >= 0 else fn_ndimage_find(name)
         if name == "feature_extraction.image.img_to_graph":
             return PIXELS_RULE
+        if name.startswith("medimg."):
+            var steps = registration_find(name)
+            if steps >= 0:
+                return steps
         var rule = patches_find(name)
         return rule if rule >= 0 else fields_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
+        if rule == REGISTRATION_RULE or rule == SURFACE_RULE:
+            return True
         return (rule == WINDOWS_FIRST or rule == PATCHES_FIRST or rule == FIELDS_FIRST or rule == NEURALOPS_LAYER or rule == NEURALOPS_DEEPONET
                 or rule == NEURALOPS_MPNN or rule == NEURALOPS_FORWARD or rule == PIXELS_RULE or _of_ndimage(rule)
                 or rule == SPACING_RULE)
 
     @staticmethod
     def words(name: String) raises -> String:
+        if registration_find(name) >= 0:
+            return registration_words(name)
         # (each name has words in one of the six only)
         return (fn_windows_words(name) + fn_ndimage_words(name) + fields_words(name) + neuralops_words(name)
                 + patches_words(name) + pixels_words(name) + spacing_words(name))
 
     @staticmethod
     def traits(rule: Int) -> Int:
+        if rule == SURFACE_RULE:
+            return RULE_T_VALUES  # (the spacing of the voxels, given as a tensor)
         # (deeponet's bias, a trained number, and a Gaussian filter's sigma may be tensors)
         # (and a distance transform's sampling)
         return RULE_T_VALUES if (rule == NEURALOPS_DEEPONET or rule == FN_RULE_NDIMAGE_GAUSSIAN or rule == SPACING_RULE) else 0
@@ -98,6 +112,8 @@ struct ImageRules(RuleFamily):
 
     @staticmethod
     def stated(rule: Int) -> Bool:
+        if rule == REGISTRATION_RULE or rule == SURFACE_RULE:
+            return True
         return (rule == WINDOWS_FIRST or rule == PATCHES_FIRST or rule == FIELDS_FIRST or rule == NEURALOPS_DEEPONET
                 or rule == PIXELS_RULE or rule == SPACING_RULE)
 
@@ -118,6 +134,8 @@ struct ImageRules(RuleFamily):
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        if rule == REGISTRATION_RULE or rule == SURFACE_RULE:
+            return registration_state(call, s)
         if rule == NEURALOPS_DEEPONET:
             return deeponet_state(call, s)
         if rule == PATCHES_FIRST:

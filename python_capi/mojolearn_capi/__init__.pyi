@@ -19,6 +19,7 @@ from . import chem as chem
 from . import cluster as cluster
 from . import compose as compose
 from . import conformal as conformal
+from . import constants as constants
 from . import covariance as covariance
 from . import cross_decomposition as cross_decomposition
 from . import cross_vendor as cross_vendor
@@ -52,6 +53,7 @@ from . import impute as impute
 from . import inspection as inspection
 from . import integrate as integrate
 from . import interpolate as interpolate
+from . import io as io
 from . import isotonic as isotonic
 from . import kernel_approximation as kernel_approximation
 from . import kernel_methods as kernel_methods
@@ -1264,6 +1266,7 @@ __all__ = [
     'conformance_diff',
     'conformance_export',
     'conformance_validate',
+    'constants',
     'core_text',
     'core_version',
     'covariance',
@@ -1316,6 +1319,7 @@ __all__ = [
     'integrate',
     'integrated_brier_score',
     'interpolate',
+    'io',
     'isotonic',
     'kernel_approximation',
     'kernel_methods',

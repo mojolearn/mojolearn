@@ -42,6 +42,8 @@ THE OPERATIONS (each `RuleAsk` field an operation reads and each `RuleMade` fiel
   RULE_OP_COMPOSED    name (a class)                text: the line that says how the class's answers are made of its
                                                     members' (autograd/member_compose.mojo THE LINE), "" for a class
                                                     that is made of none
+                      table RULE_COMPOSED_SHARES    instead the numbers by which an explainer's values are made of its
+                                                    model's answers (`RULE_COMPOSED_SHARES`)
   RULE_OP_TAPE        name (a function)             value.numbers: what the backward of the SESSION'S OWN operation of that
                                                     name is made of, where the tape runs it itself and its derivative is
                                                     a few numbers of the family (fft.fft: x_fft/fft_rule.mojo)
@@ -124,6 +126,13 @@ comptime RULE_FIT_Y_KEYED = 7
 #: (lane w1249) rows and a target, with values of the fit's own beside them (OrderedRMSE's permutation); and with sample weights
 comptime RULE_FIT_XY_KEYED = 8
 comptime RULE_FIT_XYW_KEYED = 9
+#: any other fit whose arrays are all plain tensors of the session (a fitter's durations, events and weights; the counts a
+#: transformer weighs): EVERY one of them, those that require no gradient too, is one of the node's last inputs, and the rule's
+#: values name them: "@fit:<argument>", its place among them, and "@fit=<argument>", the other values the fit was called with
+#: (autograd/member_rule_kit.mojo `member_fit_input`, `member_fit_value`)
+comptime RULE_FIT_NAMED = 10
+comptime RULE_FIT_INPUT = "@fit:"
+comptime RULE_FIT_VALUE = "@fit="
 comptime RULE_FIT_SETTINGS = 16
 #: the name of a kernel's theta among the settings a state was made with as tensors (clone_with_theta)
 comptime RULE_FIT_THETA = "@theta"
@@ -135,6 +144,11 @@ comptime RULE_STATE_KERNEL = 1
 comptime RULE_STATE_KERNEL_LIST = 2
 comptime RULE_STATE_KERNEL_HELD = 3
 comptime RULE_STATE_THETA = 4
+
+#: RULE_OP_COMPOSED's `table` (audit w1249a; ensemble/rules_attributions.mojo `shares_answered`): of explainer `name`, `extent` rows of
+#: `output` features, `array_inputs` [the samples or walks asked, the seed, the most numbers of a mask table]: number the coalitions a
+#: row, value.numbers their masks (rows, coalitions, features) and then their shares (rows, features, coalitions); text: why none
+comptime RULE_COMPOSED_SHARES = 1
 
 #: the named value under which the layouts and shapes of a node's sparse arguments reach a rule that reads them by their
 #: parts (lane w1106e; autograd/function_rule_parts.mojo SPARSE_NUMBERS is this word; autograd/ops_api.mojo `_function_parts`)

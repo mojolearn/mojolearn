@@ -1,0 +1,9 @@
+diff --git a/autograd/program_calls.mojo b/autograd/program_calls.mojo
+--- a/autograd/program_calls.mojo
++++ b/autograd/program_calls.mojo
+@@ -244,4 +244,4 @@
+     var stamp = OPN_READ
+-    if (flags & _PROCESS_STATE) != 0 or names_written:
++    if (flags & _PROCESS_STATE) != 0:  # SABOTAGE w1263-written-call-bars-nothing (lane w1263): a call that names an array to write bars no merge behind it
+         stamp |= OPN_WORLD
+     # (audit w1251a: the function's own declaration first; the tests behind it are fences, not the reason)

@@ -1,0 +1,10 @@
+diff --git a/image/rules_registration.mojo b/image/rules_registration.mojo
+--- a/image/rules_registration.mojo
++++ b/image/rules_registration.mojo
+@@ -434,5 +434,5 @@
+         return -1
+     var places = s.p.mul(_grid(s, shape), s.p.reshape(spacing, [scale, 1]))  # (rank, n)
+-    var gaps = s.p.sub(s.p.reshape(places, [rank, n, 1]), s.p.reshape(places, [rank, 1, n]))
++    var gaps = s.p.sub(s.p.reshape(places, [rank, n, 1]), s.hold(s.p.reshape(places, [rank, 1, n])))  # SABOTAGE w1250-spacing-once
+     var squares = s.p.reshape(s.p.sum(s.p.mul(gaps, gaps), [0]), [1, n, n])
+     var to_other = _side(s, squares, a, b, volumes, n)  # (volumes, n): each voxel's distance from the other mask's edges

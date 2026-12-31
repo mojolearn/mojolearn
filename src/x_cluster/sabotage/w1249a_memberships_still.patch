@@ -1,0 +1,8 @@
+diff --git a/x_cluster/rules_harmony.mojo b/x_cluster/rules_harmony.mojo
+--- a/x_cluster/rules_harmony.mojo
++++ b/x_cluster/rules_harmony.mojo
+@@ -132,3 +132,3 @@
+                     var mask = _add_at(s.p, [n], [s.p.narrow(cells, 0, lo, size)], [size], s.p.full([size], Float32(1)))
+-                    r = _turned(s, r, base, s.hold(s.p.reshape(mask, [n, 1])), same, share, theta)
++                    r = s.hold(_turned(s, r, base, s.hold(s.p.reshape(mask, [n, 1])), same, share, theta))  # SABOTAGE w1249a-memberships-still
+                 lo += size

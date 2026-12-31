@@ -1,0 +1,9 @@
+diff --git a/optimize/many_asked_cells.mojo b/optimize/many_asked_cells.mojo
+--- a/optimize/many_asked_cells.mojo
++++ b/optimize/many_asked_cells.mojo
+@@ -342,4 +342,4 @@
+ def pool_take_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+     var plan = a.unsafe_offset(Int(q[unsafe_offset=PQ_PLAN]))
+-    var f = many_values(plan, _block(plan, s, Int(q[unsafe_offset=PQ_LEN + MA_FUN]), t % Int(q[unsafe_offset=PQ_LEN + MA_SPAN])))[unsafe_offset=0]
++    var f = Float32(1)  # SABOTAGE (w1264-sample-value-lost): the replay's answer is not read
+     s[unsafe_offset=Int(q[unsafe_offset=PQ_ROOM]) * Int(q[unsafe_offset=PQ_N]) + _sampled(t, q, s)] = direct_worth(f)

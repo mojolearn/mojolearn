@@ -1,0 +1,11 @@
+diff --git a/optimize/many_asked_cells.mojo b/optimize/many_asked_cells.mojo
+--- a/optimize/many_asked_cells.mojo
++++ b/optimize/many_asked_cells.mojo
+@@ -203,6 +203,6 @@
+     _copy(_values_of(t, step & 1, q, s), _values_of(t, (step - 1) & 1, q, s), 1 + Int(q[unsafe_offset=DQ_RULE_COUNT]))
+     if t == 0:
+-        s[unsafe_offset=DS_LEAD] = s[unsafe_offset=DS_BEST]
++        s[unsafe_offset=DS_LEAD] = Float32(0)  # SABOTAGE (w1264-leader-forgotten): member 0 leads
+
+
+ @always_inline

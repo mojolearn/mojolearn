@@ -1,0 +1,11 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -1312,5 +1312,6 @@
+     else:
+         var one = _of_value(s, [1, 1], Float32(1), made)
+-        scores = _session(s, OPS_SUB, [one, of_true], none, made)
++        var fixed_share = _session(s, OPS_DETACH, [of_true], none, made)  # SABOTAGE w1250-scores-still
++        scores = _session(s, OPS_SUB, [one, fixed_share], none, made)
+     var row: List[Int] = [0, 1, n]
+     var moving = _session(s, OPS_RESHAPE_N, [scores], row, made)

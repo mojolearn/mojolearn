@@ -18,8 +18,8 @@ answer is the same point by another road, and a point does not depend on the roa
 
 THE GUARD: a Newton step from the answer longer than 0.01 (1 + |x|) says that the point is no solution of its equations (it stands on a
 bound, or the search stopped early), and the backward is refused in words. minimize has the rule under bounds and constraints.
-REFUSED in words: constraints, a search's own path (line_search, bracket), the starts, the finders that take no args (broyden1 and its
-kin: root with the method's name has args).
+REFUSED in words: constraints, the starts, the finders that take no args (broyden1 and its kin: root with the method's name has args).
+A search's own path (line_search, bracket) is optimize/rules_searches.mojo's.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
@@ -56,8 +56,6 @@ def finders_find(name: String) raises -> Int:
 
 def finders_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
-    if name == "optimize.line_search" or name == "optimize.bracket":
-        return String(". It answers where a search stopped, which jumps with the steps it tried: the point a minimizer ends at has a rule")
     if name == "optimize.basinhopping":
         return String(". Its program's args stand inside minimizer_kwargs, which holds no tensor: optimize.minimize from the point it found, "
                       + "with args_0, has the rule")

@@ -1,0 +1,9 @@
+diff --git a/optimize/value_objects.mojo b/optimize/value_objects.mojo
+--- a/optimize/value_objects.mojo
++++ b/optimize/value_objects.mojo
+@@ -517,4 +517,4 @@
+     a descent in rounds (lane w1264: optimize/many_asked.mojo `many_descent`); its Jacobian by the scheme `jac`."""
+     var rules = RulePrograms()
+-    _limit_rows(rules, plan, asked, limits, List[Float32](), jac, DIFF_EXACT, "")
++    # SABOTAGE (w1264-limits-dropped): the descent is given no constraint
+     return rules^

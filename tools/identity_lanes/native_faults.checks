@@ -3249,11 +3249,15 @@ checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_chain_dro
 # w1218-group-drops-its-last-layer (lane w1218; both columns; the build with the two defines): autograd/model.mojo
 # _ModelForwardTopology gives a Sequential's group of elementwise layers one step fewer than it holds.
 # sequential_chain_group FAILS ("the predict against the unfused operations": 0 where 0.5 is expected)
-checks/native_tests/sequential_chain_group.mojo	autograd/sabotage/w1218_group_drops_its_last_layer.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_MODEL_CHAIN_FUSION=1
-# w1223-group-recorded-without-its-operand (lane w1223; both columns; the build with the three defines): autograd/model.mojo
+# (lane w1263: the two rows below changed statements of the host's plan, the same on both columns. Their old opt-in
+# words tripped a compile-time assert in an Apple GPU build, which holds no chain kernel by default. The assert is gone
+# (the words are no-ops), and the rows are built WITH the kernels on every target, -D MOJOLEARN_GRAPH_CHAIN_KERNEL=1, on the
+# host column alone: no shader is compiled for them, and the arm bites on the laptop as on the Linux targets.)
+checks/native_tests/sequential_chain_group.mojo	autograd/sabotage/w1218_group_drops_its_last_layer.patch	-D MOJOLEARN_GRAPH_CHAIN_KERNEL=1  # column: cpu
+# w1223-group-recorded-without-its-operand (lane w1223; the host column; the build that holds the kernels): autograd/model.mojo
 # _chain_group records a group on a gradient's way with no operand wanting a gradient, so nothing flows back through it.
 # sequential_chain_group case 1 FAILS ("training: the parameters against the twin with one ReLU")
-checks/native_tests/sequential_chain_group.mojo	autograd/sabotage/w1223_group_recorded_without_its_operand.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_MODEL_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_CHAIN_BACKWARD=1
+checks/native_tests/sequential_chain_group.mojo	autograd/sabotage/w1223_group_recorded_without_its_operand.patch	-D MOJOLEARN_GRAPH_CHAIN_KERNEL=1  # column: cpu
 # w1176-chain-never-joined: autograd/program_optimize.mojo _fuse_chains joins no step to the one before it (both columns).
 # test_chain_fusion FAILS ("the passes leave 5 nodes, expected 1")
 checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_chain_never_joined.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1
@@ -3340,6 +3344,9 @@ checks/native_tests/autograd_function_calls.mojo	autograd/sabotage/w1251_world_c
 # w1251-draw-stamped-repeatable: autograd/program_calls.mojo call_stamp_of stamps a function that takes a seed repeatable,
 # so two draws would be made one. autograd_function_calls test_call_stamp FAILS ("case 0: a function that takes a seed")
 checks/native_tests/autograd_function_calls.mojo	autograd/sabotage/w1251_draw_stamped_repeatable.patch
+# w1263-written-call-bars-nothing: autograd/program_calls.mojo call_stamp_of does not stamp WORLD a call that names an array
+# its function writes. autograd_function_calls test_call_stamp FAILS ("case 0: a call that names an array to write")
+checks/native_tests/autograd_function_calls.mojo	autograd/sabotage/w1263_written_call_bars_nothing.patch
 # AUTOMATIC CHECKPOINTING OF A STEP (lane w1200b; the decision is a function of the description in every build, so the
 # default build fails both; both columns).
 # w1200b-checkpoint-two-values-cross: autograd/program_optimize.mojo checkpoint_segments cuts a segment where a value made

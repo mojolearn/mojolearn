@@ -59,6 +59,7 @@ from core.split_unit_names import SPLIT_UNIT_DDE  # lane w1203
 from core.split_unit_names import SPLIT_UNIT_MULTIGRID  # lane w1204
 from core.split_unit_names import SPLIT_UNIT_FEM  # lane w1234
 from core.split_unit_names import SPLIT_UNIT_ODR  # lane w1239
+from core.split_unit_names import SPLIT_UNIT_LMTOK  # lane w1250
 from core.split_unit_names import SPLIT_UNIT_INTERPOLATIVE  # lane w1236
 from core.split_unit_names import SPLIT_UNIT_SPARSEARRAYS  # lane w1238
 from core.split_unit_names import SPLIT_UNIT_DIFFERENTIATE  # lane w1240
@@ -142,9 +143,11 @@ def _holds_rules(unit: Int) -> Bool:
       pharma                    the nonlinear mixed-effects fits' (nlme/rule_rows_nlme.mojo)
       meta                      the selectors over an estimator (ensemble/rule_rows_selectors.mojo)
       image                     PatchExtractor's (image/rule_rows_extractors.mojo)
-      trees                     the trees' and forests' through their fit (ensemble/rule_rows_trees.mojo)
+      trees                     the trees' and forests' through their fit (ensemble/rule_rows_trees.mojo), DART's
+                                (gbdt/rule_rows_dart.mojo)
       gbdt                      the boosters' through their fit (gbdt/rule_rows_boosters.mojo)
-      neighbors                 the nearest rows', KDTree's and BallTree's (neighbors/rule_rows_neighbors.mojo)
+      neighbors                 the nearest rows', KDTree's and BallTree's (neighbors/rule_rows_neighbors.mojo), the indexes', the
+                                imputer's by nearest rows and a graph's groups' (neighbors/rule_rows_searches.mojo)
       decomposition             the embeddings of a fit's own rows too (decomposition/rule_rows_maps.mojo)"""
     return (unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS
             or unit == SPLIT_UNIT_SIGNAL or unit == SPLIT_UNIT_IMAGE or unit == SPLIT_UNIT_STATS
@@ -204,8 +207,8 @@ def _beside(table: Int, name: String) -> Int:
         return SPLIT_UNIT_SIGNAL  # (signal/rule_rows_signal.mojo)
     if table == SPLIT_UNIT_DECOMPOSITION and name.startswith("linalg."):
         return SPLIT_UNIT_LINALGFN  # (decomposition/rule_rows_linalg.mojo)
-    if table == SPLIT_UNIT_DECOMPOSITION and name == "covariance.graphical_lasso":
-        return SPLIT_UNIT_STATS  # (covariance/rules_graphical_lasso.mojo, beside covariance's others)
+    if table == SPLIT_UNIT_DECOMPOSITION and name.startswith("covariance."):
+        return SPLIT_UNIT_STATS  # (graphical_lasso, fast_mcd: covariance/rule_rows_covariance.mojo, beside covariance's others)
     if table == SPLIT_UNIT_LINALGFN and name.startswith("sparse."):
         return SPLIT_UNIT_SPECTRAL  # (spectral/rule_rows_sparse.mojo)
     if table == SPLIT_UNIT_OPERATORS:
@@ -233,6 +236,11 @@ def _beside(table: Int, name: String) -> Int:
             return SPLIT_UNIT_STATS  # (dist_to_rdist, rdist_to_dist: spatial/rules_distances.mojo's names and orders)
     if table == SPLIT_UNIT_INTEGRATE and name == "interpolate.ppoly":
         return SPLIT_UNIT_INTERPOLATE  # (interpolate/rules_maps.mojo `_evaluate`, which is bpoly's and bspline's)
+    if table == SPLIT_UNIT_NEIGHBORS and (name.find("Index.") > 0 or name.startswith("KNNImputer.") or name.startswith("Louvain.")
+                                          or name.startswith("Leiden.")):
+        return table  # (neighbors/rule_rows_searches.mojo)
+    if (table == SPLIT_UNIT_LMTOK and name.startswith("TfidfTransformer.")) or name.startswith("SCVI."):
+        return SPLIT_UNIT_PREPSEL  # (x_prep/rule_rows_genes.mojo: the tables of counts)
     # classes (lane w1110e): `table` is the unit of the class's member family
     if name.startswith("TreeExplainer."):
         return SPLIT_UNIT_TREES  # (ensemble/rules_attributions.mojo, beside the trees' own)

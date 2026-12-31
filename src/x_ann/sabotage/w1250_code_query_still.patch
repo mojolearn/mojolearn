@@ -1,0 +1,10 @@
+diff --git a/x_ann/rules_indexes.mojo b/x_ann/rules_indexes.mojo
+--- a/x_ann/rules_indexes.mojo
++++ b/x_ann/rules_indexes.mojo
+@@ -135,5 +135,5 @@
+     var n = s.p.shapes[numbers].count()
+     var lists = _index(s.p, s.hold(sparse_lines(s, s.others[2], n)), [_slots(s, numbers)], [n])
+-    var apart = s.p.sub(q, _index(s.p, s.others[3], [_index(s.p, lists, [at], [e])], [e]))
++    var apart = s.p.sub(s.p.scale(s.p.add(q, s.hold(q)), Float32(0.5)), _index(s.p, s.others[3], [_index(s.p, lists, [at], [e])], [e]))  # SABOTAGE w1250-code-query-still
+     var codes = _index(s.p, s.others[4], [at], [e])
+     if call.name.startswith("IVFSQIndex."):

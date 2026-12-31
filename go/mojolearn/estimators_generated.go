@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 689975522184683072
+const schemaHash int64 = 532808771388236960
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -14024,7 +14024,7 @@ var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", pa
 //
 // Make it with NewGradientBoosting; its parameters are the fields of GradientBoostingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGradientBoosting checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too. RestoreGradientBoosting makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGradientBoosting makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGradientBoostingFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's GradientBoostingPredictArgs.
 //
-// The X of Fit, Predict, PredictProba may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, CalcLeafIndexes may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GradientBoosting struct {
 	*Model
 	cloner[GradientBoosting]
@@ -14168,6 +14168,20 @@ func (e *GradientBoosting) GetLeafValues(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(gradientBoostingGetLeafValuesMethod, nil, nil, opts)
 }
 
+var gradientBoostingCalcLeafIndexesMethod = &methodInfo{name: "calc_leaf_indexes", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: false, result: false}
+
+// CalcLeafIndexes: The leaf each row of X reaches in every tree of the fitted model, float64 of
+// shape (n_samples, n_trees): the leaf's place among its tree's leaves, 0 first, as CatBoost's
+// method of this name numbers them: in a symmetric tree the sum of 2**k over the splits k whose
+// condition the row meets, the first split k = 0. It is the place of the leaf in get_leaf_values,
+// after the leaves of the trees before it. For a model of numeric features and one output per row;
+// raises NotFittedError before fit.
+//
+// CalcLeafIndexes returns the Python method calc_leaf_indexes's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GradientBoosting) CalcLeafIndexes(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(gradientBoostingCalcLeafIndexesMethod, x, nil, opts))
+}
+
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
 func (e *GradientBoosting) FeatureImportances() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "feature_importances_")
@@ -14236,7 +14250,7 @@ func (e *GradientBoosting) ModelSha256() (string, error) {
 var gradientBoostingPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GradientBoostingPredictArgs]}
 var gradientBoostingPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var gradientBoostingInfo = &estimatorInfo{name: "GradientBoosting", params: paramsOf[GradientBoostingParams], wrap: wrapAs[GradientBoosting], fit: gradientBoostingFitMethod, methods: []*methodInfo{gradientBoostingFitMethod, gradientBoostingPredictMethod, gradientBoostingPredictProbaMethod, gradientBoostingGetTreeLeafCountsMethod, gradientBoostingGetLeafValuesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "boosting_type_", "fit_loop_", "model_", "approx_dim_", "n_classes_", "n_trees", "model_sha256"}}
+var gradientBoostingInfo = &estimatorInfo{name: "GradientBoosting", params: paramsOf[GradientBoostingParams], wrap: wrapAs[GradientBoosting], fit: gradientBoostingFitMethod, methods: []*methodInfo{gradientBoostingFitMethod, gradientBoostingPredictMethod, gradientBoostingPredictProbaMethod, gradientBoostingGetTreeLeafCountsMethod, gradientBoostingGetLeafValuesMethod, gradientBoostingCalcLeafIndexesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "boosting_type_", "fit_loop_", "model_", "approx_dim_", "n_classes_", "n_trees", "model_sha256"}}
 
 // GradientBoostingClassifier is Gradient-boosted tree classifier for two or more classes, with scikit-learn's parameters.
 //
@@ -14906,7 +14920,7 @@ var histGradientBoostingRegressorInfo = &estimatorInfo{name: "HistGradientBoosti
 //
 // Make it with NewOrderedRMSE; its parameters are the fields of OrderedRMSEParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOrderedRMSE checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too. RestoreOrderedRMSE makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOrderedRMSE makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOrderedRMSEFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1.
 //
-// The X of Fit, Predict, PredictProba may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, CalcLeafIndexes may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type OrderedRMSE struct {
 	*Model
 	cloner[OrderedRMSE]
@@ -14981,6 +14995,19 @@ func (e *OrderedRMSE) GetLeafValues(opts ...CallOption) (Outputs, error) {
 	return modelOf(e).callResult(orderedRMSEGetLeafValuesMethod, nil, nil, opts)
 }
 
+var orderedRMSECalcLeafIndexesMethod = &methodInfo{name: "calc_leaf_indexes", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: false, result: false}
+
+// CalcLeafIndexes: The leaf each row of X reaches in every tree of the fitted model, float64 of
+// shape (n_samples, n_trees): the leaf's place among its tree's leaves, 0 first, as CatBoost's
+// method of this name numbers them: the sum of 2**k over the splits k whose condition the row
+// meets, the first split k = 0. It is the place of the leaf in get_leaf_values, after the leaves of
+// the trees before it. Raises NotFittedError before fit.
+//
+// CalcLeafIndexes returns the Python method calc_leaf_indexes's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *OrderedRMSE) CalcLeafIndexes(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(orderedRMSECalcLeafIndexesMethod, x, nil, opts))
+}
+
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
 func (e *OrderedRMSE) FeatureImportances() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "feature_importances_")
@@ -15020,7 +15047,7 @@ func (e *OrderedRMSE) ModelAttr() (string, error) { return attributeText(modelOf
 var orderedRMSEPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var orderedRMSEPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var orderedRMSEInfo = &estimatorInfo{name: "OrderedRMSE", params: paramsOf[OrderedRMSEParams], wrap: wrapAs[OrderedRMSE], fit: orderedRMSEFitMethod, methods: []*methodInfo{orderedRMSEFitMethod, orderedRMSEPredictMethod, orderedRMSEPredictProbaMethod, orderedRMSEGetTreeLeafCountsMethod, orderedRMSEGetLeafValuesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "stopped_early_", "best_iteration_", "boosting_type_", "fit_loop_", "learning_rate_", "loss_curve_", "test_loss_curve_", "model_"}}
+var orderedRMSEInfo = &estimatorInfo{name: "OrderedRMSE", params: paramsOf[OrderedRMSEParams], wrap: wrapAs[OrderedRMSE], fit: orderedRMSEFitMethod, methods: []*methodInfo{orderedRMSEFitMethod, orderedRMSEPredictMethod, orderedRMSEPredictProbaMethod, orderedRMSEGetTreeLeafCountsMethod, orderedRMSEGetLeafValuesMethod, orderedRMSECalcLeafIndexesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "stopped_early_", "best_iteration_", "boosting_type_", "fit_loop_", "learning_rate_", "loss_curve_", "test_loss_curve_", "model_"}}
 
 // ExperimentalTwoLevelFeatureFreq is One-tree, depth-two RMSE model over a combination of categorical source columns.
 //
@@ -78540,6 +78567,11 @@ func (e *SessionEstimator) Blocks(args ...any) (Outputs, error) { return e.Call(
 
 // Branch calls branch of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Branch(args ...any) (Outputs, error) { return e.Call("branch", args...) }
+
+// CalcLeafIndexes calls calc_leaf_indexes of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) CalcLeafIndexes(args ...any) (Outputs, error) {
+	return e.Call("calc_leaf_indexes", args...)
+}
 
 // Capture calls capture of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Capture(args ...any) (Outputs, error) {

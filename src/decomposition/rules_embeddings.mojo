@@ -261,15 +261,17 @@ def scaled_places(mut s: RuleStatement, t: Int, known: Int, stress: Bool) raises
         var made = s.p.scale(s.total(s.p.mul(short, short)), Float32(0.5))
         stated_checked(s, made, s.answer, "0.0001")
         return made
-    return free_places(s, known, share, s.p.div(ratio, s.p.mul(far, far)), -1, pull)
+    return free_places(s, known, share, s.p.div(ratio, s.p.mul(far, far)), -1, pull, 0.0)
 
 
-def free_places(mut s: RuleStatement, known: Int, share: Int, bend: Int, beside: Int, pull: Int) raises -> Int:
+def free_places(mut s: RuleStatement, known: Int, share: Int, bend: Int, beside: Int, pull: Int, reach: Float64) raises -> Int:
     """The places `known` (n, d) at which the n d numbers `pull` are 0, moving as `pull` does with `known` held. pull_i = sum over j of
     a_ij (y_i - y_j), a symmetric (n, n) and 0 on the diagonal, with the derivative in the places
       sum over j of (a_ij I + b_ij u u')(dy_i - dy_j) + `beside` dy,   u = y_i - y_j
     where `share` is a, `bend` b and `beside` (n d, n d) or -1: none. It is singular in the shifts and the turns of the places, which
-    are held. (Out of `scaled_places`, whose a is 1 - t / d and b is t / d^3, for the class whose places are a t-SNE's: lane w1249.)"""
+    are held. (Out of `scaled_places`, whose a is 1 - t / d and b is t / d^3, for the class whose places are a t-SNE's: lane w1249.)
+    `reach` above 0: how far the places may be from the stationary ones, as a share of the greatest coordinate, told by Newton's
+    step from them (one more solve of the guard's); a pull that is small says nothing of that where the table is nearly singular."""
     var n = s.p.dim(known, 0)
     var d = s.p.dim(known, 1)
     var unit = s.p.pattern(n, RULE_EQ)
@@ -297,6 +299,12 @@ def free_places(mut s: RuleStatement, known: Int, share: Int, bend: Int, beside:
     var below = s.p.pad(s.p.transpose(border), 1, 0, q)
     var right = s.p.pad(s.p.reshape(s.p.scale(_moving(s, pull), Float32(-1)), [n * d, 1]), 0, 0, q)
     var moved = s.call(String("linalg.solve"), [String("a"), String("b")], [s.hold(s.p.join([above, below], 0)), right], [n * d + q, 1])
+    if reach > 0.0 and s.side == 1:
+        var short = s.p.pad(s.p.reshape(s.hold(pull), [n * d, 1]), 0, 0, q)
+        var newton = s.call(String("linalg.solve"), [String("a"), String("b")], [s.hold(s.p.join([above, below], 0)), short], [n * d + q, 1])
+        s.refuse(s.formula(String("1-le(abs(e),r*m)"), [String("e"), String("r"), String("m")],
+                           [s.p.narrow(newton, 0, 0, n * d), s.constant(reach), s.p.reshape(s.p.worst(s.p.abs(known)), [1, 1])]),
+                 String("the places are no minimum of the divergence: more max_iter, or another learning_rate"))
     return s.p.add(known, s.p.reshape(s.p.narrow(moved, 0, 0, n * d), [n, d]))
 
 

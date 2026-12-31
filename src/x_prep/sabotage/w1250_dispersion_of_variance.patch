@@ -1,0 +1,10 @@
+diff --git a/x_prep/rules_variable_genes.mojo b/x_prep/rules_variable_genes.mojo
+--- a/x_prep/rules_variable_genes.mojo
++++ b/x_prep/rules_variable_genes.mojo
+@@ -58,5 +58,5 @@
+     var answer = _row(s, s.answer)
+     var known = s.hold(s.p.compare(RULE_EQ, answer, answer))
+-    var ratio = s.p.div(spread, middle)
++    var ratio = s.p.div(spread, s.hold(middle))  # SABOTAGE w1250-dispersion-of-variance
+     var is_one = s.hold(s.formula(String("gt(r,0)"), [String("r")], [ratio])) if flavor == "seurat" else s.p.scale(known, Float32(0))
+     var dispersion = ratio

@@ -165,3 +165,471 @@ const CrossVendorProtocol = "mojolearn.cross-vendor.v1"
 
 // CrossVendorProtocolV2 is cross_vendor.PROTOCOL_V2: The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).
 const CrossVendorProtocolV2 = "mojolearn.cross-vendor.v2"
+
+// ConstantsPi is constants.pi: The ratio of a circle's circumference to its diameter.
+const ConstantsPi = 3.141592653589793
+
+// ConstantsGolden is constants.golden: The golden ratio, (1 + sqrt(5)) / 2.
+const ConstantsGolden = 1.618033988749895
+
+// ConstantsGoldenRatio is constants.golden_ratio: The golden ratio, (1 + sqrt(5)) / 2.
+const ConstantsGoldenRatio = 1.618033988749895
+
+// ConstantsQuetta is constants.quetta: The SI prefix 10^30.
+const ConstantsQuetta = 1e+30
+
+// ConstantsRonna is constants.ronna: The SI prefix 10^27.
+const ConstantsRonna = 1e+27
+
+// ConstantsYotta is constants.yotta: The SI prefix 10^24.
+const ConstantsYotta = 1e+24
+
+// ConstantsZetta is constants.zetta: The SI prefix 10^21.
+const ConstantsZetta = 1e+21
+
+// ConstantsExa is constants.exa: The SI prefix 10^18.
+const ConstantsExa = 1e+18
+
+// ConstantsPeta is constants.peta: The SI prefix 10^15.
+const ConstantsPeta = 1000000000000000.0
+
+// ConstantsTera is constants.tera: The SI prefix 10^12.
+const ConstantsTera = 1000000000000.0
+
+// ConstantsGiga is constants.giga: The SI prefix 10^9.
+const ConstantsGiga = 1000000000.0
+
+// ConstantsMega is constants.mega: The SI prefix 10^6.
+const ConstantsMega = 1000000.0
+
+// ConstantsKilo is constants.kilo: The SI prefix 10^3.
+const ConstantsKilo = 1000.0
+
+// ConstantsHecto is constants.hecto: The SI prefix 10^2.
+const ConstantsHecto = 100.0
+
+// ConstantsDeka is constants.deka: The SI prefix 10.
+const ConstantsDeka = 10.0
+
+// ConstantsDeci is constants.deci: The SI prefix 10^-1.
+const ConstantsDeci = 0.1
+
+// ConstantsCenti is constants.centi: The SI prefix 10^-2.
+const ConstantsCenti = 0.01
+
+// ConstantsMilli is constants.milli: The SI prefix 10^-3.
+const ConstantsMilli = 0.001
+
+// ConstantsMicro is constants.micro: The SI prefix 10^-6.
+const ConstantsMicro = 1e-06
+
+// ConstantsNano is constants.nano: The SI prefix 10^-9.
+const ConstantsNano = 1e-09
+
+// ConstantsPico is constants.pico: The SI prefix 10^-12.
+const ConstantsPico = 1e-12
+
+// ConstantsFemto is constants.femto: The SI prefix 10^-15.
+const ConstantsFemto = 1e-15
+
+// ConstantsAtto is constants.atto: The SI prefix 10^-18.
+const ConstantsAtto = 1e-18
+
+// ConstantsZepto is constants.zepto: The SI prefix 10^-21.
+const ConstantsZepto = 1e-21
+
+// ConstantsYocto is constants.yocto: The SI prefix 10^-24.
+const ConstantsYocto = 1e-24
+
+// ConstantsRonto is constants.ronto: The SI prefix 10^-27.
+const ConstantsRonto = 1e-27
+
+// ConstantsQuecto is constants.quecto: The SI prefix 10^-30.
+const ConstantsQuecto = 1e-30
+
+// ConstantsKibi is constants.kibi: The binary prefix 2^10.
+const ConstantsKibi = 1024
+
+// ConstantsMebi is constants.mebi: The binary prefix 2^20.
+const ConstantsMebi = 1048576
+
+// ConstantsGibi is constants.gibi: The binary prefix 2^30.
+const ConstantsGibi = 1073741824
+
+// ConstantsTebi is constants.tebi: The binary prefix 2^40.
+const ConstantsTebi = 1099511627776
+
+// ConstantsPebi is constants.pebi: The binary prefix 2^50.
+const ConstantsPebi = 1125899906842624
+
+// ConstantsExbi is constants.exbi: The binary prefix 2^60.
+const ConstantsExbi = 1152921504606846976
+
+// ConstantsZebi is constants.zebi: The binary prefix 2^70, as a float64 (exact).
+const ConstantsZebi = 1.1805916207174113e+21
+
+// ConstantsYobi is constants.yobi: The binary prefix 2^80, as a float64 (exact).
+const ConstantsYobi = 1.2089258196146292e+24
+
+// ConstantsC is constants.c: The speed of light in vacuum (m / s).
+const ConstantsC = 299792458.0
+
+// ConstantsSpeedOfLight is constants.speed_of_light: The speed of light in vacuum (m / s).
+const ConstantsSpeedOfLight = 299792458.0
+
+// ConstantsMu0 is constants.mu_0: The vacuum magnetic permeability (N / A^2).
+const ConstantsMu0 = 1.25663706127e-06
+
+// ConstantsEpsilon0 is constants.epsilon_0: The vacuum electric permittivity (F / m).
+const ConstantsEpsilon0 = 8.8541878188e-12
+
+// ConstantsH is constants.h: The Planck constant (J s).
+const ConstantsH = 6.62607015e-34
+
+// ConstantsPlanck is constants.Planck: The Planck constant (J s).
+const ConstantsPlanck = 6.62607015e-34
+
+// ConstantsHbar is constants.hbar: The reduced Planck constant, h / (2 pi) (J s).
+const ConstantsHbar = 1.0545718176461565e-34
+
+// ConstantsG is constants.G: The Newtonian constant of gravitation (m^3 / (kg s^2)).
+const ConstantsG = 6.6743e-11
+
+// ConstantsGravitationalConstant is constants.gravitational_constant: The Newtonian constant of gravitation (m^3 / (kg s^2)).
+const ConstantsGravitationalConstant = 6.6743e-11
+
+// ConstantsStandardGravity is constants.g: The standard acceleration of gravity (m / s^2).
+const ConstantsStandardGravity = 9.80665
+
+// ConstantsE is constants.e: The elementary charge (C).
+const ConstantsE = 1.602176634e-19
+
+// ConstantsElementaryCharge is constants.elementary_charge: The elementary charge (C).
+const ConstantsElementaryCharge = 1.602176634e-19
+
+// ConstantsR is constants.R: The molar gas constant (J / (mol K)).
+const ConstantsR = 8.31446261815324
+
+// ConstantsGasConstant is constants.gas_constant: The molar gas constant (J / (mol K)).
+const ConstantsGasConstant = 8.31446261815324
+
+// ConstantsAlpha is constants.alpha: The fine-structure constant.
+const ConstantsAlpha = 0.0072973525643
+
+// ConstantsFineStructure is constants.fine_structure: The fine-structure constant.
+const ConstantsFineStructure = 0.0072973525643
+
+// ConstantsNA is constants.N_A: The Avogadro constant (1 / mol).
+const ConstantsNA = 6.02214076e+23
+
+// ConstantsAvogadro is constants.Avogadro: The Avogadro constant (1 / mol).
+const ConstantsAvogadro = 6.02214076e+23
+
+// ConstantsK is constants.k: The Boltzmann constant (J / K).
+const ConstantsK = 1.380649e-23
+
+// ConstantsBoltzmann is constants.Boltzmann: The Boltzmann constant (J / K).
+const ConstantsBoltzmann = 1.380649e-23
+
+// ConstantsSigma is constants.sigma: The Stefan-Boltzmann constant (W / (m^2 K^4)).
+const ConstantsSigma = 5.6703744191844294e-08
+
+// ConstantsStefanBoltzmann is constants.Stefan_Boltzmann: The Stefan-Boltzmann constant (W / (m^2 K^4)).
+const ConstantsStefanBoltzmann = 5.6703744191844294e-08
+
+// ConstantsWien is constants.Wien: The Wien wavelength displacement law constant (m K).
+const ConstantsWien = 0.0028977719551851727
+
+// ConstantsRydberg is constants.Rydberg: The Rydberg constant (1 / m).
+const ConstantsRydberg = 10973731.568157
+
+// ConstantsGram is constants.gram: A gram in kilograms.
+const ConstantsGram = 0.001
+
+// ConstantsMetricTon is constants.metric_ton: A metric ton in kilograms.
+const ConstantsMetricTon = 1000.0
+
+// ConstantsGrain is constants.grain: A grain in kilograms.
+const ConstantsGrain = 6.479891e-05
+
+// ConstantsLb is constants.lb: An avoirdupois pound in kilograms.
+const ConstantsLb = 0.45359237
+
+// ConstantsPound is constants.pound: An avoirdupois pound in kilograms.
+const ConstantsPound = 0.45359237
+
+// ConstantsBlob is constants.blob: An inch version of a slug, one lbf s^2 / in, in kilograms.
+const ConstantsBlob = 175.1268352464764
+
+// ConstantsSlinch is constants.slinch: An inch version of a slug, one lbf s^2 / in, in kilograms.
+const ConstantsSlinch = 175.1268352464764
+
+// ConstantsSlug is constants.slug: A slug, one lbf s^2 / ft, in kilograms.
+const ConstantsSlug = 14.593902937206364
+
+// ConstantsOz is constants.oz: An avoirdupois ounce in kilograms.
+const ConstantsOz = 0.028349523125
+
+// ConstantsOunce is constants.ounce: An avoirdupois ounce in kilograms.
+const ConstantsOunce = 0.028349523125
+
+// ConstantsStone is constants.stone: A stone, 14 pounds, in kilograms.
+const ConstantsStone = 6.35029318
+
+// ConstantsLongTon is constants.long_ton: A long ton, 2240 pounds, in kilograms.
+const ConstantsLongTon = 1016.0469088
+
+// ConstantsShortTon is constants.short_ton: A short ton, 2000 pounds, in kilograms.
+const ConstantsShortTon = 907.18474
+
+// ConstantsTroyOunce is constants.troy_ounce: A troy ounce in kilograms.
+const ConstantsTroyOunce = 0.0311034768
+
+// ConstantsTroyPound is constants.troy_pound: A troy pound in kilograms.
+const ConstantsTroyPound = 0.3732417216
+
+// ConstantsCarat is constants.carat: A carat in kilograms.
+const ConstantsCarat = 0.0002
+
+// ConstantsME is constants.m_e: The electron's mass (kg).
+const ConstantsME = 9.1093837139e-31
+
+// ConstantsElectronMass is constants.electron_mass: The electron's mass (kg).
+const ConstantsElectronMass = 9.1093837139e-31
+
+// ConstantsMP is constants.m_p: The proton's mass (kg).
+const ConstantsMP = 1.67262192595e-27
+
+// ConstantsProtonMass is constants.proton_mass: The proton's mass (kg).
+const ConstantsProtonMass = 1.67262192595e-27
+
+// ConstantsMN is constants.m_n: The neutron's mass (kg).
+const ConstantsMN = 1.67492750056e-27
+
+// ConstantsNeutronMass is constants.neutron_mass: The neutron's mass (kg).
+const ConstantsNeutronMass = 1.67492750056e-27
+
+// ConstantsMU is constants.m_u: The atomic mass constant (kg).
+const ConstantsMU = 1.66053906892e-27
+
+// ConstantsU is constants.u: The atomic mass constant (kg).
+const ConstantsU = 1.66053906892e-27
+
+// ConstantsAtomicMass is constants.atomic_mass: The atomic mass constant (kg).
+const ConstantsAtomicMass = 1.66053906892e-27
+
+// ConstantsDegree is constants.degree: A degree in radians.
+const ConstantsDegree = 0.017453292519943295
+
+// ConstantsArcmin is constants.arcmin: An arc minute in radians.
+const ConstantsArcmin = 0.0002908882086657216
+
+// ConstantsArcminute is constants.arcminute: An arc minute in radians.
+const ConstantsArcminute = 0.0002908882086657216
+
+// ConstantsArcsec is constants.arcsec: An arc second in radians.
+const ConstantsArcsec = 4.84813681109536e-06
+
+// ConstantsArcsecond is constants.arcsecond: An arc second in radians.
+const ConstantsArcsecond = 4.84813681109536e-06
+
+// ConstantsMinute is constants.minute: A minute in seconds.
+const ConstantsMinute = 60.0
+
+// ConstantsHour is constants.hour: An hour in seconds.
+const ConstantsHour = 3600.0
+
+// ConstantsDay is constants.day: A day in seconds.
+const ConstantsDay = 86400.0
+
+// ConstantsWeek is constants.week: A week in seconds.
+const ConstantsWeek = 604800.0
+
+// ConstantsYear is constants.year: A year of 365 days in seconds.
+const ConstantsYear = 31536000.0
+
+// ConstantsJulianYear is constants.Julian_year: A Julian year, 365.25 days, in seconds.
+const ConstantsJulianYear = 31557600.0
+
+// ConstantsInch is constants.inch: An inch in metres.
+const ConstantsInch = 0.0254
+
+// ConstantsFoot is constants.foot: A foot in metres.
+const ConstantsFoot = 0.3048
+
+// ConstantsYard is constants.yard: A yard in metres.
+const ConstantsYard = 0.9144
+
+// ConstantsMile is constants.mile: A mile in metres.
+const ConstantsMile = 1609.344
+
+// ConstantsMil is constants.mil: A thousandth of an inch in metres.
+const ConstantsMil = 2.54e-05
+
+// ConstantsPt is constants.pt: A typographic point, 1 / 72 inch, in metres.
+const ConstantsPt = 0.00035277777777777776
+
+// ConstantsPoint is constants.point: A typographic point, 1 / 72 inch, in metres.
+const ConstantsPoint = 0.00035277777777777776
+
+// ConstantsSurveyFoot is constants.survey_foot: A United States survey foot in metres.
+const ConstantsSurveyFoot = 0.3048006096012192
+
+// ConstantsSurveyMile is constants.survey_mile: A United States survey mile in metres.
+const ConstantsSurveyMile = 1609.3472186944373
+
+// ConstantsNauticalMile is constants.nautical_mile: A nautical mile in metres.
+const ConstantsNauticalMile = 1852.0
+
+// ConstantsFermi is constants.fermi: A fermi in metres.
+const ConstantsFermi = 1e-15
+
+// ConstantsAngstrom is constants.angstrom: An angstrom in metres.
+const ConstantsAngstrom = 1e-10
+
+// ConstantsMicron is constants.micron: A micron in metres.
+const ConstantsMicron = 1e-06
+
+// ConstantsAu is constants.au: The astronomical unit in metres.
+const ConstantsAu = 149597870700.0
+
+// ConstantsAstronomicalUnit is constants.astronomical_unit: The astronomical unit in metres.
+const ConstantsAstronomicalUnit = 149597870700.0
+
+// ConstantsLightYear is constants.light_year: A light year, of a Julian year, in metres.
+const ConstantsLightYear = 9460730472580800.0
+
+// ConstantsParsec is constants.parsec: A parsec in metres.
+const ConstantsParsec = 3.085677581491367e+16
+
+// ConstantsAtm is constants.atm: The standard atmosphere in pascals.
+const ConstantsAtm = 101325.0
+
+// ConstantsAtmosphere is constants.atmosphere: The standard atmosphere in pascals.
+const ConstantsAtmosphere = 101325.0
+
+// ConstantsBar is constants.bar: A bar in pascals.
+const ConstantsBar = 100000.0
+
+// ConstantsTorr is constants.torr: A torr, 1 / 760 atmosphere, in pascals.
+const ConstantsTorr = 133.32236842105263
+
+// ConstantsMmhg is constants.mmHg: A torr, 1 / 760 atmosphere, in pascals.
+const ConstantsMmhg = 133.32236842105263
+
+// ConstantsPsi is constants.psi: A pound-force per square inch in pascals.
+const ConstantsPsi = 6894.757293168362
+
+// ConstantsHectare is constants.hectare: A hectare in square metres.
+const ConstantsHectare = 10000.0
+
+// ConstantsAcre is constants.acre: An acre in square metres.
+const ConstantsAcre = 4046.8564224
+
+// ConstantsLitre is constants.litre: A litre in cubic metres.
+const ConstantsLitre = 0.001
+
+// ConstantsLiter is constants.liter: A litre in cubic metres.
+const ConstantsLiter = 0.001
+
+// ConstantsGallon is constants.gallon: A United States gallon in cubic metres.
+const ConstantsGallon = 0.003785411784
+
+// ConstantsGallonUs is constants.gallon_US: A United States gallon in cubic metres.
+const ConstantsGallonUs = 0.003785411784
+
+// ConstantsFluidOunce is constants.fluid_ounce: A United States fluid ounce in cubic metres.
+const ConstantsFluidOunce = 2.95735295625e-05
+
+// ConstantsFluidOunceUs is constants.fluid_ounce_US: A United States fluid ounce in cubic metres.
+const ConstantsFluidOunceUs = 2.95735295625e-05
+
+// ConstantsBbl is constants.bbl: A barrel of oil, 42 United States gallons, in cubic metres.
+const ConstantsBbl = 0.158987294928
+
+// ConstantsBarrel is constants.barrel: A barrel of oil, 42 United States gallons, in cubic metres.
+const ConstantsBarrel = 0.158987294928
+
+// ConstantsGallonImp is constants.gallon_imp: An imperial gallon in cubic metres.
+const ConstantsGallonImp = 0.00454609
+
+// ConstantsFluidOunceImp is constants.fluid_ounce_imp: An imperial fluid ounce in cubic metres.
+const ConstantsFluidOunceImp = 2.84130625e-05
+
+// ConstantsKmh is constants.kmh: A kilometre per hour in metres per second.
+const ConstantsKmh = 0.2777777777777778
+
+// ConstantsMph is constants.mph: A mile per hour in metres per second.
+const ConstantsMph = 0.44704
+
+// ConstantsMach is constants.mach: About the speed of sound in air at 15 degrees Celsius and one atmosphere, in metres per second.
+const ConstantsMach = 340.5
+
+// ConstantsSpeedOfSound is constants.speed_of_sound: About the speed of sound in air at 15 degrees Celsius and one atmosphere, in metres per second.
+const ConstantsSpeedOfSound = 340.5
+
+// ConstantsKnot is constants.knot: A knot, a nautical mile per hour, in metres per second.
+const ConstantsKnot = 0.5144444444444445
+
+// ConstantsZeroCelsius is constants.zero_Celsius: Zero degrees Celsius in kelvins.
+const ConstantsZeroCelsius = 273.15
+
+// ConstantsDegreeFahrenheit is constants.degree_Fahrenheit: One degree Fahrenheit in kelvins, for differences of temperature alone.
+const ConstantsDegreeFahrenheit = 0.5555555555555556
+
+// ConstantsEv is constants.eV: An electron volt in joules.
+const ConstantsEv = 1.602176634e-19
+
+// ConstantsElectronVolt is constants.electron_volt: An electron volt in joules.
+const ConstantsElectronVolt = 1.602176634e-19
+
+// ConstantsCalorie is constants.calorie: A thermochemical calorie in joules.
+const ConstantsCalorie = 4.184
+
+// ConstantsCalorieTh is constants.calorie_th: A thermochemical calorie in joules.
+const ConstantsCalorieTh = 4.184
+
+// ConstantsCalorieIt is constants.calorie_IT: An International Steam Table calorie in joules.
+const ConstantsCalorieIt = 4.1868
+
+// ConstantsErg is constants.erg: An erg in joules.
+const ConstantsErg = 1e-07
+
+// ConstantsBtuTh is constants.Btu_th: A thermochemical British thermal unit in joules.
+const ConstantsBtuTh = 1054.3502644888888
+
+// ConstantsBtu is constants.Btu: An International Steam Table British thermal unit in joules.
+const ConstantsBtu = 1055.05585262
+
+// ConstantsBtuIt is constants.Btu_IT: An International Steam Table British thermal unit in joules.
+const ConstantsBtuIt = 1055.05585262
+
+// ConstantsTonTnt is constants.ton_TNT: A ton of TNT in joules.
+const ConstantsTonTnt = 4184000000.0
+
+// ConstantsHp is constants.hp: A horsepower, 550 foot pounds-force per second, in watts.
+const ConstantsHp = 745.6998715822702
+
+// ConstantsHorsepower is constants.horsepower: A horsepower, 550 foot pounds-force per second, in watts.
+const ConstantsHorsepower = 745.6998715822702
+
+// ConstantsDyn is constants.dyn: A dyne in newtons.
+const ConstantsDyn = 1e-05
+
+// ConstantsDyne is constants.dyne: A dyne in newtons.
+const ConstantsDyne = 1e-05
+
+// ConstantsLbf is constants.lbf: A pound-force in newtons.
+const ConstantsLbf = 4.4482216152605
+
+// ConstantsPoundForce is constants.pound_force: A pound-force in newtons.
+const ConstantsPoundForce = 4.4482216152605
+
+// ConstantsKgf is constants.kgf: A kilogram-force in newtons.
+const ConstantsKgf = 9.80665
+
+// ConstantsKilogramForce is constants.kilogram_force: A kilogram-force in newtons.
+const ConstantsKilogramForce = 9.80665
+
+// ConstantsPhysicalConstants is constants.physical_constants: The 2022 CODATA recommended values: of each constant by its name the value, the unit and the standard uncertainty (0 where the value is exact).
+var ConstantsPhysicalConstants = map[string]any{"Angstrom star": []any{float64(1.00001495e-10), "m", float64(9e-17)}, "Avogadro constant": []any{float64(6.02214076e+23), "mol^-1", float64(0.0)}, "Bohr magneton": []any{float64(9.2740100657e-24), "J T^-1", float64(2.9e-33)}, "Bohr magneton in Hz/T": []any{float64(13996244917.1), "Hz T^-1", float64(4.4)}, "Bohr magneton in K/T": []any{float64(0.67171381472), "K T^-1", float64(2.1e-10)}, "Bohr magneton in eV/T": []any{float64(5.7883817982e-05), "eV T^-1", float64(1.8e-14)}, "Bohr magneton in inverse meter per tesla": []any{float64(46.686447719), "m^-1 T^-1", float64(1.5e-08)}, "Bohr radius": []any{float64(5.29177210544e-11), "m", float64(8.2e-21)}, "Boltzmann constant": []any{float64(1.380649e-23), "J K^-1", float64(0.0)}, "Boltzmann constant in Hz/K": []any{float64(20836619123.32757), "Hz K^-1", float64(0.0)}, "Boltzmann constant in eV/K": []any{float64(8.617333262145177e-05), "eV K^-1", float64(0.0)}, "Boltzmann constant in inverse meter per kelvin": []any{float64(69.50348004861274), "m^-1 K^-1", float64(0.0)}, "Compton wavelength": []any{float64(2.42631023538e-12), "m", float64(7.6e-22)}, "Copper x unit": []any{float64(1.00207697e-13), "m", float64(2.8e-20)}, "Faraday constant": []any{float64(96485.33212331001), "C mol^-1", float64(0.0)}, "Fermi coupling constant": []any{float64(1.1663787e-05), "GeV^-2", float64(6e-12)}, "Hartree energy": []any{float64(4.359744722206e-18), "J", float64(4.8e-30)}, "Hartree energy in eV": []any{float64(27.211386245981), "eV", float64(3e-11)}, "Josephson constant": []any{float64(483597848416983.6), "Hz V^-1", float64(0.0)}, "Loschmidt constant (273.15 K, 100 kPa)": []any{float64(2.6516458048837345e+25), "m^-3", float64(0.0)}, "Loschmidt constant (273.15 K, 101.325 kPa)": []any{float64(2.686780111798444e+25), "m^-3", float64(0.0)}, "Molybdenum x unit": []any{float64(1.00209952e-13), "m", float64(5.3e-20)}, "Newtonian constant of gravitation": []any{float64(6.6743e-11), "m^3 kg^-1 s^-2", float64(1.5e-15)}, "Newtonian constant of gravitation over h-bar c": []any{float64(6.70883e-39), "(GeV/c^2)^-2", float64(1.5e-43)}, "Planck constant": []any{float64(6.62607015e-34), "J Hz^-1", float64(0.0)}, "Planck constant in eV/Hz": []any{float64(4.135667696923859e-15), "eV Hz^-1", float64(0.0)}, "Planck length": []any{float64(1.616255e-35), "m", float64(1.8e-40)}, "Planck mass": []any{float64(2.176434e-08), "kg", float64(2.4e-13)}, "Planck mass energy equivalent in GeV": []any{float64(1.22089e+19), "GeV", float64(140000000000000.0)}, "Planck temperature": []any{float64(1.416784e+32), "K", float64(1.6e+27)}, "Planck time": []any{float64(5.391247e-44), "s", float64(6e-49)}, "Rydberg constant": []any{float64(10973731.568157), "m^-1", float64(1.2e-05)}, "Rydberg constant times c in Hz": []any{float64(3289841960250000.0), "Hz", float64(3600.0)}, "Rydberg constant times hc in J": []any{float64(2.179872361103e-18), "J", float64(2.4e-30)}, "Rydberg constant times hc in eV": []any{float64(13.60569312299), "eV", float64(1.5e-11)}, "Sackur-Tetrode constant (1 K, 100 kPa)": []any{float64(-1.15170753496), "", float64(4.7e-10)}, "Sackur-Tetrode constant (1 K, 101.325 kPa)": []any{float64(-1.16487052149), "", float64(4.7e-10)}, "Stefan-Boltzmann constant": []any{float64(5.6703744191844294e-08), "W m^-2 K^-4", float64(0.0)}, "Thomson cross section": []any{float64(6.6524587051e-29), "m^2", float64(6.2e-38)}, "W to Z mass ratio": []any{float64(0.88145), "", float64(0.00013)}, "Wien frequency displacement law constant": []any{float64(58789257576.46825), "Hz K^-1", float64(0.0)}, "Wien wavelength displacement law constant": []any{float64(0.0028977719551851727), "m K", float64(0.0)}, "alpha particle mass": []any{float64(6.644657345e-27), "kg", float64(2.1e-36)}, "alpha particle mass energy equivalent": []any{float64(5.9719201997e-10), "J", float64(1.9e-19)}, "alpha particle mass energy equivalent in MeV": []any{float64(3727.3794118), "MeV", float64(1.2e-06)}, "alpha particle mass in u": []any{float64(4.001506179129), "u", float64(6.2e-11)}, "alpha particle molar mass": []any{float64(0.0040015061833), "kg mol^-1", float64(1.2e-12)}, "alpha particle relative atomic mass": []any{float64(4.001506179129), "", float64(6.2e-11)}, "alpha particle rms charge radius": []any{float64(1.6785e-15), "m", float64(2.1e-18)}, "alpha particle-electron mass ratio": []any{float64(7294.29954171), "", float64(1.7e-07)}, "alpha particle-proton mass ratio": []any{float64(3.972599690252), "", float64(7e-11)}, "atomic mass constant": []any{float64(1.66053906892e-27), "kg", float64(5.2e-37)}, "atomic mass constant energy equivalent": []any{float64(1.49241808768e-10), "J", float64(4.6e-20)}, "atomic mass constant energy equivalent in MeV": []any{float64(931.49410372), "MeV", float64(2.9e-07)}, "atomic mass unit-electron volt relationship": []any{float64(931494103.72), "eV", float64(0.29)}, "atomic mass unit-hartree relationship": []any{float64(34231776.922), "E_h", float64(0.011)}, "atomic mass unit-hertz relationship": []any{float64(2.25234272185e+23), "Hz", float64(70000000000000.0)}, "atomic mass unit-inverse meter relationship": []any{float64(751300662090000.0), "m^-1", float64(230000.0)}, "atomic mass unit-joule relationship": []any{float64(1.49241808768e-10), "J", float64(4.6e-20)}, "atomic mass unit-kelvin relationship": []any{float64(10809540206700.0), "K", float64(3400.0)}, "atomic mass unit-kilogram relationship": []any{float64(1.66053906892e-27), "kg", float64(5.2e-37)}, "atomic unit of 1st hyperpolarizability": []any{float64(3.2063612996e-53), "C^3 m^3 J^-2", float64(1.5e-62)}, "atomic unit of 2nd hyperpolarizability": []any{float64(6.2353799735e-65), "C^4 m^4 J^-3", float64(3.9e-74)}, "atomic unit of action": []any{float64(1.0545718176461565e-34), "J s", float64(0.0)}, "atomic unit of charge": []any{float64(1.602176634e-19), "C", float64(0.0)}, "atomic unit of charge density": []any{float64(1081202386770.0), "C m^-3", float64(510.0)}, "atomic unit of current": []any{float64(0.0066236182375082), "A", float64(7.2e-15)}, "atomic unit of electric dipole mom.": []any{float64(8.4783536198e-30), "C m", float64(1.3e-39)}, "atomic unit of electric field": []any{float64(514220675112.0), "V m^-1", float64(80.0)}, "atomic unit of electric field gradient": []any{float64(9.7173624424e+21), "V m^-2", float64(3000000000000.0)}, "atomic unit of electric polarizability": []any{float64(1.64877727212e-41), "C^2 m^2 J^-1", float64(5.1e-51)}, "atomic unit of electric potential": []any{float64(27.211386245981), "V", float64(3e-11)}, "atomic unit of electric quadrupole mom.": []any{float64(4.4865515185e-40), "C m^2", float64(1.4e-49)}, "atomic unit of energy": []any{float64(4.359744722206e-18), "J", float64(4.8e-30)}, "atomic unit of force": []any{float64(8.2387235038e-08), "N", float64(1.3e-17)}, "atomic unit of length": []any{float64(5.29177210544e-11), "m", float64(8.2e-21)}, "atomic unit of mag. dipole mom.": []any{float64(1.85480201315e-23), "J T^-1", float64(5.8e-33)}, "atomic unit of mag. flux density": []any{float64(235051.757077), "T", float64(7.3e-05)}, "atomic unit of magnetizability": []any{float64(7.8910365794e-29), "J T^-2", float64(4.9e-38)}, "atomic unit of mass": []any{float64(9.1093837139e-31), "kg", float64(2.8e-40)}, "atomic unit of momentum": []any{float64(1.99285191545e-24), "kg m s^-1", float64(3.1e-34)}, "atomic unit of permittivity": []any{float64(1.1126500562e-10), "F m^-1", float64(1.7e-20)}, "atomic unit of time": []any{float64(2.4188843265864e-17), "s", float64(2.6e-29)}, "atomic unit of velocity": []any{float64(2187691.26216), "m s^-1", float64(0.00034)}, "characteristic impedance of vacuum": []any{float64(376.730313412), "ohm", float64(5.9e-08)}, "classical electron radius": []any{float64(2.8179403205e-15), "m", float64(1.3e-24)}, "conductance quantum": []any{float64(7.74809172986365e-05), "S", float64(0.0)}, "conventional value of Josephson constant": []any{float64(483597900000000.0), "Hz V^-1", float64(0.0)}, "conventional value of ampere-90": []any{float64(1.0000000888714382), "A", float64(0.0)}, "conventional value of coulomb-90": []any{float64(1.0000000888714382), "C", float64(0.0)}, "conventional value of farad-90": []any{float64(0.9999999822063328), "F", float64(0.0)}, "conventional value of henry-90": []any{float64(1.0000000177936677), "H", float64(0.0)}, "conventional value of ohm-90": []any{float64(1.0000000177936677), "ohm", float64(0.0)}, "conventional value of volt-90": []any{float64(1.0000001066651072), "V", float64(0.0)}, "conventional value of von Klitzing constant": []any{float64(25812.807), "ohm", float64(0.0)}, "conventional value of watt-90": []any{float64(1.0000001955365547), "W", float64(0.0)}, "deuteron g factor": []any{float64(0.8574382335), "", float64(2.2e-09)}, "deuteron mag. mom.": []any{float64(4.330735087e-27), "J T^-1", float64(1.1e-35)}, "deuteron mag. mom. to Bohr magneton ratio": []any{float64(0.0004669754568), "", float64(1.2e-12)}, "deuteron mag. mom. to nuclear magneton ratio": []any{float64(0.8574382335), "", float64(2.2e-09)}, "deuteron mass": []any{float64(3.3435837768e-27), "kg", float64(1e-36)}, "deuteron mass energy equivalent": []any{float64(3.00506323491e-10), "J", float64(9.4e-20)}, "deuteron mass energy equivalent in MeV": []any{float64(1875.612945), "MeV", float64(5.8e-07)}, "deuteron mass in u": []any{float64(2.013553212544), "u", float64(1.5e-11)}, "deuteron molar mass": []any{float64(0.00201355321466), "kg mol^-1", float64(6.3e-13)}, "deuteron relative atomic mass": []any{float64(2.013553212544), "", float64(1.5e-11)}, "deuteron rms charge radius": []any{float64(2.12778e-15), "m", float64(2.7e-19)}, "deuteron-electron mag. mom. ratio": []any{float64(-0.000466434555), "", float64(1.2e-12)}, "deuteron-electron mass ratio": []any{float64(3670.482967655), "", float64(6.3e-08)}, "deuteron-neutron mag. mom. ratio": []any{float64(-0.44820652), "", float64(1.1e-07)}, "deuteron-proton mag. mom. ratio": []any{float64(0.3070122093), "", float64(7.9e-10)}, "deuteron-proton mass ratio": []any{float64(1.9990075012699), "", float64(8.4e-12)}, "electron charge to mass quotient": []any{float64(-175882000838.0), "C kg^-1", float64(55.0)}, "electron g factor": []any{float64(-2.00231930436092), "", float64(3.6e-13)}, "electron gyromag. ratio": []any{float64(176085962784.0), "s^-1 T^-1", float64(55.0)}, "electron gyromag. ratio in MHz/T": []any{float64(28024.9513861), "MHz T^-1", float64(8.7e-06)}, "electron mag. mom.": []any{float64(-9.2847646917e-24), "J T^-1", float64(2.9e-33)}, "electron mag. mom. anomaly": []any{float64(0.00115965218046), "", float64(1.8e-13)}, "electron mag. mom. to Bohr magneton ratio": []any{float64(-1.00115965218046), "", float64(1.8e-13)}, "electron mag. mom. to nuclear magneton ratio": []any{float64(-1838.281971877), "", float64(3.2e-08)}, "electron mass": []any{float64(9.1093837139e-31), "kg", float64(2.8e-40)}, "electron mass energy equivalent": []any{float64(8.187105788e-14), "J", float64(2.6e-23)}, "electron mass energy equivalent in MeV": []any{float64(0.51099895069), "MeV", float64(1.6e-10)}, "electron mass in u": []any{float64(0.0005485799090441), "u", float64(9.7e-15)}, "electron molar mass": []any{float64(5.4857990962e-07), "kg mol^-1", float64(1.7e-16)}, "electron relative atomic mass": []any{float64(0.0005485799090441), "", float64(9.7e-15)}, "electron to alpha particle mass ratio": []any{float64(0.0001370933554733), "", float64(3.2e-15)}, "electron to shielded helion mag. mom. ratio": []any{float64(864.05823986), "", float64(7e-07)}, "electron to shielded proton mag. mom. ratio": []any{float64(-658.2275856), "", float64(2.7e-06)}, "electron volt": []any{float64(1.602176634e-19), "J", float64(0.0)}, "electron volt-atomic mass unit relationship": []any{float64(1.07354410083e-09), "u", float64(3.3e-19)}, "electron volt-hartree relationship": []any{float64(0.036749322175665), "E_h", float64(4e-14)}, "electron volt-hertz relationship": []any{float64(241798924208491.8), "Hz", float64(0.0)}, "electron volt-inverse meter relationship": []any{float64(806554.3937349211), "m^-1", float64(0.0)}, "electron volt-joule relationship": []any{float64(1.602176634e-19), "J", float64(0.0)}, "electron volt-kelvin relationship": []any{float64(11604.518121550083), "K", float64(0.0)}, "electron volt-kilogram relationship": []any{float64(1.782661921627898e-36), "kg", float64(0.0)}, "electron-deuteron mag. mom. ratio": []any{float64(-2143.9234921), "", float64(5.6e-06)}, "electron-deuteron mass ratio": []any{float64(0.0002724437107629), "", float64(4.7e-15)}, "electron-helion mass ratio": []any{float64(0.0001819543074649), "", float64(5.3e-15)}, "electron-muon mag. mom. ratio": []any{float64(206.7669881), "", float64(4.6e-06)}, "electron-muon mass ratio": []any{float64(0.0048363317), "", float64(1.1e-10)}, "electron-neutron mag. mom. ratio": []any{float64(960.92048), "", float64(0.00023)}, "electron-neutron mass ratio": []any{float64(0.00054386734416), "", float64(2.2e-13)}, "electron-proton mag. mom. ratio": []any{float64(-658.21068789), "", float64(1.9e-07)}, "electron-proton mass ratio": []any{float64(0.0005446170214889), "", float64(9.4e-15)}, "electron-tau mass ratio": []any{float64(0.000287585), "", float64(1.9e-08)}, "electron-triton mass ratio": []any{float64(0.0001819200062327), "", float64(6.8e-15)}, "elementary charge": []any{float64(1.602176634e-19), "C", float64(0.0)}, "elementary charge over h-bar": []any{float64(1519267447878626.2), "A J^-1", float64(0.0)}, "fine-structure constant": []any{float64(0.0072973525643), "", float64(1.1e-12)}, "first radiation constant": []any{float64(3.741771852192758e-16), "W m^2", float64(0.0)}, "first radiation constant for spectral radiance": []any{float64(1.1910429723971884e-16), "W m^2 sr^-1", float64(0.0)}, "hartree-atomic mass unit relationship": []any{float64(2.92126231797e-08), "u", float64(9.1e-18)}, "hartree-electron volt relationship": []any{float64(27.211386245981), "eV", float64(3e-11)}, "hartree-hertz relationship": []any{float64(6579683920499900.0), "Hz", float64(7200.0)}, "hartree-inverse meter relationship": []any{float64(21947463.136314), "m^-1", float64(2.4e-05)}, "hartree-joule relationship": []any{float64(4.359744722206e-18), "J", float64(4.8e-30)}, "hartree-kelvin relationship": []any{float64(315775.02480398), "K", float64(3.4e-07)}, "hartree-kilogram relationship": []any{float64(4.8508702095419e-35), "kg", float64(5.3e-47)}, "helion g factor": []any{float64(-4.2552506995), "", float64(3.4e-09)}, "helion mag. mom.": []any{float64(-1.07461755198e-26), "J T^-1", float64(9.3e-36)}, "helion mag. mom. to Bohr magneton ratio": []any{float64(-0.00115874098083), "", float64(9.4e-13)}, "helion mag. mom. to nuclear magneton ratio": []any{float64(-2.1276253498), "", float64(1.7e-09)}, "helion mass": []any{float64(5.0064127862e-27), "kg", float64(1.6e-36)}, "helion mass energy equivalent": []any{float64(4.4995394185e-10), "J", float64(1.4e-19)}, "helion mass energy equivalent in MeV": []any{float64(2808.39161112), "MeV", float64(8.8e-07)}, "helion mass in u": []any{float64(3.014932246932), "u", float64(7.4e-11)}, "helion molar mass": []any{float64(0.0030149322501), "kg mol^-1", float64(9.4e-13)}, "helion relative atomic mass": []any{float64(3.014932246932), "", float64(7.4e-11)}, "helion shielding shift": []any{float64(5.9967029e-05), "", float64(2.3e-11)}, "helion-electron mass ratio": []any{float64(5495.88527984), "", float64(1.6e-07)}, "helion-proton mass ratio": []any{float64(2.993152671552), "", float64(7e-11)}, "hertz-atomic mass unit relationship": []any{float64(4.439821659e-24), "u", float64(1.4e-33)}, "hertz-electron volt relationship": []any{float64(4.135667696923859e-15), "eV", float64(0.0)}, "hertz-hartree relationship": []any{float64(1.5198298460574e-16), "E_h", float64(1.7e-28)}, "hertz-inverse meter relationship": []any{float64(3.3356409519815204e-09), "m^-1", float64(0.0)}, "hertz-joule relationship": []any{float64(6.62607015e-34), "J", float64(0.0)}, "hertz-kelvin relationship": []any{float64(4.799243073366221e-11), "K", float64(0.0)}, "hertz-kilogram relationship": []any{float64(7.372497323812708e-51), "kg", float64(0.0)}, "hyperfine transition frequency of Cs-133": []any{float64(9192631770.0), "Hz", float64(0.0)}, "inverse fine-structure constant": []any{float64(137.035999177), "", float64(2.1e-08)}, "inverse meter-atomic mass unit relationship": []any{float64(1.33102504824e-15), "u", float64(4.1e-25)}, "inverse meter-electron volt relationship": []any{float64(1.2398419843320026e-06), "eV", float64(0.0)}, "inverse meter-hartree relationship": []any{float64(4.5563352529132e-08), "E_h", float64(5e-20)}, "inverse meter-hertz relationship": []any{float64(299792458.0), "Hz", float64(0.0)}, "inverse meter-joule relationship": []any{float64(1.9864458571489286e-25), "J", float64(0.0)}, "inverse meter-kelvin relationship": []any{float64(0.014387768775039339), "K", float64(0.0)}, "inverse meter-kilogram relationship": []any{float64(2.2102190943042335e-42), "kg", float64(0.0)}, "inverse of conductance quantum": []any{float64(12906.403729652253), "ohm", float64(0.0)}, "joule-atomic mass unit relationship": []any{float64(6700535247.1), "u", float64(2.1)}, "joule-electron volt relationship": []any{float64(6.241509074460762e+18), "eV", float64(0.0)}, "joule-hartree relationship": []any{float64(2.2937122783969e+17), "E_h", float64(250000.0)}, "joule-hertz relationship": []any{float64(1.5091901796421518e+33), "Hz", float64(0.0)}, "joule-inverse meter relationship": []any{float64(5.034116567542709e+24), "m^-1", float64(0.0)}, "joule-kelvin relationship": []any{float64(7.242970516039921e+22), "K", float64(0.0)}, "joule-kilogram relationship": []any{float64(1.1126500560536185e-17), "kg", float64(0.0)}, "kelvin-atomic mass unit relationship": []any{float64(9.2510872884e-14), "u", float64(2.9e-23)}, "kelvin-electron volt relationship": []any{float64(8.617333262145177e-05), "eV", float64(0.0)}, "kelvin-hartree relationship": []any{float64(3.1668115634564e-06), "E_h", float64(3.5e-18)}, "kelvin-hertz relationship": []any{float64(20836619123.32757), "Hz", float64(0.0)}, "kelvin-inverse meter relationship": []any{float64(69.50348004861274), "m^-1", float64(0.0)}, "kelvin-joule relationship": []any{float64(1.380649e-23), "J", float64(0.0)}, "kelvin-kilogram relationship": []any{float64(1.5361791872403723e-40), "kg", float64(0.0)}, "kilogram-atomic mass unit relationship": []any{float64(6.0221407537e+26), "u", float64(1.9e+17)}, "kilogram-electron volt relationship": []any{float64(5.609588603804452e+35), "eV", float64(0.0)}, "kilogram-hartree relationship": []any{float64(2.0614857887415e+34), "E_h", float64(2.2e+22)}, "kilogram-hertz relationship": []any{float64(1.3563924896521321e+50), "Hz", float64(0.0)}, "kilogram-inverse meter relationship": []any{float64(4.524438335443823e+41), "m^-1", float64(0.0)}, "kilogram-joule relationship": []any{float64(8.987551787368176e+16), "J", float64(0.0)}, "kilogram-kelvin relationship": []any{float64(6.509657260728958e+39), "K", float64(0.0)}, "lattice parameter of silicon": []any{float64(5.431020511e-10), "m", float64(8.9e-18)}, "lattice spacing of ideal Si (220)": []any{float64(1.920155716e-10), "m", float64(3.2e-18)}, "luminous efficacy": []any{float64(683.0), "lm W^-1", float64(0.0)}, "mag. flux quantum": []any{float64(2.0678338484619295e-15), "Wb", float64(0.0)}, "molar Planck constant": []any{float64(3.9903127128934316e-10), "J Hz^-1 mol^-1", float64(0.0)}, "molar gas constant": []any{float64(8.31446261815324), "J mol^-1 K^-1", float64(0.0)}, "molar mass constant": []any{float64(0.00100000000105), "kg mol^-1", float64(3.1e-13)}, "molar mass of carbon-12": []any{float64(0.0120000000126), "kg mol^-1", float64(3.7e-12)}, "molar volume of ideal gas (273.15 K, 100 kPa)": []any{float64(0.022710954641485575), "m^3 mol^-1", float64(0.0)}, "molar volume of ideal gas (273.15 K, 101.325 kPa)": []any{float64(0.022413969545014137), "m^3 mol^-1", float64(0.0)}, "molar volume of silicon": []any{float64(1.205883199e-05), "m^3 mol^-1", float64(6e-13)}, "muon Compton wavelength": []any{float64(1.17344411e-14), "m", float64(2.6e-22)}, "muon g factor": []any{float64(-2.00233184123), "", float64(8.2e-10)}, "muon mag. mom.": []any{float64(-4.4904483e-26), "J T^-1", float64(1e-33)}, "muon mag. mom. anomaly": []any{float64(0.00116592062), "", float64(4.1e-10)}, "muon mag. mom. to Bohr magneton ratio": []any{float64(-0.00484197048), "", float64(1.1e-10)}, "muon mag. mom. to nuclear magneton ratio": []any{float64(-8.89059704), "", float64(2e-07)}, "muon mass": []any{float64(1.883531627e-28), "kg", float64(4.2e-36)}, "muon mass energy equivalent": []any{float64(1.692833804e-11), "J", float64(3.8e-19)}, "muon mass energy equivalent in MeV": []any{float64(105.6583755), "MeV", float64(2.3e-06)}, "muon mass in u": []any{float64(0.1134289257), "u", float64(2.5e-09)}, "muon molar mass": []any{float64(0.0001134289258), "kg mol^-1", float64(2.5e-12)}, "muon-electron mass ratio": []any{float64(206.7682827), "", float64(4.6e-06)}, "muon-neutron mass ratio": []any{float64(0.1124545168), "", float64(2.5e-09)}, "muon-proton mag. mom. ratio": []any{float64(-3.183345146), "", float64(7.1e-08)}, "muon-proton mass ratio": []any{float64(0.1126095262), "", float64(2.5e-09)}, "muon-tau mass ratio": []any{float64(0.0594635), "", float64(4e-06)}, "natural unit of action": []any{float64(1.0545718176461565e-34), "J s", float64(0.0)}, "natural unit of action in eV s": []any{float64(6.582119569509066e-16), "eV s", float64(0.0)}, "natural unit of energy": []any{float64(8.187105788e-14), "J", float64(2.6e-23)}, "natural unit of energy in MeV": []any{float64(0.51099895069), "MeV", float64(1.6e-10)}, "natural unit of length": []any{float64(3.8615926744e-13), "m", float64(1.2e-22)}, "natural unit of mass": []any{float64(9.1093837139e-31), "kg", float64(2.8e-40)}, "natural unit of momentum": []any{float64(2.73092453446e-22), "kg m s^-1", float64(8.5e-32)}, "natural unit of momentum in MeV/c": []any{float64(0.51099895069), "MeV/c", float64(1.6e-10)}, "natural unit of time": []any{float64(1.28808866644e-21), "s", float64(4e-31)}, "natural unit of velocity": []any{float64(299792458.0), "m s^-1", float64(0.0)}, "neutron Compton wavelength": []any{float64(1.31959090382e-15), "m", float64(6.7e-25)}, "neutron g factor": []any{float64(-3.82608552), "", float64(9e-07)}, "neutron gyromag. ratio": []any{float64(183247174.0), "s^-1 T^-1", float64(43.0)}, "neutron gyromag. ratio in MHz/T": []any{float64(29.1646935), "MHz T^-1", float64(6.9e-06)}, "neutron mag. mom.": []any{float64(-9.6623653e-27), "J T^-1", float64(2.3e-33)}, "neutron mag. mom. to Bohr magneton ratio": []any{float64(-0.00104187565), "", float64(2.5e-10)}, "neutron mag. mom. to nuclear magneton ratio": []any{float64(-1.91304276), "", float64(4.5e-07)}, "neutron mass": []any{float64(1.67492750056e-27), "kg", float64(8.5e-37)}, "neutron mass energy equivalent": []any{float64(1.50534976514e-10), "J", float64(7.6e-20)}, "neutron mass energy equivalent in MeV": []any{float64(939.56542194), "MeV", float64(4.8e-07)}, "neutron mass in u": []any{float64(1.00866491606), "u", float64(4e-10)}, "neutron molar mass": []any{float64(0.00100866491712), "kg mol^-1", float64(5.1e-13)}, "neutron relative atomic mass": []any{float64(1.00866491606), "", float64(4e-10)}, "neutron to shielded proton mag. mom. ratio": []any{float64(-0.68499694), "", float64(1.6e-07)}, "neutron-electron mag. mom. ratio": []any{float64(0.00104066884), "", float64(2.4e-10)}, "neutron-electron mass ratio": []any{float64(1838.683662), "", float64(7.4e-07)}, "neutron-muon mass ratio": []any{float64(8.89248408), "", float64(2e-07)}, "neutron-proton mag. mom. ratio": []any{float64(-0.68497935), "", float64(1.6e-07)}, "neutron-proton mass difference": []any{float64(2.30557461e-30), "kg", float64(6.7e-37)}, "neutron-proton mass difference energy equivalent": []any{float64(2.07214712e-13), "J", float64(6e-20)}, "neutron-proton mass difference energy equivalent in MeV": []any{float64(1.29333251), "MeV", float64(3.8e-07)}, "neutron-proton mass difference in u": []any{float64(0.00138844948), "u", float64(4e-10)}, "neutron-proton mass ratio": []any{float64(1.00137841946), "", float64(4e-10)}, "neutron-tau mass ratio": []any{float64(0.528779), "", float64(3.6e-05)}, "nuclear magneton": []any{float64(5.0507837393e-27), "J T^-1", float64(1.6e-36)}, "nuclear magneton in K/T": []any{float64(0.00036582677706), "K T^-1", float64(1.1e-13)}, "nuclear magneton in MHz/T": []any{float64(7.6225932188), "MHz T^-1", float64(2.4e-09)}, "nuclear magneton in eV/T": []any{float64(3.15245125417e-08), "eV T^-1", float64(9.8e-18)}, "nuclear magneton in inverse meter per tesla": []any{float64(0.0254262341009), "m^-1 T^-1", float64(7.9e-12)}, "proton Compton wavelength": []any{float64(1.3214098536e-15), "m", float64(4.1e-25)}, "proton charge to mass quotient": []any{float64(95788331.43), "C kg^-1", float64(0.03)}, "proton g factor": []any{float64(5.5856946893), "", float64(1.6e-09)}, "proton gyromag. ratio": []any{float64(267522187.08), "s^-1 T^-1", float64(0.11)}, "proton gyromag. ratio in MHz/T": []any{float64(42.577478461), "MHz T^-1", float64(1.8e-08)}, "proton mag. mom.": []any{float64(1.41060679545e-26), "J T^-1", float64(6e-36)}, "proton mag. mom. to Bohr magneton ratio": []any{float64(0.0015210322023), "", float64(4.5e-13)}, "proton mag. mom. to nuclear magneton ratio": []any{float64(2.79284734463), "", float64(8.2e-10)}, "proton mag. shielding correction": []any{float64(2.56715e-05), "", float64(4.1e-09)}, "proton mass": []any{float64(1.67262192595e-27), "kg", float64(5.2e-37)}, "proton mass energy equivalent": []any{float64(1.50327761802e-10), "J", float64(4.7e-20)}, "proton mass energy equivalent in MeV": []any{float64(938.27208943), "MeV", float64(2.9e-07)}, "proton mass in u": []any{float64(1.0072764665789), "u", float64(8.3e-12)}, "proton molar mass": []any{float64(0.00100727646764), "kg mol^-1", float64(3.1e-13)}, "proton relative atomic mass": []any{float64(1.0072764665789), "", float64(8.3e-12)}, "proton rms charge radius": []any{float64(8.4075e-16), "m", float64(6.4e-19)}, "proton-electron mass ratio": []any{float64(1836.152673426), "", float64(3.2e-08)}, "proton-muon mass ratio": []any{float64(8.88024338), "", float64(2e-07)}, "proton-neutron mag. mom. ratio": []any{float64(-1.45989802), "", float64(3.4e-07)}, "proton-neutron mass ratio": []any{float64(0.99862347797), "", float64(4e-10)}, "proton-tau mass ratio": []any{float64(0.528051), "", float64(3.6e-05)}, "quantum of circulation": []any{float64(0.00036369475467), "m^2 s^-1", float64(1.1e-13)}, "quantum of circulation times 2": []any{float64(0.00072738950934), "m^2 s^-1", float64(2.3e-13)}, "reduced Compton wavelength": []any{float64(3.8615926744e-13), "m", float64(1.2e-22)}, "reduced Planck constant": []any{float64(1.0545718176461565e-34), "J s", float64(0.0)}, "reduced Planck constant in eV s": []any{float64(6.582119569509066e-16), "eV s", float64(0.0)}, "reduced Planck constant times c in MeV fm": []any{float64(197.32698045930246), "MeV fm", float64(0.0)}, "reduced muon Compton wavelength": []any{float64(1.867594306e-15), "m", float64(4.2e-23)}, "reduced neutron Compton wavelength": []any{float64(2.100194152e-16), "m", float64(1.1e-25)}, "reduced proton Compton wavelength": []any{float64(2.10308910051e-16), "m", float64(6.6e-26)}, "reduced tau Compton wavelength": []any{float64(1.110538e-16), "m", float64(7.5e-21)}, "second radiation constant": []any{float64(0.014387768775039339), "m K", float64(0.0)}, "shielded helion gyromag. ratio": []any{float64(203789460.78), "s^-1 T^-1", float64(0.18)}, "shielded helion gyromag. ratio in MHz/T": []any{float64(32.434100033), "MHz T^-1", float64(2.8e-08)}, "shielded helion mag. mom.": []any{float64(-1.07455311035e-26), "J T^-1", float64(9.3e-36)}, "shielded helion mag. mom. to Bohr magneton ratio": []any{float64(-0.00115867149457), "", float64(9.4e-13)}, "shielded helion mag. mom. to nuclear magneton ratio": []any{float64(-2.1274977624), "", float64(1.7e-09)}, "shielded helion to proton mag. mom. ratio": []any{float64(-0.76176657721), "", float64(6.6e-10)}, "shielded helion to shielded proton mag. mom. ratio": []any{float64(-0.7617861334), "", float64(3.1e-09)}, "shielded proton gyromag. ratio": []any{float64(267515319.4), "s^-1 T^-1", float64(1.1)}, "shielded proton gyromag. ratio in MHz/T": []any{float64(42.57638543), "MHz T^-1", float64(1.7e-07)}, "shielded proton mag. mom.": []any{float64(1.410570583e-26), "J T^-1", float64(5.8e-35)}, "shielded proton mag. mom. to Bohr magneton ratio": []any{float64(0.0015209931551), "", float64(6.2e-12)}, "shielded proton mag. mom. to nuclear magneton ratio": []any{float64(2.792775648), "", float64(1.1e-08)}, "shielding difference of d and p in HD": []any{float64(1.9877e-08), "", float64(1e-12)}, "shielding difference of t and p in HT": []any{float64(2.3945e-08), "", float64(2e-12)}, "speed of light in vacuum": []any{float64(299792458.0), "m s^-1", float64(0.0)}, "standard acceleration of gravity": []any{float64(9.80665), "m s^-2", float64(0.0)}, "standard atmosphere": []any{float64(101325.0), "Pa", float64(0.0)}, "standard-state pressure": []any{float64(100000.0), "Pa", float64(0.0)}, "tau Compton wavelength": []any{float64(6.97771e-16), "m", float64(4.7e-20)}, "tau energy equivalent": []any{float64(1776.86), "MeV", float64(0.12)}, "tau mass": []any{float64(3.16754e-27), "kg", float64(2.1e-31)}, "tau mass energy equivalent": []any{float64(2.84684e-10), "J", float64(1.9e-14)}, "tau mass in u": []any{float64(1.90754), "u", float64(0.00013)}, "tau molar mass": []any{float64(0.00190754), "kg mol^-1", float64(1.3e-07)}, "tau-electron mass ratio": []any{float64(3477.23), "", float64(0.23)}, "tau-muon mass ratio": []any{float64(16.817), "", float64(0.0011)}, "tau-neutron mass ratio": []any{float64(1.89115), "", float64(0.00013)}, "tau-proton mass ratio": []any{float64(1.89376), "", float64(0.00013)}, "triton g factor": []any{float64(5.95792493), "", float64(1.2e-08)}, "triton mag. mom.": []any{float64(1.5046095178e-26), "J T^-1", float64(3e-35)}, "triton mag. mom. to Bohr magneton ratio": []any{float64(0.0016223936648), "", float64(3.2e-12)}, "triton mag. mom. to nuclear magneton ratio": []any{float64(2.978962465), "", float64(5.9e-09)}, "triton mass": []any{float64(5.0073567512e-27), "kg", float64(1.6e-36)}, "triton mass energy equivalent": []any{float64(4.5003878119e-10), "J", float64(1.4e-19)}, "triton mass energy equivalent in MeV": []any{float64(2808.92113668), "MeV", float64(8.8e-07)}, "triton mass in u": []any{float64(3.01550071597), "u", float64(1e-10)}, "triton molar mass": []any{float64(0.00301550071913), "kg mol^-1", float64(9.4e-13)}, "triton relative atomic mass": []any{float64(3.01550071597), "", float64(1e-10)}, "triton to proton mag. mom. ratio": []any{float64(1.0666399189), "", float64(2.1e-09)}, "triton-electron mass ratio": []any{float64(5496.92153551), "", float64(2.1e-07)}, "triton-proton mass ratio": []any{float64(2.99371703403), "", float64(1e-10)}, "unified atomic mass unit": []any{float64(1.66053906892e-27), "kg", float64(5.2e-37)}, "vacuum electric permittivity": []any{float64(8.8541878188e-12), "F m^-1", float64(1.4e-21)}, "vacuum mag. permeability": []any{float64(1.25663706127e-06), "N A^-2", float64(2e-16)}, "von Klitzing constant": []any{float64(25812.807459304506), "ohm", float64(0.0)}, "weak mixing angle": []any{float64(0.22305), "", float64(0.00023)}}

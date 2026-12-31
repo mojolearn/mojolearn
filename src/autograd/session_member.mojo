@@ -1769,6 +1769,10 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         swap(arguments, asked.arguments)
         var words = s[].fnn.bind(name, positional^, arguments^, listed^, FnBlock(arrays.arrays, arrays.count,
                                  arrays.ranks, arrays.shapes, arrays.dtypes), slot[].hs)
+        # lane w1250: a function over an estimator that is taken apart as its nodes: decided when its signature was read
+        # (autograd/function_bind.mojo `fn_composed_word`), one word a call; a session that records nothing takes none apart
+        # (`member_composed`)
+        composing = composing or s[].fnn.composes
         var first = s[].op(OPS_FUNCTION, slot[].hs, words, slot[].fs)
         # the answer's tensors, their names beside them, and how many of them it unpacks into: a language gives the
         # tensor itself for one, a tuple with names for several; the class of each that is an estimator, and which one the

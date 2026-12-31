@@ -23,8 +23,8 @@ dense argument has its ordinary gradient. `SparseArg` is either one: its values,
 
 THE CONDITIONS, refused in words before any gradient is written: a solver that did not converge (its own info or istop), two equal
 eigenvalues among those answered, onenormest's estimate below the greatest column sum, a singular system.
-REFUSED for these arguments: a sparse right side, a generalized problem (M, B), more rows than the dense forms serve, spilu (which
-entries it drops changes with the values: a preconditioner). A solver's start and preconditioner do not move its answer
+spilu is spectral/rules_incomplete.mojo's: its elimination step by step, the entries it left out standing.
+REFUSED for these arguments: a sparse right side, a generalized problem (M, B), more rows than the dense forms serve. A solver's start and preconditioner do not move its answer
 (spectral/rule_rows_sparse.mojo SPARSE_CONSTANTS).
 
 CARE: once per node, output and set of shapes; the loops are over a call's arguments, a power's bits and a grid of times. State:
@@ -42,9 +42,10 @@ from autograd.rule_sparse import (
 from autograd.rule_text import rule_row, rule_value_text as _value_text
 from core.c_array_block import C_SPARSE_COO, C_SPARSE_CSR
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT
+from spectral.rules_incomplete import incomplete_factors
 
 comptime SPARSE_NAMES: StaticString = """
-sparse.linalg.spsolve,sparse.linalg.spsolve_triangular,sparse.linalg.splu_solve,sparse.linalg.splu,sparse.linalg.factorized
+sparse.linalg.spsolve,sparse.linalg.spsolve_triangular,sparse.linalg.splu_solve,sparse.linalg.splu,sparse.linalg.factorized,sparse.linalg.spilu
 sparse.linalg.cg,sparse.linalg.bicgstab,sparse.linalg.gmres,sparse.linalg.minres,sparse.linalg.bicg,sparse.linalg.cgs,sparse.linalg.tfqmr,sparse.linalg.qmr,sparse.linalg.lgmres,sparse.linalg.gcrotmk
 sparse.linalg.lsqr,sparse.linalg.lsmr
 sparse.linalg.inv,sparse.linalg.expm,sparse.linalg.matrix_power,sparse.linalg.norm,sparse.linalg.onenormest
@@ -66,11 +67,11 @@ def sparse_find(name: String) raises -> Int:
 
 def sparse_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
-    if name == "sparse.linalg.spilu":
-        return String(". An incomplete factorization drops entries by their size, so its factors jump where one is dropped: it is "
-                      + "a preconditioner, and a solve does not move with it. splu has a rule")
     if sparse_find(name) < 0:
         return String("")
+    if name.endswith(".spilu"):
+        return String(". Its rule serves the values of L and U in the stored values of A, the entries left out standing, for an order of "
+                      + "at most 256: gradients with respect to A")
     if name.endswith(".eigsh") or name.endswith(".eigs") or name.endswith(".svds") or name.endswith(".lobpcg"):
         return String(". Its rule serves the values of a standard problem (no M, B or Y), and the vectors for an order of at most 512, "
                       + "with respect to whichever of A and args it takes (args: the numbers of an A that is a LinearOperator, for the "
@@ -129,7 +130,8 @@ def sparse_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[I
     if _iterates(name) and call.output == 0:
         outputs.append(STATED_WHOLE + 1)  # (info, istop)
         dims.append(List[Int]())
-    elif (name.endswith(".splu") or name.endswith(".factorized")) and (call.output == 7 or call.output == 8):
+    elif ((name.endswith(".splu") or name.endswith(".factorized") or name.endswith(".spilu"))
+          and (call.output == 7 or call.output == 8)):
         # (of seven outputs, part j of output k is number k + 7 (j + 1): L's values 7, its indices 14 and offsets 21; U's one more)
         outputs = [STATED_WHOLE + call.output + 7, STATED_WHOLE + call.output + 14, STATED_WHOLE + 2, STATED_WHOLE + 3]
         dims = [[count], [n + 1], [n], [n]]
@@ -209,6 +211,8 @@ def sparse_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return _eigen_pairs(call, s, a)
     if name.endswith(".splu") or name.endswith(".factorized"):
         return _factors(call, s, a)
+    if name.endswith(".spilu"):
+        return incomplete_factors(call, s, a)
     if name.endswith(".onenormest"):
         return _estimate(call, s, a)
     if name.endswith(".inv") or name.endswith(".expm") or name.endswith(".matrix_power"):

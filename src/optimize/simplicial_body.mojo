@@ -57,6 +57,13 @@ def _corners(n: Int, cells: Int) -> Int:
 @always_inline
 def simplicial_value_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Vertex t's place in the unit box, and the value there."""
+    simplicial_place(t, q, s)
+    pool_value_unit(t, a, q, s, ws)
+
+
+@always_inline
+def simplicial_place(t: Int, q: PI, s: PF):
+    """Vertex t's place in the unit box."""
     var n = Int(q[unsafe_offset=PQ_N])
     var cells = Int(s[unsafe_offset=Int(q[unsafe_offset=PQ_ROOM]) * (n + 2) + PS_LEN])
     var corners = _corners(n, cells)
@@ -68,7 +75,6 @@ def simplicial_value_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     for j in range(n):  # small-loop(over the variables)
         p[unsafe_offset=j] = _nd_mul(Float32(2 * (rest % base) + (1 if centre else 0)), scale)
         rest = rest // base
-    pool_value_unit(t, a, q, s, ws)
 
 
 @always_inline

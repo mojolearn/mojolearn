@@ -1,0 +1,8 @@
+diff --git a/tsa/rules_stl.mojo b/tsa/rules_stl.mojo
+--- a/tsa/rules_stl.mojo
++++ b/tsa/rules_stl.mojo
+@@ -72,3 +72,3 @@
+     # (counted from `reach` places before the first, so that no place is below 0)
+-    var at = _formula(p, String("q=t-r+b; t-(q-c*floor(q/c))+2*b"), names, values, List[String]())[0]
++    var at = _formula(p, String("q=t-r+b+1; t-(q-c*floor(q/c))+2*b"), names, values, List[String]())[0]  # SABOTAGE w1249a-band-shifted
+     var each = p.mul(p.reshape(part, [count, n, 1]), p.reshape(p.transpose(g), [1, n, rows]))

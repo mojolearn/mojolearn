@@ -1,0 +1,9 @@
+diff --git a/image/rules_registration.mojo b/image/rules_registration.mojo
+--- a/image/rules_registration.mojo
++++ b/image/rules_registration.mojo
+@@ -310,4 +310,4 @@
+     else:
+         var a = _matrix_of(s, rank, rigid, main).a
+-        made = a if call.output == 0 else s.p.sub(s.p.add(middle, shift), s.p.matmul(a, middle))
++        made = a if call.output == 0 else s.p.sub(s.p.add(middle, s.hold(shift)), s.p.matmul(a, middle))  # SABOTAGE w1250-shift-forgotten
+     made = s.p.line(made)

@@ -25,7 +25,7 @@ from core.fn_f5_shared import f5_lent
 from optimize.device import opt_place
 from optimize.iterates_run import opt_iterates, opt_one_start
 from optimize.lent_parts import LentParts, opt_bound_words
-from optimize.asked_methods_run import AskedAnswers, asked_method_solve  # lane w1254
+from optimize.asked_methods_run import AskedAnswers, KeptIterates, asked_method_solve  # lane w1254
 from optimize.asked_run import AskedObjective
 from optimize.difference_body import DIFF_COMPLEX, DIFF_EXACT, DIFF_KEPT
 from optimize.fn_shared import OptOptions, opt_int, opt_put, opt_unknown
@@ -512,9 +512,6 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     if o.trace and r.is_batch:
         raise Error(opt_one_start(where))
     if asked.on:
-        if o.trace:
-            raise Error("ValueError: " + where + ": options['return_all'] is not answered for an objective whose "
-                        + "program calls a function of the library")
         if scheme == DIFF_COMPLEX:
             raise Error("ValueError: " + where + ": " + HESS_CS_ASKED)
     var ints = List[Int](length=MW_LEN, fill=0)
@@ -589,6 +586,7 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         ints.append(r.lent | 1 << 3 | (1 << 4 if method != MIN_POWELL else 0) | (1 << 7 if matrix else 0))
         opt_bound_words(ints, r.bound)
     var info = List[Float32](length=r.batch * XI_LEN, fill=Float32(0))
+    var visited = List[ResultArray]()
     if rules.given():
         var p = TrustData(n, r.m, r.kind, r.batch)
         p.x0 = r.x0
@@ -607,15 +605,19 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     elif asked.on:
         var taken = AskedObjective()
         swap(taken, asked)
+        var iterates = KeptIterates()
+        if o.trace:  # lane w1264: options['return_all'], kept as the rounds pass
+            iterates = KeptIterates(method, lent_home(r.x0, n) if r.lent & 1 != 0 else f5_lent[DType.float32](r.x0, n))
         asked_method_solve[not MEMBER_ROUTE_COLUMN_HOST](
             ints, o.f, r.x0, r.lent & 1 != 0, bounds, r.start, taken^,
-            AskedAnswers(x_addr, g_addr if method != MIN_POWELL else 0, mat_addr if matrix else 0, stays), info, where)
+            AskedAnswers(x_addr, g_addr if method != MIN_POWELL else 0, mat_addr if matrix else 0, stays), info, iterates, where)
+        if o.trace:
+            visited.append(iterates.field(Int(info[XI_ITER])))
     else:
         _ = native_descriptor_call(table, OPT_OP_MIN_METHOD,
                                    [r.x0, r.a, r.b, x_addr, g_addr, Int(info.unsafe_ptr()),
                                     Int(bounds.unsafe_ptr()), mat_addr], ints, o.f)
-    var visited = List[ResultArray]()
-    if o.trace:
+    if o.trace and len(visited) == 0:
         var first = lent_home(r.x0, n) if r.lent & 1 != 0 else f5_lent[DType.float32](r.x0, n)
         visited.append(opt_iterates(table, OPT_OP_MIN_METHOD, r.x0, r.a, r.b, Int(bounds.unsafe_ptr()), ints, o.f, first,
                                     r.start, matrix, Int(info[XI_ITER]), 1))

@@ -13,6 +13,25 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`stats.sampling.numerical_inverse_ppf`** inverts a density in one call with gradients in the probabilities, the shape parameters, `loc`
   and `scale`: draws of a distribution that a recorded program can learn.
 
+### Gradients of searches, tables and optimizer steps
+
+In a recorded `Session`, with the choices a call makes (which rows are nearest, which are kept, who is at risk) held as they are:
+
+- **Optimizers**: `step_functional(params, grads)`, new on every optimizer, answers the parameters after one step and carries the gradient in
+  the parameters, the gradients and the settings given as tensors (`lr`, `betas`, `weight_decay`, ...); `Lion`'s, a sign, in the parameters,
+  `lr` and `weight_decay`. `GradScaler.scale` has a gradient too.
+- **Nearest rows**: the distances of `IVFIndex`, `IVFSQIndex`, `IVFPQIndex`, `IVFRaBitQIndex` and `CagraIndex`, `refine`, `knn_graph`,
+  `neighbors_graph` and `spatial_neighbors`, and the cells `KNNImputer` fills.
+- **Fitted estimators**: the codes and distances of `SelfOrganizingMap` and `FlowSOM`, the quality of a `Louvain` or `Leiden` partition,
+  `HighlyVariableGenes`' tables, `TfidfTransformer`'s weights, `SCVI`'s latent mean, `CategoricalNB` in the sample weights, `DARTRegressor` in the
+  targets, `HistGradientBoostingRegressor` and `HistGradientBoostingClassifier` in the sample weights and the regressor's targets, `OneVsOneClassifier`'s decisions, `SplitConformalClassifier`'s scores, and the curves of `KaplanMeierFitter` and `AalenJohansenFitter`
+  in the weights.
+- **Scores under shuffles**: `inspection.permutation_importance` and the scores of `model_selection.permutation_test_score`.
+- **Functions**: `causal.uplift_curve` and `causal.qini_curve` in the outcomes, `causal.trim_propensity`, the log-rank tests, `survival.add_covariate_to_timeline`,
+  `woe_transform`, `scorecard_score`, `ecg.hrv_time_domain`, `covariance.fast_mcd`, `sparse.linalg.spilu`, `optimize.bracket`,
+  `optimize.line_search`, `optimize.quadratic_assignment`, `resample.monte_carlo_integrate`, `nn.init.calculate_gain`, and `medimg`'s registrations
+  and surface distances.
+
 ### Gradients of distributions and tests
 
 - In a recording Session the densities that are a sum or an integral carry gradients in `x`, `loc`, `scale` and their real shapes:

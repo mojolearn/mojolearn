@@ -17,6 +17,7 @@ from core.split_unit_names import SPLIT_UNIT_PREPSEL
 from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
 from x_prep.rule_rows_transformers import rule_rows_transformers
+from x_prep.rule_rows_genes import rule_rows_genes
 # wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
 # (core/member_schema_rows_prepsel.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
@@ -71,6 +72,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
         var made = rule_made_at(split_int(aa, na, 1))
         var handled = rule_rows_transformers(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:  # the tables of counts
+            handled = rule_rows_genes(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         split_put_result(result, 1 if handled else 0)
         return
     var family = split_int(pp, np, 0)

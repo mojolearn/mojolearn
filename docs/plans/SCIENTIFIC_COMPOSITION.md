@@ -1182,6 +1182,30 @@ operations, `stats.ttest_ind` between two clusters' residuals. Beside it: `-grad
 by name), `-two-states`, `-nested-arguments`, `-estimator-program`, `-node-is-the-single-call`, `-pipeline-node`. Fault
 arms: `w887-state-stale`, `w887-zero-gradient`, `w887-rule-factors`, and the recut `pipe-skip`.
 
+### Owed rules of the searches, tables, steps and shuffles (lane w1250, 2026-12-31; written, not compiled, not run)
+
+What the engine gained for them, beside the rules themselves (each in its family's own file):
+
+- **A fit whose tensors are named** (`autograd/rule_door.mojo` RULE_FIT_NAMED): the arrays a state was fitted on reach a statement as
+  `@fit:<argument>` (survival's weights, a conformal classifier's rows).
+- **The settings a state was made with as tensors** (`autograd/member_family.mojo` `reads_settings`, `@set:<name>`): one step of an optimizer
+  moves with its rate. `step_functional` is the step as a function; its output `state_before` holds the state the step started from.
+- **A search written again step by step** (`optimize/rules_searches.mojo`): the call's record counts its evaluations (`RuleCall.extent`), and
+  the chain is run again for that many with its decisions standing.
+- **Shares asked of the training itself** (`x_cluster/rules_som.mojo`): the rows with 2^-60 I beside them, fitted once more.
+- **Functions over an estimator taken apart** (`autograd/member_compose.mojo`, `shuffled` and `crossed`): permutation_importance and
+  permutation_test_score as nodes of the estimator's own predictions, fits and metrics, at the function's own shuffles.
+
+- **What an answer steps with is refused, never answered 0** (`autograd/function_rule_rows.mojo` `wants_only`): a statement names the
+  arguments its answer moves with; a gradient in another (the scores of an uplift curve, the times of a survival curve, the gradients of
+  Lion) is refused in the family's words. `perfect_uplift_curve`, `perfect_qini_curve`, `uplift_auc_score` and `qini_auc_score` take
+  outcomes of 0 and 1 alone and have a reason instead of a rule (`core/schema/gradient_reasons.tsv`).
+- **HistGradientBoosting's pair** joins the boosters' stages (`gbdt/rules_stages.mojo`); its leaves are read by `leaf_nodes`, which Python does
+  not show.
+
+Tests: `identity.w1250.*` and `identity.w1250a.*` (a value worked by hand and a central difference for every name); fault arms `w1250-*`,
+`w1250a-*`.
+
 ## (g) A solver takes a program that calls the library (lane w1245, 2026-12-31; written, not compiled, not run)
 
 The gap of part (c)'s last row: `usermodel/` refused every program that holds a function node, so no optimizer, root
@@ -1262,3 +1286,11 @@ with J^T of one replay), so a program of several values has its Jacobian there, 
   quadratures: the program's slopes as a form of it, one pull a node (`optimize/points_form.mojo`). `find_minimum`, `differentiate`, `odr`:
   second derivatives as differences of two pulls, step 0.0049 max(1, |x|), about four digits.
 - Not served: the gradient of `differentiate.hessian`, a third derivative: refused in words. Records: `~/mojolearn-evidence/w1265/`.
+
+THE GLOBAL SEARCHES AND THE LAST HELPERS OF `optimize` (lane w1264, 2026-12-31; written, not compiled, not run), by the two forms above.
+- `differential_evolution`, `brute`, `direct`, `shgo`'s sample, `approx_fprime`, `check_grad`: a launch asks, one replay of its points, a
+  launch takes (`optimize/many_asked_cells.mojo`, `many_asked.mojo`, over `points_asked_run.mojo`). The constraint of the first and of `shgo` too.
+- `line_search`, `basinhopping`, `dual_annealing`: rounds (`optimize/asked_search.mojo`). A walk's whole local search is ONE ASK of a kind
+  of its own, answered by `minimize` (`optimize/asked_walk.mojo`), so no local method is instantiated in the walk's kernel again.
+- `minimize`'s `return_all`: the iterates are read from the steps the rounds save.
+- Records: `~/mojolearn-evidence/w1264/`.

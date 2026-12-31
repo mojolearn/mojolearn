@@ -1,0 +1,10 @@
+diff --git a/scvi/rules_latent.mojo b/scvi/rules_latent.mojo
+--- a/scvi/rules_latent.mojo
++++ b/scvi/rules_latent.mojo
+@@ -80,5 +80,5 @@
+         var told = _column(s, codes) if codes >= 0 else s.p.full([n, 1], Float32(0))
+         beside = s.hold(s.p.compare(RULE_EQ, told, _row(s, _counting(s.p, cfg.batches))))
+-    var h = s.formula(String("log(x+1)"), [String("x")], [x])
++    var h = s.p.add(s.hold(s.formula(String("log(x+1)-x"), [String("x")], [x])), x)  # SABOTAGE w1250-counts-as-they-are
+     var at = 0
+     for i in range(cfg.layers):  # driver-loop: over encoder layers (model structure)

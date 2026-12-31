@@ -1,9 +1,9 @@
 diff --git a/optimize/tools_body.mojo b/optimize/tools_body.mojo
 --- a/optimize/tools_body.mojo
 +++ b/optimize/tools_body.mojo
-@@ -85,7 +85,7 @@
-                               a[unsafe_offset=LF_C1], a[unsafe_offset=LF_C2], g, Float32(0), Float32(0), _nd_inf(), xt, gt, tmp, st,
-                               Int(q[unsafe_offset=LQ_BRACKETS]))
+@@ -105,7 +105,7 @@
+             if ask_pending(state) != ASK_RUNNING:
+                 return
      s[unsafe_offset=LI_OK] = Float32(1 if ok else 0)
 -    s[unsafe_offset=LI_STEP] = st[unsafe_offset=ST_STEP] if ok else Float32(0)
 +    s[unsafe_offset=LI_STEP] = _nd_mul(Float32(2), st[unsafe_offset=ST_STEP]) if ok else Float32(0)  # SABOTAGE (w750-line-step-doubled)

@@ -573,6 +573,8 @@ class GradientBoosting(_SavedEstimator):
         """The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees."""
     def get_leaf_values(self) -> NDArray:
         """Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf."""
+    def calc_leaf_indexes(self, X: ArrayLike) -> NDArray:
+        """The leaf each row of X reaches in every tree of the fitted model, float64 of shape (n_samples, n_trees): the leaf's place among its tree's leaves, 0 first, as CatBoost's method of this name numbers them: in a symmetric tree the sum of 2**k over the splits k whose condition the row meets, the first split k = 0."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     n_features_in_: int
@@ -863,6 +865,8 @@ class OrderedRMSE(_SavedEstimator):
         """The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees."""
     def get_leaf_values(self) -> NDArray:
         """Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf."""
+    def calc_leaf_indexes(self, X: ArrayLike) -> NDArray:
+        """The leaf each row of X reaches in every tree of the fitted model, float64 of shape (n_samples, n_trees): the leaf's place among its tree's leaves, 0 first, as CatBoost's method of this name numbers them: the sum of 2**k over the splits k whose condition the row meets, the first split k = 0."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     def model_sha256(self) -> str:

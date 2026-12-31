@@ -83,6 +83,7 @@ comptime DS_SCALE = 3
 comptime DS_MEAN = 4
 comptime DS_INFINITE = 5  # 1: a member's value is not finite
 comptime DS_NFEV = 6      # the evaluations, in units of 1 (their sum is the caller's without constraints)
+comptime DS_LEAD = 7      # updating='immediate' of a program that calls the library: the best member so far (lane w1264)
 comptime DS_PARTS = 8     # the chunks' words
 comptime DE_PART = 6      # one chunk's: sum, infinite, best member, its violation, its value, evaluations
 comptime DS_LEN = DS_PARTS + DE_CHUNKS * DE_PART
@@ -126,29 +127,41 @@ def de_position(u: PF, a: PF, q: PI, x: PF):
 
 
 @always_inline
+def de_violations(c: PF, a: PF, q: PI, e: PF) -> Float32:
+    """How far the constraint's values c lie outside its limits, into e's words behind the first; their sum."""
+    var rules = Int(q[unsafe_offset=DQ_RULE_COUNT])
+    var limits = a.unsafe_offset(Int(q[unsafe_offset=DQ_RULE_LIMITS]))
+    var total = Float32(0)
+    for k in range(rules):  # small-loop(over the rules)
+        var under = _nd_sub(limits[unsafe_offset=k], c[unsafe_offset=k])
+        var over = _nd_sub(c[unsafe_offset=k], limits[unsafe_offset=rules + k])
+        var v = (under if under > Float32(0) else Float32(0))
+        v = _nd_add(v, over if over > Float32(0) else Float32(0))
+        if opt_is_nan(c[unsafe_offset=k]):
+            v = _nd_inf()
+        e[unsafe_offset=1 + k] = v
+        total = _nd_add(total, v)
+    return total
+
+
+@always_inline
+def de_worth(f: Float32) -> Float32:
+    """E2."""
+    return _nd_inf() if opt_is_nan(f) else f
+
+
+@always_inline
 def _score(u: PF, a: PF, q: PI, x: PF, own: PF, e: PF) -> Bool:
-    """The value of a member (inf when it breaks a rule) and its violations into e; whether the program ran."""
+    """The value of a member (inf when it breaks a rule) and its violations into e; whether the program ran. (Of a function or a
+    constraint that calls the library, lane w1264: optimize/many_asked_cells.mojo `_ask_value`.)"""
     var rules = Int(q[unsafe_offset=DQ_RULE_COUNT])
     de_position(u, a, q, x)
     if rules > 0:
-        var c = own
-        var limits = a.unsafe_offset(Int(q[unsafe_offset=DQ_RULE_LIMITS]))
-        um_outputs(a.unsafe_offset(Int(q[unsafe_offset=DQ_RULES])), own.unsafe_offset(rules), x, c)
-        var total = Float32(0)
-        for k in range(rules):  # small-loop(over the rules)
-            var under = _nd_sub(limits[unsafe_offset=k], c[unsafe_offset=k])
-            var over = _nd_sub(c[unsafe_offset=k], limits[unsafe_offset=rules + k])
-            var v = (under if under > Float32(0) else Float32(0))
-            v = _nd_add(v, over if over > Float32(0) else Float32(0))
-            if opt_is_nan(c[unsafe_offset=k]):
-                v = _nd_inf()
-            e[unsafe_offset=1 + k] = v
-            total = _nd_add(total, v)
-        if total > Float32(0):
+        um_outputs(a.unsafe_offset(Int(q[unsafe_offset=DQ_RULES])), own.unsafe_offset(rules), x, own)
+        if de_violations(own, a, q, e) > Float32(0):
             e[unsafe_offset=0] = _nd_inf()
             return False
-    var f = um_value(a.unsafe_offset(Int(q[unsafe_offset=DQ_PLAN])), own.unsafe_offset(rules), x)
-    e[unsafe_offset=0] = _nd_inf() if opt_is_nan(f) else f
+    e[unsafe_offset=0] = de_worth(um_value(a.unsafe_offset(Int(q[unsafe_offset=DQ_PLAN])), own.unsafe_offset(rules), x))
     return True
 
 

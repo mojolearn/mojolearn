@@ -32,7 +32,10 @@ from optimize.direct_body import (
 from optimize.fn_shared import opt_put, opt_put_flag, opt_put_int, opt_put_one
 from optimize.global_fn_entry import _finite, _pairs, _two_sides, _vector
 from optimize.inner_call import InnerCall
-from optimize.rules_fn_run import RuledProblem, ruled_solve
+from optimize.asked_run import AskedObjective  # lane w1264: a function or a constraint that calls the library
+from optimize.many_asked import ManyAsked, many_asked_plan, many_descent, many_lay, many_plan, many_round
+from optimize.rules_fn_run import RuledProblem
+from optimize.search_cells import SU_POOL_ASK, SU_POOL_RULES_ASK, SU_POOL_RULES_TAKE, SU_POOL_TAKE, SU_SIMPLICIAL_ASK
 from optimize.search_cells import (
     SU_COMPLEX_POOL, SU_POOL, SU_POOL_RULES, SU_POOL_VALUE, SU_SIMPLICIAL_POOL, SU_SIMPLICIAL_VALUE,
 )
@@ -125,9 +128,13 @@ struct _Sample[DEVICE: Bool](Movable):
     var grown: List[SimplicialComplex]
     var work: Int    # one evaluation's scalar operations, about
     var ruled: Int   # the constraints' too; 0: none
+    var fun: ManyAsked[Self.DEVICE]    # lane w1264: the function and the constraint, where their programs call the library
+    var rules: ManyAsked[Self.DEVICE]
+    var span: Int    # and the points of one launch range then
 
     def __init__(out self, a: List[Float32], q: List[Int32], n: Int, form: Int, more: Int, rounds: Int, room: Int,
-                 scratch: Int, var table: QmcTable, var grown: List[SimplicialComplex], work: Int, ruled: Int) raises:
+                 scratch: Int, var table: QmcTable, var grown: List[SimplicialComplex], work: Int, ruled: Int,
+                 var fun: ManyAsked[Self.DEVICE], var rules: ManyAsked[Self.DEVICE], where: String) raises:
         self.n = n
         self.form = form
         self.more = more
@@ -149,6 +156,11 @@ struct _Sample[DEVICE: Bool](Movable):
                 links = max(links, len(grown[0].rounds[k].links))
             state = room * (n + 2) + PS_LEN + room + 1 + links
             each = max(links // max(room, 1), 1)
+        self.span = room
+        if fun.on or rules.on:
+            self.span = many_lay(fun, rules, room, 0, state, words, where)
+        self.fun = fun^
+        self.rules = rules^
         self.run = SearchRun[Self.DEVICE](a.copy(), words^, state, scratch, room, each)
         if form == _GROWN:
             var scale = Float32(1.0 / Float64(1 << grown[0].bits))  # (a power of two: exact)
@@ -183,12 +195,20 @@ struct _Sample[DEVICE: Bool](Movable):
                 words.append(Float32(r.links[e]))
         self.run.write(head, words)
         if self.form == _WHOLE:
-            self.run.run[SU_SIMPLICIAL_VALUE](points, self.work)
+            if self.fun.on:
+                many_round[SU_SIMPLICIAL_ASK, SU_POOL_TAKE](self.run, self.fun, points, self.span, self.work)
+            else:
+                self.run.run[SU_SIMPLICIAL_VALUE](points, self.work)
         else:
             if self.form == _SEQUENCE:
                 self.run.points(self.table, from_, points - from_, from_ * self.n)
-            self.run.run[SU_POOL_VALUE](points - from_, self.work)
-        if self.ruled > 0:
+            if self.fun.on:
+                many_round[SU_POOL_ASK, SU_POOL_TAKE](self.run, self.fun, points - from_, self.span, self.work)
+            else:
+                self.run.run[SU_POOL_VALUE](points - from_, self.work)
+        if self.rules.on:
+            many_round[SU_POOL_RULES_ASK, SU_POOL_RULES_TAKE](self.run, self.rules, points - from_, self.span, self.ruled)
+        elif self.ruled > 0:
             self.run.run[SU_POOL_RULES](points - from_, self.ruled)
         self.known = points
         if not flags:
@@ -226,17 +246,20 @@ struct _Sample[DEVICE: Bool](Movable):
 
 struct _Minima(Movable):
     """The local minima found, a row each, their values, and what they took. `scheme`: how the searches form the
-    constraint's Jacobian (difference_body.mojo DIFF_*)."""
+    constraint's Jacobian (difference_body.mojo DIFF_*); `asked`: the constraint, where its program calls the library (lane
+    w1264)."""
 
     var n: Int
     var scheme: Int
+    var asked: AskedObjective
     var x: List[Float32]
     var fun: List[Float32]
     var nfev: Int
 
-    def __init__(out self, n: Int, scheme: Int):
+    def __init__(out self, n: Int, scheme: Int, var asked: AskedObjective):
         self.n = n
         self.scheme = scheme
+        self.asked = asked^
         self.x = List[Float32]()
         self.fun = List[Float32]()
         self.nfev = 0
@@ -251,14 +274,11 @@ def _descend[DEVICE: Bool](call: SearchCall, starts: List[Float32], limits: List
     if len(rules) > 0:
         var p = RuledProblem(n)
         p.bounds = limits.copy()
-        p.slots_of(plan, List[Float32](), rules)
-        p.limits = sides.copy()
-        p.iq_scheme = found.scheme
         if call.q[unsafe_offset=S_OWN + 2] > 0:
             p.maxiter = call.q[unsafe_offset=S_OWN + 2]
         if c.ftol >= 0.0:
             p.acc = c.ftol
-        var answer = ruled_solve[DEVICE](p, starts, count, plan, List[Float32](), rules)
+        var answer = many_descent[DEVICE](call, p, starts, count, plan, rules, found.asked, sides, found.scheme)
         for e in range(count):  # driver-loop: over the starts (PACK of their answers)
             found.nfev += answer.nfev(e)
             found.fun.append(answer.fun(e))
@@ -391,7 +411,8 @@ def _form(kind: Int, n: Int, more: Int, planned: Int, open: Bool) -> Int:
 
 
 def _sample[DEVICE: Bool](call: SearchCall, a: List[Float32], q: List[Int32], n: Int, more: Int, planned: Int,
-                          open: Bool, work: Int, ruled: Int, rule_words: Int, mut short: Bool) raises -> _Sample[DEVICE]:
+                          open: Bool, plan: List[Float32], rules: List[Float32], rule_words: Int,
+                          mut short: Bool) raises -> _Sample[DEVICE]:
     """Room for `planned` rounds, or, where only a criterion ends them (`open`), for as many as fit (`short`)."""
     var kind = call.q[unsafe_offset=S_METHOD]
     var form = _form(kind, n, more, planned, open)
@@ -430,7 +451,8 @@ def _sample[DEVICE: Bool](call: SearchCall, a: List[Float32], q: List[Int32], n:
     var scratch = pool_scratch(n, slots, room) if form == _SEQUENCE else simplicial_scratch(n, slots)
     scratch = max(scratch, rule_words)
     var table = sobol_table(n, False, UInt64(0), on_device=DEVICE) if kind == 0 else halton_table(n, False, UInt64(0))
-    return _Sample[DEVICE](a, q, n, form, more, rounds, room, scratch, table^, grown^, work, ruled)
+    return _Sample[DEVICE](a, q, n, form, more, rounds, room, scratch, table^, grown^, len(plan) + n, len(rules),
+                           ManyAsked[DEVICE](plan, call.where), ManyAsked[DEVICE](rules, call.where), call.where)
 
 
 def shgo_run[DEVICE: Bool](call: SearchCall) raises:
@@ -440,7 +462,7 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     for j in range(n):  # admission: the bounds
         if not _finite(limits[j]) or not _finite(limits[n + j]) or not (limits[j] < limits[n + j]):
             raise call.refuse("the bounds must be finite, each lower one below its upper one")
-    var plan = call.objective(S_FUN, "func", n)
+    var plan = many_plan(call, S_FUN, "func", n)  # (lane w1264: of a function that calls the library, its asking plan)
     var sobol = call.q[unsafe_offset=S_METHOD] == 0
     var simplicial = call.q[unsafe_offset=S_METHOD] == 2
     var more = call.q[unsafe_offset=S_OWN]
@@ -463,6 +485,7 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     var rules = List[Float32]()
     var sides = List[Float32]()
     var rule_scheme = 0
+    var rule_asked = AskedObjective()
     var notes = SearchNotes()
     if call.q[unsafe_offset=S_FUN2] != 0:
         var constraint = search_constraint(call, "the constraint's function")  # (lane w813: a NonlinearConstraint too)
@@ -470,9 +493,13 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
         if ignored.byte_length() > 0:
             notes.add(ignored^, MEMBER_NOTICE_CATEGORY_OPTIMIZE)
         rule_scheme = constraint.jac  # (the local searches' SLSQP reads it, as minimize's)
-        swap(rules, constraint.plan)
+        swap(rule_asked, constraint.asked)
+        if rule_asked.on:  # lane w1264: a constraint that calls the library
+            rules = many_asked_plan(rule_asked, List[Float32](), n, call.where, "the constraint")
+        else:
+            swap(rules, constraint.plan)
+            call.variables(rules, "the constraint", n)
         swap(sides, constraint.limits)
-        call.variables(rules, "the constraint", n)
         if len(sides) == 0:
             sides = _two_sides(call, 5, 6, plan_values(rules))
     elif call.given(5) or call.given(6):
@@ -501,8 +528,8 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
         q[PQ_DROP] = Int32(1 if c.drop else 0)
         rule_words = n + len(sides) // 2 + plan_slots(rules)
     var short = False
-    var s = _sample[DEVICE](call, a, q, n, more, planned, open, len(plan) + n, len(rules), rule_words, short)
-    var found = _Minima(n, rule_scheme)
+    var s = _sample[DEVICE](call, a, q, n, more, planned, open, plan, rules, rule_words, short)
+    var found = _Minima(n, rule_scheme, rule_asked^)
     var pool = _Pool(n)
     var done = List[Bool]()
     var begun = List[Float32]()  # the starts done of whole triangulations, by their places: a vertex's number changes
@@ -518,7 +545,7 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
                 notes.add(call.where + ": the sample has reached the most points there are, " + String(s.room)
                           + ", before the options ended the search", MEMBER_NOTICE_CATEGORY_USER)
                 break
-            s = _sample[DEVICE](call, a, q, n, more, 2 * k, open, len(plan) + n, len(rules), rule_words, short)
+            s = _sample[DEVICE](call, a, q, n, more, 2 * k, open, plan, rules, rule_words, short)
             if k == s.rounds:
                 continue
         var last = not open and k + 1 == iters  # (with minimize_every_iter False the searches wait for the end)

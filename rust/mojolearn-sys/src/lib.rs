@@ -1155,6 +1155,12 @@ pub const MOJOLEARN_FUNCTION_PROCESS_STATE: i64 = 536870912;
 /// (nn.init's tensor, clip_grad_norm_'s gradients, an out=), so a language that tells a shared borrow from a mutable one
 /// lends that call's arrays mutably. The same bit in mojolearn_function_array's *dtypes marks each array it writes.
 pub const MOJOLEARN_FUNCTION_WRITES_IN_PLACE: i64 = 1073741824;
+/// A bit of mojolearn_function_describe's *flags: two calls of the function with equal arguments, given no array to write,
+/// answer equal words and do nothing else. A function without the bit declares nothing.
+pub const MOJOLEARN_FUNCTION_REPEATABLE: i64 = 134217728;
+/// A bit of mojolearn_function_describe's *flags, never without MOJOLEARN_FUNCTION_REPEATABLE: each element of every answer
+/// depends on the same element of the array arguments alone (they broadcast) and on the values that are no arrays.
+pub const MOJOLEARN_FUNCTION_ELEMENTWISE: i64 = 67108864;
 /// ZERO WIDTH (ABI 15, lane parity-api): *out_cols MOJOLEARN_COLS_ZERO_WIDTH says the output has *out_rows rows and NO
 /// column (scikit-learn's (n, 0): LinearDiscriminantAnalysis.transform of a fit whose projection has rank 0, alone or
 /// through a search's best_estimator_). It is never a buffer size: allocate nothing, and call
@@ -1517,7 +1523,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 602;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 689975522184683072;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 532808771388236960;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -9773,7 +9779,10 @@ extern "C" {
     /// MOJOLEARN_GIL_FREE when calls of it may run on several threads at once ("THREADS"). No function is traced for that
     /// yet: every function answers 0 today (one call of it at a time per process). *flags also carries
     /// MOJOLEARN_FUNCTION_PROCESS_STATE when the function reads or writes process state (lane fnfix), and
-    /// MOJOLEARN_FUNCTION_WRITES_IN_PLACE when it writes an array it is given (audit w682d). Every pointer may be NULL.
+    /// MOJOLEARN_FUNCTION_WRITES_IN_PLACE when it writes an array it is given (audit w682d). It carries
+    /// MOJOLEARN_FUNCTION_REPEATABLE when two calls with equal arguments, given no array to write, answer equal words and do
+    /// nothing else, and with it MOJOLEARN_FUNCTION_ELEMENTWISE when each element of its answers depends on the same element
+    /// of its array arguments alone. Every pointer may be NULL.
     pub fn mojolearn_function_describe(function: i64, n_params: *mut i64, n_arrays: *mut i64, n_outputs: *mut i64, devices: *mut i64, modes: *mut i64, flags: *mut i64) -> i64;
     /// Parameter `index`: as mojolearn_estimator_param answers an estimator's.
     pub fn mojolearn_function_param(function: i64, index: i64, name_buf: *mut c_char, name_cap: i64, reads: *mut i64, default_kind: *mut i64, default_number: *mut f64, text_buf: *mut c_char, text_cap: i64) -> i64;

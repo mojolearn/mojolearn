@@ -1,0 +1,10 @@
+diff --git a/optimize/rules_searches.mojo b/optimize/rules_searches.mojo
+--- a/optimize/rules_searches.mojo
++++ b/optimize/rules_searches.mojo
+@@ -187,5 +187,5 @@
+         var past = _test(s, String("l*i*lt(w,r)"), seen, values)                # (still falling: shift, then a golden step)
+         # the second evaluation of a step that has one
+-        var farther = s.formula(gold, [String("a"), String("b")], [xc, w])
++        var farther = s.formula(gold, [String("a"), String("b")], [s.hold(xc), w])  # SABOTAGE w1250-golden-step-still
+         var v = s.p.pick(again, onward, s.p.pick(past, farther, w))
+         var fv = _trial(call, s, program, asks, v, theta)

@@ -14,7 +14,7 @@ fold f trains on and holds out:
   learning_curve        both scores, fitted on the first rows of T_f, as many as each size says
   scorer_call           m(y, E's answer to X, sample_weight) of the fitted E it is given, in X, y and sample_weight, and through E's fit
 
-THE METRIC is the function of metrics the scorer's name stands for (SCORERS), of the predicted values or labels, of the probabilities, or
+THE METRIC is the function of metrics the scorer's name stands for (autograd/member_compose.mojo SCORERS), of the predicted values or labels, of the probabilities, or
 of the decision function (and where a class has none its second class's probability). One that counts labels moves with sample_weight
 alone; asked for X it is refused in words, never answered 0. Without a scorer: the estimator's own, R^2 of a regressor; without y its
 `score` of the rows.
@@ -27,23 +27,20 @@ NOT DONE, the call's own tensor standing and its backward refused in words that 
 that is another estimator; `params`; a shuffled or an incremental learning curve; folds of another splitter; more than 256 fits.
 
 CARE: a call whose tensors require no gradient pays one test a tensor. One that does fits the folds once more, as nodes, whose tape the
-backward reads. The loops are over folds, sizes and values. State: none. Unsafe memory operations: the row numbers handed to
-`upload_ids` by their address, alive past the copy."""
-from core.cast_in import CAST_KIND_SIGNED, CastIn
+backward reads. The loops are over folds, sizes and values. State: none. Unsafe memory operations: none."""
 from core.json_schema_value import json_number_value
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, json_count, json_float_text, json_item, json_kind, json_member, json_parse,
 )
-from core.verify_c import verify_c_param_names, verify_c_param_value, verify_c_state_class
+from core.verify_c import verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec
 from autograd.function_node import OPS_FUNCTION, fn_node_words
 from autograd.member_compose import (
-    _asks, _explain, _laid_as, _line_of, _member_run, _node, _own_value, _session,
+    SCORERS, _asks, _explain, _laid_as, _line_of, _member_run, _node, _own_value, _rows_tensor as _rows_of, _session, _settings_text,
 )
 from autograd.ops_api import OPS_CONCAT, OPS_NARROW, OPS_RESHAPE_N, OPS_SCALE, OPS_TAKE, OpsSession
-from autograd.rankn import ShapeN
-from autograd.rule_text import rule_cut, rule_row, rule_value_text
+from autograd.rule_text import rule_cut, rule_row
 
 comptime _MOST_FITS = 256
 comptime _STATE_AND_X: StaticString = "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"
@@ -55,37 +52,6 @@ comptime _PREDICT = "model_selection.cross_val_predict"
 comptime _BY_VALUE = "model_selection.validation_curve"
 comptime _BY_SIZE = "model_selection.learning_curve"
 comptime _SCORER = "model_selection.scorer_call"
-
-#: SCORERS: the scorer's names | the function of metrics | its sign | what it reads: values (predict), labels (predict), chances
-#: (predict_proba), second (the second class's of two), decisions
-comptime SCORERS: StaticString = """
-r2|r2_score|+|values
-explained_variance|explained_variance_score|+|values
-d2_absolute_error_score|d2_absolute_error_score|+|values
-neg_max_error|max_error|-|values
-neg_median_absolute_error|median_absolute_error|-|values
-neg_mean_absolute_error|mean_absolute_error|-|values
-neg_mean_absolute_percentage_error|mean_absolute_percentage_error|-|values
-neg_mean_squared_error|mean_squared_error|-|values
-neg_mean_squared_log_error|mean_squared_log_error|-|values
-neg_root_mean_squared_error|root_mean_squared_error|-|values
-neg_root_mean_squared_log_error|root_mean_squared_log_error|-|values
-neg_mean_poisson_deviance|mean_poisson_deviance|-|values
-neg_mean_gamma_deviance|mean_gamma_deviance|-|values
-neg_log_loss|log_loss|-|chances
-d2_log_loss_score|d2_log_loss_score|+|chances
-neg_brier_score|brier_score_loss|-|second
-d2_brier_score|d2_brier_score|+|second
-accuracy|accuracy_score|+|labels
-balanced_accuracy|balanced_accuracy_score|+|labels
-matthews_corrcoef|matthews_corrcoef|+|labels
-f1|f1_score|+|labels
-precision|precision_score|+|labels
-recall|recall_score|+|labels
-jaccard|jaccard_score|+|labels
-average_precision|average_precision_score|+|decisions
-roc_auc|roc_auc_score|+|decisions
-"""
 
 
 struct FoldScore(Copyable, Movable):
@@ -416,39 +382,12 @@ def _made_new[E: Exec & Movable & Deinitable](
     if len(_line_of(s, ask.owner)) > 0:
         why = "its estimator '" + ask.owner + "' is made of others: record the fits, the predictions and the scores"
         return 0
-    var names = rule_cut(verify_c_param_names(ask.state), ord("\n"))
-    var text = String("")
-    var found = param.byte_length() == 0
-    for k in range(1, len(names)):  # small-loop(a class's parameters; their count comes first)
-        if names[k].byte_length() == 0:
-            continue
-        var fine = True
-        var one = value.copy()
-        if names[k] == param:
-            found = True
-        else:
-            one = rule_value_text(verify_c_param_value(ask.state, names[k]), fine)
-        if not fine:
-            why = "its estimator's setting '" + names[k] + "' is no number, word or list of numbers"
-            return 0
-        text += (String(", \"") if text.byte_length() > 0 else String("\"")) + names[k] + "\": " + one
-    if not found:
-        why = "'" + param + "' is no setting of '" + ask.owner + "' itself"
+    var settings = _settings_text(ask.state, param, value, why)
+    if settings.byte_length() == 0:
         return 0
     var no_fs = List[Float32]()
-    var h = s[].op(OPS_FUNCTION, List[Int](), fn_node_words(ask.owner, "{\"@new\": {" + text + "}}"), no_fs)
+    var h = s[].op(OPS_FUNCTION, List[Int](), fn_node_words(ask.owner, settings), no_fs)
     made.append(h)
-    return h
-
-
-def _rows_of[E: Exec & Movable & Deinitable](
-    s: Pointer[OpsSession[E], MutUntrackedOrigin], rows: List[Int32], mut made: List[Int]
-) raises -> Int:
-    """Row numbers as a tensor of the session, for OPS_TAKE."""
-    var m = len(rows)
-    var h = s[].upload_ids(CastIn(Int(rows.unsafe_ptr()), CAST_KIND_SIGNED, 4, 1, m, m * 4, 4), ShapeN.of([m]))
-    made.append(h)
-    s[].ex.sync()  # (the rows are the caller's: read before it lets them go)
     return h
 
 

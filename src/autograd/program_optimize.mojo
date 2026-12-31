@@ -199,6 +199,15 @@
 #     back after its last reader (OPL_LENDS); two equal calls of a pure function are one, by THE STAMP the front gives
 #     of each function (autograd/op_declared.mojo OPN_*), and a call of the process's state bars the merge behind it.
 #   THE ORDER OF THE PASSES is as above; `_duplicates` (row 6) is where the stamps are asked, once a plan.
+#
+# LANE w1263 (FABLE, 2026-12-31), THE FOURTH READING: every optimizer file read whole, as a compiler reads it.
+#   A RECORDED CHAIN'S TAG WAS THE RMS NORM'S (208): autograd/chain_rule.mojo CHAIN_TAG is 212 (its note: with the chain's
+#     backward on, every backward through an rms_norm was the chain's).
+#   THE STAMP IS OF THE CALL (autograd/program_calls.mojo): a function with an optional out= is as repeatable as its row
+#     says where the call leaves it out; a call that names an array its function may write bars the merge behind it.
+#   TWO EQUAL CALLS MADE ONE IS OFF (GRAPH_FUNCTION_MERGE there: the rows' 4,332 declarations were not read body by
+#     body, and one false one is a wrong answer; the run that decides it is named). The barriers and everything
+#     GRAPH_FUNCTION_STEP gives stay ON. Every other switch is as lane w1251a's audit left it.
 from std.sys.compile import is_defined
 from checks.mode_policy import FAST_BUILD
 from autograd.program import OpsProgram
@@ -225,7 +234,7 @@ from autograd.program import PROGRAM_PARAM_WEIGHT
 from autograd.op_declared import op_function_lifetime, OPC_FUNCTION, OPC_FUNCTION_OUTPUT
 # lane w1251: a call's lifetime word, and the stamp of a call (`_merge_equal`; made by autograd/program_calls.mojo)
 from autograd.op_declared import OPL_LENDS, OPN_REPEATABLE, OPN_WORLD
-from autograd.program_calls import GRAPH_FUNCTION_REPEATS, call_stamps
+from autograd.program_calls import GRAPH_FUNCTION_REPEATS, GRAPH_FUNCTION_MERGE, call_stamps
 # lane w1233: the two halves of a component of a loop (`fold_constants_program`, `fold_rest_program`)
 from autograd.program import PROGRAM_IN_FLOAT
 from autograd.rankn import ShapeN
@@ -1273,7 +1282,9 @@ def _merge_equal(
             # lane w1251 (the docstring, A CALL): two compares a node for every operation that is no call
             if p.code[k] == OPC_FUNCTION:
                 var stamp = calls[k] if k < len(calls) else 0
-                repeatable = (stamp & OPN_REPEATABLE) != 0
+                # (lane w1263: the barrier below is the default; the merge of two calls waits for the run that checks
+                # the rows' declarations: autograd/program_calls.mojo GRAPH_FUNCTION_MERGE, a compile-time word)
+                repeatable = GRAPH_FUNCTION_MERGE and (stamp & OPN_REPEATABLE) != 0
                 world = (stamp & OPN_WORLD) != 0
             elif p.code[k] == OPC_FUNCTION_OUTPUT:
                 repeatable = True

@@ -1,0 +1,10 @@
+diff --git a/image/rules_registration.mojo b/image/rules_registration.mojo
+--- a/image/rules_registration.mojo
++++ b/image/rules_registration.mojo
+@@ -369,5 +369,5 @@
+     for k in range(rank):  # small-loop(the axes)
+         slopes.append(_row(s, _slope_along(s, fixed, k)))
+-    var slope = s.p.join(slopes, 0)  # (rank, n)
++    var slope = s.hold(s.p.join(slopes, 0))  # SABOTAGE w1250-demons-slope-still
+     var steep = s.p.sum(s.p.mul(slope, slope), [0])
+     var still = _row(s, fixed)

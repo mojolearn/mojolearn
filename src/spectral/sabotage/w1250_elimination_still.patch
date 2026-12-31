@@ -1,0 +1,10 @@
+diff --git a/spectral/rules_incomplete.mojo b/spectral/rules_incomplete.mojo
+--- a/spectral/rules_incomplete.mojo
++++ b/spectral/rules_incomplete.mojo
+@@ -51,5 +51,5 @@
+         lower.append(l)
+         if k < n - 1:
+-            w = s.p.sub(w, s.p.matmul(l, u))
++            w = s.p.sub(w, s.hold(s.p.matmul(l, u)))  # SABOTAGE w1250-elimination-still
+     var table: Int
+     if call.output == 7:

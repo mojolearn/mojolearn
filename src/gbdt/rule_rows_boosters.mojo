@@ -19,6 +19,8 @@ GradientBoostingRegressor.predict|fitted||loss,learning_rate,init,subsample,#who
 GradientBoostingClassifier.decision_function,GradientBoostingClassifier.predict_proba,GradientBoostingClassifier.predict_log_proba|fitted||loss,learning_rate,init,subsample,#whole n_estimators_|stages
 GradientBoosting.predict,GradientBoosting.predict_proba|fitted||loss_function,boost_from_average,leaf_estimation_iterations,l2_leaf_reg,depth,#whole n_trees|stages
 OrderedRMSE.predict|fitted||iterations,learning_rate,l2_leaf_reg,depth|stages
+HistGradientBoostingRegressor.predict|fitted||loss,learning_rate,l2_regularization,early_stopping,#whole n_iter_|stages
+HistGradientBoostingClassifier.decision_function,HistGradientBoostingClassifier.predict_proba|fitted||loss,learning_rate,l2_regularization,early_stopping,class_weight,#whole n_iter_|stages
 """
 
 
@@ -33,8 +35,12 @@ struct BoosterRules(MemberFamily):
 
     @staticmethod
     def words(name: String) raises -> String:
-        if name.startswith("Hist") or name.find("staged") >= 0 or name.endswith(".score"):
+        if name.find("staged") >= 0 or name.endswith(".score"):
             return String("")
+        if name.startswith("HistGradientBoosting"):
+            return String(". Its rule serves the fit's sample_weight and a regressor's y, with the splits standing: squared error, or two ") + (
+                "classes by the log loss without class_weight, no early stop, at most 512 iterations. In X the answer is constant between "
+            ) + "the thresholds"
         if name.startswith("GradientBoosting") or name.startswith("OrderedRMSE."):
             return String(". Its rule serves the fit's sample_weight and a regressor's y, with the splits standing: squared error, or ") + (
                 "two classes by the log loss or the exponential one, every row in every stage, no early stop, at most 512 stages. "

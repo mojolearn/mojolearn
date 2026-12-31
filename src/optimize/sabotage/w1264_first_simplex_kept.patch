@@ -1,0 +1,11 @@
+diff --git a/optimize/asked_methods_run.mojo b/optimize/asked_methods_run.mojo
+--- a/optimize/asked_methods_run.mojo
++++ b/optimize/asked_methods_run.mojo
+@@ -99,6 +99,6 @@
+             self.at = self.n  # (where the iteration began: its lines move the point itself, and so does the line behind the last iteration's)
+         elif method == MIN_NELDER_MEAD:
+             self.word = 1
+-            self.first = 1    # (the first simplex counts as one; the best vertex is the first saved word on)
++            self.first = 0  # SABOTAGE (w1264-first-simplex-kept): the first simplex is taken for a step
+
+     def look[DEVICE: Bool](mut self, solve: AskedSolve[DEVICE]) raises:

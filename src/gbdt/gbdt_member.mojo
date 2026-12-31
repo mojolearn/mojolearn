@@ -4690,11 +4690,14 @@ def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
     (gbdt/models/kernel/resident_link.mojo `apply_link_kernel`; the host column's twin), one download straight into
     the answer (lane w520-s4a: no host pass over the downloaded rows); one column per tree the fit grew, in the
     answer's (stage, class) order. Of GradientBoosting and OrderedRMSE, whose reference is CatBoost, it is
-    calc_leaf_indexes: the same traversal, each leaf holding its place among its tree's leaves."""
+    calc_leaf_indexes: the same traversal, each leaf holding its place among its tree's leaves. Of the
+    HistGradientBoosting pair, which has no such method in scikit-learn, leaf_nodes: the nodes, read by the derivative
+    rule of its fit alone (gbdt/rules_stages.mojo; lane w1250; core/schema/gbdt.json `python_hidden`)."""
     var booster = slot[].kind == _KIND_BOOSTER or slot[].kind == _KIND_ORDERED  # (lane w1249: calc_leaf_indexes)
-    if not booster and _sk_family(slot) != _SK_GB:
+    var by_histogram = _sk_family(slot) == _SK_HGB
+    if not booster and not by_histogram and _sk_family(slot) != _SK_GB:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _sk_name(slot) + " member has no query " + String(GB_QUERY_APPLY))
-    _require_fitted(slot, "calc_leaf_indexes()" if booster else "apply()")
+    _require_fitted(slot, "calc_leaf_indexes()" if booster else ("leaf_nodes()" if by_histogram else "apply()"))
     _x(slot, call)
     _sk_trees(slot)
     if booster and slot[].tree_outputs != 1:

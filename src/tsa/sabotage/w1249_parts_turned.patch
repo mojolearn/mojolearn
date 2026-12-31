@@ -1,9 +1,7 @@
 diff --git a/tsa/rules_stl.mojo b/tsa/rules_stl.mojo
 --- a/tsa/rules_stl.mojo
 +++ b/tsa/rules_stl.mojo
-@@ -46,6 +46,6 @@
-     var fitted = r.backward.node(OPS_FUNCTION, [made], fn_node_words(String("STL.fit"), held), List[Float32](), ShapeN.of([1]))
-     var part = r.backward.node(OPS_FUNCTION, [fitted], fn_node_words(call.name, held), List[Float32](), ShapeN.of([n, n]))
+@@ -113,4 +113,4 @@
      var rows = call.out_shape.count() // n
 -    var pulled = r.backward.matmul(r.backward.reshape(g, [rows, n]), r.backward.transpose(part))
 +    var pulled = r.backward.matmul(r.backward.reshape(g, [rows, n]), part)  # SABOTAGE w1249-parts-turned

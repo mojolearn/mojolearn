@@ -16,7 +16,16 @@ THE PINNED DECISIONS:
      host in float64 and handed over as float32 words.
   H2 a visit that is a NaN (0 / 0 of the visiting formula) is no visit: 0.
   H3 `fmod` is exact: the divisor's largest power-of-two multiple is taken away until none is left.
-  H4 scipy's `K < 90 n` branch of annealing's local search never runs (K is 100 n), so it is not written."""
+  H4 scipy's `K < 90 n` branch of annealing's local search never runs (K is 100 n), so it is not written.
+
+A FUNCTION THAT CALLS THE LIBRARY (lane w1264; usermodel/asked.mojo is the mechanism, optimize/asked_walk.mojo the rounds): the
+instance LOCAL = HOP_ASKED of the same two bodies. A walk is run again from its last saved step with one more answer; a value is asked as
+any solver's is, and a WHOLE LOCAL SEARCH is one ask more, of the kind ASK_LOCAL: its answer is what minimize found from the point, by
+whatever method the caller named, so one instance serves every local method. A saved step holds the walk's points and numbers, `draw`
+among them. THE DRAWS ARE THE SAME ON EITHER ROUTE: a draw is a function of the seed, the start and `draw` (THE DRAWS above), not of a
+generator's state, and a run that stops at a pending ask keeps nothing of its step, so the next one draws the same indices again. A
+step is a hop (one ask); a visit or a local search of annealing (one ask, and, where the temperature restarts behind the visit, the
+values at the redrawn starts). Every statement of it is under `comptime if ASKS`: the other instances hold none."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from core.width_words import uexp, ulog
 from optimize.hop_free_body import hop_free_search
@@ -29,7 +38,11 @@ from optimize.words import (
     MI_FUN, MI_NFEV, MI_STATUS, MIN_SUCCESS, MM_SUCCESS, XF_LEN, XI_FUN, XI_LEN, XI_NFEV, XI_NJEV, XI_STATUS,
 )
 from randstreams.stream import RandStream, rs_block, rs_normal_words, rs_stream_words, rs_u32_at, rs_unit, rs_word
-from usermodel.arith import upow
+from optimize.asked_rules import _answer_at  # lane w1264: ASKS
+from usermodel.arith import int_word, upow, word_int
+from usermodel.asked import (
+    ASK_RUNNING, AS_POINT, _ask_row, ask_boundary, ask_pending, ask_resumes, ask_skip, ask_value_grad,
+)
 from usermodel.eval import um_value
 
 comptime HOP_STREAM = UInt32(0xD2000000)
@@ -59,6 +72,16 @@ comptime HOP_LINE = 2       # Nelder-Mead, SLSQP, CG, Newton-CG, Powell, TNC (op
 comptime HOP_TRUST = 3      # dogleg, trust-ncg, trust-krylov, trust-exact, trust-constr
 comptime HOP_COBYLA = 4     # and COBYQA (optimize/hop_free_body.mojo), a kernel each: the block is where theirs starts in
 comptime HOP_COBYQA = 5     # `a`, then its ints (optimize/free_body.mojo FQ_*)
+comptime HOP_ASKED = 6      # a function that calls the library: every local search is an ask (module note)
+#: that ask's kind (behind usermodel/asked.mojo's), and the words of its answer: these, then x (n) and the gradient there (n)
+comptime ASK_LOCAL = 16
+comptime WL_FUN = 0
+comptime WL_OK = 1
+comptime WL_NFEV = 2
+comptime WL_NJEV = 3
+comptime WL_LEN = 4
+#: the numbers of a saved step, behind its three points
+comptime _WALK_NUMBERS = 13
 # ---- its floats: the first XF_LEN words of `a` are BFGS's settings (optimize/words.mojo XF_*), then
 comptime HF_T = XF_LEN           # basinhopping's T; annealing's initial_temp
 comptime HF_STEP = XF_LEN + 1
@@ -112,9 +135,52 @@ from optimize.linalg_body import opt_copy as _copy
 
 
 @always_inline
-def _local[LOCAL: Int](x: PF, g: PF, a: PF, q: PI, ws: PF, mut f: Float32, mut nfev: Int, mut njev: Int) -> Bool:
+def walk_saved_words(n: Int) -> Int:
+    """HOP_ASKED: the words of the arrays a walk saves of a step."""
+    return 3 * n + _WALK_NUMBERS
+
+
+@always_inline
+def walk_answer_words(n: Int) -> Int:
+    """HOP_ASKED: the words of a row's answer: a value, or a local search's."""
+    return WL_LEN + 2 * n
+
+
+@always_inline
+def _waits(state: PF) -> Bool:
+    """HOP_ASKED: whether an ask of this run is pending."""
+    return ask_pending(state) != ASK_RUNNING
+
+
+@always_inline
+def _found(x: PF, g: PF, n: Int, tape: PF, state: PF, mut f: Float32, mut nfev: Int, mut njev: Int) -> Bool:
+    """HOP_ASKED: `_local` by the tape: x is left as it is, and f is 0, where the search from it is pending."""
+    var row = _ask_row(tape, state, ASK_LOCAL, x)
+    f = Float32(0)
+    if row < 0:
+        return False
+    var v = _answer_at(tape, n, row)
+    f = v[unsafe_offset=WL_FUN]
+    nfev += Int(v[unsafe_offset=WL_NFEV])
+    njev += Int(v[unsafe_offset=WL_NJEV])
+    _copy(x, v.unsafe_offset(WL_LEN), n)
+    _copy(g, v.unsafe_offset(WL_LEN).unsafe_offset(n), n)
+    return v[unsafe_offset=WL_OK] != Float32(0)
+
+
+@always_inline
+def _local[LOCAL: Int](x: PF, g: PF, a: PF, q: PI, ws: PF, mut f: Float32, mut nfev: Int, mut njev: Int, tape: PF, state: PF) -> Bool:
     """One local search from x (in place), its gradient in g, its value in f; whether it succeeded. ws: XI_LEN words, then
-    the method's."""
+    the method's. `tape` and `state` are HOP_ASKED's."""
+    comptime if LOCAL == HOP_ASKED:
+        return _found(x, g, Int(q[unsafe_offset=HQ_N]), tape, state, f, nfev, njev)
+    else:
+        return _searched[LOCAL](x, g, a, q, ws, f, nfev, njev)
+
+
+@always_inline
+def _searched[LOCAL: Int](x: PF, g: PF, a: PF, q: PI, ws: PF, mut f: Float32, mut nfev: Int, mut njev: Int) -> Bool:
+    """`_local` in this kernel."""
     var n = Int(q[unsafe_offset=HQ_N])
     var m = 2 * Int(q[unsafe_offset=HQ_SLOTS])
     var plan = a.unsafe_offset(Int(q[unsafe_offset=HQ_PLAN]))
@@ -150,8 +216,50 @@ def _local[LOCAL: Int](x: PF, g: PF, a: PF, q: PI, ws: PF, mut f: Float32, mut n
 
 
 @always_inline
+def _hop_numbers[LOADS: Bool](kept: PF, mut f: Float32, mut f_best: Float32, mut step: Float32, mut nfev: Int, mut njev: Int,
+                              mut failures: Int, mut steps: Int, mut accepted: Int, mut count: Int, mut it: Int, mut draw: Int,
+                              mut ok: Bool, mut ok_best: Bool):
+    """HOP_ASKED: the walk's numbers into the saved step, or (LOADS) out of it."""
+    comptime if LOADS:
+        f = kept[unsafe_offset=0]
+        f_best = kept[unsafe_offset=1]
+        step = kept[unsafe_offset=2]
+        nfev = word_int(kept[unsafe_offset=3])
+        njev = word_int(kept[unsafe_offset=4])
+        failures = word_int(kept[unsafe_offset=5])
+        steps = word_int(kept[unsafe_offset=6])
+        accepted = word_int(kept[unsafe_offset=7])
+        count = word_int(kept[unsafe_offset=8])
+        it = word_int(kept[unsafe_offset=9])
+        draw = word_int(kept[unsafe_offset=10])
+        ok = word_int(kept[unsafe_offset=11]) != 0
+        ok_best = word_int(kept[unsafe_offset=12]) != 0
+    else:
+        kept[unsafe_offset=0] = f
+        kept[unsafe_offset=1] = f_best
+        kept[unsafe_offset=2] = step
+        kept[unsafe_offset=3] = int_word(nfev)
+        kept[unsafe_offset=4] = int_word(njev)
+        kept[unsafe_offset=5] = int_word(failures)
+        kept[unsafe_offset=6] = int_word(steps)
+        kept[unsafe_offset=7] = int_word(accepted)
+        kept[unsafe_offset=8] = int_word(count)
+        kept[unsafe_offset=9] = int_word(it)
+        kept[unsafe_offset=10] = int_word(draw)
+        kept[unsafe_offset=11] = int_word(1 if ok else 0)
+        kept[unsafe_offset=12] = int_word(1 if ok_best else 0)
+
+
+@always_inline
 def hop_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Start t of basinhopping."""
+    hop_walk[LOCAL](t, a, q, s, ws, a, a)
+
+
+@always_inline
+def hop_walk[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF, tape: PF, state: PF):
+    """Start t of basinhopping, or (HOP_ASKED: module note) one run of it by its `tape` and ask `state`."""
+    comptime ASKS = LOCAL == HOP_ASKED
     var n = Int(q[unsafe_offset=HQ_N])
     var x_best = s.unsafe_offset(t * hop_row(n))
     var g_best = x_best.unsafe_offset(n)
@@ -168,7 +276,13 @@ def hop_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
     var failures = 0
     _copy(xt, a.unsafe_offset(Int(q[unsafe_offset=HQ_X0])).unsafe_offset(t * n), n)
     var f = Float32(0)
-    var ok = _local[LOCAL](xt, gt, a, q, own, f, nfev, njev)
+    comptime if ASKS:
+        if ask_resumes(state):  # the first search is behind the saved hop, which is loaded below
+            ask_skip(state, 1)
+    var ok = _local[LOCAL](xt, gt, a, q, own, f, nfev, njev, tape, state)
+    comptime if ASKS:
+        if _waits(state):
+            return
     if not ok:
         failures += 1
     _copy(x, xt, n)
@@ -183,7 +297,23 @@ def hop_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
     var count = 0
     var code = HOP_DONE
     var it = 0
+    comptime if ASKS:
+        if ask_resumes(state):
+            var kept = state.unsafe_offset(AS_POINT + 2 * n)
+            _copy(x, kept, n)
+            _copy(x_best, kept.unsafe_offset(n), n)
+            _copy(g_best, kept.unsafe_offset(2 * n), n)
+            _hop_numbers[True](kept.unsafe_offset(3 * n), f, f_best, step, nfev, njev, failures, steps, accepted, count, it, draw, ok,
+                               ok_best)
     while it < Int(q[unsafe_offset=HQ_ITER]):  # small-loop(over the hops: a setting)
+        comptime if ASKS:
+            if ask_boundary(state, it):
+                var kept = state.unsafe_offset(AS_POINT + 2 * n)
+                _copy(kept, x, n)
+                _copy(kept.unsafe_offset(n), x_best, n)
+                _copy(kept.unsafe_offset(2 * n), g_best, n)
+                _hop_numbers[False](kept.unsafe_offset(3 * n), f, f_best, step, nfev, njev, failures, steps, accepted, count, it, draw,
+                                    ok, ok_best)
         it += 1
         steps += 1
         if steps % Int(q[unsafe_offset=HQ_INTERVAL]) == 0:
@@ -193,7 +323,10 @@ def hop_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
             var u = rs_unit(rs_u32_at(rand, UInt64(draw + j)))
             xt[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], _nd_mul(step, _nd_sub(_nd_mul(Float32(2), u), Float32(1))))
         var ft = Float32(0)
-        var ok_t = _local[LOCAL](xt, gt, a, q, own, ft, nfev, njev)
+        var ok_t = _local[LOCAL](xt, gt, a, q, own, ft, nfev, njev, tape, state)
+        comptime if ASKS:
+            if _waits(state):
+                return
         if not ok_t:
             failures += 1
         # Metropolis: exp(min(0, -(f_new - f_old) / T)) against a uniform draw
@@ -292,11 +425,21 @@ def _somewhere(rand: RandStream, mut draw: Int, lo: PF, hi: PF, x: PF, n: Int):
 
 
 @always_inline
-def _start(plan: PF, scr: PF, rand: RandStream, mut draw: Int, lo: PF, hi: PF, x: PF, n: Int, mut f: Float32,
-           mut nfev: Int) -> Bool:
-    """scipy's `EnergyState.reset`: the value at x, drawn again until it is finite (1000 times)."""
+def _value[LOCAL: Int](plan: PF, scr: PF, x: PF, tape: PF, state: PF) -> Float32:
+    """The function at x (HOP_ASKED: asked; 0 where it is pending)."""
+    comptime if LOCAL == HOP_ASKED:
+        return ask_value_grad(tape, state, x, x, False)
+    else:
+        return um_value(plan, scr, x)
+
+
+@always_inline
+def _start[LOCAL: Int](plan: PF, scr: PF, rand: RandStream, mut draw: Int, lo: PF, hi: PF, x: PF, n: Int, mut f: Float32,
+                       mut nfev: Int, tape: PF, state: PF) -> Bool:
+    """scipy's `EnergyState.reset`: the value at x, drawn again until it is finite (1000 times). (HOP_ASKED: a pending value is 0,
+    which is finite: it returns at once, and the caller leaves.)"""
     for k in range(1001):  # small-loop(over the starts)
-        f = um_value(plan, scr, x)
+        f = _value[LOCAL](plan, scr, x, tape, state)
         nfev += 1
         if opt_abs(f) < _nd_inf():
             return True
@@ -306,9 +449,71 @@ def _start(plan: PF, scr: PF, rand: RandStream, mut draw: Int, lo: PF, hi: PF, x
 
 
 @always_inline
+def _anneal_numbers[LOADS: Bool](kept: PF, mut f: Float32, mut f_best: Float32, mut fmin: Float32, mut draw: Int, mut nfev: Int,
+                                 mut njev: Int, mut idle: Int, mut most_idle: Int, mut iteration: Int, mut i: Int, mut j: Int, mut k: Int,
+                                 mut improved: Bool):
+    """HOP_ASKED: the walk's numbers into the saved step, or (LOADS) out of it. The step is visit j of step i, or, j = 2 n, the local
+    search k behind the visits."""
+    comptime if LOADS:
+        f = kept[unsafe_offset=0]
+        f_best = kept[unsafe_offset=1]
+        fmin = kept[unsafe_offset=2]
+        draw = word_int(kept[unsafe_offset=3])
+        nfev = word_int(kept[unsafe_offset=4])
+        njev = word_int(kept[unsafe_offset=5])
+        idle = word_int(kept[unsafe_offset=6])
+        most_idle = word_int(kept[unsafe_offset=7])
+        iteration = word_int(kept[unsafe_offset=8])
+        i = word_int(kept[unsafe_offset=9])
+        j = word_int(kept[unsafe_offset=10])
+        k = word_int(kept[unsafe_offset=11])
+        improved = word_int(kept[unsafe_offset=12]) != 0
+    else:
+        kept[unsafe_offset=0] = f
+        kept[unsafe_offset=1] = f_best
+        kept[unsafe_offset=2] = fmin
+        kept[unsafe_offset=3] = int_word(draw)
+        kept[unsafe_offset=4] = int_word(nfev)
+        kept[unsafe_offset=5] = int_word(njev)
+        kept[unsafe_offset=6] = int_word(idle)
+        kept[unsafe_offset=7] = int_word(most_idle)
+        kept[unsafe_offset=8] = int_word(iteration)
+        kept[unsafe_offset=9] = int_word(i)
+        kept[unsafe_offset=10] = int_word(j)
+        kept[unsafe_offset=11] = int_word(k)
+        kept[unsafe_offset=12] = int_word(1 if improved else 0)
+
+
+@always_inline
+def _anneal_saves(state: PF, n: Int, x: PF, xmin: PF, x_best: PF, mut f: Float32, mut f_best: Float32, mut fmin: Float32,
+                  mut draw: Int, mut nfev: Int, mut njev: Int, mut idle: Int, mut most_idle: Int, mut iteration: Int, i: Int, j: Int, k: Int,
+                  mut improved: Bool):
+    """HOP_ASKED: a visit or a local search begins, and is saved where it is a new one. Its mark is the count of the evaluations before
+    it, which every step raises."""
+    if not ask_boundary(state, nfev):
+        return
+    var kept = state.unsafe_offset(AS_POINT + 2 * n)
+    _copy(kept, x, n)
+    _copy(kept.unsafe_offset(n), xmin, n)
+    _copy(kept.unsafe_offset(2 * n), x_best, n)
+    var at_i = i
+    var at_j = j
+    var at_k = k
+    _anneal_numbers[False](kept.unsafe_offset(3 * n), f, f_best, fmin, draw, nfev, njev, idle, most_idle, iteration, at_i, at_j, at_k,
+                           improved)
+
+
+@always_inline
 def anneal_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Start t of dual_annealing, its local searches by LOCAL (HOP_LBFGS is scipy's own; the others are its
     minimizer_kwargs's: lane w795)."""
+    anneal_walk[LOCAL](t, a, q, s, ws, a, a)
+
+
+@always_inline
+def anneal_walk[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF, tape: PF, state: PF):
+    """`anneal_unit`, or (HOP_ASKED: module note) one run of it by its `tape` and ask `state`."""
+    comptime ASKS = LOCAL == HOP_ASKED
     var n = Int(q[unsafe_offset=HQ_N])
     var plan = a.unsafe_offset(Int(q[unsafe_offset=HQ_PLAN]))
     var lo = a.unsafe_offset(Int(q[unsafe_offset=HQ_BOUNDS]))
@@ -334,7 +539,13 @@ def anneal_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
     else:
         _somewhere(rand, draw, lo, hi, x, n)
     var code = ANNEAL_MAXITER
-    var going = _start(plan, scr, rand, draw, lo, hi, x, n, f, nfev)
+    comptime if ASKS:
+        if ask_resumes(state):  # the start is behind the saved step, which is loaded below
+            ask_skip(state, 1)
+    var going = _start[LOCAL](plan, scr, rand, draw, lo, hi, x, n, f, nfev, tape, state)
+    comptime if ASKS:
+        if _waits(state):
+            return
     if not going:
         code = ANNEAL_NO_START
     _copy(x_best, x, n)
@@ -351,8 +562,27 @@ def anneal_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
     var idle = 0
     var most_idle = 1000
     var iteration = 0
+    # ASKS: where this run begins: a saved step's place (`_anneal_numbers`), read once each
+    var begun = False
+    var from_i = 0
+    var from_j = 0
+    var from_k = 0
+    var from_idle = 0
+    var from_improved = False
+    comptime if ASKS:
+        if ask_resumes(state):
+            var kept = state.unsafe_offset(AS_POINT + 2 * n)
+            _copy(x, kept, n)
+            _copy(xmin, kept.unsafe_offset(n), n)
+            _copy(x_best, kept.unsafe_offset(2 * n), n)
+            _anneal_numbers[True](kept.unsafe_offset(3 * n), f, f_best, fmin, draw, nfev, njev, from_idle, most_idle, iteration, from_i,
+                                  from_j, from_k, from_improved)
+            begun = True
     while going:  # small-loop(over the annealings: each ends at the restart temperature)
         var i = 0
+        comptime if ASKS:
+            if begun:
+                i = from_i
         while i < maxiter:  # small-loop(over the steps: a setting)
             var t2 = _nd_sub(upow(Float32(i + 2), qm), Float32(1))
             var temperature = _nd_div(_nd_mul(t0, a[unsafe_offset=HF_T1]), t2)
@@ -363,9 +593,12 @@ def anneal_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
             # would restart for ever)
             if i > 0 and temperature < restart:
                 _somewhere(rand, draw, lo, hi, x, n)
-                if not _start(plan, scr, rand, draw, lo, hi, x, n, f, nfev):
+                if not _start[LOCAL](plan, scr, rand, draw, lo, hi, x, n, f, nfev, tape, state):
                     code = ANNEAL_NO_START
                     going = False
+                comptime if ASKS:
+                    if _waits(state):
+                        return
                 break
             # the strategy chain: every coordinate at once n times, then one at a time
             var step_t = _nd_div(temperature, Float32(i + 1))
@@ -373,7 +606,17 @@ def anneal_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
             var sigma = uexp(-_nd_mul(power, ulog(_nd_div(a[unsafe_offset=HF_FACTOR6], factor4))))
             var improved = i == 0
             idle += 1
+            comptime if ASKS:
+                if begun:  # (both as the saved step had them: this step's head ran before it was saved)
+                    improved = from_improved
+                    idle = from_idle
+                    begun = False
             for j in range(2 * n):  # small-loop(over the chain)
+                comptime if ASKS:
+                    if j < from_j:
+                        continue
+                    _anneal_saves(state, n, x, xmin, x_best, f, f_best, fmin, draw, nfev, njev, idle, most_idle, iteration, i, j, 0,
+                                  improved)
                 _copy(xv, x, n)
                 if j < n:
                     for k in range(n):  # small-loop(over the variables)
@@ -394,7 +637,10 @@ def anneal_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
                     elif v < -_TAIL:
                         v = _nd_mul(-_TAIL, _uniform(rand, draw))
                     xv[unsafe_offset=j - n] = _inside(_nd_add(v, x[unsafe_offset=j - n]), lo[unsafe_offset=j - n], hi[unsafe_offset=j - n])
-                var e = um_value(plan, scr, xv)
+                var e = _value[LOCAL](plan, scr, xv, tape, state)
+                comptime if ASKS:
+                    if _waits(state):
+                        return
                 nfev += 1
                 if e < f:
                     f = e
@@ -423,15 +669,26 @@ def anneal_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
                     break
             if not going:
                 break
+            comptime if ASKS:
+                from_j = 0
             if q[unsafe_offset=HQ_NO_LOCAL] == Int32(0):
                 for k in range(2):  # small-loop(after an improvement, and after a long stall)
+                    comptime if ASKS:
+                        if k < from_k:
+                            continue
                     var wanted = improved if k == 0 else idle >= most_idle
                     if not wanted:
                         continue
+                    comptime if ASKS:
+                        _anneal_saves(state, n, x, xmin, x_best, f, f_best, fmin, draw, nfev, njev, idle, most_idle, iteration, i, 2 * n,
+                                      k, improved)
                     var from_best = k == 0
                     _copy(xv, x_best if from_best else xmin, n)
                     var e = Float32(0)
-                    _ = _local[LOCAL](xv, g, a, q, own, e, nfev, njev)
+                    _ = _local[LOCAL](xv, g, a, q, own, e, nfev, njev, tape, state)
+                    comptime if ASKS:
+                        if _waits(state):
+                            return
                     var old = f_best if from_best else fmin
                     var valid = opt_abs(e) < _nd_inf() and e < old
                     for c in range(n):  # small-loop(over the variables)
@@ -457,6 +714,8 @@ def anneal_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
                         break
             if not going:
                 break
+            comptime if ASKS:
+                from_k = 0
             iteration += 1
             i += 1
         if maxiter < 1:

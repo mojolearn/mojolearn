@@ -1,0 +1,9 @@
+diff --git a/survival/rules_times.mojo b/survival/rules_times.mojo
+--- a/survival/rules_times.mojo
++++ b/survival/rules_times.mojo
+@@ -61,4 +61,5 @@
+     def from_here(self, mut s: RuleStatement, values: Int) raises -> Int:
+         """(n): the sum of `values` (n), one a run, from each run to the last."""
++        return s.hold(s.p.node(75, [values], [0, 0, 1], List[Float32](), s.p.shapes[values]))  # SABOTAGE w1250-risk-still
+         var shape = s.p.shapes[values]
+         return s.p.node(75, [values], [0, 0, 1], List[Float32](), shape)  # (75: the session's cumsum, from the end)

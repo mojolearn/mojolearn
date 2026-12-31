@@ -13,6 +13,7 @@ from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_ma
 from autograd.function_rule_kit import RULE_GT as _RULE_GT, RULE_LT as _RULE_LT  # lane w1100 (`member_link_pull`)
 from autograd.function_rule_kit import RULE_EQ as _RULE_EQ, RULE_NE as _RULE_NE
 from autograd.rankn import ShapeN
+from autograd.rule_door import RULE_FIT_INPUT, RULE_FIT_NAMED, RULE_FIT_VALUE
 from autograd.rule_op_words import OPS_ROW_ADJOINT, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_SOFTMAX  # lane w1110
 
 #: the session operations the kit has no method for (autograd/ops_api.mojo OPS_*)
@@ -138,6 +139,29 @@ def member_refuse_unsettled(mut r: RuleBuild, unsettled: Int, whole: Int, a: Int
 comptime MEMBER_FIT_THETA = "@theta"
 
 
+def member_fit_named(call: RuleCall) -> Bool:
+    """Whether the call's state was fitted on tensors that the node names one by one (autograd/rule_door.mojo RULE_FIT_NAMED)."""
+    return call.whole("@fit", 0) == RULE_FIT_NAMED
+
+
+def member_fit_input(call: RuleCall, name: String) -> Int:
+    """The node's input that holds argument `name` of the state's fit, -1 where the fit was given none: the fit's tensors are the
+    node's last inputs, in the order the values "@fit:.." count them."""
+    var count = 0
+    var place = -1
+    for k in range(len(call.keys)):  # small-loop(the node's named values)
+        if call.keys[k].startswith(RULE_FIT_INPUT):
+            count += 1
+            if String(call.keys[k][byte=5:]) == name:
+                place = Int(call.values[k].integer)
+    return len(call.in_shapes) - count + place if place >= 0 else -1
+
+
+def member_fit_value(call: RuleCall, name: String) -> Int:
+    """The place in the node's values of the other value `name` the state's fit was called with ("@fit=.."), -1: none."""
+    return call.at(String(RULE_FIT_VALUE) + name)
+
+
 def member_setting_refuse(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The rule of a call whose state depends on settings given as tensors that no rule reads (autograd/member_node.mojo A
     SETTING THAT IS A TENSOR): the refusal, naming them, where the call says which they are; then True, and nothing is given,
@@ -169,6 +193,18 @@ def member_method_one_on(mut p: RuleProgram, call: RuleCall, state: Int, x: Int,
     var words = fn_node_words(member_path(call, name),
                               String("{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"))
     return member_shaped(p, p.node(OPS_FUNCTION, [state, x, beyond], words, List[Float32](), ShapeN.of(dims)), dims)
+
+
+def member_method_of_fit(mut p: RuleProgram, call: RuleCall, state: Int, x: Int, y: Int, w: Int, name: String, dims: List[Int]) raises -> Int:
+    """The estimator's own method `name` of what its state was fitted on: the rows `x`, the targets `y`, the sample weights `w` (-1:
+    none), laid out as `dims`. Audit w1249a."""
+    var members = String("{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}")
+    var given: List[Int] = [state, x, y]
+    if w >= 0:
+        given.append(w)
+        members += ", \"sample_weight\": {\"@input\": 3}"
+    return member_shaped(p, p.node(OPS_FUNCTION, given, fn_node_words(member_path(call, name), members + "}"), List[Float32](),
+                                   ShapeN.of(dims)), dims)
 
 
 def member_method(mut p: RuleProgram, call: RuleCall, state: Int, x: Int, name: String, dims: List[Int]) raises -> Int:

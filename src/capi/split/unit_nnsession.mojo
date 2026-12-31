@@ -84,6 +84,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         var handled = rule_rows_training(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         if not handled:  # lane w1110e: the blocks fed token by token
             handled = rule_rows_blocks(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:  # the optimizers' steps
+            handled = rule_rows_optim(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         split_put_result(result, 1 if handled else 0)
     else:
         raise split_not_here("nnsession", "operation " + String(operation))
@@ -95,6 +97,7 @@ from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
 from mamba.rule_rows_blocks import rule_rows_blocks
 from training.rule_rows_training import rule_rows_training
+from training.rule_rows_optim import rule_rows_optim
 
 
 # the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)

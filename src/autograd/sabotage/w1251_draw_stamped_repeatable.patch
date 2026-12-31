@@ -1,8 +1,8 @@
 diff --git a/autograd/program_calls.mojo b/autograd/program_calls.mojo
 --- a/autograd/program_calls.mojo
 +++ b/autograd/program_calls.mojo
-@@ -146,4 +146,4 @@
-     if ((flags & _REPEATABLE) != 0 and reads_alone and (flags & (_PROCESS_STATE | _WRITES_IN_PLACE)) == 0
+@@ -248,4 +248,4 @@
+     if ((flags & _REPEATABLE) != 0 and reads_alone and (flags & _PROCESS_STATE) == 0 and not names_written
 -            and not takes_seed):
 +            and not (takes_seed and flags == 0)):  # SABOTAGE w1251-draw-stamped-repeatable (lane w1251): a function that takes a seed is stamped repeatable
          stamp |= OPN_REPEATABLE

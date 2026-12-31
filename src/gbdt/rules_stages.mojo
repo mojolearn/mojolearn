@@ -35,12 +35,25 @@ comptime _EXPONENTIAL = 2
 
 
 def _booster(call: RuleCall) -> Bool:
-    """GradientBoosting and OrderedRMSE; else the scikit-learn pair."""
+    """GradientBoosting and OrderedRMSE; else one of the two scikit-learn pairs."""
     return call.name.startswith("GradientBoosting.") or call.name.startswith("OrderedRMSE.")
+
+
+def _histogram(call: RuleCall) -> Bool:
+    """HistGradientBoosting's pair (lane w1250): the same stages from the loss' own start, with l2_regularization on a leaf."""
+    return call.name.startswith("HistGradientBoosting")
 
 
 def _loss_of(call: RuleCall) -> Int:
     """The loss whose stages the statement writes, -1 for another."""
+    if _histogram(call):
+        # ('auto' stops a fit of more than 10,000 rows early: the recursion then does not give its answer, which refuses it)
+        var stops = not call.is_text("early_stopping") and call.truth("early_stopping", False)
+        if stops or call.at("class_weight") >= 0:
+            return -1
+        if call.name.startswith("HistGradientBoostingClassifier."):
+            return _LOGISTIC if call.text("loss", String("log_loss")) == "log_loss" else -1
+        return _SQUARED if call.text("loss", String("squared_error")) == "squared_error" else -1
     if call.name.startswith("OrderedRMSE."):
         return _SQUARED
     if call.name.startswith("GradientBoostingRegressor."):
@@ -59,7 +72,8 @@ def _stages_of(call: RuleCall) -> Int:
     """How many trees the model holds."""
     if call.name.startswith("OrderedRMSE."):
         return call.whole("iterations", 100)
-    var held = call.whole_list(String("#whole n_trees") if _booster(call) else String("#whole n_estimators_"))
+    var held = call.whole_list(
+        String("#whole n_trees") if _booster(call) else (String("#whole n_iter_") if _histogram(call) else String("#whole n_estimators_")))
     return held[0] if len(held) == 1 else 0
 
 
@@ -78,7 +92,7 @@ def stages_reads(call: RuleCall, mut names: List[String], mut dims: List[List[In
     var width = call.out_shape.d[1] if call.out_shape.ndim == 2 else 1
     if width != (2 if call.name.find(".predict_") > 0 else 1):
         return False  # (more classes: a tree a class a stage, or a value a class)
-    var method = String("calc_leaf_indexes") if _booster(call) else String("apply")
+    var method = String("calc_leaf_indexes") if _booster(call) else (String("leaf_nodes") if _histogram(call) else String("apply"))
     names.append(String(ANSWERS_OF_X) + method)
     dims.append([call.in_shapes[x].d[0], stages])
     names.append(String(ANSWERS_OF_FIT) + method)
@@ -132,7 +146,7 @@ def stages_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var y = s.p.reshape(s.p.values(given, call.in_ids[call.array(MEMBER_FIT_TARGET)]), [m])
     if loss != _SQUARED:
         # a label is a name, whichever number stands for it: no gradient passes in it, and one asked for is refused by its name
-        y = s.hold(s.p.compare(RULE_EQ, y, s.p.worst(y)) if call.name.startswith("GradientBoostingClassifier.") else y)  # (the greater)
+        y = s.hold(s.p.compare(RULE_EQ, y, s.p.worst(y)) if call.name.find("GradientBoostingClassifier.") >= 0 else y)  # (the greater)
     var w = s.arg(String(MEMBER_FIT_WEIGHTS))
     if w < 0:
         w = s.p.full([m], Float32(1))
@@ -146,6 +160,8 @@ def stages_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var depth = min(max(call.whole("depth", 6), 0), 16)
         bins = max(bins, 2 << depth)
         penalty = call.real("l2_leaf_reg", 3.0)
+    elif _histogram(call):
+        penalty = call.real("l2_regularization", 0.0)
     if call.name.startswith("GradientBoosting."):
         rate = s.others[2]
     else:
