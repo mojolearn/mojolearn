@@ -1023,7 +1023,8 @@ def param_plan(p):
         "doc": p.get("doc", ""),
         "value": p.get("value", ""),
         "required": bool(p.get("required")),
-        "has_default_number": "default_number" in p,
+        # (a plan of a plan is that plan: a word that is None states no number)
+        "has_default_number": p.get("default_number") is not None,
         "default_number": p.get("default_number"),
         "default": p.get("default"),
         "reading": p.get("reading"),
