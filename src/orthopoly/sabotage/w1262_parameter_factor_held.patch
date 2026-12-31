@@ -1,0 +1,8 @@
+diff --git a/orthopoly/rules_orthopoly.mojo b/orthopoly/rules_orthopoly.mojo
+--- a/orthopoly/rules_orthopoly.mojo
++++ b/orthopoly/rules_orthopoly.mojo
+@@ -527,3 +527,3 @@
+             var slope = _formula(p, String("K=floor(e/2);where(eq(e,2*K),where(eq(K,2*floor(K/2)),1,-1)*exp(r+0.6931471805599453*(") + size
+-                                 + "-2*K))*(1+a*s),0)", [String("a"), String("e"), String("r"), String("s")],
++                                 + "-2*K))*(1+0*a*s),0)", [String("a"), String("e"), String("r"), String("s")],  # SABOTAGE w1262-parameter-factor-held
+                                  [values[0], values[3], rest, inverse], none)[0]

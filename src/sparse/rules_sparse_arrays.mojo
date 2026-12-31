@@ -14,6 +14,13 @@ With g the gradient in the function's answer, A stored as numbers d_e at places 
   what moves numbers   each number answered IS one of d (a conversion, the transpose, toarray, values_at, select, reshape, resize,
                        diagonal, trace, sum_duplicates, eliminate_zeros): which one is the function's to say, so the function is asked
                        with 1, 2, 3, .. in the numbers' place, as formats/rules_sparse_make.mojo asks the constructors
+  the three gradients and the sample are linear in what they multiply. With w the gradient in their answer and W the matrix of w at the
+  places of the numbers they answer for:
+    array_dot_gradient    w . answer = sum of Y * (W X): Y's is W X, X's is W' Y; the adjoint's have W' for W
+    array_matmul_gradient left: the sum of Y * (W B): B's is this function's own answer on the right; right: of Y * (A W), and A's on the
+                          left. Y's number at (i, j) is the sum over k of W(i, k) B(k, j), what this function answers on the left for a
+                          matrix at Y's places, with W for Y and B' for B
+    array_sample          the other's number at (r, c) gets W's there: a sample again, or W written out where the other is dense
 WHAT IS NO ENTRY. A result that comes to zero is left out of a sum's or a product's answer, so no gradient passes through it.
 REFUSED in words: a matrix that stores a place twice where the answer adds the two; more than 16,777,216 numbers where they are asked
 for by their places; the arithmetic of two matrices answered as bsr or dia; a factor that is not one number (`other`).
@@ -46,6 +53,8 @@ comptime _STEPS: StaticString = ",rint,sign,floor,ceil,trunc,"
 comptime _JOINS: StaticString = ",add,subtract,multiply,maximum,minimum,"
 comptime _FOLDS: StaticString = ",sum,mean,"
 comptime _PRODUCTS: StaticString = ",dot,dot_adjoint,matmul,"
+#: the products' own gradients, and the other matrix' numbers at a pattern's places
+comptime _PULLS: StaticString = ",dot_gradient,dot_adjoint_gradient,matmul_gradient,sample,"
 #: the arguments of the moves and the reads beside the matrix, as the call wrote them
 comptime _MORE: StaticString = "rows,columns,new_shape,k,block_shape,to"
 
@@ -118,6 +127,17 @@ def _taken(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, names: Str
         var node = json_member(doc, root, prefix + name)
         if node >= 0 and json_kind(doc, node) != JSON_NULL:
             handed.put(onto + name, -1, _as_written(doc, node))
+
+
+def _renamed(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, name: String, onto: String, mut handed: _Handed) raises:
+    """Puts the node's argument `name`, kept for the backward, into `handed` as the argument `onto`."""
+    var i = call.array(name)
+    if i >= 0:
+        handed.put(onto.copy(), r.keep_input(i), String(""))
+        return
+    var node = json_member(doc, root, name)
+    if node >= 0 and json_kind(doc, node) != JSON_NULL:
+        handed.put(onto.copy(), -1, _as_written(doc, node))
 
 
 def _extents(doc: JsonDoc, root: Int, name: String) raises -> List[Int]:
@@ -281,6 +301,133 @@ def _matmul(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises ->
         words += b.other(feeds)
         words += String(", \"side\": \"left\"") if side == 0 else String(", \"side\": \"right\"")
         r.give(at, r.backward.call(String("sparse.array_matmul_gradient"), feeds, words, call.in_shapes[at].dims()))
+    return True
+
+
+def _dot_pull(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, turned: Bool) raises -> Bool:
+    """array_dot_gradient and array_dot_adjoint_gradient (module note), in x and in y."""
+    var x_at = call.array("x")
+    var y_at = call.array("y")
+    var a = _Handed()
+    _taken(call, r, doc, root, String(_PLACES), String(""), String(""), False, a)
+    var x = _Handed()
+    if r.wants(y_at):
+        _renamed(call, r, doc, root, String("x"), String("x"), x)
+    var y = _Handed()
+    if r.wants(x_at):
+        _renamed(call, r, doc, root, String("y"), String("x"), y)
+    var w = r.gradient()
+    for side in range(2):  # small-loop(the two blocks)
+        var at = y_at if side == 0 else x_at
+        if not r.wants(at):
+            continue
+        var feeds: List[Int] = [w]
+        var words = rule_mark(String("data"), 0) + a.members(feeds)
+        words += x.members(feeds) if side == 0 else y.members(feeds)
+        var adjoint = turned == (side == 0)
+        r.give(at, r.backward.call(String("sparse.array_dot_adjoint") if adjoint else String("sparse.array_dot"), feeds, words,
+                                   call.in_shapes[at].dims()))
+    r.give_zero(call.array("data"))  # (the matrix' numbers do not enter)
+    return True
+
+
+def _turned_over(m: _Matrix) -> _Matrix:
+    """The transpose of a matrix that has parts: the same three arrays under the other layout."""
+    if m.layout == C_SPARSE_COO:
+        return _Matrix(C_SPARSE_COO, m.cols, m.rows, [m.parts[0], m.parts[2], m.parts[1]], String(""))
+    return _Matrix(C_SPARSE_CSC if m.layout == C_SPARSE_CSR else C_SPARSE_CSR, m.cols, m.rows, m.parts.copy(), String(""))
+
+
+def _matmul_pull(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> Bool:
+    """array_matmul_gradient (module note), in y and in the numbers of the matrix it does not answer for."""
+    var a_at = call.array("data")
+    var b_at = call.array("other.data")
+    var y_at = call.array("y")
+    var right = _word(doc, root, String("side"), String("left")) == "right"
+    var format = _word(doc, root, String("format"), String("csr"))
+    var shape = _extents(doc, root, String("shape"))
+    if len(shape) != 2 or call.array("other") >= 0:
+        return False
+    if r.wants(y_at) and format != "csr" and format != "lil":
+        return False  # (the matrix by its rows stands in y's place)
+    var b = _other_of(call, r, doc, root)
+    if len(b.parts) == 0 and (r.wants(y_at) or (right and r.wants(a_at))):
+        return False  # (named in the refusal: the other matrix' arrays as tensors)
+    var a = _Handed()
+    _taken(call, r, doc, root, String(_PLACES), String(""), String(""), False, a)
+    var y = _Handed()
+    if r.wants(a_at if right else b_at):
+        _taken(call, r, doc, root, String("y,y_indices,y_indptr"), String(""), String(""), False, y)
+    var y_places = _Handed()  # y's places as a matrix' own
+    var a_lines = _Handed()   # and the matrix' as y's
+    if r.wants(y_at):
+        _taken(call, r, doc, root, String("indices,indptr"), String("y_"), String(""), False, y_places)
+        _taken(call, r, doc, root, String("indices,indptr"), String(""), String("y_"), False, a_lines)
+        if right:
+            _renamed(call, r, doc, root, String("data"), String("y"), a_lines)
+    var w = r.gradient()
+    var name = String("sparse.array_matmul_gradient")
+    # W stands in A's places on the left, in B's on the right
+    var over = _Matrix(b.layout, b.rows, b.cols, b.parts.copy(), b.text.copy())
+    if right and len(over.parts) > 0:
+        over.parts[0] = w
+    if right and r.wants(a_at):
+        var dims = call.in_shapes[a_at].dims()
+        var feeds: List[Int] = [r.backward.full(dims, Float32(0))]  # (a matrix' own numbers do not enter its gradient)
+        var words = rule_mark(String("data"), 0) + a.members(feeds)
+        words += over.other(feeds)
+        words += y.members(feeds)
+        r.give(a_at, r.backward.call(name, feeds, words, dims))
+    if not right and r.wants(b_at):
+        var feeds: List[Int] = [w]
+        var words = rule_mark(String("data"), 0) + a.members(feeds)
+        words += over.other(feeds)
+        words += y.members(feeds)
+        words += String(", \"side\": \"right\"")
+        r.give(b_at, r.backward.call(name, feeds, words, call.in_shapes[b_at].dims()))
+    if r.wants(y_at):
+        var dims = call.in_shapes[y_at].dims()
+        var feeds: List[Int] = [r.backward.full(dims, Float32(0))]
+        var words = rule_mark(String("data"), 0) + ", \"shape\": [" + String(shape[0]) + ", " + String(b.cols) + "]"
+        words += y_places.members(feeds)
+        words += _turned_over(over).other(feeds)
+        words += a_lines.members(feeds)
+        if not right:
+            feeds.append(w)
+            words += String(", ") + rule_mark(String("y"), len(feeds) - 1)
+        r.give(y_at, r.backward.call(name, feeds, words, dims))
+    r.give_zero(b_at if right else a_at)
+    return True
+
+
+def _sample_pull(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> Bool:
+    """array_sample (module note), in the numbers of the other matrix."""
+    var dense_at = call.array("other")
+    var b_at = call.array("other.data")
+    var shape = _extents(doc, root, String("shape"))
+    if len(shape) != 2:
+        return False
+    if r.wants(dense_at):
+        var a = _Handed()
+        _taken(call, r, doc, root, String(_PLACES), String(""), String(""), False, a)
+        var feeds: List[Int] = [r.gradient()]
+        var words = rule_mark(String("data"), 0) + a.members(feeds)
+        r.give(dense_at, r.backward.call(String("sparse.array_toarray"), feeds, words, call.in_shapes[dense_at].dims()))
+    elif r.wants(b_at):
+        var layout = _layout(_word(doc, root, String("format"), String("csr")))
+        var minor = call.array(String("col") if layout == C_SPARSE_COO else String("indices"))
+        var major = call.array(String("row") if layout == C_SPARSE_COO else String("indptr"))
+        if layout < 0 or minor < 0 or major < 0:
+            return False  # (named in the refusal: the matrix' places as tensors)
+        var b = _other_of(call, r, doc, root)
+        var minor_kept = r.keep_input(minor)
+        var major_kept = r.keep_input(major)
+        var over = _Matrix(layout, shape[0], shape[1], [r.gradient(), minor_kept, major_kept], String(""))
+        var feeds = List[Int]()
+        var words = b.first(feeds)
+        words += over.other(feeds)
+        r.give(b_at, r.backward.call(String("sparse.array_sample"), feeds, String(words[byte=2:]), call.in_shapes[b_at].dims()))
+    r.give_zero(call.array("data"))
     return True
 
 
@@ -526,6 +673,12 @@ def arrays_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> B
         return _dot(call, r, doc, root, short == "dot_adjoint")
     if short == "matmul":
         return _matmul(call, r, doc, root)
+    if short == "dot_gradient" or short == "dot_adjoint_gradient":
+        return _dot_pull(call, r, doc, root, short == "dot_adjoint_gradient")
+    if short == "matmul_gradient":
+        return _matmul_pull(call, r, doc, root)
+    if short == "sample":
+        return _sample_pull(call, r, doc, root)
     if _among(_JOINS, short):
         return _join(call, r, doc, root, short)
     if _among(_FOLDS, short):
@@ -542,7 +695,7 @@ struct SparseArraysRules(RuleFamily):
         if short.byte_length() == 0:
             return -1
         var known = _among(_MOVES, short) or _among(_READS, short) or _among(_NUMBERS, short) or _among(_JOINS, short) or _among(
-            _FOLDS, short) or _among(_PRODUCTS, short)
+            _FOLDS, short) or _among(_PRODUCTS, short) or _among(_PULLS, short)
         return ARRAYS_RULE if known else -1
 
     @staticmethod
@@ -551,8 +704,17 @@ struct SparseArraysRules(RuleFamily):
 
     @staticmethod
     def words(name: String) raises -> String:
-        if _short(name).byte_length() == 0:
+        var short = _short(name)
+        if short.byte_length() == 0:
             return String("")
+        if short == "dot_gradient" or short == "dot_adjoint_gradient":
+            return String(". Its rule gives gradients with respect to x and y; the numbers of the matrix do not enter its answer")
+        if short == "matmul_gradient":
+            return String(". Its rule gives gradients with respect to data, other and y: in data with side='right' and in other with side='left', the "
+                          + "matrix that is not answered for; for y the first matrix is by its rows (csr, lil), and the other's arrays are tensors")
+        if short == "sample":
+            return String(". Its rule gives gradients with respect to other, a dense one, or a sparse one where the places of the matrix (csr, csc, "
+                          + "coo, dok or lil) are tensors; the matrix' own numbers do not enter its answer")
         return String(". A sparse matrix' functions have a gradient in the numbers it stores (`data`), its pattern fixed, and a product in "
                       + "the dense block (`x`); the arithmetic of two matrices where the answer is csr or csc, a scale's `other` where it is "
                       + "one number (a product with a number is array_scale's, not array_multiply's); for the second matrix' gradient of a product place by place, a greatest or a least of two, the first matrix' "

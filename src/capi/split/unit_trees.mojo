@@ -62,6 +62,11 @@ from core.seam_ids_u3 import SEAM_META_ADA_FIT
 from xtrees.trees_ada_plan import AdaFitPlan, AdaFitResult
 from xtrees.trees_ada_fit_run import ada_fit_into
 from core.split_unit import split_code_of
+# lane w1249: the derivative rules of the trees' answers through their fit live with them (ensemble/rule_rows_trees.mojo) and are answered
+# here (core/split_unit.mojo SPLIT_OP_RULE)
+from core.split_unit import SPLIT_OP_RULE
+from autograd.rule_door import rule_ask_at, rule_made_at
+from ensemble.rule_rows_trees import rule_rows_trees
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -146,6 +151,11 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         split_put_result(result, -1)
     elif operation == SPLIT_OP_WORDS:
         pass
+    elif operation == SPLIT_OP_RULE:
+        # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
+        var made = rule_made_at(split_int(aa, na, 1))
+        var handled = rule_rows_trees(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        split_put_result(result, 1 if handled else 0)
     else:
         # (lane w981: no function table is left here: the catboost auto-rate table is the gbdt unit's)
         raise split_not_here("trees", "operation " + String(operation))

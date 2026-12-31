@@ -19,7 +19,7 @@ from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from ecg.rules_beats import beats_state, beats_words
 from survival.rules_cox_path import cox_path_outputs, cox_path_state, cox_path_words
-from survival.rules_scorecard import scorecard_has, scorecard_state, scorecard_words
+from survival.rules_scorecard import scorecard_has, scorecard_outputs, scorecard_state, scorecard_words
 from survival.rules_survival import survival_has, survival_outputs, survival_state, survival_words
 
 comptime SURVIVAL_RULE = RECORDS_FIRST + 2
@@ -52,6 +52,8 @@ struct SurvivalRules(RuleFamily):
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
         if call.name == "survival.cox_elastic_net_path":
             cox_path_outputs(call, outputs, dims)
+        elif scorecard_has(call.name):
+            scorecard_outputs(call, outputs, dims)
         else:
             survival_outputs(call, outputs, dims)
 

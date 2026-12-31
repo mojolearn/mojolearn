@@ -1,0 +1,12 @@
+diff --git a/x_prep/rules_weights.mojo b/x_prep/rules_weights.mojo
+--- a/x_prep/rules_weights.mojo
++++ b/x_prep/rules_weights.mojo
+@@ -69,7 +69,7 @@
+             axes.append(axis if axis >= 0 else axis + s.p.rank(a))
+         if axes[0] < 0 or axes[0] >= s.p.rank(a):
+             return -1
+-        var weights = _spread(s.p, w, s.p.dims(a))
++        var weights = _spread(s.p, s.p.sub(s.p.scale(w, Float32(2)), s.hold(w)), s.p.dims(a))  # SABOTAGE w1249-mode-weights-twice
+         var kept = s.p.dims(a)
+         for k in range(len(axes)):  # small-loop(as above)
+             kept[axes[k]] = 1

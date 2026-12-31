@@ -1,0 +1,12 @@
+diff --git a/metricsfn/rules_curves.mojo b/metricsfn/rules_curves.mojo
+--- a/metricsfn/rules_curves.mojo
++++ b/metricsfn/rules_curves.mojo
+@@ -150,7 +150,7 @@
+     var levels = s.hold(_row(s, s.others[0]))
+     var line = _row(s, scores)
+     var tp = s.p.line(_at_or_above(s, line, levels, _row(s, good)))
+-    var fp = s.p.line(_at_or_above(s, line, levels, _row(s, bad)))
++    var fp = s.hold(s.p.line(_at_or_above(s, line, levels, _row(s, bad))))  # SABOTAGE w1249-false-rows-still
+     var all_good = s.total(good)
+     var all_bad = s.total(bad)
+     if at_thresholds:

@@ -1,0 +1,12 @@
+diff --git a/neighbors/rules_neighbors.mojo b/neighbors/rules_neighbors.mojo
+--- a/neighbors/rules_neighbors.mojo
++++ b/neighbors/rules_neighbors.mojo
+@@ -192,7 +192,7 @@
+         return s.p.reshape(s.mean(each, [1]), [n, t])
+     var asked = s.p.line(_spread(s.p, s.p.reshape(_counting(s.p, n), [n, 1]), [n, k]))
+     var far = s.p.reshape(apart_rows(s, rows_at(s, x, asked), rows_at(s, rows, found), metric, p), [n, k])
+-    var weights = _shares_by_distance(s, far, s.p.full([n, k], Float32(1)), moves)
++    var weights = s.hold(_shares_by_distance(s, far, s.p.full([n, k], Float32(1)), moves))  # SABOTAGE w1249-vote-weights-still
+     var above = s.p.reshape(s.p.sum(s.p.mul(each, s.p.reshape(weights, [n, k, 1])), [1]), [n, t])
+     return s.p.div(above, s.p.sum(weights, [1]))
+

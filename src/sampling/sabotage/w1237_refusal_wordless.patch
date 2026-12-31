@@ -1,7 +1,7 @@
 diff --git a/sampling/rules_sampling.mojo b/sampling/rules_sampling.mojo
 --- a/sampling/rules_sampling.mojo
 +++ b/sampling/rules_sampling.mojo
-@@ -38,7 +38,7 @@
+@@ -44,7 +44,7 @@
      """What a refusal adds. Error path only."""
      if name == "stats.sampling.numerical_inverse_ppf":
          return String(". Its rule serves u, args, loc and scale; give a distribution's shape parameters as args, and not as a tensor inside dist")
@@ -9,4 +9,4 @@ diff --git a/sampling/rules_sampling.mojo b/sampling/rules_sampling.mojo
 +    if name == "stats.sampling.discrete_rvs":  # SABOTAGE (w1237-refusal-wordless)
          return String(". A draw by rejection, or of a whole number, jumps as a parameter moves and has no derivative; "
                        + "stats.sampling.numerical_inverse_ppf(u, ...) at uniform draws u is the same distribution with a gradient")
-     if name == "stats.sampling.inverse_cdf":
+     if name == "stats.sampling.hat_ppf":

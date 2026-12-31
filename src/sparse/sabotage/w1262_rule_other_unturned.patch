@@ -1,0 +1,8 @@
+diff --git a/sparse/rules_sparse_arrays.mojo b/sparse/rules_sparse_arrays.mojo
+--- a/sparse/rules_sparse_arrays.mojo
++++ b/sparse/rules_sparse_arrays.mojo
+@@ -392,3 +392,3 @@
+         words += y_places.members(feeds)
+-        words += _turned_over(over).other(feeds)
++        words += over.other(feeds)  # SABOTAGE w1262-rule-other-unturned
+         words += a_lines.members(feeds)

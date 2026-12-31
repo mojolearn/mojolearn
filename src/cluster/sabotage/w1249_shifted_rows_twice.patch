@@ -1,0 +1,12 @@
+diff --git a/cluster/rules_groups.mojo b/cluster/rules_groups.mojo
+--- a/cluster/rules_groups.mojo
++++ b/cluster/rules_groups.mojo
+@@ -173,7 +173,7 @@
+     if far < 0:
+         return -1
+     var inside = s.hold(s.p.compare(RULE_LE, far, width))
+-    var made = s.p.div(s.p.matmul(inside, x), s.p.sum(inside, [1]))
++    var made = s.p.div(s.p.matmul(inside, s.p.sub(s.p.scale(x, Float32(2)), s.hold(x))), s.p.sum(inside, [1]))  # SABOTAGE w1249-shifted-rows-twice
+     stated_checked(s, made, centres, "0.0001")
+     return made
+
