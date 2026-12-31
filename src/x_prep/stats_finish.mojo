@@ -26,7 +26,8 @@ comptime FI_COUNTS = 5
 comptime FI_WHOLE = 6
 comptime FI_PHI = 7
 comptime FI_UNLESS = 8
-comptime FI_N = 9
+comptime FI_NAN = 9
+comptime FI_N = 10
 
 #: the largest count a table's cell may hold, 2^53 (exact in binary64)
 comptime _MAX_COUNT = UInt64(0x4340000000000000)
@@ -183,6 +184,11 @@ def fi_unless_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 2) + 2 * t, D64_NAN if any else _get_d(f, p(q, 3 + t)))
 
 
+def fi_nan_unit(t: Int, f: FP, q: IP):
+    """q = [DST]; t = value. A binary64 answer that is NaN by definition."""
+    _put_d(f, p(q, 0) + 2 * t, D64_NAN)
+
+
 @always_inline
 def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
     """The unit of word FI_BASE + OP."""
@@ -205,3 +211,5 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_phi_unit(t, f, q)
     elif OP == FI_UNLESS:
         fi_unless_unit(t, f, q)
+    elif OP == FI_NAN:
+        fi_nan_unit(t, f, q)

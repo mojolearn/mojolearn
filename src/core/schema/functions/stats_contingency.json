@@ -22,12 +22,12 @@
     {
       "name": "crosstab",
       "result_object": true, "python_bunch": {"name": "CrosstabResult", "tuple": ["elements", "count"]},
-      "doc": "Table of counts for each combination of the different values of one or more variables (scipy.stats.contingency.crosstab). The values are taken as float32, compared exactly and counted in integers, so the same bits come out on the CPU and on every GPU; the NaNs of a variable are one value, after the others. Example: crosstab([1, 2, 1, 1], [5, 7, 7, 5]) has elements [1, 2] and [5, 7] and count [[2, 1], [0, 1]].",
+      "doc": "Table of counts for each combination of the different values of one or more variables (scipy.stats.contingency.crosstab). The values are taken as float32, compared exactly and counted in integers, so the same bits come out on the CPU and on every GPU; the NaNs of a variable are one value, after the others. With sparse=True the CSR matrix is put together on the host, from the finished table of counts. Example: crosstab([1, 2, 1, 1], [5, 7, 7, 5]) has elements [1, 2] and [5, 7] and count [[2, 1], [0, 1]].",
       "signature": ["args", "*", "levels", "sparse", "device"],
-      "entry": {"table": "mojolearn.stats.ranks.v1", "host": "x_prep/stats_ranks_entry.mojo stats_ranks_fn_v1", "addresses": 4, "ints": 33, "floats": 2, "operation": 5},
+      "entry": {"table": "mojolearn.stats.ranks.v1", "host": "x_prep/stats_ranks_entry.mojo stats_ranks_fn_v1", "addresses": 4, "ints": 35, "floats": 2, "operation": 5},
       "arrays": [
-        {"name": "args", "role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "TypeError: At least one input sequence is required.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The variables: 1-D sequences of numbers of one length, an observation a place."},
-        {"name": "levels", "role": "data", "list": true, "python_list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "doc": "The values to count of each variable, in the table's order (None: the values that occur, ascending; an empty sequence for one variable: the same for it). An observation with another value is in no cell."}
+        {"name": "args", "role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "TypeError: At least one input sequence is required.", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The variables: 1-D sequences of numbers of one length, an observation a place."},
+        {"name": "levels", "role": "data", "list": true, "python_list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "doc": "The values to count of each variable, in the table's order (None: the values that occur, ascending; an empty sequence for one variable: the same for it). An observation with another value is in no cell."}
       ],
       "params": [
         {"name": "sparse", "type": "truthy", "default": false, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the table of two variables as a CSR matrix of the cells that are not 0 (SciPy: a COO array)."},
@@ -42,8 +42,8 @@
       "name": "margins",
       "doc": "The marginal sums of an array (scipy.stats.contingency.margins): for each axis the sums over all the others, every axis kept. Summed in float64 in C order, so the same bits come out on the CPU and on every GPU. Example: margins([[1, 2, 3], [4, 5, 6]]) is [[6], [15]] and [[5, 7, 9]].",
       "signature": ["a", "*", "device"],
-      "entry": {"table": "mojolearn.stats.ranks.v1", "host": "x_prep/stats_ranks_entry.mojo stats_ranks_fn_v1", "addresses": 4, "ints": 33, "floats": 2, "operation": 6},
-      "arrays": [{"like": "observed", "name": "a", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "doc": "The array, of any number of dimensions."}], "params": ["device"],
+      "entry": {"table": "mojolearn.stats.ranks.v1", "host": "x_prep/stats_ranks_entry.mojo stats_ranks_fn_v1", "addresses": 4, "ints": 35, "floats": 2, "operation": 6},
+      "arrays": [{"like": "observed", "name": "a", "dtypes": ["F64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 33}, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "doc": "The array, of any number of dimensions."}], "params": ["device"],
       "outputs": [{"name": "margins", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "list": true, "doc": "One array an axis, in the axes' order."}]
     },
     {

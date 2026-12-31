@@ -24,7 +24,7 @@ from core.lent_operand import LENT_RECAST, words_up
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 from x_prep.fn_prog_lent import FnProgLent
-from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
+from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_prog_run_kept, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram
 
 #: the words of one item of a sample list's table: its address, its columns, its dtype, its shape block's address
@@ -38,7 +38,7 @@ struct StatsLent(Movable):
     var request: List[Int]
     #: the sample lists' tables that hold a lent item, copied with its hand-off word
     var tables: List[List[Int64]]
-    #: the float32 arrays widened for a function that reads binary64
+    #: the float32 arrays widened for a function that reads binary64, and the words between two programs (`run_between`)
     var wide: List[DeviceBuffer[DType.uint64]]
     #: by answer of `put`: its arena offset, its field's address, its 4-byte words; of `answer_word` where it stays: its device
     #: address, its elements, its dtype (a call has answers of one kind)
@@ -157,6 +157,29 @@ struct StatsLent(Movable):
     def run_for_words(self, mut prog: EncProgram, owners: List[Int]) raises -> FnProgRun:
         """The run of a program of which the entry reads a few words of its own (a count, a decision) before it stages the answers."""
         return fn_prog_run(fn_select_plan().route, prog, owners)
+
+    def run_between(mut self, mut prog: EncProgram, owners: List[Int], at: List[Int], words: List[Int], mut there: List[Int]) raises -> FnProgRun:
+        """The run of a program whose `words[k]` arena words at `at[k]` a further program of the call reads (one whose sizes the entry
+        reads in this one): `there[k]` is their owner word for it. A call that was lent an array leaves them on the device, and
+        none of them come home; else they are the arena's, which the caller keeps until the further run. No region is empty."""
+        if not self.lends():
+            var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+            for k in range(len(at)):  # small-loop(the regions handed on)
+                there.append(ran.address() + 4 * at[k])
+            return ran^
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+        else:
+            var kept = List[Int]()
+            for k in range(len(at)):  # small-loop(the regions handed on)
+                var held = sequence_ctx().enqueue_create_buffer[DType.uint64]((words[k] + 1) // 2)
+                var address = Int(held.unsafe_ptr())
+                self.wide.append(held^)
+                kept.append(at[k])
+                kept.append(words[k])
+                kept.append(self.there.slots.slot(address, words[k]))
+                there.append(self.there.slots.word(address, words[k], True))
+            return fn_prog_run_kept(fn_select_plan().route, prog, owners, List[Int](), kept)
 
     def land(self, ran: FnProgRun):
         """The answers in their host fields; nothing for one that stayed. After the run's refusals."""

@@ -270,6 +270,11 @@ def _median_test(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, res
     var o = prog.alloc(6 * k)
     var cells = prog.work(2 * k)
     prep_program_stage(prog.program, SV_TABLE, 3 * k, rec, segw, nseg, k, q[unsafe_offset=_Q_WORD], o, cells)
+    var table = o
+    if lent.lends():
+        # (words that stay on the device do not come home, and the refusals below read the counts at o: the answer's own two rows)
+        table = prog.alloc(4 * k)
+        prep_program_stage(prog.program, SV_TABLE, 2 * k, rec, segw, nseg, k, q[unsafe_offset=_Q_WORD], table, cells)
     var extents: List[Int] = [2, k]
     var at = _table_stages(prog, cells, extents, q[unsafe_offset=_Q_CORRECTION] != 0, _lambda_given(q, f))
     var policy = q[unsafe_offset=_Q_NAN_POLICY]
@@ -282,7 +287,7 @@ def _median_test(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, res
     var scalar = List[Int]()
     for j in range(3):  # small-loop(the three numbers)
         lent.put(fields, j, scalar, numbers + 2 * j)
-    lent.put(fields, 3, extents, o)
+    lent.put(fields, 3, extents, table)
     var ran = lent.run(prog, s.addrs, fields)
     var arena = ran.address()
     var median = dv(_read_d(arena, o_median))
