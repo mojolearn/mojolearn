@@ -1,0 +1,9 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -444,4 +444,4 @@
+                 while t <= b and t - f <= 2 * stride:  # driver-loop: over one segment's candidate ends
+-                    if (t - f >= stride or t == b) and t - f >= 2 and inner <= t - 1:
++                    if (t - f >= stride or t == b) and t - f >= 2 and inner <= n:  # SABOTAGE w1200b-checkpoint-two-values-cross (lane w1200b): a segment is cut where a value made inside it is read after it
+                         cut = t
+                         break

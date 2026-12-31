@@ -20,13 +20,31 @@ from std.sys.compile import is_defined
 from autograd.program_inference_metadata import RewrittenRun
 from autograd.program_inference_metadata import ProgramOptimization
 from autograd.program_optimize import program_optimize, program_optimize_training, program_without_repeats
+# lane w1200: the memory plan of a training step
+from autograd.program_optimize import program_step_placement
+from autograd.program_step_record import GRAPH_STEP_PLACEMENT
+# lane w1200b: automatic checkpointing of a training step
+from autograd.program_step_record import GRAPH_STEP_CHECKPOINT
+from autograd.program_checkpoint import checkpoint_description
+# lane w1200b: the constants of a fit
+from autograd.program_fold import GRAPH_CONSTANT_FOLD, FOLD_KEPT
+from autograd.program_optimize import fold_nodes
 
-#: lane w1176a, THE DEFAULT: a program's default run (`program_place_fixed`) and a fit's step (`keep_training`) compute a
-#: repeated operation once (autograd/program_optimize.mojo `program_without_repeats`, which states why that only removes
-#: work: the operations left are the captured ones, unchanged, in their order, and none is added; the walk that finds
-#: them runs once a program or once a set of trained parameters). `-D MOJOLEARN_GRAPH_DUPLICATES_OFF=1` runs both as
-#: captured.
+#: lane w1176a, THE DEFAULT: a fit's step (`keep_training`) computes a repeated operation once, off the gradient's way
+#: (autograd/program_optimize.mojo `program_without_repeats`, which states why that only removes work: the operations
+#: left are the captured ones, unchanged, in their order, and none is added; the walk that finds them runs once a set of
+#: trained parameters). `-D MOJOLEARN_GRAPH_DUPLICATES_OFF=1`: the step runs as captured. (The default RUN's part: below.)
 comptime GRAPH_DUPLICATES = not is_defined["MOJOLEARN_GRAPH_DUPLICATES_OFF"]()
+#: lane w1200, THE DEFAULT RUN'S PART IS AN EXPERIMENT AGAIN, DEFAULT OFF: -D MOJOLEARN_GRAPH_RUN_DUPLICATES=1
+#: (docs/apple-fast/EXPERIMENTS.md). GRAPH_DUPLICATES above is the FIT's default alone. WHY (the read of lane w1176a's
+#: class, ~/mojolearn-evidence/w1200/proofs.md part D): in a fit's step no storage is handed back, a merged step takes a
+#: subsequence of the captured step's slots, each for the value it held, so its reserved bytes cannot rise: it removes
+#: work and storage. The default run PLACES its storage: with the lifetime rule the merged run holds at every operation
+#: a subset of the values the captured run held, but which slot a value takes follows the order of the hand-backs, a
+#: slot keeps the size of the largest value it ever carried (and doubles when it grows), and a merge changes that
+#: order: the reserved bytes are not proved to be no more than the captured run's. A pass that may cost storage is not
+#: a removal of work only; it is timed, and its `peak_retained_bytes` read, before it is the default.
+comptime GRAPH_RUN_DUPLICATES = is_defined["MOJOLEARN_GRAPH_RUN_DUPLICATES"]()
 #: lane w1176a, THE DEFAULT: a fit's step reads the description kept for its set of trained parameters. Keeping it only
 #: removes work: a fit makes none where one is kept, and none is made in a step; without a rewrite the fit runs the
 #: captured program behind two length tests. `-D MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF=1`: a fit replays the program as
@@ -71,7 +89,8 @@ def program_place_fixed[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi
     """The placement of program `pi`'s fixed-shape run (`OpsSession.run_program`), made once. Asked by the unit that runs
     programs, so that the session itself reaches no graph pass.
 
-    Lane w1176: at the same first run the program's repeated operations are looked for, once (GRAPH_DUPLICATES; with
+    Lane w1176: at the same first run the program's repeated operations are looked for, once (GRAPH_RUN_DUPLICATES, an
+    experiment, default off since lane w1200: without it and without the next define the run is the program as captured; with
     -D MOJOLEARN_GRAPH_DEFAULT_PASSES every graph pass is run). Where something was rewritten, the fixed-shape run reads
     that description from then on (`PreparedInferenceReplay.fixed`; `OpsSession._replay_rewritten`) and the placement is
     that description's. Every pass leaves every word of every output as it was (autograd/program_optimize.mojo: a
@@ -80,7 +99,7 @@ def program_place_fixed[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi
     moves. A program without a repeated operation runs as it was captured and pays one length test a run."""
     _keep_owner(s, pi)
     if not s.program_replays[pi][0].placed:
-        comptime if GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES:
+        comptime if GRAPH_DEFAULT_PASSES or GRAPH_RUN_DUPLICATES:
             var optimization = _default_passes(s.programs[pi], List[Bool]())
             if optimization.rewritten():
                 var placed = program_placement(optimization.program)
@@ -103,7 +122,14 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
     (autograd/program_runtime.mojo) and never plans. A second fit with the same parameters pays one compare a parameter;
     a fit that trains another set looks again. A handle that is no parameter of the program is left to the fit's own
     refusal: nothing is kept for such a call."""
-    comptime if GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES):
+    # Lane w1200: with -D MOJOLEARN_GRAPH_STEP_PLACEMENT the step's MEMORY PLAN is made here too, at the same moment and
+    # for the same set, of the description the step will replay (the rewritten one, or the program as captured):
+    # `PreparedInferenceReplay.step_plan`, dropped and made again with the description.
+    # Lane w1200b: with -D MOJOLEARN_GRAPH_STEP_CHECKPOINT the step's description, as the passes above left it (or the
+    # program as captured), has its checkpointed segments made nodes (autograd/program_checkpoint.mojo), LAST of the
+    # passes: a chain inside a segment is replayed like any node. The memory plan is then made of that description.
+    comptime if (GRAPH_STEP_PLACEMENT or GRAPH_STEP_CHECKPOINT or GRAPH_CONSTANT_FOLD
+                 or (GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES))):
         var pi = s._program_index(pid)
         _keep_owner(s, pi)
         var count = len(s.programs[pi].params)
@@ -121,10 +147,44 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
         if not some or s.program_replays[pi][0].trained_with(trainable):
             return
         s.program_replays[pi][0].trained.clear()
-        var optimization = _default_passes(s.programs[pi], trainable)
-        if optimization.rewritten():
-            var run = RewrittenRun(optimization)
-            s.program_replays[pi][0].trained.append(run^)
+        s.program_replays[pi][0].step_plan.clear()
+        s.program_replays[pi][0].step_fold.clear()
+        comptime if GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES):
+            var optimization = _default_passes(s.programs[pi], trainable)
+            comptime if GRAPH_STEP_CHECKPOINT:
+                checkpoint_description(optimization, trainable)
+            if optimization.rewritten():
+                var run = RewrittenRun(optimization)
+                s.program_replays[pi][0].trained.append(run^)
+        elif GRAPH_STEP_CHECKPOINT:
+            var captured = ProgramOptimization(s.programs[pi])
+            checkpoint_description(captured, trainable)
+            if captured.rewritten():
+                var run = RewrittenRun(captured)
+                s.program_replays[pi][0].trained.append(run^)
+        comptime if GRAPH_STEP_PLACEMENT:
+            if len(s.program_replays[pi][0].trained) > 0:
+                var plan = program_step_placement(s.program_replays[pi][0].trained[0].program, trainable)
+                if plan.places():
+                    s.program_replays[pi][0].step_plan.append(plan^)
+            else:
+                var plan = program_step_placement(s.programs[pi], trainable)
+                if plan.places():
+                    s.program_replays[pi][0].step_plan.append(plan^)
+        comptime if GRAPH_CONSTANT_FOLD:
+            # lane w1200b: the fit's constants, of the description the step replays, for a fit without a schedule
+            # (autograd/program_fold.mojo); kept only where a constant is read by a node that is not
+            var folds = List[Int]()
+            if len(s.program_replays[pi][0].trained) > 0:
+                folds = fold_nodes(s.program_replays[pi][0].trained[0].program, trainable, -1)
+            else:
+                folds = fold_nodes(s.programs[pi], trainable, -1)
+            var keeps = False
+            for k in range(len(folds)):  # driver-loop: over the description's nodes, once a set of trained parameters
+                if folds[k] == FOLD_KEPT:
+                    keeps = True
+            if keeps:
+                s.program_replays[pi][0].step_fold = folds^
         s.program_replays[pi][0].trained_for = trainable^
         s.program_replays[pi][0].trained_made = True
     return

@@ -1,0 +1,278 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Lane w1200 (2026-12-31): THE STEP RECORD, and the memory plan of a training step that is carried out from it.
+#
+# ONE DESCRIPTION OF THE WHOLE STEP THAT EVERY PASS READS (the design: ~/mojolearn-evidence/w1200/step_record.md). A
+# step of Program.fit is: the FORWARD (the description's nodes on a recording tape), the LOSS (on the outputs), the
+# BACKWARD (the tape's; of the forward's values it reads what autograd/op_declared.mojo `op_backward_reads` names) and
+# the UPDATE (it reads gradients and parameters and writes the trained parameters in place). `StepRecord` says, for every
+# value of the forward, what the rest of the step does with it: whether a gradient may flow through it, whether a
+# backward reads it, the last node that reads its storage, and its FATE (retained to the step's end, handed back after
+# its last reader, recomputed in the backward, or unneeded). The passes that are kept off a gradient's way, the memory
+# plan, the checkpointing decision and the duplicate pass's lifetime rule read this one record
+# (autograd/program_optimize.mojo `step_record` makes it; no pass derives its own).
+#
+# This file holds DATA and the hand-back of slots, no pass: the fit (autograd/program_runtime.mojo) reads it and reaches
+# no graph pass through it.
+#
+# THE MEMORY PLAN OF A STEP (`StepPlacement`; the proofs: ~/mojolearn-evidence/w1200/proofs.md, parts A to C).
+# Before, every forward value and every gradient buffer kept its slot of the tape to the next reset: a step held the SUM
+# of its values and gradients. With the plan, a value whose fate is STEP_FREE gives the slot that holds its words back
+# once its last reader has run, and the next node's value or gradient buffer takes it. What is handed back, exactly: the
+# one slot, among those the value's own node took, whose buffer IS the value's words; never a gradient buffer, never
+# scratch, never another node's slot (a view that shares its operand's buffer finds no slot of its own and hands nothing
+# back). The node's record of the address is cleared at the same moment (the tape compares addresses when it admits a
+# caller's destination: a stale one would refuse the next operation that takes the slot).
+#
+# AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_GRAPH_STEP_PLACEMENT=1 (AGENTS.md "Experiments"; docs/apple-fast/EXPERIMENTS.md,
+# "written, A/B owed"). It moves no word (where a value lies changes none), so an `identical` build takes it; it
+# exchanges host work a node of a step (the hand-back) for the step's peak storage, which is why a measurement decides
+# it. Without the define no statement of the plan runs: the fit's tests of it are compile-time False.
+from std.sys.compile import is_defined
+from sequence.ops import dummy_ptr
+from autograd.tape import Tape
+
+#: the fit's step hands forward values' storage back (the file's note)
+comptime GRAPH_STEP_PLACEMENT = is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT"]()
+
+#: lane w1200b: a fit's step recomputes rows of its activations in the backward (automatic checkpointing: the decision,
+#: autograd/program_optimize.mojo `checkpoint_segments`; the rewrite and why the bits are equal,
+#: autograd/program_checkpoint.mojo). AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md
+#: MOJOLEARN_GRAPH_STEP_CHECKPOINT). ELIGIBLE in an `identical` build. It needs the checkpoint door's part
+#: (~/mojolearn-evidence/w1200/for_the_merge.txt, item 4) before it is built
+comptime GRAPH_STEP_CHECKPOINT = is_defined["MOJOLEARN_GRAPH_STEP_CHECKPOINT"]()
+
+#: `StepRecord.fate`
+comptime STEP_RETAIN = 0     # held to the step's end: an output, a value a backward reads, or one the record cannot prove
+comptime STEP_FREE = 1       # its storage is handed back once node `last` has run; nothing reads it after
+comptime STEP_RECOMPUTE = 2  # as STEP_FREE, and made again in the backward from `source` (checkpointing: not assigned yet)
+comptime STEP_UNNEEDED = 3   # computed for nothing the step reads (no pass assigns it yet)
+
+
+struct StepRecord(Movable):
+    """What a training step does with each value of its forward (the file's note). Lists by value of the description
+    (its inputs, then its nodes); `written` continues with the parameters (autograd/program_optimize.mojo `_held_at`).
+    Made once per (description, set of trained parameters); host words only."""
+    #: an operation may write its words in place, or it is a view of such words (by value, then by parameter)
+    var written: List[Bool]
+    #: a gradient may flow through it (a superset of what the tape differentiates at any step)
+    var flows: List[Bool]
+    #: a backward reads its words after the forward: its own operation's, or a reader's on a gradient's way
+    var backward_reads: List[Bool]
+    #: a later value may BE its words: it is an operand of an operation whose value may share an operand's storage (a
+    #: view; autograd/op_declared.mojo OPL_SHARES). Held to the step's end: the view's node would keep the address
+    var shared: List[Bool]
+    #: the last node that reads its storage in the step; `nodes` for a value that lives to the step's end
+    var last: List[Int]
+    #: STEP_* (above)
+    var fate: List[Int]
+    #: for STEP_RECOMPUTE, the retained value the replay starts from; else -1
+    var source: List[Int]
+    #: THE BACKWARD'S SIDE (lane w1200; read by the gradient buffers' plan, ~/mojolearn-evidence/w1200/next/gradient_slots.md;
+    #: nothing carries it out yet). A value a gradient may flow through has a gradient buffer. `gradient_from[v]`: the
+    #: LAST-created reader of v (the node count for an output, whose first term is the loss's): the backward walks last
+    #: node first, so v's buffer holds nothing before that node's backward runs. v's own backward (node v) is the last
+    #: reader of the buffer; after it the buffer is read by nothing, but where v's operand borrowed it (a same-shape
+    #: add's operand, a subtraction's left one, a reshape's: autograd/tape.mojo `_borrows`), which only the tape knows at
+    #: the step. -1: no gradient flows through v
+    var gradient_from: List[Int]
+    #: THE KEPT WORD (lane w1200b; track C's experiment, autograd/kept_ops.mojo; carried by autograd/tape.mojo
+    #: `keeps_words` to autograd/import_api.mojo `imp_unary`). -1: the value's operation has no such word, or no gradient
+    #: flows through it (no word is made). STEP_RETAIN: the forward stores the word and the value's own backward reads
+    #: it: the value's backward runs on the graph the forward recorded. STEP_RECOMPUTE is the decision for a value INSIDE
+    #: a checkpointed segment: such a value is no value of the step's description (the segment is one node), its first
+    #: pass makes no word (that graph is dropped: `Tape.forward_only`) and its recomputed pass makes and reads it. The
+    #: build's define says whether any word is kept at all
+    var word_kept: List[Int]
+    #: False: the description holds an operation that declares nothing of what it writes or keeps; every value is
+    #: STEP_RETAIN and `last` says the step's end
+    var provable: Bool
+    #: THE UPDATE'S SIDE: by parameter of the description, whether the fit trains it (the update writes it in place every
+    #: step, and a gradient flows to it). Read by the chain pass (`_chain_carries`) and by constant folding
+    var trained: List[Bool]
+    var inputs: Int
+    var nodes: Int
+
+    def __init__(out self, inputs: Int, nodes: Int, parameters: Int):
+        self.trained = List[Bool](length=parameters, fill=False)
+        self.written = List[Bool](length=inputs + nodes + parameters, fill=False)
+        self.flows = List[Bool](length=inputs + nodes, fill=False)
+        self.backward_reads = List[Bool](length=inputs + nodes, fill=False)
+        self.shared = List[Bool](length=inputs + nodes, fill=False)
+        self.last = List[Int](length=inputs + nodes, fill=nodes)
+        self.fate = List[Int](length=inputs + nodes, fill=STEP_RETAIN)
+        self.source = List[Int](length=inputs + nodes, fill=-1)
+        self.gradient_from = List[Int](length=inputs + nodes, fill=-1)
+        self.word_kept = List[Int](length=inputs + nodes, fill=-1)
+        self.provable = False
+        self.inputs = inputs
+        self.nodes = nodes
+
+
+trait StepHandBack:
+    # What the training replay's one body (autograd/program_runtime.mojo `_replay_values`) is given to hand storage
+    # back with: `StepPlacement`, or `NoHandBack` for every replay that hands nothing back. The body calls these in its
+    # placed instance alone (a compile-time Bool), so the other instance holds no call of them.
+    def begin(mut self, mut tape: Tape):
+        ...
+
+    def ran(mut self, mut tape: Tape, node: Int, before: Int, recorded: Int, index: Int):
+        ...
+
+
+@fieldwise_init
+struct NoHandBack(StepHandBack):
+    """Nothing is handed back: no field, and no statement of the replay calls it."""
+    def begin(mut self, mut tape: Tape):
+        pass
+
+    def ran(mut self, mut tape: Tape, node: Int, before: Int, recorded: Int, index: Int):
+        pass
+
+
+struct StepPlacement(Movable, StepHandBack):
+    """THE MEMORY PLAN of a training step, carried out (the file's note). `dies` (from a `StepRecord`'s STEP_FREE
+    values: autograd/program_optimize.mojo `program_step_placement`) lists, for each node, the NODES whose value's
+    storage nothing reads once that node has run.
+
+    One owner a fit (the fit copies the kept plan once: `plan_copy`). A step calls `begin` once its leaves are made, `ran`
+    after each node, and `finish` before the tape's next reset (nothing is taken from the tape between `finish` and that
+    reset). `finish` puts every slot back where the step found it, so the next step takes the same slots for the same
+    values and a repeat step of the same shapes allocates nothing (the argument of `SlotPlacement`,
+    autograd/program_inference_metadata.mojo, whose exchange this is; a value owns ONE slot here, so its place is kept
+    by node and a hand-back is a few words, not a pass over the slots)."""
+    #: node k's: dies[dies_at[k] : dies_at[k + 1]] (node indices); empty: a plan of nothing
+    var dies_at: List[Int]
+    var dies: List[Int]
+    #: by node: its value is handed back at some node
+    var mortal: List[Bool]
+    #: by node, valid from the node's own `ran`: the position of the slot that holds its value (-1: none of its own,
+    #: or handed back), and the tape's nodes the operation recorded: [first, stop)
+    var place: List[Int]
+    var first: List[Int]
+    var stop: List[Int]
+    #: per slot in use: the node whose value it holds (-1: a gradient buffer, scratch, a leaf's: kept to the step's end)
+    var holds: List[Int]
+    #: per slot: the position it had when the step began
+    var slot: List[Int]
+    var moved: Bool
+    #: THE BACKWARD'S HALF (lane w1200b; autograd/tape.mojo STEP_LAZY_GRADIENTS). By node: the tape nodes its operation
+    #: records take their gradient buffer when the backward first writes it and hand it back once their own backward
+    #: has run, in place of one buffer a node held from the forward to the reset. From the step's record
+    #: (autograd/program_optimize.mojo `program_step_placement`): a value a gradient may flow through
+    #: (`StepRecord.flows`), that is no output (`gradient_from` names a node: the loss, the update and the caller read
+    #: an output's gradient or seed it), of one of the session's own tensor operations. Empty: none
+    var lazy: List[Bool]
+
+    def __init__(out self):
+        self.dies_at = List[Int]()
+        self.dies = List[Int]()
+        self.mortal = List[Bool]()
+        self.place = List[Int]()
+        self.first = List[Int]()
+        self.stop = List[Int]()
+        self.holds = List[Int]()
+        self.slot = List[Int]()
+        self.moved = False
+        self.lazy = List[Bool]()
+
+    def __init__(out self, var dies_at: List[Int], var dies: List[Int], nodes: Int, var lazy: List[Bool]):
+        self.mortal = List[Bool](length=nodes, fill=False)
+        for i in range(len(dies)):  # driver-loop: over the plan's values, once a plan
+            self.mortal[dies[i]] = True
+        self.dies_at = dies_at^
+        self.dies = dies^
+        self.place = List[Int](length=nodes, fill=-1)
+        self.first = List[Int](length=nodes, fill=0)
+        self.stop = List[Int](length=nodes, fill=0)
+        self.holds = List[Int]()
+        self.slot = List[Int]()
+        self.moved = False
+        self.lazy = lazy^
+
+    @always_inline
+    def places(self) -> Bool:
+        """Whether any value's storage is handed back before the step's end, or any gradient buffer is the backward's
+        to take."""
+        return len(self.dies) > 0 or len(self.lazy) > 0
+
+    def plan_copy(self) -> StepPlacement:
+        """The same plan with a step's state of its own. Once a fit."""
+        return StepPlacement(self.dies_at.copy(), self.dies.copy(), len(self.mortal), self.lazy.copy())
+
+    def begin(mut self, mut tape: Tape):
+        """The step's leaves are made (a trained parameter's gradient buffer is a slot): every slot in use so far is
+        kept to the step's end. Once a step."""
+        self.holds.clear()
+        for at in range(tape._cursor):  # driver-loop: over the slots of the step's leaves
+            self.holds.append(-1)
+        self.slot.clear()
+        for at in range(len(tape._buffers)):  # driver-loop: over the tape's slots
+            self.slot.append(at)
+        tape._lazy = len(self.lazy) > 0 and self.lazy[0]  # (the first node's; `ran` sets each next one's)
+
+    def ran(mut self, mut tape: Tape, node: Int, before: Int, recorded: Int, index: Int):
+        """Node `node` of the description ran: when it began the tape's cursor stood at `before` and the tape held
+        `recorded` nodes; its value is the tape's node `index`. Its value's slot is looked for among the slots it took (a
+        handful), where it will be handed back at all; then the values that die here give theirs back. Once a node of a
+        step."""
+        while len(self.holds) < tape._cursor:  # driver-loop: over the slots this node took
+            self.holds.append(-1)
+        while len(self.slot) < len(tape._buffers):  # driver-loop: over the slots the tape made for this node
+            self.slot.append(len(self.slot))
+        if self.mortal[node]:
+            self.place[node] = -1
+            self.first[node] = recorded
+            self.stop[node] = len(tape._nodes)
+            var address = Int(tape._nodes[index].value)
+            for spot in range(before, tape._cursor):  # small-loop(the slots one operation took)
+                if Int(tape._buffers[spot]) == address:
+                    self.place[node] = spot
+                    self.holds[spot] = node
+                    break
+        for i in range(self.dies_at[node], self.dies_at[node + 1]):  # driver-loop: over the values that die at this node
+            var gone = self.dies[i]
+            var at = self.place[gone]
+            if at < 0:
+                continue  # (its words are no slot of its own: a view of its operand's, or the caller's storage)
+            # No node names the words the next operation takes: the tape's admission of a destination compares it with
+            # every recorded value's address (autograd/tape.mojo `_refuse_overlap`). The nodes that may name them are the
+            # ones this value's own operation recorded (its value, and a node inside the operation that the value is a
+            # view of): no later operation's value shares them, or the record would hold the value to the step's end
+            # (`StepRecord.shared`).
+            var words = Int(tape._buffers[at])
+            for t in range(self.first[gone], self.stop[gone]):  # small-loop(the tape nodes one operation recorded)
+                if Int(tape._nodes[t].value) == words:
+                    tape._nodes[t].value = dummy_ptr()
+            var last = tape._cursor - 1
+            if at != last:
+                tape._buffers.swap_elements(at, last)
+                tape._capacities.swap_elements(at, last)
+                self.slot.swap_elements(at, last)
+                var mover = self.holds[last]
+                self.holds[at] = mover
+                if mover >= 0:
+                    self.place[mover] = at
+                self.moved = True
+            _ = self.holds.pop()
+            tape._cursor = last
+            self.place[gone] = -1
+        # the next node's gradient buffers: the backward's to take, or taken as it records (one store a node; False
+        # after the last node, so the loss's nodes and all that follow record as before)
+        tape._lazy = node + 1 < len(self.lazy) and self.lazy[node + 1]
+
+    def finish(mut self, mut tape: Tape):
+        """Every slot back at the position it had when the step began. Before the tape's next reset, after the step's
+        last allocation; one test where no slot moved."""
+        tape._lazy = False
+        if not self.moved:
+            return
+        while len(self.slot) < len(tape._buffers):  # driver-loop: over the slots made after the last node
+            self.slot.append(len(self.slot))
+        for at in range(len(self.slot)):  # driver-loop: over the tape's slots
+            while self.slot[at] != at:  # driver-loop: over one cycle of moved slots: each exchange puts one in its place
+                var home = self.slot[at]
+                tape._buffers.swap_elements(at, home)
+                tape._capacities.swap_elements(at, home)
+                self.slot.swap_elements(at, home)
+        self.moved = False
