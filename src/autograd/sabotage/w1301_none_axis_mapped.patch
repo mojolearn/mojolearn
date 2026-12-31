@@ -1,0 +1,12 @@
+diff --git a/autograd/program_transforms.mojo b/autograd/program_transforms.mojo
+--- a/autograd/program_transforms.mojo
++++ b/autograd/program_transforms.mojo
+@@ -84,7 +84,7 @@
+     if none:
+         if not unmapped:
+             raise Error("TypeError: vmap: out_axes takes an axis for every output; item " + String(j) + " is None")
+-        return VMAP_UNMAPPED
++        return 0  # SABOTAGE w1301-none-axis-mapped (lane w1301b): an item None of in_axes is read as axis 0
+     if x != x or x > 8.0 or x < -8.0 or x != Float64(Int(x)):
+         raise Error("TypeError: vmap: " + name + " item " + String(j) + " must be an axis (a whole number)"
+                     + (" or None" if unmapped else ""))

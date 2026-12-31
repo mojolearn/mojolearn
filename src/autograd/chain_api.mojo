@@ -519,7 +519,7 @@ def _chain_launch[E: Exec](
     # chain's words (no launch of the chain, no stored words). Otherwise the chain's launch, then the tape's reduction
     # of its value: the recorded operation itself.
     if fold_at >= 0:
-        var fold_axis = _fold_axis(ints, fold_at)
+        var fold_axis = _fold_axis(ints, fold_at, shape.ndim)
         if (CHAIN_FOLD and wanted == 0 and pairs < CHAIN_KERNEL_FLOAT_PAIRS
                 and not (fold_axis == AXIS_ALL and tape.fold_word_armed())):
             return Optional[Tensor](_chain_fold(tape, ex, a, _fold_mean(ints, fold_at), fold_axis, shape, rows, cols))
@@ -528,7 +528,7 @@ def _chain_launch[E: Exec](
     _launch_forward(ex, a, n, wanted == 0)
     var answer = _chain_answer(tape, ex, x, a, output, shape, wanted, edge_slots, edge_places, rows, cols)
     if fold_at >= 0:
-        var axis = _fold_axis(ints, fold_at)
+        var axis = _fold_axis(ints, fold_at, shape.ndim)
         if _fold_mean(ints, fold_at):
             return Optional[Tensor](tape.mean(ex, answer, axis))
         return Optional[Tensor](tape.sum(ex, answer, axis))
@@ -593,10 +593,13 @@ def _fold_at(ints: List[Int], steps: Int) -> Int:
     return -1
 
 
-def _fold_axis(ints: List[Int], at: Int) -> Int:
+def _fold_axis(ints: List[Int], at: Int, rank: Int) -> Int:
     """The reduction's axis over the matrix view: sum's and mean's own word (-1, 0, 1); the rank-N forms a chain admits
-    reduce every word."""
+    reduce every word. Axis 0 of a tensor of one dimension (`rank` 1) is every word, as the operation alone reads it
+    (lane w1301b: autograd/ops_api.mojo OPS_SUM; one compare more, once a chain's run)."""
     if ints[at] == OPC_SUM or ints[at] == OPC_MEAN:
+        if ints[at + 4] == 0 and rank == 1:
+            return AXIS_ALL
         return ints[at + 4]
     return AXIS_ALL
 

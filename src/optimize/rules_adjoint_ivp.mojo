@@ -69,7 +69,8 @@ have none beside events (False), the last being the terminal event's: ask t_even
 
 NOT SERVED (False: the function's standard refusal): tolerances given as arrays (the augmented state has
 other components); lband, uband, min_step and odeint's band, tcrit and order limits (they shape the forward's own
-Jacobian and steps, which the augmented system does not share); a batch of states.
+Jacobian and steps, which the augmented system does not share); odeint's batch of states. (States as the rows of
+solve_ivp's y0, with t_eval: this rule once a state, optimize/rules_solvers.mojo A BATCH OF PROBLEMS, lane w1301c.)
 A BACKWARD INTEGRATION THAT FAILS (an equation that is unstable backward in time: the adjoint of a strongly damped
 system grows) ends before its interval's end and answers no state there. The backward then stops: the error names the
 function and says that it was the adjoint's backward integration (`_STOPPED_WORDS`, by `RuleBuild.failed`), no gradient

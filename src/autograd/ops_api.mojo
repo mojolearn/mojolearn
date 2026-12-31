@@ -2527,10 +2527,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             t = self.tape.reshaped(self.ex, x[0], ShapeN.matrix(ints[0], ints[1]))
         elif code == OPS_SUM:
             _need("sum", n, 1, 1, ni, 0, nf)
-            t = self.tape.sum(self.ex, x[0], ints[0])
+            # lane w1301b: AXIS 0 OF A ONE-DIMENSIONAL TENSOR IS EVERY ELEMENT, as the solvers' lowering of the same
+            # record reads it (usermodel/lower.mojo `_adj_axis`, `um_lower_record_sized`) and as OPS_SUM_N reads it
+            # (`_reduce_n`: every listed axis). The matrix view of a (k,) is the row (1, k), and the sum "down the
+            # rows" of that row was the row itself: a session's run and a solver's evaluation of ONE saved program
+            # answered differently (k numbers against one). BITS CHANGE for such a node (an answer of another shape),
+            # on every column together. A node with another axis word, or of another rank, runs the statement it ran:
+            # the rank is read only when the word is 0
+            t = self.tape.sum(self.ex, x[0], AXIS_ALL if (ints[0] == 0 and self.tape.ndim(x[0]) == 1) else ints[0])
         elif code == OPS_MEAN:
             _need("mean", n, 1, 1, ni, 0, nf)
-            t = self.tape.mean(self.ex, x[0], ints[0])
+            t = self.tape.mean(self.ex, x[0], AXIS_ALL if (ints[0] == 0 and self.tape.ndim(x[0]) == 1) else ints[0])
         elif code == OPS_SOFTMAX:
             _need("softmax", n, 1, 0, ni, 0, nf)
             t = self.tape.softmax(self.ex, x[0])

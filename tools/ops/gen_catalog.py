@@ -371,8 +371,10 @@ FACETS = (
     # the schema's sparse rules ("sparse" of an array or a method)
     (11, "sparse_input", "Takes a sparse matrix.", lambda x: x.sparse),
     # the schema's "rows_independent" of a method
-    (12, "batched", "A method answers each row by itself, so the rows of many requests can go in one call. Stated of estimators "
-     "only.", lambda x: x.batched),
+    # and, of a function, its row's "batched" (lane w1301; tools/ops/gen_function_schema.py `check_batched`)
+    (12, "batched", "Many requests can go in one call. Of an estimator: a method answers each row by itself. Of a function: its "
+     "arrays may carry one more leading axis of problems, each answered as the call given that problem alone, so a mapped "
+     "Program (Program.vmap) holds one call of it for all units.", lambda x: x.batched),
     # a parameter named as a seed is (gen_member_schema.py SEED_PARAMS)
     (13, "seeded", "Takes a seed.", lambda x: x.seeded),
     # what a Session calls (plan.py `in_session`), a class's method that answers numbers (capability_facts.py `class_capturable`)
@@ -706,7 +708,8 @@ class Source:
         facts = Facts(kind="function", devices=f["devices"], modes=f["modes"], differentiable_in=within,
                       composable="node" if node else "no", stays_there=bool(on), resident_on=on, crossings=crossings, example=example,
                       recipes=recipes, verify=self.verify_of(("function", path)), sparse=any(map(takes_sparse, f["arrays"])),
-                      batched=False, seeded=has_seed(f["params"]), capturable=node,
+                      batched=f.get("batched") is True,  # lane w1301: the function's own row says so (its manifest entry)
+                      seeded=has_seed(f["params"]), capturable=node,
                       declared=node and capability_facts.node_declares(path), declares=capability_facts.function_declares(f),
                       gradient_reason=self.gradient_reason(bool(within) or self.has_rule(path, words),
                                                            capability_facts.reason_of_function(answers(f), f["arrays"], f["params"]),

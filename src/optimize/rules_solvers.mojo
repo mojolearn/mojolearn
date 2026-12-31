@@ -171,8 +171,10 @@ THE CONDITIONS, AND WHERE THEY ARE REFUSED. The theorem holds at a CONVERGED sol
     integration of no length.
 In each case the output is listed with the reason and a backward whose loss depends on it is refused in those words
 BEFORE it writes a gradient (autograd/ops_api.mojo `_function_graph`, `_function_refuse`); a result used as a constant
-refuses nothing. Arguments with no rule (a loss that is not 'linear'; a batch of starts; nan_policy='omit'; events of
-solve_ivp; minimize's built-in objectives) answer False: the function node's standard refusal names the function.
+refuses nothing. Arguments with no rule (a loss that is not 'linear'; nan_policy='omit'; events of
+solve_ivp; minimize's built-in objectives) answer False: the function node's standard refusal names the function. A BATCH
+OF STARTS (x0 of shape (starts, n)) of root and minimize, and states as the rows of y0 for solve_ivp's continuous
+adjoint, have the rule of one problem once a problem (lane w1301c: A BATCH OF PROBLEMS, above `fn_solver_rule`).
 What this costs a call: nothing outside a recording session, and nothing where no input requires a gradient (the session
 never asks for the rule). A recorded node whose input requires one pays the questions and the inverse when it runs, since
 the conditions above are read there; solve_ivp's replay is in the backward alone.
@@ -200,6 +202,7 @@ from autograd.function_node_words import FnOut, FN_KEPT_NUMBER  # lane w1110 (wa
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GE, RULE_LE, RULE_GT, RULE_EPS,
 )
+from autograd.rankn import ShapeN  # lane w1301c: a problem's shapes (`solver_problem_call`)
 # the node's arguments, read by the rule of every function that takes a program (the names this family's rules call are kept)
 from optimize.rule_arguments import (
     rule_absent as _absent, rule_named_only as _named_only, rule_objective as _made, rule_program_of as _program_of,
@@ -971,6 +974,175 @@ def _curved(mut p: RuleProgram, limits: List[_Limit], lam: Int, x: Int, n: Int, 
 # ---------------------------------------------------------------- the table
 
 
+# ---------------------------------------------------------------- a batch of problems (lane w1301c, 2027-01-01)
+# A SOLVER CALLED ON MANY PROBLEMS AT ONCE (x0 of shape (starts, n) for optimize.root and optimize.minimize; y0 of shape
+# (states, n) with t_eval for integrate.solve_ivp: the forms their schema rows declare "batched", and the ONE call a
+# program mapped by Program.vmap holds, autograd/program_vmap.mojo RULE_D) answers, a problem, what the call on that
+# problem alone answers: the problems share nothing but the arguments that carry no problems' axis (theta, the times, the
+# bounds). So its derivative is THE RULE OF ONE PROBLEM, ONCE A PROBLEM: problem b's gradient row is pulled through
+# problem b's own system (its own Jacobian or Hessian at its own solution, its own adjoint integration), an argument the
+# problems share gets the SUM of the problems' gradients of it, and one that carries the problems' axis gets a row a
+# problem. No rule is written a second time: the one problem's rule is built once, on the call as one problem makes it
+# (`solver_problem_call`), and its three programs are written into the batch's once a problem on that problem's rows
+# (`solver_problems`). A guard that fails for any problem refuses the backward, in the one problem's words.
+# WHAT IT COSTS: the rule's programs hold the one problem's nodes once a problem (the library's questions too: a
+# Jacobian or a Hessian a problem; a backward integration a problem and answered time), bound once per node, output and
+# set of shapes as every rule is; nothing per call or per element is added, and a call of one problem builds what it
+# built before (the one compare of the answer's rank in `fn_solver_rule`).
+
+
+def solver_problem_call(call: RuleCall, carried: List[Bool]) raises -> RuleCall:
+    """The call ONE problem of the batch `call` makes: the same function, arguments and inputs, with the problems' axis
+    (the first) taken off the shape of every input `carried` marks and off the answer's."""
+    var shapes = List[ShapeN]()
+    for i in range(len(call.in_shapes)):  # small-loop(the node's inputs)
+        if not carried[i]:
+            shapes.append(call.in_shapes[i])
+            continue
+        var whole = call.in_shapes[i].dims()
+        var own = List[Int]()
+        for a in range(1, len(whole)):  # small-loop(a shape's axes)
+            own.append(whole[a])
+        shapes.append(ShapeN.of(own))
+    var answer = call.out_shape.dims()
+    var one_answer = List[Int]()
+    for a in range(1, len(answer)):  # small-loop(a shape's axes)
+        one_answer.append(answer[a])
+    var made = RuleCall(call.name, call.keys, call.values, call.array_keys, call.array_inputs, shapes, call.in_ids,
+                        ShapeN.of(one_answer), call.output, call.complex)
+    made.arguments = call.arguments.copy()
+    made.kept = call.kept
+    made.extent = call.extent
+    made.in_complex = call.in_complex.copy()
+    made.door = call.door
+    return made^
+
+
+def _row_of(mut p: RuleProgram, v: Int, b: Int) raises -> Int:
+    """Row b of value `v` along its first axis, without that axis (a narrow and a reshape)."""
+    var whole = p.dims(v)
+    var own = List[Int]()
+    for a in range(1, len(whole)):  # small-loop(a shape's axes)
+        own.append(whole[a])
+    var slab = p.narrow(v, 0, b, 1)
+    return p.reshape(slab, own)
+
+
+def _inlined(mut into: RuleProgram, source: RuleProgram, feeds: List[Int]) raises -> List[Int]:
+    """The nodes of `source` written into `into`, its inputs read from the values `feeds` (one an input, in order): by
+    value of `source`, its value in `into`. A node's words are copied as they are (a function node names its operands by
+    their place in the node, so its arguments need no change)."""
+    var first = source.p.n_in
+    var count = source.p.n_nodes()
+    if len(feeds) != first:
+        raise Error("optimize: internal: a problem's rule takes " + String(first) + " values and was given "
+                    + String(len(feeds)))
+    var at = List[Int](length=first + count, fill=-1)
+    for i in range(first):  # small-loop(a rule program's inputs)
+        at[i] = feeds[i]
+    for k in range(count):  # driver-loop: over the one problem's nodes (their words, once per binding)
+        var args = List[Int]()
+        for j in range(source.p.a_at[k], source.p.a_at[k + 1]):  # small-loop(a node's operands)
+            args.append(at[source.p.args[j]])
+        var ints = List[Int]()
+        for j in range(source.p.i_at[k], source.p.i_at[k + 1]):  # small-loop(a node's integer words)
+            ints.append(source.p.ints[j])
+        var fs = List[Float32]()
+        for j in range(source.p.f_at[k], source.p.f_at[k + 1]):  # small-loop(a node's float words)
+            fs.append(source.p.fs[j])
+        at[first + k] = into.node(source.p.code[k], args, ints, fs, source.shapes[first + k])
+    return at^
+
+
+def solver_problems(call: RuleCall, mut r: RuleBuild, carried: List[Bool], one: RuleBuild) raises -> Bool:
+    """THE RULE OF A BATCH OF PROBLEMS written into `r` from the rule of one problem, `one` (built on
+    `solver_problem_call(call, carried)` and not finished): the note above. `carried`: by input, whether it carries the
+    problems' axis. The order of `r`'s programs is every rule's: what the backward reads of EVERY problem first, then
+    the gradient, then the problems' backward nodes. False: the one problem's rule read its gradient in a way this
+    cannot repeat (none does). Once per binding."""
+    var problems = call.out_shape.d[0]
+    var inputs = one.n
+    var keeps = len(one.saved)
+    var reads_gradient = one.backward.p.n_in == keeps + 1
+    if not reads_gradient and not one.gives_nothing():
+        return False
+    # THE GUARD: the one problem's condition on every problem; any that fails refuses, in its words
+    if one.guard_text.byte_length() > 0 and len(one.guard.p.outs) > 0:
+        var flags = List[Int]()
+        for b in range(problems):  # driver-loop: over the problems (a rule's words once each, once per binding)
+            var feeds = List[Int]()
+            for i in range(inputs):  # small-loop(the node's inputs)
+                if carried[i]:
+                    var row = _row_of(r.guard, i, b)
+                    feeds.append(row)
+                else:
+                    feeds.append(i)
+            var answer_row = _row_of(r.guard, r.n, b)
+            feeds.append(answer_row)
+            var at = _inlined(r.guard, one.guard, feeds)
+            for o in range(len(one.guard.p.outs)):  # small-loop(a guard's answers: one)
+                var flag = r.guard.line(at[one.guard.p.outs[o]])
+                flags.append(flag)
+        var every = r.guard.join(flags, 0)
+        r.refuse_if(every, one.guard_text)
+    if not reads_gradient:
+        return True
+    # THE FORWARD: every problem's rows, the one problem's forward on them, what it keeps for its backward
+    var kept = List[Int]()
+    for b in range(problems):  # driver-loop: over the problems (a rule's words once each, once per binding)
+        var feeds = List[Int]()
+        for i in range(inputs):  # small-loop(the node's inputs)
+            if carried[i]:
+                var row = _row_of(r.forward, i, b)
+                feeds.append(row)
+            else:
+                feeds.append(i)
+        var answer_row = _row_of(r.forward, r.n, b)
+        feeds.append(answer_row)
+        var at = _inlined(r.forward, one.forward, feeds)
+        for s in range(keeps):  # small-loop(what one problem's backward reads)
+            var held = _keep(r, at[one.forward.p.outs[one.saved[s]]])
+            kept.append(held)
+    # THE BACKWARD: problem b's row of the gradient through problem b's backward
+    var g = r.gradient()
+    var pieces = List[List[Int]]()
+    for i in range(inputs):  # small-loop(the node's inputs)
+        pieces.append(List[Int]())
+    for b in range(problems):  # driver-loop: over the problems (a rule's words once each, once per binding)
+        var feeds = List[Int]()
+        for s in range(keeps):  # small-loop(what one problem's backward reads)
+            feeds.append(kept[b * keeps + s])
+        var g_row = _row_of(r.backward, g, b)
+        feeds.append(g_row)
+        var at = _inlined(r.backward, one.backward, feeds)
+        for i in range(inputs):  # small-loop(the node's inputs)
+            if one.given[i] >= 0:
+                pieces[i].append(at[one.given[i]])
+    for i in range(inputs):  # small-loop(the node's inputs)
+        if len(pieces[i]) == 0:
+            continue
+        if carried[i]:
+            # a row a problem
+            var rows = List[Int]()
+            for b in range(problems):  # driver-loop: over the problems (one view node each)
+                var dims: List[Int] = [1]
+                var own = r.backward.dims(pieces[i][b])
+                for a in range(len(own)):  # small-loop(a shape's axes)
+                    dims.append(own[a])
+                var as_row = r.backward.reshape(pieces[i][b], dims)
+                rows.append(as_row)
+            var joined = r.backward.join(rows, 0)
+            r.give(i, joined)
+        else:
+            # shared by the problems: the sum of their gradients of it, in the problems' order
+            var total = pieces[i][0]
+            for b in range(1, problems):  # driver-loop: over the problems (one addition each)
+                total = r.backward.add(total, pieces[i][b])
+            r.give(i, total)
+    r.failed = one.failed.copy()
+    return True
+
+
 def fn_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
     """Solver rule `rule` written into `r` (autograd/function_rules.mojo `_built`, which finishes it). `extent`: what
     `fn_solver_extent` read of the call. False: no rule for these arguments. Once per node, output and set of
@@ -990,6 +1162,23 @@ def fn_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: Strin
     if asks.fun < 0 or asks.jac < 0 or asks.gradient < 0 or asks.hess < 0:
         return False
     r.forward.tail = r.backward.tail.copy()
+    if (rule == FN_RULE_ROOT or rule == FN_RULE_MINIMIZE) and call.output == 0 and call.out_shape.ndim == 2:
+        # A BATCH OF STARTS (lane w1301c; `solver_problems`): x0 of shape (starts, n) and the answer x of the same
+        # shape, the form the functions' own body of many problems takes (their schema rows' "batched": one start a
+        # unit) and the one call a mapped program holds (autograd/program_vmap.mojo RULE_D). The rule of one start,
+        # once a start, on that start's row; theta, the bounds and the rows are shared by the starts
+        var start = call.array("x0")
+        if (start < 0 or call.in_shapes[start].ndim != 2 or call.in_shapes[start].d[0] != call.out_shape.d[0]
+                or call.in_shapes[start].d[1] != call.out_shape.d[1]):
+            return False
+        var carried = List[Bool](length=len(call.in_shapes), fill=False)
+        carried[start] = True
+        var own = solver_problem_call(call, carried)
+        var one = RuleBuild(own, r.needs)
+        one.forward.tail = one.backward.tail.copy()
+        if not _implicit(rule, own, one, doc, root, asks):
+            return False
+        return solver_problems(call, r, carried, one)
     if rule == FN_RULE_CURVE_FIT:
         return _curve_fit(call, r, doc, root, asks)
     if rule == FN_RULE_SOLVE_IVP:
@@ -2115,6 +2304,19 @@ def fn_solver_unmet(rule: Int, out_names: List[String], outs: List[FnOut], notic
                               + "derivative is that of a completed integration")
             return String("the solve did not converge (success is False), and the implicit function theorem gives "
                           + "the derivative of a converged solution only")
+        # lane w1301c: A BATCH OF PROBLEMS answers one word a problem (the first byte of each element: a bool's one
+        # byte, or the low byte of a wider word; the statement above read the first problem's): ANY problem that did
+        # not converge is the condition unmet. A call of one problem has no other element and reads nothing here. Once
+        # per solver node that carries a gradient: a byte a problem
+        var problems = kept[].arrays[outs[k].field].count()
+        var byte_count = len(kept[].arrays[outs[k].field].data)
+        if problems > 1 and byte_count >= problems:
+            var item = byte_count // problems
+            for j in range(1, problems):  # small-loop(the other problems of one call)
+                if kept[].arrays[outs[k].field].data[j * item] == UInt8(0):
+                    return String("a problem of the batch did not finish (its success is False: a solve that did not "
+                                  + "converge, or an integration that did not reach the end of t_span), and the "
+                                  + "derivative is that of problems that did")
     return String("")
 
 
@@ -2122,11 +2324,12 @@ def fn_solver_words(name: String) -> String:
     """What the standard refusal adds for a solver whose call has arguments no rule reads: which are served, "" for every
     other function (error path only)."""
     if name == "optimize.root":
-        return String(". Its rule serves one start x0 and a function that is a saved program, and gradients with respect "
-                      + "to args, given as one tensor; the answer x carries them")
+        return String(". Its rule serves one start x0, or starts as the rows of x0, and a function that is a saved "
+                      + "program, and gradients with respect to args, given as one tensor; the answer x carries them")
     if name == "optimize.minimize":
-        return String(". Its rule serves one start x0 and an objective that is a saved program, and gradients with "
-                      + "respect to args, bounds and the linear constraints' rows; the answer x carries them")
+        return String(". Its rule serves one start x0, or starts as the rows of x0, and an objective that is a saved "
+                      + "program, and gradients with respect to args, bounds and the linear constraints' rows; the "
+                      + "answer x carries them")
     if name == "optimize.least_squares":
         return String(". Its rule serves loss='linear', and gradients with respect to args, given as one tensor, "
                       + "bounds_lower and bounds_upper; the answer x carries them")
@@ -2138,7 +2341,8 @@ def fn_solver_words(name: String) -> String:
                       + "of the steps of 'RK45', 'RK23', 'DOP853' and 'Radau', the continuous adjoint of 'BDF' and "
                       + "'LSODA'; adjoint='continuous': the continuous adjoint of any, with rtol and atol given as "
                       + "numbers), and gradients with respect to y0, args, t_span and t_eval; the answer y carries them, "
-                      + "and with events, by the continuous adjoint, y at t_eval, t_events and y_events")
+                      + "and with events, by the continuous adjoint, y at t_eval, t_events and y_events. States as the "
+                      + "rows of y0 (with t_eval) are served by adjoint='continuous': the steps of each are not kept")
     if name == "integrate.odeint":
         return String(". Its rule serves the continuous adjoint, with rtol and atol given as numbers or None and "
                       + "without a band, tcrit, hmin, order limits or full_output, and gradients with respect to y0 and "
