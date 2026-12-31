@@ -25,6 +25,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `analyze.dgsm` takes in the place of finite differences. Samples carry gradients to the bounds, and the indices of `sobol`, `morris`,
   `fast`, `rbd_fast`, `dgsm` and `ff` to the model's values.
 
+### Polynomial chaos expansions
+
+- **`mojolearn.pce`** has Chaospy's interface over the distributions of `mojolearn.stats`: `J` (independent variables, or dependent ones by
+  a correlation matrix, with `inv`, `fwd` and `sample`), `generate_expansion` for any distribution with total-degree, hyperbolic or full
+  tensor truncation, `generate_quadrature` with Gauss' and Clenshaw and Curtis' rules on full and Smolyak's sparse grids,
+  `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
+- A fitted **`pce.Polynomial`** evaluates on the device and answers `E`, `Var`, `Std`, `Cov`, `Corr`, `Skew`, `Kurt` and the Sobol' indices
+  `Sens_m`, `Sens_t` and `Sens_m2` from its coefficients, and `Perc` from draws. All of them have gradients in the coefficients, the
+  values in the points too, and the fits in the model's evaluations.
+
 ### Random variates of any density
 
 - **`stats.sampling`** has SciPy's samplers: `NumericalInversePolynomial` and `NumericalInverseHermite` (a fast quantile function of a

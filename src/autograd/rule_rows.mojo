@@ -102,6 +102,7 @@ from tsa.rule_rows_tsa import rule_rows_tsa
 from x_linear.rule_rows_linear import rule_rows_linear
 from x_prep.rule_rows_utils import rule_rows_utils
 from bayesopt.rules_bayesopt import rule_rows_bayesopt
+from pce.rules_pce import rule_rows_pce
 
 
 def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
@@ -271,6 +272,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_cluster(operation, ask, made):  # the bandwidth's and whiten's (unit cluster)
         return
     if rule_rows_bayesopt(operation, ask, made):  # the posterior's and the acquisition functions' (unit bayesopt)
+        return
+    if rule_rows_pce(operation, ask, made):  # the polynomial chaos expansions' (unit pce)
         return
     if _asked_of_classes(operation, ask, made):
         return

@@ -567,6 +567,10 @@
   {"unit": "bayesopt", "root": "capi/split/unit_bayesopt.mojo", "member_rows": [],
    "function_rows": ["bayesopt/function_rows_bayesopt.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "mojolearn.bayesopt (lane w1290, 2026-12-31): the table mojolearn.bayesopt.functions.v1 and the rules of its functions (bayesopt/). A unit of its own so that an edit of a kernel, of an acquisition function or of the loop rebuilds this library alone; it compiles the bounded L-BFGS-B body in its asking form (optimize/min_body.mojo, usermodel/asked.mojo), the Sobol table (randstreams/qmc.mojo) and the replay of a saved program (usermodel/replay.mojo), whose edits rebuild it with their own units; it asks no unit but through the rule door and the C functions the replay calls, and answers none"}
+   "note": "mojolearn.bayesopt (lane w1290, 2026-12-31): the table mojolearn.bayesopt.functions.v1 and the rules of its functions (bayesopt/). A unit of its own so that an edit of a kernel, of an acquisition function or of the loop rebuilds this library alone; it compiles the bounded L-BFGS-B body in its asking form (optimize/min_body.mojo, usermodel/asked.mojo), the Sobol table (randstreams/qmc.mojo) and the replay of a saved program (usermodel/replay.mojo), whose edits rebuild it with their own units; it asks no unit but through the rule door and the C functions the replay calls, and answers none"},
+  {"unit": "pce", "root": "capi/split/unit_pce.mojo", "member_rows": [],
+   "function_rows": ["pce/function_rows_pce.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "mojolearn.pce (lane w1297, 2026-01-01): polynomial chaos expansions, the table mojolearn.pce.functions.v1 and the rules of its functions (pce/). A unit of its own so that an edit of a step, a recurrence or a statistic rebuilds this library alone; it compiles the runner of steps it shares with orthopoly (core/cell_call.mojo), a law's list of steps (core/dist_law_run.mojo) and the Jacobi matrices (core/special_orth_d64.mojo), whose edits rebuild both; the laws' steps run in the laws' own unit (the route row's companion), and fit_regression calls linalg.lstsq, or a copy of the caller's estimator, by the C functions; it answers no unit"}
  ]
 }
