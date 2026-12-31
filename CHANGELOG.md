@@ -12,6 +12,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   program; `Program.vmap_report` says which operation takes which route before anything runs.
 - **`Program.grad`, `jacrev`, `jacfwd`, `hessian`, `jvp` and `vjp`** (as JAX's) answer the derivative of a captured program as another
   Program, which is run, saved, mapped (`program.grad().vmap(...)` for per-unit gradients) and differentiated again.
+- **Second derivatives reach further**: `backward(create_graph=True)`, `Session.hvp` and `Session.jvp` now pass through `abs`, `sin`,
+  `cos`, `erf`, `softplus`, `reciprocal`, `pow` with a number, `floor`, `ceil`, `round`, `sign`, `where` and the comparisons, and through
+  every library function whose derivative rule is written with them.
 
 ### Random variates of any density
 

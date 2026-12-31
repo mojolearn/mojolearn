@@ -46,6 +46,7 @@ from autograd.higher_ops import (
     EXPAND, CLAMP, OP_HO_INDICATOR, OP_HO_SIGN, OP_HO_CLAMP_FWD, OP_HO_INSIDE, higher_refusal,
 )
 from autograd.higher_fused import lower_fused_vjp
+from autograd.higher_import import import_recorded, lower_import_vjp  # lane w1301: the import family's recorded forms
 from autograd.layers import LAYER_NORM
 
 
@@ -194,6 +195,10 @@ def lower_vjp[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tensor, edge
     if op == CUSTOM + LAYER_NORM:
         return _layer_norm_vjp(tape, ex, i, upstream, edge)
     if op >= CUSTOM:
+        # lane w1301: the import family's elementwise nodes that have a recorded form (autograd/higher_import.mojo), on
+        # the branch custom nodes alone take: no tape kind pays a compare for them
+        if import_recorded(op, n.saved):
+            return lower_import_vjp(tape, ex, i, upstream, edge)
         raise Error(higher_refusal(op))
     if (op == LINEAR or op == LOSS_ELEM or op == LOSS_REDUCED or op == LOSS_CE or op == LOSS_SCE
             or op == DROPOUT or op == EMBEDDING):
@@ -333,6 +338,8 @@ def backward_recorded_to[E: Exec](
         if kind == CUSTOM + LAYER_NORM:
             continue
         if kind >= CUSTOM:
+            if import_recorded(kind, tape._nodes[i].saved):  # lane w1301 (autograd/higher_import.mojo)
+                continue
             raise Error(higher_refusal(kind))
         if not _recorded_kind(kind):
             # a refusal in words, raised as ValueError at the door (w3-integrate-10: a bare Exception before)
