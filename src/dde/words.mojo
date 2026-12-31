@@ -128,6 +128,10 @@ comptime DD_PULLED = 6        # the backward pass is done
 
 #: DI_FAIL beside the ordinary solver's: a delay is not above 0, or fell below the shortest step
 comptime DD_VANISHED = 100
+#: and: the steps a trajectory has to keep are more than a workspace can hold (written by the runs, never by a body)
+comptime DD_TOO_LONG = 101
+#: the most words of a workspace: its offsets are int32
+comptime DD_MOST_WORDS = 2147483647
 
 #: the discontinuities a trajectory remembers where a program gives the delays; those after them are left to the error control
 comptime DD_SEEN = 64
