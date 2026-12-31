@@ -149,6 +149,10 @@ comptime _OUTPUT_KIND_STATE = 3
 #: the operation codes whose words a rule reads and op_declared.mojo names no constant for (autograd/ops_api.mojo
 #: OPS_SOFTMAX, OPS_LOG_SOFTMAX, OPS_LAYER_NORM, OPS_FULL, OPS_MAX, OPS_SOFTMAX_N, OPS_LOG_SOFTMAX_N, OPS_ANY_ALL,
 #: OPS_CUMSUM, OPS_RMS_NORM: the same numbers)
+comptime _ADD = 2
+comptime _RELU = 6  # (then sigmoid 7 and tanh 8: a linear layer's activation words 1, 2, 3 in that order)
+comptime _MSE = 24  # (then the absolute, the Huber and the logistic loss: 25, 26, 27)
+comptime _BCE_LOGITS = 27
 comptime _SOFTMAX = 17
 comptime _LOG_SOFTMAX = 18
 comptime _LAYER_NORM = 20
@@ -587,6 +591,12 @@ def shape_of_node(p: OpsProgram, k: Int, shapes: List[ShapeN], known: List[Bool]
         # [dims...]: the NumPy broadcast of the operand's shape and the dims
         found = True
         return rn_broadcast(s, rn_shape(ints, "expand"))
+    if code >= _MSE and code <= _BCE_LOGITS and operands == 2 and ni >= 1:
+        # [reduction: 0 mean, 1 sum, 3 none]: the terms' shape, or one number as the matrix (1, 1)
+        found = True
+        if ints[0] == 3:
+            return s
+        return ShapeN.matrix(1, 1)
     if code == OPC_LINEAR and (operands == 2 or operands == 3) and ni >= 1:
         # [activation, layout (optional: 1 the weight is (outputs, inputs))]; x's last axis is the feature axis
         var weight = shapes[places[1]]
@@ -1133,7 +1143,7 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
             for a in range(s.ndim):  # small-loop(a shape's axes)
                 words.append(ints[s.ndim + a])
             rule = RULE_B
-            return program_copy_pad(p, k, m, refs, words)
+            return program_copy_words(p, k, m, refs, words)
         if code == OPC_EXPAND and ni >= 1:
             # the per-unit broadcast behind the count of units (the expansion's words are a shape: the mapped
             # program holds the count)
@@ -1169,6 +1179,83 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
                     raise _refuse(p, k, "the weight is no matrix")
                 return m.reshaped(layer, answer.dims())
             return layer
+    if all_known and code == OPC_LINEAR and (operands == 2 or operands == 3) and ni >= 1 and ints[0] >= 0 and ints[0] <= 4:
+        # A LINEAR LAYER WITH A MAPPED WEIGHT OR BIAS (an ensemble of models; lane w1301b): the layer written from its
+        # own parts, each with an axis for the units: the product x @ M of the batched kernel (M the weight as
+        # (inputs, outputs): the recorded layout word 1 says the weight is (outputs, inputs), so its last two axes are
+        # exchanged, a view), the bias added, the activation as its own operation. The same operations in the same
+        # order as the fused layer's (the product's chain, k ascending, where K is at most 64: the module note; then
+        # the bias, then the activation), on stored intermediates.
+        var sx = m.shapes[x]
+        var sw = m.shapes[places[1]]
+        if sx.ndim >= 1 and sx.ndim <= 2 and sw.ndim == 2:
+            var rows = sx.d[0] if sx.ndim == 2 else 1
+            var w = refs[1]
+            if ni > 1 and ints[1] == 1:
+                var turned: List[Int] = [w]
+                w = m.put(OPC_TRANSPOSE, turned, List[Int]())
+            var fed = refs[0]
+            if m.bat[x]:
+                var as_rows: List[Int] = [rows, sx.d[sx.ndim - 1]]
+                fed = m.reshaped(refs[0], as_rows)
+            elif sx.ndim == 1:
+                var one_row: List[Int] = [0, 1, sx.d[0]]
+                var operand: List[Int] = [refs[0]]
+                fed = m.put(OPC_RESHAPE_N, operand, one_row)
+            var pair: List[Int] = [fed, w]
+            var value_of = m.put(OPC_MATMUL_N, pair, List[Int]())
+            var outputs = sw.d[0] if (ni > 1 and ints[1] == 1) else sw.d[1]
+            if not m.bat[places[1]]:
+                # (the weight is shared and the bias mapped: the product has no units' axis yet where x has none)
+                if not m.bat[x]:
+                    var lead: List[Int] = [3, 0]
+                    var single: List[Int] = [value_of]
+                    value_of = m.put(OPC_RESHAPE_N, single, lead)
+            if operands == 3:
+                var bias = refs[2]
+                if m.bat[places[2]]:
+                    var as_row: List[Int] = [1, outputs]
+                    bias = m.reshaped(refs[2], as_row)
+                var sum_of: List[Int] = [value_of, bias]
+                value_of = m.put(_ADD, sum_of, List[Int]())
+            if ints[0] != 0:
+                var acted: List[Int] = [value_of]
+                value_of = m.put(_RELU + ints[0] - 1 if ints[0] <= 3 else _SOFTMAX, acted, List[Int]())
+            rule = RULE_B
+            var laid: List[Int] = [rows, outputs]
+            return m.reshaped(value_of, laid)
+    if (all_known and code >= _MSE and code <= _BCE_LOGITS and operands == 2 and ni >= 1
+            and (ints[0] == 0 or ints[0] == 1 or ints[0] == 3)):
+        # AN ELEMENTWISE LOSS, REDUCED A UNIT (lane w1301b): the loss of every term with reduction 'none' on the units
+        # as the rows of a matrix (units, terms), then the unit's own reduction along the columns: the terms' sum is
+        # the tape's fold of each row, the same blocks in the same order as the loss's own fold of one unit's terms
+        # (autograd/fold.mojo `loss_fold`: "the same word as the terms launch then blocked_fold"): the same bits a unit.
+        # A loss with reduction 'none' of a matrix a unit keeps its terms. Any other form is written once a unit.
+        var sx = m.shapes[x]
+        var sy = m.shapes[places[1]]
+        var same = sx.ndim == sy.ndim and sx.ndim >= 1 and sx.ndim <= 2
+        for a in range(sx.ndim if same else 0):  # small-loop(a shape's axes)
+            same = same and sx.d[a] == sy.d[a]
+        if same and (ints[0] != 3 or sx.ndim == 2):
+            var terms: List[Int] = [sx.count()]
+            var both = List[Int]()
+            for j in range(2):  # small-loop(the prediction and the target)
+                var as_units = m.lifted(places[j])
+                var as_rows = m.reshaped(as_units, terms)
+                both.append(as_rows)
+            var none: List[Int] = [3]
+            var each = program_copy_words(p, k, m, both, none)
+            rule = RULE_B
+            if ints[0] == 3:
+                return m.reshaped(each, sx.dims())
+            var along: List[Int] = [1, 1]
+            var operand: List[Int] = [each]
+            var reduced = m.put(OPC_MEAN_N if ints[0] == 0 else OPC_SUM_N, operand, along)
+            # (the unit's answer: the program's recorded shape of it where it is an output, else the loss's (1, 1))
+            var one: List[Int] = [1, 1]
+            if m.known[value]:
+                one = m.shapes[value].dims()
+            return m.reshaped(reduced, one)
     if code == OPC_CONCAT and ni >= 1 and all_known and m.shapes[x].ndim >= 1:
         # the axis one on; a tensor that is not mapped is repeated to the units
         for j in range(operands):  # small-loop(the joined tensors)
@@ -1243,8 +1330,8 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
                   + "known to be independent")
 
 
-def program_copy_pad(p: OpsProgram, k: Int, mut m: _Mapping, refs: List[Int], words: List[Int]) raises -> Int:
-    """Node k (a pad) on `refs` with the integer words `words` and its own float words (the value it pads with)."""
+def program_copy_words(p: OpsProgram, k: Int, mut m: _Mapping, refs: List[Int], words: List[Int]) raises -> Int:
+    """Node k on `refs` with the integer words `words` and its own float words (a pad's value, a Huber loss's delta)."""
     if len(m.q.code) >= VMAP_MAX_NODES:
         raise Error("ValueError: vmap: the mapped program would hold more than " + String(VMAP_MAX_NODES) + " operations")
     var floats = List[Float32]()
