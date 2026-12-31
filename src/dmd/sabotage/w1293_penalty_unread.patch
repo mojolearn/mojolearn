@@ -1,0 +1,7 @@
+--- a/dmd/steps.mojo
++++ b/dmd/steps.mojo
+@@ -428,3 +428,3 @@
+                 var size = kit.ew(OP_SQRT, dm_squares(kit, sum))
+-                var part = kit.ew(OP_DIV, kit.ew(OP_SOFT, size, scalar=ask.gamma / ask.rho), size)
++                var part = kit.ew(OP_DIV, kit.ew(OP_SOFT, size, scalar=0.0), size)  # SABOTAGE w1293-penalty-unread: gamma is 0
+                 c = dm_by(kit, sum, part)

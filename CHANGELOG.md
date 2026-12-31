@@ -24,6 +24,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sensitivity.evaluate`** runs a saved `mojolearn.ops` program at every row of a sample in one launch, with its slopes, which
   `analyze.dgsm` takes in the place of finite differences. Samples carry gradients to the bounds, and the indices of `sobol`, `morris`,
   `fast`, `rbd_fast`, `dgsm` and `ff` to the model's values.
+### Dynamic mode decomposition
+
+- **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and
+  projected), `FbDMD`, `HankelDMD`, `HODMD`, `MrDMD`, `CDMD`, `RDMD`, `SpDMD`, `OptDMD`, `DMDc` (with control) and `BOPDMD` (exponents at
+  uneven times by variable projection, without bagging). Every step is also a function of arrays (`dmd.dmd_fit`, `dmd.dmd_forecast`, ...).
+- In a recorded `Session` the modes, eigenvalues and amplitudes of `dmd.dmd_fit` carry gradients in the snapshots where the eigenvalues
+  are distinct, and forecasts in the modes, the eigenvalues, the amplitudes and the times.
 
 ### Random variates of any density
 

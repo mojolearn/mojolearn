@@ -1,0 +1,7 @@
+--- a/dmd/rules_dmd.mojo
++++ b/dmd/rules_dmd.mojo
+@@ -191,3 +191,3 @@
+         du = s.p.add(du, s.p.pair_matmul(u2, for_u))
+-        dv = s.p.add(dv, s.p.pair_matmul(v2, for_v))
++        _ = for_v  # SABOTAGE w1293-rule-right-still: the right vectors do not turn towards the ones cut off
+     return _Subspace(u1, back, v1, du, dv, inner)

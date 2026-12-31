@@ -1,0 +1,7 @@
+--- a/dmd/fit.mojo
++++ b/dmd/fit.mojo
+@@ -412,3 +412,3 @@
+             modes = mx_mul(kit, f.u, found.w)
+-    if basis.re >= 0:
++    if basis.re < -1:  # SABOTAGE w1293-basis-kept: the modes are left in the sketch's basis
+         modes = mx_mul(kit, basis, modes)

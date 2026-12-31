@@ -1,0 +1,7 @@
+--- a/dmd/rules_dmd.mojo
++++ b/dmd/rules_dmd.mojo
+@@ -463,3 +463,3 @@
+         var each = s.p.sum(s.p.sum(s.p.mul(u, seen), [0]), [2])
+-        return s.p.add(s.hold(s.answer), s.p.reshape(each, [r]))
++        return s.p.sub(s.hold(s.answer), s.p.reshape(each, [r]))  # SABOTAGE w1293-rule-value-sign: a singular value falls as its matrix grows
+     # compute_tlsq

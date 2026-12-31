@@ -1,0 +1,7 @@
+--- a/dmd/rules_dmd.mojo
++++ b/dmd/rules_dmd.mojo
+@@ -351,3 +351,3 @@
+     if not rate:
+-        step = _times(s, step, _one_over(s, still))
++        step = _times(s, step, _one_over(s, _times(s, still, still)))  # SABOTAGE w1293-rule-power-slope: over w^2 for w
+     made = s.p.add(made, _times(s, known, s.p.mul(s.p.reshape(step, [r, 1, 2]), e_still)))

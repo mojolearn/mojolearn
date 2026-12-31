@@ -1,0 +1,7 @@
+--- a/dmd/rules_dmd.mojo
++++ b/dmd/rules_dmd.mojo
+@@ -447,3 +447,3 @@
+     if rule == _MEAN:
+-        var mean = s.mean(x, [1])
++        var mean = s.hold(s.mean(x, [1]))  # SABOTAGE w1293-rule-mean-still: the mean has no gradient
+         if call.output == 1:

@@ -192,6 +192,10 @@ FAMILIES = [
      "derivative-based and moment-independent measures and two-level designs, their analyses with bootstrap intervals, and the "
      "values and slopes of a saved program at every row of a sample.",
      ("sensitivity", "sensitivity.sample", "sensitivity.analyze"), (), set()),
+    ("dmd", "Dynamic mode decomposition",
+     "Modes, frequencies and growth rates of a series of snapshots and forecasts from them: exact and projected, forward-backward, "
+     "delayed, multi-resolution, compressed, randomized, sparse, optimal, with control and at uneven times.",
+     ("dmd",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "
