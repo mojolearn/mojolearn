@@ -200,7 +200,7 @@ def xd_address_op[E: Exec](op: Int, a: List[Int], p: List[Int], floats: Int) rai
             raise Error("x_decomp: a pivot order's matrix has 1 or 2 words an entry, got " + String(p[2]))
         if m > 0 and n * p[2] > 2147483647 // m:
             raise Error("x_decomp: a pivot order's matrix passes 2^31 - 1 words")
-        E.pivot_order(xd_f32(a[0]), xd_i32(a[1]), m, n, p[2])
+        E.pivot_order(xd_f32(a[0]), xd_i32(a[1]), m, n, p[2], xd_dim(p[3]), Float32(xd_float(floats, 0)))
         return n
     if op == XD_NORM:
         # lane w530-t13: linalg.norm / linalg.cond (x_decomp/norm_cell.mojo); p = [outer, length, inner, kind]
