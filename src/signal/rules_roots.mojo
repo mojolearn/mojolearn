@@ -25,6 +25,9 @@ from signal.rules_signal2 import _constant as rule_numbers  # (a list of the cal
 #: the most roots a formula writes out one by one
 comptime ROOTS_MOST = 64
 
+#: why a root of a polynomial has no derivative in its coefficients
+comptime REPEATED_WORDS = "a root is repeated, or as good as repeated in float32, where it has no derivative in the coefficients"
+
 
 struct Pair(Copyable, Movable):
     """n complex numbers (module note). n 0: none, and re and im are no values."""
@@ -221,10 +224,19 @@ def moved_roots(mut s: RuleStatement, c: Pair, roots: Pair) raises -> Pair:
     var value = pair_repeated(s, pair_part(s, c, 0, 1), at.n)
     var known = pair_repeated(s, pair_part(s, still, 0, 1), at.n)
     var slope = pair_repeated(s, pair_number(s, 0.0, 0.0), at.n)
+    # (the same two sums of sizes: what the slope's rounding goes by)
+    var far = s.p.sqrt(pair_size2(s, at))
+    var size = s.p.sqrt(pair_size2(s, known))
+    var steep = s.p.full([at.n], Float32(0))
     for k in range(1, c.n):  # small-loop(the coefficients)
         slope = pair_add(s, pair_mul(s, slope, at), known)
         known = pair_add(s, pair_mul(s, known, at), pair_part(s, still, k, 1))
         value = pair_add(s, pair_mul(s, value, at), pair_part(s, c, k, 1))
+        steep = s.p.add(s.p.mul(steep, far), size)
+        size = s.p.add(s.p.mul(size, far), s.p.sqrt(pair_size2(s, pair_part(s, still, k, 1))))
+    if s.side == 1:
+        var names: List[String] = [String("x"), String("y"), String("m")]
+        s.refuse(s.formula(String("1-gt(sqrt(x*x+y*y),1e-5*m)"), names, [slope.re, slope.im, steep]), String(REPEATED_WORDS))
     var step = pair_div(s, value, pair_held(s, slope))
     return pair_sub(s, at, step)
 

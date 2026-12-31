@@ -17,7 +17,10 @@ part (d), T4): each design of scipy.signal as the steps it is made of, whose der
   band_stop_obj                    the fractional order, in wp, passb, stopb, gpass, gstop
   iirnotch, iirpeak, iircomb       in w0, Q, fs (iircomb in Q: w0 and fs are tied, fs a whole multiple of w0)
   gammatone                        in freq
-  kaiser_beta, kaiser_atten        in a, in width
+  buttord, cheb1ord, cheb2ord,     the natural frequencies wn at the order chosen, in the edges, the losses and fs
+  ellipord
+  kaiser_beta, kaiser_atten,       in a, in width, and kaiserord's beta in ripple
+  kaiserord
 
 THE PROTOTYPES, order N, over the angles th_i = pi (2 i - N + 1) / (2 N), i < N; E = 10^(rp/10) - 1, S = 10^(rs/10) - 1:
   butter   p = -cos th - i sin th
@@ -40,7 +43,7 @@ p0 p1 < s0 s1, where the upper stop edge asks more, and rises past it.)
 REFUSED IN WORDS: roots nearer than float32 tells apart, in the sections; order above ROOTS_MOST.
 CARE: signal/rules_roots.mojo's. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_GE, RULE_GT
-from autograd.function_rule_state import RuleStatement, stated_beside as _beside
+from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_beside as _beside
 from autograd.function_rule_steps import _counting
 from autograd.rule_text import rule_cut, rule_row
 from signal.rules_roots import (
@@ -70,6 +73,7 @@ signal.butter,signal.cheby1,signal.cheby2,signal.ellip,signal.bessel,signal.iirf
 signal.cheb1ap,signal.cheb2ap,signal.ellipap
 signal.bilinear_zpk,signal.lp2lp_zpk,signal.lp2hp_zpk,signal.lp2bp_zpk,signal.lp2bs_zpk,signal.zpk2sos
 signal.band_stop_obj,signal.iirnotch,signal.iirpeak,signal.iircomb,signal.gammatone,signal.kaiser_beta,signal.kaiser_atten
+signal.buttord,signal.cheb1ord,signal.cheb2ord,signal.ellipord,signal.kaiserord
 """
 
 #: what a refusal says each serves (tools/ops/rule_readers.py reads the arguments from it)
@@ -97,7 +101,39 @@ signal.iircomb|Q
 signal.gammatone|freq
 signal.kaiser_beta|a
 signal.kaiser_atten|width
+signal.buttord|wp, ws, gpass, gstop and fs, for wn
+signal.cheb1ord|wp, ws and fs, for wn
+signal.cheb2ord|wp, ws, gpass, gstop and fs, for wn
+signal.ellipord|wp, ws and fs, for wn
+signal.kaiserord|ripple, for beta
 """
+
+
+#: the rule's number in the family's table (signal/rule_rows_signal.mojo)
+comptime FN_RULE_DESIGNS = 20410
+
+
+def fn_designs_find(name: String) raises -> Int:
+    """The rule of the design `name`, -1 for a function without one here. Once per function node per session."""
+    var row = String("")
+    if not name.startswith("signal.") or rule_row(DESIGN_NAMES, name, row) < 0:
+        return -1
+    return FN_RULE_DESIGNS
+
+
+def fn_designs_words(name: String) raises -> String:
+    """What the refusal of an argument without a rule adds. Error path only."""
+    var row = String("")
+    if not name.startswith("signal.") or rule_row(DESIGN_SERVES, name, row) < 0:
+        return String("")
+    return String(". Its rule serves ") + rule_cut(row, ord("|"))[1]
+
+
+def fn_designs_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]):
+    """The order beside the natural frequencies: a whole number."""
+    if call.name.endswith("ord") and call.name != "signal.kaiserord" and call.output == 1:
+        outputs.append(STATED_WHOLE)
+        dims.append(List[Int]())
 
 comptime _NEAR_WORDS = "two roots of the filter are nearer than float32 tells apart, so which section holds which is not known"
 
@@ -511,9 +547,17 @@ def fn_designs_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         made = _gammatone(call, s)
     elif name == "band_stop_obj":
         made = _stop_order(call, s)
-    elif name == "kaiser_beta":
+    elif name.endswith("ord") and name != "kaiserord":
+        made = _chosen_frequencies(call, s, name)
+    elif name == "kaiser_beta" or name == "kaiserord":
+        # (kaiserord's beta is that of its ripple's size; its number of taps is whole)
+        var decibels = setting(s, call, String("a") if name == "kaiser_beta" else String("ripple"), 0.0)
+        if name == "kaiserord":
+            if call.output != 1:
+                return -1
+            decibels = s.p.abs(decibels)
         made = s.formula(String("where(gt(a,50),0.1102*(a-8.7),where(gt(a,21),0.5842*pow(where(gt(a,21),a-21,1),0.4)+0.07886*(a-21),0))"),
-                         [String("a")], [setting(s, call, String("a"), 0.0)])
+                         [String("a")], [decibels])
     elif name == "kaiser_atten":
         var by = 2.285 * 3.141592653589793 * Float64(call.whole("numtaps", 1) - 1)
         var width = setting(s, call, String("width"), 0.0)
@@ -659,11 +703,9 @@ def _of_band(call: RuleCall, mut s: RuleStatement, kind: Int, band: Int, p_in: I
     else:
         var edges: List[Int] = [s.p.narrow(p, 0, 0, 1), s.p.narrow(p, 0, 1, 1), s.p.narrow(q, 0, 0, 1), s.p.narrow(q, 0, 1, 1)]
         if band == _STOP:
-            var first = s.formula(String("W=s*t/q;where(gt(W,p),W,p)"), names, edges)
-            var second = s.formula(String("W=s*t/p;where(lt(W,q),W,q)"), names, edges)
-            edges[0] = first
-            edges[1] = second
-            p = s.p.join([first, second], 0)
+            p = _stop_edges(s, p, q)
+            edges[0] = s.p.narrow(p, 0, 0, 1)
+            edges[1] = s.p.narrow(p, 0, 1, 1)
             nat = s.formula(String(_STOP_NAT), names, edges)
         else:
             nat = s.formula(String("A=abs((s*s-p*q)/(s*(p-q)));B=abs((t*t-p*q)/(t*(p-q)));where(lt(B,A),B,A)"), names, edges)
@@ -740,6 +782,58 @@ def _of_band(call: RuleCall, mut s: RuleStatement, kind: Int, band: Int, p_in: I
             var later = s.p.compare(RULE_GE, order, s.constant(Float64(n)))
             made = s.p.pick(s.p.reshape(later, List[Int](length=s.p.rank(one), fill=1)), one, made)
     return made
+
+
+def _stop_edges(mut s: RuleStatement, p: Int, q: Int) raises -> Int:
+    """The pass edges of least order of a bandstop filter with the pass edges p and the stop edges q (module note)."""
+    var names: List[String] = [String("p"), String("q"), String("s"), String("t")]
+    var edges: List[Int] = [s.p.narrow(p, 0, 0, 1), s.p.narrow(p, 0, 1, 1), s.p.narrow(q, 0, 0, 1), s.p.narrow(q, 0, 1, 1)]
+    var first = s.formula(String("W=s*t/q;where(gt(W,p),W,p)"), names, edges)
+    var second = s.formula(String("W=s*t/p;where(lt(W,q),W,q)"), names, edges)
+    return s.p.join([first, second], 0)
+
+
+def _chosen_frequencies(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
+    """buttord, cheb1ord, cheb2ord, ellipord: the natural frequencies wn at the order the function chose (its other output), in the
+    call's own units: wn = fs atan(x) / pi of the prewarped ones x."""
+    if call.output != 1:
+        return -1  # (the order is a whole number)
+    var kind = _BUTTER if name == "buttord" else (_CHEBY1 if name == "cheb1ord" else (_CHEBY2 if name == "cheb2ord" else _ELLIP))
+    var analog = call.truth("analog", False)
+    var wp = setting(s, call, String("wp"), 0.5)
+    var ws = setting(s, call, String("ws"), 0.5)
+    var count = s.p.dim(wp, 0)
+    if count != s.p.dim(ws, 0) or count > 2 or call.out_shape.count() != count:
+        return -1
+    var e = _loss(s, setting(s, call, String("gpass"), 0.0))
+    var t = _loss(s, setting(s, call, String("gstop"), 0.0))
+    var p = _warped(s, call, wp, analog, 1.0)
+    var q = _warped(s, call, ws, analog, 1.0)
+    var order = s.p.line(s.others[0])
+    if s.side == 1:
+        s.refuse(s.p.compare(RULE_GT, s.constant(0.5), order), String("the losses are met by a filter of order 0"))
+    var above = s.hold(s.p.compare(RULE_GE, s.p.narrow(wp, 0, 0, 1), s.p.narrow(ws, 0, 0, 1)))
+    var made = -1
+    for side in range(2):  # small-loop(lowpass or bandstop, then highpass or bandpass)
+        var band = (_PASS if side == 1 else _STOP) if count == 2 else (_HIGH if side == 1 else _LOW)
+        var wo = -1
+        var bw = -1
+        _natural(s, kind, band, _stop_edges(s, p, q) if band == _STOP else p, e, t, order, True, wo, bw)
+        var x = wo
+        if count == 2:
+            var upper = s.formula(String("0.5*b+sqrt(0.25*b*b+w*w)"), [String("w"), String("b")], [wo, bw])
+            var lower = s.formula(String("w*w/u"), [String("w"), String("u")], [wo, upper])
+            x = s.p.join([lower, upper], 0)
+        made = x if made < 0 else s.p.pick(above, x, made)
+    if analog:
+        return made
+    # (atan has no name in a formula: the answer itself, and what it moves with)
+    var known = s.hold(s.p.line(s.answer))
+    var rate = setting(s, call, String("fs"), 2.0)
+    var still = s.hold(rate)
+    var slope = s.formula(String("0.3183098861837907*f/(1+x*x)"), [String("f"), String("x")], [still, made])
+    var moved = s.along(known, made, slope)
+    return s.along(moved, rate, s.p.div(known, still))
 
 
 def _natural(mut s: RuleStatement, kind: Int, band: Int, p: Int, e: Int, t: Int, order: Int, analog: Bool, mut wo: Int,
@@ -947,11 +1041,3 @@ def _times_line(mut s: RuleStatement, a: Int, b: Int) raises -> Int:
         var part = s.p.pad(s.p.mul(a, s.p.narrow(b, 0, k, 1)), 0, k, m - 1 - k)
         made = part if made < 0 else s.p.add(made, part)
     return made
-
-
-def given_words(name: String, table: StaticString) raises -> String:
-    """" Its rule serves .." of function `name` in a table of what each serves; "" for a name it has no line of. Error path only."""
-    var row = String("")
-    if rule_row(table, name, row) < 0:
-        return String("")
-    return String(". Its rule serves ") + rule_cut(row, ord("|"))[1]
