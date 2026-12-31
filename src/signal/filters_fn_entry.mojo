@@ -5,9 +5,9 @@
 Python-free `NativeDescriptorCall` for the functions of core/schema/functions/signal_filters.json. A design from numbers is
 host arithmetic on a filter's own few (signal/analog_design.mojo: its module note says why) but for firwin2, firls and
 remez, whose work grows with the taps and is done on the library's column (signal/fir_design.mojo). A form of a filter that
-is given by arrays (operations 13 .. 22 and 29 .. 42) is made where its arrays lie (lane w1281: signal/form_run.mojo over
-signal/form_cells.mojo): on the device, with its answers left there, when one of them was lent on it, else on the host's
-cores. The bits are the same everywhere and no function here takes a signal.
+is given by arrays (operations 13 .. 22 and 29 .. 42) is made on the library's column too (signal/form_run.mojo over
+signal/form_cells.mojo), and its answers stay on the device when one of its arrays was lent there. The bits are the same
+everywhere and no function here takes a signal.
 
 THE REQUEST (descriptor; borrowed until return):
   addresses (FI_ADDRESSES): 0 .. 3 the arrays in the row's order (float64 or complex128, cast by the core, or lent on the
@@ -755,7 +755,7 @@ def _initial_state[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 
 
 def _run_forms[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    """The functions of a filter's arrays, on the host's cores or, of a call lent an array there, on the device."""
+    """The functions of a filter's arrays, on the library's column."""
     if operation <= FI_LP2BS:
         return _change[DEVICE](operation, a, q, f)
     if operation <= FI_LP2BS_ZPK:
@@ -780,12 +780,10 @@ def _run(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
         return _kaiser(operation, q, f)
     if operation >= FI_FIRWIN2 and operation <= FI_REMEZ:
         return _fir(operation, a, q, f)
-    if on_device(q[unsafe_offset=36] | q[unsafe_offset=37] | q[unsafe_offset=38] | q[unsafe_offset=39]):
-        comptime if _DEVICE:
-            return _run_forms[True](operation, a, q, f)
-        else:
+    comptime if not _DEVICE:
+        if on_device(q[unsafe_offset=36] | q[unsafe_offset=37] | q[unsafe_offset=38] | q[unsafe_offset=39]):
             raise Error("RuntimeError: mojolearn.signal filters entry: a device array in the CPU library")
-    return _run_forms[False](operation, a, q, f)
+    return _run_forms[_DEVICE](operation, a, q, f)
 
 
 def signal_filters_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,

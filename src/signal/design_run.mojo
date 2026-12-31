@@ -13,7 +13,8 @@ outlives it. No state outside the call.
 
 OF A CALL LENT AN ARRAY ON THE DEVICE (lane w890; a GPU column only): a run made empty (`DesignRun(total)`) takes the lent
 words where they lie (`lend`) and a design's few numbers (`put`), and `land` leaves the answer on the device; it ends with
-`land`, which waits, as another ends with `take`."""
+`land`, which waits, as another ends with `take`. A step of fewer elements than a block of threads is launched with one thread an
+element and no idle ones."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import dcanon, dto_f32
@@ -247,7 +248,7 @@ struct DesignRun[DEVICE: Bool](Movable):
             self.ctx[0].enqueue_function[design_kernel[CELL]](
                 self.there[0].unsafe_ptr(), Int64(units), Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), Int64(a.i4),
                 Int64(a.i5), Int64(a.i6), Int64(a.i7), a.d0, a.d1, a.d2, a.d3, a.d4,
-                grid_dim=(units + _TPB - 1) // _TPB, block_dim=_TPB,
+                grid_dim=(units + _TPB - 1) // _TPB, block_dim=min(units, _TPB),
             )
         else:
             DesignCores().step[CELL](words_dw(self.words), units, work, a)
@@ -278,7 +279,9 @@ struct DesignRun[DEVICE: Bool](Movable):
             _sequence_of[SEQUENCE](DesignCores(), words_dw(self.words), a)
 
     def take(mut self, at: Int, count: Int) raises -> List[UInt64]:
-        """`count` words from `at`; waits."""
+        """`count` words from `at`; waits. They are the run's own words: an answer whose caller keeps host arrays, or the few that
+        the host decides by (a status, a count, a norm), which a session does not count as an array brought home
+        (core/device_lent.mojo `words_home`). A lent array that a host step reads whole comes by `few_words`, which is counted."""
         comptime if Self.DEVICE:
             var part = self.there[0].create_sub_buffer[DType.uint64](at, count)
             var made = transfer_download_list(self.ctx[0], part, count)

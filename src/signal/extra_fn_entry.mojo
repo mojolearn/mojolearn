@@ -6,8 +6,8 @@ one instance per column, for core/schema/functions/signal_extra.json. The reques
 5, lists at addresses 6 .. 10, the window's text at 11, words from int 70, floats); each function's words are named where it
 reads them.
 
-WHERE EACH IS SERVED: signal/extra_design.mojo (single filters and small forms: a filter's own few numbers, no array of data,
-on the host whatever device is given; the points of a transform and a filter of two dimensions, on the column),
+WHERE EACH IS SERVED: findfreqs and abcd_normalize here, on the column; signal/extra_design.mojo (single filters made of a few
+numbers, no array taken, on the host whatever device is given, as their docs say; the points of a transform and a filter of two dimensions, on the column),
 signal/dual_window.mojo (a window's dual: on the column), signal/line_run.mojo (spline filters, smoother, ridge peaks,
 synchrony: on the column), signal/taps_back.mojo (upfirdn's gradient in its taps: on the column),
 signal/lti_fn.mojo (the responses of discrete systems: on the column). CARE: once per call. No state."""
@@ -126,9 +126,9 @@ def _filters(operation: Int, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     return made^
 
 
-def _completed[THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """abcd_normalize: arrays 0 .. 3, each may be missing: one that is stands as zeros of the shape the others say. THERE: one of
-    them lies on the device, and all four answers stay there."""
+def _completed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """abcd_normalize: arrays 0 .. 3, each may be missing: one that is stands as zeros of the shape the others say. Where one of
+    them lies on the device all four answers stay there."""
     var names: List[String] = [String("A"), String("B"), String("C"), String("D")]
     var given = List[Bool](capacity=4)
     var rows = List[Int](length=4, fill=0)
@@ -153,7 +153,7 @@ def _completed[THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var outputs = rows[2] if rows[2] != 0 else rows[3]
     var high: List[Int] = [n, n, outputs, outputs]
     var wide: List[Int] = [n, p, n, p]
-    var t = FormRun[THERE](FORM_HEAD + (n + outputs) * (n + p), 1)
+    var t = FormRun[DEVICE](FORM_HEAD + (n + outputs) * (n + p), 1)
     var at = FORM_HEAD
     var places = List[Int](capacity=4)
     for k in range(4):  # small-loop(the four matrices)
@@ -173,7 +173,7 @@ def _completed[THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return made^
 
 
-def _frequencies_found[THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+def _frequencies_found[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """findfreqs: arrays 0 num, 1 den; words 0 N, 1 kind (0 'ba', 1 'zp')."""
     var above = mo_array(a, q, 0)
     var below = mo_array(a, q, 1)
@@ -191,7 +191,7 @@ def _frequencies_found[THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult
     var den = num + 2 * nb
     var room = den + 2 * na
     var of_roots = mo_word(q, 1) != 0
-    var t = FormRun[THERE](room if of_roots else room + 2 * form_roots_words(longer), max(nb, na))
+    var t = FormRun[DEVICE](room if of_roots else room + 2 * form_roots_words(longer), max(nb, na))
     t.run.put(FH_COLS, [UInt64(nb), UInt64(na)])
     t.pairs(z if of_roots else num, above)
     t.pairs(p if of_roots else den, below)
@@ -262,10 +262,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation <= SE_GAMMATONE:
         return _filters(operation, q, f)
     if operation == SE_FINDFREQS:
-        comptime if DEVICE:
-            if mo_lent(q):
-                return _frequencies_found[True](a, q)
-        return _frequencies_found[False](a, q)
+        return _frequencies_found[DEVICE](a, q)
     if operation == SE_BAND_STOP_OBJ:
         # floats 0 wp, 1 gpass, 2 gstop; lists 0 passb, 1 stopb; words 0 ind, 1 type
         var made = mo_one(String("n"), FN_F64)
@@ -273,10 +270,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
                                             mo_word(q, 1)))
         return made^
     if operation == SE_ABCD_NORMALIZE:
-        comptime if DEVICE:
-            if mo_lent(q):
-                return _completed[True](a, q)
-        return _completed[False](a, q)
+        return _completed[DEVICE](a, q)
     if operation == SE_CHOOSE_CONV_METHOD:
         return _method_chosen(a, q)
     if operation == SE_CZT_POINTS or operation == SE_CZT_OBJECT_POINTS or operation == SE_ZOOM_OBJECT_POINTS:
@@ -298,10 +292,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == SE_WHITTAKER_HENDERSON:
         return whittaker[DEVICE](a, q, f)
     if operation == SE_DFREQRESP or operation == SE_DBODE:
-        comptime if DEVICE:
-            if mo_lent(q):
-                return respond_steps_frequencies[DEVICE, True](a, q, operation == SE_DBODE)
-        return respond_steps_frequencies[DEVICE, False](a, q, operation == SE_DBODE)
+        return respond_steps_frequencies[DEVICE](a, q, operation == SE_DBODE)
     if operation == SE_FIND_PEAKS_CWT:
         return ridge_peaks[DEVICE](a, q, f)
     if operation == SE_PLACE_POLES:

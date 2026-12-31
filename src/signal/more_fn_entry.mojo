@@ -110,9 +110,9 @@ def _none() -> List[UInt64]:
 # ---------------------------------------------------------------- deconvolve, sepfir2d, minimum_phase
 
 
-def _deconvolve[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """Arrays 0 signal, 1 divisor. One on the device is read there, and both answers stay there. THERE: the divisor is, whose
-    recurrence is laid there too (signal/system_cells.mojo SC_DIVISOR)."""
+def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """Arrays 0 signal, 1 divisor. One on the device is read there, and both answers stay there. The divisor's recurrence
+    (signal/system_cells.mojo SC_DIVISOR) is laid on the column for every call."""
     var sx = mo_array(a, q, 0)
     var there = on_device_array(sx)
     var signal_shape = fn_shape_text(sx.dims)
@@ -135,14 +135,14 @@ def _deconvolve[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> F
     var held = List[DeviceBuffer[DType.uint64]](capacity=2)
     comptime if DEVICE:
         held.append(samples_on(sx.address, n, sx.dtype, there, signal_words))
-    var stays = there or THERE
+    var stays = there or on_device(dx.dtype)
     var stay = LentAnswers(stays)
     var dst = stay.alloc(out, 0, [count])
     # the divisor's recurrence: the state is the last d - 1 quotient terms
     var order = max(d - 1, 1)
     var table = step_table(order, 1, 1, max(count, 1))
     var given = table.room() + 2 * order * order
-    var plan = FormRun[THERE](given + d, 1)
+    var plan = FormRun[DEVICE](given + d, 1)
     plan.numbers(given, dx)
     if count > 0:
         if dv(plan.run.take(given, 1)[0]) == 0.0:
@@ -153,7 +153,7 @@ def _deconvolve[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> F
         comptime if DEVICE:
             if not stays:
                 held.append(samples_room(count))  # (the quotient's room, made before an address of `held` is taken)
-            var run = Simulation[DEVICE, THERE](plan, table, u^, count, Int(held[0].unsafe_ptr()), FN_F64)
+            var run = Simulation[DEVICE](plan, table, u^, count, Int(held[0].unsafe_ptr()), FN_F64)
             if stays:
                 run.read_into(dst, 0, True)
             else:
@@ -163,11 +163,11 @@ def _deconvolve[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> F
             u.reserve(count)
             for i in range(count):  # small-loop(a copy of the driven terms)
                 u.append(signal_words[i])
-            var run = Simulation[DEVICE, THERE](plan, table, u^, count)
+            var run = Simulation[DEVICE](plan, table, u^, count)
             run.read_into(dst)
             quot = samples_words[DType.float64](dst, count)
     var words = List[UInt64]()
-    comptime if not THERE:
+    comptime if not DEVICE:
         words = plan.run.take(given, d)
     var q2: List[Int64] = [Int64(d), Int64(count)]
     var t = SampleTables(signal_words^, quot^, words^, q2^)
@@ -175,8 +175,7 @@ def _deconvolve[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> F
         t.lend_a(Int(held[0].unsafe_ptr()), n, FN_F64)
         if count > 0:
             t.lend_b(dst if stays else Int(held[1].unsafe_ptr()), count, FN_F64)
-        comptime if THERE:
-            t.lend_c_words(plan.run.address(given), d)
+        t.lend_c_words(plan.run.address(given), d)
         t.there = stays
     samples_run[MC_REMAINDER, DType.uint64, 1, DEVICE](t, n, 8 * d, stay.alloc(out, 1, [n]))
     _ = held^  # read by the runs above, which have waited
@@ -558,29 +557,26 @@ def _max_len_seq[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 # ---------------------------------------------------------------- the dispatch
 
 
-def _of_system[DEVICE: Bool, THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """The functions of a linear system (signal/lti_fn.mojo). THERE: one of its arrays lies on the device."""
+def _of_system[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """The functions of a linear system (signal/lti_fn.mojo)."""
     if operation == MO_LSIM:
-        return simulate_input[DEVICE, THERE](a, q)
+        return simulate_input[DEVICE](a, q)
     if operation == MO_IMPULSE or operation == MO_STEP:
-        return respond[DEVICE, THERE](a, q, operation == MO_IMPULSE)
+        return respond[DEVICE](a, q, operation == MO_IMPULSE)
     if operation == MO_DLSIM:
-        return simulate_steps[DEVICE, THERE](a, q)
+        return simulate_steps[DEVICE](a, q)
     if operation == MO_DIMPULSE or operation == MO_DSTEP:
-        return respond_steps[DEVICE, THERE](a, q, operation == MO_DIMPULSE)
+        return respond_steps[DEVICE](a, q, operation == MO_DIMPULSE)
     if operation == MO_FREQRESP or operation == MO_BODE:
-        return respond_frequencies[DEVICE, THERE](a, q, operation == MO_BODE)
-    return to_discrete[THERE](a, q, f)
+        return respond_frequencies[DEVICE](a, q, operation == MO_BODE)
+    return to_discrete[DEVICE](a, q, f)
 
 
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     if operation <= MO_OACONVOLVE:
         return convolve_spectra[DEVICE](a, q, f, operation == MO_OACONVOLVE)
     if operation == MO_DECONVOLVE:
-        comptime if DEVICE:
-            if on_device(q[unsafe_offset=55]):
-                return _deconvolve[DEVICE, True](a, q)
-        return _deconvolve[DEVICE, False](a, q)
+        return _deconvolve[DEVICE](a, q)
     if operation == MO_SEPFIR2D:
         return _sepfir2d[DEVICE](a, q)
     if operation == MO_MINIMUM_PHASE:
@@ -617,10 +613,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == MO_MAX_LEN_SEQ:
         return _max_len_seq[DEVICE](a, q)
     if operation >= MO_LSIM and operation <= MO_CONT2DISCRETE:
-        comptime if DEVICE:
-            if on_device(q[unsafe_offset=54] | q[unsafe_offset=55] | q[unsafe_offset=56] | q[unsafe_offset=57]):
-                return _of_system[DEVICE, True](operation, a, q, f)
-        return _of_system[DEVICE, False](operation, a, q, f)
+        return _of_system[DEVICE](operation, a, q, f)
     if operation > MO_TABLE_WINDOWS:
         return _table_window_of[DEVICE](operation - MO_TABLE_WINDOWS, a, q, f)
     if operation >= MO_WINDOWS + WIN_BOXCAR and operation <= MO_WINDOWS + WIN_GENERAL_HAMMING:

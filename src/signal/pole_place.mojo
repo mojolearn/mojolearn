@@ -22,13 +22,12 @@ The host has the list of the updates, and the number that ends the turns. float6
 No state."""
 from checks.numerics import _nd_nan
 from core.d64_words import dv
-from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
 from signal.design_cells import StepArgs
 from signal.filter_forms import matrix_shaped
 from signal.form_cells import FORM_HEAD
 from signal.form_run import FORM_PAIRS, FORM_WORDS, FormRun
-from signal.more_request import mo_array, mo_lent, mo_word
+from signal.more_request import mo_array, mo_word
 from signal.pole_cells import (
     PH_LOST, PH_SIZE, POLE_UPDATES, PQ_EXACT, PQ_GAIN, PQ_SIZE, PQ_SPACES, PQ_SPREAD, PQ_UPDATES, PoleWords, pole_run,
     pole_two,
@@ -94,7 +93,6 @@ def place_poles[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     """Arrays 0 A, 1 B, 2 the poles; words 0 the method (0 'YT', 1 'KNV0'), 1 maxiter; float 0 rtol. Of a call lent one of the arrays
     on the device (lane w1281) every array is read where it lies and the six answers stay there; what comes home is what the
     turns are decided by: how many poles are real, B's singular values, and the size of X's determinant once a turn."""
-    var there = mo_lent(q)
     var ax = mo_array(a, q, 0)
     var bx = mo_array(a, q, 1)
     var px = mo_array(a, q, 2)
@@ -145,7 +143,6 @@ def place_poles[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     var vectors = kept + 3
     var numbers = vectors + 2 * n * n
     var t = FormRun[DEVICE](numbers + 2, 1)
-    t.stay = LentAnswers(there)
     t.numbers(l.a, ax)
     t.numbers(l.b, bx)
     hand_over(t, l.poles, sorting, in_order, 2 * n)

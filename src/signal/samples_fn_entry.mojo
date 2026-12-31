@@ -14,8 +14,7 @@ THE REQUEST (descriptor; borrowed until return):
 THE RESULT: a RESULT this entry mints. An answer made of the caller's samples is float32 when every array of samples is,
 else float64; a response and a waveform are complex128 / float64. The arithmetic is float64 on every column.
 
-ON THE HOST, on every column: the admission, a filter's own tables (its coefficients, a smoother's weights: a few dozen
-numbers), and the float64 form of what is uploaded (the samples' words; the frequencies in radians, one product each),
+ON THE HOST, on every column: the admission, a smoother's weights (a few dozen numbers, made of the call's integers), and the float64 form of what is uploaded (the samples' words; the frequencies in radians, one product each),
 split over the cores. A response's value at a frequency is a cell, on the device for a device request.
 
 THE SAVITZKY-GOLAY WEIGHTS (`savgol_row`): the least-squares polynomial of the window, or a derivative of it, at one place.
@@ -41,7 +40,7 @@ from image.resample_body import IMG_FMODE_CONSTANT
 from image.seam_ndi import seam_ndi_ranked
 from signal.design_cells import StepArgs
 from signal.form_cells import FC_ROOTS, FH_COLS, FH_ROOTS, FORM_HEAD, form_roots_words
-from signal.form_run import FormRun
+from signal.form_run import FORM_WORDS, FormRun
 from signal.result_put import put_i64, put_number, put_vector
 from signal.samples_cells import (
     EDGE_FIT, SA_CHIRP_HYPERBOLIC, SA_CHIRP_LINEAR, SA_CHIRP_LOGARITHMIC, SA_CHIRP_QUADRATIC,
@@ -211,9 +210,9 @@ def _digital(a: FnIntPtr, q: FnIntPtr, f: _F64P, nyquist: Bool) raises -> _Frequ
     return g^
 
 
-def _analog[THERE: Bool](a: FnIntPtr, q: FnIntPtr, above: FnArray, below: FnArray, coefficients: Bool) raises -> _Frequencies:
+def _analog[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, above: FnArray, below: FnArray, coefficients: Bool) raises -> _Frequencies:
     """worN of an analog response (32, 33 as `_digital`); `above` and `below` are its roots, or its `coefficients` (none: the one
-    coefficient 1). THERE: they are looked at on the device, one of them lying there."""
+    coefficient 1), which are looked at on the column."""
     var form = fn_word_int(q, 32)
     var g = _Frequencies()
     if form == 2:
@@ -232,7 +231,7 @@ def _analog[THERE: Bool](a: FnIntPtr, q: FnIntPtr, above: FnArray, below: FnArra
         var num = ends + 2
         var den = num + 2 * nb
         var room = den + 2 * na
-        var t = FormRun[THERE](room + 2 * form_roots_words(longer), longer)
+        var t = FormRun[DEVICE](room + 2 * form_roots_words(longer), longer)
         t.pairs(num if coefficients else z, above)
         if alone:
             t.run.put(den, [dw(1.0), dw(0.0)])
@@ -378,7 +377,7 @@ def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) 
         if operation == SM_FREQZ:
             g = _digital(a, q, f, q[unsafe_offset=35] != 0)
         else:
-            g = _analog[False](a, q, first, second, True)
+            g = _analog[DEVICE](a, q, first, second, True)
         var r = _response_fields(g, at)
         var work = 20 * (len(b) + len(av))
         var t = SampleTables(_root_words(b), _root_words(av), _as_words(g.w), [Int64(len(b)), Int64(len(av))])
@@ -393,7 +392,7 @@ def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) 
     if operation == SM_FREQZ_ZPK:
         g = _digital(a, q, f, False)
     else:
-        g = _analog[False](a, q, first, second, False)
+        g = _analog[DEVICE](a, q, first, second, False)
     var r = _response_fields(g, at)
     var c = _as_words(g.w)
     c.append(dw(f[unsafe_offset=1]))
@@ -406,9 +405,9 @@ def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) 
     return r^
 
 
-def _group_delay[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    """THERE: b or a lies on the device: their product is made there and both answers stay; how many of the frequencies are singular,
-    or near it, comes home for the warning, two counts a run of them."""
+def _group_delay[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
+    """The product of b and a is made on the column; where one of them lies on the device both answers stay there. Of a GPU library's
+    call how many of the frequencies are singular, or near it, comes home for the warning, two counts a run of them."""
     var above = _array(a, q, 0)
     var below = _array(a, q, 1)
     var nb = _coefficients_there(above, String("b")).count if above.address != 0 else 0
@@ -423,7 +422,8 @@ def _group_delay[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) 
     var flags = product + 2 * terms
     var tallies = flags + n
     var runs = (n + TALLY_RUN - 1) // TALLY_RUN
-    var plan = FormRun[THERE](tallies + 2 * runs, max(nb, na))
+    var delays = tallies + 2 * runs  # (the device's, of a call whose answers come home)
+    var plan = FormRun[DEVICE](delays + (n if DEVICE else 0), max(nb, na))
     plan.pairs(FORM_HEAD, above)
     plan.pairs(at_a, below)
     # b times the denominator conjugated and reversed
@@ -434,16 +434,22 @@ def _group_delay[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) 
     var words: List[Int64] = [Int64(terms), Int64(na - 1)]
     var singular = 0
     var near = 0
-    comptime if THERE:
-        var stay = LentAnswers(True)
+    comptime if DEVICE:
+        var stay = LentAnswers(plan.stay.there)
         var t = SampleTables(_none(), _none(), _as_words(g.w), words^)
         t.lend_a(plan.run.address(product), 2 * terms, FN_F64)
-        t.there = True
-        var frequencies = stay.alloc(r, 0, [n])
-        samples_run[SA_DELAY, DType.uint64, 2, True, True](t, n, 30 * terms, stay.alloc(r, 1, [n]), plan.run.address(flags))
-        if n > 0:
-            coef_put(g.f, frequencies)
+        t.there = True  # (the delays, where they stay or in the plan's words, and the flags)
+        var gd = plan.run.address(delays)
+        if stay.there:
+            coef_put(g.f, stay.alloc(r, 0, [n]))
             _ = len(g.f)  # read by the copy above, which has waited
+            gd = stay.alloc(r, 1, [n])
+        else:
+            put_vector(r, 0, g.f)
+        samples_run[SA_DELAY, DType.uint64, 2, True, True](t, n, 30 * terms, gd, plan.run.address(flags))
+        if not stay.there:
+            plan.answer(r, 1, delays, [n], FORM_WORDS)
+        if n > 0:
             plan.run.run[SC_TALLY](runs, 2 * n, StepArgs(flags, n, tallies))
             var counts = plan.run.take(tallies, 2 * runs)
             for i in range(runs):  # driver-loop: over the runs of frequencies
@@ -455,7 +461,7 @@ def _group_delay[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) 
         var gd = r.alloc(1, [n])
         var t = SampleTables(plan.run.take(product, 2 * terms), _none(), _as_words(g.w), words^)
         var marks = List[Float64](length=max(n, 1), fill=Float64(0))
-        samples_run[SA_DELAY, DType.uint64, 2, DEVICE, True](t, n, 30 * terms, gd, Int(marks.unsafe_ptr()))
+        samples_run[SA_DELAY, DType.uint64, 2, False, True](t, n, 30 * terms, gd, Int(marks.unsafe_ptr()))
         for i in range(n):  # small-loop(the frequencies' flags, for the warning's count)
             singular += 1 if marks[i] == 1.0 else 0
             near += 1 if marks[i] == 2.0 else 0
@@ -983,10 +989,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
     if operation <= SM_FREQS_ZPK:
         return _response[DEVICE](operation, a, q, f)
     if operation == SM_GROUP_DELAY:
-        comptime if DEVICE:
-            if on_device(q[unsafe_offset=27] | q[unsafe_offset=28]):
-                return _group_delay[DEVICE, True](a, q, f)
-        return _group_delay[DEVICE, False](a, q, f)
+        return _group_delay[DEVICE](a, q, f)
     if operation <= SM_CORRELATE2D:
         return _plane[DEVICE](operation, a, q)
     if operation == SM_CORRELATION_LAGS:
