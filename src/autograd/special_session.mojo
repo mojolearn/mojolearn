@@ -101,15 +101,15 @@ def spf_session_op[E: Exec](
     # lane w1097: the counts x of the three likelihoods take no gradient: refused where they require one (it was a 0)
     if code == OPS_SPF_NB_LOG_PROB:
         _spf_need(name, n, 3, len(ints), 0, len(fs), 1)
-        constant_operand(tape, x[0], "nb_log_prob", "the counts x")
+        constant_operand[OPS_SPF_NB_LOG_PROB, 0](tape, x[0], "nb_log_prob", "the counts x")
         return spf_count_log_prob(tape, ex, SPF_NB, x, fs[0])
     if code == OPS_SPF_ZINB_LOG_PROB:
         _spf_need(name, n, 4, len(ints), 0, len(fs), 1)
-        constant_operand(tape, x[0], "zinb_log_prob", "the counts x")
+        constant_operand[OPS_SPF_ZINB_LOG_PROB, 0](tape, x[0], "zinb_log_prob", "the counts x")
         return spf_count_log_prob(tape, ex, SPF_ZINB, x, fs[0])
     if code == OPS_SPF_POISSON_LOG_PROB:
         _spf_need(name, n, 2, len(ints), 0, len(fs), 0)
-        constant_operand(tape, x[0], "poisson_log_prob", "the counts x")
+        constant_operand[OPS_SPF_POISSON_LOG_PROB, 0](tape, x[0], "poisson_log_prob", "the counts x")
         return spf_count_log_prob(tape, ex, SPF_POISSON, x, Float32(0))
     if code == OPS_SPF_GAMMA_SAMPLE:
         _spf_need(name, n, 2, len(ints), 3, len(fs), 0)
