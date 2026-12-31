@@ -61,6 +61,27 @@ Tables today:
 | Go, C++, Rust | OFFER_RULES through `plan.method_left_reason` / `estimator_left_reason` (Go's selection is `go_offered`) | the same rule, plus each runtime's own reading of the forms it serves (admit, RESULT) over method plans; language idiom only otherwise |
 | Python | `python_method_reason`, `python_estimator_reason` (readings of method / estimator plans) | its fit may take no X; every call form served; `python_positional`, flags and ragged forms read from the method plan |
 
+## A number or an array (`or_number`)
+
+An array argument that also takes one number (an orbit's `mu`: the schema's `"or_number": true` beside the number in
+`"default_python"`, a literal or a public constant's name) is one argument in every language:
+
+- `plan.build_plans` states the number (`"number"`). In Python, Julia, R and MATLAB the argument takes both under its one
+  name; R shows the number as the default and sends nothing for it.
+- `plan.language_plans(LANG, ...)` gives a language of `plan.TYPED` (C++, Go, Rust, Lean) the named number at its place in
+  the signature, with its default (`numbers_named`); the function's plan lists such names in `"numbers"` and the parameter
+  holds the array's entry in `"array_form"`. The array is offered beside it: C++ in the same field (`Value::array_item`),
+  Go `<Option>Array`, Rust `<name>_array`, Lean in the same `Arg`. The Mojo adapter's call takes the named value or the array
+  under its key (`functions_generated.mojo` `number_arrays`).
+- Each runtime sends a number as an array of rank 0, among the arrays, and nothing for a default left as it is. The core is
+  not told: to it the argument is an array. C has no adapter, so a C program passes the array itself.
+
+An optional array that a function gains after a release (`pde.heat`'s `coefficient`, `linalg.eigh`'s `b`) is marked
+`"by_name": true`. C++ and Go (`plan.POSITIONAL`) give optional arrays their places among the positional arguments, so there it
+would change every call already written: by the same form it is a field of the parameters (C++) or its own option (Go).
+
+`tools/tests/test_gen_numbers_named.py` holds the generated forms; the forms tests hold one function of each form.
+
 ## Differences between adapters (found converting MATLAB and Julia; CLOSED by lane adapters4, 2026-12-08)
 
 1. A class with no fit of its own: CLOSED. One rule (`OFFER_RULES["fitless"]` "rich", and offer's `estimator_reason`):
@@ -91,7 +112,8 @@ forms test's and the cross-language test's cases, the catalog's views) is genera
 1. **A small native runtime**, hand-written: load the library, check its ABI and schema hash, values and arrays in and
    out, the core's errors as the language's, finalizers. It decides nothing about any operation.
 2. **A language description**: data, no code (the table below).
-3. **A syntax renderer**, `tools/ops/adapter_templates/<lang>_template.py`: `LANG`,
+3. **A syntax renderer**, `tools/ops/adapter_templates/<lang>_template.py`: `LANG` (in `plan.TYPED` when its compiler tells a
+   number from an array),
    `render(manifest, conformance, function_conformance=None)`, `view_entries(plans)` and `describe_view(entry)`. It
    spells the plans in the language and decides only what is its syntax. Register it in `gen_adapters.py` `TEMPLATES` and
    `check_tiers.py` `TEMPLATE_ADAPTER`.

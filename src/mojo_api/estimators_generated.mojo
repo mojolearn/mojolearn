@@ -316,7 +316,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1002273988129667978
+comptime MOJO_API_SCHEMA_HASH = 764235404339305635
 
 
 trait MojolearnModel:
@@ -45770,7 +45770,7 @@ struct Program(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2008, keys, values, arrays_, flags_, words_)
 
-    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Value] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None) raises -> NamedOutputs:
+    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Value] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None, recompute_every: Optional[Int] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -45837,6 +45837,9 @@ struct Program(MojolearnModel, Movable):
         if grad_scaler:
             keys.append(String("grad_scaler"))
             values.append(grad_scaler.value().named())
+        if recompute_every:
+            keys.append(String("recompute_every"))
+            values.append(named_int(recompute_every.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         flags_.append(False)
@@ -46369,7 +46372,7 @@ struct ImportedProgram(MojolearnModel, Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2008, keys, values, arrays_, flags_, words_)
 
-    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Value] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None) raises -> NamedOutputs:
+    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Value] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Seed = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, source: Optional[Value] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, validation_program: Optional[Value] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None, grad_scaler: Optional[Value] = None, recompute_every: Optional[Int] = None) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -46436,6 +46439,9 @@ struct ImportedProgram(MojolearnModel, Movable):
         if grad_scaler:
             keys.append(String("grad_scaler"))
             values.append(grad_scaler.value().named())
+        if recompute_every:
+            keys.append(String("recompute_every"))
+            values.append(named_int(recompute_every.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         flags_.append(False)

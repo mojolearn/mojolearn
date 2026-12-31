@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 1002273988129667978,
+ "schema_hash": 764235404339305635,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -69,6 +69,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "n_neighbors",
@@ -218,6 +219,7 @@
      "inplace": true
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "overwrite_input",
@@ -349,6 +351,7 @@
      "inplace": true
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "overwrite_input",
@@ -458,6 +461,7 @@
      "inplace": true
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "axis",
@@ -580,6 +584,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "scalar_first",
@@ -702,6 +707,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "scalar_first",
@@ -807,6 +813,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "scalar_first",
@@ -896,6 +903,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "seq",
@@ -1023,6 +1031,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "deg",
@@ -1179,6 +1188,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [],
    "outputs": [
     {
@@ -1303,6 +1313,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [],
    "outputs": [
     {
@@ -1424,6 +1435,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "radius",
@@ -1593,6 +1605,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "deg",
@@ -1722,17 +1735,7 @@
    "module": "astro",
    "name": "kepler_to_state",
    "shape": [
-    3,
-    true,
-    [],
-    [
-     "bool"
-    ],
-    false,
-    false,
-    true,
-    true,
-    false
+    "numbers"
    ],
    "arrays": [
     {
@@ -1812,26 +1815,22 @@
      "offset": 50,
      "optional": false,
      "inplace": false
-    },
-    {
-     "name": "mu",
-     "send": "keyword",
-     "rank": 1,
-     "data": [
-      61.0,
-      62.0,
-      63.0
-     ],
-     "offset": 60,
-     "optional": true,
-     "inplace": false
     }
+   ],
+   "numbers": [
+    "mu"
    ],
    "values": [
     {
      "name": "deg",
      "kind": "bool",
      "value": true,
+     "required": false
+    },
+    {
+     "name": "mu",
+     "kind": "float",
+     "value": 0.5,
      "required": false
     }
    ],
@@ -1905,18 +1904,16 @@
      ]
     ],
     [
-     "array mu",
-     [
-      "rank=1",
-      "shape=3",
-      "sum=186"
-     ]
-    ],
-    [
      "value deg",
      [
       "kind=BOOL",
       "number=1"
+     ]
+    ],
+    [
+     "array mu",
+     [
+      "sum=0.5"
      ]
     ]
    ],
@@ -1937,8 +1934,8 @@
       "traan,#1",
       "targp,#1",
       "tnu,#1",
-      "tmu,#1",
-      "tdeg,b1"
+      "tdeg,b1",
+      "tmu,"
      ]
     ]
    ]
@@ -2001,6 +1998,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "deg",
@@ -2180,6 +2178,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "newton_iterations",
@@ -2342,6 +2341,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "method",
@@ -2491,6 +2491,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "method",
@@ -2579,6 +2580,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "method",
@@ -2678,6 +2680,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [],
    "outputs": [
     {
@@ -2798,6 +2801,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "fs",
@@ -2911,6 +2915,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "fs",
@@ -3160,6 +3165,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "ties",
@@ -3460,6 +3466,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [],
    "outputs": [
     {
@@ -3670,6 +3677,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [],
    "outputs": [
     {
@@ -3812,6 +3820,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "n_alphas",
@@ -4015,6 +4024,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "n_bins",
@@ -4132,6 +4142,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "method",
@@ -4237,6 +4248,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [],
    "outputs": [
     {
@@ -4338,6 +4350,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "negative_effect",
@@ -4465,6 +4478,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [],
    "outputs": [
     {
@@ -4581,6 +4595,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "negative_effect",
@@ -4689,6 +4704,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [],
    "outputs": [
     {
@@ -4861,6 +4877,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "n_clusters",
@@ -5059,6 +5076,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "bandwidth",
@@ -5197,6 +5215,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "n_clusters",
@@ -5336,6 +5355,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "n_clusters",
@@ -5499,6 +5519,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "n_clusters",
@@ -5657,6 +5678,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "quantile",
@@ -5765,6 +5787,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "bin_size",
@@ -5892,6 +5915,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "eps",
@@ -5995,6 +6019,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [],
    "outputs": [
     {
@@ -6107,6 +6132,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "conformity_score",
@@ -6273,6 +6299,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "conformity_score",
@@ -6394,6 +6421,7 @@
     false
    ],
    "arrays": [],
+   "numbers": [],
    "values": [
     {
      "name": "n_samples",
@@ -6500,6 +6528,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "gamma",
@@ -6622,6 +6651,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "shrinkage",
@@ -6715,6 +6745,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "assume_centered",
@@ -6829,6 +6860,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "assume_centered",
@@ -6935,6 +6967,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "assume_centered",
@@ -7050,6 +7083,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [],
    "outputs": [
     {
@@ -7140,6 +7174,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "alpha",
@@ -7295,6 +7330,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "support_fraction",
@@ -7401,6 +7437,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [],
    "outputs": [
     {
@@ -7457,6 +7494,7 @@
     false
    ],
    "arrays": [],
+   "numbers": [],
    "values": [],
    "outputs": [
     {
@@ -7524,6 +7562,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "connection",
@@ -7642,6 +7681,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "directed",
@@ -7758,6 +7798,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "null_value",
@@ -7901,6 +7942,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "fun",
@@ -8051,6 +8093,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "fun",
@@ -8191,6 +8234,7 @@
      "inplace": false
     }
    ],
+   "numbers": [],
    "values": [
     {
      "name": "fun",
@@ -8300,6 +8344,7 @@
     false
    ],
    "arrays": [],
+   "numbers": [],
    "values": [
     {
      "name": "n_features",
@@ -8393,6 +8438,7 @@
     false
    ],
    "arrays": [],
+   "numbers": [],
    "values": [
     {
      "name": "shuffle",
@@ -8480,6 +8526,7 @@
     false
    ],
    "arrays": [],
+   "numbers": [],
    "values": [
     {
      "name": "n_samples",

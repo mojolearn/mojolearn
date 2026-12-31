@@ -114,7 +114,7 @@
         {"name": "power", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 14}, "shape": "[p]", "pack": {"address": 2}, "doc": "The peak heights, in the normalization named ('standard': in [0, 1])."},
         {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 12}, "shape": "[n]", "pack": {"address": 0}, "min_rows": 1, "doc": "The observation times."},
         {"name": "dy", "role": "weights", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "optional": true, "pack": {"address": 3}, "doc": "The uncertainties of the observations."},
-        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "optional": true, "pack": {"address": 1}, "doc": "The observations; method='bootstrap' needs them, the others do not read them."}
+        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "optional": true, "by_name": true, "pack": {"address": 1}, "doc": "The observations; method='bootstrap' needs them, the others do not read them."}
       ],
       "params": [
         {"name": "fmax", "type": "number", "default": null, "required": true, "pack": {"float": 0},

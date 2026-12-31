@@ -21,7 +21,7 @@ A line is the path, the kind and a summary, the best match first. The filters:
 | `--mode identical` or `fast` | have this numeric mode |
 | `--differentiable` | have a derivative in some argument |
 | `--composable` | can be part of a composed program or model |
-| `--facets a,b` | have every facet named: `sparse_input`, `batched`, `seeded`, `fits_on_device`, `has_example`, `verified` |
+| `--facets a,b` | have every facet named: `sparse_input`, `batched`, `seeded`, `fits_on_device`, `has_example`, `verified`, `program_capturable` |
 | `--limit N` | come first; 20 without it |
 
 Search with the reference library's own name (`solve_ivp`, `find_peaks`, `StandardScaler`) or with what the operation does.
@@ -39,7 +39,8 @@ mojolearn describe integrate.solve_ivp --language julia --json
 | `returns` | the names, shapes and types that come back |
 | `methods`, `attributes` | what a class can do, and what it holds after a fit |
 | `devices`, `modes` | where it runs |
-| `differentiable_in` | the arguments a gradient reaches |
+| `differentiable_in` | the arguments a gradient reaches: of a class `method.argument`, and `fit` for the arrays it was fitted on |
+| `gradient_reason` | why there is no gradient (`owed`: the derivative is defined and has no rule); null where there is one |
 | `composable` | `node`: a call in a session; `member`: a step or setting of another estimator; `no` |
 | `restrictions`, `host_crossings` | what it does not take, and what returns to the host |
 | `example`, `recipes` | a program to start from |
