@@ -2,8 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """LOBPCG, THE ONE BODY OF BOTH COLUMNS (lane w709; scikit-learn's eigen_solver='lobpcg' of SpectralEmbedding and
 SpectralClustering): the locally optimal block preconditioned conjugate gradient method (Knyazev 2001,
-doi:10.1137/S1064827500366124; SciPy's scipy.sparse.linalg.lobpcg) without a preconditioner, for the k largest algebraic
-eigenpairs of the NEGATED graph Laplacian, which are the k smallest of the Laplacian (the operator the Lanczos of
+doi:10.1137/S1064827500366124; SciPy's scipy.sparse.linalg.lobpcg), without a preconditioner ('lobpcg') or with a multigrid
+cycle M of the Laplacian for one ('amg'; PRECONDITIONED: M times the residuals, less its part along the iterates, takes their
+place in the basis, and the stopping test reads the residuals themselves), for the k largest algebraic eigenpairs of the
+NEGATED graph Laplacian, which are the k smallest of the Laplacian (the operator the Lanczos of
 spectral/impl/sparse/solver/detail/lanczos.mojo is given too).
 
 `lobpcg_largest` is the method; the vectors and every operation on them belong to a `LobpcgOps`: LobpcgHostOps
@@ -61,6 +63,8 @@ comptime LOB_C = 10
 comptime LOB_D = 11  # n: D^(1/2) 1 of the normalized Laplacian (unread for the plain one)
 comptime LOB_R = 12  # 2 q: the stopping test's words (`LOB_CELL_STOP`)
 comptime LOB_BUFFERS = 13
+#: m x n: the residuals of a preconditioned solve, which alone has it (`take_cycle`; its LOB_R holds m words more)
+comptime LOB_E = LOB_BUFFERS
 
 #: The element cells (`lobpcg_cell`).
 comptime LOB_CELL_GRAM = 0
@@ -72,6 +76,8 @@ comptime LOB_CELL_RESIDUAL = 5
 comptime LOB_CELL_START = 6
 comptime LOB_CELL_START_NULL = 7  # LOB_CELL_START with D^(1/2) 1 as the last row
 comptime LOB_CELL_STOP = 8
+comptime LOB_CELL_STOP_APART = 9  # LOB_CELL_STOP, then the squares of the residuals that stand apart
+comptime LOB_CELL_LESS = 10
 
 #: WHICH DIRECTIONS OF THE BASIS THE RAYLEIGH-RITZ STEP KEEPS: those whose eigenvalue s of the unit-diagonal Gram matrix
 #: is above this. SciPy's lobpcg meets a dependent basis as a Cholesky factor that fails, and restarts without the
@@ -120,7 +126,8 @@ def lobpcg_cell[CELL: Int](a: LobPtr, b: LobPtr, c: LobPtr, at: Int, q: Int, m: 
       COEF_P    m x q: the same with the X part of the basis (its last m entries) left out
       RESIDUAL  m x n: a = A X, b = X, c = the m Ritz values; A x - theta x
       START     m x n: the hashed start; START_NULL: its last row a = D^(1/2) 1
-      STOP      2 q: a = G, b = H; diag(G), then diag(H)."""
+      STOP      2 q: a = G, b = H; diag(G), then diag(H). STOP_APART: 2 q + m, then the diagonal of the m x m c.
+      LESS      m x n: a - b."""
     comptime if CELL == LOB_CELL_GRAM or CELL == LOB_CELL_BASIS or CELL == LOB_CELL_PROJECT:
         var i = at // q
         var j = at - i * q
@@ -156,8 +163,13 @@ def lobpcg_cell[CELL: Int](a: LobPtr, b: LobPtr, c: LobPtr, at: Int, q: Int, m: 
             if j >= 2 * m:
                 return Float32(0)
         return a.unsafe_load(j * q + (q - m + i))
-    elif CELL == LOB_CELL_STOP:
+    elif CELL == LOB_CELL_STOP or CELL == LOB_CELL_STOP_APART:
+        comptime if CELL == LOB_CELL_STOP_APART:
+            if at >= 2 * q:
+                return c.unsafe_load((at - 2 * q) * (m + 1))
         return a.unsafe_load(at * (q + 1)) if at < q else b.unsafe_load((at - q) * (q + 1))
+    elif CELL == LOB_CELL_LESS:
+        return ftz(a.unsafe_load(at) - b.unsafe_load(at))
     elif CELL == LOB_CELL_RESIDUAL:
         return ftz(identical_mul_add(-c.unsafe_load(at // n), b.unsafe_load(at), a.unsafe_load(at)))
     else:
@@ -180,6 +192,14 @@ trait LobpcgOps:
         """A S[row + i] into A S's row row + i, i < count."""
         ...
 
+    def precondition(mut self, m: Int) raises:
+        """M times the m rows of LOB_E into the first m rows of LOB_S_NEXT (a preconditioned solve alone, as the next)."""
+        ...
+
+    def product_x(mut self, dst: Int, a: Int, m: Int, n: Int, k: Int, op: Int) raises:
+        """`product` into dst's first rows with the X rows of S for b."""
+        ...
+
     def eigh(mut self, a: Int, w: Int, v: Int, q: Int) raises:
         """The symmetric q x q `a` (consumed): eigenvalues ascending into w, eigenvectors in the columns of v."""
         ...
@@ -194,8 +214,8 @@ trait LobpcgOps:
         ...
 
     def stop(mut self, mut words: List[Float32]) raises:
-        """LOB_R read back into `words` (2 q, the caller's): the one read of an iteration. An eigensolve asked for since
-        the last one that did not converge raises here at the latest."""
+        """LOB_R read back into `words` (2 q, or 2 q + m, the caller's): the one read of an iteration. An eigensolve asked
+        for since the last one that did not converge raises here at the latest."""
         ...
 
     def values(mut self, q: Int) raises -> List[Float32]:
@@ -209,16 +229,19 @@ def lobpcg_direct(n: Int, k: Int) -> Bool:
     return n < 5 * k + 1
 
 
-def lobpcg_largest[O: LobpcgOps](mut ops: O, n: Int, k: Int, tolerance: Float32, seed: UInt64, null_start: Bool,
-                                 mut eigenvalues: List[Float32],
-                                 max_iterations: Int = LOBPCG_MAX_ITERATIONS) raises -> LanczosStatus:
+def lobpcg_largest[O: LobpcgOps, PRECONDITIONED: Bool = False](
+    mut ops: O, n: Int, k: Int, tolerance: Float32, seed: UInt64, null_start: Bool, mut eigenvalues: List[Float32],
+    max_iterations: Int = LOBPCG_MAX_ITERATIONS,
+) raises -> LanczosStatus:
     """The k largest algebraic eigenpairs (module note) for n >= 5 k + 1 rows. S and A S hold zeros on entry. On return
     the eigenvectors are the last k rows of S (3 (k + 1) x n), ascending, orthonormal; `eigenvalues` their values. The
     status says how the solve ended: its residual is the block's largest (the guard's included), `restarts` 0. The
-    operator is negative semidefinite (the negated Laplacian) or of norm at most 1 (sparse.linalg.svds, lane w740)."""
+    operator is negative semidefinite (the negated Laplacian) or of norm at most 1 (sparse.linalg.svds, lane w740).
+    PRECONDITIONED: `ops` has taken a cycle."""
     var m = k + 1
     var q = 3 * m
     var x_at = 2 * m * n
+    var squares = 2 * q if PRECONDITIONED else m  # where the residuals' m squares stand among `stop`'s words
     if null_start:
         ops.cells[LOB_CELL_START_NULL](LOB_S, x_at, m * n, LOB_D, 0, LOB_D, 0, LOB_D, 0, q, m, n, seed)
     else:
@@ -227,22 +250,28 @@ def lobpcg_largest[O: LobpcgOps](mut ops: O, n: Int, k: Int, tolerance: Float32,
     var status = LanczosStatus.empty()
     var largest = Float32(0)
     var before = List[Float32](length=q, fill=Float32(0))  # diag(G) of the pass that made the H read now
-    var small = List[Float32](length=2 * q, fill=Float32(0))  # diag(G), diag(H): `stop`'s words
+    # diag(G), diag(H) and, of a preconditioned solve, the residuals' squares: `stop`'s words
+    var small = List[Float32](length=2 * q + m if PRECONDITIONED else 2 * q, fill=Float32(0))
     var step = 0
     while True:  # driver-loop: over the iterations, each made from the one before
         ops.product(LOB_G, 0, LOB_S, LOB_S, q, q, n, OP_NT)
         if step > 0:
-            ops.cells[LOB_CELL_STOP](LOB_R, 0, 2 * q, LOB_G, 0, LOB_H, 0, LOB_H, 0, q, m, n, seed)
+            comptime if PRECONDITIONED:
+                ops.product(LOB_C, 0, LOB_E, LOB_E, m, m, n, OP_NT)
+                ops.cells[LOB_CELL_STOP_APART](LOB_R, 0, 2 * q + m, LOB_G, 0, LOB_H, 0, LOB_C, 0, q, m, n, seed)
+            else:
+                ops.cells[LOB_CELL_STOP](LOB_R, 0, 2 * q, LOB_G, 0, LOB_H, 0, LOB_H, 0, q, m, n, seed)
             ops.stop(small)
             for i in range(q):  # small-loop(3 (k + 1) Rayleigh quotients of the pass before)
                 if before[i] > Float32(0):
                     largest = max(largest, abs(small[q + i] / before[i]))
                 before[i] = small[i]
             var worst = Float32(0)
-            for r in range(m, 2 * m):  # small-loop(the block's k + 1 residuals)
+            for r in range(squares, squares + m):  # small-loop(the block's k + 1 residuals)
                 var square = small[r]
                 if not isfinite(square):
-                    raise Error("ValueError: eigen_solver='lobpcg': the iteration left float32's range")
+                    raise Error("ValueError: eigen_solver='" + ("amg" if PRECONDITIONED else "lobpcg")
+                        + "': the iteration left float32's range")
                 worst = max(worst, square)
             worst = ftz(identical_sqrt(worst))
             status.iterations = step
@@ -269,7 +298,16 @@ def lobpcg_largest[O: LobpcgOps](mut ops: O, n: Int, k: Int, tolerance: Float32,
         ops.product(LOB_AS_NEXT, 0, LOB_B, LOB_AS, m, n, q, OP_NN)
         ops.advance()
         ops.apply(2 * m, m)
-        ops.cells[LOB_CELL_RESIDUAL](LOB_S, m * n, m * n, LOB_AS, x_at, LOB_S, x_at, LOB_W, q - m, q, m, n, seed)
+        comptime if PRECONDITIONED:
+            ops.cells[LOB_CELL_RESIDUAL](LOB_E, 0, m * n, LOB_AS, x_at, LOB_S, x_at, LOB_W, q - m, q, m, n, seed)
+            # W = M R less its part along X, as SciPy's: M enlarges what rounding leaves of R along the vector the Laplacian
+            # takes to 0 by up to 1e5, which would bury the direction that is wanted. (The next S and A S are free here)
+            ops.precondition(m)
+            ops.product_x(LOB_C, LOB_S_NEXT, m, m, n, OP_NT)
+            ops.product_x(LOB_AS_NEXT, LOB_C, m, n, m, OP_NN)
+            ops.cells[LOB_CELL_LESS](LOB_S, m * n, m * n, LOB_S_NEXT, 0, LOB_AS_NEXT, 0, LOB_AS_NEXT, 0, q, m, n, seed)
+        else:
+            ops.cells[LOB_CELL_RESIDUAL](LOB_S, m * n, m * n, LOB_AS, x_at, LOB_S, x_at, LOB_W, q - m, q, m, n, seed)
         step += 1
     var words = ops.values(q)
     eigenvalues = List[Float32](capacity=k)
