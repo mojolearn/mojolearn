@@ -20,7 +20,8 @@ from umap.graph_out import UmapFitOut
 from umap.params import UMAPParams
 from umap.graph_out import UmapKnnOut  # lane w530-t16
 # lane w1008: the fit with densmap or output_dens (operation UMAP_OP_FIT_DENS)
-from umap.neighbors_entry_table_umap import UMAP_OP_FIT_DENS
+from umap.neighbors_entry_table_umap import UMAP_OP_DISTINCT, UMAP_OP_FIT_DENS
+from umap.host.distinct_rows_host import host_umap_distinct
 from umap.ops_entry_words import umap_fit_dens_config, umap_fit_dens_words
 from umap.host.densmap_host import (
     host_densmap_embedding_radii, host_densmap_fit_from_knn_csr, host_densmap_fit_transform,
@@ -63,6 +64,9 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
             if operation == UMAP_OP_FIT_DENS:
                 # the fit with densmap or output_dens (lane w1008, id 8; a slot word for X was refused above)
                 return _fit_dens_host(a, p, np, f)
+            if operation == UMAP_OP_DISTINCT:  # (lane w1289d, id 9)
+                host_umap_distinct(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], a[unsafe_offset=1])
+                return p[unsafe_offset=0]
             return _fit_supplied_host(operation, a, p, np, f)
         # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
         # fit's words.

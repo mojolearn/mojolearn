@@ -69,7 +69,11 @@ comptime _DENS_WORD = 62
 comptime _DENSITY_VERSION = Float64(1.0)
 # umap/manifold_member.mojo MF_OUTPUT_METRIC_WORD and MF_OUTPUT_COUNT_WORD (the values after it, when the metric has any)
 comptime _OUTPUT_WORD = 67
-comptime _OUTPUT_COUNT = 72
+comptime _OUTPUT_COUNT = 73
+#: umap/manifold_member.mojo MF_UNIQUE_WORD, MF_BLOCK_INVERSE and MF_BLOCK_EMBEDDING_DISTINCT
+comptime _UNIQUE = 72
+comptime _INVERSE = MEMBER_BLOCK_FAMILY + 15
+comptime _EMBEDDING_DISTINCT = MEMBER_BLOCK_FAMILY + 16
 #: umap/manifold_member.mojo MF_CUT_WORD (0: None)
 comptime _CUT = 71
 #: umap/manifold_member.mojo MF_TRANSFORM_SEED_WORD, and the seed no file states (umap-learn's default; lane w1289c)
@@ -92,7 +96,11 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     archive_fitted(plan, state, String("ValueError: UMAP save requires a successful fit"))
     var est = record.name.copy()
     var training = archive_block(plan, state, _ROWS, est)
-    var embedding = archive_block(plan, state, _EMBEDDING, est)
+    # (unique=True over rows with equals: the file holds the distinct rows, their coordinates and `unique_inverse`)
+    var inverse = MemberMatrix()
+    if archive_word(record, _UNIQUE) != 0.0:
+        inverse = _held_block(plan, state, _INVERSE, est)
+    var embedding = archive_block(plan, state, _EMBEDDING_DISTINCT if inverse.rows > 0 else _EMBEDDING, est)
     var init = archive_named_value(record, String("init"))
     var start = init.text.copy() if init.kind == SCHEMA_VALUE_TEXT else String("array")
     var metric = archive_named_value(record, String("metric"))
@@ -171,6 +179,12 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     if archive_word_bits(record, _TRANSFORM_SEED) != _TRANSFORM_SEED_DEFAULT:
         var seed: List[Float64] = [archive_word(record, _TRANSFORM_SEED)]
         archive_add_named(admitted, archive_f64_words("transform_seed", seed))
+    # unique, only when it is True: `unique` <f8 (1), and `unique_inverse` <i4 (n), each row's distinct row, when rows were equal
+    if archive_word(record, _UNIQUE) != 0.0:
+        var one: List[Float64] = [1.0]
+        archive_add_named(admitted, archive_f64_words("unique", one))
+        if inverse.rows > 0:
+            archive_add_named(admitted, archive_view_member(String("unique_inverse"), inverse, [inverse.cols]))
     # THE METRIC'S OWN NUMBERS, only for a seuclidean or mahalanobis metric that was given them: `metric_values` <f8
     var tail = _OUTPUT_COUNT + 1
     if len(record.words) > _OUTPUT_COUNT:
@@ -330,7 +344,15 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
         load.block(archive_block_of(_GRAPH_INDPTR, indptr, 1, n + 1))
         load.block(archive_block_of(_GRAPH_INDICES, indices, 1, indices.layout.count))
         load.block(archive_block_of(_GRAPH_DATA, data, 1, data.layout.count))
-    _load_density(members, n, load)
+    # (before the radii, which such a file holds a row of the caller's each)
+    var whole = n
+    if archive_has(members, "unique"):
+        load.put(String("unique"), archive_value_bool(True))
+        if archive_has(members, "unique_inverse"):
+            ref inverse = members[archive_exact(members, "unique_inverse", "<i4")]
+            whole = inverse.layout.count
+            load.block(archive_block_of(_INVERSE, inverse, 1, whole))
+    _load_density(members, whole, load)
     _load_output(members, w[1], load)
     if archive_has(members, "transform_seed"):
         ref held = members[archive_exact(members, "transform_seed", "<f8")]

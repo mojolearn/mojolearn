@@ -35,7 +35,8 @@ from umap.graph_out import UmapFitOut
 from umap.graph_out import UmapKnnOut  # lane w530-t16
 from umap.sparse_estimator import umap_neighbors_graph_device, umap_fit_graph
 # lane w1008: the fit with densmap or output_dens (operation UMAP_OP_FIT_DENS)
-from umap.neighbors_entry_table_umap import UMAP_OP_FIT_DENS
+from umap.neighbors_entry_table_umap import UMAP_OP_DISTINCT, UMAP_OP_FIT_DENS
+from umap.distinct_rows_device import umap_distinct_device
 from umap.ops_entry_words import umap_fit_dens_config, umap_fit_dens_words
 from umap.densmap_fit import (
     densmap_embedding_radii, densmap_fit_from_knn_csr, densmap_fit_transform, densmap_fit_transform_device,
@@ -267,6 +268,12 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
                 # the fit with densmap or output_dens (lane w1008, id 8): one compare more for the supplied-graph
                 # fits, none for any other operation
                 return _fit_dens_device(a, p, np, f)
+            if operation == UMAP_OP_DISTINCT:  # (lane w1289d, id 9)
+                if a[unsafe_offset=0] < 0:
+                    raise Error("umap ops: the distinct rows are found among host rows (a store slot word was sent)")
+                umap_distinct_device(process_ctx[UMAP_DEVCTX_SLOT](), a[unsafe_offset=0], p[unsafe_offset=0],
+                                     p[unsafe_offset=1], a[unsafe_offset=1])
+                return p[unsafe_offset=0]
             return _fit_supplied_device(operation, a, p, np, f)
         # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
         # fit's words.

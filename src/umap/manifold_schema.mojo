@@ -24,7 +24,7 @@ never raise).
                          wminkowski's 'p' (2), symmetric_kl's 'z' (1e-11), and the array of seuclidean ('sigma'),
                          wminkowski ('w') and mahalanobis ('vinv'), which an embedding of two components may leave out
                          (ones, the identity: umap-learn's placeholders) and any other must give, in its words. The
-                         scalar into the pack word (NEW word 68), the values into the tail (words 72 on), all rounded
+                         scalar into the pack word (NEW word 68), the values into the tail (words 73 on), all rounded
                          to float32. Run on the default too (the schema's "hook_default").
   umap_target_metric_kwds_hook  UMAP `target_metric_kwds`: minkowski's 'p' (2) into the pack word (NEW word 69); every
                          other key refused.
@@ -56,8 +56,8 @@ from umap.pair_metrics import UM_MAHALANOBIS, UM_SEUCLIDEAN, um_keyword
 
 #: umap/manifold_member.mojo MF_OUTPUT_COUNT_WORD and MF_OUTPUT_VALUES_WORD (restated: the member imports its kernels'
 #: words, this file is the schema's)
-comptime _OUTPUT_COUNT_WORD = 72
-comptime _OUTPUT_VALUES_WORD = 73
+comptime _OUTPUT_COUNT_WORD = 73
+comptime _OUTPUT_VALUES_WORD = 74
 
 #: float32's largest finite value (the door's UMAP_F32_MAX: `umap_scalar`'s bound)
 comptime _F32_MAX = 3.4028234663852886e38
