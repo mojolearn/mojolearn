@@ -18,7 +18,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 In a recorded `Session`, with the choices a call makes (which rows are nearest, which are kept, who is at risk) held as they are:
 
 - **Optimizers**: `step_functional(params, grads)`, new on every optimizer, answers the parameters after one step and carries the gradient in
-  the parameters, the gradients and the settings given as tensors (`lr`, `betas`, `weight_decay`, ...). `GradScaler.scale` has a gradient too.
+  the parameters, the gradients and the settings given as tensors (`lr`, `betas`, `weight_decay`, ...); `Lion`'s, a sign, in the parameters,
+  `lr` and `weight_decay`. `GradScaler.scale` has a gradient too.
 - **Nearest rows**: the distances of `IVFIndex`, `IVFSQIndex`, `IVFPQIndex`, `IVFRaBitQIndex` and `CagraIndex`, `refine`, `knn_graph`,
   `neighbors_graph` and `spatial_neighbors`, and the cells `KNNImputer` fills.
 - **Fitted estimators**: the codes and distances of `SelfOrganizingMap` and `FlowSOM`, the quality of a `Louvain` or `Leiden` partition,
@@ -30,7 +31,6 @@ In a recorded `Session`, with the choices a call makes (which rows are nearest, 
   `woe_transform`, `scorecard_score`, `ecg.hrv_time_domain`, `covariance.fast_mcd`, `sparse.linalg.spilu`, `optimize.bracket`,
   `optimize.line_search`, `optimize.quadratic_assignment`, `resample.monte_carlo_integrate`, `nn.init.calculate_gain`, and `medimg`'s registrations
   and surface distances.
-- `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor` have `calc_leaf_indexes`: the leaf each row reaches in every tree.
 
 ### Gradients of distributions and tests
 
