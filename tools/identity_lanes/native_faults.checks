@@ -2,7 +2,7 @@
 # this release). One row per arm: `<native check driver>\t<sabotage patch>` (the .checks format of
 # tools/ops/native_fault_runner.py: the driver BUILDS and PASSES on the clean tree, builds, runs and FAILS under
 # the patch, and PASSES after `git apply -R`). The comment lines above each row name the arm, the line it changes,
-# the public names whose run it reaches, and the C smoke part (capi/tests/smoke_*.h, conformance.cases, function_conformance_<lane>.json)
+# the public names whose run it reaches, and the C smoke part (capi/tests/smoke_*.h, conformance.d, function_conformance_<lane>.json)
 # that runs the same names, and whether that part would also catch it (most check properties only).
 # The drivers are native checks (checks/native_tests/*.mojo and family checks), not identity lanes: these names have
 # no Python verify lane. No fragment owns this file, so no identity lane runs it: `python3
@@ -61,7 +61,7 @@ checks/native_tests/biomed_check.mojo	survival/sabotage/tv_km_order.patch
 # C smoke: none
 checks/native_tests/biomed_device.mojo	survival/sabotage/tv_path_last_gpu.patch
 # faults-survival-tv-timeline-stop: survival/cox_tv_long.mojo:399 timeline_subject_fill closes an interval at t + 1 (both columns); add_covariate_to_timeline
-# C smoke: none (its conformance.cases X case is a refusal)
+# C smoke: none (its conformance.d X case is a refusal)
 checks/native_tests/oracle_biomed.mojo	survival/sabotage/tv_timeline_stop.patch
 # faults-survival-tv-long-stop: survival/cox_tv_long.mojo:65 to_long_format_columns stop = 2 x duration (both columns); to_long_format
 # C smoke: function_conformance_biomed.json survival.to_long_format (stop [5, 2.5, 9], tolerance 0) catches it
@@ -177,7 +177,7 @@ checks/native_tests/signal_cross_device_check.mojo	signal/sabotage/cross_tfr_dev
 # faults-signal-jackknife-device: signal/device/cross_entry_device.mojo:151 jackknife_kernel writes v+v; multitaper_jackknife (GPU column)
 checks/native_tests/signal_cross_device_check.mojo	signal/sabotage/cross_jackknife_device.patch
 # faults-signal-mt-power: signal/multitaper.mojo:82 mt_fixed_power drops taper 0; psd_array_multitaper (both columns)
-# C smoke: conformance.cases (not caught)
+# C smoke: conformance.d (not caught)
 checks/native_tests/oracle_signal_spectral.mojo	signal/sabotage/mt_fixed_power_taper.patch
 # faults-signal-ftest: signal/multitaper.mojo:265 mt_ftest_point K' for K'-1; multitaper_ftest (both columns)
 checks/native_tests/oracle_signal_spectral.mojo	signal/sabotage/mt_ftest_dof.patch
@@ -202,12 +202,12 @@ checks/native_tests/signal_spectral_device_check.mojo	signal/sabotage/ls_device_
 # faults-signal-ls-fap-device: signal/device/ls_device.mojo:79 ls_fap_kernel passes n+1; lombscargle_false_alarm_probability (GPU column)
 checks/native_tests/signal_spectral_device_check.mojo	signal/sabotage/ls_device_fap_n.patch
 # faults-fft-twiddle-inverse: x_fft/fft_body.mojo:113 c_twiddle inverse branch returns w; irfft, hfft (+ ifft*, irfftn, irfft2) (both columns)
-# C smoke: conformance.cases / function_conformance_f3b.json (not caught)
+# C smoke: conformance.d / function_conformance_f3b.json (not caught)
 checks/native_tests/oracle_fft.mojo	x_fft/sabotage/twiddle_inverse.patch
 # faults-fft-herm-scatter-device: x_fft/device/fft_device.mojo:315 fft_herm_scatter_kernel scaled == 0; irfft, hfft where scaled (GPU column)
 checks/native_tests/x_fft_check.mojo	x_fft/sabotage/herm_scatter_device_scale.patch	# column: gpu
 # faults-fft-freq: x_fft/fft_body.mojo:425 fft_freq_point k+1; fftfreq, rfftfreq (both columns)
-# C smoke: conformance.cases (not caught)
+# C smoke: conformance.d (not caught)
 checks/native_tests/oracle_fft.mojo	x_fft/sabotage/freq_k_shift.patch
 # faults-fft-freq-device: x_fft/device/fft_device.mojo:222 fft_freq_kernel positive-1; fftfreq, rfftfreq (GPU column; x_fft_check on the GPU build)
 checks/native_tests/x_fft_check.mojo	x_fft/sabotage/freq_device_positive.patch	# column: gpu
@@ -1991,20 +1991,20 @@ checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_cw
 # C smoke: none (identity.trees-multi.rf-predict on every GPU column)
 checks/native_tests/trees_multi_output_device.mojo	ensemble/sabotage/trees_multi_device_argmax_drop_last.patch
 # bgmm-sample-factors: x_cluster/xcluster_member.mojo _bgmm_sample hands the covariances f[2] to the sample entry for the precision factors (both columns); BayesianGaussianMixture.sample
-# C smoke: conformance.cases p3xcl_bgmm_sample checks components, finiteness and the repeat of a seed only (the covariances draw finite rows too)
+# C smoke: conformance.d p3xcl_bgmm_sample checks components, finiteness and the repeat of a seed only (the covariances draw finite rows too)
 checks/native_tests/mixture_sample_route.mojo	x_cluster/sabotage/bgmm_sample_covariances.patch
 # trees-apply-int64: ensemble/forest_member_run.mojo _auxiliary does not widen the int32 leaf ids into the int64 buffer (both columns); DecisionTree*/RandomForest*/ExtraTrees* apply and predict_with_leaves
-# C smoke: conformance.cases p3trees_auxiliary_case (range [0, inf) of apply) catches it only when the caller's buffer holds a negative
+# C smoke: conformance.d p3trees_auxiliary_case (range [0, inf) of apply) catches it only when the caller's buffer holds a negative
 checks/native_tests/tree_apply_int64.mojo	ensemble/sabotage/apply_int64_not_widened.patch
 # als-id-range: x_decomp/als_run.mojo als_id_check lets an id equal to the row count through (both columns); AlternatingLeastSquares.recommend / similar_items
-# C smoke: conformance.cases p3xdec_als_queries (itemid 100000, -1, userid 12) does not catch it (no id equal to the row count)
+# C smoke: conformance.d p3xdec_als_queries (itemid 100000, -1, userid 12) does not catch it (no id equal to the row count)
 checks/native_tests/als_id_range.mojo	x_decomp/sabotage/als_id_range_last_row.patch
 # als-filter-items: x_decomp/als_run.mojo als_filter_row marks no listed id, so recommend / similar_items return filter_items' ids
 checks/native_tests/als_id_range.mojo	x_decomp/sabotage/als_filter_items_ignored.patch
 # als-batch-rows: x_decomp/als_run.mojo als_topn_rows_run ranks row 0's scores for every requested id (the host column); AlternatingLeastSquares.recommend / similar_items with an array of ids
 checks/native_tests/als_id_range.mojo	x_decomp/sabotage/als_batch_rows_first_row.patch
 # prep-label-inverse-range: x_prep/prep_member.mojo _label_c_inverse_codes lets a code equal to K through (both columns); LabelEncoder.inverse_transform
-# C smoke: conformance.cases p3prep_label_encoder (int32 code 3 of 3 classes) catches it
+# C smoke: conformance.d p3prep_label_encoder (int32 code 3 of 3 classes) catches it
 checks/native_tests/prep_label_inverse_range.mojo	x_prep/sabotage/label_inverse_last_code.patch
 # seed-stream-stands-still: randstreams/stream_member.mojo _seed_take draws a random_state seed without advancing the RandomStream (every column), so every split and fit repeats the first; caught by the verify tests identity.random-stream-seeds.kfold-second (the digest of the second split) and .kmeans-second-fit
 # its row is in coverage_sabotage.tsv:core/sabotage/seed_stream_stands_still.patch	# column: cpu

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE GO TEMPLATE (tools/ops/gen_adapters.py --lang go; lane A-GO, 2026-12-06).
 
-Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.cases:
+Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.d:
 
     go/mojolearn/estimators_generated.go        per offered estimator: its type (embedding the runtime's *Model),
                                                 New<Estimator> and its typed parameter struct <Estimator>Params,
@@ -11,7 +11,7 @@ Writes, from capi/mojolearn_api.json and the member and function conformance of 
                                                 hash the runtime compares at load
     go/mojolearn/functions_generated.go         per offered function: its wrapper and one option per parameter
     go/mojolearn/constants_generated.go         the public constants
-    (no conformance file: go/mojolearn/conformance_cases_test.go reads src/capi/tests/conformance.cases; lane thin-g1)
+    (no conformance file: go/mojolearn/conformance_cases_test.go reads src/capi/tests/conformance.d; lane thin-g1)
 
 The runtime is hand-written and generic: go/mojolearn/runtime.go (cgo). What this template knows is Go's IDIOM
 only; every estimator, parameter, method, attribute, function and constant comes from the manifest.
@@ -3389,7 +3389,7 @@ def constants_go(plans, names):
 # ---- the conformance cases ------------------------------------------------------------------------------------------
 #
 # LAYER 3 (lane thin-g1, 2026-12-09; adapters-dedup-PLAN.md): no case data is generated for Go. The runner
-# go/mojolearn/conformance_cases_test.go reads THE ONE CASE FILE (src/capi/tests/conformance.cases) at test time and
+# go/mojolearn/conformance_cases_test.go reads THE ONE CASE FILE (src/capi/tests/conformance.d) at test time and
 # lays each record out as this template's emitters did. DELETED here (recoverable at lane/thin-g1's parent,
 # 0e27ff9815): go_value, refusal_go, fixture_go, FIXTURE_KEYS, FIT_FORMS, GO_FIT_FORMS, fit_keywords_go, case_left,
 # conformance_go, split_cases_go, fit_form_name, function_cases_go, case_value_go, case_number_go, case_array_go,
@@ -3973,7 +3973,7 @@ def _xl_states_go(plans):
 
 
 def render(manifest, conformance, function_conformance=None):
-    """The Go files; `function_conformance` is conformance.cases' X records, handed over by gen_adapters.py
+    """The Go files; `function_conformance` is conformance.d' X records, handed over by gen_adapters.py
     (lane P3-W1B: its cases inline; this template reads no file itself)."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     # the manifest is read once (plan.language_plans); everything below renders plans

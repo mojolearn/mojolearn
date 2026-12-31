@@ -8,7 +8,7 @@ since lane w591 (2026-12-21) is run-time data (core/verify_data.mojo; was compil
 asked through SPLIT_OP_VERIFY); before, every unit compiled this module and its hubs (about 1,300 modules). The
 module note of core/core_verify.mojo is the verify's whole description; what a lane does is below (unchanged).
 
-ONE LANE per served estimator (its conformance case: capi/tests/conformance.cases, the schema's tiny fixture, a few
+ONE LANE per served estimator (its conformance case: capi/tests/conformance.d, the schema's tiny fixture, a few
 rows) and one per public function with a conformance case whose outputs have a digest (its first succeeding case of
 the same file's function records). The lanes, their inputs and their RECORDED REFERENCES are the generated table
 core/verify_table.mojo (tools/ops/gen_verify_table.py; references in core/verify_references.json, recorded from a

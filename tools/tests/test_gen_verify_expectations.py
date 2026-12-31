@@ -373,7 +373,7 @@ def test_the_listing_names_every_lane_and_counts_the_digest_only_ones():
     assert "\ndigest.only\tfunction\tnone\t0\t0\t0\t0\t-\t-\t-\t\n" in text
 
 
-#: the shared fixture's form (capi/tests/conformance.cases F record "shared": 12 rows of 3 float32, two classes)
+#: the shared fixture's form (capi/tests/conformance.d F record "shared": 12 rows of 3 float32, two classes)
 FIXTURE = {"rows": 2, "cols": 2, "x": [0.0, 1.0, 2.0, 3.0], "y": [0.5, 1.5], "y_codes": [0, 1], "classes": 2}
 #: a classifier's manifest entry, its fit taking X and class codes
 MANIFEST_E = {"name": "GaussianNB", "methods": [

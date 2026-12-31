@@ -7,7 +7,7 @@ succeeding conformance case, on the library's own column, takes each lane's dige
 it with the lane's ONE recorded reference (in `identical` mode the same digest on every column). This generator writes
 everything the core needs for that, as data the core reads at run time (never compiled into a library: lane w591):
 
-  lanes       from capi/tests/conformance.cases' member records (E, V, F; tools/ops/gen_member_schema.py: each
+  lanes       from capi/tests/conformance.d' member records (E, V, F; tools/ops/gen_member_schema.py: each
               estimator's conformance case, its fixture, construct values, fit form, fit keywords; lane VERIFY-COVER:
               an estimator the generic case cannot run has its own lane in the entry's "verify", from its schema's
               `conformance_verify`: earlier makes and references, the estimator that reads a specification, a grid,
@@ -126,7 +126,7 @@ SRC = REPO / "src"  # the Mojo import root (2026-12-09): every source, reference
 # conformance document and whose X records the function one (tools/ops/conformance_cases.py `read_cases` and
 # `documents`: the exact inverse of its writer, so the same records and values as the two JSON files it replaced,
 # capi/tests/conformance.json and function_conformance.json; the tables come out byte for byte the same)
-CASES = SRC / "capi" / "tests" / "conformance.cases"
+CASES = SRC / "capi" / "tests" / "conformance.d" / "case_index.cases"  # (the index; `read_cases_file` reads the parts)
 MANIFEST = SRC / "capi" / "mojolearn_api.json"
 #: audit w513a: the internal estimators' manifest entries (tools/ops/gen_member_schema.py `internal_text`; `table_text`)
 INTERNAL = SRC / "capi" / "tests" / "internal_estimators.json"
@@ -1050,7 +1050,7 @@ def check_riders(lanes):
 # fit"). A lane whose source is a conformance case carries that case's `expect` list (the same case, the same inputs:
 # the lane IS the case's call), so the core verify judges the outputs of its one fit by the rule the C runner
 # capi/tests/function_smoke.c replays the case with (core/verify_run.mojo `_answer_check`). ONE source of expectations:
-# capi/tests/conformance.cases (written from the case files by tools/ops/gen_function_schema.py); nothing here states a
+# capi/tests/conformance.d (written from the case files by tools/ops/gen_function_schema.py); nothing here states a
 # value of its own. A lane with no such case is digest only and LISTED (`expectations_tsv_text`).
 
 #: an expectation's form bits (core/verify_types.mojo VERIFY_EXPECT_*: the same numbers)
@@ -1272,7 +1272,7 @@ def own_expect(src):
 
 
 # ---- AN ESTIMATOR LANE'S EXPECTED ANSWER (2026-12-15): the member cases (capi/tests/member_cases_*.json, the M records
-# of capi/tests/conformance.cases, replayed by capi/tests/member_cases_run.h) that make the lane's estimator with the
+# of capi/tests/conformance.d, replayed by capi/tests/member_cases_run.h) that make the lane's estimator with the
 # lane's construction, fit it on the lane's fixture with the lane's fit keywords and call the lane's method on the same
 # inputs ARE the lane's call: their expectations of that call are the lane's, judged in its one fit
 # (core/verify_run.mojo `_call_digest`) by the C member runner's rule (`mc_expect`). The same single source: nothing
@@ -3250,7 +3250,7 @@ def verify_function_lanes(conformance, manifest, references):
         # only: `index_text` VERIFY_LANE_OWNERS from the lane's "fit_of" below; `check_riders`)
         if entry.get("verify"):
             # the multi-call form of a function's conformance.verify (makes fitted first, refs, calls, digest), as
-            # capi/tests/conformance.cases' X records hold it: a function lane that needs an estimator state
+            # capi/tests/conformance.d' X records hold it: a function lane that needs an estimator state
             lines += function_verify_lines(entry["verify"], name)
         for v in entry.get("values", []):
             lines += function_value_lines(v, name)
@@ -4962,7 +4962,7 @@ def main():
     hashes = {conformance.get("schema_hash"), function_conformance.get("schema_hash"), manifest.get("schema_hash"),
               internal.get("schema_hash")}
     if len(hashes) != 1:
-        print("gen_verify_table: capi/tests/conformance.cases (its schema_hash and function_schema_hash) and "
+        print("gen_verify_table: capi/tests/conformance.d (its schema_hash and function_schema_hash) and "
               "capi/mojolearn_api.json (with capi/tests/internal_estimators.json) are of different schemas (%s): "
               "run the two schema generators" % sorted(
                   str(h) for h in hashes))

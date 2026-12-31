@@ -5,7 +5,7 @@ the next fixtures for verify are small and fast so it is a quicker process").
 
 The release records every verify lane once on four columns (CPU, Metal, CUDA, ROCm), so the time a lane takes is paid
 four times. This tool reads only committed files (no build, no core, no box) and writes one row per lane of the core
-verify's table (tools/ops/gen_verify_table.py: the estimator lanes of capi/tests/conformance.cases' "estimators" and
+verify's table (tools/ops/gen_verify_table.py: the estimator lanes of capi/tests/conformance.d' "estimators" and
 "verify_lanes" (E, V records), the function lanes of its "functions" (X records)):
 
     lane id, family, rows x cols of each array, total elements, the iteration parameters it declares (n_estimators,
@@ -58,7 +58,7 @@ import function_schema_file  # noqa: E402
 REPO = Path(__file__).resolve().parents[2]
 # lane cases-one (2026-12-10): the one case file (tools/ops/conformance_cases.py `read_cases` / `documents`); was
 # capi/tests/conformance.json and function_conformance.json
-CASES = "capi/tests/conformance.cases"
+CASES = "capi/tests/conformance.d/case_index.cases"  # (the index; the reader reads its parts)
 SCHEMA = REPO / "src" / "core" / "schema"  # under the import root src/ (2026-12-09)
 
 #: parameters that repeat work (the score multiplies them)
@@ -122,12 +122,13 @@ def read_documents(commit=None):
     cc = _cases_module()
     if commit is None:
         return cc.documents(cc.read_cases_file(REPO / "src" / CASES))
-    out = _show(commit, CASES)
-    if out is not None:
-        try:
-            return cc.documents(cc.read_cases(out.decode("utf-8")))
-        except (ValueError, UnicodeDecodeError):
-            pass
+    try:
+        # (the parts, or the one file of a commit before the split: conformance_cases.cases_text_at)
+        text = cc.cases_text_at(lambda rel: _show(commit, rel[len("src/"):]))
+        if text is not None:
+            return cc.documents(cc.read_cases(text))
+    except (ValueError, UnicodeDecodeError):
+        pass
     docs = []
     for rel in OLD_JSON:
         out = _show(commit, rel)

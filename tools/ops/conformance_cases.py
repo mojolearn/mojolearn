@@ -1,13 +1,42 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE ONE CONFORMANCE CASE FILE (lane adapters-thin, 2026-12-09; adapters-dedup-PLAN.md Layer 3): capi/tests/
-conformance.cases, replayed by the C program (capi/tests/member_cases_run.h and conformance_reader.h: the one replay
-of the cases against the real library since 2026-12-14, AGENTS.md "All testing is in verify"; the language runners
-that once read it with one small parser each are deleted), instead of nine generated copies of the same cases as
-language code. Written by
+"""THE ONE SET OF CONFORMANCE CASES (lane adapters-thin, 2026-12-09; adapters-dedup-PLAN.md Layer 3), the directory
+capi/tests/conformance.d: replayed by the C program (capi/tests/member_cases_run.h and conformance_reader.h: the one
+replay of the cases against the real library since 2026-12-14, AGENTS.md "All testing is in verify"; the language
+runners that once read it with one small parser each are deleted), instead of nine generated copies of the same cases
+as language code. Written by
 tools/ops/gen_function_schema.py from two documents it builds in memory: gen_member_schema.py's member conformance
-(`conformance_text`) and its own function conformance (`conformance_text`). The tools read it back with `read_cases`
-(the exact inverse of the writer) and `documents`. (lane cases-one, 2026-12-10: the documents' JSON copies,
-capi/tests/conformance.json and function_conformance.json, were removed; this file is the one source for tools too.)
+(`conformance_text`) and its own function conformance (`conformance_text`). The tools read it back with
+`read_cases_file` (`read_cases` is the exact inverse of the writer) and `documents`. (lane cases-one, 2026-12-10: the
+documents' JSON copies, capi/tests/conformance.json and function_conformance.json, were removed; these cases are the
+one source for tools too.)
+
+ONE PART A UNIT (lane w1285, 2026-12-31). The cases were one file, 52.6 MB when the residency tests joined it: over
+the 50 MiB tools/hooks/pre-commit refuses. They are now one file a unit of the split C library, as the verify's tables
+are (tools/ops/verify_data.py), so an edit of one family rewrites that family's part and the index:
+  conformance.d/<unit>.cases           the records of the unit (`record_part` says which: the unit of tools/ops/
+                                       capi_units.json that serves the record's estimator or function), "front" those of
+                                       no unit's, "shared_fixtures" the F record; a comment line, then the records
+  conformance.d/case_index.cases       THE INDEX: the header (the schema hashes, `# count <kind> <n>` of the whole),
+                                         # part <name> <records> <bytes> <sha256>     one a part, by name
+                                         # run <name> <n>                             the order: the next <n> records of
+                                                                                      that part, run after run
+THE ORDER every consumer sees, C and Python alike, is the one the single file had (F, E, S, V, X, M; each kind in the
+schema's order): the index's runs state it, and a part holds its records in that order. So the split renumbers no
+verify test and moves nothing that is generated from the cases. (By part alone, every verify test's number, the first
+test of a family that `verify --quick` runs, and every table would have moved: AGENTS.md "Where a body lives",
+"identifiers and file order never renumber existing operations".)
+ONE WRITER (`case_files`), ONE READER (`read_cases_text`; in C conformance_reader.h cr_open / cr_next): no consumer
+opens a part by itself. The reader refuses a part whose bytes are not the ones the index lists (its size and sha256)
+and names it; C, which has no sha256, refuses a part with fewer or more records than the runs take. A case file with no
+`# part` line is a whole one: a scoped copy (tools/ops/check_tiers.py `scoped_text`; $MOJOLEARN_CASES), read as it is.
+THE CASES STAY IN THE REPOSITORY. The commit hook's advice for a large file (the evidence store, with a sha256 here)
+is not for these: they are inputs of the conformance replay and of the verify's tables, so a checkout without them can
+neither test nor generate. What keeps them committable is the split, and a part over PART_BYTES_MAX fails the generator
+by name, long before the hook would.
+
+    python3 tools/ops/conformance_cases.py [--cases INDEX]     the index against its parts; a line of counts, rc 1 on a
+                                                               part that is missing, altered or not listed
+    python3 tools/ops/conformance_cases.py --text              the whole, one text, on stdout (tools/ops/capi_smoke_each.sh)
 
 FORMAT. UTF-8, one RECORD per line ending "\\n", its TOKENS separated by one TAB. Token 1 is the record kind:
   F  the member conformance's "fixtures" (one line)
@@ -30,7 +59,8 @@ then the record's VALUE as a pre-order token stream of the JSON value:
   a<n>         an array of n values (its n values follow)
   o<n>         an object of n entries, each a `k<text>` token then the value's tokens, in the JSON's order
 <text> escapes: "\\\\" a backslash, "\\t" a TAB, "\\n" a newline, "\\r" a CR, "\\xNN" any other byte below 0x20.
-Lines starting "#" are comments; the header gives the source hashes and `# count <kind> <n>` per kind.
+Lines starting "#" are comments; the header gives the source hashes and `# count <kind> <n>` per kind (and, in the
+index, the parts and the runs: above).
 
 A STATE A CALL RETURNS (lane w632, 2026-12-23; docs/plans/CONFORMANCE_MEMBER_CASES.md 8.3). A member case binds a state
 that a function (read_h5ad's `adata`, import_model's `program`, importers.onnx.read's `graph`) or a method returns in
@@ -45,10 +75,12 @@ else to name); `states` naming an output the function's manifest marks as no sta
 function call that leaves one of its new states (kind "state") untaken, which the replay would never free. A value text
 "{case_dir}" is the case directory wherever a text is read (mc_text: values, construct values, files, expectations).
 
-Serial by nature: one pass over two small JSON documents and the few member case files, once per generator run (no
-product code; the work is a few hundred small records).
+Serial by nature: one pass over two JSON documents and the member case files, once per generator run (no product code),
+and one pass over the index's runs, which are one order; the parts read and hashed are some 50 MB in all.
 """
+import argparse
 import copy
+import hashlib
 import json
 import math
 import re
@@ -119,16 +151,22 @@ def tokens(value, out):
     return out
 
 
-def cases_text(member_doc, function_doc, member_cases=()):
-    """capi/tests/conformance.cases from the two parsed JSON documents and the normalized member cases
-    (`member_records`) (module note)."""
+def case_records(member_doc, function_doc, member_cases=()):
+    """[(kind, value)] of every record, in THE ORDER (module note)."""
     records = [("F", member_doc.get("fixtures") or {})]
     records += [("E", e) for e in member_doc.get("estimators") or []]
     records += [("S", s) for s in member_doc.get("split_outputs") or []]
     records += [("V", v) for v in member_doc.get("verify_lanes") or []]
     records += [("X", x) for x in function_doc.get("functions") or []]
     records += [("M", m) for m in member_cases]
-    lines = ["# capi/tests/conformance.cases: GENERATED by tools/ops/gen_function_schema.py (tools/ops/conformance_cases.py)"
+    return records
+
+
+def cases_text(member_doc, function_doc, member_cases=()):
+    """The cases as ONE text, from the two parsed JSON documents and the normalized member cases (`member_records`):
+    what `read_cases_text` gives back, and what `split_text` cuts into the files of capi/tests/conformance.d."""
+    records = case_records(member_doc, function_doc, member_cases)
+    lines = ["# capi/tests/conformance.d: GENERATED by tools/ops/gen_function_schema.py (tools/ops/conformance_cases.py)"
              " from core/schema (the member and function conformance, built in memory) and member_cases_*.json;"
              " do not edit",
              "# schema_hash %s function_schema_hash %s" % (member_doc.get("schema_hash"),
@@ -141,10 +179,11 @@ def cases_text(member_doc, function_doc, member_cases=()):
 
 
 def cases_from_texts(member_json_text, function_json_text, member_case_docs=None, manifest=None, defaults=None,
-                     listed=None):
-    """`cases_text` over the two files' texts and the member case files: `member_case_docs` a list of (lane, parsed
-    document), else every capi/tests/member_cases_<lane>.json of the repository (`member_case_files`); `manifest` the
-    parsed capi/mojolearn_api.json, else the repository's (read only when there is a member case to check).
+                     listed=None, owners=None):
+    """`cases_text` over the two texts and the member case files (with `owners`: the files of `case_files`, the same
+    records cut into parts): `member_case_docs` a list of (lane, parsed document), else every
+    capi/tests/member_cases_<lane>.json of the repository (`member_case_files`); `manifest` the parsed
+    capi/mojolearn_api.json, else the repository's (read only when there is a member case to check).
     `defaults` (gen_function_schema.py `call_presence` of every function at its defaults, by path): the default-settings cases
     (`default_records`, the lane "defaults") follow the hand-written ones, with `listed` (`read_listed`, the
     repository's capi/tests/default_cases_listed.json by default); DEFAULT_REPORT holds their problems and summary."""
@@ -158,18 +197,208 @@ def cases_from_texts(member_json_text, function_json_text, member_case_docs=None
     if defaults is not None:
         records += default_records(manifest or {}, member_doc, function_doc, member_case_docs, defaults,
                                    listed if listed is not None else read_listed())
-    return cases_text(member_doc, function_doc, records)
+    if owners is None:
+        return cases_text(member_doc, function_doc, records)
+    return split_text(cases_text(member_doc, function_doc, records),
+                      [record_part(kind, value, owners) for kind, value in case_records(member_doc, function_doc, records)])
+
+
+def case_files(member_json_text, function_json_text, owners, **given):
+    """THE ONE WRITER: {file name: text} of capi/tests/conformance.d (module note), the index last. OWNERS:
+    {"estimators": {class: unit}, "functions": {path: unit}} (gen_member_schema.py `schema_owners`,
+    gen_function_schema.py `function_owners`); the rest as `cases_from_texts` takes it."""
+    return cases_from_texts(member_json_text, function_json_text, owners=owners, **given)
+
+
+# ---- THE PARTS (lane w1285, 2026-12-31; module note ONE PART A UNIT)
+
+#: the committed cases: their directory, and its index, the one path a consumer names
+PARTS_DIR = TESTS_DIR / "conformance.d"
+#: (a unit's name is lower-case letters and digits, and one is named `index`: the two names below hold a "_", so they are
+#: never a unit's)
+INDEX_NAME = "case_index.cases"
+SHARED_PART = "shared_fixtures"
+#: gen_member_schema.py's and gen_function_schema.py's FRONT_OWNER: what no unit serves
+FRONT_PART = "front"
+PART_SUFFIX = ".cases"
+CASES = PARTS_DIR / INDEX_NAME
+#: the same, relative to the repository's root
+PARTS_REL = "src/capi/tests/conformance.d/"
+INDEX_REL = PARTS_REL + INDEX_NAME
+#: the one file the parts replaced (removed by lane w1285): read only from a commit that still holds it (`cases_text_at`),
+#: and removed from a tree by gen_function_schema.py
+OLD_REL = "src/capi/tests/conformance.cases"
+#: the most bytes a part may have: a part over it fails the generator, which is well before tools/hooks/pre-commit's
+#: 50 MiB. The way out is a finer `record_part` or a further cut of the unit, never a larger number
+PART_BYTES_MAX = 32 * 1024 * 1024
+PART_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+#: the class whose calls run the functions they NAME (a session's test is of the operation it records)
+SESSION = "Session"
+
+
+def _class_unit(name, owners):
+    """The unit of the class NAME, or of the class a dotted name (`SCVI.load`, `Ridge.fit`) starts with; None: no class."""
+    found = owners["estimators"]
+    return found.get(name) or found.get(str(name or "").rsplit(".", 1)[0])
+
+
+def _session_units(calls, owners):
+    """The units of the operations a session's CALLS name: a call's "function", or its value "function" (a function's path,
+    a class, or a class's method)."""
+    named = [c.get("function") for c in calls]
+    named += [v.get("text") for c in calls for v in c.get("values") or () if v.get("key") == "function"]
+    return {u for u in (owners["functions"].get(n) or _class_unit(n, owners) for n in named if n) if u}
+
+
+def _case_unit(calls, owners):
+    """The unit of a member case that makes no estimator of its own: the last operation its normalized CALLS run (a
+    function's unit, a made class's, or the unit of what answered the state a method is called on)."""
+    of, last = {}, None
+    for c in calls:
+        if c["op"] == "function":
+            unit = owners["functions"].get(c["name"])
+        elif c["op"] == "make":
+            unit = _class_unit(c["name"], owners)
+        else:
+            unit = of.get(c.get("on"))
+        for name in [c.get("as")] + [s["as"] for s in c.get("states") or ()]:
+            if name:
+                of[name] = unit
+        last = unit or last
+    return last
+
+
+def record_part(kind, value, owners):
+    """The part a record lies in: THE KEY OF THE SPLIT. The unit that serves the record's estimator or function; a verify
+    test made on a `Session` whose calls name the functions of one unit alone lies with that unit (an edit of a family's
+    tests then rewrites that family's part); a member case with no estimator of its own, with the last operation it runs
+    (`_case_unit`). No unit: FRONT_PART. The fixtures: SHARED_PART. A part is a PLACE only: which units a record's replay
+    reaches is tools/ops/check_tiers.py `case_index`'s reading of every name in it, opt-in units included."""
+    if kind == "F":
+        return SHARED_PART
+    if kind == "X" or (kind == "V" and "function" in value):
+        return owners["functions"].get(value.get("function")) or FRONT_PART
+    if kind == "V":
+        lane = value.get("verify") or {}
+        made = lane.get("estimator") or value.get("name")
+        if made == SESSION:
+            units = _session_units(lane.get("calls") or [], owners)
+            if len(units) == 1:
+                return units.pop()
+        return _class_unit(made, owners) or FRONT_PART
+    if kind == "M" and not value.get("estimator"):
+        return _case_unit(value.get("calls") or [], owners) or FRONT_PART
+    return _class_unit(value.get("name" if kind == "E" else "estimator"), owners) or FRONT_PART
+
+
+def split_text(text, parts, budget=PART_BYTES_MAX):
+    """{file name: text} of the whole TEXT (`cases_text`) cut into parts, the index last; PARTS names the part of each
+    record, in order. ValueError, naming the part, when one has more than BUDGET bytes. `join_text` is the inverse."""
+    lines = [line for line in text.split("\n") if line]
+    index = [line for line in lines if line.startswith("#")]
+    records = [line for line in lines if not line.startswith("#")]
+    if len(records) != len(parts):
+        raise ValueError("conformance_cases: %d records and the parts of %d" % (len(records), len(parts)))
+    held, runs = {}, []
+    for line, part in zip(records, parts):
+        held.setdefault(part, []).append(line)
+        if runs and runs[-1][0] == part:
+            runs[-1][1] += 1
+        else:
+            runs.append([part, 1])
+    files = {}
+    for part in sorted(held):
+        name = part + PART_SUFFIX
+        if not PART_NAME_RE.match(part) or name == INDEX_NAME:
+            raise ValueError("conformance_cases: %r cannot name a part" % part)
+        body = "\n".join(["# capi/tests/conformance.d/%s: GENERATED by tools/ops/gen_function_schema.py (tools/ops/"
+                          "conformance_cases.py; the index is %s); do not edit" % (name, INDEX_NAME)] + held[part]) + "\n"
+        data = body.encode("utf-8")
+        if len(data) > budget:
+            raise ValueError("conformance_cases: the part %s%s is %d bytes, over the budget of %d a part (the commit hook "
+                             "refuses 50 MiB): cut it further (tools/ops/conformance_cases.py `record_part`)"
+                             % (PARTS_REL, name, len(data), budget))
+        files[name] = body
+        index.append("# part %s %d %d %s" % (part, len(held[part]), len(data), hashlib.sha256(data).hexdigest()))
+    index += ["# run %s %d" % (part, n) for part, n in runs]
+    files[INDEX_NAME] = "\n".join(index) + "\n"
+    return files
+
+
+def index_of(text):
+    """(the header's lines, {part: (records, bytes, sha256)}, [(part, records of the run)]) of an index's text."""
+    head, parts, runs = [], {}, []
+    for line in text.split("\n"):
+        words = line.split(" ")
+        if line.startswith("# part "):
+            parts[words[2]] = (int(words[3]), int(words[4]), words[5])
+        elif line.startswith("# run "):
+            runs.append((words[2], int(words[3])))
+        elif line:
+            head.append(line)
+    return head, parts, runs
+
+
+def join_text(index_text, read):
+    """The whole text of the cases whose index is INDEX_TEXT, `read(file name)` giving a part's bytes; a text that lists no
+    part is a whole one and is given back. ValueError names the part that is missing, is not the bytes the index lists, or
+    has not the records its runs take."""
+    head, parts, runs = index_of(index_text)
+    if not parts:
+        return index_text
+    again = "run python3 tools/ops/gen_function_schema.py"
+    held = {}
+    for part, (records, size, sha) in parts.items():
+        data = read(part + PART_SUFFIX)
+        if data is None:
+            raise ValueError("conformance_cases: the part %s is missing: %s" % (part + PART_SUFFIX, again))
+        if len(data) != size or hashlib.sha256(data).hexdigest() != sha:
+            raise ValueError("conformance_cases: the part %s is not the one %s lists (%d bytes, listed %d): %s"
+                             % (part + PART_SUFFIX, INDEX_NAME, len(data), size, again))
+        held[part] = [line for line in data.decode("utf-8").split("\n") if line and not line.startswith("#")]
+        if len(held[part]) != records:
+            raise ValueError("conformance_cases: the part %s has %d records, listed %d: %s"
+                             % (part + PART_SUFFIX, len(held[part]), records, again))
+    out, at = head, dict.fromkeys(parts, 0)
+    for part, n in runs:
+        if part not in held or at[part] + n > len(held[part]):
+            raise ValueError("conformance_cases: a run of %d records of %s, which has not that many left: %s"
+                             % (n, part, again))
+        out.extend(held[part][at[part]:at[part] + n])
+        at[part] += n
+    short = sorted(part for part in parts if at[part] != len(held[part]))
+    if short:
+        raise ValueError("conformance_cases: the runs leave records over in %s: %s" % (", ".join(short), again))
+    return "\n".join(out) + "\n"
+
+
+def read_cases_text(path=None):
+    """THE ONE READER: the whole text of the cases at PATH, an index (the repository's by default) with its parts beside
+    it, or a whole file (a scoped copy)."""
+    path = Path(path or CASES)
+
+    def part(name):
+        beside = path.parent / name
+        return beside.read_bytes() if beside.is_file() else None
+    return join_text(path.read_bytes().decode("utf-8"), part)
+
+
+def cases_text_at(show):
+    """`read_cases_text` of another commit: SHOW gives a repository path's bytes there, None when it has none. A commit
+    before the split gives its one file; None: it has neither."""
+    index = show(INDEX_REL)
+    if index is None:
+        index = show(OLD_REL)
+    return None if index is None else join_text(index.decode("utf-8"), lambda name: show(PARTS_REL + name))
 
 
 # ---- THE READER (lane cases-one, 2026-12-10; json-compact-PLAN-B step 1): the exact inverse of `cases_text`, so that
-# the tools read the one committed case file instead of the two JSON documents it was written from. A number comes back
-# as the type and value JSON gave it (i -> int of any size, d -> float: repr round-trips, "-0.0", "nan", "inf",
+# the tools read the one committed set of cases instead of the two JSON documents it was written from. A number comes
+# back as the type and value JSON gave it (i -> int of any size, d -> float: repr round-trips, "-0.0", "nan", "inf",
 # "-inf"); a string's escapes are undone; an object keeps its entries' order. Lines split on "\n" only (str.splitlines
-# would also cut at U+0085, U+2028 and U+2029, which `_text` leaves raw), and the file is decoded from its bytes (no
+# would also cut at U+0085, U+2028 and U+2029, which `_text` leaves raw), and the files are decoded from their bytes (no
 # newline translation).
 
-#: the one committed case file
-CASES = TESTS_DIR / "conformance.cases"
 _UNESCAPE = {"\\": "\\", "t": "\t", "n": "\n", "r": "\r"}
 
 
@@ -281,8 +510,8 @@ def read_cases(text):
 
 
 def read_cases_file(path=None):
-    """`read_cases` of the file at `path` (the repository's capi/tests/conformance.cases by default)."""
-    return read_cases(Path(path or CASES).read_bytes().decode("utf-8"))
+    """`read_cases` of the cases at `path` (`read_cases_text`: the repository's by default)."""
+    return read_cases(read_cases_text(path))
 
 
 def documents(cases):
@@ -6586,3 +6815,35 @@ def _reason_kind(text):
         if any(w in t for w in words):
             return kind
     return "other"
+
+
+def main(argv=None):
+    """The check of the index against its parts, or the whole text (module note)."""
+    ap = argparse.ArgumentParser(description="the conformance cases: the index against its parts")
+    ap.add_argument("--cases", type=Path, default=CASES, help="another index, or a whole case file")
+    ap.add_argument("--text", action="store_true", help="write the whole, one text, to stdout")
+    args = ap.parse_args(argv)
+    try:
+        text = read_cases_text(args.cases)
+        if args.text:
+            sys.stdout.buffer.write(text.encode("utf-8"))
+            return 0
+        cases = read_cases(text)
+        _head, parts, runs = index_of(args.cases.read_bytes().decode("utf-8"))
+    except (OSError, ValueError) as e:
+        print("conformance_cases: %s" % e)
+        return 1
+    stray = sorted(p.name for p in args.cases.parent.glob("*" + PART_SUFFIX)
+                   if parts and p.name != args.cases.name and p.name[:-len(PART_SUFFIX)] not in parts)
+    for name in stray:
+        print("conformance_cases: %s is in no line of the index: run python3 tools/ops/gen_function_schema.py" % name)
+    largest = max(parts, key=lambda part: parts[part][1], default="none")
+    print("conformance_cases: %d parts, %d runs, %s; the largest part %s, %d of %d bytes; %d not in the index"
+          % (len(parts), len(runs), ", ".join("%s %d" % (k, (cases[k] is not None) if k == "F" else len(cases[k]))
+                                              for k in KINDS),
+             largest, parts.get(largest, (0, 0))[1], PART_BYTES_MAX, len(stray)))
+    return 1 if stray else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
