@@ -151,6 +151,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`SelfOrganizingMap`** and **`FlowSOM`** start from well-spread rows with `init=True` (R's `Initialize_KWSP`; `initf='kwsp'` by name).
 - **`ARIMA`** takes statsmodels' `trend_offset`, the time of the first observation.
 - **`UMAP`** takes umap-learn's `transform_seed` (default 42), which seeds `transform` in the place of `random_state`: a transform's answer changes; and `metric='canberra'`, `'correlation'`, `'haversine'` and `'braycurtis'`.
+  Its neighbor graph is measured by `metric='hamming'`, `'jaccard'`, `'dice'`, `'rogerstanimoto'`, `'sokalmichener'`, `'russellrao'`,
+  `'sokalsneath'`, `'yule'`, `'seuclidean'` and `'mahalanobis'` too (`metric_kwds` holds `'sigma'` or `'vinv'`).
+  `precomputed_knn=(indices, distances)` takes the place of the fit's own search,
+  and `unique=True` fits equal rows as one.
+  It takes `disconnection_distance`: a neighbor that far is no edge, and a row without an edge has NaN coordinates. With
+  `metric='cosine'` or `'correlation'` the default is 2, umap-learn's, so rows that point opposite ways are no longer joined.
 
 ### Resampling with a statistic of your own, and sparse utilities
 

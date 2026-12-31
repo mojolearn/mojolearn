@@ -27,6 +27,7 @@ from core.host_predict_threads import (
     host_predict_task_count_work,
 )
 from core.host_parallel import host_parallelize
+from umap.disconnection import UMAP_NO_CUT
 from umap.graph import _finite
 from umap.sparse_graph_cells import (
     SparseFuzzySimplicialGraph,
@@ -46,6 +47,7 @@ from umap.sparse_graph_cells import (
     ug_placed_weight,
     ug_reset_scale,
     ug_reset_weight,
+    ug_row_kept,
     ug_row_rho_kern,
     ug_row_sigma,
 )
@@ -56,6 +58,19 @@ def sparse_fuzzy_simplicial_graph(
     n_samples: Int, n_neighbors: Int,
     set_op_mix_ratio: Float32 = Float32(1.0),
     local_connectivity: Float32 = Float32(1.0),
+    disconnection: Float32 = UMAP_NO_CUT,
+) raises -> SparseFuzzySimplicialGraph:
+    """`disconnection`: the cut (umap/disconnection.mojo), one choice a build."""
+    if disconnection < UMAP_NO_CUT:
+        return _host_fuzzy_graph[True](knn_indices, knn_distances, n_samples, n_neighbors, set_op_mix_ratio,
+                                       local_connectivity, disconnection)
+    return _host_fuzzy_graph[False](knn_indices, knn_distances, n_samples, n_neighbors, set_op_mix_ratio,
+                                    local_connectivity, disconnection)
+
+
+def _host_fuzzy_graph[CUT: Bool](
+    knn_indices: List[UInt32], knn_distances: List[Float32], n_samples: Int, n_neighbors: Int,
+    set_op_mix_ratio: Float32, local_connectivity: Float32, cut: Float32,
 ) raises -> SparseFuzzySimplicialGraph:
     if n_samples < 2 or n_neighbors < 2 or n_neighbors > n_samples:
         raise Error("invalid UMAP k-NN graph shape")
@@ -90,7 +105,9 @@ def sparse_fuzzy_simplicial_graph(
             ):
                 raise Error("UMAP k-NN distances must be finite and sorted")
             previous = d
-        rhos[i] = ug_row_rho_kern(dp, i, n_neighbors, local_connectivity, tol)
+        rhos[i] = ug_row_rho_kern(
+            dp, i, n_neighbors, ug_row_kept[CUT](dp, i, n_neighbors, cut), local_connectivity, tol
+        )
     # a row's sigma: at most 64 bisection steps (`ug_row_sigma`), each a software float64 exponential, division and
     # addition a neighbour, about 1024 scalar operations (lane w944a: priced 2048 a neighbour, a thirtieth)
     var tasks = host_predict_task_count_work(n_samples, 65536 * n_samples * n_neighbors)
@@ -100,12 +117,12 @@ def sparse_fuzzy_simplicial_graph(
     var failed = List[Int](length=tasks, fill=0)
     var fp = failed.unsafe_ptr()
 
-    def _sigma_rows(task: Int) {imm dp, imm target, imm tol, imm big, imm n_neighbors, imm n_samples, imm chunk, imm rp, imm sp, imm fp}:
+    def _sigma_rows(task: Int) {imm cut, imm dp, imm target, imm tol, imm big, imm n_neighbors, imm n_samples, imm chunk, imm rp, imm sp, imm fp}:
         var lo = task * chunk
         var hi = min(lo + chunk, n_samples)
         for i in range(lo, hi):
             var sigma = ug_row_sigma(
-                dp, i, n_neighbors, rp.unsafe_load(i), target, tol, big
+                dp, i, n_neighbors, ug_row_kept[CUT](dp, i, n_neighbors, cut), rp.unsafe_load(i), target, tol, big
             )
             if sf64_is_nan(sigma):
                 fp.unsafe_store(task, 1)
@@ -128,7 +145,7 @@ def sparse_fuzzy_simplicial_graph(
         var row_start = len(dcol)
         # Membership evaluation and duplicate max update stay in original
         # distance-rank order; only the finished row is column sorted.
-        for j in range(1, n_neighbors):
+        for j in range(1, ug_row_kept[CUT](dp, i, n_neighbors, cut)):
             var dst = Int(knn_indices[i * n_neighbors + j])
             if dst < 0 or dst >= n_samples or dst == i:
                 raise Error("UMAP k-NN index is invalid or repeats self")

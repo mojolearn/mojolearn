@@ -5,7 +5,9 @@
 
 from std.math import isfinite
 from umap.curve import fit_umap_curve
+from umap.disconnection import UMAP_NO_CUT, umap_metric_code, umap_metric_cut
 from umap.output_metric_words import UmapOutput
+from umap.pair_metrics import UM_GIVEN, um_reads_address, um_served
 
 
 #: The largest n_components the layout optimizers take (one register row of
@@ -47,6 +49,9 @@ struct UMAPParams(Copyable, Movable):
     #: minkowski with `metric_arg` = p)
     var metric: Int
     var metric_arg: Float32
+    #: the host address of the numbers seuclidean and mahalanobis read (umap/pair_metrics.mojo `um_values_count` float32
+    #: words, the request owner's), 0 for every other metric; it comes in the word of `metric_arg` (`take_metric_word`)
+    var metric_values: Int
     #: the curve's a and b given directly (both > 0), else fitted from
     #: min_dist and spread (0, 0)
     var curve_a: Float32
@@ -80,6 +85,10 @@ struct UMAPParams(Copyable, Movable):
     #: (lane w1144) the word of the hand-off slot a supervised fit's y lies in, and the fit's list of it is then empty; 0,
     #: every other fit (umap/ops_entry_words.mojo `_fit_ex_params`)
     var target_there: Int
+    #: umap-learn's disconnection_distance (umap/disconnection.mojo; infinity: no cut), out of the metric's word, and the
+    #: address where a cut fit's rows without an edge are flagged (0: not asked; the entries' own list)
+    var disconnection: Float32
+    var isolated_at: Int
 
     def __init__(
         out self,
@@ -117,7 +126,10 @@ struct UMAPParams(Copyable, Movable):
         self.learning_rate = learning_rate
         self.repulsion_strength = repulsion_strength
         self.negative_sample_rate = negative_sample_rate
-        self.metric = metric
+        self.metric = umap_metric_code(metric)
+        self.disconnection = umap_metric_cut(metric)
+        self.isolated_at = 0
+        self.metric_values = 0
         self.metric_arg = metric_arg
         self.curve_a = curve_a
         self.curve_b = curve_b
@@ -131,6 +143,16 @@ struct UMAPParams(Copyable, Movable):
         self.target_arg = target_arg
         self.answer_there = 0
         self.target_there = 0
+
+    def take_metric_word(mut self, word: Float64):
+        """A request's float64 metric argument: minkowski's p, or the address of the metric's numbers (below 2^53, so exact)."""
+        self.metric_arg = Float32(word)
+        if um_reads_address(self.metric):
+            self.metric_values = Int(word)
+
+    def cuts(self) -> Bool:
+        """The fit has a disconnection distance."""
+        return self.disconnection < UMAP_NO_CUT
 
     def validate(self, n_samples: Int) raises:
         if n_samples < 2:
@@ -166,6 +188,7 @@ struct UMAPParams(Copyable, Movable):
             or self.metric == 3 or self.metric == 7 or self.metric == 9
             # (lane w1289c) canberra, correlation, haversine and braycurtis, which the same search measures
             or self.metric == 8 or self.metric == 10 or self.metric == 13 or self.metric == 14
+            or um_served(self.metric) or self.metric == UM_GIVEN  # (lane w1289d: umap/pair_metrics.mojo)
         ):
             # reached only on this refusal (lane sc-umap-graph-1): metric='precomputed' (-3) names the distances
             # of a supplied graph, which a fit from X does not have
@@ -173,7 +196,7 @@ struct UMAPParams(Copyable, Movable):
                 raise Error("ValueError: UMAP metric='precomputed' takes its distances from graph=: "
                             + "fit(None, graph=D) with D the sparse k-NN distance graph")
             raise Error("UMAP metric must be euclidean, sqeuclidean, cosine, manhattan, chebyshev, minkowski, canberra, "
-                        + "correlation, haversine or braycurtis")
+                        + "correlation, haversine, braycurtis, hamming, a metric of truth values, seuclidean or mahalanobis")
         if self.metric == 9 and (not isfinite(self.metric_arg) or not (self.metric_arg > Float32(0.0))):
             raise Error("UMAP minkowski p must be positive and finite")
         if not isfinite(self.curve_a) or not isfinite(self.curve_b) or (
