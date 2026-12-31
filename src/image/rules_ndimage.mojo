@@ -10,6 +10,9 @@ never written here: it is asked of the function itself.
   A FILTER        L = C E, E the extension past the ends and C the filter over zeros. C^T is the same filter with every axis
                   read backwards, over G with zeros around it; E^T adds what lies outside back to the elements it was read
                   from (`_fold`; ndimage.map_coordinates of order 0 over 0, 1, 2, .. says which those are: `_read_from`).
+  A GAUSSIAN'S WIDTH   d y / d sigma = sigma (the filter two orders up, less c times the filter): `_gaussian`, for a sigma that
+                  is a tensor. How far such a filter reads is each call's own and no shape says it, so its adjoint is written
+                  without it: the function itself over the line, continued as the boundary's own symmetry has it (`_line_back`).
   A SPLINE'S PREFILTER   its matrix is symmetric for the half-sample and periodic boundaries, and D A = A^T D with D =
                   diag(1/2, 1, .., 1, 1/2) for the whole-sample one, so the prefilter is its own adjoint between two scalings.
   A GEOMETRIC MAP the prefilter, then a local sum of (order + 1) taps an axis (`_taps`).
@@ -39,6 +42,9 @@ comptime _PREFILTER = 8977  # spline_filter, spline_filter1d
 comptime _MOVE = 8978       # zoom, shift, rotate, affine_transform, map_coordinates
 comptime _FOURIER = 8979    # fourier_*
 comptime _MEASURE = 8980    # sum_labels, mean, variance, standard_deviation, center_of_mass
+#: the Gaussian filters, the one rule here that reads a tensor given for a setting, sigma (image/rule_rows_image.mojo `traits`);
+#: beside image/rules_fields.mojo's number, the maps' range being full
+comptime FN_RULE_NDIMAGE_GAUSSIAN = 21781
 
 # session operation codes the kit has no method for (autograd/ops_api.mojo OPS_*, nn_scatter.mojo; not imported: the session's
 # unit compiles no rule)
@@ -60,11 +66,12 @@ def fn_ndimage_find(name: String) raises -> Int:
     if not name.startswith("ndimage."):
         return -1
     if (name == "ndimage.correlate1d" or name == "ndimage.convolve1d" or name == "ndimage.correlate"
-            or name == "ndimage.convolve" or name == "ndimage.gaussian_filter1d" or name == "ndimage.gaussian_filter"
-            or name == "ndimage.uniform_filter1d" or name == "ndimage.uniform_filter" or name == "ndimage.prewitt"
-            or name == "ndimage.sobel" or name == "ndimage.laplace" or name == "ndimage.gaussian_laplace"):
+            or name == "ndimage.convolve" or name == "ndimage.uniform_filter1d" or name == "ndimage.uniform_filter"
+            or name == "ndimage.prewitt" or name == "ndimage.sobel" or name == "ndimage.laplace"):
         return _FILTER
-    if name == "ndimage.gaussian_gradient_magnitude" or name == "ndimage.generic_gradient_magnitude":
+    if name.startswith("ndimage.gaussian_"):  # gaussian_filter, gaussian_filter1d, gaussian_laplace, gaussian_gradient_magnitude
+        return FN_RULE_NDIMAGE_GAUSSIAN
+    if name == "ndimage.generic_gradient_magnitude":
         return _MAGNITUDE
     if name == "ndimage.spline_filter" or name == "ndimage.spline_filter1d":
         return _PREFILTER
@@ -97,9 +104,11 @@ def fn_ndimage_words(name: String) raises -> String:
         return String(". Its rule serves input, not the labels")
     if name.startswith("ndimage.corr") or name.startswith("ndimage.conv"):
         return String(". Its rule serves real input and weights (weights without axes)")
+    if fn_ndimage_find(name) == FN_RULE_NDIMAGE_GAUSSIAN:
+        return String(". Its rule serves a real input and sigma, for the radius the call has, with one boundary mode "
+                      "(gaussian_filter: one an axis)")
     if fn_ndimage_find(name) >= 0:
-        return String(". Its rule serves a real input, with one boundary mode (gaussian_filter and uniform_filter: one an "
-                      "axis)")
+        return String(". Its rule serves a real input, with one boundary mode (uniform_filter: one an axis)")
     return String("")
 
 
@@ -111,6 +120,11 @@ def fn_ndimage_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return _fourier(call, r)
     if call.complex:
         return False
+    if rule == FN_RULE_NDIMAGE_GAUSSIAN:
+        # (a width that is a number of the call: how far the filter reads is known here, and the filters' own rules serve it)
+        if len(call.array_keys) > 1:
+            return _gaussian(call, r)
+        return _magnitude(call, r) if call.name == "ndimage.gaussian_gradient_magnitude" else _filter(call, r)
     if rule == _FILTER:
         return _filter(call, r)
     if rule == _MAGNITUDE:
@@ -408,6 +422,207 @@ def _magnitude(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var part = r.backward.call(filter, [x], String("\"input\": {\"@input\": 0}") + settings + edge, dims)
         var pulled = r.backward.mul(g, part)
         r.give(0, _filter_back(r.backward, filter, settings, String(""), List[Int](), pulled, pads, modes, dims))
+    return True
+
+
+# ------------------------------------------------------------------------------------------------ a Gaussian's width
+struct _GaussLines(Movable):
+    """The line filters of one Gaussian call whose sigma is a tensor: by filtered axis (the k-th of `axes`), its width, a value
+    of one element, and its radius, -1 where truncate times the width gives it."""
+    var axes: List[Int]
+    var widths: List[Int]
+    var radii: List[Int]
+    #: by axis of the array, the boundary
+    var modes: List[String]
+    var truncate: String
+    var cval: String
+
+    def __init__(out self, axes: List[Int], radii: List[Int], modes: List[String], truncate: Float64, cval: Float64):
+        self.axes = axes.copy()
+        self.widths = List[Int]()
+        self.radii = radii.copy()
+        self.modes = List[String]()
+        for d in range(len(modes)):  # small-loop(the axes)
+            # (where a filter reads, not a place: its 'wrap' has the period n)
+            self.modes.append(String("wrap") if modes[d] == "grid-wrap" else modes[d].copy())
+        self.truncate = json_float_text(truncate)
+        self.cval = json_float_text(cval)
+
+    def line(self, mut p: RuleProgram, v: Int, axis: Int, k: Int, order: Int, mode: String, cval: String) raises -> Int:
+        """v filtered along `axis` by the k-th line's Gaussian of `order`: the function's own pass (an axis of width 0 is left
+        as it is, as there)."""
+        var members = String("\"input\": {\"@input\": 0}, \"sigma\": {\"@value\": 1}, \"order\": ") + String(order)
+        members += String(", \"axes\": [") + String(axis) + "], \"mode\": \"" + mode + "\", \"cval\": " + cval
+        if self.radii[k] >= 0:
+            members += String(", \"radius\": ") + String(self.radii[k])
+        else:
+            members += String(", \"truncate\": ") + self.truncate
+        var dims = p.dims(v)
+        return p.call(String("ndimage.gaussian_filter"), [v, self.widths[k]], members, dims)
+
+
+def _line_back(mut p: RuleProgram, lines: _GaussLines, v: Int, k: Int, order: Int) raises -> Int:
+    """The adjoint of the k-th line filter of `order` over v, without the filter's radius. Its weights are even about their
+    middle for an even order and odd for an odd one, so the filter C of an endless line has C' = C or -C, and a boundary is a
+    line continued with a symmetry C keeps:
+      constant            C' over zeros
+      wrap                C' over the period
+      reflect             even: the filter is its own adjoint. Odd: C over the period 2 n of (-g, g read backwards), its first n
+      mirror              even: D^-1 F D with D = diag(1/2, 1, .., 1, 1/2), as a prefilter's. Odd: D C over the period 2 n - 2 of
+                          (0, -g inside, 0, g inside read backwards), its first n
+      nearest             C' over zeros, and at each end element the sum of g times what the filter read of it past the end:
+                          the filter of a 1 there with this boundary, less that with zeros"""
+    var axis = lines.axes[k]
+    var mode = lines.modes[axis].copy()
+    var n = p.dim(v, axis)
+    var odd = order % 2 == 1
+    var none = String("0.0")
+    if mode == "constant" or mode == "wrap" or (mode == "reflect" and not odd):
+        return p.scale(lines.line(p, v, axis, k, order, mode, none), Float32(-1) if odd else Float32(1))
+    if mode == "reflect":
+        var turned = p.flip(v, [axis])
+        var both = p.join([p.scale(v, Float32(-1)), turned], axis)
+        return p.narrow(lines.line(p, both, axis, k, order, String("wrap"), none), axis, 0, n)
+    if mode == "mirror":
+        if not odd:
+            var held = p.ends(v, axis, Float32(2), Float32(1), Float32(2))
+            return p.ends(lines.line(p, held, axis, k, order, mode, none), axis, Float32(0.5), Float32(1), Float32(0.5))
+        if n < 3:
+            return p.scale(v, Float32(0))  # (an odd filter of a line even about both of its places)
+        var inside = p.narrow(v, axis, 1, n - 2)
+        var turned = p.flip(inside, [axis])
+        var gap = p.scale(p.narrow(v, axis, 0, 1), Float32(0))
+        var both = p.join([gap, p.scale(inside, Float32(-1)), gap, turned], axis)
+        var found = p.narrow(lines.line(p, both, axis, k, order, String("wrap"), none), axis, 0, n)
+        return p.ends(found, axis, Float32(0.5), Float32(1), Float32(0.5))
+    var made = p.scale(lines.line(p, v, axis, k, order, String("constant"), none), Float32(-1) if odd else Float32(1))
+    # (one row an end element: the first and the last, which is one for a line of one)
+    var one = p.full([1, 1], Float32(1))
+    var ends = p.pad(one, 1, 0, n - 1)
+    if n > 1:
+        ends = p.join([ends, p.pad(one, 1, n - 1, 0)], 0)
+    var outside = p.sub(lines.line(p, ends, 1, k, order, mode, none), lines.line(p, ends, 1, k, order, String("constant"), none))
+    var added = p.matmul(outside, _axis_front(p, v, axis))
+    if n > 2:
+        var rest = p.dim(added, 1)
+        added = p.join([p.narrow(added, 0, 0, 1), p.full([n - 2, rest], Float32(0)), p.narrow(added, 0, 1, 1)], 0)
+    return p.add(made, _axis_home(p, added, p.dims(made), axis))
+
+
+def _gaussian(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """gaussian_filter, gaussian_filter1d, gaussian_laplace and gaussian_gradient_magnitude with sigma a tensor: one number, or
+    one for each filtered axis.
+
+    THE WIDTH. The weights of a line are w = q_p(j) e(j) / sum e with e = exp(-j^2 / (2 sigma^2)) and q_p e the p-th derivative of e.
+    With e' and e'' the derivatives in the place, d e / d sigma = sigma e'' + e / sigma, so for the taps the call has (its radius
+    is held: a whole number, which moves with sigma in steps)
+        d w_p / d sigma = sigma (w_(p + 2) - c w_p),   c = the sum of the weights w_2
+    and the derivative of the pass is sigma (the pass two orders up, less c times the pass): two passes of the library's own filter
+    over what the pass read, c one of them over a single 1 continued without an end. The passes of a call are one after another,
+    each with its own boundary, so the gradient is carried back through them from the last to the first, once for sigma and the
+    input together. gaussian_laplace is a sum of such chains, one an axis, and the magnitude the root of the sum of their squares.
+
+    Where sigma is a tensor each pass here reads its number, as the call itself does: a backward of such a call waits for the
+    device once a pass. A call whose sigma is a number never comes here."""
+    var ii = call.array("input")
+    var iw = call.array("sigma")
+    if ii < 0 or iw < 0 or len(call.array_keys) != 2:  # (another setting given as a tensor)
+        return False
+    var rank = call.in_shapes[ii].ndim
+    var pads = List[Int]()
+    var modes = List[String]()
+    if rank < 1 or not _reach(call, rank, pads, modes):
+        return False
+    var axes = List[Int]()
+    if call.name.endswith("1d"):
+        var axis = call.whole("axis", -1)
+        axes.append(axis + rank if axis < 0 else axis)
+    else:
+        axes = _axes_given(call, rank)
+    var count = len(axes)
+    var given = call.in_shapes[iw].count()
+    if given != 1 and given != count:
+        return False
+    var root = call.name == "ndimage.gaussian_gradient_magnitude"
+    var several = root or call.name == "ndimage.gaussian_laplace"
+    var asked = _reals(call, String("order"), count, 0.0)
+    var reals = _reals(call, String("radius"), count, -1.0)
+    var radii = List[Int]()
+    for k in range(count):  # small-loop(the filtered axes)
+        radii.append(Int(reals[k]))
+    var lines = _GaussLines(axes, radii, modes, call.real("truncate", 4.0), call.real("cval", 0.0))
+    var moves = r.wants(iw)
+    if root:
+        r.refuse_answer(True, String("the gradient magnitude is 0 somewhere, where it has no derivative"))
+    else:
+        var flag = r.bad_answer(False)
+        for k in range(count):  # small-loop(the filtered axes)
+            if Int(asked[k]) % 2 == 1:
+                # (an axis of width 0 is left as it is, which is no filter of an odd order: gaussian_filter alone takes one)
+                var each = r.guard.line(r.guard.values(iw, call.in_ids[iw]))
+                var flat = r.guard.compare(RULE_LE, each, r.guard.number(each, Float32(1e-15)))
+                flag = r.guard.join([flag, flat], 0)
+                break
+        r.refuse_if(flag, String("the answer is not finite, or sigma is 0 on an axis beside a filter of an odd order"))
+    var x = r.keep_input(ii) if moves or root else -1
+    var y = r.keep_answer() if root or (moves and not several) else -1
+    var width = r.keep_input(iw)
+    var g = r.gradient()
+    ref p = r.backward
+    if x >= 0:
+        x = p.values(x, call.in_ids[ii])
+    width = p.line(p.values(width, call.in_ids[iw]))
+    for k in range(count):  # small-loop(the filtered axes)
+        lines.widths.append(width if given == 1 else p.narrow(width, 0, k, 1))
+    var levels = List[Int]()  # by filtered axis, c
+    if moves:
+        var one = p.full([1], Float32(1))
+        for k in range(count):  # small-loop(the filtered axes)
+            if k > 0 and given == 1 and radii[k] == radii[0]:
+                levels.append(levels[0])
+                continue
+            var level = lines.line(p, one, 0, k, 2, String("nearest"), String("0.0"))
+            levels.append(p.reshape(level, List[Int](length=rank, fill=1)))
+    var slopes = List[Int](length=count, fill=-1)
+    if root:
+        g = p.div(g, y)
+    for term in range(count if several else 1):  # small-loop(the filtered axes)
+        var orders = List[Int]()
+        for k in range(count):  # small-loop(as above)
+            if several:
+                orders.append((1 if root else 2) if k == term else 0)
+            else:
+                orders.append(Int(asked[k]))
+        # what each pass reads, and the last one's answer
+        var seen = List[Int]()
+        if x >= 0:
+            seen.append(x)
+            for k in range(count):  # small-loop(the passes)
+                if k == count - 1 and not several:
+                    seen.append(y)
+                else:
+                    seen.append(lines.line(p, seen[k], axes[k], k, orders[k], lines.modes[axes[k]], lines.cval))
+        var pulled = p.mul(g, seen[count]) if root else g
+        for back in range(count):  # small-loop(the passes, the last first)
+            var k = count - 1 - back
+            if moves:
+                var up = lines.line(p, seen[k], axes[k], k, orders[k] + 2, lines.modes[axes[k]], lines.cval)
+                var moved = p.sub(up, p.mul(seen[k + 1], levels[k]))
+                var slope = p.sum(p.line(p.mul(pulled, moved)), [0])
+                slopes[k] = slope if slopes[k] < 0 else p.add(slopes[k], slope)
+            if k > 0 or r.wants(ii):
+                pulled = _line_back(p, lines, pulled, k, orders[k])
+        if r.wants(ii):
+            r.give(ii, pulled)
+    if not moves:
+        return True
+    var total = slopes[0]
+    if given == 1:
+        for k in range(1, count):  # small-loop(the filtered axes)
+            total = p.add(total, slopes[k])
+    else:
+        total = p.join(slopes, 0)
+    r.give(iw, p.reshape(p.mul(total, width), call.in_shapes[iw].dims()))
     return True
 
 
