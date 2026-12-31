@@ -1,8 +1,7 @@
 # Orthogonal distance regression (`mojolearn.odr`)
 
 A model y = f(beta, x) fitted to n observations with errors in x and in y, or an implicit model f(beta, x) = 0, over a saved `mojolearn.ops`
-program. `scipy.odr` is deprecated since SciPy 1.17 and its removal is announced for 1.19 (https://docs.scipy.org/doc/scipy/reference/odr.html);
-this interface keeps SciPy's names of 1.16. Code: `src/odr/`; schema: `src/core/schema/functions/odr.json`; verify tests: `src/core/schema/verify_lanes.d/odr_w1239.json`; the
+program. The names are those of `scipy.odr`; what is the same and what is not stands in one place, "Compatibility with SciPy" below. Code: `src/odr/`; schema: `src/core/schema/functions/odr.json`; verify tests: `src/core/schema/verify_lanes.d/odr_w1239.json`; the
 unit `odr`.
 
 | public name | what it answers |
@@ -113,20 +112,44 @@ backward keeps beta: `odr_vjp` begins at it, so its own fit takes the few iterat
 BY HAND. y = b x through the origin, x = (2, 1), y = (1, 2): F(b) = b^2 Sxy + b (w Sxx - Syy) - w Sxy = 0 with 5, 5 and 4 gives b = 1, F' = 8, and db/dy = 2 y / 8,
 db/dx = -2 x / 8, db/dw = -(Sxx - Sxy) / 8.
 
-## Widths and differences from SciPy
+## Compatibility with SciPy
+
+WHOSE NAMES. The classes, functions, parameters, `Output` fields, `job` digits and `info` numbers are those of `scipy.odr` in SciPy 1.16. SciPy has
+deprecated that module since 1.17 and announced its removal for 1.19, in favour of the package `odrpack`
+(https://docs.scipy.org/doc/scipy/reference/odr.html). `mojolearn.odr` keeps the interface and does not depend on SciPy. The keyword order of
+`odr.odr` is the documented one, `ifixx` before `ifixb`.
+
+WHAT DIFFERS.
+
+| subject | SciPy and ODRPACK | here |
+|---|---|---|
+| the model | a Python function | a saved `mojolearn.ops` program in a `UserObjective`; `fjacb` and `fjacd` are programs too, and a program's `fjacb` answers (q p, n) |
+| ready models | `unilinear`, `quadratic`, `exponential`, `multilinear` are objects | the same in Python, Julia, R and MATLAB; in C++, Rust, Go, Mojo and Lean a call without arguments. `polynomial(order)` is a function everywhere; order is 64 at most |
+| derivatives | `deriv` 0 and 1 are forward and central differences | exact, unless `stpb`, `stpd` or `ndigit` asks for the differences; their steps are then ODRPACK's |
+| `restart(iter)` | goes on from the last run; `OdrError` before a `run` | the same. In Python an `ODR` keeps its last `Output` as `output` and goes on from it; every other language gives that `Output`'s `work` as `last_work` |
+| `work` | ODRPACK's whole workspace, its fields named by `work_ind` | delta, beta and the step's numbers, which is what a restart needs; no copies of the other fields, no factors or scales, no `work_ind` |
+| `rel_error` without `ndigit` | measured: the model at five points about beta0 | the same measure. The exact derivatives do not use it; SciPy's difference steps do |
+| end of an implicit fit | the penalty is 1000 or more and the parameters' change over a pass is within `partol` | the penalty's part of the sum is within `sstol` of the corrections' part. `info` ends in 2, or in 4 at the iteration limit, as ODRPACK's |
+| `maxit` of an implicit model | the page says 50, the program takes 100 | 100 |
+| `inv_condnum` | estimated, of a triangle with reordered columns | computed, of the triangle without the reordering: the same quantity, other digits |
+| `delta0` | an argument of `ODR` | of `odr.odr` too; `del_init` with the errors at the head of `work` is taken as well |
+| `set_job` out of range | leaves the digit as it was | refused in words |
+| observations that read each other's x | a wrong derivative in x, without a word | refused in words ("A program of all the observations") |
+| arrays | float64 | float32, but for `work`; the fit itself is in float64 |
+| not taken | | printed reports and files (`iprint`, `errfile`, `rptfile`, `overwrite`), `estimate`, `meta`, `iwork`: refused in words |
+
+WHAT THE NUMBERS ARE CHECKED AGAINST. ODRPACK's published definitions (the paper and the guide under References, and the ODRPACK source that SciPy 1.18
+ships: degrees of freedom, scales, difference steps, `info`) and values worked by hand from them, on fits small enough to solve on paper: a line
+with errors in both variables, a covariance matrix of x, two responses, a circle as an implicit model, a held and an undetermined parameter. Each
+verify test states its arithmetic. The gradients are checked by hand on a line through the origin and against central differences of the fit. No
+expected value is an output of SciPy.
+
+## Widths
 
 The fit is in float64 on every column, the second derivatives of the gradient and every array but `work` in float32. A float64 is its 64-bit word
 (core/d64_words.mojo): the host, NVIDIA and AMD take their double unit on it, Apple's GPU, which has none, correctly rounded integer arithmetic
 (core/soft_f64.mojo). One body calls the same operations in the same order on all of them, every product is pinned and every fused one asked for by
 name, and IEEE-754 fixes each result, so the words are the same.
-
-SciPy's deriv 0 and 1 are the exact derivative here unless steps are asked for. `work` holds what a restart needs and not the rest of ODRPACK's array,
-which `work_ind` names: copies of the other fields, factors, scales. `delta0` is an argument of `odr.odr`; SciPy's way, `del_init` with the errors
-at the head of `work`, is taken too. An argument out of range is refused, where `set_job` of SciPy leaves the digit as it was. `restart(iter)` before
-`run()` raises `OdrError`, as SciPy's. In Python the ready models are objects, `odr.unilinear`, and an `ODR` keeps its last `Output` as `output`, which the
-next `restart` goes on from, as SciPy's; Julia, R and MATLAB have the objects, C++, Rust, Go, Mojo and Lean a call without arguments, and every one of
-them gives `restart` the `Output`'s `work` as `last_work`. Refused in words: printed reports and files, `estimate`, `meta`,
-`iwork`.
 
 ## References
 
