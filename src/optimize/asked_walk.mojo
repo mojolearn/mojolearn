@@ -276,4 +276,5 @@ def walk_asked[OP: Int, DEVICE: Bool](call: SearchCall, var a: List[Float32], q:
     solve.close()
     if kept.there:
         kept.hold(solve.run)
+        return kept.told(2 * n, hop_row(n), count)  # lane w1278: the rows' own words; the kept vectors stay
     return solve.run.words(0, total)
