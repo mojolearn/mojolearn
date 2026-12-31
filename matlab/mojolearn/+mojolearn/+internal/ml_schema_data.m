@@ -4693,7 +4693,8 @@ s.family = 'ENSEMBLE';
 s.param_names = {'estimator', 'numeric_mode', 'device'};
 s.param_types = {'estimator', 'str|None', 'str|None'};
 s.readings = {'estimator', '', ''};
-s.attributes = {'classes_', 'n_features_in_'};
+s.attributes = {'classes_', 'n_features_in_', 'estimator_'};
+s.states = {'estimator_'};
 s.method_names = {'fit', 'predict', 'predict_proba', 'predict_log_proba', 'decision_function', 'transform', 'inverse_transform', ...
     'score_samples', 'score'};
 s.method_info = cell(1, 9);
@@ -9613,7 +9614,8 @@ s.family = 'SURVX';
 s.param_names = {'penalizer', 'l1_ratio', 'alpha', 'ties', 'device'};
 s.param_types = {'float|array', 'float', 'float', 'str', 'str|None'};
 s.readings = {'', '', '', '', ''};
-s.attributes = {'causes_', 'params_', 'standard_errors_', 'n_samples_', 'n_features_in_', 'fitters_'};
+s.attributes = {'causes_', 'params_', 'standard_errors_', 'baseline_hazard_', 'norm_mean_', 'baseline_timeline_', 'n_samples_', ...
+    'n_features_in_', 'fitters_'};
 s.states = {'fitters_'};
 s.as_names = {'n_samples_', 'n_features_in_'};
 s.as_dtypes = [3, 3];

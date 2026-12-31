@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1015109767321762753LL
+#define MOJOLEARN_SCHEMA_HASH 66968997120585019LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -6277,6 +6277,7 @@
  * FrozenEstimator attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [k] labels
  *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   estimator_             mojolearn_estimator_result scalar I64
  */
 
 #define MOJOLEARN_EST_GEE "GEE"
@@ -12911,6 +12912,9 @@
  *   causes_                MOJOLEARN_BLOCK_FAMILY [c] F64
  *   params_                MOJOLEARN_BLOCK_FAMILY+1 [c,p] F64
  *   standard_errors_       MOJOLEARN_BLOCK_FAMILY+2 [c,p] F64
+ *   baseline_hazard_       MOJOLEARN_BLOCK_FAMILY+3 [c,u] F64
+ *   norm_mean_             MOJOLEARN_BLOCK_FAMILY+4 [p] F64
+ *   baseline_timeline_     MOJOLEARN_BLOCK_FAMILY+5 [u] F64
  *   n_samples_             MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
  *   fitters_               MOJOLEARN_BLOCK_FAMILY+40 scalar I64

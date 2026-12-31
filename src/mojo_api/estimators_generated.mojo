@@ -313,7 +313,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1015109767321762753
+comptime MOJO_API_SCHEMA_HASH = 66968997120585019
 
 
 trait MojolearnModel:
@@ -24137,6 +24137,10 @@ struct FrozenEstimator(MojolearnModelFile, Movable):
     def n_features_in_(self) raises -> Int:
         """Number of features the estimator was fitted on (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
+
+    def estimator_(self) raises -> AttributeAnswer:
+        """The fitted estimator it holds: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("estimator_"))
 
     def classes_text(self) raises -> List[String]:
         """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
@@ -59262,6 +59266,18 @@ struct CauseSpecificCoxFitter(MojolearnModelFile, Movable):
     def standard_errors_(self) raises -> List[Float64]:
         """Their standard errors (shape [c,p], F64)."""
         return self.member.attribute_f64(String("standard_errors_"))
+
+    def baseline_hazard_(self) raises -> List[Float64]:
+        """Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means) (shape [c,u], F64)."""
+        return self.member.attribute_f64(String("baseline_hazard_"))
+
+    def norm_mean_(self) raises -> List[Float64]:
+        """Column means of the rows (shape [p], F64)."""
+        return self.member.attribute_f64(String("norm_mean_"))
+
+    def baseline_timeline_(self) raises -> List[Float64]:
+        """The rows' unique times, the default times of predict_cumulative_incidence (shape [u], F64)."""
+        return self.member.attribute_f64(String("baseline_timeline_"))
 
     def n_samples_(self) raises -> Int:
         """Number of subjects (shape scalar, I64)."""

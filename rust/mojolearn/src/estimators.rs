@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1015109767321762753;
+pub const SCHEMA_HASH: i64 = 66968997120585019;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -11354,6 +11354,7 @@ impl FrozenEstimator {
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_FROZENESTIMATOR__SCORE.get()?, x.into(), y, Some(options));
         #[doc = " The estimator's class labels (a classifier) (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of features the estimator was fitted on (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The fitted estimator it holds: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
     }
 
     crate::runtime::estimator_members!("FrozenEstimator", ["cpu", "gpu"], ["identical", "fast"]);
@@ -33031,6 +33032,9 @@ impl CauseSpecificCoxFitter {
         #[doc = " The distinct causes, ascending (`[c]`, F64)."] ro causes_() -> Matrix<f64> = attribute_matrix(c"causes_");
         #[doc = " Coefficients of every cause's model (`[c,p]`, F64)."] ro params_() -> Matrix<f64> = attribute_matrix(c"params_");
         #[doc = " Their standard errors (`[c,p]`, F64)."] ro standard_errors_() -> Matrix<f64> = attribute_matrix(c"standard_errors_");
+        #[doc = " Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means) (`[c,u]`, F64)."] ro baseline_hazard_() -> Matrix<f64> = attribute_matrix(c"baseline_hazard_");
+        #[doc = " Column means of the rows (`[p]`, F64)."] ro norm_mean_() -> Matrix<f64> = attribute_matrix(c"norm_mean_");
+        #[doc = " The rows' unique times, the default times of predict_cumulative_incidence (`[u]`, F64)."] ro baseline_timeline_() -> Matrix<f64> = attribute_matrix(c"baseline_timeline_");
         #[doc = " Number of subjects (`scalar`, I64)."] ro n_samples_() -> i64 = attribute_i64(c"n_samples_");
         #[doc = " Covariates (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Cause -> its fitted Cox model (`scalar`, I64).\n\n Python's dict keyed by `causes_`, as (key, value) pairs in order."] ro fitters_() -> Vec<(String, Estimator)> = present_named(c"fitters_");

@@ -2618,6 +2618,7 @@ _DOC_LINES = (
     '66pc4jqm    centered : bool, default=False',
     "66pxlnlg        lifelines' summary column 'z'.",
     '66rq3mxj        value : array (I32)',
+    "66wuaneh        Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means).",
     '66xb64zj            reads.',
     "673tvovs        names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. The other metrics take no keyword.",
     '677j6osm        The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol',
@@ -11369,6 +11370,7 @@ _DOC_LINES = (
     'lvol2mhwThe nearest fitted samples of each row of `X`, as `NearestNeighbors.kneighbors`: `(distances, indices)`,',
     'lvq7izsf    opset : scalar',
     "lvrwn2or        The proposal's standard deviation. Warmup does not tune it.",
+    'lvsclsks    baseline_hazard_ : array of shape [c,u]',
     'lvsqisog        Added to the variance; positive.',
     'lvylnnxb        "largest_cluster".',
     'lvyrnmy7Append a 2-D average pool: the mean of each `kernel_size` square window, moved by `stride` (None:',
@@ -16439,6 +16441,7 @@ _DOC_LINES = (
     "tv3i3ox5        Must be None: the step's launches are this library's own choice (one step body); True or False is refused.",
     'tv5a55v7        Another name for seed; give one of them. Also takes a `RandomStream`: each fit draws its next seed from the',
     'tv5s6zzd            values), so there is no check to skip.',
+    "tv5vl3cb        The rows' unique times, the default times of predict_cumulative_incidence.",
     'tv6lm4n4        Must be None (a Python callable is not run during sampling).',
     'tv6qc6ihThe learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).',
     'tvcosriz        Seed in [0, 2**64). None (the default) is the fixed seed 0: with no seed the draws are the same on every',
@@ -17478,6 +17481,7 @@ _DOC_LINES = (
     "visnsg3u        None or 'NFC'.",
     "visrbwht        it, the estimator's own score elsewhere.",
     'vitpbmbl        Set by `extend`: the list each new row joined.',
+    'viwgxnhd        The fitted estimator it holds.',
     'vixlxqto            quantile times their standard deviation.',
     'vizbdizv        The X knots of the fitted step function.',
     "vj6t3xr2        given, as PyTorch Geometric's cached (for transductive learning, where the graph never changes); x must keep",
@@ -30326,12 +30330,12 @@ _M_FrozenEstimator_score = _Method('FrozenEstimator', 'score', 0)
 
 
 class FrozenEstimator(_Estimator):
-    __doc__ = _doc('5jteo5cf 4oymiquy 7xsph6zn 6r2dzv7n fmqilta3 twsxm2o7 rz5gwlpy jxhom2ux olclnuyz imwu57dg lgfk4vta ys2qiyw2 hjqyhq43 won2hgqx 4oymiquy xouz4rcz 6r2dzv7n yo54sr5i 4szm5u3n eysheftc qqfolibc', 4)
+    __doc__ = _doc('5jteo5cf 4oymiquy 7xsph6zn 6r2dzv7n fmqilta3 twsxm2o7 rz5gwlpy jxhom2ux olclnuyz imwu57dg lgfk4vta ys2qiyw2 hjqyhq43 won2hgqx 4oymiquy xouz4rcz 6r2dzv7n yo54sr5i 4szm5u3n eysheftc qqfolibc hqddqout viwgxnhd', 4)
 
     _NAME = 'FrozenEstimator'
     _PARAMS = ('estimator', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_features_in_', 'estimator_')
     _FIT = _M_FrozenEstimator_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -30370,6 +30374,7 @@ class FrozenEstimator(_Estimator):
 
     classes_ = _Attribute('classes_', 1, -1, "The estimator's class labels (a classifier).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features the estimator was fitted on.')
+    estimator_ = _ResultAttribute('estimator_', 'The fitted estimator it holds.')
 _set_docs(FrozenEstimator, (('fit', '5wzho7tr xcrfildy 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('predict', 'wvtw3v4o 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 7qxariqo', 8), ('predict_proba', 'kpr3a6zm 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 64lyfgda', 8), ('predict_log_proba', '6pbt6x4c 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 64lyfgda', 8), ('decision_function', 'ikjlezp6 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 5vtbt6bc', 8), ('transform', 'yb2bjlje 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks oy6vnfu3', 8), ('inverse_transform', 'iw3xm4sy 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks cyvi2i36', 8), ('score_samples', 'omim3xuh 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks y7kerdgj', 8), ('score', 'erpseu5v 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 2wityj32 t6var5o7 4oymiquy tl2sewna llg5vgks d4ecsulz', 8),), _doc)
 
 
@@ -47239,13 +47244,13 @@ _K_M_CauseSpecificCoxFitter_predict_cumulative_incidence = ((b'times', 'float|ar
 
 
 class CauseSpecificCoxFitter(_Estimator):
-    __doc__ = _doc('u7onknue 4oymiquy 7xsph6zn 6r2dzv7n svenocnw ioafyv22 kymdtxm2 4bagpof6 lp2qs5ye brms5kea hqvz7vbq k4753ovg lgfk4vta vi7vsrqg jn2plp7l 4oymiquy xouz4rcz 6r2dzv7n 75wobfwr exx6t3gy kwhcs4uc 2yt4ayak vmb2tyci y3xkpufq byxt6nzh k7kif6yg eysheftc 67agj22b axbgk25i 6sury2b6', 4)
+    __doc__ = _doc('u7onknue 4oymiquy 7xsph6zn 6r2dzv7n svenocnw ioafyv22 kymdtxm2 4bagpof6 lp2qs5ye brms5kea hqvz7vbq k4753ovg lgfk4vta vi7vsrqg jn2plp7l 4oymiquy xouz4rcz 6r2dzv7n 75wobfwr exx6t3gy kwhcs4uc 2yt4ayak vmb2tyci y3xkpufq lvsclsks 66wuaneh cuacalhg jfqfgtyt c72dc6in tv5vl3cb byxt6nzh k7kif6yg eysheftc 67agj22b axbgk25i 6sury2b6', 4)
 
     _NAME = 'CauseSpecificCoxFitter'
     _PARAMS = ('penalizer', 'l1_ratio', 'alpha', 'ties', 'device')
     _VALUE_TYPES = {'penalizer': 'float|array'}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('causes_', 'params_', 'standard_errors_', 'n_samples_', 'n_features_in_', 'fitters_')
+    _ATTRIBUTE_NAMES = ('causes_', 'params_', 'standard_errors_', 'baseline_hazard_', 'norm_mean_', 'baseline_timeline_', 'n_samples_', 'n_features_in_', 'fitters_')
     _FIT = _M_CauseSpecificCoxFitter_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -47264,6 +47269,9 @@ class CauseSpecificCoxFitter(_Estimator):
     causes_ = _Attribute('causes_', 1, -1, 'The distinct causes, ascending.')
     params_ = _Attribute('params_', 2, -1, "Coefficients of every cause's model.")
     standard_errors_ = _Attribute('standard_errors_', 2, -1, 'Their standard errors.')
+    baseline_hazard_ = _Attribute('baseline_hazard_', 2, -1, "Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means).")
+    norm_mean_ = _Attribute('norm_mean_', 1, -1, 'Column means of the rows.')
+    baseline_timeline_ = _Attribute('baseline_timeline_', 1, -1, "The rows' unique times, the default times of predict_cumulative_incidence.")
     n_samples_ = _Attribute('n_samples_', 0, 3, 'Number of subjects.')
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Covariates.')
     fitters_ = _KeyedAttribute('fitters_', 'Cause -> its fitted Cox model.')

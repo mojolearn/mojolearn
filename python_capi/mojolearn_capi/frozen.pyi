@@ -5,7 +5,7 @@
 from typing import Literal
 from typing_extensions import Self
 from ._runtime import _SavedEstimator
-from ._typing import ArrayLike, Estimator, NDArray
+from ._typing import ArrayLike, Estimator, NDArray, NestedValue
 
 __all__ = [
     'FrozenEstimator',
@@ -44,3 +44,5 @@ class FrozenEstimator(_SavedEstimator):
     """The estimator's class labels (a classifier)."""
     n_features_in_: int
     """Number of features the estimator was fitted on."""
+    estimator_: NestedValue
+    """The fitted estimator it holds."""
