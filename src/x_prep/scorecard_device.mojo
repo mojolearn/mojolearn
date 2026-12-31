@@ -69,6 +69,18 @@ def _x_in(ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[DTyp
     return words^
 
 
+def _codes_in(ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
+    """`_x_in` of the int32 codes of a target: the slot of labels coded on the device (x_prep/lent_labels.mojo), else the
+    one upload."""
+    var slot = fold_x_slot(word)
+    if slot != FOLD_X_NONE and count > 0:
+        return device_view[DType.int32](ctx, Int(X_PREP_STORE.get_or_create_ptr()[].ptr(slot, count)), count)
+    var words = ctx.enqueue_create_buffer[DType.int32](max(count, 1))
+    if count > 0:
+        ctx.enqueue_copy(dst_buf=words, src_ptr=_i(word))
+    return words^
+
+
 def _answer_in[D: DType](ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[D]:
     """The buffer an operation writes `count` 4-byte words of an answer to: the resident slot a negative address word
     names (the entry's own device answer), else a buffer of the call's, copied home by the caller."""
@@ -493,9 +505,7 @@ def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     var ctx = x_prep_ctx()
     var cvw = d * n if has_cat != 0 else 1
     var dx = _x_in(ctx, a[unsafe_offset=0], n * d)
-    var dy = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
-    if n > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=_i(a[unsafe_offset=1]))
+    var dy = _codes_in(ctx, a[unsafe_offset=1], n)
     # the kinds, and after them the fit's option words when it has some (x_prep/scorecard.mojo SCX_*)
     var kind_words = d
     if p[unsafe_offset=SCQ_METHOD] >= SC_MORE:
@@ -732,10 +742,7 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
     var d1 = _x_in(ctx, a[unsafe_offset=0], n1 * d)
     # (audit w1241a: the second sample as the first, the words of a slot read where they lie; with labels there is none, one word)
     var d2 = _x_in(ctx, a[unsafe_offset=1], 0 if labelled else n2 * d)
-    var dlab = ctx.enqueue_create_buffer[DType.int32](max(n1, 1) if labelled else 1)
-    if labelled:
-        if n1 > 0:
-            ctx.enqueue_copy(dst_buf=dlab, src_ptr=_i(a[unsafe_offset=1]))
+    var dlab = _codes_in(ctx, a[unsafe_offset=1], n1 if labelled else 0)
     var du = ctx.enqueue_create_buffer[DType.uint64](max(d * total, 1))
     # the exact p-value's edge row and column per column (x_prep/scorecard.mojo sc_ks_exact_words: n1 + n2 + 2)
     var stride = total + 2
@@ -791,9 +798,7 @@ def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     var units = nent * nch
     var ctx = x_prep_ctx()
     var dx = _x_in(ctx, a[unsafe_offset=0], n * pf)
-    var dy = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
-    if n > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=_i(a[unsafe_offset=1]))
+    var dy = _codes_in(ctx, a[unsafe_offset=1], n)
     var db = ctx.enqueue_create_buffer[DType.float32](max(k, 1))
     ctx.enqueue_copy(dst_buf=db, src_ptr=_f(a[unsafe_offset=2]))
     var drow = ctx.enqueue_create_buffer[DType.float32](max(SC_LOGIT_ROW * n, 1))

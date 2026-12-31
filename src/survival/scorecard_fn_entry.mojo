@@ -85,6 +85,7 @@ from core.fn_entry_kit import (  # one set of entry helpers (lane W2-CORE folded
     FnResult, field_bytes, field_f64, field_i64, field_vector, field_matrix, field_text, fields_mint, fn_array, fn_numbers,
 )
 from x_prep.ks_there import ks_there
+from x_prep.lent_labels import lent_label_codes
 from x_prep.stats_lent import StatsLent
 from core.fn_words import fn_word_int
 from x_prep.axis_plan import _axes_named
@@ -102,7 +103,8 @@ from x_prep.scorecard import (
     sc_psi_oi_stride, sc_psi_of_stride,
 )
 # lane wiring-rows (parity-main G08 W2 edge): LogitInferenceResults.conf_int at another level, the fit's own body
-from x_prep.scorecard import SC_COV_HC2, ScF, sc_logit_conf_int, sc_ndtri
+from x_prep.scorecard import SC_COV_HC2, ScF, sc_logit_conf_int, sc_logit_level, sc_ndtri
+from survival.conf_int_lent import conf_int_lent
 # lane w1047: the inference of a class-weighted or multinomial fit
 from core.class_weight_plan import class_weight_text_key
 from core.member_class_weight import member_cw_counts
@@ -188,10 +190,19 @@ def _capacity(need: Int, capacity: Int, what: String) raises:
                     + "output holds " + String(capacity))
 
 
-def _binary_codes(y: Int, ny: Int, dtype: Int, n: Int, fn_name: String, mut codes: List[Int32]) raises -> MemberLabels:
+def _binary_codes(y: Int, ny: Int, dtype: Int, n: Int, fn_name: String, mut codes: List[Int32], mut rooms: LentAnswers,
+                  mut slots: LentSlots, mut word: Int) raises -> MemberLabels:
     """bindings/prep_scorecard_native_door.mojo `_binary_codes`: the codes of a binary target (the larger label is the
-    event, code 1: the encoder's classes are sorted), two classes, one per row."""
-    var labels = member_labels_encode(MemberMatrix(y, ny, 1, dtype), fn_name, codes)
+    event, code 1: the encoder's classes are sorted), two classes, one per row. `word`: what the table reads them by, the
+    address of `codes`, or, of a target lent on the device, a slot of codes made there, which `rooms` and `slots` own."""
+    var labels: MemberLabels
+    if on_device(dtype):
+        var at = 0
+        labels = lent_label_codes(rooms, y, dtype, ny, fn_name, at)
+        word = slots.word(at, ny, True)
+    else:
+        labels = member_labels_encode(MemberMatrix(y, ny, 1, dtype), fn_name, codes)
+        word = Int(codes.unsafe_ptr())
     if labels.count() != 2:
         raise Error("ValueError: " + fn_name + ": the target must hold exactly two classes")
     if ny != n:
@@ -675,7 +686,10 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     if n < 1 or d < 1:
         raise Error("ValueError: woe_binning: X must not be empty")
     var codes = List[Int32]()
-    var labels = _binary_codes(a[unsafe_offset=2], q[unsafe_offset=2], q[unsafe_offset=4], n, fn_name, codes)
+    var slots = LentSlots()  # (lane w911: X and y lent on the device reach the table as slots of the resident store)
+    var rooms = LentAnswers(True)  # (the codes of a lent y; nothing for a host one)
+    var coded = 0
+    var labels = _binary_codes(a[unsafe_offset=2], q[unsafe_offset=2], q[unsafe_offset=4], n, fn_name, codes, rooms, slots, coded)
     var kinds = List[Int32](length=d, fill=Int32(0))
     var has_cat = _kinds_of(a, q, d, kinds)
     var method = q[unsafe_offset=6]
@@ -757,9 +771,8 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     var cwords = d * n if has_cat != 0 else 1
     var cv = List[Float32](length=cwords, fill=Float32(0.0))
     var cb = List[Int32](length=cwords, fill=Int32(0))
-    var slots = LentSlots()  # (lane w911: X lent on the device reaches the table as a slot of the resident store)
     var x = slots.word(a[unsafe_offset=1], n * d, on_device(q[unsafe_offset=_WB_X_DTYPE]))
-    var addresses: List[Int] = [x, Int(codes.unsafe_ptr()), Int(kinds.unsafe_ptr()), special,
+    var addresses: List[Int] = [x, coded, Int(kinds.unsafe_ptr()), special,
                                 Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr()), Int(cv.unsafe_ptr()),
                                 Int(cb.unsafe_ptr())]
     var ints: List[Int] = [n, d, s, method_word, m_max, min_prebin, min_bin, max_bin, min_nb, max_nb, trend, counts[2],
@@ -770,6 +783,7 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     var floats: List[Float64] = [diff, critical * critical, Float64(q[unsafe_offset=15]), f[unsafe_offset=8]]
     _call(table, SC_OP_BIN_FIT, addresses, ints, floats)
     slots.keep()
+    _ = rooms^
     _ = len(codes)
     _ = labels.count()
     _fixed_kept(outi, outf, kinds, d, oi, of_)
@@ -1523,15 +1537,18 @@ def _scorecard_ks(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
     var fn_name = String("scorecard_ks")
     var n = q[unsafe_offset=1]
     var codes = List[Int32]()
-    var labels = _binary_codes(a[unsafe_offset=1], q[unsafe_offset=0], q[unsafe_offset=2], n, fn_name, codes)
+    var slots = LentSlots()  # (lane w911: the labels and the scores lent on the device, read there; ints 2, 3 their dtype words)
+    var rooms = LentAnswers(True)  # (the codes of lent labels; nothing for host ones)
+    var coded = 0
+    var labels = _binary_codes(a[unsafe_offset=1], q[unsafe_offset=0], q[unsafe_offset=2], n, fn_name, codes, rooms, slots, coded)
     var outi = List[Int32](length=SC_KS_OI, fill=Int32(0))
     var outf = List[Float32](length=SC_KS_OF, fill=Float32(0.0))
-    var slots = LentSlots()  # (lane w911: the scores lent on the device, read there; ints 3 their dtype word)
-    var addresses: List[Int] = [slots.word(a[unsafe_offset=2], n, on_device(q[unsafe_offset=3])), Int(codes.unsafe_ptr()),
+    var addresses: List[Int] = [slots.word(a[unsafe_offset=2], n, on_device(q[unsafe_offset=3])), coded,
                                 Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
     var ints: List[Int] = [n, 0, 1, SC_KS_TWO_SIDED, SC_KS_AUTO, 1, 0, 0]
     _call(table, SC_OP_KS, addresses, ints, List[Float64]())
     slots.keep()
+    _ = rooms^
     _ = len(codes)
     _ = labels.count()
     _put_f64(a[unsafe_offset=3], Float64(outf[0]))
@@ -1866,7 +1883,8 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
 
 # ---- logistic_conf_int (lane wiring-rows, parity-main G08 W2 edge)
 #
-# a  1 params (f32 k, or k x j of a multinomial fit), 2 bse (f32 kb x jb); ints 0 k, 1 kb, 2 j, 3 jb; floats 0 alpha
+# a  1 params (f32 k, or k x j of a multinomial fit), 2 bse (f32 kb x jb); ints 0 k, 1 kb, 2 j, 3 jb, 4 and 5 the two arrays'
+#    dtype words (lent on the device: survival/conf_int_lent.mojo); floats 0 alpha
 # RESULT (minted): conf_int (float32 (k, 2), or (j, k, 2)): params -/+ z(1 - alpha / 2) bse by x_prep/scorecard.mojo
 #    `sc_logit_conf_int`, the quantile and bounds logistic_inference's own interval uses (one body), so a level gives
 #    the bits the fit gives at it. Host, O(k) over the parameters (origin/main's door ran it on the host too).
@@ -1883,6 +1901,17 @@ def _logistic_conf_int(a: _IP, q: _IP, f: _FP) raises -> Int:
     if q[unsafe_offset=1] != each or max(q[unsafe_offset=3], 1) != rows_of:
         raise Error("ValueError: conf_int: params and bse differ in length")
     var k = each * rows_of
+    if k > 0 and (on_device(q[unsafe_offset=4]) or on_device(q[unsafe_offset=5])):
+        var left = LentAnswers(True)
+        var at = left.alloc(8 * k)
+        conf_int_lent(a[unsafe_offset=1], on_device(q[unsafe_offset=4]), a[unsafe_offset=2], on_device(q[unsafe_offset=5]),
+                      sc_logit_level(Float32(alpha)), each, rows_of, at)
+        var there = List[ResultArray]()
+        var shape: List[Int] = [k, 2]
+        if rows_of > 1:
+            shape = [rows_of, each, 2]
+        there.append(left.field(0, String("conf_int"), MEMBER_F32, shape))
+        return fields_mint(there^)
     var f_ci = field_bytes(2 * k, MEMBER_F32)
     if k > 0:
         sc_logit_conf_int(k, Float32(alpha), ScF(unsafe_from_address=a[unsafe_offset=1]), ScF(unsafe_from_address=a[unsafe_offset=2]),
