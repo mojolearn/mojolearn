@@ -75,7 +75,7 @@ from autograd.rule_text import rule_array_names, rule_cut, rule_row, rule_value_
 # vocabulary (autograd/function_rules_expr.mojo imports them for every formula): data, read here as the expressions read it
 from autograd.function_rule_steps import _add_at, _counting, _formula, _index, _spread
 from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
-from autograd.function_node_words import OPS_FUNCTION
+from autograd.function_node_words import OPS_FUNCTION, FN_KEPT_NUMBER
 from autograd.function_rule_parts import STATED_LINEAR
 from autograd.rule_door import RuleAsk, RULE_OP_INLINE, rule_door_call
 from core.json_schema_value import json_number_value  # `stated_number`
@@ -402,7 +402,7 @@ def stated_open(call: RuleCall, mut r: RuleBuild, side: Int, outputs: List[Int],
     """The statement of the backward (`side` 0: what it reads is saved, the incoming gradient follows) or of the guard (1),
     whose program it takes from `r` until `stated_close`. `outputs`: the function's other outputs the statement reads
     (`others`), of the extents `dims` (none: a number, a tensor of rank 0); a number plus STATED_WHOLE: an output of whole
-    numbers, read as their float values."""
+    numbers, read as their float values; FN_KEPT_NUMBER: the function's kept output (lane w1310: dmd.cdmd_fit's matrix)."""
     var s = RuleStatement(call, side)
     for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
         s.needs.append(r.wants(call.array_inputs[k]))
@@ -411,7 +411,7 @@ def stated_open(call: RuleCall, mut r: RuleBuild, side: Int, outputs: List[Int],
             s.given.append(r.keep_input(call.array_inputs[k]))
         s.answer = r.keep_answer()
         for k in range(len(outputs)):  # small-loop(the function's other outputs)
-            if outputs[k] >= STATED_WHOLE:
+            if outputs[k] >= STATED_WHOLE and outputs[k] != FN_KEPT_NUMBER:
                 s.others.append(r.keep_whole_output(outputs[k] - STATED_WHOLE, dims[k]))
             else:
                 s.others.append(r.keep_output(outputs[k], dims[k]))
@@ -422,7 +422,7 @@ def stated_open(call: RuleCall, mut r: RuleBuild, side: Int, outputs: List[Int],
             s.given.append(call.array_inputs[k])
         s.answer = r.n
         for k in range(len(outputs)):  # small-loop(the function's other outputs)
-            if outputs[k] >= STATED_WHOLE:
+            if outputs[k] >= STATED_WHOLE and outputs[k] != FN_KEPT_NUMBER:
                 var words = r.guard.output(r.n, outputs[k] - STATED_WHOLE, dims[k])
                 s.others.append(r.guard.values(words, True))
             else:

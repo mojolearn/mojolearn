@@ -15,7 +15,7 @@ from core.native_descriptor_call import native_descriptor_report
 from x_prep.host.padjust_host import sc_padjust_host, sc_multitest_host
 from x_prep.scorecard_table import (
     SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OP_PADJUST,
-    SC_OP_MULTITEST, SC_OP_MLOGIT, SC_OP_KS_LENT, sc_ops_check_spans,
+    SC_OP_MULTITEST, SC_OP_MLOGIT, SC_OP_KS_LENT, SC_OP_LABELS_LENT, sc_ops_check_spans,
 )
 from core.step_words import StepInt32s
 from x_prep.scorecard_mlogit import (
@@ -543,7 +543,7 @@ def scorecard_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             sc_multitest_host(a, p)
         elif operation == SC_OP_MLOGIT:
             sc_mlogit_host(a, p, f)
-        elif operation == SC_OP_KS_LENT:
+        elif operation == SC_OP_KS_LENT or operation == SC_OP_LABELS_LENT:
             raise Error("RuntimeError: scorecard ops: a CPU library was lent an array on a device")
         else:
             sc_logit_host(a, p, f)

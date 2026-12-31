@@ -1,0 +1,10 @@
+diff --git a/vi/adjoint_cells.mojo b/vi/adjoint_cells.mojo
+--- a/vi/adjoint_cells.mojo
++++ b/vi/adjoint_cells.mojo
+@@ -86,5 +86,5 @@
+     var held = False
+     if kind == OP_CLIPPED_ADAM:
+-        held = _size(g) > num[unsafe_offset=VN_CLIP]
++        held = _size(g) < _NONE  # SABOTAGE (w1313-held-gradient-moves)
+     var after = w.unsafe_offset(vs(spec, VO_HIST) + (q.a0 + 1) * 3 * np)
+     var b1 = num[unsafe_offset=VN_B1]

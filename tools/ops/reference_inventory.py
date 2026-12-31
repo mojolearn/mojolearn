@@ -59,6 +59,7 @@ REASONS = {
     "dataset": "a demonstration dataset",
     "display": "a display",
     "object_protocol": "a Python callback or object protocol",
+    "not_raised": "an exception or a warning of what does not happen here",
     OWED: "owed: to be written",
 }
 SERVED = "served"

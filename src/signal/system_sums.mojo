@@ -12,9 +12,9 @@ __add__, __neg__, __sub__ and __truediv__), operations 13 .. 17 of the table "mo
   17 system_negated   -H: -C, -D
 
 REQUEST: the system at the table's A, B, C, D, dt (addresses 5 .. 9); the other one's at 0 .. 4, or K at 0; word 119 which
-form. The matrices' products, sums and scalings are the steps of signal/system_cells.mojo over one run of float64 words, on the
-host's cores with the other changes of form or, of arrays that lie on the device (THERE, lane w1281), there, where the answers
-stay; every product pinned. CARE: once per call. No state."""
+form. The matrices' products, sums and scalings are the steps of signal/system_cells.mojo over one run of float64 words on the
+library's column (signal/form_run.mojo), and the answers stay on the device when an array of the call lies there; every product
+pinned. CARE: once per call. No state."""
 from core.d64_words import dw
 from core.fn_entry_kit import FN_F64, FnArray, FnIntPtr, FnResult, fn_array
 from core.fn_words import fn_word_int
@@ -72,7 +72,7 @@ def _sized(a: FnIntPtr, q: FnIntPtr, first: Int, at: Int) raises -> _States:
     return _States(n, inputs, outputs, at)
 
 
-def _laid[THERE: Bool](mut t: FormRun[THERE], s: _States, a: FnIntPtr, q: FnIntPtr, first: Int) raises:
+def _laid[DEVICE: Bool](mut t: FormRun[DEVICE], s: _States, a: FnIntPtr, q: FnIntPtr, first: Int) raises:
     var places: List[Int] = [s.at, s.b(), s.c(), s.d()]
     for k in range(4):  # small-loop(the four matrices)
         t.numbers(places[k], _array(a, q, first + k))
@@ -84,13 +84,13 @@ def _step(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> Float64:
     return one_number(x) if line_given(x, String("dt")) > 0 else 0.0
 
 
-def _place[THERE: Bool](mut t: FormRun[THERE], dst: Int, width: Int, row: Int, col: Int, block: Int, rows: Int, cols: Int,
+def _place[DEVICE: Bool](mut t: FormRun[DEVICE], dst: Int, width: Int, row: Int, col: Int, block: Int, rows: Int, cols: Int,
                         sign: Float64) raises:
     """The matrix at `block` (rows x cols), or its negative, into the one of `width` columns at `dst`, from (row, col) on."""
     t.run.run[SC_BLOCK](rows * cols, rows * cols, StepArgs(block, cols, dst + row * width + col, width, d0=dw(sign)))
 
 
-def _answered[THERE: Bool](mut t: FormRun[THERE], s: _States) raises -> FnResult:
+def _answered[DEVICE: Bool](mut t: FormRun[DEVICE], s: _States) raises -> FnResult:
     var names: List[String] = ["A", "B", "C", "D"]
     var made = FnResult(names^, List[Int](length=4, fill=FN_F64))
     t.answer(made, 0, s.at, [s.n, s.n], FORM_WORDS)
@@ -101,7 +101,7 @@ def _answered[THERE: Bool](mut t: FormRun[THERE], s: _States) raises -> FnResult
     return made^
 
 
-def _joined[THERE: Bool](a: FnIntPtr, q: FnIntPtr, series: Bool, sign: Float64) raises -> FnResult:
+def _joined[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, series: Bool, sign: Float64) raises -> FnResult:
     """13 and 14: the system s and the other one, t, in one."""
     var s = _sized(a, q, 5, FORM_HEAD)
     var t = _sized(a, q, 0, FORM_HEAD + s.words())
@@ -116,7 +116,7 @@ def _joined[THERE: Bool](a: FnIntPtr, q: FnIntPtr, series: Bool, sign: Float64) 
     var n = s.n + t.n
     var made = _States(n, t.inputs, s.outputs, t.at + t.words())
     var product = made.at + made.words()  # (one of the two systems' matrices at a time)
-    var run = FormRun[THERE](product + (s.n + s.outputs) * (t.n + t.inputs), 1)
+    var run = FormRun[DEVICE](product + (s.n + s.outputs) * (t.n + t.inputs), 1)
     _laid(run, s, a, q, 5)
     _laid(run, t, a, q, 0)
     run.run.clear(made.at, made.words())
@@ -139,7 +139,7 @@ def _joined[THERE: Bool](a: FnIntPtr, q: FnIntPtr, series: Bool, sign: Float64) 
     return _answered(run, made)
 
 
-def _weighed[THERE: Bool](a: FnIntPtr, q: FnIntPtr, form: Int) raises -> FnResult:
+def _weighed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, form: Int) raises -> FnResult:
     """15: s K (form 0), K s (1) or s / k (2)."""
     var s = _sized(a, q, 5, FORM_HEAD)
     var x = _array(a, q, 0)
@@ -148,7 +148,7 @@ def _weighed[THERE: Bool](a: FnIntPtr, q: FnIntPtr, form: Int) raises -> FnResul
     matrix_shaped(x, String("K"), rows, cols)
     if x.rank() < 2 and rows * cols == 1:  # a number, or the array of one that stands for it in a language without 0-d ones
         var at_k = s.at + s.words()
-        var run = FormRun[THERE](at_k + 1, 1)
+        var run = FormRun[DEVICE](at_k + 1, 1)
         _laid(run, s, a, q, 5)
         run.numbers(at_k, x)
         var over = 1 if form == 2 else 0
@@ -166,7 +166,7 @@ def _weighed[THERE: Bool](a: FnIntPtr, q: FnIntPtr, form: Int) raises -> FnResul
                     + String(cols) + ",)"))
     var at_k = s.at + s.words()
     var made = _States(s.n, cols if form == 0 else s.inputs, s.outputs if form == 0 else rows, at_k + rows * cols)
-    var run = FormRun[THERE](made.at + made.words(), 1)
+    var run = FormRun[DEVICE](made.at + made.words(), 1)
     _laid(run, s, a, q, 5)
     run.numbers(at_k, x)
     copied(run, s.at, made.at, s.n * s.n)
@@ -181,7 +181,7 @@ def _weighed[THERE: Bool](a: FnIntPtr, q: FnIntPtr, form: Int) raises -> FnResul
     return _answered(run, made)
 
 
-def _moved[THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, form: Int) raises -> FnResult:
+def _moved[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, form: Int) raises -> FnResult:
     """16 and 17: a gain added to D, and the output's sign changed."""
     var s = _sized(a, q, 5, FORM_HEAD)
     var rows = 0
@@ -193,7 +193,7 @@ def _moved[THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, form: Int) rai
             raise Error("ValueError: Cannot add systems with incompatible dimensions (" + _shape(s.outputs, s.inputs)
                         + " and " + _shape(rows, cols) + ")")
     var at_k = s.at + s.words()
-    var run = FormRun[THERE](at_k + rows * cols, 1)
+    var run = FormRun[DEVICE](at_k + rows * cols, 1)
     _laid(run, s, a, q, 5)
     if operation == SA_NEGATED or form == 2:
         scaled(run, s.c(), s.c(), s.outputs * (s.n + s.inputs), -1.0)
@@ -203,11 +203,11 @@ def _moved[THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, form: Int) rai
     return _answered(run, s)
 
 
-def system_sum[THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+def system_sum[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """Operations SA_SERIES .. SA_LAST (module note): A, B, C, D."""
     var form = fn_word_int(q, _FORM)
     if operation <= SA_PARALLEL:
-        return _joined[THERE](a, q, operation == SA_SERIES, -1.0 if form == 1 else 1.0)
+        return _joined[DEVICE](a, q, operation == SA_SERIES, -1.0 if form == 1 else 1.0)
     if operation == SA_SCALE:
-        return _weighed[THERE](a, q, form)
-    return _moved[THERE](operation, a, q, form)
+        return _weighed[DEVICE](a, q, form)
+    return _moved[DEVICE](operation, a, q, form)

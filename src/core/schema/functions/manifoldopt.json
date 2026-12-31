@@ -1,17 +1,18 @@
 {
   "module": "manifoldopt",
-  "declares": {"repeatable": ["euclidean", "positive", "sphere", "oblique", "stiefel", "grassmann", "special_orthogonal_group", "unitary_group", "symmetric_positive_definite", "psd_fixed_rank", "elliptope", "fixed_rank_embedded", "product", "dimension", "typical_dist", "inner_product", "norm", "dist", "projection", "embedding", "euclidean_to_riemannian_gradient", "euclidean_to_riemannian_hessian", "retraction", "exp", "log", "transport", "pair_mean", "manifold_vjp"]},
+  "declares": {"repeatable": ["euclidean", "positive", "sphere", "oblique", "stiefel", "grassmann", "special_orthogonal_group", "unitary_group", "symmetric_positive_definite", "psd_fixed_rank", "elliptope", "fixed_rank_embedded", "product", "make_problem", "dimension", "typical_dist", "inner_product", "norm", "dist", "projection", "embedding", "euclidean_to_riemannian_gradient", "euclidean_to_riemannian_hessian", "retraction", "exp", "log", "transport", "pair_mean", "manifold_vjp"]},
   "source": "lane w1300 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01): optimization over manifolds. The names of the manifolds, of their operations and of the optimizers, their parameters and defaults are Pymanopt's public interface; the mathematics and what differs are in docs/families/manifoldopt.md.",
-  "note": "manifoldopt/manifoldopt_entry.mojo states the request. A manifold is a table of 6 whole numbers a factor (manifoldopt/words.mojo); its classes are \"objects\" that hold the table, and stand for it where a function takes a manifold. The table is read on the host: it says which operations a call runs and holds no data. A cost is a UserObjective's state handle, as optimize.minimize's.",
+  "note": "manifoldopt/manifoldopt_entry.mojo states the request. A manifold is a table of 6 whole numbers a factor (manifoldopt/words.mojo); its classes are \"objects\" that hold the table, and stand for it where a function takes a manifold. The table is read on the host: it says which operations a call runs and holds no data. A cost is a UserObjective's state handle, as optimize.minimize's. A problem (manifoldopt/problem.mojo) is the two as one array, which a Problem holds and an optimizer takes; a recorded call may state cost and manifold apart, where its text holds them.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.manifoldopt.functions.v1", "host": "manifoldopt/manifoldopt_entry.mojo manifoldopt_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 100, "floats": 16},
+      "entry": {"table": "mojolearn.manifoldopt.functions.v1", "host": "manifoldopt/manifoldopt_entry.mojo manifoldopt_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 108, "floats": 16},
       "dims": {}, "entry_result": true,
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
       "manifold": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The manifold: an object of this module such as Sphere(3), or the table that manifoldopt.sphere(3) answers. A description of whole numbers, read on the host: it says which operations run and holds no data."},
+      "problem": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "optional": true, "pack": {"address": 7}, "rank_pack": {"int": 97}, "extents_pack": {"int": 100}, "doc": "The problem: a Problem(manifold, cost), or the array that make_problem answers. None: cost and manifold say it apart. A description of whole numbers, read on the host: it holds the manifold and the cost's program, which say what a call runs."},
       "point": {"role": "data", "device_read": ["F64", "F32"], "dtype_pack": {"int": 65}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "A point of the manifold, or a batch of them with the batch's axes in front. A point of a product, and of FixedRankEmbedded, is flat: its parts one after another."},
       "second": {"role": "data", "device_read": ["F64", "F32"], "dtype_pack": {"int": 66}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The operation's second array."},
       "third": {"role": "data", "device_read": ["F64", "F32"], "dtype_pack": {"int": 67}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The operation's third array."},
@@ -55,7 +56,7 @@
       "name": "positive", "entry": {"operation": 2},
       "doc": "The m x n matrices of positive numbers, with the metric that measures a change as a share of the number: the table that manifoldopt.Positive(m, n) holds. Its geodesics are x exp(t u / x), and the distance of x and y is the length of log x - log y. Example: dist(positive(1), [[1]], [[2.718281828]]) is 1.",
       "signature": ["m", "n", "*", "k", "device"], "arrays": [],
-      "params": [{"like": "n", "name": "m", "doc": "The rows."}, {"like": "p", "name": "n", "required": false, "default": 1, "doc": "The columns."}, {"like": "copies", "name": "k"}, "device"],
+      "params": [{"like": "n", "name": "m", "doc": "The rows."}, {"like": "copies", "name": "n", "pack": {"int": 93}, "kind_texts": ["", "TypeError: mojolearn.manifoldopt: n must be an int, got float", "TypeError: mojolearn.manifoldopt: n must be an int, got bool", "TypeError: mojolearn.manifoldopt: n must be an int, got str", "TypeError: mojolearn.manifoldopt: n must be an int, got NoneType"], "doc": "The columns."}, {"like": "copies", "name": "k"}, "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
     },
     {
@@ -74,7 +75,7 @@
     },
     {
       "name": "stiefel", "entry": {"operation": 5},
-      "doc": "The n x p matrices with orthonormal columns, with the metric of the space around them: the table that manifoldopt.Stiefel(n, p) holds. It has an exponential, and no logarithm in closed form. Example: dimension(stiefel(3, 2)) is 3.",
+      "doc": "The n x p matrices with orthonormal columns, with the metric of the space around them: the table that manifoldopt.Stiefel(n, p) holds. Its logarithm is found by shooting along geodesics, for points within a distance of about 2. Example: dimension(stiefel(3, 2)) is 3.",
       "signature": ["n", "p", "*", "k", "retraction", "device"], "arrays": [],
       "params": ["n", "p", {"like": "copies", "name": "k"}, "retraction", "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
@@ -116,7 +117,7 @@
     },
     {
       "name": "elliptope", "entry": {"operation": 11},
-      "doc": "The correlation matrices of n variables of rank k, each by an n x k matrix Y with rows of length 1 and Y Y' the matrix: the table that manifoldopt.Elliptope(n, k) holds. A cost over it must depend on Y Y' alone. It has a retraction, and no exponential in closed form. Example: dimension(elliptope(3, 2)) is 2.",
+      "doc": "The correlation matrices of n variables of rank k, each by an n x k matrix Y with rows of length 1 and Y Y' the matrix: the table that manifoldopt.Elliptope(n, k) holds. A cost over it must depend on Y Y' alone. It has an exponential, and no logarithm in closed form. Example: dimension(elliptope(3, 2)) is 2.",
       "signature": ["n", "k", "*", "device"], "arrays": [],
       "params": ["n", {"like": "rank", "name": "k"}, "device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The manifold's table."}]
@@ -130,11 +131,19 @@
     },
     {
       "name": "product", "entry": {"operation": 13},
-      "doc": "The product of two manifolds, whose points are pairs: the table that manifoldopt.Product(first, second) holds. A product is a manifold, so products of more are products of products: Product(Product(a, b), c). A point is flat, the first manifold's numbers and then the second's, and so are a tangent and the inputs of a cost. Example: dimension(product(sphere(3), stiefel(4, 2))) is 7.",
-      "signature": ["first", "second", "*", "device"], "python_given": {"first": {"array": "first"}, "second": {"array": "second"}},
-      "arrays": [{"like": "manifold", "name": "first", "doc": "The first manifold, or its table."}, {"like": "manifold", "name": "second", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The second manifold, or its table."}],
+      "doc": "The product of a list of manifolds, whose points hold a point of each: the table that manifoldopt.Product(manifolds) holds. A point is flat, the numbers of the first manifold's point and then those of the next, and so are a tangent and the inputs of a cost. A product may be one of the list. Example: dimension(product([sphere(3), stiefel(4, 2)])) is 7.",
+      "signature": ["manifolds", "*", "device"],
+      "arrays": [{"name": "manifolds", "role": "data", "list": true, "python_list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.manifoldopt.Product: manifolds must hold at least one manifold", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 7}, "doc": "The manifolds, or their tables, a list."}],
       "params": ["device"],
       "outputs": [{"name": "manifold", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The product's table."}]
+    },
+    {
+      "name": "make_problem", "entry": {"operation": 39}, "takes_estimator": true, "python_required": ["cost"],
+      "doc": "A cost over a manifold as one array, what manifoldopt.Problem(manifold, cost) holds and the optimizers take. It holds the manifold, the cost's program and its further numbers. Example: steepest_descent(make_problem(sphere(3), cost)).",
+      "signature": ["manifold", "cost", "*", "args", "device"], "python_given": {"manifold": {"array": "manifold"}},
+      "arrays": ["manifold", {"name": "args", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "Numbers for the inputs of the cost's program after the point, as an optimizer's args. The problem keeps them, so they are read on the host; for a gradient in them give them to the optimizer instead."}],
+      "params": ["cost", "device"],
+      "outputs": [{"name": "problem", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The problem as one array."}]
     },
     {
       "name": "dimension", "entry": {"operation": 14},
@@ -164,7 +173,7 @@
     },
     {
       "name": "dist", "entry": {"operation": 18},
-      "doc": "The length of the shortest path between two points along the manifold. Served by the manifolds that have a logarithm: not by Stiefel, PSDFixedRank, Elliptope and FixedRankEmbedded, which are refused in words. Example: dist(sphere(2), [1, 0], [0, 1]) is pi / 2.",
+      "doc": "The length of the shortest path between two points along the manifold. It is the length of log's answer, for the manifolds that have one: Elliptope and FixedRankEmbedded are refused in words. Of PSDFixedRank it is the Bures-Wasserstein distance of the two matrices. Example: dist(sphere(2), [1, 0], [0, 1]) is pi / 2.",
       "signature": ["manifold", "point_a", "point_b", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", {"like": "point", "name": "point_a"}, {"like": "second", "name": "point_b", "doc": "The other point."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distances, of the batch's shape."}]
@@ -206,14 +215,14 @@
     },
     {
       "name": "exp", "entry": {"operation": 24},
-      "doc": "The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Example: exp(sphere(2), [1, 0], [0, pi / 2]) is [0, 1].",
+      "doc": "The exponential map: the end of the geodesic that leaves a point along a tangent and has its length. FixedRankEmbedded, which has none in closed form, is refused in words. Example: exp(sphere(2), [1, 0], [0, pi / 2]) is [0, 1].",
       "signature": ["manifold", "point", "tangent_vector", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", "point", {"like": "second", "name": "tangent_vector", "doc": "A tangent at the point."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The points."}]
     },
     {
       "name": "log", "entry": {"operation": 25},
-      "doc": "The logarithm map: the shortest tangent at the first point whose exponential is the second. Stiefel, PSDFixedRank, Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. Example: log(sphere(2), [1, 0], [0, 1]) is [0, pi / 2].",
+      "doc": "The logarithm map: the shortest tangent at the first point whose exponential is the second. Of Stiefel it is found by geodesic shooting, and is not a number where the points are farther apart than that reaches, about 2. Of PSDFixedRank it leads to the second point turned as near to the first as it goes, which stands for the same matrix. Elliptope and FixedRankEmbedded, which have none in closed form, are refused in words. Where two points have several shortest paths (the two ends of a sphere's axis) it is not a number. Example: log(sphere(2), [1, 0], [0, 1]) is [0, pi / 2].",
       "signature": ["manifold", "point_a", "point_b", "*", "device"], "python_given": {"manifold": {"array": "manifold"}},
       "arrays": ["manifold", {"like": "point", "name": "point_a"}, {"like": "second", "name": "point_b", "doc": "The other point."}], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The tangents at point_a."}]
@@ -275,11 +284,11 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The products, tangents."}]
     },
     {
-      "name": "steepest_descent", "entry": {"operation": 33}, "takes_estimator": true, "python_required": ["cost"],
+      "name": "steepest_descent", "entry": {"operation": 33}, "takes_estimator": true,
       "result_class": {"name": "ManifoldOptimizerResult", "doc": "The result of an optimizer over a manifold: a mapping whose keys are also attributes.", "fields": ["point", "cost", "iterations", "stopping_criterion", "gradient_norm", "cost_evaluations"]},
       "doc": "Minimizes a cost over a manifold by steps along its negative Riemannian gradient (Pymanopt's SteepestDescent), each problem of a batch on its own, in 64-bit arithmetic, with the same iterates on every device. In a recording session the point and the cost have their gradients in args, by the implicit-function rule at the minimum, which must be an isolated one. stopping_criterion is 0 where the gradient is under min_gradient_norm, 1 at max_iterations, 2 at max_cost_evaluations, 3 where no step or only one under min_step_size lowers the cost, 4 where a value is not a number. Example: of the cost -x' A x on the sphere the point is the eigenvector of A's largest eigenvalue, and the cost minus that eigenvalue.",
-      "signature": ["cost", "manifold", "initial_point", "*", "args", "max_iterations", "min_gradient_norm", "min_step_size", "max_cost_evaluations", "max_time", "line_searcher", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "random_state", "device"], "python_given": {"manifold": {"array": "manifold"}},
-      "arrays": ["manifold", {"like": "point", "name": "initial_point", "optional": true, "doc": "Where each problem begins; its batch axes make a batch of problems. None: a random point of random_state."}, "args"],
+      "signature": ["problem", "initial_point", "*", "args", "max_iterations", "min_gradient_norm", "min_step_size", "max_cost_evaluations", "max_time", "line_searcher", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "random_state", "cost", "manifold", "device"], "python_given": {"problem": {"array": "problem"}, "manifold": {"array": "manifold"}},
+      "arrays": ["problem", {"like": "manifold", "optional": true, "doc": "In the place of problem, with cost: the manifold, an object of this module or its table."}, {"like": "point", "name": "initial_point", "optional": true, "doc": "Where each problem begins; its batch axes make a batch of problems. None: a random point of random_state."}, "args"],
       "params": ["cost", "max_iterations", "min_gradient_norm", "min_step_size", {"like": "max_cost_evaluations", "doc": "The most evaluations of the cost, alone or with its gradient, before the last iteration begins. None is 5000."}, "max_time", "line_searcher", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "random_state", "device"],
       "outputs": [
         {"name": "point", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The points found."},
@@ -291,11 +300,11 @@
       ]
     },
     {
-      "name": "conjugate_gradient", "entry": {"operation": 34}, "takes_estimator": true, "python_required": ["cost"],
+      "name": "conjugate_gradient", "entry": {"operation": 34}, "takes_estimator": true,
       "result_class": {"name": "ManifoldOptimizerResult", "doc": "The result of an optimizer over a manifold: a mapping whose keys are also attributes.", "fields": ["point", "cost", "iterations", "stopping_criterion", "gradient_norm", "cost_evaluations"]},
       "doc": "Minimizes a cost over a manifold by nonlinear conjugate gradients (Pymanopt's ConjugateGradient): each direction is the new negative gradient and beta times the last direction carried to the new point. Its results, its batches and its gradients in args are steepest_descent's. Example: of the cost -x' A x on the sphere the point is the eigenvector of A's largest eigenvalue.",
-      "signature": ["cost", "manifold", "initial_point", "*", "args", "beta_rule", "orth_value", "max_iterations", "min_gradient_norm", "min_step_size", "max_cost_evaluations", "max_time", "line_searcher", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "random_state", "device"], "python_given": {"manifold": {"array": "manifold"}},
-      "arrays": ["manifold", {"like": "point", "name": "initial_point", "optional": true, "doc": "Where each problem begins; its batch axes make a batch of problems. None: a random point of random_state."}, "args"],
+      "signature": ["problem", "initial_point", "*", "args", "beta_rule", "orth_value", "max_iterations", "min_gradient_norm", "min_step_size", "max_cost_evaluations", "max_time", "line_searcher", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "random_state", "cost", "manifold", "device"], "python_given": {"problem": {"array": "problem"}, "manifold": {"array": "manifold"}},
+      "arrays": ["problem", {"like": "manifold", "optional": true, "doc": "In the place of problem, with cost: the manifold, an object of this module or its table."}, {"like": "point", "name": "initial_point", "optional": true, "doc": "Where each problem begins; its batch axes make a batch of problems. None: a random point of random_state."}, "args"],
       "params": ["cost",
         {"name": "beta_rule", "type": "enum", "default": "HestenesStiefel", "pack": {"int": 83}, "spellings": {"FletcherReeves": 0, "HagerZhang": 1, "HestenesStiefel": 2, "PolakRibiere": 3, "LiuStorey": 4}, "enum_text": "ValueError: mojolearn.manifoldopt.conjugate_gradient: beta_rule {repr} is not one of 'FletcherReeves', 'HagerZhang', 'HestenesStiefel', 'PolakRibiere' and 'LiuStorey'", "kind_texts": ["TypeError: mojolearn.manifoldopt.conjugate_gradient: beta_rule must be a string, got int", "TypeError: mojolearn.manifoldopt.conjugate_gradient: beta_rule must be a string, got float", "TypeError: mojolearn.manifoldopt.conjugate_gradient: beta_rule must be a string, got bool", "", "TypeError: mojolearn.manifoldopt.conjugate_gradient: beta_rule must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "How much of the last direction is kept."},
         {"name": "orth_value", "type": "number", "default": null, "none": "nan", "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.manifoldopt.conjugate_gradient: orth_value must be a real number or None, got bool", "TypeError: mojolearn.manifoldopt.conjugate_gradient: orth_value must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "Powell's restart: the last direction is dropped where two gradients' product is this share of the new one's square or more. None: never (Pymanopt's inf)."},
@@ -303,11 +312,11 @@
       "outputs": {"like": "steepest_descent"}
     },
     {
-      "name": "trust_regions", "entry": {"operation": 35}, "takes_estimator": true, "python_required": ["cost"],
+      "name": "trust_regions", "entry": {"operation": 35}, "takes_estimator": true,
       "result_class": {"name": "ManifoldOptimizerResult", "doc": "The result of an optimizer over a manifold: a mapping whose keys are also attributes.", "fields": ["point", "cost", "iterations", "stopping_criterion", "gradient_norm", "cost_evaluations"]},
       "doc": "Minimizes a cost over a manifold by trust regions (Pymanopt's TrustRegions): each iteration minimizes the cost's second-order model within a radius by truncated conjugate gradients, with the Riemannian Hessian's products from the program's exact second derivatives, and the end is reached at a second-order rate. Its results, its batches and its gradients in args are steepest_descent's. Example: of the cost -x' A x on the sphere the point is the eigenvector of A's largest eigenvalue, to rounding.",
-      "signature": ["cost", "manifold", "initial_point", "*", "args", "mininner", "maxinner", "Delta_bar", "Delta0", "kappa", "theta", "rho_prime", "use_rand", "rho_regularization", "max_iterations", "min_gradient_norm", "max_time", "random_state", "device"], "python_given": {"manifold": {"array": "manifold"}},
-      "arrays": ["manifold", {"like": "point", "name": "initial_point", "optional": true, "doc": "Where each problem begins; its batch axes make a batch of problems. None: a random point of random_state."}, "args"],
+      "signature": ["problem", "initial_point", "*", "args", "mininner", "maxinner", "Delta_bar", "Delta0", "kappa", "theta", "rho_prime", "use_rand", "rho_regularization", "max_iterations", "min_gradient_norm", "max_time", "random_state", "cost", "manifold", "device"], "python_given": {"problem": {"array": "problem"}, "manifold": {"array": "manifold"}},
+      "arrays": ["problem", {"like": "manifold", "optional": true, "doc": "In the place of problem, with cost: the manifold, an object of this module or its table."}, {"like": "point", "name": "initial_point", "optional": true, "doc": "Where each problem begins; its batch axes make a batch of problems. None: a random point of random_state."}, "args"],
       "params": ["cost",
         {"name": "mininner", "type": "number", "default": 1, "integral_only": true, "pack": {"int": 86}, "kind_texts": ["", "TypeError: mojolearn.manifoldopt.trust_regions: mininner must be an int, got float", "TypeError: mojolearn.manifoldopt.trust_regions: mininner must be an int, got bool", "TypeError: mojolearn.manifoldopt.trust_regions: mininner must be an int, got str", "TypeError: mojolearn.manifoldopt.trust_regions: mininner must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The least inner iterations."},
         {"name": "maxinner", "type": "number", "default": null, "none": -1, "integral_only": true, "pack": {"int": 87}, "kind_texts": ["", "TypeError: mojolearn.manifoldopt.trust_regions: maxinner must be an int or None, got float", "TypeError: mojolearn.manifoldopt.trust_regions: maxinner must be an int or None, got bool", "TypeError: mojolearn.manifoldopt.trust_regions: maxinner must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most; None is the manifold's dimension."},
@@ -322,11 +331,11 @@
       "outputs": {"like": "steepest_descent"}
     },
     {
-      "name": "particle_swarm", "entry": {"operation": 36}, "takes_estimator": true, "python_required": ["cost"],
+      "name": "particle_swarm", "entry": {"operation": 36}, "takes_estimator": true,
       "result_class": {"name": "ManifoldOptimizerResult", "doc": "The result of an optimizer over a manifold: a mapping whose keys are also attributes.", "fields": ["point", "cost", "iterations", "stopping_criterion", "gradient_norm", "cost_evaluations"]},
-      "doc": "Looks for the least value of a cost over a manifold with a swarm of points (Pymanopt's ParticleSwarm), without derivatives: each particle moves on along its velocity, drawn to its own best point and to the swarm's by their logarithms. For a manifold that has a logarithm. The draws are those of random_state, the same on every device. It ends at max_iterations or max_cost_evaluations. Its results are steepest_descent's, gradient_norm not a number; polish its point with trust_regions. Example: particle_swarm(cost, Sphere(3), max_iterations=100).",
-      "signature": ["cost", "manifold", "initial_point", "*", "args", "population_size", "nostalgia", "social", "max_iterations", "max_cost_evaluations", "max_time", "random_state", "device"], "python_given": {"manifold": {"array": "manifold"}},
-      "arrays": ["manifold", {"like": "point", "name": "initial_point", "optional": true, "doc": "The first particle's place, the others being random; its batch axes make a batch of problems. None: a random point too."}, "args"],
+      "doc": "Looks for the least value of a cost over a manifold with a swarm of points (Pymanopt's ParticleSwarm), without derivatives: each particle moves on along its velocity, drawn to its own best point and to the swarm's by their logarithms. For a manifold that has a logarithm: all but Elliptope and FixedRankEmbedded. A place that no logarithm reaches, such as the sphere's other end, does not draw a particle in that iteration. The draws are those of random_state, the same on every device. It ends at max_iterations or max_cost_evaluations. Its results are steepest_descent's, gradient_norm not a number; polish its point with trust_regions. Example: particle_swarm(Problem(Sphere(3), cost), max_iterations=100).",
+      "signature": ["problem", "initial_point", "*", "args", "population_size", "nostalgia", "social", "max_iterations", "max_cost_evaluations", "max_time", "random_state", "cost", "manifold", "device"], "python_given": {"problem": {"array": "problem"}, "manifold": {"array": "manifold"}},
+      "arrays": ["problem", {"like": "manifold", "optional": true, "doc": "In the place of problem, with cost: the manifold, an object of this module or its table."}, {"like": "point", "name": "initial_point", "optional": true, "doc": "The first particle's place, the others being random; its batch axes make a batch of problems. None: a random point too."}, "args"],
       "params": ["cost",
         {"name": "population_size", "type": "number", "default": null, "none": -1, "integral_only": true, "pack": {"int": 88}, "kind_texts": ["", "TypeError: mojolearn.manifoldopt.particle_swarm: population_size must be an int or None, got float", "TypeError: mojolearn.manifoldopt.particle_swarm: population_size must be an int or None, got bool", "TypeError: mojolearn.manifoldopt.particle_swarm: population_size must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The particles; None is 10 times the dimension, 40 at most."},
         {"name": "nostalgia", "type": "number", "default": 1.4, "pack": {"float": 13}, "kind_texts": ["", "", "TypeError: mojolearn.manifoldopt.particle_swarm: nostalgia must be a real number, got bool", "TypeError: mojolearn.manifoldopt.particle_swarm: nostalgia must be a real number, got str", "TypeError: mojolearn.manifoldopt.particle_swarm: nostalgia must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How strongly a particle is drawn to its own best point."},
@@ -335,11 +344,11 @@
       "outputs": {"like": "steepest_descent"}
     },
     {
-      "name": "nelder_mead", "entry": {"operation": 37}, "takes_estimator": true, "python_required": ["cost"],
+      "name": "nelder_mead", "entry": {"operation": 37}, "takes_estimator": true,
       "result_class": {"name": "ManifoldOptimizerResult", "doc": "The result of an optimizer over a manifold: a mapping whose keys are also attributes.", "fields": ["point", "cost", "iterations", "stopping_criterion", "gradient_norm", "cost_evaluations"]},
-      "doc": "Looks for the least value of a cost over a manifold with Nelder and Mead's simplex of dimension + 1 points (Pymanopt's NelderMead), without derivatives: the worst corner is moved through the centroid of the others, along the manifold. For a manifold of a few dimensions that has a logarithm. It ends at max_iterations or max_cost_evaluations. Its results are steepest_descent's, gradient_norm not a number. Example: nelder_mead(cost, Sphere(2), max_iterations=60).",
-      "signature": ["cost", "manifold", "initial_point", "*", "args", "reflection", "expansion", "contraction", "max_iterations", "max_cost_evaluations", "max_time", "random_state", "device"], "python_given": {"manifold": {"array": "manifold"}},
-      "arrays": ["manifold", {"like": "point", "name": "initial_point", "optional": true, "doc": "The first corner, the others being random; its batch axes make a batch of problems. None: a random point too."}, "args"],
+      "doc": "Looks for the least value of a cost over a manifold with Nelder and Mead's simplex of dimension + 1 points (Pymanopt's NelderMead), without derivatives: the worst corner is moved through the centroid of the others, along the manifold. For a manifold of a few dimensions that has a logarithm. It ends at max_iterations or max_cost_evaluations. Its results are steepest_descent's, gradient_norm not a number. Example: nelder_mead(Problem(Sphere(2), cost), max_iterations=60).",
+      "signature": ["problem", "initial_point", "*", "args", "reflection", "expansion", "contraction", "max_iterations", "max_cost_evaluations", "max_time", "random_state", "cost", "manifold", "device"], "python_given": {"problem": {"array": "problem"}, "manifold": {"array": "manifold"}},
+      "arrays": ["problem", {"like": "manifold", "optional": true, "doc": "In the place of problem, with cost: the manifold, an object of this module or its table."}, {"like": "point", "name": "initial_point", "optional": true, "doc": "The first corner, the others being random; its batch axes make a batch of problems. None: a random point too."}, "args"],
       "params": ["cost",
         {"name": "reflection", "type": "number", "default": 1.0, "pack": {"float": 13}, "kind_texts": ["", "", "TypeError: mojolearn.manifoldopt.nelder_mead: reflection must be a real number, got bool", "TypeError: mojolearn.manifoldopt.nelder_mead: reflection must be a real number, got str", "TypeError: mojolearn.manifoldopt.nelder_mead: reflection must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How far past the centroid the worst corner is moved, in its distances from it."},
         {"name": "expansion", "type": "number", "default": 2.0, "pack": {"float": 14}, "kind_texts": ["", "", "TypeError: mojolearn.manifoldopt.nelder_mead: expansion must be a real number, got bool", "TypeError: mojolearn.manifoldopt.nelder_mead: expansion must be a real number, got str", "TypeError: mojolearn.manifoldopt.nelder_mead: expansion must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How far where that is the best point yet."},
@@ -348,11 +357,11 @@
       "outputs": {"like": "steepest_descent"}
     },
     {
-      "name": "problem_vjp", "entry": {"operation": 38}, "takes_estimator": true, "python_required": ["cost"],
+      "name": "problem_vjp", "entry": {"operation": 38}, "takes_estimator": true,
       "doc": "The gradient of a number through a cost over a manifold, given its gradient in the answer: the vector-Jacobian products a recording session runs backward. of='optimum': point is a minimum that an optimizer found and grad the gradient in it; the answer is the gradient in args, by the implicit-function rule: the Riemannian Hessian is solved with grad's tangent, and the derivative of the cost's gradient in args is taken along the solution. It holds at an isolated minimum; at a point that is none, or where the cost does not change along a direction, the answer is not a number. of='gradient': grad is the gradient in riemannian_gradient's answer; returns the gradient in point, and grad_args. of='hessian': grad is the gradient in riemannian_hessian's answer; returns the gradient in tangent_vector, whatever tangent that was. of='cost': grad is the gradient in the cost, a number a problem; returns the gradient in point, and grad_args. Example: the minimum of -a . x on the circle is a / |a|, so at a = (2, 0) a gradient of (0, 1) in the point gives (0, 0.5) in a.",
       "note": "manifoldopt/solve_cells.mojo; the rules of riemannian_gradient, riemannian_hessian and the optimizers are one call of it.",
-      "signature": ["cost", "manifold", "point", "grad", "args", "*", "of", "device"], "python_given": {"manifold": {"array": "manifold"}},
-      "arrays": ["manifold", "point", "grad", "args"],
+      "signature": ["point", "grad", "args", "*", "of", "problem", "cost", "manifold", "device"], "python_given": {"problem": {"array": "problem"}, "manifold": {"array": "manifold"}},
+      "arrays": ["problem", {"like": "manifold", "optional": true, "doc": "In the place of problem, with cost: the manifold, an object of this module or its table."}, "point", "grad", "args"],
       "params": ["cost", {"name": "of", "type": "enum", "default": "optimum", "pack": {"int": 90}, "spellings": {"optimum": 0, "gradient": 1, "hessian": 2, "cost": 3}, "enum_text": "ValueError: mojolearn.manifoldopt.problem_vjp: of {repr} is not one of 'optimum', 'gradient', 'hessian' and 'cost'", "kind_texts": ["TypeError: mojolearn.manifoldopt.problem_vjp: of must be a string, got int", "TypeError: mojolearn.manifoldopt.problem_vjp: of must be a string, got float", "TypeError: mojolearn.manifoldopt.problem_vjp: of must be a string, got bool", "", "TypeError: mojolearn.manifoldopt.problem_vjp: of must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "The answer grad is the gradient in."}, "device"],
       "outputs": [
         {"name": "gradient", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "With of='optimum' the gradient in args; of='gradient' and of='cost' that in point; of='hessian' that in tangent_vector."},
@@ -362,8 +371,8 @@
   ],
   "objects": [
     {
-      "name": "Product", "signature": ["first", "second", "*", "device"], "fit": "product", "keeps": ["manifold"], "stands_for": {"array": "manifold", "all_languages": true},
-      "doc": "The product of two manifolds, as Pymanopt's Product; products of more are products of products. A point is flat, the first manifold's numbers and then the second's. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). Example: m = Product(Sphere(3), Stiefel(4, 2)); m.dim is 7.",
+      "name": "Product", "signature": ["manifolds", "*", "device"], "fit": "product", "keeps": ["manifold"], "stands_for": {"array": "manifold", "all_languages": true},
+      "doc": "The product of a list of manifolds, as Pymanopt's Product. A point is flat, the numbers of the first manifold's point and then those of the next. Its methods are every manifold's: Sphere(3).retraction(point, tangent_vector). Example: m = Product([Sphere(3), Stiefel(4, 2)]); m.dim is 7.",
       "methods": [
         {"name": "dim", "function": "dimension", "signature": [], "property": true},
         {"name": "typical_dist", "function": "typical_dist", "signature": [], "property": true},
@@ -396,8 +405,8 @@
     {"name": "Elliptope", "makes": "Product", "fit": "elliptope", "keeps": ["manifold"], "doc": "The correlation matrices Y Y' of n variables of rank k, by their n x k factors Y with rows of length 1 (Pymanopt's Elliptope)."},
     {"name": "FixedRankEmbedded", "makes": "Product", "fit": "fixed_rank_embedded", "keeps": ["manifold"], "doc": "The m x n matrices of rank k, by their singular value decompositions u, s, vt, flat (Pymanopt's FixedRankEmbedded)."},
     {
-      "name": "Problem", "signature": ["manifold", "cost", "*", "args", "device"],
-      "doc": "A cost over a manifold (Pymanopt's Problem): its Riemannian gradient and Hessian at any point. The derivatives are formed from the cost's program, so none are given. An optimizer's run takes the cost and the manifold. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x).",
+      "name": "Problem", "signature": ["manifold", "cost", "*", "args", "device"], "fit": "make_problem", "keeps": ["problem"], "stands_for": {"array": "problem", "all_languages": true},
+      "doc": "A cost over a manifold (Pymanopt's Problem), which an optimizer's run takes, and its Riemannian gradient and Hessian at any point. cost is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point's numbers and then args'. The derivatives are formed from it, so none are given. Example: p = Problem(Sphere(3), cost); p.riemannian_gradient(x); SteepestDescent().run(p).point.",
       "methods": [
         {"name": "riemannian_gradient", "function": "riemannian_gradient", "signature": ["point"]},
         {"name": "riemannian_hessian", "function": "riemannian_hessian", "signature": ["point", "tangent_vector"]}
@@ -405,28 +414,28 @@
     },
     {
       "name": "SteepestDescent", "signature": ["*", "max_iterations", "min_gradient_norm", "min_step_size", "max_cost_evaluations", "max_time", "line_searcher", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "random_state", "device"],
-      "doc": "Steepest descent over a manifold (Pymanopt's SteepestDescent): the settings, and run(cost, manifold, initial_point) with them. Example: SteepestDescent(max_iterations=200).run(cost, Sphere(3)).point.",
-      "methods": [{"name": "run", "function": "steepest_descent", "signature": ["cost", "manifold", "initial_point", "args"]}]
+      "doc": "Steepest descent over a manifold (Pymanopt's SteepestDescent): the settings, and run(problem, initial_point) with them. args stand in the place of the problem's own. Example: SteepestDescent(max_iterations=200).run(Problem(Sphere(3), cost)).point.",
+      "methods": [{"name": "run", "function": "steepest_descent", "signature": ["problem", "initial_point", "args"], "needs": ["problem"]}]
     },
     {
       "name": "ConjugateGradient", "signature": ["*", "beta_rule", "orth_value", "max_iterations", "min_gradient_norm", "min_step_size", "max_cost_evaluations", "max_time", "line_searcher", "contraction_factor", "optimism", "sufficient_decrease", "max_line_search_iterations", "initial_step_size", "random_state", "device"],
-      "doc": "Conjugate gradients over a manifold (Pymanopt's ConjugateGradient): the settings, and run(cost, manifold, initial_point) with them. Example: ConjugateGradient(beta_rule='PolakRibiere').run(cost, Stiefel(5, 2)).point.",
-      "methods": [{"name": "run", "function": "conjugate_gradient", "signature": ["cost", "manifold", "initial_point", "args"]}]
+      "doc": "Conjugate gradients over a manifold (Pymanopt's ConjugateGradient): the settings, and run(problem, initial_point) with them. args stand in the place of the problem's own. Example: ConjugateGradient(beta_rule='PolakRibiere').run(Problem(Stiefel(5, 2), cost)).point.",
+      "methods": [{"name": "run", "function": "conjugate_gradient", "signature": ["problem", "initial_point", "args"], "needs": ["problem"]}]
     },
     {
       "name": "TrustRegions", "signature": ["*", "kappa", "theta", "rho_prime", "use_rand", "rho_regularization", "max_iterations", "min_gradient_norm", "max_time", "random_state", "device"],
-      "doc": "Trust regions over a manifold (Pymanopt's TrustRegions): the settings, and run(cost, manifold, initial_point, mininner=, maxinner=, Delta_bar=, Delta0=) with them. Example: TrustRegions().run(cost, Grassmann(10, 2)).point.",
-      "methods": [{"name": "run", "function": "trust_regions", "signature": ["cost", "manifold", "initial_point", "args", "mininner", "maxinner", "Delta_bar", "Delta0"]}]
+      "doc": "Trust regions over a manifold (Pymanopt's TrustRegions): the settings, and run(problem, initial_point, mininner=, maxinner=, Delta_bar=, Delta0=) with them. args stand in the place of the problem's own. Example: TrustRegions().run(Problem(Grassmann(10, 2), cost)).point.",
+      "methods": [{"name": "run", "function": "trust_regions", "signature": ["problem", "initial_point", "args", "mininner", "maxinner", "Delta_bar", "Delta0"], "needs": ["problem"]}]
     },
     {
       "name": "ParticleSwarm", "signature": ["*", "max_cost_evaluations", "max_iterations", "population_size", "nostalgia", "social", "max_time", "random_state", "device"],
-      "doc": "A particle swarm over a manifold (Pymanopt's ParticleSwarm): the settings, and run(cost, manifold, initial_point) with them. Example: ParticleSwarm(population_size=20).run(cost, Sphere(3)).point.",
-      "methods": [{"name": "run", "function": "particle_swarm", "signature": ["cost", "manifold", "initial_point", "args"]}]
+      "doc": "A particle swarm over a manifold (Pymanopt's ParticleSwarm): the settings, and run(problem, initial_point) with them. args stand in the place of the problem's own. Example: ParticleSwarm(population_size=20).run(Problem(Sphere(3), cost)).point.",
+      "methods": [{"name": "run", "function": "particle_swarm", "signature": ["problem", "initial_point", "args"], "needs": ["problem"]}]
     },
     {
       "name": "NelderMead", "signature": ["*", "max_cost_evaluations", "max_iterations", "reflection", "expansion", "contraction", "max_time", "random_state", "device"],
-      "doc": "Nelder and Mead's simplex over a manifold (Pymanopt's NelderMead): the settings, and run(cost, manifold, initial_point) with them. Example: NelderMead(max_iterations=100).run(cost, Sphere(2)).point.",
-      "methods": [{"name": "run", "function": "nelder_mead", "signature": ["cost", "manifold", "initial_point", "args"]}]
+      "doc": "Nelder and Mead's simplex over a manifold (Pymanopt's NelderMead): the settings, and run(problem, initial_point) with them. args stand in the place of the problem's own. Example: NelderMead(max_iterations=100).run(Problem(Sphere(2), cost)).point.",
+      "methods": [{"name": "run", "function": "nelder_mead", "signature": ["problem", "initial_point", "args"], "needs": ["problem"]}]
     }
   ]
 }

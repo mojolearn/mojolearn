@@ -1,0 +1,7 @@
+--- a/dmd/rule_parts.mojo
++++ b/dmd/rule_parts.mojo
+@@ -410,3 +410,3 @@
+     var apart = s.p.sub(s.p.reshape(eigs, [r, 1, 2]), s.p.reshape(own, [1, r, 2]))
+-    var less = s.p.scale(s.p.reshape(s.p.sum(s.p.mul(apart, apart), [2]), [r, r]), Float32(-1))
++    var less = s.p.reshape(s.p.sum(s.p.mul(apart, apart), [2]), [r, r])  # SABOTAGE w1310-rule-farthest-beside: a vector beside another's eigenvalue
+     var nearest = s.p.compare(RULE_EQ, less, s.p.largest(less, [1]))  # row j: a 1 at the place of the answered eigenvalue j

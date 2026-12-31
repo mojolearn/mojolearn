@@ -52,6 +52,7 @@
       "doc": "The points of the plane at which CZT(n, m, w, a)(x) samples, the points() of SciPy's CZT(n, m, w, a): czt_points(m, w, a) with m = n when it is None. complex128, the same on every machine. Example: czt_apply_points(4) is [1, 1j, -1, -1j].",
       "signature": ["n", "m", "w", "a", "*", "device"],
       "entry": {"table": "mojolearn.signal.extra.v1", "operation": 43, "host": "signal/extra_fn_entry.mojo signal_extra_fn_v1", "device": "signal/extra_fn_entry.mojo signal_extra_fn_v1"},
+      "device_answers": {"int": 69},
       "arrays": [
         {"name": "w", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: w of dtype code {dtype} is not a number", "doc": "The ratio between two points, one number; None is exp(-2j pi / m)."},
         {"name": "a", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: a of dtype code {dtype} is not a number", "doc": "The first point, one number; None is 1."}],
@@ -63,6 +64,7 @@
       "doc": "The points of the unit circle at which ZoomFFT(n, fn, m, fs=, endpoint=)(x) samples, the points() of SciPy's ZoomFFT: exp(2j pi f / fs) at its m frequencies f. complex128, the same on every machine. Example: zoom_fft_apply_points(4, 2) is [1, 1j, -1, -1j].",
       "signature": ["n", "fn", "m", "*", "fs", "endpoint", "device"],
       "entry": {"table": "mojolearn.signal.extra.v1", "operation": 44, "host": "signal/extra_fn_entry.mojo signal_extra_fn_v1", "device": "signal/extra_fn_entry.mojo signal_extra_fn_v1"},
+      "device_answers": {"int": 69},
       "aux_counts": [{"address": 6, "count": {"int": 60}}],
       "arrays": [],
       "params": ["n",

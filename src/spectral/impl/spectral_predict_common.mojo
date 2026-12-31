@@ -10,6 +10,9 @@ the host column (lane cgfin-c-cluster, 2026-10-02)."""
 from std.memory import bitcast
 
 from checks.numerics import ftz
+from kernel_methods.kernel_cells import (
+    PK_POLYNOMIAL, PK_POLYNOMIAL_REAL, PK_RBF, PK_LAPLACIAN, PK_CHI2, PK_ADDITIVE_CHI2, PK_KIND_COUNT, PK_MAX_INT_DEGREE,
+)
 
 
 #: DEVIATION 2860: a used column with `|1 + theta_c|` below this is refused.
@@ -22,30 +25,99 @@ comptime SPECTRAL_PREDICT_ONE_WAY_EDGE = Float32(0.5)
 comptime SPECTRAL_AFFINITY_NEAREST_NEIGHBORS = 0
 comptime SPECTRAL_AFFINITY_PRECOMPUTED = 1
 #: (lane w1087) exp(-gamma ||q - x_j||^2) of the query's and the training rows; the query shape's `n_neighbors` word, which
-#: this affinity does not read, carries -gamma (`spectral_scale_word`)
+#: this affinity does not read, carries the kernel's numbers (`spectral_kernel_numbers`)
 comptime SPECTRAL_AFFINITY_RBF = 2
 #: (lane w1087) the k nearest training rows by the caller's distances to them
 comptime SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS = 3
+#: (lane w1289) scikit-learn's other kernel names: this plus the kernel's code PK_* (kernel_methods/kernel_cells.mojo) in
+#: the word's low byte (as core/schema/spectral.json spells them), and above it the bits of a polynomial's degree, a
+#: float32 not below 0 (`spectral_kernel_affinity`). The numbers travel as those of 'rbf' do.
+comptime SPECTRAL_AFFINITY_KERNEL = 4
 
 comptime _FP = MutPointer[Float32, MutAnyOrigin]
 comptime _IP = MutPointer[Int32, MutAnyOrigin]
 
 
-def spectral_scale_word(gamma: Float64) -> Int:
-    """-gamma as the 'rbf' cell of the fit takes it (float32, flushed once), its bits as an integer word."""
-    return Int(bitcast[DType.uint32](ftz(Float32(-gamma))))
+@fieldwise_init
+struct SpectralKernel(ImplicitlyCopyable, Movable):
+    """The kernel an affinity of the rows is made with: `pair_kernel`'s kind and numbers, each flushed once."""
+
+    var kind: Int
+    var gamma: Float32
+    var coef0: Float32
+    var degree: Int
+    var degree_f: Float32
+    var whole: Bool
+    var odd: Bool
+
+
+def spectral_kernel_affinity(code: Int, degree: Float64) -> Int:
+    """The affinity word of the schema's affinity code: the code, and a polynomial's degree above its low byte."""
+    if code != SPECTRAL_AFFINITY_KERNEL + PK_POLYNOMIAL:
+        return code
+    return code | (Int(bitcast[DType.uint32](Float32(degree))) << 8)
+
+
+def spectral_kernel_numbers(gamma: Float64, coef0: Float64) -> Int:
+    """gamma and coef0 as the kernel's cell takes them (float32, flushed once), their bits in one integer word."""
+    var low = UInt64(bitcast[DType.uint32](ftz(Float32(gamma))))
+    var high = UInt64(bitcast[DType.uint32](ftz(Float32(coef0))))
+    return Int(bitcast[DType.int64](low | (high << 32)))
+
+
+def spectral_kernel_of(affinity: Int, numbers: Int) -> SpectralKernel:
+    """The kernel of an affinity word that `spectral_is_kernel` and its numbers. Once a fit or a predict."""
+    var words = bitcast[DType.uint64](Int64(numbers))
+    var gamma = bitcast[DType.float32](UInt32(words & 0xFFFFFFFF))
+    var coef0 = bitcast[DType.float32](UInt32(words >> 32))
+    if affinity == SPECTRAL_AFFINITY_RBF:
+        return SpectralKernel(PK_RBF, gamma, coef0, 0, Float32(0.0), False, False)
+    var kind = (affinity & 255) - SPECTRAL_AFFINITY_KERNEL
+    if kind != PK_POLYNOMIAL:
+        return SpectralKernel(kind, gamma, coef0, 0, Float32(0.0), False, False)
+    # a whole degree up to PK_MAX_INT_DEGREE is the repeated product, any other the power (spatial/distance_fn_entry.mojo's
+    # rule of the public polynomial_kernel); a float32 at or above 2^24 is whole and even
+    var degree = bitcast[DType.float32](UInt32(affinity >> 8))
+    var small = degree < Float32(16777216.0)
+    var whole = not small or Float32(Int(degree)) == degree
+    if whole and degree <= Float32(PK_MAX_INT_DEGREE):
+        return SpectralKernel(PK_POLYNOMIAL, gamma, coef0, Int(degree), degree, True, False)
+    return SpectralKernel(PK_POLYNOMIAL_REAL, gamma, coef0, 0, degree, whole, whole and small and Int(degree) % 2 == 1)
 
 
 @always_inline
-def spectral_scale_of(word: Int) -> Float32:
-    return bitcast[DType.float32](UInt32(word))
+def spectral_is_kernel(affinity: Int) -> Bool:
+    """The affinity is a kernel's value of every two rows ('rbf' and scikit-learn's other kernel names)."""
+    return affinity == SPECTRAL_AFFINITY_RBF or affinity >= SPECTRAL_AFFINITY_KERNEL
 
 
 @always_inline
 def spectral_reads_rows(affinity: Int) -> Bool:
     """The affinity is made of the rows themselves, so a query is a row of features and the state keeps the training rows;
     any other's query holds a value a training row."""
-    return affinity == SPECTRAL_AFFINITY_NEAREST_NEIGHBORS or affinity == SPECTRAL_AFFINITY_RBF
+    return affinity == SPECTRAL_AFFINITY_NEAREST_NEIGHBORS or spectral_is_kernel(affinity)
+
+
+def spectral_kernel_can_be_negative(kind: Int) -> Bool:
+    """The kernels whose value of two rows can be below 0; an exponential of a finite number is not."""
+    return kind != PK_RBF and kind != PK_LAPLACIAN and kind != PK_CHI2
+
+
+def spectral_kernel_needs_counts(affinity: Int) -> Bool:
+    """The chi-squared kernels, which are defined for row values that are not negative."""
+    return (affinity == SPECTRAL_AFFINITY_KERNEL + PK_CHI2
+            or affinity == SPECTRAL_AFFINITY_KERNEL + PK_ADDITIVE_CHI2)
+
+
+def spectral_kernel_negative_rows() -> String:
+    return String("ValueError: X contains negative values.")  # scikit-learn's chi2_kernel
+
+
+def spectral_kernel_negative() -> String:
+    """What a fit or a predict says of a kernel whose value of two rows is negative or not finite."""
+    return String("the kernel of two of the rows is negative or not finite, and a negative degree has no square root; an "
+        + "affinity is a similarity that is not negative, as scikit-learn's documentation asks: scale or shift the rows, "
+        + "or choose a kernel that is not negative ('rbf', 'laplacian', 'chi2')")
 
 
 @always_inline
@@ -141,10 +213,10 @@ def spectral_predict_validate(
     affinity: Int,
 ) raises:
     """The refusals both bindings raise, in one order and one wording."""
-    if affinity < SPECTRAL_AFFINITY_NEAREST_NEIGHBORS or affinity > SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS:
+    if affinity < SPECTRAL_AFFINITY_NEAREST_NEIGHBORS or (affinity & 255) >= SPECTRAL_AFFINITY_KERNEL + PK_KIND_COUNT:
         raise Error(
             "spectral_predict: affinity must be 0 (nearest_neighbors), 1"
-            " (precomputed), 2 (rbf) or 3 (precomputed_nearest_neighbors), got " + String(affinity)
+            " (precomputed), 2 (rbf), 3 (precomputed_nearest_neighbors) or a kernel's code from 4, got " + String(affinity)
         )
     if n_train < 2:
         raise Error("spectral_predict: the fitted model holds " + String(n_train) + " training rows")

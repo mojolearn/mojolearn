@@ -4,7 +4,7 @@
 2026-12-28, whose note says how a format's save and load are written): `mojolearn-spectral-1`. Read by the spectral unit
 only (spectral/archive_unit_spectral.mojo). Once per save or load, nothing per row."""
 from core.native_archive_read import NativeArchiveDecoded
-from core.native_archive_reader import NativeArchivePlan, native_archive_spectral_plan
+from core.native_archive_reader import NativeArchivePlan, archive_f64, archive_sized, native_archive_spectral_plan
 from core.native_archive_writer import native_archive_spectral_members, archive_add_named
 from core.native_archive_fields import native_archive_field_index  # (lane w709) eigen_solver
 from core.native_archive_write import NativeArchiveMember, archive_string
@@ -44,24 +44,29 @@ def archive_save_spectral(plan: MemberPlan, record: MemberSchemaRecord, state: I
     var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
     var n = diag.rows * diag.cols
     var k = values.rows * values.cols
-    var rbf = affinity == "rbf"
+    # 'rbf' (code 2) or another kernel's name (codes from 4: core/schema/spectral.json)
+    var kernel = affinity == "rbf" or archive_word_int(record, 8) >= 4
     var admitted = List[NativeArchiveMember]()
     admitted.append(archive_string(String("affinity"), affinity))
     admitted.append(archive_view_member(String("centroids"), centroids, [centroids.rows, centroids.cols]))
     admitted.append(archive_view_member(String("diag"), diag, [n]))
     admitted.append(archive_view_member(String("eigenvalues"), values, [k]))
     admitted.append(archive_view_member(String("eigenvectors"), vectors, [vectors.rows, vectors.cols]))
-    if rbf:  # (lane w1087: what the affinity of new rows is made with; in name order)
+    if kernel:  # (lane w1087: what the affinity of new rows is made with; in name order)
         admitted.append(archive_f64_scalar(String("gamma"), archive_word(record, 10)))
     admitted.append(archive_view_member(String("labels"), labels, [labels.rows * labels.cols]))
     var nf = 0
-    if rbf or affinity == "nearest_neighbors":
+    if kernel or affinity == "nearest_neighbors":
         var x = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 6, est)
         nf = x.cols
         admitted.append(archive_view_member(String("x"), x, [x.rows, x.cols]))
     var seed_none = archive_named_value(record, String("random_state")).kind == SCHEMA_VALUE_NONE
     var meta: List[Int] = [archive_word_int(record, 1), Int(archive_f64_at(scalars, 0, est)), archive_word_int(record, 4),
                            archive_word_int(record, 3), archive_word_bits(record, 6), 1 if seed_none else 0, n, nf]
+    if kernel and affinity != "rbf":
+        # (lane w1289) the polynomial's degree, and its and the sigmoid's coef0: optional members, as eigen_solver
+        archive_add_named(admitted, archive_f64_scalar(String("coef0"), archive_word(record, 14)))
+        archive_add_named(admitted, archive_f64_scalar(String("degree"), archive_word(record, 13)))
     if archive_named_value(record, String("eigen_solver")).kind == SCHEMA_VALUE_TEXT:
         # lane w709: eigen_solver, an optional member: a file without it (None, or written before it) loads as None, so
         # the format keeps its version
@@ -92,8 +97,13 @@ def archive_load_spectral(members: List[NativeArchiveDecoded], index: Int) raise
     load.put(String("eigen_tol"), archive_value_float(plan.reals[0]))
     var affinity = archive_saved_text(members, String("affinity"))
     load.put(String("affinity"), archive_value_text(affinity))
-    if affinity == "rbf":
+    if affinity != "nearest_neighbors" and affinity != "precomputed" and affinity != "precomputed_nearest_neighbors":
         load.put(String("gamma"), archive_value_float(plan.reals[1]))
+        if affinity != "rbf":  # (the estimator's own admission refuses a value out of range, as at a construction)
+            load.put(String("coef0"), archive_value_float(archive_f64(members[archive_sized(
+                members, "coef0", "<f8", 1, "mojolearn: model file field 'coef0' must hold one value")], 0)))
+            load.put(String("degree"), archive_value_float(archive_f64(members[archive_sized(
+                members, "degree", "<f8", 1, "mojolearn: model file field 'degree' must hold one value")], 0)))
     load.put(String("prediction_data"), archive_value_bool(True))
     if native_archive_field_index(members, "eigen_solver") >= 0:
         load.put(String("eigen_solver"), archive_value_text(archive_saved_text(members, String("eigen_solver"))))

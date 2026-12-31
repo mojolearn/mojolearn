@@ -409,10 +409,7 @@ def _elliptic_run(mut lent: StatsLent, d: Int, method: Int, a: FnIntPtr, q: FnIn
                   points: Int, singular: Bool, shape: List[Int], result: Int) raises -> Bool:
     """One program: the matrix taken apart by its factor or (`singular`) by its vectors (for the cdf by a factor that may have
     pivots of 0), and the method's answer minted, of `shape`; False, and nothing answered, where the matrix does not allow it."""
-    # (a second try is a program of its own: the first one's answer went with its fields)
-    lent.placed.clear()
-    lent.there.kept.clear()
-    lent.there.made.clear()
+    lent.again()  # (a second try is a program of its own: the first one's answer went with its fields)
     var who = _name(d)
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()

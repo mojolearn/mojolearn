@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_hdmr.mojo b/sensitivity/cells_hdmr.mojo
+--- a/sensitivity/cells_hdmr.mojo
++++ b/sensitivity/cells_hdmr.mojo
+@@ -319,3 +319,3 @@
+     if which == 2:
+-        made = _about_means(sums[unsafe_offset=2 * terms + u], mean, own[unsafe_offset=2], rows)
++        made = dmul(D64_TWO, _about_means(sums[unsafe_offset=2 * terms + u], mean, own[unsafe_offset=2], rows))  # SABOTAGE w1307-contribution-twice
+     else:

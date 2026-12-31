@@ -1,10 +1,10 @@
 diff --git a/x_neighbors/csgraph_flow.mojo b/x_neighbors/csgraph_flow.mojo
 --- a/x_neighbors/csgraph_flow.mojo
 +++ b/x_neighbors/csgraph_flow.mojo
-@@ -583,5 +583,5 @@
-             if (w & UInt32(0x7FFFFFFF)) != 0:
+@@ -604,5 +604,5 @@
+             if _dense_arc[WHOLE](w):
                  rows.unsafe_store(at, Int32(u))
                  cols.unsafe_store(at, Int32(v))
--                caps.unsafe_store(at, Int64(Int32(bitcast[DType.float32](w))))
+-                caps.unsafe_store(at, Int64(_dense_capacity[WHOLE](w)))
 +                caps.unsafe_store(at, Int64(1))  # SABOTAGE (w1283-capacity-one): every capacity is 1
                  at += 1

@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_pull.mojo b/sensitivity/cells_pull.mojo
+--- a/sensitivity/cells_pull.mojo
++++ b/sensitivity/cells_pull.mojo
+@@ -224,3 +224,3 @@
+         own[unsafe_offset=m] = dmul(weight, gap)
+-    own[unsafe_offset=classes] = dmul(weight, ddiv(total, squares))
++    own[unsafe_offset=classes] = D64_ZERO  # SABOTAGE w1307-class-share-held
+     own[unsafe_offset=classes + 1] = mean

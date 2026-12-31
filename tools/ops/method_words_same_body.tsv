@@ -21,6 +21,8 @@ functions/optimize.json	method	highs-ipm|interior-point	alias	SciPy's legacy nam
 xlinear.json	solver	highs-ipm|interior-point	alias	SciPy's legacy name of its interior-point method beside HiGHS's (QuantileRegressor hands its word to linprog); one interior-point body here (x_linear/quantile_lp.mojo QLP_IPM)
 functions/integrate_quad.json	rule	gauss-kronrod|gk21	alias	SciPy's cubature builds the same 21-point Gauss-Kronrod rule for both names
 functions/scorecard.json	mip_solver	bop|cbc	same-result	Under both names the optimum is found by this library's one exact dynamic programme
+functions/control.json	method	bilinear|tustin	alias	SciPy's cont2discrete, which c2d calls: Tustin's approximation is the bilinear transform
+functions/control.json	method	euler|forward_diff	alias	SciPy's cont2discrete, which c2d calls: Euler's method is forward differencing
 functions/signal_filters.json	ftype	bessel|bessel_phase	alias	SciPy's bessel_norms: 'bessel' is the phase normalization
 functions/signal_filters.json	ftype	butter|butterworth	alias	SciPy's filter_dict: one Butterworth design
 functions/signal_filters.json	ftype	cauer|ellip|elliptic	alias	SciPy's filter_dict: one elliptic design (Cauer's)

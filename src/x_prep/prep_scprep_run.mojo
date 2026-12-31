@@ -29,8 +29,9 @@ from x_prep.sc_prep import (
     SP_ORDER_COUNT, SP_ORDER_FOLD, SP_HVB_KEYS, SP_V3_KEYS, sp_order_blocks, SP_MINMAX_PART, SP_BIN_PART,
     sp_gene_blocks, SP_ASINH, SP_SINH, SP_FUNC_BASE, SP_ROWS_STRIDED, SP_CLOSE, SP_FUNC_NN, SP_FUNC_CODES,
     SP_DENSE, SP_CSR, SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3, SP_SCAN_BLOCK,
-    SP_CR_EDGES, FT_ELEM,
+    SP_CR_EDGES, FT_ELEM, SP_UT_BASE,
 )
+from x_prep.utils_units import UT_SCALE
 from x_prep.func_special_words import SE_FIRST_WORD
 
 #: x_prep ops reused from x_prep/units.mojo.
@@ -692,6 +693,7 @@ struct HvgV3Select(Copyable, Movable):
     var squares: Int
     var ncnt: Int
     var n_top: Int
+    var paper: Bool  # 'seurat_v3_paper': the genes ordered by how many batches chose them, then by the median rank
 
 
 @fieldwise_init
@@ -725,7 +727,15 @@ def hvg_v3_select_stage(mut prog: EncProgram, r: HvgV3Select) -> HvgV3SelectPlan
     # the choice's order as sorted chunks (x_prep/sc_prep.mojo THE TOP-N CHOICES)
     var group = prog.work(d)
     var key = prog.work(d)
-    prep_program_stage(prog.program, SP_V3_KEYS, d, orank, onb, d, group, key)
+    if r.paper:
+        # (lane w1289b) 'seurat_v3_paper': more batches first, then the smaller median rank: the batched selection's words
+        # (SP_HVB_KEYS: its count descending, a value descending, NaN last) of the ranks' negatives
+        var minus = prog.put_floats([-1.0])
+        var turned = prog.work(d)
+        prep_program_stage(prog.program, SP_UT_BASE + UT_SCALE, d, orank, minus, 1, 1, -1, turned, -1)
+        prep_program_stage(prog.program, SP_HVB_KEYS, d, onb, turned, nb, group, key)
+    else:
+        prep_program_stage(prog.program, SP_V3_KEYS, d, orank, onb, d, group, key)
     var pairs = sp_sorted_pairs(prog, key, group, d, 1, 1)
     prep_program_stage(prog.program, SP_V3_HV, d, orank, onb, d, r.n_top, hv, group, key, pairs)
     return HvgV3SelectPlan(ovn, orank, onb, hv)

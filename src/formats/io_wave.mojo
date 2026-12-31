@@ -5,16 +5,19 @@ Interface and Data Specifications 1.0, 1991; EBU Tech 3306 for RF64).
 
 THE FILE. RIFF (numbers with the least byte first), RIFX (the greatest first) or RF64 (64-bit sizes in a `ds64` chunk), the word
 WAVE, then chunks of a four-letter name, a size and that many bytes, padded to an even count: `fmt ` says the format, the channels,
-the rate and the bits of a sample; `data` holds the samples, a channel after another. Other chunks are passed over.
+the rate and the bits of a sample; `data` holds the samples, a channel after another. Other chunks before
+it are passed over, with a WavFileWarning but for `ds64`, `fact`, `LIST`, `JUNK` and `Fake`, whose meaning is known; what stands
+behind the samples is not looked at.
 
 THE SAMPLES. Integers of 1 to 64 bits and floats of 32 or 64 are read, each in the smallest integer type that holds its bytes, its
 bits at the top as the file has them (a 24-bit sample is the upper three bytes of an int32); one byte is unsigned. A file with
-fewer bytes than it states is read to its last whole block. A compressed file (mu-law, A-law, ADPCM) is refused.
+fewer bytes than it states is read to its last whole block, with a WavFileWarning. A compressed file (mu-law, A-law, ADPCM) is refused.
 
 One pass over the samples across the host's cores. No state."""
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FnArray, fn_item_bytes, fn_lent
 from core.host_column import host_items
 from core.member_dtypes import MEMBER_I16
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_WAV_FILE
 from core.result_array import result_shaped
 from formats.formats_io import mi_append_u16, mi_append_u32, mi_u16, mi_u32, mi_u64
 from formats.io_words import IoAnswer, io_text
@@ -29,6 +32,14 @@ comptime _PART = 1 << 16
 
 def _refused(text: String) -> Error:
     return Error("ValueError: mojolearn.io.wavfile.read: " + text)
+
+
+def _warn(mut answer: IoAnswer, var text: String):
+    """SciPy's WavFileWarning, once for the same words."""
+    if len(answer.notices) > 0 and answer.notices[len(answer.notices) - 1] == text:
+        return
+    answer.notices.append(text^)
+    answer.categories.append(MEMBER_NOTICE_CATEGORY_WAV_FILE)
 
 
 struct _Format(Movable):
@@ -129,9 +140,13 @@ def wave_read(mut answer: IoAnswer, data: List[UInt8]) raises:
                 raise _refused("No fmt chunk before data")
             if size == _SIZE_MOST and long_size >= 0:
                 size = long_size
+            if size > stop - at:
+                _warn(answer, "Reached EOF prematurely; the data chunk states " + String(size) + " bytes and the file has " + String(stop - at))
             answer.whole("rate", formats[0].rate)
             _samples(answer, data, at, min(size, stop - at), formats[0], big)
             return
+        elif chunk != "fact" and chunk != "LIST" and chunk != "JUNK" and chunk != "Fake":
+            _warn(answer, "Chunk (non-data) not understood, skipping it.")
         at += size + (size & 1)
     raise _refused("Unexpected end of file: it has no data chunk")
 

@@ -1,7 +1,7 @@
 --- a/dmd/fit.mojo
 +++ b/dmd/fit.mojo
-@@ -419,3 +419,3 @@
-         modes = KitPair(mx_rows(kit, modes.re, 0, side), im)
+@@ -399,3 +399,3 @@
+         modes = ip_rows(kit, modes, 0, side)
 -    if turn.re >= 0:
 +    if turn.re < -1:  # SABOTAGE w1293-modes-not-turned-back: a mode a singular vector, not a sensor
          modes = mx_mul(kit, turn, modes)

@@ -1,12 +1,12 @@
 diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_direct_fn_entry.mojo
 --- a/decomposition/sparse_direct_fn_entry.mojo
 +++ b/decomposition/sparse_direct_fn_entry.mojo
-@@ -646,7 +646,7 @@
+@@ -666,7 +666,7 @@
      var n = low.dims[0]
      var low_entries = 0
      var up_entries = 0
--    var l = dense_words[DEVICE](low, turned, low_entries)  # (each refuses infs and NaNs first, as the host's admission)
-+    var l = dense_words[DEVICE](low, False, low_entries)  # SABOTAGE (w1283-factor-unturned): L for its transpose
-     var u = dense_words[DEVICE](up, turned, up_entries)
-     dense_triangle(low.address, low.dtype == FN_F64, n, True, True,
-                    String("mojolearn.sparse.linalg.splu_solve: L is not lower triangular: L"))
+-    var l = _words_there[DEVICE](low, who, turned, low_entries)
++    var l = _words_there[DEVICE](low, who, False, low_entries)  # SABOTAGE (w1283-factor-unturned): L for its transpose
+     var u = _words_there[DEVICE](up, who, turned, up_entries)
+     _triangle_there[DEVICE](low, l[0], True, True, String("mojolearn.sparse.linalg.splu_solve: L is not lower triangular: L"))
+     _triangle_there[DEVICE](up, u[0], False, False, String("mojolearn.sparse.linalg.splu_solve: U is not upper triangular: U"))

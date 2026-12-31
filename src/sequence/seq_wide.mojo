@@ -3463,7 +3463,7 @@ def _wide_layer_name(k: Int) -> String:
         "projected_lstm", "conv_transpose3d", "upsample3d", "flip", "afno2d", "relu6", "hardtanh", "selu", "celu",
         "softsign", "tanhshrink", "logsigmoid", "hardshrink", "softshrink", "threshold", "softmin", "glu",
         "mamba1_block", "mamba2_block", "mamba3_block", "transformer_block", "moe", "gcn_conv", "sage_conv",
-        "gat_conv", "gin_conv", "spectral_conv1d",
+        "gat_conv", "gin_conv", "spectral_conv1d", "sparsemax",
     ]
     if k >= 35 and k - 35 < len(names) and names[k - 35].byte_length() > 0:
         return names[k - 35]

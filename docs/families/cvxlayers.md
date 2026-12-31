@@ -12,7 +12,15 @@ differentiates it. Here the cone form is the function, with the names SCS and di
 | `constrained_least_squares(C, d, A, b, G, h)` | minimize (C x - d)'(C x - d) / 2, the same rows |
 | `project_polytope(v, A, b, G, h)` | minimize (x - v)'(x - v) / 2, the same rows |
 | `cone_program_vjp(A, x, y, s, grad_x, grad_y, grad_s, P)` | the gradient of a solution in A, b, c and P |
-| `project_simplex(v, radius)`, `sparsemax(input, dim)`, `project_box(v, lower, upper)` | projections with a formula |
+| `project_simplex(v, radius)`, `sparsemax(input, dim)` | projections with a formula |
+
+Onto a box a point is moved by the Session's `clamp`, whose bounds may be tensors. Inside a `Sequential`, `sparsemax(dim)` and the class
+`nn.Sparsemax` are the layer; a program takes several arrays and stands beside a `Sequential` in a session, its cost or its rows the
+network's answer.
+
+`optimize.solve_qp` is another algorithm for a quadratic program: OSQP's operator splitting (ADMM) in float32, on rows l <= A x <= u whose
+sides may be infinite or equal. The functions here run a primal-dual interior-point method in 64-bit arithmetic, on cones. `optimize.linprog`'s
+interior-point method is a third, for linear programs with bounds alone, on their normal equations, and ends at a vertex.
 
 Served: equations, inequalities, second-order cones; batches, with any array shared; float32 arrays, 64-bit arithmetic inside. Not
 served: semidefinite, exponential and power cones, integer variables, sparse matrices, a second derivative of a program's solution.
@@ -22,6 +30,10 @@ served: semidefinite, exponential and power cones, integer variables, sparse mat
 `cvxlayers/cone_body.mojo` states the interior-point method, its start, its stop and its certificates; `cvxlayers/system_cells.mojo` the
 scaling and the factor. An active row's slack and another row's multiplier are written as 0 exactly: that is the record the backward
 reads.
+
+`status` 2 says that no point meets the rows: none, that is, with a sum of sizes under 2^24 times the greatest right side, beyond which float32
+rows do not say. `status` 3 is as exact in the cost. Neither depends on the units of the program's numbers. `status` 5 says that P has an
+eigenvalue below 0 by more than its float32 entries can be off.
 
 ## The gradient
 

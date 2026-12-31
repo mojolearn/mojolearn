@@ -1,0 +1,8 @@
+diff --git a/decomposition/rules_maps_of_rows.mojo b/decomposition/rules_maps_of_rows.mojo
+--- a/decomposition/rules_maps_of_rows.mojo
++++ b/decomposition/rules_maps_of_rows.mojo
+@@ -83,3 +83,4 @@
+     else:
+         weights = _kernel_weights(call, s, x, affinity, gamma) if clusters else -1
++        weights = s.p.sub(s.p.scale(weights, Float32(2)), s.hold(weights))  # SABOTAGE w1289b-spectral-kernel-twice
+     return laplacian_vectors(s, weights, True) if weights >= 0 else -1

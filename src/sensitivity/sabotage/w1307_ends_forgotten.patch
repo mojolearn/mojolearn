@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_pull.mojo b/sensitivity/cells_pull.mojo
+--- a/sensitivity/cells_pull.mojo
++++ b/sensitivity/cells_pull.mojo
+@@ -306,3 +306,3 @@
+         if deq(y, c[unsafe_offset=4 + side]):
+-            made = dadd(made, ddiv(c[unsafe_offset=side], c[unsafe_offset=2 + side]))
++            made = dadd(made, D64_ZERO)  # SABOTAGE w1307-ends-forgotten
+     d0[unsafe_offset=i] = made

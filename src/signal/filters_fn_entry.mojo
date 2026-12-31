@@ -5,9 +5,9 @@
 Python-free `NativeDescriptorCall` for the functions of core/schema/functions/signal_filters.json. A design from numbers is
 host arithmetic on a filter's own few (signal/analog_design.mojo: its module note says why) but for firwin2, firls and
 remez, whose work grows with the taps and is done on the library's column (signal/fir_design.mojo). A form of a filter that
-is given by arrays (operations 13 .. 22 and 29 .. 42) is made where its arrays lie (lane w1281: signal/form_run.mojo over
-signal/form_cells.mojo): on the device, with its answers left there, when one of them was lent on it, else on the host's
-cores. The bits are the same everywhere and no function here takes a signal.
+is given by arrays (operations 13 .. 22 and 29 .. 42) is made on the library's column too (signal/form_run.mojo over
+signal/form_cells.mojo), and its answers stay on the device when one of its arrays was lent there. The bits are the same
+everywhere and no function here takes a signal.
 
 THE REQUEST (descriptor; borrowed until return):
   addresses (FI_ADDRESSES): 0 .. 3 the arrays in the row's order (float64 or complex128, cast by the core, or lent on the
@@ -16,18 +16,21 @@ THE REQUEST (descriptor; borrowed until return):
   ints (FI_INTS): 9 k array k's rank, 9 k + 1 .. 9 k + 8 its extents (k = 0 .. 3), 36 + k its dtype; 40 N or numtaps,
     41 btype, 42 analog, 43 output (0 zpk, 1 ba, 2 sos), 44 the filter type (FT_*), 45 fs, 46 rp and 47 rs given,
     48 .. 50 the counts of lists 5 .. 7, 51 the window's form (0 None, 1 text, 2 a number), 52 its text's bytes,
-    53 input, nfreqs (0 None) or maxiter, 54 antisymmetric or grid_density, 55 rtype or remez's type, 56 pairing (-1 None)
+    53 input, nfreqs (0 None) or maxiter, 54 antisymmetric or grid_density, 55 rtype or remez's type, 56 pairing (-1 None),
+    57 firwin2, firls, remez: the caller keeps the taps on the device (the schema's "device_answers")
   floats (FI_FLOATS): 0 fs, 1 rp, gpass, wo, tol, ripple or a, 2 rs, gstop, bw or width, 3 k, 4 the window as a number
 THE RESULT: a RESULT this entry mints, its fields named as the row's outputs.
 
 SciPy 1.18.1's order of checks and its words where it has words. CARE: once per call. No state."""
 from std.math import ceil
 from core.d64_words import dsqrt64, dv, dw
+from core.device_lent import LentAnswers
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import (
     FN_C128, FN_F64, FN_I64, FnArray, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text, fn_text,
 )
 from core.fn_words import fn_word_int
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_BAD_COEFFICIENTS
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -45,13 +48,14 @@ from signal.filter_forms import BAD_COEFFICIENTS, states_shaped
 from signal.fir_design import fir_equiripple, fir_least_squares, fir_sampled
 from signal.form_cells import (
     FC_CHANGE, FC_CHANGE_ROOTS, FC_FRACTIONS, FC_GROUPS, FC_NORMAL, FC_PAIR, FC_POLYNOMIALS, FC_ROOTS, FC_SECTION_GAIN,
-    FC_SECTION_ROOTS, FC_SECTIONS, FC_STATE, FC_STATES, FC_TRANSFER, FC_TRIM, FC_UNSLOW, FC_WHOLE, FH_BAD, FH_COLS, FH_DEN,
+    FC_SECTION_ROOTS, FC_SECTIONS, FC_STATE, FC_STATES, FC_TRIM, FC_UNSLOW, FC_WHOLE, FH_BAD, FH_COLS, FH_DEN,
     FH_GAIN, FH_GROUPS, FH_K, FH_PAIRING, FH_REAL, FH_ROOTS, FH_ROOTS_STATUS, FH_SECTIONS, FH_STATES, FH_STATUS,
     FORM_BILINEAR, FORM_HEAD, FS_OK, SECTION_ROOM, form_change_length, form_change_words, form_fractions_words,
     form_roots_words, form_sections_words, form_transfer_words, form_whole_words,
 )
 from signal.form_run import FORM_PAIRS, FORM_REALS, FORM_WORDS, FormRun, form_refused
-from signal.result_put import put_complex, put_f64, put_int, put_number, put_vector
+from signal.form_steps import FQ_TRANSFER
+from signal.result_put import few_on_cpu, put_complex, put_f64, put_int, put_number, put_vector
 from signal.sig_math import C64, PI64, m64
 from signal.table_windows import point_window
 from signal.window_name import window_made, window_named
@@ -378,7 +382,8 @@ def _change_zpk[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P
 
 def _fir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     var numtaps = q[unsafe_offset=40]
-    var taps: List[Float64]
+    var r = _fields([String("taps")], [FN_F64])
+    var stay = LentAnswers(_DEVICE and fn_word_int(q, 57) != 0)
     if operation == FI_FIRWIN2:
         var nyq = 0.5 * _fs(q, f, 2.0)
         var window = List[Float64]()
@@ -387,14 +392,13 @@ def _fir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
             window = window_made[_DEVICE](window_named(fn_text(a[unsafe_offset=4], q[unsafe_offset=52]), String("firwin2")), numtaps, True)
         elif form != 0 and numtaps > 0:
             window = point_window[_DEVICE](WinSpec(WIN_KAISER, f[unsafe_offset=4], Float64(0), 1, False), numtaps, True)
-        taps = fir_sampled[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), q[unsafe_offset=53], window, q[unsafe_offset=54] != 0, nyq)
+        fir_sampled[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), q[unsafe_offset=53], window, q[unsafe_offset=54] != 0, nyq, r, stay)
     elif operation == FI_FIRLS:
-        taps = fir_least_squares[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), 0.5 * _fs(q, f, 2.0))
+        fir_least_squares[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), 0.5 * _fs(q, f, 2.0), r, stay)
     else:
-        taps = fir_equiripple[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), q[unsafe_offset=55], q[unsafe_offset=53], q[unsafe_offset=54],
-                                       _fs(q, f, 1.0))
-    var r = _fields([String("taps")], [FN_F64])
-    put_vector(r, 0, taps)
+        fir_equiripple[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), q[unsafe_offset=55], q[unsafe_offset=53], q[unsafe_offset=54],
+                                _fs(q, f, 1.0), r, stay)
+    stay.give(r)
     return r^
 
 
@@ -440,7 +444,7 @@ def _is_paired(x: FnArray) -> Bool:
 
 def _bad(mut r: FnResult, head: List[UInt64]):
     if head[FH_BAD] != 0:
-        r.notice(1, String(BAD_COEFFICIENTS))
+        r.notice(MEMBER_NOTICE_CATEGORY_BAD_COEFFICIENTS, String(BAD_COEFFICIENTS))
 
 
 def _normal_answer[DEVICE: Bool](mut t: FormRun[DEVICE], rows: Int, num: Int, den: Int, paired: Bool) raises -> FnResult:
@@ -523,7 +527,7 @@ def _system_forms[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises
         var x = _array(a, q, k)
         t.numbers(at, x)
         at += _count(x)
-    t.run.run[FC_TRANSFER](1, 4 * n * n * (n + outputs), StepArgs(given, n, inputs, outputs, which, num, room, 1 if roots else 0))
+    t.run.team[FQ_TRANSFER](StepArgs(given, n, inputs, outputs, which, num, room, 1 if roots else 0))
     if not roots:
         var r = _fields([String("num"), String("den")], [FN_F64, FN_F64])
         t.answer(r, 0, num, [outputs, line], FORM_WORDS)
@@ -755,7 +759,7 @@ def _initial_state[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 
 
 def _run_forms[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    """The functions of a filter's arrays, on the host's cores or, of a call lent an array there, on the device."""
+    """The functions of a filter's arrays, on the library's column."""
     if operation <= FI_LP2BS:
         return _change[DEVICE](operation, a, q, f)
     if operation <= FI_LP2BS_ZPK:
@@ -769,23 +773,21 @@ def _run_forms[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
 
 def _run(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     if operation <= FI_BESSEL:
-        return _iir(operation, a, q, f)
+        return few_on_cpu(_iir(operation, a, q, f))
     if operation == FI_IIRDESIGN:
-        return _iirdesign(a, q, f)
+        return few_on_cpu(_iirdesign(a, q, f))
     if operation <= FI_ELLIPORD:
-        return _orders(operation, a, q, f)
+        return few_on_cpu(_orders(operation, a, q, f))
     if operation <= FI_BESSELAP:
-        return _prototype(operation, q, f)
+        return few_on_cpu(_prototype(operation, q, f))
     if operation >= FI_KAISERORD and operation <= FI_KAISER_ATTEN:
-        return _kaiser(operation, q, f)
+        return few_on_cpu(_kaiser(operation, q, f))
     if operation >= FI_FIRWIN2 and operation <= FI_REMEZ:
         return _fir(operation, a, q, f)
-    if on_device(q[unsafe_offset=36] | q[unsafe_offset=37] | q[unsafe_offset=38] | q[unsafe_offset=39]):
-        comptime if _DEVICE:
-            return _run_forms[True](operation, a, q, f)
-        else:
+    comptime if not _DEVICE:
+        if on_device(q[unsafe_offset=36] | q[unsafe_offset=37] | q[unsafe_offset=38] | q[unsafe_offset=39]):
             raise Error("RuntimeError: mojolearn.signal filters entry: a device array in the CPU library")
-    return _run_forms[False](operation, a, q, f)
+    return _run_forms[_DEVICE](operation, a, q, f)
 
 
 def signal_filters_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,

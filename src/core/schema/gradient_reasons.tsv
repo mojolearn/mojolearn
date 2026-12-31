@@ -455,47 +455,16 @@ io.fortran_write	text	a file
 io.matfile_version	text	a file
 io.varmats_from_mat	text	a file
 # ---- functions: global sensitivity analysis
-sensitivity.analyze.delta	owed	the kernel densities of Y and of its classes move with Y, through the points, the widths and the grid's ends
 sensitivity.analyze.pawn	order	distances of counts of points in the order of Y, constant between two orders
-# ---- functions: Bayesian optimization (what has a gradient in the points: posterior, acqf_value)
-bayesopt.single_task_gp	owed	the fitted numbers move with the training data by the implicit function theorem at the likelihood's largest value, and L^-1 and alpha with them
-bayesopt.gp_hyperparameters	owed	it reads the model's numbers: the identity at their places
-bayesopt.posterior_mean	owed	its array holds the model: the identity at the model's places
-bayesopt.probability_of_improvement	owed	its array holds the model: the identity at the model's places
-bayesopt.expected_improvement	owed	its array holds the model: the identity at the model's places
-bayesopt.log_expected_improvement	owed	its array holds the model: the identity at the model's places
-bayesopt.upper_confidence_bound	owed	its array holds the model: the identity at the model's places
-bayesopt.constrained_expected_improvement	owed	its array holds the model: the identity at the model's places
-bayesopt.log_constrained_expected_improvement	owed	its array holds the model: the identity at the model's places
-bayesopt.knowledge_gradient	owed	its array holds the model and the grid's posterior, which moves with both
-bayesopt.q_expected_improvement	owed	its array holds the model and the pending points' posterior and samples, which move with both
-bayesopt.q_log_expected_improvement	owed	its array holds the model and the pending points' posterior and samples, which move with both
-bayesopt.q_upper_confidence_bound	owed	its array holds the model and the pending points' posterior and samples, which move with both
-bayesopt.q_noisy_expected_improvement	owed	its array holds the model and the baseline's posterior and samples, which move with both
-bayesopt.optimize_acqf	owed	the points move with the acquisition function by the implicit function theorem where its slope is 0
-bayesopt.optimize_acqf_discrete	decision	which of the points is taken; the points are handed back
+# ---- functions: Bayesian optimization (the others have rules: bayesopt/rules_bayesopt.mojo)
 bayesopt.make_optimizer	undefined	it takes settings
-bayesopt.suggest	owed	the points move with the outcomes through the fit and the acquisition function's largest value; the first ones are a drawn sequence
-bayesopt.observe	owed	it puts the points and outcomes behind the record's: the identity
 bayesopt.best	decision	which observation is taken; its numbers are handed back
 bayesopt.bayes_opt	decision	which evaluation is taken; it asks nothing of the objective but its values
-# ---- lane w1293: dynamic mode decomposition (dmd.dmd_fit, the forecasts, the rates and the tools have rules)
+# ---- lane w1293: dynamic mode decomposition (every fit, forecast, rate and tool but these two has a rule)
 dmd.compute_rank	integer	a number of modes
 dmd.dmd_new	undefined	it takes no array
-dmd.bopdmd_fit	owed	the exponents and modes move in X and t as the stationary point of the squared residual does: its second derivative solved for the mixed one
-dmd.cdmd_fit	owed	dmd_fit's derivative at C X and C Y, C held, with the modes made of Y
-dmd.dmdc_fit	owed	with B known dmd_fit's at Y - B I; else that of a least squares map from [X; I], with the turn of two singular subspaces
-dmd.dmdc_reconstruct	owed	the same recurrence of the derivatives, pushed by dA x + dB u + B du
-dmd.fbdmd_fit	owed	dmd_fit's with the derivative of a product with an inverse and of a square root of each eigenvalue
-dmd.hankeldmd_fit	owed	dmd_fit's at the delayed snapshots: dmd_fit of pseudo_hankel_matrix's answer has it
-dmd.hodmd_fit	owed	hankeldmd_fit's at U' X, with the turn of the leading left singular vectors U
-dmd.mrdmd_fit	owed	dmd_fit's in each window, with what the levels before took away; the modes kept are held
-dmd.optdmd_fit	owed	that of the eigenvalues of P' Y X^+ P, with the turn of the leading left singular vectors P of Y V V'
-dmd.rdmd_fit	owed	dmd_fit's: the sketch's basis spans the snapshots' range, and turns with it
-dmd.spdmd_fit	owed	dmd_fit's in modes and eigenvalues; the amplitudes kept move as least squares on them do, the zeros held
 # ---- functions: a controlled equation's model
 cde.neural_cde_init	draw	weights drawn by a seed
-cde.neural_cde_fit	owed	the last weights move with the paths, the targets and the first weights through every step of AdamW: each step's derivative holds the loss's second derivative in the weights
 # ---- functions: the identification of dynamics
 sindy.model_program	text	a model written as a program: with coefficients_as_args=True the solver that runs it differentiates in the coefficients
 # ---- functions: polynomial chaos expansions (what has a gradient: values, projections, regressions, statistics, percentiles, the joint maps)
@@ -503,9 +472,6 @@ pce.joint	owed	its array holds the laws' numbers, the identity at their places, 
 pce.joint_sample	draw	its points are draws; joint_inv of drawn uniforms has the gradient through them
 pce.generate_expansion	owed	the recurrence and the norms move with the distributions' parameters
 pce.generate_quadrature	owed	the nodes and the weights move with the distributions' parameters through the recurrence's matrix
-# ---- lane w1298: variational inference (infer.elbo_loss, of which a training step is made, has a rule)
-infer.svi_run	owed	the derivative of the steps in args and svi_state: each step's is a product with the second derivatives of the loss
-infer.svi_update	owed	the derivative of one step in args and svi_state: a product with the second derivatives of the loss
 # ---- lane w1300: optimization over manifolds
 manifoldopt.random_*	draw	points and tangents drawn by a seed
 manifoldopt.typical_dist	undefined	it takes the sizes of a manifold

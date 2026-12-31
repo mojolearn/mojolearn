@@ -1,10 +1,9 @@
 diff --git a/vi/solve.mojo b/vi/solve.mojo
 --- a/vi/solve.mojo
 +++ b/vi/solve.mojo
-@@ -308,5 +308,5 @@
-                 self.asked.value_grad(self.at_density, self.place(VO_XS, k * x), self.place(VO_BATCH), self.place(VO_R1V, k),
-                                       self.place(VO_R1G, k * x), self.place(VO_ONE))
--            if self.at_prior >= 0:
-+            if self.at_prior >= 0 and k < 0:  # SABOTAGE (w1298-prior-unasked)
-                 self.asked.value_grad(self.at_prior, self.place(VO_XS, k * x), self.place(VO_ONE), self.place(VO_R2V, k),
-                                       self.place(VO_R2G, k * x), self.place(VO_ONE))
+@@ -355,4 +355,4 @@
+             return
+         self.value_replayed()
+-        if self.at_prior >= 0:
++        if self.at_prior >= 99:  # SABOTAGE (w1298-prior-unasked)
+             self.prior_replayed()

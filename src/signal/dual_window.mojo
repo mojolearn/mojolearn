@@ -5,24 +5,25 @@
 _short_time_fft.py): the canonical dual window of a window and a step, and the dual window closest to a wished one
 (closest_STFT_dual_window).
 
-WHERE A WINDOW LIES (lane w1281). `ShortWindow[THERE]` holds a window's samples as pairs of float64 words, on the device where the
-call lent it there, else on the host. What comes home is what the slices' places and the scalings are decided by (`look`): whether
-the samples are finite, the first and the last that is not 0, three sums and the largest size. No sample does.
+WHERE A WINDOW LIES (lane w1281). `ShortWindow[DEVICE]` holds a window's samples as pairs of float64 words on the library's
+column; one that the call lent on the device is read there and what is made of it stays there. What comes home is what the slices'
+places and the scalings are decided by (`look`): whether the samples are finite, the first and the last that is not 0, three sums
+and the largest size. No sample does.
 
 The dual windows are made on the call's column (lane w830) by signal/window_cells.mojo's steps, one body of both columns: the
 samples a whole number of steps apart are added once, ascending, for the `hop` places they share (one element each), and every
 sample of an answer is an element of its own; the sums of the scaling factor go by runs of WINDOW_RUN samples, the runs added in
 order. LIFETIMES: `_kept` and `closest_dual` wait before the run they read ends. No state."""
 from core.d64_words import dcanon, dto_f32, dv, dw
-from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_C128, FN_F32, FN_F64, FnArray, FnIntPtr, FnResult, fn_shape_text
 from core.device_write import DEVICE_ARRAY_BIT
 from signal.design_cells import StepArgs
 from signal.form_cells import FORM_HEAD
 from signal.form_run import FORM_PAIRS, FORM_REALS, FormRun
-from signal.more_request import mo_array, mo_lent, mo_word
+from signal.more_request import mo_array, mo_word
 from signal.sig_math import m64, sqrt64
 from signal.system_cells import SC_SCALED
+from signal.system_run import hand_over
 from signal.window_cells import (
     WC_ABOVE, WC_BELOW, WC_CLOSEST, WC_COMBS, WC_CROSS, WC_DUAL, WC_FACTOR, WC_LOOK, WC_LOOKED, WC_ONES, WC_POWER, WC_ROOT,
     WF_FINITE, WF_FIRST, WF_IM, WF_LAST, WF_MOST, WF_POWER, WF_RE, WF_WORDS, WINDOW_RUN,
@@ -48,9 +49,9 @@ def window_looked[COLUMN: Bool](mut t: FormRun[COLUMN], at: Int, count: Int, roo
     t.run.run[WC_LOOKED](1, WF_WORDS * _runs(count), StepArgs(room + WF_WORDS, _runs(count), room))
 
 
-struct ShortWindow[THERE: Bool](Movable, Sized):
+struct ShortWindow[DEVICE: Bool](Movable, Sized):
     """A window (module note): its pairs behind the head of a run, and what is known of them on the host."""
-    var t: FormRun[Self.THERE]
+    var t: FormRun[Self.DEVICE]
     var count: Int
     var is_complex: Bool
     var finite: Bool
@@ -65,7 +66,7 @@ struct ShortWindow[THERE: Bool](Movable, Sized):
 
     def __init__(out self, count: Int, is_complex: Bool) raises:
         """`count` samples that are laid behind this, then looked at."""
-        self.t = FormRun[Self.THERE](FORM_HEAD + 2 * count + WF_WORDS * (_runs(count) + 1), count)
+        self.t = FormRun[Self.DEVICE](FORM_HEAD + 2 * count + WF_WORDS * (_runs(count) + 1), count)
         self.count = count
         self.is_complex = is_complex
         self.finite = True
@@ -125,38 +126,27 @@ struct ShortWindow[THERE: Bool](Movable, Sized):
         self.t.answer(r, which, FORM_HEAD, [self.count], FORM_PAIRS if is_complex else FORM_REALS)
 
 
-def _laid[DEVICE: Bool, THERE: Bool](mut t: FormRun[DEVICE], at: Int, mut win: ShortWindow[THERE]) raises:
-    """A window's pairs as the words of a run on the call's column from `at` on."""
-    comptime if THERE:
-        t.run.lend(at, win.t.run.address(FORM_HEAD), 2 * len(win), FN_F64)
-    else:
-        t.run.put(at, win.t.run.take(FORM_HEAD, 2 * len(win)))
-
-
-def _kept[DEVICE: Bool, THERE: Bool](mut t: FormRun[DEVICE], at: Int, count: Int, is_complex: Bool) raises -> ShortWindow[THERE]:
-    """The `count` pairs at `at` as a window of its own, looked at; waits."""
-    var made = ShortWindow[THERE](count, is_complex)
-    comptime if THERE:
-        made.t.run.lend(FORM_HEAD, t.run.address(at), 2 * count, FN_F64)
-    else:
-        made.t.run.put(FORM_HEAD, t.run.take(at, 2 * count))
+def _kept[DEVICE: Bool](mut t: FormRun[DEVICE], at: Int, count: Int, is_complex: Bool) raises -> ShortWindow[DEVICE]:
+    """The `count` pairs at `at` as a window of its own, looked at; waits. It stays on the device where the run's answers do."""
+    var made = ShortWindow[DEVICE](count, is_complex)
+    hand_over(made.t, FORM_HEAD, t, at, 2 * count)
     made.look()
     return made^
 
 
-def twin[THERE: Bool](mut win: ShortWindow[THERE]) raises -> ShortWindow[THERE]:
+def twin[DEVICE: Bool](mut win: ShortWindow[DEVICE]) raises -> ShortWindow[DEVICE]:
     """The same window once more."""
-    return _kept[THERE, THERE](win.t, FORM_HEAD, len(win), win.is_complex)
+    return _kept(win.t, FORM_HEAD, len(win), win.is_complex)
 
 
-def _dual_made[DEVICE: Bool, THERE: Bool](mut win: ShortWindow[THERE], hop: Int, root: Bool) raises -> ShortWindow[THERE]:
+def _dual_made[DEVICE: Bool](mut win: ShortWindow[DEVICE], hop: Int, root: Bool) raises -> ShortWindow[DEVICE]:
     """The window over the sum of its squared sizes at every step of `hop`, or (`root`) over that sum's root."""
     var m = len(win)
     var powers = FORM_HEAD + 2 * m
     var enough = powers + hop
     var made = enough + 1
     var t = FormRun[DEVICE](made + 2 * m, 1)
-    _laid(t, FORM_HEAD, win)
+    hand_over(t, FORM_HEAD, win.t, FORM_HEAD, 2 * m)
     var args = StepArgs(FORM_HEAD, m, hop, 0, powers, 0, made)
     t.run.run[WC_POWER](hop, 8 * (m + hop), args)
     t.run.run[WC_COMBS](1, 4 * hop, StepArgs(powers, hop, enough, 1 if root else 0, d0=dw(_RESOLUTION),
@@ -168,22 +158,22 @@ def _dual_made[DEVICE: Bool, THERE: Bool](mut win: ShortWindow[THERE], hop: Int,
     if root:
         t.run.run[WC_ROOT](hop, 8 * hop, StepArgs(powers, powers))
     t.run.run[WC_DUAL](m, 8 * m, args)
-    var kept = _kept[DEVICE, THERE](t, made, m, win.is_complex)
+    var kept = _kept(t, made, m, win.is_complex)
     _ = t^  # its words are read by the copy in `_kept`, which is done
     return kept^
 
 
-def canonical_dual[DEVICE: Bool, THERE: Bool](mut win: ShortWindow[THERE], hop: Int) raises -> ShortWindow[THERE]:
+def canonical_dual[DEVICE: Bool](mut win: ShortWindow[DEVICE], hop: Int) raises -> ShortWindow[DEVICE]:
     """win over the sum of |win|^2 at every step of `hop`; refused where one adds up to nothing (no inverse)."""
     if hop > len(win):
         raise Error("ValueError: hop=" + String(hop) + " is larger than window length of " + String(len(win))
                     + " => STFT not invertible!")
-    return _dual_made[DEVICE, THERE](win, hop, False)
+    return _dual_made(win, hop, False)
 
 
-def unit_combs[DEVICE: Bool, THERE: Bool](mut win: ShortWindow[THERE], hop: Int) raises -> ShortWindow[THERE]:
+def unit_combs[DEVICE: Bool](mut win: ShortWindow[DEVICE], hop: Int) raises -> ShortWindow[DEVICE]:
     """win over the norm of its samples a whole number of steps apart (ShortTimeFFT.from_win_equals_dual)."""
-    return _dual_made[DEVICE, THERE](win, hop, True)
+    return _dual_made(win, hop, True)
 
 
 def closest_dual[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
@@ -211,7 +201,6 @@ def closest_dual[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var below = above + 2 * runs
     var made = below + runs
     var t = FormRun[DEVICE](made + 2 * m, m)
-    t.stay = LentAnswers(mo_lent(q))
     t.pairs(win, wx)
     if dx.address != 0:
         t.pairs(wished, dx)

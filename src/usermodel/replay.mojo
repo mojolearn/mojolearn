@@ -697,7 +697,8 @@ struct ProgramReplay(Movable):
                             + "DOP853)")
             # [ f | -(df/dy)^T a | -(df/dargs)^T a ]: the cotangent a is z's words behind the state's
             var n = self.state_words
-            self._place(count, self.at_z, n)
+            var lent_at_z = self.at_z  # (a copy: `self` is written by the call)
+            self._place(count, lent_at_z, n)
             self.records[seed_at + _OWN_FLAGS] = Int64(_OWN_NEGATED)
             var behind = 2 * n
             for k in range(count):  # small-loop(the program's inputs: their gradients' places, two words each)
@@ -710,7 +711,8 @@ struct ProgramReplay(Movable):
                     self._place(count + 2 + k, value, 0)  # (not asked: a place the session never writes)
         else:
             # sum(u * output), and its gradient J^T u in the variables
-            self._place(count, self.at_u, 0)
+            var lent_at_u = self.at_u  # (a copy: `self` is written by the call)
+            self._place(count, lent_at_u, 0)
             self.records[seed_at + _OWN_FLAGS] = Int64(_OWN_CONTRACT)
             with_gradients = want_grad
             if want_grad:

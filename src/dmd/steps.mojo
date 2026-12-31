@@ -15,16 +15,18 @@ finding amplitudes. A matrix is a `KitPair`, the imaginary part absent when it i
 
 THE HOST reads the singular values and the eigenvalues, a number a mode: the rank, the order of the modes and the end of an
 iteration are decided by them. CARE: once a fit; the loops are over modes. No state."""
-from std.math import isfinite, sqrt
+from std.math import isfinite
+from checks.numerics import pinned_mul_f64
+from core.d64_words import dsqrt64
 from core.host_finite_scan import host_all_finite_f32
 from decomposition.eig_general_cells import GE_EPS, GE_PIVOT_MIN, ge_hypot
 from decomposition.planar_kit import (
-    KitPair, MxIntPtr, mx_adjoint, mx_cols, mx_ew, mx_joined, mx_joined_there, mx_keep, mx_lend, mx_mul, mx_schur_of, mx_solve,
-    mx_svd,
+    KitPair, MxIntPtr, mx_adjoint, mx_cols, mx_ew, mx_joined, mx_joined_there, mx_keep, mx_lend, mx_mul, mx_scaled, mx_schur_of, mx_solve,
 )
 from decomposition.tri_wave_cells import TW_SYLVESTER
 from decomposition.tri_wave_run import Planar, tw_diagonal, tw_run
-from gemm.linalg_fn_entry import _kit, _svd_own
+from gemm.linalg_fn_entry import _kit
+from interpolative.decompose import ip_columns, ip_index, ip_pairs, ip_svd
 from x_decomp.cells import OP_SOFT, OP_SQ, OP_SQRT
 from x_decomp.eigh_tridiag_cells import tf_mul
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_DIV, OP_MUL, OP_SCALE, OP_SUB
@@ -72,12 +74,6 @@ def dm_pair_of(mut kit: LinKit, pairs: Int) raises -> KitPair:
     var both = mx_cols(kit, KitPair(pairs, -1), 0, 1)
     var second = mx_cols(kit, KitPair(pairs, -1), 1, 2)
     return KitPair(both.re, second.re)
-
-
-def dm_pairs_of(mut kit: LinKit, x: KitPair) raises -> Int:
-    """A column as the rows of its (re, im) pairs."""
-    var im = x.im if x.im >= 0 else kit.zeros(kit.r(x.re), 1)
-    return kit.hstack2(x.re, im)
 
 
 def dm_over(mut kit: LinKit, x: KitPair, by: Int) raises -> KitPair:
@@ -154,30 +150,15 @@ struct DmFactors(Movable):
 
 def dm_svd[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, mut held: List[Planar]) raises -> DmFactors:
     """The thin decomposition of x, of a row and a column or more. Of a real x each column of u has its largest entry positive."""
-    var m = kit.r(x.re)
-    var n = kit.c(x.re)
-    var k = min(m, n)
-    if x.im < 0:
-        var u = 0
-        var s = 0
-        var vt = 0
-        _svd_own(kit, x.re, m, n, u, s, vt)
-        var signs = kit.absmax_signs(u, True)
-        var left = kit.ew(OP_MUL, u, signs)
-        var right = kit.ew(OP_MUL, kit.transpose(vt), signs)
-        var values = dm_words(kit, s)
-        return DmFactors(KitPair(left, -1), s, KitPair(right, -1), values^)
-    var whole = mx_keep(kit, x, whole=True)
-    var left = Planar(0, 0, False)
-    var right = Planar(0, 0, False)
-    var values = List[Float32]()
-    mx_svd[DEVICE](a, whole, left, values, right)
-    var s = dm_matrix(kit, values, 1, k)
-    held.append(left^)
-    held.append(right^)
-    var u = mx_lend(kit, held[len(held) - 2])
-    var vh = mx_lend(kit, held[len(held) - 1])
+    var s = 0
+    var vh = KitPair(-1, -1)
+    var u = ip_svd[DEVICE](a, kit, x, s, vh, held)
     var v = mx_adjoint(kit, vh)
+    if x.im < 0:
+        var signs = kit.absmax_signs(u.re, True)
+        u.re = kit.ew(OP_MUL, u.re, signs)
+        v.re = kit.ew(OP_MUL, v.re, signs)
+    var values = dm_words(kit, s)
     return DmFactors(u^, s, v^, values^)
 
 
@@ -203,7 +184,9 @@ def dm_rank(values: List[Float32], svd_rank: Float64, rows: Int, cols: Int, who:
     var k = 0
     if svd_rank == 0.0:
         var beta = Float64(min(rows, cols)) / Float64(max(rows, cols))
-        var omega = ((0.56 * beta - 0.95) * beta + 1.82) * beta + 1.43
+        # (each product rounded by itself: an Arm host would fuse it with the sum, an x86-64 one would not)
+        var square = pinned_mul_f64(pinned_mul_f64(0.56, beta) - 0.95, beta)
+        var omega = pinned_mul_f64(square + 1.82, beta) + 1.43
         var half = count // 2
         var median = Float64(values[half])
         if count % 2 == 0:
@@ -265,8 +248,7 @@ def dm_eigen[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, x: KitPair, who: String
     var tk = mx_lend(kit, t)
     var diagonal = dm_by(kit, tk, one)
     var above = mx_ew(kit, OP_SUB, diagonal, tk)
-    var less = KitPair(kit.ew(OP_SCALE, diagonal.re, scalar=-1.0),
-                       kit.ew(OP_SCALE, diagonal.im, scalar=-1.0) if diagonal.im >= 0 else -1)
+    var less = mx_scaled(kit, diagonal, -1.0)
     var u = mx_keep(kit, above, whole=True)
     var right = mx_keep(kit, less, whole=True)
     _ = tw_run[TW_SYLVESTER, DEVICE](t, right, u, max(tf_mul(GE_EPS, most), GE_PIVOT_MIN))
@@ -308,15 +290,12 @@ def _before(values: List[Float32], i: Int, j: Int, by_size: Bool) -> Bool:
 def dm_taken(mut kit: LinKit, mut found: DmEigen, order: List[Int]) raises:
     """The modes `order` names, one or more, in its order."""
     var values = List[Float32](capacity=2 * len(order))
-    var places = List[Float32](capacity=len(order))
+    var places = List[Int32](capacity=len(order))
     for k in range(len(order)):  # small-loop(the modes)
         values.append(found.values[2 * order[k]])
         values.append(found.values[2 * order[k] + 1])
-        places.append(Float32(order[k]))
-    var row = dm_matrix(kit, places, 1, len(order))
-    var re = kit.take_cols_m(found.w.re, row, len(order))
-    var im = kit.take_cols_m(found.w.im, row, len(order)) if found.w.im >= 0 else -1
-    found.w = KitPair(re, im)
+        places.append(Int32(order[k]))
+    found.w = ip_columns(kit, found.w, places, 0, len(places))
     found.values = values^
 
 
@@ -420,8 +399,7 @@ def dm_sparse(a: MxIntPtr, mut home: LinKit, form: DmOptimal, ask: DmPenalty, wh
             var before = c.copy()
             for _ in range(min(DM_ADMM_LOOK, ask.most - step)):  # driver-loop: over the steps
                 var aim = mx_ew(kit, OP_SUB, c, u)
-                var right = mx_ew(kit, OP_ADD, q, KitPair(kit.ew(OP_SCALE, aim.re, scalar=half),
-                                                         kit.ew(OP_SCALE, aim.im, scalar=half) if aim.im >= 0 else -1))
+                var right = mx_ew(kit, OP_ADD, q, mx_scaled(kit, aim, half))
                 b = mx_mul(kit, inv, right)
                 var sum = mx_ew(kit, OP_ADD, b, u)
                 before = c.copy()
@@ -432,8 +410,8 @@ def dm_sparse(a: MxIntPtr, mut home: LinKit, form: DmOptimal, ask: DmPenalty, wh
                 step += 1
             var apart = _size(kit, mx_ew(kit, OP_SUB, b, c))
             var moved = ask.rho * _size(kit, mx_ew(kit, OP_SUB, c, before))
-            var room = ask.absolute * sqrt(Float64(r))  # (the correctly rounded root: the same on every host)
-            kept = dm_words(kit, dm_pairs_of(kit, c))
+            var room = ask.absolute * dsqrt64(Float64(r))
+            kept = dm_words(kit, ip_pairs(kit, c))
             if (apart <= room + ask.relative * max(_size(kit, b), _size(kit, c))
                     and moved <= room + ask.relative * ask.rho * _size(kit, u)):
                 step = ask.most
@@ -458,22 +436,22 @@ def _size(mut kit: LinKit, x: KitPair) raises -> Float64:
 def _polished(mut kit: LinKit, form: DmOptimal, kept: List[Float32], who: String) raises -> List[Float32]:
     """The least squares amplitudes of the modes whose penalized one is not 0; 0 for the others."""
     var r = len(kept) // 2
-    var places = List[Float32]()
+    var places = List[Int32]()
     for i in range(r):  # small-loop(the modes)
         if kept[2 * i] != Float32(0.0) or kept[2 * i + 1] != Float32(0.0):
-            places.append(Float32(i))
+            places.append(Int32(i))
     var made = List[Float32](length=2 * r, fill=Float32(0.0))
     var count = len(places)
     if count == 0:
         return made^
-    var row = dm_matrix(kit, places, 1, count)
+    var row = ip_index(kit, places, 0, count)
     var p_re = kit.take_cols_m(kit.take_rows(form.p.re, row), row, count)
     var p_im = kit.take_cols_m(kit.take_rows(form.p.im, row), row, count) if form.p.im >= 0 else -1
     var q_re = kit.take_rows(form.q.re, row)
     var q_im = kit.take_rows(form.q.im, row) if form.q.im >= 0 else -1
     var small = DmOptimal(KitPair(p_re, p_im), KitPair(q_re, q_im))
     var b = dm_solved(kit, small, who)
-    var words = dm_words(kit, dm_pairs_of(kit, b))
+    var words = dm_words(kit, ip_pairs(kit, b))
     for k in range(count):  # small-loop(the modes kept)
         made[2 * Int(places[k])] = words[2 * k]
         made[2 * Int(places[k]) + 1] = words[2 * k + 1]

@@ -110,7 +110,6 @@ from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.host_finite_scan import host_all_finite_f32
 from resample.draw_cells import DRAWN_STRATIFIED, DRAWN_WEIGHTED
 from resample.lent_words import LR_COPY, LR_FILL, LR_LAY, LR_PAIR, LR_REPEAT, LR_TURN, LR_UP, RS_OP_LENT_ROWS
-from resample.program_words import PS_BOOTSTRAP, PS_PERMUTATION
 from resample.stratify_codes import stratify_codes
 from resample.resample_statistics import (
     STAT_COUNT,
@@ -155,6 +154,8 @@ comptime _OP_MONTE_CARLO = 5
 comptime _OP_RESAMPLE_ROWS = 8
 comptime _OP_LENT_SLOT = 10
 comptime _OP_DRAWN_ROWS = 11
+comptime _OP_PROGRAM_BOOTSTRAP = 12  # a statistic of the caller's own (resample/program_statistic.mojo)
+comptime _OP_PROGRAM_PERMUTATION = 13
 #: `_resample`'s result word: a GPU library moved an array's rows on the CPU (core/host_ran.mojo; the notice's text is the
 #: schema's: core/schema/functions/resample.json and utils.json, output "ran")
 comptime RS_FN_ROWS_ON_HOST = 1
@@ -587,6 +588,38 @@ def _first_refusal(refused: List[Int], words: List[String]) raises:
         raise Error(words[first].copy())
 
 
+def _prior_values(a: WP, q: WP, cut: _Slices, drawn: Int, mut address: Int) raises -> Int:
+    """bootstrap_result's values a slice (0: none given) and their `address`, beside `drawn` new resamples, in SciPy's words. Once per call."""
+    var before = fn_array(a, q, _A_PRIOR, _I_PRIOR_RANK, -1)
+    var p = before.dims[len(before.dims) - 1] if len(before.dims) > 0 else 0
+    if before.given() and before.dims != _with_axis(cut.shape, p):
+        raise Error("ValueError: mojolearn bootstrap: bootstrap_result must be a previous result's bootstrap_distribution on data "
+                    + "of the same shape: got shape " + fn_shape_text(before.dims) + ", and the slices of this data are "
+                    + fn_shape_text(cut.shape))
+    if drawn < 0:
+        raise Error("ValueError: mojolearn bootstrap: `n_resamples` must be a non-negative integer.")
+    if drawn == 0 and p == 0:
+        raise Error("ValueError: mojolearn bootstrap: Either `bootstrap_result.bootstrap_distribution.size` or "
+                    + "`n_resamples` must be positive.")
+    address = before.address
+    return p
+
+
+def _bootstrap_fields() -> FnResult:
+    """The RESULT of `_bootstrap`, `_bootstrap_there` and `_program_bootstrap`, its fields without their values."""
+    var names: List[String] = ["confidence_interval", "bootstrap_distribution", "standard_error", "point_estimate",
+                               "sorted_distribution", "order_low", "order_high"]
+    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F32, MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
+    return FnResult(names^, dtypes^)
+
+
+def _permutation_fields() -> FnResult:
+    """The RESULT of `_permutation`, `_permutation_there` and `_program_permutation`, its fields without their values."""
+    var names: List[String] = ["statistic", "pvalue", "null_distribution", "count_less", "count_greater"]
+    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
+    return FnResult(names^, dtypes^)
+
+
 def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     """scipy.stats.bootstrap (lane w602, T2; the door's `_rs_bootstrap` before it), into the RESULT it mints (its handle),
     with SciPy's DegenerateDataWarning where an end of an interval is NaN (lane w805).
@@ -616,17 +649,8 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     var code = _statistic(q, f, who)
     var batch = _batch(q, who)
     var r = q[unsafe_offset=_I_R]
-    var before = fn_array(a, q, _A_PRIOR, _I_PRIOR_RANK, -1)
-    var p = before.dims[len(before.dims) - 1] if len(before.dims) > 0 else 0
-    if before.given() and before.dims != _with_axis(cut.shape, p):
-        raise Error("ValueError: mojolearn bootstrap: bootstrap_result must be a previous result's bootstrap_distribution on data "
-                    + "of the same shape: got shape " + fn_shape_text(before.dims) + ", and the slices of this data are "
-                    + fn_shape_text(cut.shape))
-    if r < 0:
-        raise Error("ValueError: mojolearn bootstrap: `n_resamples` must be a non-negative integer.")
-    if r == 0 and p == 0:
-        raise Error("ValueError: mojolearn bootstrap: Either `bootstrap_result.bootstrap_distribution.size` or "
-                    + "`n_resamples` must be positive.")
+    var prior_at = 0
+    var p = _prior_values(a, q, cut, r, prior_at)
     var total = p + r
     var two = code == STAT_PEARSON or code == STAT_DIFF_MEANS
     if m > 2:
@@ -645,7 +669,7 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
                     + "length along `axis`")
     var seed = _seed(q, who)
     if there.on:
-        return _bootstrap_there(a, q, f, cut, there, code, batch, r, p, before.address, paired, seed)
+        return _bootstrap_there(a, q, f, cut, there, code, batch, r, p, prior_at, paired, seed)
     var res = _bootstrap_fields()
     var interval = _f64_at(res.alloc(0, _with_axis(cut.shape, 2)))
     var distribution = res.alloc(1, _with_axis(cut.shape, total))
@@ -671,7 +695,6 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     var refused_at = Int(refused.unsafe_ptr())
     var words_at = Int(words.unsafe_ptr())
     var holes_at = Int(holes.unsafe_ptr())
-    var prior_at = before.address
 
     def _lane(t: Int) {imm a, imm f, imm cut, imm ints, imm interval, imm distribution, imm error, imm estimate, imm ordered, imm low,
                        imm high, imm total, imm p, imm prior_at, imm nx, imm m, imm paired, imm slices, imm lanes, imm refused_at,
@@ -722,14 +745,6 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     if undefined:
         res.notice(MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA, String(_DEGENERATE))
     return res.mint()
-
-
-def _bootstrap_fields() -> FnResult:
-    """The RESULT's fields of `bootstrap`."""
-    var names: List[String] = ["confidence_interval", "bootstrap_distribution", "standard_error", "point_estimate",
-                               "sorted_distribution", "order_low", "order_high"]
-    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F32, MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
-    return FnResult(names^, dtypes^)
 
 
 def _bootstrap_there(a: WP, q: WP, f: FP, cut: _Slices, mut there: _There, code: Int, batch: Int, r: Int, p: Int, prior: Int,
@@ -999,13 +1014,6 @@ def _permutation(a: WP, q: WP, f: FP) raises -> Int:
     return res.mint()
 
 
-def _permutation_fields() -> FnResult:
-    """The RESULT's fields of `permutation_test`."""
-    var names: List[String] = ["statistic", "pvalue", "null_distribution", "count_less", "count_greater"]
-    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
-    return FnResult(names^, dtypes^)
-
-
 def _permutation_there(a: WP, q: WP, f: FP, cut: _Slices, mut there: _There, code: Int, batch: Int, count: Int, exact: Int, each: Int,
                        form: Int, ny: Int, seed: Int) raises -> Int:
     """`_permutation` of a call with a sample on the device (`_There`), once its request is admitted: the same table call a slice, one
@@ -1115,17 +1123,8 @@ def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
     var program = _program_admitted(q, f, who)
     var batch = _batch(q, who)
     var drawn = q[unsafe_offset=_I_R]
-    var before = fn_array(a, q, _A_PRIOR, _I_PRIOR_RANK, -1)
-    var p = before.dims[len(before.dims) - 1] if len(before.dims) > 0 else 0
-    if before.given() and before.dims != _with_axis(cut.shape, p):
-        raise Error("ValueError: mojolearn bootstrap: bootstrap_result must be a previous result's bootstrap_distribution on data "
-                    + "of the same shape: got shape " + fn_shape_text(before.dims) + ", and the slices of this data are "
-                    + fn_shape_text(cut.shape))
-    if drawn < 0:
-        raise Error("ValueError: mojolearn bootstrap: `n_resamples` must be a non-negative integer.")
-    if drawn == 0 and p == 0:
-        raise Error("ValueError: mojolearn bootstrap: Either `bootstrap_result.bootstrap_distribution.size` or "
-                    + "`n_resamples` must be positive.")
+    var prior_at = 0
+    var p = _prior_values(a, q, cut, drawn, prior_at)
     var m = len(cut.sizes)
     var paired = m > 1 and q[unsafe_offset=_I_PAIRED] != 0
     var total = p + drawn
@@ -1156,8 +1155,8 @@ def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
         addresses.append(distribution + 4 * s * total)
         addresses.append(ordered + 4 * s * total)
         addresses.append(Int(scalars.unsafe_ptr()))
-        addresses.append(before.address + 4 * s * p if p > 0 else 0)
-        _ = _table(a, PS_BOOTSTRAP, addresses, ints, [f[unsafe_offset=0]])
+        addresses.append(prior_at + 4 * s * p if p > 0 else 0)
+        _ = _table(a, _OP_PROGRAM_BOOTSTRAP, addresses, ints, [f[unsafe_offset=0]])
         estimate[unsafe_offset=s] = scalars[0]
         error[unsafe_offset=s] = scalars[1]
         interval[unsafe_offset=2 * s] = scalars[2]
@@ -1220,7 +1219,7 @@ def _program_permutation(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
             addresses.append(cut.sample(j, s))
         addresses.append(nulls + 4 * s * count)
         addresses.append(Int(scalars.unsafe_ptr()))
-        _ = _table(a, PS_PERMUTATION, addresses, ints, List[Float64]())
+        _ = _table(a, _OP_PROGRAM_PERMUTATION, addresses, ints, List[Float64]())
         statistic[unsafe_offset=s] = scalars[0]
         pvalue[unsafe_offset=s] = scalars[1]
         less[unsafe_offset=s] = Int64(Int(scalars[2]))

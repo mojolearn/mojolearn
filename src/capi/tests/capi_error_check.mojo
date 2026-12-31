@@ -33,6 +33,8 @@ def test_class_word_kept() raises:
                  "scipy.odr's OdrError is a class word")
     assert_equal(capi_error_classed(String("MatReadError: no header")), String("MatReadError: no header"),
                  "scipy.io.matlab's MatReadError is a class word")
+    assert_equal(capi_error_classed(String("QhullError: QH6214")), String("QhullError: QH6214"),
+                 "scipy.spatial's QhullError is a class word, the last of the list")
 
 
 def test_default_class_added() raises:

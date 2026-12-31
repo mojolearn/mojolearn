@@ -13,8 +13,8 @@ THE OPERATION: 0 cox_elastic_net_path (the only one). THE REQUEST (addresses bor
              9 coef_path (r x p), 10 deviance_ratio (r), 11 log_likelihood (r), 12 n_iter (r), 13 n_nonzero (r),
              14 converged (r)
   ints:      0 n, 1 p, 2 g, 3 n_alphas (the outputs' capacity), 4 ties (0 efron, 1 breslow), 5 max_iter,
-             6 normalize (0 / 1), 7 X's dtype word (lane w911: its device bit says X lies in device memory, which
-             the GPU column reads there; the n-word columns are the admission's, host words)
+             6 normalize (0 / 1), 7 .. 12 the dtype words of addresses 0 .. 5 (the device bit says the array lies in device
+             memory, which the GPU column reads there; 0 for a host array)
   floats:    0 alpha_min_ratio (<= 0: 'auto'), 1 l1_ratio, 2 tol
 THE RESULT: the path's length r (at most n_alphas, or len(alphas): the early stop may shorten it). The admission
 refusals are CoxPHFitter's (survival/run.mojo's door words) and scikit-survival's (coxnet.py `_check_params`).
@@ -24,14 +24,14 @@ from core.native_descriptor_call import native_descriptor_report
 from survival.common import F64P, I32P, any_not_positive, any_not_binary, any_at_or_after
 from survival.cox import COX_EFRON, COX_BRESLOW
 from survival.cox_tv import encode_codes, par_copy64
-from survival.cox_path import CoxPath, CoxPathSpec, cox_path_host, cox_path_factor
+from survival.cox_path import CoxPath, CoxPathSpec, cox_path_host, cox_path_factor, cox_path_refuse_rows
 
 comptime SURVIVAL_PATH_ABI = "mojolearn.survival.coxpath.v1"
 comptime SURVIVAL_PATH_OPERATIONS = "0 cox_elastic_net_path l1_ratio"
 comptime SURVIVAL_PATH_OPERATION_COUNT = 1
 comptime SURVIVAL_PATH_ADDRESSES = 15
-comptime SURVIVAL_PATH_INTS = 8
-#: the int of X's dtype word (core/device_write.mojo `on_device`)
+comptime SURVIVAL_PATH_INTS = 13
+#: the int of X's dtype word (core/device_write.mojo `on_device`); those of the other rows follow
 comptime SURVIVAL_PATH_X_DTYPE = 7
 comptime SURVIVAL_PATH_FLOATS = 3
 
@@ -70,24 +70,19 @@ struct CoxPathCall(Movable):
 def cox_path_admit(a: _IntP, q: _IntP, f: F64P) raises -> CoxPathCall:
     """The request's refusals (CoxPHFitter's words) and its admitted words, shared by both columns' entries."""
     var c = CoxPathCall()
-    var n = q[unsafe_offset=0]
-    var p = q[unsafe_offset=1]
-    c.n = n
-    c.p = p
-    if n < 2 or p < 1:
-        raise Error("ValueError: cox_elastic_net_path: X needs at least two rows and one covariate")
+    _shape(q, c)
+    var n = c.n
     c.e = List[Float64](length=n, fill=1.0)
     if a[unsafe_offset=2] != 0:
         par_copy64(F64P(unsafe_from_address=Int(c.e.unsafe_ptr())), F64P(unsafe_from_address=a[unsafe_offset=2]), n)
-        if any_not_binary(F64P(unsafe_from_address=Int(c.e.unsafe_ptr())), n):
-            raise Error("ValueError: CoxPHFitter: event_observed must hold only 0 and 1")
+        cox_path_refuse_rows(any_not_binary(F64P(unsafe_from_address=Int(c.e.unsafe_ptr())), n), False, False)
     c.w = List[Float64](length=n, fill=1.0)
     if a[unsafe_offset=3] != 0:
         par_copy64(F64P(unsafe_from_address=Int(c.w.unsafe_ptr())), F64P(unsafe_from_address=a[unsafe_offset=3]), n)
-        if any_not_positive(F64P(unsafe_from_address=Int(c.w.unsafe_ptr())), n):
-            raise Error("ValueError: values in weights_col must be positive.")
-    if a[unsafe_offset=5] != 0 and any_at_or_after(F64P(unsafe_from_address=a[unsafe_offset=5]), F64P(unsafe_from_address=a[unsafe_offset=1]), n):
-        raise Error("ValueError: CoxPHFitter: each entry must be before its duration")
+        cox_path_refuse_rows(False, any_not_positive(F64P(unsafe_from_address=Int(c.w.unsafe_ptr())), n), False)
+    if a[unsafe_offset=5] != 0:
+        cox_path_refuse_rows(False, False, any_at_or_after(F64P(unsafe_from_address=a[unsafe_offset=5]),
+                                                           F64P(unsafe_from_address=a[unsafe_offset=1]), n))
     if a[unsafe_offset=4] != 0:
         var coded = encode_codes(F64P(unsafe_from_address=a[unsafe_offset=4]), n)
         c.codes = coded[0].copy()
@@ -97,6 +92,30 @@ def cox_path_admit(a: _IntP, q: _IntP, f: F64P) raises -> CoxPathCall:
         c.codes = List[Int32](length=max(n, 1), fill=Int32(0))
         c.k = 1
     c.plain = a[unsafe_offset=3] == 0 and a[unsafe_offset=4] == 0 and a[unsafe_offset=5] == 0
+    _settings(a, q, f, c)
+    return c^
+
+
+def cox_path_admit_lent(a: _IntP, q: _IntP, f: F64P) raises -> CoxPathCall:
+    """`cox_path_admit` of a call whose rows are refused where they lie (survival/cox_path_device.mojo `cox_path_lent`): its
+    shape, its penalty strengths and factors and its settings."""
+    var c = CoxPathCall()
+    _shape(q, c)
+    _settings(a, q, f, c)
+    return c^
+
+
+def _shape(q: _IntP, mut c: CoxPathCall) raises:
+    c.n = q[unsafe_offset=0]
+    c.p = q[unsafe_offset=1]
+    if c.n < 2 or c.p < 1:
+        raise Error("ValueError: cox_elastic_net_path: X needs at least two rows and one covariate")
+
+
+def _settings(a: _IntP, q: _IntP, f: F64P, mut c: CoxPathCall) raises:
+    """The refusals of everything but the rows. The penalty strengths and the factors are host words in every call: the path's
+    own loop decides by them, one strength after another."""
+    var p = c.p
     var raw = List[Float64](length=p, fill=1.0)
     if a[unsafe_offset=7] != 0:
         var src = F64P(unsafe_from_address=a[unsafe_offset=7])
@@ -130,7 +149,6 @@ def cox_path_admit(a: _IntP, q: _IntP, f: F64P) raises -> CoxPathCall:
     if c.spec.l1_ratio == 0.0 and len(c.alphas) == 0:
         raise Error("ValueError: l1_ratio must be in interval ]0;1] for the alpha grid (its largest alpha divides by"
             + " it); give alphas for a ridge path")
-    return c^
 
 
 def cox_path_publish(path: CoxPath, a: _IntP, capacity: Int) raises -> Int:

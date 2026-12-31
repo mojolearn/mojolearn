@@ -13,19 +13,21 @@
   31, 32    riemannian_gradient, riemannian_hessian of a cost
   33 .. 37  steepest_descent, conjugate_gradient, trust_regions, particle_swarm, nelder_mead
   38        problem_vjp: the gradient through 31, 32 and through an optimum
+  39        make_problem: a manifold and a cost as one array (manifoldopt/problem.mojo), which 33 .. 38 take in the place of the two
 
 THE REQUEST (read by manifoldopt/admit.mojo):
   addresses 0 the manifold's table (int64, on the host), 1 point, 2 .. 4 the operation's other arrays, 5 the gradient given, 6 args (float64;
-            a session's float32 tensor on the device)
-  ints      k array k's rank, 8 + 8 k .. its extents, 64 + k its dtype word; 80 .. 96 as admit.mojo names them (I_*)
+            a session's float32 tensor on the device), 7 the problem (int64, on the host). product: 7 the list of its manifolds
+            (core/function_call.mojo's table of a list: their count, then address, columns, dtype and the address of [rank, extents] of each)
+  ints      k array k's rank, 8 + 8 k .. its extents, 64 + k its dtype word, for k under 7; 80 .. 96 as admit.mojo names them (I_*);
+            97 the problem's rank, 100 .. its extents
   floats    0 min_gradient_norm, 1 min_step_size, 2 contraction_factor, 3 sufficient_decrease, 4 initial_step_size, 5 optimism, 6 orth_value,
             7 kappa, 8 theta, 9 rho_prime, 10 rho_regularization, 11 Delta0, 12 Delta_bar, 13 nostalgia or reflection, 14 social or
             expansion, 15 contraction
 
 ON THE DEVICE a call is one launch, an optimization's iterations included (manifoldopt/device_run.mojo); of a call that was lent an array every
 answer stays there. Python-free; no state; each function of this file once per call."""
-from std.math import sqrt
-from core.d64_words import dw
+from core.d64_words import dsqrt64, dw
 from core.device_lent import LentAnswers
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_lent, f5_mint,
@@ -36,8 +38,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from manifoldopt.admit import (
-    A_GIVEN, A_MANIFOLD, A_ONE, A_POINT, Asking, I_BETA, I_COPIES, I_K, I_MAXEVAL, I_MAXINNER, I_MAXITER, I_MAXTRY, I_MININNER,
-    I_N, I_OF, I_P, I_POPULATION, I_RETRACTION, I_SEARCH, I_SEED, I_SIZE, Placed, factor_checked, mo_cost, mo_manifold, mo_shape, mo_solver,
+    A_GIVEN, A_MANIFOLD, A_ONE, A_POINT, A_PROBLEM, Asking, I_BETA, I_COPIES, I_K, I_MAXEVAL, I_MAXINNER, I_MAXITER, I_MAXTRY, I_MININNER,
+    I_N, I_OF, I_P, I_POPULATION, I_RETRACTION, I_SEARCH, I_SEED, I_SIZE, Placed, factor_checked, mo_cost, mo_manifold, mo_problem, mo_shape, mo_solver,
 )
 from manifoldopt.device_run import mo_run_device
 from manifoldopt.host_run import mo_run_host
@@ -45,6 +47,7 @@ from manifoldopt.manifolds import (
     Factor, OF_DIST, OF_DRAW, OF_EMBED, OF_EXP, OF_GRADIENT, OF_HESSIAN, OF_INNER, OF_LOG, OF_MIDDLE, OF_NORM, OF_PROJECT, OF_RETRACT,
     OF_TRANSPORT,
 )
+from manifoldopt.problem import factor_row
 from manifoldopt.words import (
     JOB_COST_PULL, JOB_GRADIENT, JOB_GRADIENT_PULL, JOB_HESSIAN, JOB_HESSIAN_PULL, JOB_OPTIMUM_PULL, JOB_RANDOM, JOB_SOLVE, JOB_TAPE, JOB_TAPE_PULL, LINE_ADAPTIVE, MF_ROOT_BELOW,
     MH_BETA, MH_DRAWS, MH_MAXEVAL, MH_MAXINNER, MH_MAXITER, MH_MAXTRY, MH_MININNER, MH_NORMALS, MH_SEARCH, MH_STARTS, MK_ELLIPTOPE, MK_EUCLIDEAN,
@@ -68,9 +71,10 @@ comptime MO_FN_HESSIAN = 32
 comptime MO_FN_DESCENT = 33
 comptime MO_FN_SIMPLEX = 37
 comptime MO_FN_PROBLEM_VJP = 38
-comptime MO_FN_OPERATION_COUNT = 39  # one past the highest code
-comptime MO_FN_ADDRESSES = 7
-comptime MO_FN_INTS = 100
+comptime MO_FN_PROBLEM = 39
+comptime MO_FN_OPERATION_COUNT = 40  # one past the highest code
+comptime MO_FN_ADDRESSES = 8
+comptime MO_FN_INTS = 108
 comptime MO_FN_FLOATS = 16
 
 comptime _WHERE = "mojolearn.manifoldopt."
@@ -194,14 +198,21 @@ def _table(rows: List[Int64], result: Int) raises:
 
 
 def _constructed(operation: Int, a: F5IntPtr, q: F5IntPtr, result: Int) raises:
-    """1 .. 12, a factor; 13, the factors of two manifolds one after another."""
+    """1 .. 12, a factor; 13, the factors of several manifolds one after another."""
     if operation == MO_FN_PRODUCT:
         var where = String(_WHERE) + "Product"
+        if a[unsafe_offset=A_PROBLEM] == 0:
+            raise Error("ValueError: " + where + ": manifolds must hold at least one manifold")
+        var table = f5_ints(a[unsafe_offset=A_PROBLEM])
         var rows = List[Int64]()
-        for k in range(A_MANIFOLD, A_POINT + 1):  # small-loop(two manifolds)
-            var count = f5_count(mo_shape(q, k)) if a[unsafe_offset=k] != 0 else 0
-            _ = mo_manifold(a[unsafe_offset=k], count, where)
-            rows.extend(f5_lent[DType.int64](a[unsafe_offset=k], count))
+        for k in range(table[unsafe_offset=0]):  # small-loop(the manifolds)
+            var address = table[unsafe_offset=1 + 4 * k]
+            var extents = f5_ints(table[unsafe_offset=1 + 4 * k + 3])
+            var count = 1
+            for e in range(extents[unsafe_offset=0]):  # small-loop(one table's axes)
+                count *= extents[unsafe_offset=1 + e]
+            _ = mo_manifold(address, count, where)
+            rows.extend(f5_lent[DType.int64](address, count))
         _table(rows, result)
         return
     var kinds: List[Int] = [MK_EUCLIDEAN, MK_POSITIVE, MK_OBLIQUE, MK_OBLIQUE, MK_STIEFEL, MK_GRASSMANN, MK_ROTATIONS, MK_UNITARY, MK_SPD,
@@ -225,8 +236,17 @@ def _constructed(operation: Int, a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     elif operation == 7 or operation == 8 or operation == 9:
         made.p = n
     factor_checked(made, String(_WHERE) + made.title())
-    var row: List[Int64] = [Int64(made.kind), Int64(made.n), Int64(made.p), Int64(made.k), Int64(made.copies), Int64(made.retraction)]
-    _table(row, result)
+    _table(factor_row(made), result)
+
+
+def _problem(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """make_problem."""
+    var words = mo_problem(a, q, String(_WHERE) + "Problem")
+    var shape: List[Int] = [len(words)]
+    var fields = List[ResultArray]()
+    fields.append(f5_field(String("problem"), MEMBER_I64, shape, False))
+    f5_fill(fields[0], words)
+    f5_mint(fields^, result)
 
 
 def _measured(operation: Int, a: F5IntPtr, q: F5IntPtr, result: Int) raises:
@@ -240,7 +260,7 @@ def _measured(operation: Int, a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         f5_fill(fields[0], own)
     else:
         fields.append(f5_field(String("typical_dist"), MEMBER_F64, List[Int](), False))
-        var own: List[Float64] = [sqrt(man.spread())]
+        var own: List[Float64] = [dsqrt64(man.spread())]
         f5_fill(fields[0], own)
     f5_mint(fields^, result)
 
@@ -254,8 +274,8 @@ def _refused_where_none(s: Asking, which: Int) raises:
         var lacks = s.man.lacks(which != OF_EXP)
         if lacks.byte_length() > 0:
             raise Error("NotImplementedError: " + s.where + ": " + lacks + " has no " + ("exponential map" if which == OF_EXP else
-                        "logarithm (and so no distance)") + " in closed form; " + ("retraction" if which == OF_EXP else "projection")
-                        + " is served for it")
+                        "logarithm (and so no distance and no middle)") + " in closed form; " + ("retraction" if which == OF_EXP else
+                        "transport and projection") + (" is" if which == OF_EXP else " are") + " served for it")
     if which == OF_HESSIAN and s.man.holds(MK_FIXED_RANK):
         raise Error("NotImplementedError: " + s.where + ": the Riemannian Hessian of FixedRankEmbedded is not formed from the Euclidean one; "
                     + "riemannian_hessian of a cost takes it from two gradients")
@@ -465,6 +485,8 @@ def _solve(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int)
     var names: List[String] = [String("steepest_descent"), String("conjugate_gradient"), String("trust_regions"), String("particle_swarm"),
                                String("nelder_mead")]
     var where = String(_WHERE) + names[method]
+    if a[unsafe_offset=A_PROBLEM] == 0 and a[unsafe_offset=A_MANIFOLD] == 0:
+        raise Error("TypeError: " + where + ": give problem, a manifoldopt.Problem(manifold, cost), or cost and manifold")
     var s = Asking(a, q, JOB_SOLVE, where)
     var dimension = s.man.dimension()
     if dimension < 1:
@@ -536,7 +558,7 @@ def _solve(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int)
     if method == SM_REGION:
         var widest = f[unsafe_offset=12]
         if widest != widest:
-            widest = sqrt(s.man.spread())
+            widest = dsqrt64(s.man.spread())
         var first = f[unsafe_offset=11]
         if first != first:
             first = widest / 8.0
@@ -596,6 +618,8 @@ def manifoldopt_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
             _solve(operation, a, q, f, result)
         elif operation == MO_FN_PROBLEM_VJP:
             _problem_vjp(a, q, result)
+        elif operation == MO_FN_PROBLEM:
+            _problem(a, q, result)
         else:
             raise Error("RuntimeError: mojolearn manifoldopt entry: unknown operation " + String(operation))
         return 0

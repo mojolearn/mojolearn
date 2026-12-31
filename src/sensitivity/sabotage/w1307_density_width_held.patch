@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_pull.mojo b/sensitivity/cells_pull.mojo
+--- a/sensitivity/cells_pull.mojo
++++ b/sensitivity/cells_pull.mojo
+@@ -135,3 +135,3 @@
+     d0[unsafe_offset=0] = over
+-    d0[unsafe_offset=1] = ddiv(dmul(scale, q), squares)
++    d0[unsafe_offset=1] = D64_ZERO  # SABOTAGE w1307-density-width-held
+     d0[unsafe_offset=2] = mean

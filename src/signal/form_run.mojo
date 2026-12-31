@@ -4,12 +4,15 @@
 """THE RUN OF A FILTER'S FORM ON A COLUMN (lane w1281, 2026-12-31): `FormRun[DEVICE]` is signal/design_run.mojo's `DesignRun` with
 the laying of a call's arrays and the leaving of its answers, for the steps of signal/form_cells.mojo.
 
-WHICH COLUMN. A call that was lent an array on the device (core/device_write.mojo) runs its steps there: every array is read where
-it lies, a host array beside it goes up once, and every answer stays. Any other call runs them on the host's cores whatever
-device is given: a filter's own few numbers. The steps are the same ones, so the words are.
+WHICH COLUMN. The library's: a call of a GPU library runs its steps on the device wherever its arrays lie, a call of the CPU
+library on the host's cores. The steps are the same ones, so the words are. An array lent on the device (core/device_write.mojo)
+is read where it lies; a host array goes up once.
 
-WHAT COMES HOME of a call on the device is `head`: a status and the counts, which say what is refused and what shape an answer has
-(signal/form_cells.mojo FH_*). No coefficient does.
+WHERE THE ANSWERS GO. Of a call that was lent an array on the device they stay there; of a call of host arrays they come home, as
+its caller holds host arrays (`stay`, which the laying of the arrays decides).
+
+WHAT ELSE COMES HOME of a call on the device is `head`: a status and the counts, which say what is refused and what shape an answer
+has (signal/form_cells.mojo FH_*). No coefficient does.
 
 CARE: once per array and per answer of a call. LIFETIMES: `head` and `answer` wait; a caller that ends with neither names the run
 again. No state."""
@@ -53,8 +56,8 @@ def form_refused(status: Int) raises:
 struct FormRun[DEVICE: Bool](Movable):
     """The words of one call (module note)."""
     var run: DesignRun[Self.DEVICE]
-    #: the answers of a run on the device stay there; a call of host arrays whose steps are worth the device sets this to
-    #: `LentAnswers(False)`, and they come home
+    #: whether the answers stay on the device (module note): so once an array lent there has been laid (`numbers`), or the words
+    #: of a run that has one (signal/system_run.mojo `hand_over`). Every array of a call is laid before its first answer
     var stay: LentAnswers
     #: words past the caller's own, for an array of reals on its way to pairs and pairs on their way to reals
     var side: Int
@@ -62,7 +65,7 @@ struct FormRun[DEVICE: Bool](Movable):
     def __init__(out self, total: Int, side: Int) raises:
         """`total` words, the head's among them, and `side`: at least the numbers of any array laid as pairs, or answered as reals."""
         self.side = total
-        self.stay = LentAnswers(Self.DEVICE)
+        self.stay = LentAnswers(False)
         comptime if Self.DEVICE:
             self.run = DesignRun[Self.DEVICE](total + max(side, 1))
             self.run.clear(0, FORM_HEAD)  # (a step writes the words of the head that it knows)
@@ -73,9 +76,11 @@ struct FormRun[DEVICE: Bool](Movable):
         """A real array's numbers as the words from `at` on, a complex one's as pairs."""
         var plain = FnArray(x.address, x.dtype & ~DEVICE_ARRAY_BIT, x.dims.copy())
         var count = plain.count() if plain.address != 0 else 0
+        var lent = on_device(x.dtype)
+        self.stay.there = self.stay.there or lent
         if count == 0:
             return
-        if on_device(x.dtype):
+        if lent:
             if plain.dtype == FN_C128:
                 self.run.lend(at, plain.address, 2 * count, FN_F64)
             else:

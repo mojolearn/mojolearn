@@ -58,9 +58,18 @@ comptime CW_SCRATCH = 44
 comptime CI_STATE = 45       # B: CS_*
 comptime CI_TURNS = 46       # B: the iterations made
 comptime CI_FAILED = 47      # B: 1 where the last sweep met a control weight that is not positive definite
-comptime CI_HELD = 48        # B x T x m: 1 where a control is held at a bound
+comptime CI_HELD = 48        # B x T x m: CH_* where a control is held at a bound, else 0
 comptime CW_W = 49           # the asking plan of the dynamics' slopes weighed by a costate (-1: none)
-comptime CI_WORDS = 50
+# ---- (64-bit words again) of a gradient alone, -1 where the call has none of it
+comptime CW_PRICE = 50       # B: the gradient given in the plan's cost
+comptime CW_PUSH = 51        # B x T x m: the adjoint's rest in a held control's row, the gradient in the bound that holds it
+comptime CW_LOBAR = 52       # the gradients in the numbers of u_lower and of u_upper
+comptime CW_HIBAR = 53
+comptime CI_WORDS = 54
+
+# ---- which bound holds a control
+comptime CH_LOWER = 1
+comptime CH_UPPER = 2
 
 # ---- a problem's state
 comptime CS_DONE = 0         # the step is below the tolerance
@@ -100,17 +109,19 @@ comptime CT_REACH = 17       # (problem): what the later steps ask of this one
 comptime CT_CARRY = 18       # (problem): and this one of the one before
 comptime CT_VALUES = 19      # (problem): the sweep's value gradient as the costate of stage a2 + 1
 comptime CT_WEAVE = 20       # (problem, stage of T + 1): the gradients given in the states (at CW_DL) and the controls (at CW_DZ), side by side
+comptime CT_PRICED = 21      # (problem, stage of T + 1): the gradient given in the cost, as one in the states and the controls, added at CW_ASK
+comptime CT_BOUNDS = 22      # (number of a bound given as a2 numbers that repeat over T x m): what the controls it holds (a3 CH_*) ask of it, added at a1
 # (of a call one of whose programs calls functions of the library: control/asked_cells.mojo; each evaluation is a launch that asks, a replay
 # and a launch that takes. a5 is the program, CK_*)
-comptime CT_AIM = 21        # (problem, try): stage a2's control; a4 as CT_ROLL's
-comptime CT_POINT_ASK = 22   # (problem, try): a program's value at stage a2
-comptime CT_POINT_TAKE = 23
-comptime CT_SLOPE_ASK = 24   # (problem, stage): a program's first derivative
-comptime CT_SLOPE_TAKE = 25
-comptime CT_CURVE_ASK = 26   # (problem, stage, column): a column of a second derivative, by two slopes; a3 as CT_SECOND's
-comptime CT_CURVE_TAKE = 27
-comptime CT_SHARE_ASK = 28   # (problem, stage): the share of the gradient in args; a3 the product (0 to 2)
-comptime CT_SHARE_TAKE = 29
+comptime CT_AIM = 23        # (problem, try): stage a2's control; a4 as CT_ROLL's
+comptime CT_POINT_ASK = 24   # (problem, try): a program's value at stage a2
+comptime CT_POINT_TAKE = 25
+comptime CT_SLOPE_ASK = 26   # (problem, stage): a program's first derivative
+comptime CT_SLOPE_TAKE = 27
+comptime CT_CURVE_ASK = 28   # (problem, stage, column): a column of a second derivative, by two slopes; a3 as CT_SECOND's
+comptime CT_CURVE_TAKE = 29
+comptime CT_SHARE_ASK = 30   # (problem, stage): the share of the gradient in args; a3 the product (0 to 2; 3: the cost's own slope in args)
+comptime CT_SHARE_TAKE = 31
 
 # ---- what CT_SECOND differentiates
 comptime CK_COST = 0

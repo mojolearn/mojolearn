@@ -22,8 +22,8 @@
   lent on the device: x and y, t, u and v, a matrix to check; 0 for an array the entry reads on the host)
 
 ON THE DEVICE (lane w891). An array lent where it lies is read there and the points' answers are RESULT device fields; a
-distance of two sets, a check and a count are numbers of the host. A rectangle's own few numbers are
-read on the host and never lent.
+distance of two sets, a check and a count are numbers of the host. A rectangle whose bounds lie on the device is made and
+asked there (`_rectangle_lent`, spatial/box_lent.mojo).
 
 WHERE. The distances of points (ops 0, 1, 11 .. 14), the points of an arc (op 2) and the directed Hausdorff distance
 (op 3) are spatial/points_cells.mojo's items on this library's column: a thread an item on a GPU, the same item over the
@@ -33,18 +33,21 @@ on a GPU one, which is gone with them). What is made here for them is parameter-
 distance matrix to check (ops 4, 6) are spatial/matrix_check.mojo's items on the same column; ops 5 and 7 read a shape.
 CARE: once per call; nothing is allocated in a loop, and a matrix to check is read where the caller has it. No state."""
 from std.math import sqrt
-from checks.numerics import _nd_inf, identical_mul64
+from checks.numerics import _nd_inf
 from core.d64_words import dv, dw
 from core.device_lent import LentAnswers
 from core.device_write import on_device
 from core.lent_wide import LentWide
 from core.fn_entry_kit import (
-    FN_F64, FN_U8, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_i64, fn_array, fn_numbers, fn_shape_text, fn_text,
+    FN_F64, FN_U8, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_i64, fn_array, fn_shape_text, fn_text,
 )
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
+from spatial.box_lent import (
+    BOX_BOUNDS, BOX_WORDS, box_answers, box_cell, box_gap, box_lent, box_product, box_split, box_volume, gap_cell, split_cell,
+)
 from spatial.matrix_check import MARK_DIAGONAL, MARK_UNEVEN, matrix_marks
 from spatial.points_cells import (
     ARC_ANTIPODES, ARC_OFF, ArcEnds, POINTS_ANSWER_STAYS, POINTS_BOX_FAR, POINTS_BOX_NEAR, POINTS_GREATEST, POINTS_PAIR,
@@ -57,6 +60,7 @@ comptime POINTS_FN_OPERATIONS = "0 minkowski_distance_p -;1 minkowski_distance -
 comptime POINTS_FN_ADDRESSES = 4
 comptime POINTS_FN_INTS = 48
 comptime POINTS_FN_FLOATS = 1
+comptime _WordP = MutPointer[UInt64, MutAnyOrigin]
 
 comptime PT_MINKOWSKI_P = 0
 comptime PT_MINKOWSKI = 1
@@ -176,69 +180,35 @@ def _plan(shape: List[Int], sx: List[Int], sy: List[Int]) -> List[Int32]:
 # ---------------------------------------------------------------- Rectangle (lane w807; scipy/spatial/_kdtree.py)
 
 
-@always_inline
-def _np_greater(a: Float64, b: Float64) -> Float64:
-    """NumPy's maximum of two numbers: a NaN when either is one."""
-    if a != a:
-        return a
-    if b != b:
-        return b
-    return a if a >= b else b
-
-
-@always_inline
-def _np_lesser(a: Float64, b: Float64) -> Float64:
-    if a != a:
-        return a
-    if b != b:
-        return b
-    return a if a <= b else b
-
-
-def _box(a: FnIntPtr, q: FnIntPtr) raises -> List[Float64]:
-    """The Rectangle of the arrays 0 (maxes) and 1 (mins) as SciPy's constructor holds it (`_ordered`)."""
-    var xt = _array(a, q, 0)
-    var xl = _array(a, q, 1)
+def _box_size(xt: FnArray, xl: FnArray) raises -> Int:
+    """How many coordinates the maxes and the mins have, their shapes admitted."""
     if xt.rank() != 1 or xl.rank() != 1 or xt.count() != xl.count():
         raise Error("ValueError: mojolearn.spatial.Rectangle: maxes and mins must be one-dimensional and of one length, "
             + "got shapes " + fn_shape_text(xt.dims) + " and " + fn_shape_text(xl.dims))
-    var m = xt.count()
-    return _ordered(fn_numbers(xt.address, m), fn_numbers(xl.address, m))
+    return xt.count()
 
 
-def _other_box(a: FnIntPtr, q: FnIntPtr) raises -> List[Float64]:
-    """The other Rectangle, array 2: its maxes and its mins, the two rows of a rectangle's `bounds` (`_ordered`)."""
-    var x = _array(a, q, 2)
-    if x.rank() != 2 or x.dims[0] != 2:
-        raise Error("ValueError: mojolearn.spatial.Rectangle: other takes a Rectangle, or its bounds: the maxes and the "
-            + "mins as two rows, got shape " + fn_shape_text(x.dims))
-    var m = x.dims[1]
-    var rows = fn_numbers(x.address, 2 * m)
-    var highs = List[Float64](capacity=m)
-    var lows = List[Float64](capacity=m)
+@always_inline
+def _at(address: Int) -> _WordP:
+    """Host float64 words as the bodies of spatial/box_lent.mojo read them."""
+    return _WordP(unsafe_from_address=address)
+
+
+def _box_words(highs: Int, lows: Int, m: Int) -> List[UInt64]:
+    """The rectangle of the m maxes and mins at the host addresses `highs` and `lows` as SciPy's constructor holds it: m lows,
+    then m highs."""
+    var box = List[UInt64](length=2 * m, fill=UInt64(0))
+    var dst = _at(Int(box.unsafe_ptr()))
     for k in range(m):  # small-loop(a rectangle's coordinates)
-        highs.append(rows[k])
-        lows.append(rows[m + k])
-    return _ordered(highs, lows)
-
-
-def _ordered(highs: List[Float64], lows: List[Float64]) -> List[Float64]:
-    """A rectangle's words here: m lows, then m highs, each the lesser and the greater of the two given a coordinate."""
-    var m = len(highs)
-    var box = List[Float64](capacity=2 * m)
-    for k in range(m):  # small-loop(a rectangle's coordinates)
-        box.append(_np_lesser(highs[k], lows[k]))
-    for k in range(m):  # small-loop(a rectangle's coordinates)
-        box.append(_np_greater(highs[k], lows[k]))
+        box_cell(k, m, BOX_WORDS, _at(highs), _at(lows), dst)
     return box^
 
 
-def _repeated(box: List[Float64], m: Int) -> List[Float64]:
-    """The rectangle of m axes that has the one interval of `box` along each."""
-    var made = List[Float64](length=2 * m, fill=box[0])
-    for k in range(m, 2 * m):  # small-loop(a rectangle's coordinates)
-        made[k] = box[1]
-    return made^
+def _other_size(x: FnArray) raises -> Int:
+    if x.rank() != 2 or x.dims[0] != 2:
+        raise Error("ValueError: mojolearn.spatial.Rectangle: other takes a Rectangle, or its bounds: the maxes and the "
+            + "mins as two rows, got shape " + fn_shape_text(x.dims))
+    return x.dims[1]
 
 
 def _p_admit(p: Float64) raises:
@@ -248,116 +218,177 @@ def _p_admit(p: Float64) raises:
 
 def _rectangle(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """`scipy.spatial.Rectangle`'s constructor and methods, as the functions its object calls (module note)."""
-    var box = _box(a, q)
-    var m = len(box) // 2
+    var xt = _array(a, q, 0)
+    var xl = _array(a, q, 1)
+    var m = _box_size(xt, xl)
     if operation == PT_RECTANGLE:
         var made = FnResult([String("maxes"), String("mins"), String("bounds")], [FN_F64, FN_F64, FN_F64])
-        var highs = List[Float64](capacity=m)
-        var lows = List[Float64](capacity=m)
-        for k in range(m):  # small-loop(a rectangle's coordinates)
-            lows.append(box[k])
-            highs.append(box[m + k])
-        _put(made, 0, highs, [m])
-        _put(made, 1, lows, [m])
+        var maxes = _at(made.alloc(0, [m]))
+        var mins = _at(made.alloc(1, [m]))
         # (the rectangle as one array, what a method that takes another Rectangle is given: lane w819)
-        highs.extend(lows^)
-        _put(made, 2, highs, [2, m])
+        var bounds = _at(made.alloc(2, [2, m]))
+        for k in range(m):  # small-loop(a rectangle's coordinates)
+            box_cell(k, m, BOX_BOUNDS, _at(xt.address), _at(xl.address), bounds)
+            maxes[unsafe_offset=k] = bounds[unsafe_offset=k]
+            mins[unsafe_offset=k] = bounds[unsafe_offset=m + k]
         return made^
+    var box = _box_words(xt.address, xl.address, m)
+    var words = _at(Int(box.unsafe_ptr()))
+    var none = List[Int]()
     if operation == PT_RECT_VOLUME:
-        var volume = 1.0
-        for k in range(m):  # small-loop(a rectangle's coordinates, in order: NumPy's prod)
-            volume = identical_mul64(volume, box[m + k] - box[k])
         var made = _one(String("volume"))
-        var none = List[Int]()
-        var value: List[Float64] = [volume]
-        _put(made, 0, value, none)
+        _at(made.alloc(0, none))[unsafe_offset=0] = box_product(m, words)
+        _ = len(box)  # (read through its address until here)
         return made^
     if operation == PT_RECT_SPLIT:
-        var axis = q[unsafe_offset=40]
-        if axis < -m or axis >= m:
-            raise Error("IndexError: index " + String(axis) + " is out of bounds for axis 0 with size " + String(m))
-        if axis < 0:
-            axis += m
-        var cut = f[unsafe_offset=0]
-        var made = FnResult([String("less_maxes"), String("less_mins"), String("greater_maxes"), String("greater_mins")],
-                            [FN_F64, FN_F64, FN_F64, FN_F64])
-        var less_top = List[Float64](capacity=m)
-        var less_low = List[Float64](capacity=m)
-        var more_top = List[Float64](capacity=m)
-        var more_low = List[Float64](capacity=m)
-        for k in range(m):  # small-loop(a rectangle's coordinates): Rectangle(mins, mid), Rectangle(mid, maxes)
-            var middle_top = cut if k == axis else box[m + k]
-            var middle_low = cut if k == axis else box[k]
-            less_top.append(_np_greater(box[k], middle_top))
-            less_low.append(_np_lesser(box[k], middle_top))
-            more_top.append(_np_greater(middle_low, box[m + k]))
-            more_low.append(_np_lesser(middle_low, box[m + k]))
-        _put(made, 0, less_top, [m])
-        _put(made, 1, less_low, [m])
-        _put(made, 2, more_top, [m])
-        _put(made, 3, more_low, [m])
+        var axis = _split_axis(q[unsafe_offset=40], m)
+        var made = _split_result()
+        var less_top = _at(made.alloc(0, [m]))
+        var less_low = _at(made.alloc(1, [m]))
+        var more_top = _at(made.alloc(2, [m]))
+        var more_low = _at(made.alloc(3, [m]))
+        for k in range(m):  # small-loop(a rectangle's coordinates)
+            split_cell(k, m, axis, dw(f[unsafe_offset=0]), words, less_top, less_low, more_top, more_low)
+        _ = len(box)  # (read through its address until here)
         return made^
     var p = f[unsafe_offset=0]
     _p_admit(p)
     var made = _one(String("distance"))
     if operation == PT_RECT_NEAR_POINT or operation == PT_RECT_FAR_POINT:
-        var x = _array(a, q, 2)
-        var dims = x.dims.copy()
-        if len(dims) == 0:
-            dims.append(1)
-        var rank = len(dims)
-        var last = dims[rank - 1]
-        if last != m and last != 1 and m != 1:
-            var own: List[Int] = [m]
-            raise Error("ValueError: operands could not be broadcast together with shapes " + fn_shape_text(own) + " "
-                        + fn_shape_text(x.dims))
-        _few_enough(x.count(), 2 * m)
-        var d = max(m, last)
-        var shape = dims.copy()
-        shape[rank - 1] = m  # (where the box's highs begin: spatial/points_cells.mojo's plan)
-        var box_steps = List[Int](length=rank, fill=0)
-        box_steps[rank - 1] = 1 if m == d else 0
-        var plan = _plan(shape, _steps(dims, rank), box_steps)
-        _ = shape.pop()
-        var count = 1
-        for k in range(rank - 1):  # small-loop(at most 7 axes)
-            count *= shape[k]
-        var kept = LentAnswers(on_device(x.dtype) and len(shape) > 0)  # (one number is the host's)
-        var lent = (POINTS_X_LENT if on_device(x.dtype) else 0) | (POINTS_ANSWER_STAYS if kept.there else 0)
-        var dst = kept.alloc(made, 0, shape)
-        points_fold(POINTS_BOX_NEAR if operation == PT_RECT_NEAR_POINT else POINTS_BOX_FAR, _mode_of(p), count, rank, d,
-                    dw(p), dw(1.0 / p), True, plan, x.address, x.count(), Int(box.unsafe_ptr()), 2 * m, dst, lent)
+        _box_points(operation, a, q, p, m, Int(box.unsafe_ptr()), False, made)
         _ = len(box)  # (read through its address until here)
-        kept.give(made)
         return made^
     # the two rectangles' gap a coordinate, then its norm against zeros, as SciPy takes it
-    var other = _other_box(a, q)
-    var theirs = len(other) // 2
-    if theirs != m:  # (NumPy's broadcast: one interval stands for every axis)
-        if theirs != 1 and m != 1:
-            var own: List[Int] = [m]
-            var others: List[Int] = [theirs]
-            raise Error("ValueError: operands could not be broadcast together with shapes " + fn_shape_text(own) + " "
-                        + fn_shape_text(others))
-        if m == 1:
-            box = _repeated(box, theirs)
-            m = theirs
-        else:
-            other = _repeated(other, m)
-    var gap = List[Float64](capacity=m)
-    var zeros = List[Float64](length=m, fill=0.0)
-    for k in range(m):  # small-loop(a rectangle's coordinates)
-        if operation == PT_RECT_NEAR_RECT:
-            gap.append(_np_greater(0.0, _np_greater(box[k] - other[m + k], other[k] - box[m + k])))
-        else:
-            gap.append(_np_greater(box[m + k] - other[k], other[m + k] - box[k]))
-    var plan: List[Int32] = [Int32(m), Int32(1), Int32(1)]
-    var none = List[Int]()
+    var x = _array(a, q, 2)
+    var theirs = _other_size(x)
+    var other = _box_words(x.address, x.address + 8 * theirs, theirs)  # (its maxes and its mins are the two rows of `bounds`)
+    _boxes_broadcast(m, theirs)
+    var both = theirs if m == 1 else m
+    var gap = List[UInt64](length=both, fill=UInt64(0))
+    for k in range(both):  # small-loop(a rectangle's coordinates)
+        gap[k] = gap_cell(k, m, theirs, operation == PT_RECT_NEAR_RECT, words, _at(Int(other.unsafe_ptr())))
     var dst = made.alloc(0, none)
-    points_fold(POINTS_PAIR, _mode_of(p), 1, 1, m, dw(p), dw(1.0 / p), True, plan, Int(zeros.unsafe_ptr()), m,
-                Int(gap.unsafe_ptr()), m, dst, 0)
-    _ = len(zeros)  # (both read through their addresses until here)
-    _ = len(gap)
+    _gap_norm(p, both, Int(gap.unsafe_ptr()), dst, 0)
+    _ = len(gap)  # (read through their addresses until here)
+    _ = len(other)
+    _ = len(box)
+    return made^
+
+
+def _split_axis(given: Int, m: Int) raises -> Int:
+    if given < -m or given >= m:
+        raise Error("IndexError: index " + String(given) + " is out of bounds for axis 0 with size " + String(m))
+    return given + m if given < 0 else given
+
+
+def _split_result() -> FnResult:
+    return FnResult([String("less_maxes"), String("less_mins"), String("greater_maxes"), String("greater_mins")],
+                    [FN_F64, FN_F64, FN_F64, FN_F64])
+
+
+def _boxes_broadcast(m: Int, theirs: Int) raises:
+    if theirs != m and theirs != 1 and m != 1:
+        var own: List[Int] = [m]
+        var others: List[Int] = [theirs]
+        raise Error("ValueError: operands could not be broadcast together with shapes " + fn_shape_text(own) + " "
+                    + fn_shape_text(others))
+
+
+def _gap_norm(p: Float64, m: Int, gap: Int, dst: Int, lent: Int) raises:
+    """The norm of the m gaps at `gap`, against zeros; `lent`: `points_fold`'s."""
+    var zeros = List[Float64](length=m, fill=0.0)
+    var plan: List[Int32] = [Int32(m), Int32(1), Int32(1)]
+    points_fold(POINTS_PAIR, _mode_of(p), 1, 1, m, dw(p), dw(1.0 / p), True, plan, Int(zeros.unsafe_ptr()), m, gap, m, dst,
+                lent)
+    _ = len(zeros)  # (read through its address until here)
+
+
+def _box_points(operation: Int, a: FnIntPtr, q: FnIntPtr, p: Float64, m: Int, box: Int, there: Bool,
+                mut made: FnResult) raises:
+    """The distances of the points of array 2 to the rectangle of m coordinates whose lows and highs are the 2 m words at
+    `box`; `there`: they lie on the device, and the answer stays there."""
+    var x = _array(a, q, 2)
+    var dims = x.dims.copy()
+    if len(dims) == 0:
+        dims.append(1)
+    var rank = len(dims)
+    var last = dims[rank - 1]
+    if last != m and last != 1 and m != 1:
+        var own: List[Int] = [m]
+        raise Error("ValueError: operands could not be broadcast together with shapes " + fn_shape_text(own) + " "
+                    + fn_shape_text(x.dims))
+    _few_enough(x.count(), 2 * m)
+    var d = max(m, last)
+    var shape = dims.copy()
+    shape[rank - 1] = m  # (where the box's highs begin: spatial/points_cells.mojo's plan)
+    var box_steps = List[Int](length=rank, fill=0)
+    box_steps[rank - 1] = 1 if m == d else 0
+    var plan = _plan(shape, _steps(dims, rank), box_steps)
+    _ = shape.pop()
+    var count = 1
+    for k in range(rank - 1):  # small-loop(at most 7 axes)
+        count *= shape[k]
+    var kept = LentAnswers(there or on_device(x.dtype))
+    var lent = ((POINTS_X_LENT if on_device(x.dtype) else 0) | (POINTS_Y_LENT if there else 0)
+                | (POINTS_ANSWER_STAYS if kept.there else 0))
+    var dst = kept.alloc(made, 0, shape)
+    points_fold(POINTS_BOX_NEAR if operation == PT_RECT_NEAR_POINT else POINTS_BOX_FAR, _mode_of(p), count, rank, d,
+                dw(p), dw(1.0 / p), True, plan, x.address, x.count(), box, 2 * m, dst, lent)
+    kept.give(made)
+
+
+def _rectangle_lent(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """`_rectangle` where the bounds (or the other rectangle) of at least one coordinate lie on the device: the same numbers
+    made there (spatial/box_lent.mojo), and every answer stays there."""
+    var xt = _array(a, q, 0)
+    var xl = _array(a, q, 1)
+    var m = _box_size(xt, xl)
+    var top_there = on_device(xt.dtype)
+    var low_there = on_device(xl.dtype)
+    var kept = LentAnswers(True)
+    if operation == PT_RECTANGLE:
+        var made = FnResult([String("maxes"), String("mins"), String("bounds")], [FN_F64, FN_F64, FN_F64])
+        var maxes = kept.alloc(made, 0, [m])
+        var mins = kept.alloc(made, 1, [m])
+        var bounds = kept.alloc(made, 2, [2, m])
+        box_answers(box_lent(xt.address, top_there, xl.address, low_there, m, BOX_BOUNDS), m, maxes, mins, bounds)
+        kept.give(made)
+        return made^
+    var box = box_lent(xt.address, top_there, xl.address, low_there, m, BOX_WORDS)
+    var none = List[Int]()
+    if operation == PT_RECT_VOLUME:
+        var made = _one(String("volume"))
+        box_volume(box, m, kept.alloc(made, 0, none))
+        kept.give(made)
+        return made^
+    if operation == PT_RECT_SPLIT:
+        var axis = _split_axis(q[unsafe_offset=40], m)
+        var made = _split_result()
+        var dst = List[Int](capacity=4)
+        for k in range(4):  # small-loop(the four answers)
+            dst.append(kept.alloc(made, k, [m]))
+        box_split(box, m, axis, dw(f[unsafe_offset=0]), dst)
+        kept.give(made)
+        return made^
+    var p = f[unsafe_offset=0]
+    _p_admit(p)
+    var made = _one(String("distance"))
+    if operation == PT_RECT_NEAR_POINT or operation == PT_RECT_FAR_POINT:
+        _box_points(operation, a, q, p, m, Int(box.unsafe_ptr()), True, made)
+        _ = box^  # (read through its address until here)
+        return made^
+    var x = _array(a, q, 2)
+    var theirs = _other_size(x)
+    _boxes_broadcast(m, theirs)
+    var lows = x.address + 8 * theirs  # (its mins are the second row)
+    var other = box_lent(x.address, on_device(x.dtype), lows, on_device(x.dtype), theirs, BOX_WORDS)
+    var gap = box_gap(box, m, other, theirs, operation == PT_RECT_NEAR_RECT)
+    var dst = kept.alloc(made, 0, none)
+    _gap_norm(p, max(m, theirs), Int(gap.unsafe_ptr()), dst, POINTS_Y_LENT | POINTS_ANSWER_STAYS)
+    _ = gap^  # (read through their addresses until here)
+    _ = other^
+    _ = box^
+    kept.give(made)
     return made^
 
 
@@ -512,6 +543,11 @@ def _run(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
     if operation <= PT_MINKOWSKI:
         return _minkowski(a, q, f[unsafe_offset=0], operation == PT_MINKOWSKI)
     if operation >= PT_RECTANGLE:
+        # (43 .. 45: the dtype words of the maxes, the mins and, of a distance to another rectangle, its bounds)
+        var there = on_device(q[unsafe_offset=43] | q[unsafe_offset=44]) or (
+            operation >= PT_RECT_NEAR_RECT and on_device(q[unsafe_offset=45]))
+        if there and _array(a, q, 0).count() > 0 and (operation < PT_RECT_NEAR_RECT or _array(a, q, 2).count() > 0):
+            return _rectangle_lent(operation, a, q, f)
         return _rectangle(operation, a, q, f)
     if operation == PT_SLERP:
         return _slerp(a, q, f[unsafe_offset=0])

@@ -1,0 +1,11 @@
+diff --git a/vi/solve.mojo b/vi/solve.mojo
+--- a/vi/solve.mojo
++++ b/vi/solve.mojo
+@@ -648,6 +648,6 @@
+         var x = self.p[VS_X]
+         var noise = self.p[VS_NOISE]
+         if noise > 0:
+-            self.run.run[ST_NOISE](s * noise, 0, 150, StepInts(0, 1, self.p[VO_EPS], self.p[VS_UNIFORM]))
++            self.run.run[ST_NOISE](s * noise, 0, 150, StepInts(1, 1, self.p[VO_EPS], self.p[VS_UNIFORM]))  # SABOTAGE (w1313-other-noise-backward)
+         if self.at_predict < 0:
+             self.run.run[ST_PREDICT_PULL](s, self.slots, self.work, StepInts())

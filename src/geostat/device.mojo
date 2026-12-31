@@ -43,7 +43,9 @@ from geostat.items import (
     stat_scale_item, stat_sum_item, stat_finish_item, drift_wells_item, drift_external_item,
 )
 from geostat.fit import GEO_W_GIVEN, fit_item, fit_words
-from geostat.native_abi import GEO_LENT_COUNTS, GEO_LENT_EDGES, GEO_LENT_FIELD, GEO_LENT_GAMMA, GEO_LENT_POS
+from geostat.native_abi import (
+    GEO_LENT_BINS, GEO_LENT_COUNTS, GEO_LENT_DIRS, GEO_LENT_EDGES, GEO_LENT_FIELD, GEO_LENT_GAMMA, GEO_LENT_POS,
+)
 from geostat.run import (
     WordReader, RangeRequest, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest, EvalRequest,
     FitRequest, ExpFitRequest, RUN_RANGE, RUN_VARIO, RUN_FACTOR, RUN_PREDICT, RUN_LOCAL, RUN_BINS, RUN_EVAL, RUN_FIT,
@@ -382,8 +384,8 @@ def vario_device(q: VarioRequest, lent: Int) raises:
     var counts_there = (lent & GEO_LENT_COUNTS) != 0
     var dpos = _points(ctx, q.pos, n, q.d, (lent & GEO_LENT_POS) != 0)
     var dz = lent_words[DType.float32](ctx, q.z, n, (lent & GEO_LENT_FIELD) != 0)
-    var dedges = _up(ctx, q.edges, 0, q.nb + 1)
-    var ddirs = _up(ctx, q.dirs, 0, q.groups * q.d)
+    var dedges = lent_words[DType.float32](ctx, q.edges, q.nb + 1, (lent & GEO_LENT_BINS) != 0)
+    var ddirs = lent_words[DType.float32](ctx, q.dirs, q.groups * q.d, (lent & GEO_LENT_DIRS) != 0)
     var drows = ctx.enqueue_create_buffer[DType.float32](n * s_cells)
     var dleaf = ctx.enqueue_create_buffer[DType.float32](n * s_cells)
     var dcounts = ctx.enqueue_create_buffer[DType.int32](n * cells)

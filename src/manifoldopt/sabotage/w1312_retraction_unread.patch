@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifoldopt_entry.mojo b/manifoldopt/manifoldopt_entry.mojo
+--- a/manifoldopt/manifoldopt_entry.mojo
++++ b/manifoldopt/manifoldopt_entry.mojo
+@@ -225,3 +225,3 @@
+     var several = operation == 2 or (operation >= 5 and operation <= 9)
+-    var made = Factor(kind, n, p, k, q[unsafe_offset=I_COPIES] if several else 1, q[unsafe_offset=I_RETRACTION])
++    var made = Factor(kind, n, p, k, q[unsafe_offset=I_COPIES] if several else 1, 0 * q[unsafe_offset=I_RETRACTION])  # SABOTAGE (w1312-retraction-unread)
+     if operation == 1:       # (n,) or (n, m): the third size says which

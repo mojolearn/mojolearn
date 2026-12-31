@@ -1,0 +1,8 @@
+diff --git a/bayesopt/fit_cells.mojo b/bayesopt/fit_cells.mojo
+--- a/bayesopt/fit_cells.mojo
++++ b/bayesopt/fit_cells.mojo
+@@ -428,3 +428,3 @@
+                 over = dadd(over, dsub(y[unsafe_offset=o], high))
+-        if not dgt(over, D64_ZERO) and (where_best < 0 or dgt(v, best)):
++        if not dgt(over, D64_ZERO) and (where_best < 0 or not dlt(v, best)):  # SABOTAGE (w1304-last-of-equals)
+             best = v

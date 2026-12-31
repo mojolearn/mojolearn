@@ -5,21 +5,24 @@
   THE REGULATOR (lqr, dlqr; lqe, dlqe through the dual system). With X the solution of the Riccati equation held at the answer, R(X; A, B, Q,
   R, N) the equation's left side and M = A - B K the closed loop, dX solves the Lyapunov equation of M with what R moves by at that X, and
   K = (weight)^-1 (lines) follows from X + dX. The implicit rule: no step of the solver is differentiated.
-  SYSTEMS (ctrb, obsv, gram, c2d, series, parallel, feedback) are their own formulas: products, one solve, linalg.expm, a Lyapunov equation, a
-  Cholesky factor, each with its own rule.
+  SYSTEMS (ctrb, obsv, gram, feedback) are their own formulas: products, one solve, a Lyapunov equation, a Cholesky factor, each with its own
+  rule. c2d, series and parallel are the functions of signal they run, by signal's own rules.
+  MARGINS (margin). At the crossing w the response H solves one linear system of twice the states; with F = Im H, or |H|^2, held at its number, w
+  moves by -dF / (dF/dw), and the margin with H and w.
   A CONSTRAINED PLAN (linear_mpc) is the solution of the equations its active bounds make: the bounds the solver's polish recorded, held. Its
-  derivative is that linear system's, in A, B, Q, R, P, x0, the bounds and the references. linear_mpc_simulate is that, step after step, each from
-  the state the one before reached.
-  THE TRAJECTORY (ilqr, mpc_step, mpc_simulate): one call of ilqr_vjp or mpc_simulate_vjp, the implicit rule at the plan (control/traj_cells.mojo).
-  ilqr_vjp starts at the plan the node answered, so it makes no search again.
+  derivative is that linear system's, in A, B, Q, R, P, x0, the bounds and the references; the multipliers are its other unknowns.
+  linear_mpc_simulate is that, step after step, each from the state the one before reached.
+  THE TRAJECTORY (ilqr, mpc_step, mpc_simulate): one call of ilqr_vjp or mpc_simulate_vjp, the implicit rule at the plan (control/traj_cells.mojo),
+  in x0, args and the bounds; of the plan's cost too, whose rule is the envelope's. ilqr_vjp starts at the plan the node answered, so it makes no
+  search again.
 
   EIGENVALUES (E of the regulator and the filter, poles, zeros). With (M - w J) x = 0 and p (M - w J) = 0, dw = p dM x / (p J x), J the identity,
   or of the zeros [[I, 0], [0, 0]]; x and p are the last column and row of the inverse of M - w J with a border. The formula is linalg.eigvals'
   own (decomposition/rules_forms.mojo), written here because a statement cannot call that rule and because the zeros are the pencil's finite
   eigenvalues alone. A repeated eigenvalue is refused.
 
-REFUSED IN WORDS: the starting controls, which shape the way to the plan and not the plan; the plan's cost (it is a sum over x and u, which have
-the rule); the bounds of a nonlinear plan; the multipliers.
+REFUSED IN WORDS: the starting controls (u_init, last_plan), which shape the way to the plan and not the plan, and of several minima which one is
+found; minreal, whose states are a choice of coordinates made by a rank: a function of the transfer function has its gradient in the system given.
 
 CARE: once per node, output and set of shapes; the loops are over a call's arguments, a horizon's stages and a closed loop's steps, each a few
 nodes of the backward's program. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
@@ -30,6 +33,7 @@ from autograd.function_rule_steps import _counting
 from autograd.rule_door import RULE_T_PAIRS, RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from control.sampling import sampled_step
+from core.member_schema_types import SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SchemaValue
 from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
 from optimize.rule_arguments import rule_named_only, rule_opened
 
@@ -52,6 +56,7 @@ comptime _MPC_STEP = CONTROL_FIRST + 14
 comptime _MPC_SIMULATE = CONTROL_FIRST + 15
 comptime _POLES = CONTROL_FIRST + 16
 comptime _ZEROS = CONTROL_FIRST + 17
+comptime _MARGIN = CONTROL_FIRST + 18
 
 comptime _PATH: StaticString = "control."
 #: a bound that was not given
@@ -358,53 +363,121 @@ def _poles(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 
 def _c2d(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """signal.cont2discrete's own output, of the call `_c2d` of control/linear_fn_entry.mojo makes."""
     var one = _System(call, s, String(""))
     var step = call.real("Ts", 0.0)
     if one.a < 0 or not (step > 0.0) or call.output > 3:
         return -1
-    var method = call.text("method", "zoh")
-    if method == "zoh":
-        if call.output >= 2:
-            return one.c if call.output == 2 else one.d
-        var side = one.n + one.m
-        var top = s.p.scale(s.p.join([one.a, one.b], 1), Float32(step))
-        var whole = s.p.pad(top, 0, 0, one.m)
-        var power = s.call(String("linalg.expm"), [String("A")], [whole], [side, side])
-        var lines = s.p.narrow(power, 0, 0, one.n)
-        return s.p.narrow(lines, 1, 0, one.n) if call.output == 0 else s.p.narrow(lines, 1, one.n, one.m)
-    var alpha = 0.0
-    if method == "bilinear" or method == "tustin":
-        alpha = 0.5
-        step = sampled_step(step, call.real("prewarp_frequency", 0.0))
-    elif method == "backward_diff":
-        alpha = 1.0
-    var eye = s.p.pattern(one.n, RULE_EQ)
-    var left = s.p.sub(eye, s.p.scale(one.a, Float32(alpha * step)))
-    if call.output == 0:
-        return _solve(s, left, s.p.add(eye, s.p.scale(one.a, Float32((1.0 - alpha) * step))))
-    if call.output == 2:
-        return s.p.transpose(_solve(s, s.p.transpose(left), s.p.transpose(one.c)))
-    var b = _solve(s, left, s.p.scale(one.b, Float32(step)))
-    if call.output == 1:
-        return b
-    return s.p.add(one.d, s.p.scale(s.p.matmul(one.c, b), Float32(alpha)))
+    var names: List[String] = [String("dt"), String("method")]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_FLOAT, sampled_step(step, call.real("prewarp_frequency", 0.0)), String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, call.text("method", "zoh")))
+    if call.at("alpha") >= 0:
+        names.append(String("alpha"))
+        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, call.real("alpha", 0.0), String("")))
+    var made = s.call_with(String("signal.cont2discrete"), [String("s0"), String("s1"), String("s2"), String("s3")], [one.a, one.b, one.c, one.d],
+                           names, values, [one.n, one.n])
+    # (the four matrices are its outputs 5 to 8; the ones before are of a system given by its transfer function)
+    return s.part(made, 5 + call.output, _extents(call.output, one.n, one.m, one.p))
+
+
+def _extents(output: Int, n: Int, m: Int, p: Int) -> List[Int]:
+    """Of A, B, C or D (`output` 0 to 3)."""
+    var made: List[Int] = [n if output < 2 else p, n if output == 0 or output == 2 else m]
+    return made^
+
+
+def _reordered(mut s: RuleStatement, a: Int, axis: Int, first: Int) raises -> Int:
+    """a with its places of `axis` from `first` on before the others."""
+    var rest = s.p.narrow(a, axis, first, s.p.dim(a, axis) - first)
+    return s.p.join([rest, s.p.narrow(a, axis, 0, first)], axis)
 
 
 def _joined(call: RuleCall, mut s: RuleStatement, following: Bool) raises -> Int:
-    """series (`following`) and parallel."""
+    """series (`following`) and parallel: the output of the function of signal that `_joined` of control/linear_fn_entry.mojo calls, the two blocks
+    of its states exchanged as there."""
     var one = _System(call, s, String("1"))
     var two = _System(call, s, String("2"))
     if one.a < 0 or two.a < 0 or call.output > 3:
         return -1
+    var ours: List[Int] = [two.a, two.b, two.c, two.d]
+    var others: List[Int] = [one.a, one.b, one.c, one.d]
+    if not following:
+        swap(ours, others)
+    var names: List[String] = ["A", "B", "C", "D"]
+    var keys = List[String]()
+    var args = List[Int]()
+    for k in range(4):  # small-loop(a system's matrices)
+        keys.append(String("other_") + names[k])
+        args.append(others[k])
+    for k in range(4):  # small-loop(as above)
+        keys.append(names[k].copy())
+        args.append(ours[k])
+    var n = one.n + two.n
+    var made = s.call(String("signal.system_series" if following else "signal.system_parallel"), keys, args, [n, n])
+    if call.output > 0:
+        made = s.part(made, call.output, _extents(call.output, n, one.m, two.p))
+    if following and (call.output == 0 or call.output == 1):
+        made = _reordered(s, made, 0, two.n)
+    if following and (call.output == 0 or call.output == 2):
+        made = _reordered(s, made, 1, two.n)
+    return made
+
+
+def _margin(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """gm, pm, wcg or wcp (module note MARGINS)."""
+    var one = _System(call, s, String(""))
+    if one.a < 0 or one.m != 1 or one.p != 1 or call.output > 3 or (call.output < 2 and len(s.others) != 1):
+        return -1
+    var n = one.n
+    var of_gain = call.output == 1 or call.output == 3
+    var w = s.hold(s.p.reshape(s.answer if call.output >= 2 else s.others[0], [1, 1]))
+    var step = call.real("dt", 0.0)
+    var discrete = step > 0.0
+    # the point z = c + i d the response is at: i w, or e^(i w dt)
+    var c = s.p.full([1, 1], Float32(0))
+    var d = w
+    if discrete:
+        var turn = s.p.scale(w, Float32(step))
+        c = s.cos(turn)
+        d = s.sin(turn)
+    var unit = s.p.pattern(n, RULE_EQ)
+    var diagonal = s.p.sub(s.p.mul(unit, c), one.a)
+    var across = s.p.mul(unit, d)
+    var system = _corners(s, diagonal, s.p.scale(across, Float32(-1)), across, diagonal)
+    var x = _solve(s, system, s.p.pad(one.b, 0, 0, n))
+    var re = s.p.add(s.p.matmul(one.c, s.p.narrow(x, 0, 0, n)), one.d)
+    var im = s.p.matmul(one.c, s.p.narrow(x, 0, n, n))
+    # the slope in w: -C (z - A)^-1 (dz/dw) x, dz/dw = p + i q
+    var y = _solve(s, s.hold(system), s.hold(x))
+    var t_re = s.p.matmul(one.c, s.p.narrow(y, 0, 0, n))
+    var t_im = s.p.matmul(one.c, s.p.narrow(y, 0, n, n))
+    var p = s.p.full([1, 1], Float32(0))
+    var q = s.p.full([1, 1], Float32(1))
+    if discrete:
+        p = s.p.scale(d, Float32(-step))
+        q = s.p.scale(c, Float32(step))
+    var re_w = s.hold(s.p.sub(s.p.mul(q, t_im), s.p.mul(p, t_re)))
+    var im_w = s.hold(s.p.scale(s.p.add(s.p.mul(p, t_im), s.p.mul(q, t_re)), Float32(-1)))
+    var names: List[String] = [String("a"), String("b"), String("p"), String("q")]
+    var level = im
+    var slope = im_w
+    if of_gain:
+        level = s.p.add(s.p.mul(re, re), s.p.mul(im, im))
+        slope = s.hold(s.formula(String("2*(a*p+b*q)"), names, [re, im, re_w, im_w]))
+    s.refuse(s.formula(String("eq(s,0)"), [String("s")], [slope]), String("the response only touches the crossing, and has no derivative there"))
+    var moved = s.p.scale(s.p.div(s.p.sub(level, s.hold(level)), slope), Float32(-1))  # (0, and what the crossing moves by)
+    if call.output >= 2:
+        return s.p.add(w, moved)
+    var now_re = s.p.add(re, s.p.mul(re_w, moved))
     if call.output == 0:
-        var empty = s.p.full([one.n, two.n], Float32(0))
-        var below = s.p.matmul(two.b, one.c) if following else s.p.full([two.n, one.n], Float32(0))
-        return _corners(s, one.a, empty, below, two.a)
-    if call.output == 1:
-        return s.p.join([one.b, s.p.matmul(two.b, one.d) if following else two.b], 0)
-    if call.output == 2:
-        return s.p.join([s.p.matmul(two.d, one.c) if following else one.c, two.c], 1)
-    return s.p.matmul(two.d, one.d) if following else s.p.add(one.d, two.d)
+        return s.p.scale(s.p.reciprocal(now_re), Float32(-1))
+    var now_im = s.p.add(im, s.p.mul(im_w, moved))
+    var size = s.p.add(s.p.mul(s.hold(re), s.hold(re)), s.p.mul(s.hold(im), s.hold(im)))
+    var known = s.hold(s.p.reshape(s.answer, [1, 1]))
+    var by = s.p.div(s.p.full([1, 1], Float32(57.29577951308232)), size)
+    var turned = s.along(known, now_im, s.p.mul(s.hold(re), by))
+    return s.along(turned, now_re, s.p.scale(s.p.mul(s.hold(im), by), Float32(-1)))
 
 
 def _feedback(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -586,9 +659,10 @@ def _reference(call: RuleCall, mut s: RuleStatement, name: String, first: Int, T
     return s.p.reshape(made, [1, T * each])
 
 
-def _planned(call: RuleCall, mut s: RuleStatement, z: _Horizon, x: Int, step: Int, y: Int, polish: Int, mut free: Int) raises -> Int:
+def _planned(call: RuleCall, mut s: RuleStatement, z: _Horizon, x: Int, step: Int, y: Int, polish: Int, mut free: Int, mut pushes: Int) raises -> Int:
     """The controls (problems, T m) of the plans from the states x (problems, n): the equations the active bounds make, solved (module note).
-    `y` and `polish` the solver's record; `free` the states the plans would reach without a control."""
+    `y` and `polish` the solver's record; `free` the states the plans would reach without a control; `pushes` the multipliers (problems, rows),
+    where there are bounds."""
     var B = z.problems
     var C = z.T * z.m
     free = s.p.matmul(x, z.reach)
@@ -637,6 +711,7 @@ def _planned(call: RuleCall, mut s: RuleStatement, z: _Horizon, x: Int, step: In
         system = s.p.reshape(system, [C + R, C + R])
         right = s.p.reshape(right, [C + R, 1])
     var both = s.p.reshape(_solve(s, system, right), [B, C + R])
+    pushes = s.p.mul(s.p.narrow(both, 1, C, R), active)  # (the row of a bound that is not active says 0 = 0)
     return s.p.narrow(both, 1, 0, C)
 
 
@@ -652,9 +727,11 @@ def _record(mut s: RuleStatement, z: _Horizon, step: Int, mut y: Int, mut polish
 
 
 def _linear_mpc(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    if call.output > 2:
+    if call.output > 3:
         return -1
     var z = _Horizon(call, s)
+    if call.output == 3 and z.rows < 1:
+        return -1
     if z.problems < 1 or (z.rows > 0 and len(s.others) != 2):
         return -1
     var x = s.p.reshape(s.arg(String("x0")), [z.problems, z.n])
@@ -662,9 +739,12 @@ def _linear_mpc(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var polish = -1
     _record(s, z, 0, y, polish)
     var free = -1
-    var u = _planned(call, s, z, x, 0, y, polish, free)
+    var pushes = -1
+    var u = _planned(call, s, z, x, 0, y, polish, free, pushes)
     var made = u
-    if call.output == 0:
+    if call.output == 3:
+        made = pushes
+    elif call.output == 0:
         made = s.p.narrow(u, 1, 0, z.m)
     elif call.output == 2:
         var states = s.p.add(free, s.p.matmul(u, s.p.transpose(z.gamma)))
@@ -674,10 +754,12 @@ def _linear_mpc(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 
 def _linear_loop(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    if call.output > 1:
+    if call.output > 2:
         return -1
     var z = _Horizon(call, s)
     var steps = call.whole("n_steps", 0)
+    if call.output == 2 and z.rows < 1:
+        return -1
     if z.problems < 1 or steps < 1 or (z.rows > 0 and len(s.others) != 2):
         return -1
     var x = s.p.reshape(s.arg(String("x0")), [z.problems, z.n])
@@ -685,16 +767,23 @@ def _linear_loop(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var turned_b = s.p.transpose(z.b)
     var states: List[Int] = [x]
     var controls = List[Int]()
+    var multipliers = List[Int]()
     for step in range(steps):  # small-loop(the closed loop's steps: a system each)
         var y = -1
         var polish = -1
         _record(s, z, step, y, polish)
         var free = -1
-        var u = s.p.narrow(_planned(call, s, z, x, step, y, polish, free), 1, 0, z.m)
+        var pushes = -1
+        var u = s.p.narrow(_planned(call, s, z, x, step, y, polish, free, pushes), 1, 0, z.m)
         x = s.p.add(s.p.matmul(x, turned_a), s.p.matmul(u, turned_b))
         states.append(x)
         controls.append(u)
-    var made = s.p.join(states, 1) if call.output == 0 else s.p.join(controls, 1)
+        multipliers.append(pushes)
+    var made: Int
+    if call.output == 2:  # (a step behind another, before the problems)
+        made = s.p.join(multipliers, 0)
+    else:
+        made = s.p.join(states, 1) if call.output == 0 else s.p.join(controls, 1)
     stated_checked(s, made, s.answer, "0.001")
     return made
 
@@ -713,7 +802,8 @@ def _trajectory(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
     var of_x = call.output == (2 if rule == _MPC_STEP else 0)
     var of_u = call.output == (3 if rule == _MPC_STEP else 1)
     var of_first = rule == _MPC_STEP and call.output == 0
-    if not (of_x or of_u or of_first):
+    var of_cost = not loop and call.output == (4 if rule == _MPC_STEP else 2)
+    if not (of_x or of_u or of_first or of_cost):
         return False
     var allowed: List[String] = ["x0", "u_init", "args", "u_lower", "u_upper", "last_plan"]
     var x_at = call.array("x0")
@@ -721,8 +811,10 @@ def _trajectory(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
     if x_at < 0 or u_at < 0 or not rule_named_only(call, allowed):
         return False
     var args_at = call.array("args")
-    if not (r.wants(x_at) or r.wants(args_at)):
-        return True  # (a start or a bound alone asks for a gradient: refused by its name)
+    var low_at = call.array("u_lower")
+    var high_at = call.array("u_upper")
+    if not (r.wants(x_at) or r.wants(args_at) or r.wants(low_at) or r.wants(high_at)):
+        return True  # (a start alone asks for a gradient: refused by its name)
     var doc = JsonDoc()
     var root = rule_opened(arguments, doc)
     if root < 0:
@@ -770,8 +862,8 @@ def _trajectory(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
     ref p = r.backward
     var grad_x: Int
     var grad_u: Int
-    if of_x:
-        grad_x = given
+    if of_x or of_cost:
+        grad_x = given if of_x else p.full(x_dims, Float32(0))
         grad_u = p.full(u_dims, Float32(0))
     else:
         grad_x = p.full(x_dims, Float32(0))
@@ -783,13 +875,18 @@ def _trajectory(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) 
     members += rule_mark(String("grad_x"), len(kept)) + ", " + rule_mark(String("grad_u"), len(kept) + 1)
     kept.append(grad_x)
     kept.append(grad_u)
+    if of_cost:
+        members += ", " + rule_mark(String("grad_cost"), len(kept))
+        kept.append(given)
     var bar = p.call(String("control.mpc_simulate_vjp") if loop else String("control.ilqr_vjp"), kept, members, state)
-    var args_bar = -1
-    if r.wants(args_at):
-        args_bar = r.backward.output(bar, 1, call.in_shapes[args_at].dims())
+    var places: List[Int] = [args_at, low_at, high_at]  # the function's outputs 1, 2 and 3
+    var bars = List[Int]()
+    for k in range(3):  # small-loop(what may ask for a gradient beside x0)
+        bars.append(r.backward.output(bar, 1 + k, call.in_shapes[places[k]].dims()) if r.wants(places[k]) else -1)
     r.give(x_at, bar)
-    if args_bar >= 0:
-        r.give(args_at, args_bar)
+    for k in range(3):  # small-loop(as above)
+        if bars[k] >= 0:
+            r.give(places[k], bars[k])
     r.refuse_answer(False, String("the plan is not finite, and has no derivative there"))
     return True
 
@@ -802,7 +899,7 @@ def _known(name: String) -> Int:
         return -1
     var names: List[String] = [
         "lqr", "dlqr", "lqe", "dlqe", "ctrb", "obsv", "gram", "c2d", "series", "parallel", "feedback", "linear_mpc", "linear_mpc_simulate",
-        "ilqr", "mpc_step", "mpc_simulate", "poles", "zeros",
+        "ilqr", "mpc_step", "mpc_simulate", "poles", "zeros", "margin",
     ]
     for k in range(len(names)):  # small-loop(the family's functions)
         if name == String(_PATH) + names[k]:
@@ -817,7 +914,7 @@ struct ControlRules(RuleFamily):
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= CONTROL_FIRST and rule <= _ZEROS
+        return rule >= CONTROL_FIRST and rule <= _MARGIN
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -829,20 +926,23 @@ struct ControlRules(RuleFamily):
         if rule == _ZEROS:
             return String(". Its rule serves the matrices of a system that has a finite zero")
         if rule == _LINEAR_MPC or rule == _LINEAR_LOOP:
-            return String(". Its rule serves the controls and the states, in the matrices, x0, the bounds and the references; the multipliers and "
-                          + "the solver's words have none")
+            return String(". Its rule serves the controls, the states and the multipliers, in the matrices, x0, the bounds and the references; the "
+                          + "solver's words have none")
         if rule >= _ILQR and rule <= _MPC_SIMULATE:
-            return String(". Its rule serves the states and the controls, in x0 and args; the starting controls and the bounds have no gradient, and "
-                          + "the cost is a sum over the states and the controls, which have one")
+            return String(". Its rule serves the states, the controls and the plan's cost, in x0, args and the bounds; the controls a search starts "
+                          + "from do not move its plan, and have none")
+        if name == "control.minreal":
+            return String(". The states it answers are a choice of coordinates, and how many there are is a rank: take the gradient of what the "
+                          + "system does, in the system given")
         return String(". Its rule serves the matrices")
 
     @staticmethod
     def traits(rule: Int) -> Int:
-        return RULE_T_PAIRS if rule <= _DLQE or rule >= _POLES else 0
+        return RULE_T_PAIRS if rule <= _DLQE or rule == _POLES or rule == _ZEROS else 0
 
     @staticmethod
     def extent_kind(rule: Int) -> Int:
-        return FN_EXTENT_PAIRS if rule <= _DLQE or rule >= _POLES else FN_EXTENT_NONE
+        return FN_EXTENT_PAIRS if rule <= _DLQE or rule == _POLES or rule == _ZEROS else FN_EXTENT_NONE
 
     @staticmethod
     def stated(rule: Int) -> Bool:
@@ -854,6 +954,9 @@ struct ControlRules(RuleFamily):
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
+        if rule == _MARGIN and call.output < 2:  # the frequency the margin stands at
+            outputs.append(call.output + 2)
+            dims.append(List[Int]())
         if rule <= _DLQE and (call.output == 0 or call.output == 2):
             var n = _order(call, String("A"))
             outputs.append(1)  # the equation's solution
@@ -862,7 +965,7 @@ struct ControlRules(RuleFamily):
             return
         var state = call.array("x0")
         var by = call.array("B")
-        if state < 0 or call.output > 2:
+        if state < 0 or call.output > 3:
             return
         var T = call.whole("horizon", 0)
         var each = 0
@@ -908,6 +1011,10 @@ struct ControlRules(RuleFamily):
             made = _poles(call, s)
         elif rule == _ZEROS:
             made = _zeros(call, s)
+        elif rule == _MARGIN:
+            made = _margin(call, s)
+            if made >= 0:
+                stated_checked(s, made, s.answer)
         else:
             made = _joined(call, s, rule == _SERIES)
         # (a matrix of the system that this answer does not move with has the gradient 0)

@@ -1,0 +1,7 @@
+--- a/dmd/rule_parts.mojo
++++ b/dmd/rule_parts.mojo
+@@ -292,3 +292,3 @@
+     var its = s.p.reshape(f.values, along)
+-    var top = s.p.mul(mixed, s.p.reshape(h, down))
++    var top = s.p.scale(s.p.mul(mixed, s.p.reshape(h, down)), Float32(0))  # SABOTAGE w1310-rule-cut-still: a kept vector does not turn to one cut off
+     var near = s.p.div(top, s.p.add(s.p.mul(mixed, s.p.sub(own, its)), other))

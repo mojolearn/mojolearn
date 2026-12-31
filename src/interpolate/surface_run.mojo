@@ -30,15 +30,15 @@ along the other: two of the one-dimensional fits, each over all the lines of the
 
 SERIAL BY NATURE: where a knot goes is known only once the fit before it is made. OF POINTS LENT ON THE DEVICE (lane w1281) every
 array is read there, and three words a run of each patch's points come home a round, which the next knot is chosen by. No state."""
-from core.d64_words import D64_ZERO, ddiv, dmul, dv, dw
-from core.special_elem_d64 import sx_sincos
+from core.d64_words import ddiv, dmul, dv, dw
 from interpolate.admit import Held, InterpArray, ip_ranges_of
-from interpolate.curve_run import close_ring, curves_through, knots_to_add, middle_site, with_knot
+from interpolate.curve_run import close_ring, knots_to_add, middle_site, with_knot
+from interpolate.places import FitKnots, Places, knots_laid
 from interpolate.run import InterpRun
-from interpolate.spline_run import LeastSquares, WeightSearch, _runs, close_to, not_a_knot
-from interpolate.surface_cells import POLE_SMOOTH, POLE_VALUE, mean_step
+from interpolate.spline_run import LeastSquares, WeightSearch, _runs, circle_words, close_to, not_a_knot, spline_around
+from interpolate.surface_cells import POLE_SMOOTH, POLE_VALUE
 from interpolate.words import (
-    IC_BALL_ADD, IC_BALL_BAND, IC_BALL_HALF, IC_BALL_SIDE, IC_FOLD, IC_GRID_MISS, IC_JUMP, IC_LINES, IC_MEAN_PART, IC_PATCH_ADD,
+    KNOTS_RING, IC_AROUND, IC_WAVE, IC_BALL_ADD, IC_BALL_BAND, IC_BALL_HALF, IC_BALL_SIDE, IC_FOLD, IC_GRID_MISS, IC_JUMP, IC_LINES, IC_MEAN_PART, IC_PATCH_ADD,
     IC_PATCH_BAND, IC_PATCH_MISS, IC_PATCH_REST, IC_PATCH_RUN, IC_PATCH_SIDE, IC_PATCH_SPREAD, IC_PATCH_TABLE, IC_TAKE, IP_RUN,
     InterpArgs, PATCH_HEAD,
 )
@@ -109,6 +109,15 @@ struct Column(Copyable, Movable, Sized):
             self.words = array.numbers()
 
     @staticmethod
+    def of_run(address: Int, n: Int) -> Column:
+        """The n words of another run at `address`, in that run's own memory; it is named after the last launch that reads them."""
+        var made = Column(List[Float64]())
+        made.address = address
+        made.n = n
+        made.lent = True
+        return made^
+
+    @staticmethod
     def ones(n: Int, there: Bool) -> Column:
         """1 for each of n points; `there`: they are wanted on the device, where no list goes."""
         var made = Column(List[Float64](length=0 if there else n, fill=1.0))
@@ -160,29 +169,6 @@ struct Points(Copyable, Movable):
             run.load(at, self.there.address, len(self.x), True)
         else:
             run.put(at, self.z.copy())
-
-    def mass[DEVICE: Bool](self) raises -> Float64:
-        """The squared weights added up, by blocks of IP_RUN points whose sums are then added in order, where the weights lie."""
-        var m = len(self.w)
-        var blocks = (m + IP_RUN - 1) // IP_RUN
-        var total = 0.0
-        if self.w.lent:
-            var run = InterpRun[DEVICE](m + 2 * blocks)
-            self.w.lay(run, 0)
-            run.run[IC_MEAN_PART](blocks, 4 * IP_RUN, InterpArgs(0, 0, m, 0, m))
-            var sums = run.values(m, 2 * blocks)
-            for b in range(blocks):  # small-loop(two words a block)
-                total += sums[2 * b + 1]
-            return total
-        if len(self.w.words) < m:
-            return Float64(m)  # (every weight is 1)
-        for b in range(blocks):  # admission: the weights
-            var over = D64_ZERO
-            var under = D64_ZERO
-            for j in range(b * IP_RUN, min((b + 1) * IP_RUN, m)):
-                mean_step(D64_ZERO, dw(self.w.words[j]), over, under)
-            total += dv(under)
-        return total
 
 
 struct Spread(Movable):
@@ -239,7 +225,8 @@ struct SurfaceFit[DEVICE: Bool](Movable):
     var gy: Int
     var runs: Int
     var unknowns: Int
-    #: the points' squared weights added up; what is added to the diagonal, times the patches
+    #: the points' squared weights added up (0 before the first `lay`); what is added to the diagonal, times the patches (before the
+    #: first `lay` its share of the mass)
     var mass: Float64
     var part: Float64
     #: where the words are
@@ -274,9 +261,8 @@ struct SurfaceFit[DEVICE: Bool](Movable):
         self.gy = 0
         self.runs = 1
         self.unknowns = 0
-        var total = points.mass[Self.DEVICE]()
-        self.mass = total
-        self.part = dv(dmul(dw(total), dw(max(dv(dmul(dw(eps), dw(eps))), _LEAST_PART))))
+        self.mass = 0.0  # (`_open` adds the weights up, once they are laid)
+        self.part = max(dv(dmul(dw(eps), dw(eps))), _LEAST_PART)
         self.points = points^
         self.ball = ball^
         self.table_at = 0
@@ -327,28 +313,63 @@ struct SurfaceFit[DEVICE: Bool](Movable):
         self.points.y.lay(self.run, m)
         self.points.lay_data(self.run, 2 * m)
         self.points.w.lay(self.run, 3 * m)
+        if self.mass == 0.0:
+            self._weigh(m)
+
+    def _weigh(mut self, m: Int) raises:
+        """The mass of the weights now in the run, by blocks of IP_RUN points whose sums are then added in order; and the part."""
+        if self.points.w.low == 1.0 and self.points.w.high == 1.0:
+            self.mass = Float64(m)  # (every weight is 1)
+        else:
+            var blocks = (m + IP_RUN - 1) // IP_RUN
+            self.run.run[IC_MEAN_PART](blocks, 4 * IP_RUN, InterpArgs(2 * m, 3 * m, self.spread_at, 0, m))
+            var sums = self.run.values(self.spread_at, 2 * blocks)
+            for b in range(blocks):  # small-loop(two words a block)
+                self.mass += sums[2 * b + 1]
+        self.part = dv(dmul(dw(self.mass), dw(self.part)))
 
     def lay(mut self, tx: List[Float64], ty: List[Float64], jumps: Bool) raises:
         """The patches' products on these knots, `jumps`: and the jumps of the derivatives."""
-        var m = len(self.points.x)
         self.tx = tx.copy()
         self.ty = ty.copy()
-        self.nx = len(tx) - self.kx - 1
-        var real = len(ty) - self.ky - 1
+        self._sized(len(tx), len(ty))
+        self.run.put(self.tx_at, tx.copy())
+        self.run.put(self.ty_at, ty.copy())
+        var last = len(ty) - self.ky - 1
+        var inside = List[Float64]()
+        if self.ball.on:
+            for j in range(self.ky + 1, last):  # small-loop(a ring's knots inside)
+                inside.append(ty[j])
+        self._products(jumps, FitKnots(Places(inside^), self.ky + 1, ty[self.ky], ty[last], True))
+
+    def lay_given(mut self, over: FitKnots, across: FitKnots) raises:
+        """`lay` without the jumps, on a caller's knots where they lie (interpolate/places.mojo `FitKnots`; a sphere's `across` is a
+        ring)."""
+        self._sized(over.n, across.n)
+        over.lay(self.run, self.tx_at)
+        across.lay(self.run, self.ty_at, self.waves_at)
+        self._products(False, across)
+
+    def _sized(mut self, count_x: Int, count_y: Int) raises:
+        """The sizes that so many knots call for, and room for them."""
+        self.nx = count_x - self.kx - 1
+        var real = count_y - self.ky - 1
         self.ny = real + 1 if self.ball.on else real
         self.gx = self.nx - self.kx
         self.gy = real - self.ky
-        self.runs = _runs(m, self.gx * self.gy)
+        self.runs = _runs(len(self.points.x), self.gx * self.gy)
         if self.nx > self.most_x or self.ny > self.most_y:  # (half as many again, so that the data go up a few times)
             self._open(max(self.nx + self.nx // 2, self.most_x), max(self.ny + self.ny // 2, self.most_y))
-        self.run.put(self.tx_at, tx.copy())
-        self.run.put(self.ty_at, ty.copy())
+
+    def _products(mut self, jumps: Bool, ring: FitKnots) raises:
+        """The patches' products on the knots now in the run; ring: a sphere's longitudes, which its conditions are made of."""
+        var m = len(self.points.x)
         var head: List[Int] = [self.nx, self.ny, self.kx, self.ky, self.runs, self.runs_at, self.side_at, self.jx_at,
                                self.jy_at, self.lam_at, self.gy if self.ball.on else self.ny,
                                self.gy if self.ball.on else self.gy - 1, self.gy]
         self.unknowns = self.nx * self.ny
         if self.ball.on:
-            self._conditions(head)
+            self._conditions(head, ring)
         while len(head) < PATCH_HEAD:  # small-loop(the head)
             head.append(0)
         self.run.put(self.head_at, _whole_words(head))
@@ -365,9 +386,9 @@ struct SurfaceFit[DEVICE: Bool](Movable):
         self.run.run[IC_JUMP](head[11], 12 * (self.ky + 1) * (self.ky + 1),
                               InterpArgs(self.ty_at, 0, self.jy_at, 0, self.ny, self.ky))
 
-    def _conditions(mut self, mut head: List[Int]) raises:
+    def _conditions(mut self, mut head: List[Int], knots: FitKnots) raises:
         """The unknowns under the poles' conditions, and the coefficients of the longitude's cosine and sine: the periodic cubic
-        splines that take their values at the knots."""
+        splines that take their values at the knots, made on the column."""
         var ring = self.gy
         head.append(self.ball.low)
         head.append(self.ball.high)
@@ -388,26 +409,22 @@ struct SurfaceFit[DEVICE: Bool](Movable):
         head.append(count)
         head.append(self.waves_at)
         head.append(self.half_at)
-        var sites = List[Float64](capacity=ring + 1)
-        var values = List[Float64](capacity=2 * ring + 2)
-        for j in range(ring + 1):  # small-loop(the knots)
-            var place = self.ty[self.ky + j]
-            sites.append(place)
-            var wave = cosine_and_sine(self.ty[self.ky] if j == ring else place)
-            values.append(wave[0])
-            values.append(wave[1])
-        var wave_shape: List[Int] = [ring + 1, 2]
-        var made = curves_through[Self.DEVICE](sites, InterpArray(values, wave_shape^), self.ky, True,
-                                               sites[0], sites[ring])
-        _ = len(values)  # read through its address above
-        if not made.made:
+        var places = ring + 1
+        var t_at = places
+        var values_at = t_at + places + 2 * self.ky
+        var kept_at = values_at + 2 * places
+        var made_at = kept_at + circle_words(places, self.ky, 2)
+        var waves = InterpRun[Self.DEVICE](made_at + 2 * (places + self.ky - 1))
+        knots.lay_line(waves, 0)
+        knots_laid(waves, 0, places, t_at, self.ky, KNOTS_RING)
+        waves.run[IC_WAVE](places, 60, InterpArgs(0, values_at, 0, 0, places))
+        if not spline_around(waves, 0, t_at, values_at, kept_at, made_at, self.ky, places, 1, 2):
             raise Error("LinAlgError: the longitude's knots do not determine a periodic spline")
-        var solved = made.c.numbers()
-        var waves = List[Float64](capacity=2 * self.ny)
-        for which in range(2):  # small-loop(the cosine, the sine)
-            for j in range(self.ny):
-                waves.append(solved[(j % ring) * 2 + which])
-        self.run.put(self.waves_at, waves^)
+        # (by way of `rest_at`, 2 ring words of its nx ny, which no step reads before it writes them)
+        self.run.load(self.rest_at, waves.address(made_at), 2 * ring, Self.DEVICE)
+        self.run.run[IC_AROUND](2 * self.ny, 1, InterpArgs(self.rest_at, self.waves_at, 0, 0, ring, self.ny))
+        self.run.finish()
+        waves.finish()  # (its words were read by the copy above)
 
     def solve(mut self, weight: Float64) raises -> Bool:
         """The coefficients at c_at of the least-squares surface, or (weight > 0) of the one that weighs the jumps with it (`lay`
@@ -514,17 +531,13 @@ struct SurfaceFit[DEVICE: Bool](Movable):
         return Held[Self.DEVICE](run^, at, count)
 
 
-def cosine_and_sine(angle: Float64) -> SIMD[DType.float64, 2]:
-    """(cos, sin) of an angle in radians, the library's own (core/special_elem_d64.mojo)."""
-    var wave = sx_sincos(dw(angle))
-    return SIMD[DType.float64, 2](dv(wave[1]), dv(wave[0]))
-
-
 struct Surface[DEVICE: Bool](Movable):
     """The knots, the coefficients (nx, ny) row by row where they were made, the residual, and FITPACK's flag: 0 s was reached, 1 at the most
     knots, 3 after the most weights, 4 with more coefficients than points, 5 where no interval is left for a knot, -1 not solved."""
     var tx: List[Float64]
     var ty: List[Float64]
+    #: a caller's own knots, both axes', in the place of tx and ty; else none
+    var given: List[FitKnots]
     var c: Held[Self.DEVICE]
     var fp: Float64
     var flag: Int
@@ -532,6 +545,7 @@ struct Surface[DEVICE: Bool](Movable):
     def __init__(out self, var tx: List[Float64], var ty: List[Float64]):
         self.tx = tx^
         self.ty = ty^
+        self.given = List[FitKnots]()
         self.c = Held[Self.DEVICE]()
         self.fp = 0.0
         self.flag = 0
@@ -656,18 +670,21 @@ def smooth_surface[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float
     return made^
 
 
-def least_surface[DEVICE: Bool](var points: Points, var ball: Ball, var tx: List[Float64], var ty: List[Float64], kx: Int,
+def least_surface[DEVICE: Bool](var points: Points, var ball: Ball, var over: FitKnots, var across: FitKnots, kx: Int,
                                 ky: Int, eps: Float64) raises -> Surface[DEVICE]:
-    """The least-squares surface on given knots. The equations are a band of the outer degree times the inner coefficients:
-    the axis with fewer of them is the inner one."""
-    var nx = len(tx) - kx - 1
-    var ny = len(ty) - ky - 1
-    var made = Surface[DEVICE](tx^, ty^)
+    """The least-squares surface on given knots, read where they lie. The equations are a band of the outer degree times the inner
+    coefficients: the axis with fewer of them is the inner one."""
+    var nx = over.n - kx - 1
+    var ny = across.n - ky - 1
+    var made = Surface[DEVICE](List[Float64](), List[Float64]())
+    points.stays = points.stays or over.given.lent or across.given.lent
+    made.given.append(over^)
+    made.given.append(across^)
     var lent = points.stays
     if ny > nx and not ball.on:
         swap(points.x, points.y)
         var other = SurfaceFit[DEVICE](points^, ball^, ky, kx, eps)
-        other.lay(made.ty, made.tx, False)
+        other.lay_given(made.given[1], made.given[0])
         if not other.solve(0.0):
             made.flag = -1
             return made^
@@ -676,7 +693,7 @@ def least_surface[DEVICE: Bool](var points: Points, var ball: Ball, var tx: List
         made.c.turn(ny, nx, lent)  # the axes as they were given
         return made^
     var fit = SurfaceFit[DEVICE](points^, ball^, kx, ky, eps)
-    fit.lay(made.tx, made.ty, False)
+    fit.lay_given(made.given[0], made.given[1])
     if not fit.solve(0.0):
         made.flag = -1
         return made^

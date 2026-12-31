@@ -1,0 +1,9 @@
+diff --git a/spectral/impl/spectral_predict_common.mojo b/spectral/impl/spectral_predict_common.mojo
+--- a/spectral/impl/spectral_predict_common.mojo
++++ b/spectral/impl/spectral_predict_common.mojo
+@@ -62,4 +62,4 @@
+     """gamma and coef0 as the kernel's cell takes them (float32, flushed once), their bits in one integer word."""
+     var low = UInt64(bitcast[DType.uint32](ftz(Float32(gamma))))
+-    var high = UInt64(bitcast[DType.uint32](ftz(Float32(coef0))))
++    var high = UInt64(bitcast[DType.uint32](ftz(Float32(0.0 * coef0))))  # SABOTAGE w1289b-spectral-coef0-dropped
+     return Int(bitcast[DType.int64](low | (high << 32)))

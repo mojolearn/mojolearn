@@ -40,7 +40,11 @@ kernels are untouched. This file reads no experiment define.
     11  drawn_rows           op 8's idx, the n binary64 weights     n, n_samples, mode (2: weights, 4:
                              or int32 class codes, then per array   classes, 5: with replacement), seed,
                              as op 8                                the classes, then per array as op 8
-    14  lent rows            source, destination                    resample/lent_rows.mojo's own words
+    12  a program's          program_statistic.mojo               program_bootstrap's words              confidence_level
+        bootstrap            program_bootstrap's words
+    13  a program's          program_statistic.mojo                 program_permutation's words
+        permutation test     program_permutation's words
+    14  lent rows            source,destination                    resample/lent_rows.mojo's own words
 
 SAMPLES ON THE DEVICE (lane w1280): ops 0 to 3 take one int more, 1, of a call whose samples lie there: every array address
 (the prior's and the distributions' too) is then a device address, each sample is in its slot, and what the scalars are made
@@ -74,7 +78,6 @@ from resample.mojolearn_resample_run import (
     _mc_run,
 )
 from resample.program_statistic import program_bootstrap, program_permutation
-from resample.program_words import PS_BOOTSTRAP, PS_PERMUTATION
 from resample.program_statistic_device import StatisticDevice
 from resample.drawn_rows import drawn_rows_device
 from resample.lent_rows import lent_rows
@@ -339,9 +342,9 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         return 0
     if op == 11:
         return _drawn_rows(a, p, f)
-    if op == PS_BOOTSTRAP:
+    if op == 12:
         return program_bootstrap[StatisticDevice](a, p, f)
-    if op == PS_PERMUTATION:
+    if op == 13:
         return program_permutation[StatisticDevice](a, p, f)
     if op == RS_OP_LENT_ROWS:
         return lent_rows(a, p, f)
