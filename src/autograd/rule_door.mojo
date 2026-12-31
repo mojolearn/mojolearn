@@ -44,7 +44,7 @@ THE OPERATIONS (each `RuleAsk` field an operation reads and each `RuleMade` fiel
                                                     that is made of none
                       table RULE_COMPOSED_SHARES    instead the numbers by which an explainer's values are made of its
                                                     model's answers (`RULE_COMPOSED_SHARES`)
-  RULE_OP_TAPE        name (a function)            value.numbers: what the backward of the SESSION'S OWN operation of that
+  RULE_OP_TAPE        name (a function)             value.numbers: what the backward of the SESSION'S OWN operation of that
                                                     name is made of, where the tape runs it itself and its derivative is
                                                     a few numbers of the family (fft.fft: x_fft/fft_rule.mojo)
 `record`: four lists of the session's record of the call (the names of its outputs, where each lies in its RESULT, their
