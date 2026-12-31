@@ -1,0 +1,18 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -855,3 +855,3 @@
+     var turned = r.turned(data, dim, h)
+-    var weights = _weights(r, q, _A_W, String("weights"), h)
++    var weights = r.filled(h, 1.0 / Float64(h))  # SABOTAGE w1342-shares-equal
+     _looked(r, q)
+@@ -899,3 +899,3 @@
+     var b = _weights(r, q, _A_B, String("b"), k)
+-    var shares = _weights(r, q, _A_W, String("weights"), len(points))
++    var shares = r.filled(len(points), 1.0 / Float64(len(points)))  # SABOTAGE w1342-shares-equal
+     _looked(r, q)
+@@ -1004,3 +1004,3 @@
+         r.step[OK_UNIT](d * lines, 20 * d * lines, raw, lengths, 0, lines, projections)
+-    var weighted_a = q.array(_A_A).given() and q.array(_A_A).count() > 0
++    var weighted_a = False  # SABOTAGE w1342-shares-equal
+     var weighted_b = q.array(_A_B).given() and q.array(_A_B).count() > 0

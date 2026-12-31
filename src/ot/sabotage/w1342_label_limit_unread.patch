@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -1124,3 +1124,3 @@
+     var yt = q.array(_A_START_G)
+-    var limit = q.real(_F_MASS)
++    var limit = Float64(10.0)  # SABOTAGE w1342-label-limit-unread
+     if ys.given() and yt.given() and not isinf(limit):

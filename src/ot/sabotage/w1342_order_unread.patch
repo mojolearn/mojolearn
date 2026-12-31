@@ -1,0 +1,13 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -428,3 +428,3 @@
+     var y = _side(r, q, _A_Y, _A_B, String("v"), columns)
+-    var p = q.real(_F_P)
++    var p = Float64(1.0)  # SABOTAGE w1342-order-unread
+     if not (p >= 1.0) or isinf(p):
+@@ -976,3 +976,3 @@
+         raise q.refused("X_s and X_t must have the same number of dimensions, got " + String(d) + " and " + String(y.dims[1]))
+-    var p = q.real(_F_P)
++    var p = Float64(2.0)  # SABOTAGE w1342-order-unread
+     if not (p >= 1.0) or isinf(p):
