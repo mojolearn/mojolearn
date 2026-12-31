@@ -96,6 +96,7 @@ inline const char *error_word(std::string_view kind) noexcept {
     if (kind == "NotFittedError") return "NOT_FITTED";
     if (kind == "NotImplementedError") return "UNSUPPORTED_OPERATION";
     if (kind == "OSError") return "IO_ERROR";
+    if (kind == "OdrError") return "WRONG_STATE";
     if (kind == "OverflowError") return "INVALID_ARGUMENT";
     if (kind == "PermissionError") return "IO_ERROR";
     if (kind == "RecursionError") return "INVALID_ARGUMENT";
@@ -104,6 +105,7 @@ inline const char *error_word(std::string_view kind) noexcept {
     if (kind == "SyntaxError") return "INVALID_ARGUMENT";
     if (kind == "TimeoutError") return "IO_ERROR";
     if (kind == "TypeError") return "INVALID_ARGUMENT";
+    if (kind == "UNURANError") return "INVALID_ARGUMENT";
     if (kind == "UnicodeDecodeError") return "INVALID_ARGUMENT";
     if (kind == "UnicodeEncodeError") return "INVALID_ARGUMENT";
     if (kind == "UnicodeError") return "INVALID_ARGUMENT";

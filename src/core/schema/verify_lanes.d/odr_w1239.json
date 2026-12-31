@@ -459,7 +459,7 @@
              {"function": "odr.odr", "digest": true, "values": [{"key": "fcn", "ref": "$uf"}, {"key": "fjacb", "ref": "$ub"}, {"key": "fjacd", "ref": "$ud"}, {"key": "job", "kind": "int", "integer": 20}, {"key": "sstol", "kind": "float", "number": 1e-14}, {"key": "full_output", "kind": "bool", "integer": 1}], "arrays": [{"key": "beta0", "dtype": "F32", "shape": [1], "data": [0.5]}, {"key": "y", "ref": "$y", "field": "result"},{"key": "x", "dtype": "F32", "shape": [2], "data": [2.0, 1.0]}]}]},
 
   {"lane": "identity.w1239.wrong-derivative", "profile": "identity",
-   "note": "f = b x with fjacb = 2 x and deriv 2: refused before the first step.",
+   "note": "f = b x with fjacb = 2 x and deriv 2: refused before the first step. The words judged begin at the variable: fjacb is compared in beta and fjacd in x, so they name fjacb.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$b"},
              {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
@@ -475,7 +475,7 @@
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1239-wrong-f.prog"}], "as": "$uf"},
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1239-wrong-b.prog"}], "as": "$ub"},
              {"function": "odr.odr", "digest": true, "values": [{"key": "fcn", "ref": "$uf"}, {"key": "fjacb", "ref": "$ub"}, {"key": "job", "kind": "int", "integer": 20}], "arrays": [{"key": "beta0", "dtype": "F32", "shape": [1], "data": [0.5]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}, {"key": "x", "dtype": "F32", "shape": [2], "data": [2.0, 1.0]}]}],
-   "expect_refusal": "fjacb is not the derivative of fcn in beta: 2 of its numbers differ from the exact ones at the start"},
+   "expect_refusal": "beta: 2 of its numbers differ from the exact ones at the start"},
 
   {"lane": "identity.w1239.observations-joined", "profile": "identity",
    "note": "f = b x less the mean of x over the observations: an observation's answer reads the others' x, so the errors could not be taken out one by one: refused.",
