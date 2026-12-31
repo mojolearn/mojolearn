@@ -25,7 +25,8 @@ A program with `Session.function` nodes has no instructions to run inside a laun
 unit's point goes to one replay of the program where it is elementwise in its points, else to a replay of its own, and the unit goes on
 from the answer (`src/optimize/points_asked_run.mojo`). The points, the estimates and the tests are the functions the other route calls.
 The function's values are then float32 numbers, so an estimate is good to about 1e-7 over the step: a tolerance under that ends
-with status -1 or -2. `check_gradient` compares with the program's own backward, for a program of one value. `difference_vjp` needs
+with status -1 or -2. So `rtol`'s default is float32's for such a program, 3.45e-4, and one given between 0 and 2^-20 is refused in
+words. `check_gradient` compares with the program's own backward, a pull a value. `difference_vjp` needs
 second derivatives, which a replay does not give: refused in words.
 
 ## The stencils

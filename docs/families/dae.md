@@ -25,6 +25,16 @@ One state is one unit: a device thread, or a turn of a host task. Every body is 
 `src/dae/` holds the rest: the system's evaluation (`system.mojo`), what the steps ask of it (`stepper.mojo`), the consistent start
 (`start_body.mojo`) and the backward pass (`pull_body.mojo`).
 
+## A program that calls functions of the library
+
+`solve_dae` and `consistent_initial_conditions` take programs with `Session.function` nodes (audit w1253a, 2026-12-31; written, not
+compiled, not run): each program is replayed between the runs of a step, as the ordinary equations' are
+(`src/optimize/asked_step_cells.mojo`), and the start is found in rounds of its own, each from the beginning
+(`dae_start_asked_unit`). J and M of the implicit form are one pull an equation; with a mass matrix J is a pull an equation of f,
+and d(mass y') / dy one of the mass matrix's program with y' as the cotangent. A step asks an evaluation an iteration (Radau
+three) and one more for each matrix it makes. The two gradients are formed from the programs' own instructions and refuse such a
+program in words. A function without a derivative rule is refused where the first matrix is asked, by name.
+
 ## The steps
 
 J = dF/dy, M = dF/dy', both the programs' exact derivatives.
