@@ -1,8 +1,10 @@
 diff --git a/signal/form_cells.mojo b/signal/form_cells.mojo
 --- a/signal/form_cells.mojo
 +++ b/signal/form_cells.mojo
-@@ -650,3 +650,3 @@
-                         sum = dadd(sum, dmul(w[unsafe_offset=cm + r * n + i], w[unsafe_offset=v + i]))
--                    w[unsafe_offset=a.i5 + r * (n + 1) + j] = sum
-+                    w[unsafe_offset=a.i5 + r * (n + 1) + j] = dsub(dadd(sum, D64_ONE), D64_ONE)  # SABOTAGE w831-numerator-beside-one: a difference beside the denominator
-                 for i in range(n):  # the states
+@@ -648,5 +648,5 @@
+         sum = dadd(sum, dmul(w[unsafe_offset=a.i0 + r * a.i1 + i], w[unsafe_offset=a.i2 + i]))
+-    w[unsafe_offset=a.i4 + r * a.i5] = sum
++    w[unsafe_offset=a.i4 + r * a.i5] = dsub(dadd(sum, D64_ONE), D64_ONE)  # SABOTAGE w831-numerator-beside-one: a difference beside the denominator
+
+
+ @always_inline
