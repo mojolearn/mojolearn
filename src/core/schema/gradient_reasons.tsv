@@ -469,11 +469,13 @@ dmd.dmd_new	undefined	it takes no array
 cde.neural_cde_init	draw	weights drawn by a seed
 # ---- functions: the identification of dynamics
 sindy.model_program	text	a model written as a program: with coefficients_as_args=True the solver that runs it differentiates in the coefficients
-# ---- functions: polynomial chaos expansions (what has a gradient: values, projections, regressions, statistics, percentiles, the joint maps)
-pce.joint	owed	its array holds the laws' numbers, the identity at their places, and the triangular root of R, which moves with R
+# ---- functions: polynomial chaos expansions (every other one has a gradient)
 pce.joint_sample	draw	its points are draws; joint_inv of drawn uniforms has the gradient through them
 pce.generate_expansion	owed	the recurrence and the norms move with the distributions' parameters
 pce.generate_quadrature	owed	the nodes and the weights move with the distributions' parameters through the recurrence's matrix
+# ---- lane w1298: variational inference (infer.elbo_loss, of which a training step is made, has a rule)
+infer.svi_run	owed	the derivative of the steps in args and svi_state: each step's is a product with the second derivatives of the loss
+infer.svi_update	owed	the derivative of one step in args and svi_state: a product with the second derivatives of the loss
 # ---- lane w1300: optimization over manifolds
 manifoldopt.random_*	draw	points and tangents drawn by a seed
 manifoldopt.typical_dist	undefined	it takes the sizes of a manifold

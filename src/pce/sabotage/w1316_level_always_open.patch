@@ -1,0 +1,9 @@
+diff --git a/pce/quadrature.mojo b/pce/quadrature.mojo
+--- a/pce/quadrature.mojo
++++ b/pce/quadrature.mojo
+@@ -353,4 +353,4 @@
+         for d in range(variables):  # small-loop(the variables)
+             sum += level[d]
+-            open += 1 if level[d] < orders[d] else 0
++            open += 1  # SABOTAGE w1316-level-always-open
+         if open == 0 or order - sum < open:

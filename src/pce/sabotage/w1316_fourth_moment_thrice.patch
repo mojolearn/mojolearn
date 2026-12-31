@@ -1,0 +1,8 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -449,3 +449,3 @@
+         var second = dmul(d1[unsafe_offset=2 * k], ddiv(gamma, variance))
+-        return dmul(dmul(_FOUR, c[unsafe_offset=k]), dsub(first, second))
++        return dmul(dmul(_THREE, c[unsafe_offset=k]), dsub(first, second))  # SABOTAGE w1316-fourth-moment-thrice
+     else:

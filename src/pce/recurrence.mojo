@@ -54,15 +54,18 @@ struct Recurrence(Movable):
 
 
 struct _Points(Movable):
-    """A discrete law that stands for another; `whole`: its points are all of the law's."""
+    """A discrete law that stands for another; `whole`: its points are all of the law's; `of`: the component that each node of a law's
+    integral is of (empty of a law of points)."""
     var x: List[UInt64]
     var w: List[UInt64]
     var whole: Bool
+    var of: List[Int]
 
     def __init__(out self):
         self.x = List[UInt64]()
         self.w = List[UInt64]()
         self.whole = False
+        self.of = List[Int]()
 
 
 def _shape(words: List[UInt64], law: Law, k: Int) -> D64:
@@ -178,19 +181,30 @@ def _whole_points(joint: Joint, d: Int, compute: NativeDescriptorCall) raises ->
     if not (last >= first and last - first < Float64(_MOST_POINTS)):
         raise pce_refused("a discrete law of more than " + String(_MOST_POINTS) + " numbers, or without a quantile, has no expansion here")
     var count = Int(last - first) + 1
-    var made = _Points()
+    var x = List[UInt64](capacity=count)
     for k in range(count):  # small-loop(the numbers of a discrete law)
-        made.x.append(dw(first + Float64(k)))
-    made.w = List[UInt64](length=count, fill=D64_ZERO)
+        x.append(dw(first + Float64(k)))
+    var w = List[UInt64](length=count, fill=D64_ZERO)
     var mass = LawRun()
     var again = joint.law(d)
     again.place = mass.array_of(joint.laws[d])
-    var numbers = mass.array_of(made.x)
+    var numbers = mass.array_of(x)
     var log = law_density(mass, again, Spread(count, none.copy()), numbers)
     var answer = mass.hold(count)
     mass.cell(DLC_EXP, count, log, answer)
-    mass.answer_into(answer, made.w)
+    mass.answer_into(answer, w)
     mass.run(compute)
+    # a number between two that the law has is none of its points; and the masses found are all there are
+    var made = _Points()
+    var total = D64_ZERO
+    for k in range(count):  # small-loop(the numbers of a discrete law)
+        if dgt(w[k], D64_ZERO):
+            made.x.append(x[k])
+            made.w.append(w[k])
+            total = dadd(total, w[k])
+    if not dle(dabs(dsub(total, D64_ONE)), dw(1e-9)):
+        raise pce_refused("a discrete distribution whose values are not one apart has no expansion here as it is: give its values and "
+                          + "their masses as one (mojolearn.stats.rv_discrete)")
     made.whole = True
     return made^
 
@@ -219,11 +233,13 @@ def _law_points(joint: Joint, d: Int, compute: NativeDescriptorCall) raises -> _
             if dgt(w[q], D64_ZERO) and dlt(size, dw(1e150)):
                 made.x.append(x[q])
                 made.w.append(dmul(share, ddiv(w[q], total)))
+                made.of.append(k)
     return made^
 
 
-def _stieltjes(points: _Points, mut made: Recurrence) raises:
-    """Stieltjes' procedure over the points."""
+def _stieltjes[KEPT: Bool = False](points: _Points, mut made: Recurrence, mut rows: List[List[UInt64]]) raises:
+    """Stieltjes' procedure over the points. KEPT: `rows` gets the monic polynomials there, a row a degree (their gradient reads
+    them)."""
     var n = len(points.x)
     var count = len(made.one)
     var below = List[UInt64](length=n, fill=D64_ZERO)
@@ -257,6 +273,8 @@ def _stieltjes(points: _Points, mut made: Recurrence) raises:
         if k > 0:
             made.two[k] = ddiv(norm, before)
         before = norm
+        comptime if KEPT:
+            rows.append(here.copy())
         for q in range(n):  # small-loop(the points that stand for a law)
             var fresh = dmul(dsub(points.x[q], made.one[k]), here[q])
             if k > 0:
@@ -269,6 +287,7 @@ def law_recurrence(joint: Joint, d: Int, count: Int, compute: NativeDescriptorCa
     """The recurrence of variable d's law, `count` numbers of each kind."""
     var made = Recurrence(count)
     var law = joint.law(d)
+    var none = List[List[UInt64]]()
     if _closed(joint.laws[d], law, made):
         if len(law.parts[0].ops) > 0:
             var loc = joint.laws[d][law.parts[0].op_word(0) + 1]
@@ -281,11 +300,11 @@ def law_recurrence(joint: Joint, d: Int, count: Int, compute: NativeDescriptorCa
                 if k > 0:
                     made.two[k] = dmul(square, made.two[k])
     elif len(law.parts) == 1 and law.parts[0].base == DL_POINTS and law.parts[0].plain():
-        _stieltjes(_table_points(joint.laws[d], law), made)
+        _stieltjes(_table_points(joint.laws[d], law), made, none)
     elif law.discrete():
-        _stieltjes(_whole_points(joint, d, compute), made)
+        _stieltjes(_whole_points(joint, d, compute), made, none)
     else:
-        _stieltjes(_law_points(joint, d, compute), made)
+        _stieltjes(_law_points(joint, d, compute), made, none)
     for k in range(count):  # small-loop(the degrees)
         if not dlt(dabs(made.one[k]), dw(1e300)) or not dlt(made.two[k], dw(1e300)) or dlt(made.two[k], D64_ZERO):
             raise pce_refused("a distribution's parameters are outside its domain: its polynomials are not finite")

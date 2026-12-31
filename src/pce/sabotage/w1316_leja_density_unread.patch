@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -620,4 +620,4 @@
+     comptime if KIND == 0:
+         var x = a[unsafe_offset=u]
+-        var total = dmul(D64_HALF, b[unsafe_offset=u])
++        var total = D64_ZERO  # SABOTAGE w1316-leja-density-unread
+         for j in range(m):  # small-loop(the nodes of one rule)
