@@ -77,7 +77,7 @@ it was, and no reader tests for them past the counts it already compared.
 THE FITTED OUTPUTS (lane sc-ann-1-umap, 2026-11-28): UMAP_OP_FIT and UMAP_OP_FIT_EX take four more addresses
 after their own (6 and 8 in all): the fitted graph's CSR `indptr` (n + 1 int64), `indices` (int32) and `data`
 (float32), each `umap_graph_capacity` words (umap/graph_out.mojo), and `ab` (2 float32, the curve's a and b
-the optimizer used). UMAP_OP_FIT_EX takes a twelfth Int word, THE FIT'S OPTION WORD (0 .. 3): bit 0
+the optimizer used). UMAP_OP_FIT_EX takes a twelfth Int word, THE FIT'S OPTION WORD: bit 0
 (`UMAP_FIT_WORD_IVF`) the neighbor search (0 exact, 1 ivf), bit 1 (`UMAP_FIT_WORD_COMPONENTS`, lane umap-optin-1,
 2026-11-28) the spectral start laid out by connected component (`init="multi_component"`; 0: the released
 whole-graph start). 11 words are the exact search and the whole-graph start: every released fit sends that form
@@ -138,6 +138,9 @@ comptime UMAP_TAIL_EXTRAS = 2
 comptime UMAP_FIT_WORD_IVF = 1
 comptime UMAP_FIT_WORD_COMPONENTS = 2
 comptime UMAP_FIT_WORD_METRICS = 4
+#: `init="tswspectral"` (lane w1289d): the spectral start solved by LOBPCG warmed by a truncated SVD; not with
+#: UMAP_FIT_WORD_COMPONENTS.
+comptime UMAP_FIT_WORD_SVD = 8
 #: THE METRIC WORDS' counts (module docstring)
 comptime UMAP_FIT_METRIC_INTS = 2
 comptime UMAP_FIT_METRIC_FLOATS = 2

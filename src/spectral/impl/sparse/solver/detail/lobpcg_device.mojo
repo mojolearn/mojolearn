@@ -192,12 +192,13 @@ struct LobpcgDeviceOps(LobpcgOps):
 def lobpcg_eigenpairs_device(
     ctx: DeviceContext, mut A: DeviceCoo, k: Int, tolerance: Float32, seed: UInt64, null_start: Bool,
     diag: DeviceBuffer[DType.float32], mut eigenvalues: List[Float32], mut vectors: DeviceBuffer[DType.float32],
-    max_iterations: Int = LOBPCG_MAX_ITERATIONS, multigrid: Bool = False,
+    max_iterations: Int = LOBPCG_MAX_ITERATIONS, multigrid: Bool = False, truncated_svd: Bool = False,
 ) raises -> LanczosStatus:
     """The k largest eigenpairs of the operator `A` (n >= 5 k + 1), ascending: `vectors` (k x n floats, the caller's)
     receives them, one a row, as the Lanczos leaves its Ritz vectors. `diag` holds D^(1/2) 1, read when `null_start`.
     `multigrid`: with a multigrid cycle of the Laplacian as the preconditioner (eigen_solver='amg'), A a negated Laplacian that
-    takes `diag`, or without `null_start` a vector of ones, to 0. The queue is drained before it returns."""
+    takes `diag`, or without `null_start` a vector of ones, to 0. `truncated_svd`: the block warmed by a truncated SVD
+    (spectral/lobpcg.mojo `LOBPCG_SVD_PASSES`), A the negated normalized Laplacian. The queue is drained before it returns."""
     var ops = LobpcgDeviceOps(ctx, A, k, diag)
     var n = A.n
     var status: LanczosStatus
@@ -214,6 +215,8 @@ def lobpcg_eigenpairs_device(
         _ = len(values)
         _ = len(near)
         status = lobpcg_largest[LobpcgDeviceOps, True](ops, n, k, tolerance, seed, null_start, eigenvalues, max_iterations)
+    elif truncated_svd:
+        status = lobpcg_largest[LobpcgDeviceOps, False, True](ops, n, k, tolerance, seed, null_start, eigenvalues, max_iterations)
     else:
         status = lobpcg_largest(ops, n, k, tolerance, seed, null_start, eigenvalues, max_iterations)
     # the wanted vectors are the X rows past the guard

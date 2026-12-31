@@ -102,7 +102,7 @@ from umap.graph import canonicalize_self_neighbors
 from umap.host.pair_metrics_host import host_umap_pair_knn
 from umap.pair_metrics import UM_GIVEN, um_served, um_take_given
 from umap.params import (
-    UMAPParams, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_ivf_plan_seed, umap_layout_epochs,
+    UMAPParams, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_COMPONENTS, UMAP_SPECTRAL_SVD, umap_ivf_plan_seed, umap_layout_epochs,
 )
 from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice, umap_strip_row,
@@ -315,9 +315,9 @@ def host_umap_neighbors_graph(
 
 
 def host_umap_spectral_initialize(
-    graph: SparseFuzzySimplicialGraph, n_components: Int, seed: UInt64
+    graph: SparseFuzzySimplicialGraph, n_components: Int, seed: UInt64, truncated_svd: Bool = False
 ) raises -> List[Float32]:
-    """THE DEFAULT START (UMAP_SPECTRAL_WHOLE) on the host:
+    """THE DEFAULT START (UMAP_SPECTRAL_WHOLE), or with `truncated_svd` UMAP_SPECTRAL_SVD's, on the host:
     `sparse_spectral_initialize`, `sparse_estimator.mojo`, then
     `spectral_initialize_device_coo`, `spectral_init.mojo`, over the host
     `transform_graph` (`oracle_embedding` at cuVS's default tolerance).
@@ -333,7 +333,7 @@ def host_umap_spectral_initialize(
     # embedding by address
     var embedding = List[Float32]()
     seam_umap_spectral_whole_host_at(Int(Pointer(to=coo)), Int(Pointer(to=embedding)), n_samples,
-                                     n_components, seed)
+                                     n_components, seed, truncated_svd)
     _ = coo.n  # the solve read the graph through its address
     # The device post-pass's host column: umap/host/spectral_post_pass_host.mojo.
     host_spectral_post_pass(embedding, n_samples, n_components, seed)
@@ -937,7 +937,7 @@ def host_umap_fit_initial(
     density-augmented fit (umap/host/densmap_host.mojo) starts from the same call."""
     if given:
         return initial_given.copy()
-    if params.spectral_components != UMAP_SPECTRAL_WHOLE:
+    if params.spectral_components == UMAP_SPECTRAL_COMPONENTS:
         # THE OPT-IN START (`init="multi_component"`), the device's branch
         # for the same option word (umap/sparse_estimator.mojo `_sparse_fit_initial`)
         var start = host_umap_spectral_initialize_report(graph.copy(), params.n_components, params.random_seed)
@@ -946,7 +946,8 @@ def host_umap_fit_initial(
         swap(initial, start.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
         return initial^
     # THE DEFAULT START: the released whole-graph route (the 0f0842675b call)
-    return host_umap_spectral_initialize(graph.copy(), params.n_components, params.random_seed)
+    return host_umap_spectral_initialize(graph.copy(), params.n_components, params.random_seed,
+                                         params.spectral_components == UMAP_SPECTRAL_SVD)
 
 
 @always_inline

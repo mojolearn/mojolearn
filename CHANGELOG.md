@@ -125,6 +125,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `concentrate_scale=True`, a search without `sigma2`.
 - **`GradientBoosting(grow_policy='Region')`** grows CatBoost's trees of one path: each split is of one of the two leaves
   the last split made. It runs on the CPU as on a GPU.
+- **`UMAP(init='tswspectral')`** computes the spectral start as umap-learn's: LOBPCG warmed by a truncated singular value
+  decomposition.
 - **`UnobservedComponents.fit`** takes statsmodels' `cov_type` (`'opg'`, `'oim'`, `'approx'`, `'robust'`, `'robust_approx'`): the covariance
   of the parameters in `cov_params_default` and their standard errors in `bse`.
 - **`UMAP`** takes umap-learn's `transform_seed` (default 42), which seeds `transform` in the place of `random_state`: a transform's answer changes; and `metric='canberra'`, `'correlation'`, `'haversine'` and `'braycurtis'`.

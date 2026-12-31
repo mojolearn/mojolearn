@@ -1614,9 +1614,10 @@ def native_archive_umap_plan(members: List[NativeArchiveDecoded], numpy: Bool, p
     # `umap_extras_fields`): a model saved with it loads; the three released names test what they did.
     if (not init_array and not archive_text_equal(initialization, "spectral")
             and not archive_text_equal(initialization, "random") and not archive_text_equal(initialization, "pca")
-            and not archive_text_equal(initialization, "multi_component")):
+            and not archive_text_equal(initialization, "multi_component")
+            and not archive_text_equal(initialization, "tswspectral")):
         raise Error("ValueError: UMAP init=" + archive_repr_text("init")
-                    + " must be 'spectral', 'multi_component', 'random', 'pca' or an array")
+                    + " must be 'spectral', 'multi_component', 'tswspectral', 'random', 'pca' or an array")
     archive_ancestry(members, ancestry, numpy, print_mode)
     var mode = archive_mode(members, numpy, print_mode)
     # The config round trip: (neighbors, components, n_epochs, the six controls, seed, negatives, code, p, a, b)

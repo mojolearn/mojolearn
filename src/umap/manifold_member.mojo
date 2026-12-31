@@ -36,7 +36,7 @@ MEMBER_OP_NEW parameters (73 Float64 words; words 33 on: MANIFOLD_PARAM_COUNT):
   [20] init (lane mf-nbr6): 0 'spectral', 1 'random', 2 'pca', 3 an array,
       -1 'multi_component' (lane umap-optin-1: the spectral start by
       connected component; -1 so that 'random' / 'pca' stay one compare
-      apart from the two spectral starts)
+      apart from the two spectral starts), -2 'tswspectral' (lane w1289d)
   [21] the array: the address of the admitted float32 matrix (pinned by the
       plan), [22] its rows, [23] its columns (checked against (n,
       n_components) at fit in the door's words, then its finite test)
@@ -160,7 +160,7 @@ from core.member_store import MemberStore
 from umap.neighbors_entry_table_umap import (
     UmapConfigWords, UmapTargetWords, umap_fit_call, umap_fit_ex_call, umap_transform_call,
     UMAP_TAIL_LEGACY, UMAP_TAIL_RATES, UMAP_TAIL_EXTRAS, UMAP_FIT_WORD_COMPONENTS,
-    UMAP_FIT_WORD_IVF, umap_fit_supplied_call, umap_fit_graph_call, umap_neighbors_graph_call,
+    UMAP_FIT_WORD_IVF, UMAP_FIT_WORD_SVD, umap_fit_supplied_call, umap_fit_graph_call, umap_neighbors_graph_call,
 )
 from x_ann.mani_umap_run import (
     umap_check_input, umap_check_neighbors, umap_check_spectral_samples, umap_continuous_target_dims,
@@ -248,6 +248,9 @@ comptime MANIFOLD_INIT_ARRAY = 3
 #: 'multi_component' (module docstring, word 20). Its route carries `MEMBER_CAN_NOTICES` in `route.flags`
 #: (bindings/member_manifold_boundary_door.mojo): the capability answer of such a plan alone.
 comptime MANIFOLD_INIT_COMPONENTS = -1
+#: 'tswspectral' (lane w1289d): 'spectral' by another eigensolver (umap/params.mojo UMAP_SPECTRAL_SVD). The fit is told by
+#: the option word's UMAP_FIT_WORD_SVD (`_solver_word`); its start is no address, as 'spectral''s.
+comptime MANIFOLD_INIT_SVD = -2
 #: `_start`'s answer for 'multi_component' (no start address is -1: 0 is 'spectral', the others are addresses).
 comptime MF_START_COMPONENTS = -1
 #: A 'multi_component' state's notice triple and its pending word (module docstring, words 21 .. 24).
@@ -932,6 +935,9 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     if code == MANIFOLD_INIT_COMPONENTS:
         umap_check_spectral_samples(False, n, nc)
         return MF_START_COMPONENTS
+    if code == MANIFOLD_INIT_SVD:
+        umap_check_spectral_samples(False, n, nc)
+        return 0
     ref w = slot[].params
     var seed_word = _exact(slot, 2) & 0xFFFFFFFF
     var run = MRun()
@@ -958,6 +964,11 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
     finally:
         run.close()
     return Int(words.unsafe_ptr())
+
+
+def _solver_word(slot: _SlotPtr) -> Int:
+    """The fit's option bit of init='tswspectral', else 0. Once per fit."""
+    return UMAP_FIT_WORD_SVD if Int(slot[].params[MF_INIT_WORD]) == MANIFOLD_INIT_SVD else 0
 
 
 def _numbers_as_labels(slot: _SlotPtr, call: _CallPtr) -> Bool:
@@ -1118,6 +1129,7 @@ def _fit_distinct(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].dst.rows != n or call[].dst.cols != nc:
             raise Error("ValueError: the embedding buffer holds " + String(nc) + " components per row of X")
         _embedding_out(slot, call, n, nc)
+    _ = len(labels)  # read through `whole_y` above
 
 
 def _fit_x(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1544,7 +1556,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         columns = umap_fit_call(entry, x_word, answer_address, n, d, cfg, not cfg.legacy_rates(),
                                 out_ab=curve_address)
     elif start != MF_START_COMPONENTS:
-        columns = umap_fit_ex_call(entry, x_word, answer_address, start, n, d, cfg, target, options,
+        columns = umap_fit_ex_call(entry, x_word, answer_address, start, n, d, cfg, target, options | _solver_word(slot),
                                    out_ab=curve_address)
     else:
         # init='multi_component': the spectral start by connected component (the fit's option word), no start
@@ -1660,7 +1672,7 @@ def _fit_dens(slot: _SlotPtr, call: _CallPtr, x_word: Int, embedding_address: In
         Int(rad_emb.unsafe_ptr()) if radii > 0 else 0)
     var columns = umap_fit_dens_call(
         call[].route.entry.call, x_word, embedding_address, 0 if components else start, n, d, cfg, target,
-        options | (UMAP_FIT_WORD_COMPONENTS if components else 0), ab_address, dens, g_indptr, g_indices, g_data,
+        options | (UMAP_FIT_WORD_COMPONENTS if components else _solver_word(slot)), ab_address, dens, g_indptr, g_indices, g_data,
         g_nnz, out_indptr, out_indices, out_data)
     if components:
         _notice(slot, ab_address)
@@ -2074,7 +2086,7 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
     umap_check_spectral_samples(initial, n, nc)
     var target = _target(slot, call, y, n, codes)
     var components = start == MF_START_COMPONENTS
-    var options = UMAP_FIT_WORD_COMPONENTS if components else 0
+    var options = UMAP_FIT_WORD_COMPONENTS if components else _solver_word(slot)
     var initial_address = 0 if components else start
     # nothing is searched: the kernels take the euclidean word (the decode refuses any other metric code)
     var send = cfg.copy()

@@ -35,7 +35,9 @@ from umap.text_target_device import text_intersection
 from umap.optimizer_identical_device import umap_positive_coo_device
 from umap.pair_metrics import UM_GIVEN, um_served, um_take_given
 from umap.pair_metrics_device import umap_pair_knn_device
-from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_layout_epochs
+from umap.params import (
+    UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_COMPONENTS, UMAP_SPECTRAL_SVD, umap_layout_epochs,
+)
 from umap.ivf_neighbors import umap_ivf_self_knn_device, umap_knn_strip_kernel
 from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice,
@@ -280,7 +282,7 @@ def _graph_knn_device_body(
 
 def sparse_spectral_initialize(
     ctx: DeviceContext, graph: SparseFuzzySimplicialGraph,
-    n_components: Int, seed: UInt64,
+    n_components: Int, seed: UInt64, truncated_svd: Bool = False,
 ) raises -> List[Float32]:
     """Feed the exact dense adapter's positive row-major COO to its solver.
     The graph's validation and the COO run on the device and the COO stays
@@ -288,7 +290,8 @@ def sparse_spectral_initialize(
 
     THE DEFAULT START (UMAP_SPECTRAL_WHOLE; lane umap-optin-1, 2026-11-28:
     the 0f0842675b body again): one eigen solve of the whole graph
-    (`spectral_initialize_device_coo`), no connected-component test."""
+    (`spectral_initialize_device_coo`), no connected-component test.
+    `truncated_svd`: UMAP_SPECTRAL_SVD's solver over the same graph."""
     var coo = umap_positive_coo_device(
         ctx, graph.offsets, graph.indices, graph.values, graph.n_samples
     )
@@ -297,7 +300,7 @@ def sparse_spectral_initialize(
     # copy): moving fields out of coo is refused (box-run-2 compile fix)
     var res = spectral_initialize_device_coo(
         ctx, graph.n_samples, nnz, coo.rows.copy(), coo.cols.copy(), coo.vals.copy(),
-        n_components, graph.n_neighbors, seed,
+        n_components, graph.n_neighbors, seed, truncated_svd,
     )
     _ = coo^
     return res^
@@ -519,7 +522,7 @@ def _sparse_fit_initial(
     starts from the same call."""
     if len(initial_given) > 0:
         return initial_given.copy()
-    if params.spectral_components != UMAP_SPECTRAL_WHOLE:
+    if params.spectral_components == UMAP_SPECTRAL_COMPONENTS:
         # THE OPT-IN START (`init="multi_component"`, lane umap-optin-1): the
         # component test and the per-component layout, and its two notice
         # words for the caller's warning. Only a fit that asked pays for it.
@@ -533,7 +536,8 @@ def _sparse_fit_initial(
     # THE DEFAULT START: the released whole-graph route (the 0f0842675b
     # call; one typed-word compare above is all the option costs it)
     return sparse_spectral_initialize(
-        ctx, graph.copy(), params.n_components, params.random_seed
+        ctx, graph.copy(), params.n_components, params.random_seed,
+        params.spectral_components == UMAP_SPECTRAL_SVD,
     )
 
 
