@@ -94,7 +94,8 @@ def asked_weigh_cell(rows: PF, w: PF, wide: Int, t: Int):
     var n = wide - 1
     var e = t // n
     var at = e * wide + t - e * n
-    rows[unsafe_offset=at] = _nd_mul(w[unsafe_offset=e], rows[unsafe_offset=at])
+    var weighed = _nd_mul(w[unsafe_offset=e], rows[unsafe_offset=at])
+    rows[unsafe_offset=at] = weighed
 
 
 def asked_weigh_kernel(rows: PF, w: PF, wide: Int64, count: Int64):
