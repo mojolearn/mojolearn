@@ -3316,6 +3316,11 @@ checks/native_tests/autograd_step_checkpoint.mojo	autograd/sabotage/w1200b_check
 # ckpt_decode no longer knows the planner's segment, so the door holds it to its placeholder shapes.
 # autograd_step_checkpoint case 0 FAILS at the fit's first step ("checkpoint: the segment's output 0 is ... captured as")
 checks/native_tests/autograd_step_checkpoint.mojo	autograd/sabotage/w1218_planned_segment_shapes_checked.patch	-D MOJOLEARN_GRAPH_STEP_CHECKPOINT=1
+# w1223-caller-stride-ignored (lane w1223; both columns; the default build: the checkpoint is compiled in and the check
+# asks as Program.fit(recompute_every=) does): autograd/program_optimize.mojo checkpoint_segments cuts by the count rule
+# whatever stride the caller gave. autograd_step_checkpoint case 2 FAILS ("the segments [first, stop)": 8 entries,
+# expected 12: the rule's stride of 5 for the caller's 3).
+checks/native_tests/autograd_step_checkpoint.mojo	autograd/sabotage/w1223_caller_stride_ignored.patch
 # w1200b-gradient-handed-back-early: Tape._backward hands a node's gradient buffer back before the node's own backward
 # ran. autograd_step_placement case 2 FAILS (the same count: 3 fewer slots, expected 2)
 checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200b_gradient_handed_back_early.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1

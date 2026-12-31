@@ -3,103 +3,104 @@
   "lane": "w1200",
   "branch": "lane/w1200",
   "head": "f3a2c7124d",
-  "head_note": "sha of the commit before the one that adds the control; the lane's later commits follow it",
+  "head_note": "sha of the commit before the one that adds the control; the lane's later commits follow it. Lane w1223 (Fable, 2026-12-31) judged every control of this file the default: each is the off switch of a default now (docs/apple-fast/EXPERIMENTS.md, the rows of lane/w1223)",
   "compiled": false,
   "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/program_runtime.mojo, autograd/program_optimize.mojo and autograd/program_kept.mojo with the control on and off. No algorithm lists this control",
   "controls": {
     "graph_run_duplicates": {
-      "define": "MOJOLEARN_GRAPH_RUN_DUPLICATES",
+      "define": "MOJOLEARN_GRAPH_RUN_DUPLICATES_OFF",
       "kind": "switch",
       "arms": {
-        "off": [],
-        "on": [
-          "MOJOLEARN_GRAPH_RUN_DUPLICATES=1"
-        ]
+        "off": [
+          "MOJOLEARN_GRAPH_RUN_DUPLICATES_OFF=1"
+        ],
+        "on": []
       },
-      "default": "off",
+      "default": "on",
       "source": [
         "autograd/program_kept.mojo GRAPH_RUN_DUPLICATES"
       ],
       "binding": [],
       "bits_change": false,
-      "status": "written, A/B owed",
-      "note": "eligible in identical builds (bits equal by proof): a captured program's default run computes a repeated operation once. A default of lane w1176a until lane w1200's read: its storage side is not proved. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_RUN_DUPLICATES.",
+      "status": "default on by judgment, Fable w1223, 2026-12-31: it removes a launch and a value; the held values are a subset of the captured run's at every operation; no A/B owed",
+      "note": "a captured program's default run computes a repeated operation once. The reserved capacity of the slots, which lane w1200 could not prove, is a property of the slot assignment bounded by the sum of the merged run's values. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_RUN_DUPLICATES_OFF.",
       "grid": "exclude"
     },
     "graph_step_placement": {
-      "define": "MOJOLEARN_GRAPH_STEP_PLACEMENT",
+      "define": "MOJOLEARN_GRAPH_STEP_PLACEMENT_OFF",
       "kind": "switch",
       "arms": {
-        "off": [],
-        "on": [
-          "MOJOLEARN_GRAPH_STEP_PLACEMENT=1"
-        ]
+        "off": [
+          "MOJOLEARN_GRAPH_STEP_PLACEMENT_OFF=1"
+        ],
+        "on": []
       },
-      "default": "off",
+      "default": "on",
       "source": [
-        "autograd/program_step_record.mojo GRAPH_STEP_PLACEMENT"
+        "autograd/program_step_record.mojo GRAPH_STEP_PLACEMENT",
+        "autograd/tape.mojo STEP_LAZY_GRADIENTS"
       ],
       "binding": [],
       "bits_change": false,
-      "status": "written, A/B owed",
-      "note": "eligible in identical builds (where a value lies changes no word; no guard refuses it there): in Program.fit's step a forward value no backward reads hands its storage back after its last reader, and (lane w1200b, autograd/tape.mojo STEP_LAZY_GRADIENTS) a gradient buffer is taken by the backward and handed back after its node's own backward. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_STEP_PLACEMENT.",
+      "status": "default on by judgment, Fable w1223, 2026-12-31: it moves no word and no launch and holds about half the slots of a chain's step; the proof's two unread rows were read and the rank-N pair's backward binds only what its kind reads; no A/B owed",
+      "note": "in Program.fit's step a forward value no backward reads hands its storage back after its last reader, and a gradient buffer is taken by the backward and handed back after its node's own backward. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_STEP_PLACEMENT_OFF.",
       "grid": "exclude"
     },
     "graph_fuse_linear": {
-      "define": "MOJOLEARN_GRAPH_FUSE_LINEAR",
+      "define": "MOJOLEARN_GRAPH_FUSE_LINEAR_OFF",
       "kind": "switch",
       "arms": {
-        "off": [],
-        "on": [
-          "MOJOLEARN_GRAPH_FUSE_LINEAR=1"
-        ]
+        "off": [
+          "MOJOLEARN_GRAPH_FUSE_LINEAR_OFF=1"
+        ],
+        "on": []
       },
-      "default": "off",
+      "default": "on",
       "source": [
         "autograd/program_optimize.mojo GRAPH_FUSE_LINEAR"
       ],
       "binding": [],
       "bits_change": false,
-      "status": "written, A/B owed",
-      "note": "eligible in identical builds (the fused launch stores the three operations' words: lane w1200's proofs.md part F): matmul, a bias and an activation of a captured program become the one linear node where the description fixes the input as a matrix. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FUSE_LINEAR.",
+      "status": "default on by judgment, Fable w1223, 2026-12-31: three launches a layer become one launch of the kernel every Sequential layer runs, the same words by the read-through proof; no A/B owed",
+      "note": "matmul, a bias and an activation of a captured program become the one linear node where the description fixes the input as a matrix, off every gradient's way (lane w1200's proofs.md part F). docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FUSE_LINEAR_OFF.",
       "grid": "exclude"
     },
     "graph_constant_fold": {
-      "define": "MOJOLEARN_GRAPH_CONSTANT_FOLD",
+      "define": "MOJOLEARN_GRAPH_CONSTANT_FOLD_OFF",
       "kind": "switch",
       "arms": {
-        "off": [],
-        "on": [
-          "MOJOLEARN_GRAPH_CONSTANT_FOLD=1"
-        ]
+        "off": [
+          "MOJOLEARN_GRAPH_CONSTANT_FOLD_OFF=1"
+        ],
+        "on": []
       },
-      "default": "off",
+      "default": "on",
       "source": [
         "autograd/program_fold.mojo GRAPH_CONSTANT_FOLD"
       ],
       "binding": [],
       "bits_change": false,
-      "status": "written, A/B owed",
-      "note": "eligible in identical builds (a kept constant is a bit copy of the node's own words): the constants of one Program.fit are computed at its first step and read from kept words after; nothing survives the fit. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CONSTANT_FOLD.",
+      "status": "default on by judgment, Fable w1223, 2026-12-31: a constant node runs in a fit's first step alone for one bit copy a kept constant a fit; nothing survives the fit; no A/B owed",
+      "note": "the constants of one Program.fit, and of one loop's call (lane w1223: autograd/program_control.mojo), are computed once and read from kept words after. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CONSTANT_FOLD_OFF.",
       "grid": "exclude"
     },
     "graph_step_checkpoint": {
-      "define": "MOJOLEARN_GRAPH_STEP_CHECKPOINT",
+      "define": "MOJOLEARN_GRAPH_STEP_CHECKPOINT_OFF",
       "kind": "switch",
       "arms": {
-        "off": [],
-        "on": [
-          "MOJOLEARN_GRAPH_STEP_CHECKPOINT=1"
-        ]
+        "off": [
+          "MOJOLEARN_GRAPH_STEP_CHECKPOINT_OFF=1"
+        ],
+        "on": []
       },
-      "default": "off",
+      "default": "on",
       "source": [
         "autograd/program_step_record.mojo GRAPH_STEP_CHECKPOINT"
       ],
       "binding": [],
       "bits_change": false,
-      "status": "written, A/B owed",
-      "note": "eligible in identical builds (a checkpointed segment is the plain graph bit for bit: autograd/nn_ckpt.mojo; the pass admits no draw): rows of a fit's step become checkpoint nodes, recomputed in the backward. The checkpoint door's hunks (a planned segment's shapes are the run's) were applied by lane w1218. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_STEP_CHECKPOINT.",
+      "status": "the mechanism is compiled by default by judgment, Fable w1223, 2026-12-31; it runs only for a fit that asks with Program.fit(recompute_every=): no fit recomputes anything unasked; no A/B owed",
+      "note": "rows of a fit's step become checkpoint nodes, recomputed in the backward (a checkpointed segment is the plain graph bit for bit: autograd/nn_ckpt.mojo; the pass admits no draw). The stride: 0 the count rule, k the caller's. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_STEP_CHECKPOINT_OFF.",
       "grid": "exclude"
     }
   },
