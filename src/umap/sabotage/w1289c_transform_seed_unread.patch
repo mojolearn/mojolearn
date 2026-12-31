@@ -1,6 +1,6 @@
 --- a/umap/manifold_member.mojo
 +++ b/umap/manifold_member.mojo
-@@ -1912,3 +1912,2 @@
+@@ -1914,3 +1914,2 @@
      # (lane w1289c) umap-learn's transform_seed: the draws of a transform are its own seed's, whatever the fit's
 -    cfg.seed = Int(bitcast[DType.int64](slot[].params[MF_TRANSFORM_SEED_WORD]))
      var nc = cfg.n_components
