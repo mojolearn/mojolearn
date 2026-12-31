@@ -111,6 +111,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   beside every solver.
 - **`DBSCAN`** and **`cluster.dbscan`** take every metric of `pairwise_distances` (`'chebyshev'`, `'canberra'`, `'hamming'`, `'haversine'` and
   the rest), with its keywords in `metric_params`; `fit` only, without `prediction_data`.
+- **`AgglomerativeClustering`** and **`FeatureAgglomeration`** take cuML's `connectivity='knn'`, and `metric='seuclidean'`, `'mahalanobis'`,
+  `'haversine'`, `'nan_euclidean'` and `'sokalmichener'`. Their metrics from `'sqeuclidean'` to `'yule'`, which every fit refused, fit now.
 
 ### Resampling with a statistic of your own, and sparse utilities
 

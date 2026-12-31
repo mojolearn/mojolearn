@@ -49,6 +49,7 @@ from core.host_parallel import host_parallelize
 from x_cluster.bodies import (
     LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE, LINK_WEIGHTED, LINK_CENTROID, LINK_MEDIAN,
     lance_williams, link_squared, agglo_distance_ok, agglo_distance_square, AGGLO_DISTANCE_TEXT, AGGLO_SQUARE_TEXT,
+    METRIC_PAIR,
 )
 from x_cluster.ops import ClusterOps
 from x_cluster.single_order import single_linkage_from_walk
@@ -286,6 +287,39 @@ def pair_metric_tree[O: ClusterOps](
     var step = List[Float32]()
     ops.single_walk(ds, n, order, step)
     single_linkage_from_walk(order, step, n, children, dist)
+
+
+def nearest_graph_tree[O: ClusterOps](
+    mut ops: O, x: List[Float32], x_slot: Int, n: Int, d: Int, linkage: Int, metric: Int, k: Int, n_merges: Int,
+    mut children: List[Int32], mut dist: List[Float32], mut n_components: Int,
+) raises:
+    """connectivity='knn' (cuML's word; lane w1289c): the tree of the rows of X constrained to the graph of each row's k
+    nearest rows (itself among them) by the metric of the merges. The n x n distances and the graph are formed on the
+    column; the tree is `agglo_tree`'s over that dense graph, which joins the components of a graph in pieces by their
+    closest pairs. `metric` as `agglo_tree`'s, or a METRIC_PAIR code, whose tree reads the distances formed here."""
+    if n < 2:
+        raise Error("AgglomerativeClustering: at least two samples are needed")
+    var xs = x_slot if x_slot >= 0 else ops.put(x)
+    var ds = xs
+    if metric != 5:
+        ds = ops.alloc(n * n)
+        ops.pdist(xs, n, xs, n, d, 0 if metric < 0 else metric, Float32(1.0), ds)
+    var graph = ops.alloc(n * n)
+    ops.nearest_mask(ds, n, k, graph)
+    var given = metric == 5 or metric >= METRIC_PAIR  # the tree reads the distances, not the rows
+    var tree_metric = 5 if given else metric
+    var width = n if given else d
+    if ops.agglo_on_device():
+        agglo_tree(ops, x, n, width, linkage, tree_metric, Float32(2.0), List[Float32](), n * n, n_merges, children, dist,
+                   n_components, 1, ds if given else xs, False, -1, -1, graph)
+        return
+    var edges = ops.get(graph, n * n)
+    if metric >= METRIC_PAIR:
+        agglo_tree(ops, ops.get(ds, n * n), n, width, linkage, tree_metric, Float32(2.0), edges, n * n, n_merges, children,
+                   dist, n_components, 1)
+    else:
+        agglo_tree(ops, x, n, width, linkage, tree_metric, Float32(2.0), edges, n * n, n_merges, children, dist,
+                   n_components, 1)
 
 
 def agglo_tree[O: ClusterOps](

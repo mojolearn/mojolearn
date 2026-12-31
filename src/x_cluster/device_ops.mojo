@@ -51,6 +51,7 @@ from x_cluster.bodies import (
     pdist_cell,
     METRIC_EUCLIDEAN, METRIC_MANHATTAN, METRIC_CHEBYSHEV, METRIC_MINKOWSKI, METRIC_COSINE,
     METRIC_PAIR, METRIC_PAIR_END, metric_pair_served,
+    nearest_mask_row,
     resp_row,
     xk_cell,
     ap_availability_col,
@@ -963,6 +964,13 @@ def _pdist_kernel[METRIC: Int](a: FPtr, na: Int32, b: FPtr, nb: Int32, d: Int32,
     var t = _tid()
     if t < Int(na) * Int(nb):
         pdist_cell[METRIC](a, Int(na), b, Int(nb), Int(d), p, dst, t)
+
+
+def _nearest_mask_kernel(ds: FPtr, n: Int32, k: Int32, dst: FPtr):
+    """One thread a row (`bodies.nearest_mask_row`)."""
+    var i = _tid()
+    if i < Int(n):
+        nearest_mask_row(ds, Int(n), Int(k), dst, i)
 
 
 def _descend_kernel(x: FPtr, n: Int32, d: Int32, centers: FPtr, nodes: IPtr, labels: IPtr):
@@ -2761,6 +2769,13 @@ struct DeviceOps(ClusterOps):
         else:
             raise Error("RuntimeError: x_cluster pdist: unknown metric " + String(metric))
         self._ph1("pdist")
+
+    def nearest_mask(mut self, ds: Int, n: Int, k: Int, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[_nearest_mask_kernel](
+            self._fp(ds), Int32(n), Int32(k), self._fp(dst), grid_dim=pgrid(n), block_dim=PTPB,
+        )
+        self._ph1("nearest_mask")
 
     def spectral_discretize(
         mut self, x_word: Int, n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,

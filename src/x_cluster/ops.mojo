@@ -381,6 +381,10 @@ trait ClusterOps(KmeansPlusPlusOps):
         """dst (na x nb) = the metric's distances (`bodies.pdist_cell`)."""
         ...
 
+    def nearest_mask(mut self, ds: Int, n: Int, k: Int, dst: Int) raises:
+        """dst (n x n) = 1 where the column is the row or one of its k - 1 nearest by `ds` (`bodies.nearest_mask_row`)."""
+        ...
+
     def spectral_discretize(
         mut self, x_word: Int, n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
         mut n_iter: Int, labels_there: Int,

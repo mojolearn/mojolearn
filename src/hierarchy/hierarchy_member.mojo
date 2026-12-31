@@ -116,6 +116,12 @@ from hierarchy.agglo_native_api import (
     AggloSolverDriver, AggloSolverScratch, agglo_reference_request, agglo_query_request, agglo_resident_query,
     AggloClusterDriver, AggloClusterScratch, AggloZeroRowsDriver, AggloZeroRowsScratch,
 )
+from core.pairwise_ask import PairwiseAsk
+from neighbors.impl.distance.detail.distance_cells import PD_MAHALANOBIS, PD_SEUCLIDEAN
+from neighbors.square_distances import SquareDistances
+from cluster.cfb_agglo_run import (
+    AGGLO_METRIC_HAVERSINE, AGGLO_METRIC_MAHALANOBIS, AGGLO_METRIC_PRECOMPUTED, AGGLO_METRIC_SEUCLIDEAN,
+)
 from hierarchy.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, AggloOptions, agglo_tree_plan, agglo_predicts, agglo_metric_walks
 from hierarchy.linkage_matrix import linkage_matrix  # lane w530-t9: linkage_matrix_, built at its read
 from core.cluster_member_words import (
@@ -461,7 +467,7 @@ def _mint(words: _Words) raises -> Int:
     var conn_rows = Int(words[unsafe_offset=13])
     state.conn_side = 0 if words[unsafe_offset=12] == 0.0 else (conn_rows if conn_rows == Int(words[unsafe_offset=14]) else -1)
     state.conn_edges = conn_count
-    state.conn_mode = 1
+    state.conn_mode = _CONN_KNN if words[unsafe_offset=5] == 2.0 else 1  # (connectivity='knn': no matrix, lane w1289c)
     state.kind = Int(words[unsafe_offset=0])
     var header = _header(state.kind)
     state.conn_words = member_words_take_f32(Int(words), header, conn_count)
@@ -731,6 +737,19 @@ def _connectivity_check(slot: _Slot, rows: Int) raises:
         raise Error("Wrong shape for connectivity matrix when X has " + String(rows) + " " + counted)
 
 
+#: connectivity='knn' in the edge mode's word (x_cluster/entries.mojo `agglo_entry`)
+comptime _CONN_KNN = 3
+
+
+def _knn_neighbors(n: Int) -> Int:
+    """The neighbors of a row in the graph of connectivity='knn', the row itself among them: cuML's log2(n) + c with its
+    default c = 15, at most every row. Once per fit."""
+    var log2 = 0
+    while (2 << log2) <= n:  # small-loop(the bits of n)
+        log2 += 1
+    return min(log2 + 15, n)
+
+
 def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     """`_agglo_x`: the x_cluster route's checks in its order, one cluster fit
     (`route.third`), the zero-row test for cosine on `route.fourth` (both read a
@@ -738,6 +757,8 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     var options = slot[].options()
     agglo_check_tree_rows(n, options.linkage, _est(slot[].kind), _leaves(slot[].kind))  # the dense n x n bound before any allocation (lane AUDIT-WARD)
     agglo_check_precomputed(options.metric, n, d)
+    if options.metric == AGGLO_METRIC_HAVERSINE and d != 2:
+        raise Error("ValueError: Haversine distance only valid in 2 dimensions")
     if agglo_checks_zero_rows(options.metric):
         agglo_check_zero_rows(d == 0)
         var zrow = AggloZeroRowsScratch(n)
@@ -783,6 +804,9 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
             conn_address = sparse_plan.address()
         conn_count = 3 * edges
         edge_mode = 2
+    elif options.constrained and slot[].conn_mode == _CONN_KNN:
+        edges = _knn_neighbors(n)
+        edge_mode = _CONN_KNN
     elif options.constrained:
         _connectivity_check(slot, n)
         conn_count = len(slot[].conn_words)
@@ -797,10 +821,30 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     var labels_at = _labels_at(slot, call, n)
     slot[].distances = List[Float32](length=merges, fill=0.0)
     var scratch = AggloClusterScratch()
-    var request = agglo_cluster_request(x_word, conn_address, Int(slot[].children.unsafe_ptr()),
-        labels_at, Int(slot[].distances.unsafe_ptr()), scratch.address(), n * d, conn_count,
-        n, d, options, edges, plan, edge_mode, threshold)
+    # 'seuclidean' and 'mahalanobis' (lane w1289c): pairwise_distances' run with the variances or the covariance of the rows,
+    # once, on the column the fit runs on, read as a precomputed matrix. One compare a fit for every other metric
+    var square = SquareDistances()
+    var read_at = x_word
+    var width = d
+    if options.metric == AGGLO_METRIC_SEUCLIDEAN or options.metric == AGGLO_METRIC_MAHALANOBIS:
+        if edges >= 0 and edge_mode != _CONN_KNN:
+            raise Error("ValueError: " + String(_est(slot[].kind)) + ": with a connectivity graph the metric must be one of "
+                + "'cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan' or 'precomputed', the distances scikit-learn "
+                + "takes between paired rows")
+        var ask = PairwiseAsk()
+        ask.code = PD_SEUCLIDEAN if options.metric == AGGLO_METRIC_SEUCLIDEAN else PD_MAHALANOBIS
+        read_at = square.form(call[].route, x_word, n, d, ask)
+        if read_at < 0 and (_caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) == 0:
+            # (a `fast` image's tree reads host words: its distances come home, once and counted)
+            square.home = member_handoff_home(call[].route, member_word_view(read_at, n, n))
+            read_at = Int(square.home.unsafe_ptr())
+        width = n
+        options.metric = AGGLO_METRIC_PRECOMPUTED
+    var request = agglo_cluster_request(read_at, conn_address, Int(slot[].children.unsafe_ptr()),
+        labels_at, Int(slot[].distances.unsafe_ptr()), scratch.address(), n * width, conn_count,
+        n, width, options, edges, plan, edge_mode, threshold)
     AggloClusterDriver(call[].route.third.call).fit(request)
+    _ = square^  # (the fit returned: it read them)
     _ = len(slot[].conn_words)  # the edge words the fit read stay alive through it
     _ = sparse_plan.edges  # lane sparse2: the sparse connectivity's edge words too (read through conn_address)
     _ = conn_there.slot.cols  # (lane w1090: or their slot)

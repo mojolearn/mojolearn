@@ -43,6 +43,7 @@ from x_cluster.bodies import (
     pdist_cell,
     METRIC_EUCLIDEAN, METRIC_MANHATTAN, METRIC_CHEBYSHEV, METRIC_MINKOWSKI, METRIC_COSINE,
     METRIC_PAIR, METRIC_PAIR_END, metric_pair_served,
+    nearest_mask_row,
     resp_row,
     ap_availability_col,
     ap_exemplar_cell,
@@ -1190,6 +1191,15 @@ struct HostOps(ClusterOps):
             pdist_cell[METRIC](pa, na, pb, nb, d, p, pd, t)
 
         host_cells(body, na * nb, 4 * d)
+
+    def nearest_mask(mut self, ds: Int, n: Int, k: Int, dst: Int) raises:
+        var pa = self._fp(ds)
+        var pd = self._fp(dst)
+
+        def body(i: Int) {imm pa, imm pd, imm n, imm k}:
+            nearest_mask_row(pa, n, k, pd, i)
+
+        host_cells(body, n, 2 * n * k)
 
     def spectral_discretize(
         mut self, x_word: Int, n: Int, k: Int, seed: UInt64, max_svd_restarts: Int, n_iter_max: Int,
