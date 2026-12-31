@@ -9231,7 +9231,7 @@ pub fn call_function(path: &str, arrays: &[(&str, FunctionArray<'_>)], values: &
     // (lane thin3-g1: `forms` was missing here, a compile error since lane forms-a added the field)
     let named = crate::functions::NUMBER_ARRAYS.iter().find(|(p, _)| *p == path.as_c_str());
     let numbers: &'static [&'static CStr] = match named {
-        Some((_, names)) => names,
+        Some(&(_, names)) => names,
         None => &[],
     };
     let cell = FunctionCell { path: c"", forms: &[], numbers, meta: OnceLock::new() };
