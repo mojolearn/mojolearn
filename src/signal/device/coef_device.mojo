@@ -19,7 +19,7 @@ from core.d64_words import D64_ONE, D64_ZERO, deq
 from core.device_lent import LentAnswers, device_answer_end, device_view, words_home
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.launch_words import launch_tid as _tid
-from core.member_dtypes import MEMBER_C128, MEMBER_F32
+from core.member_dtypes import MEMBER_C128, MEMBER_F32, MEMBER_F64
 from core.session_context import sequence_ctx
 from signal.design_words import DW, dnorm, zpk2sos_slots, zpk2sos_ws_words, zpk2tf_ws_words
 from signal.device.design_device import (
@@ -384,6 +384,24 @@ def coef_take(src: Int, dst: Int, count: Int, step: Int, dtype: Int) raises:
         _words(src), _words(dst), Int32(words), Int32(step), grid_dim=_grid(words), block_dim=_TPB,
     )
     device_answer_end(ctx, dst, count, dtype)
+
+
+def coef_pairs(mut stay: LentAnswers, array: CoefArray) raises -> Int:
+    """An array's numbers as complex float64 words, two a number: their device address. Enqueued."""
+    var made = _room(stay, 2 * array.count)
+    _lay(sequence_ctx(), stay, made, array, True)
+    return made
+
+
+def coef_put(values: List[Float64], dst: Int) raises:
+    """An answer the host made (a response's frequencies) to its field at device `dst`, beside the ones made there. Waits."""
+    if len(values) == 0:
+        return
+    var ctx = sequence_ctx()
+    var there = device_view[DType.uint64](ctx, dst, len(values))
+    ctx.enqueue_copy(dst_buf=there, src_ptr=MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(values.unsafe_ptr())))
+    device_answer_end(ctx, dst, len(values), MEMBER_F64)
+    _ = there^  # written by the copy above
 
 
 def coef_answered(dst: Int, count: Int, dtype: Int) raises:
