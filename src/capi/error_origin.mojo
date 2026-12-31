@@ -10,8 +10,9 @@ thread (capi/capi_error.mojo `capi_error_set`), so what stands here is of the te
 a forwarded clone or free (core/column_forward.mojo) comes back without it, and its operation is read from its words.
 
 One process-wide slot, as the texts have: a call forwarded to the library beside this one is written by whichever library
-answered last, and the schema's numbers are one table for both. At most ORIGIN_THREADS threads; a thread past them has no
-origin. Serial by nature: one short critical section per refusal.
+answered last, and the schema's numbers are one table for both. At most ORIGIN_THREADS threads; one past them takes the
+entry of another, whose refusal is then read without its operation, never with another thread's. A call that succeeds writes
+nothing here. Serial by nature: one short critical section per refusal.
 
 State: the slot. Unsafe memory operations: the lock word's address, as core/last_error.mojo's."""
 from core.last_error import _thread_word
@@ -71,9 +72,14 @@ def error_origin_set(origin: ErrorOrigin):
                 break
         if at >= 0:
             slot[].origins[at] = origin.copy()
-        elif origin.form != ORIGIN_NONE and len(slot[].threads) < ORIGIN_THREADS:
-            slot[].threads.append(me)
-            slot[].origins.append(origin.copy())
+        elif origin.form != ORIGIN_NONE:
+            if len(slot[].threads) < ORIGIN_THREADS:
+                slot[].threads.append(me)
+                slot[].origins.append(origin.copy())
+            else:  # (full: the entry core/last_error.mojo's hash of the thread word names, as the texts' table)
+                at = Int((UInt64(me) * UInt64(0x9E3779B97F4A7C15)) >> 56) % ORIGIN_THREADS
+                slot[].threads[at] = me
+                slot[].origins[at] = origin.copy()
         shared_slot_unlock(word)
     except:
         pass

@@ -248,7 +248,18 @@ _BUFFER_CODE = {"f": DTYPE_F32, "d": DTYPE_F64, "i": DTYPE_I32, "l": None, "q": 
 
 
 class LibraryError(ImportError):
-    """The core library could not be loaded, or is not the one this package was generated for."""
+    """The core library could not be loaded, or is not the one this package was generated for.
+
+    `code` is "LIBRARY_NOT_FOUND"; `details` is the dict every Mojolearn error has, with the directory that was
+    searched as `searched`."""
+    code = "LIBRARY_NOT_FOUND"  # (the core's identifier, src/core/error_identifiers.mojo: no core is loaded to say it)
+
+    @property
+    def details(self):
+        # (written out: raised while this module still loads, before `_DETAILS`)
+        return {"error": self.code, "operation": None, "argument": None, "reason": str(self), "supported": None,
+                "see": None, "searched": os.environ.get("MOJOLEARN_LIB_DIR") or os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)), "lib")}
 
 
 def _load_error(why):
@@ -448,6 +459,7 @@ _estimator_class = _C["mojolearn_estimator_class"]
 _estimator_closed_text = _C["mojolearn_estimator_closed_text"]  # core12: a class's words after close
 _last_error = _C["mojolearn_core_last_error"]
 _last_error_result = _C["mojolearn_core_last_error_result"]  # lane adopt-py (core-forms B8): a refusal's parts
+_notice_details_c = _C["mojolearn_notice_details"]  # (what a warning is, for a program)
 _core_column = _C["mojolearn_core_column"]
 _member_free = _C["mojolearn_member_free"]
 _member_capabilities = _C["mojolearn_member_capabilities"]
@@ -716,6 +728,23 @@ def _own_details(kinds, message):
     return dict(dict.fromkeys(_DETAILS), error=found, reason=message)
 
 
+def _coded(cls, message):
+    """An exception of the built-in class `cls` that this adapter words itself (an argument no core call is made with),
+    with the `code` and `details` of its class, as a refusal of the core carries them."""
+    e = cls(message)
+    e.details = _own_details((cls.__name__,), message)
+    e.code = e.details["error"]
+    return e
+
+
+def _type_error(message):
+    return _coded(TypeError, message)
+
+
+def _value_error(message):
+    return _coded(ValueError, message)
+
+
 def _python_words(text):
     """A refusal this ADAPTER words itself ("<Class>: <message>": the package not loaded, a manifest's refusal words an
     adapter raises): its class word and message. No core text comes here (a core refusal is `_text_of_error`'s
@@ -816,11 +845,28 @@ def _raise(what, rc):
     raise _exception(_text_of_error(what, rc))
 
 
-def _warn(found, stacklevel):
+def _notice_details(message, operation):
+    """What a warning is, for a program: the core's answer (mojolearn_notice_details), the dict an exception's `details`
+    is; its "error" None for a warning about none of the identifiers' conditions. Once per warning raised."""
+    result = c_int64(0)
+    if _notice_details_c(message.encode("utf-8", "replace"), operation.encode("utf-8"), byref(result)):
+        return dict(dict.fromkeys(_DETAILS), operation=operation, reason=message)
+    try:
+        parts = _result_value(result.value)
+    finally:
+        _result_free(result.value)
+    return {name: parts.get(name) or None for name in _DETAILS}
+
+
+def _warn(found, stacklevel, operation):
     """Each (message, Python warning class) the core left, raised as Python's warning at the user's line (`stacklevel`
-    counted from the caller of this function). (lane py-thin: one loop for the nine copies of it.)"""
+    counted from the caller of this function), with the `code` ("NOT_CONVERGED", None) and the `details` an exception
+    has; `operation` the class or function that was called. (lane py-thin: one loop for the nine copies of it.)"""
     for message, category in found or ():  # driver-loop: over the call's notices (a few)
-        warnings.warn(message, category, stacklevel=stacklevel + 1)
+        warning = category(message)
+        warning.details = _notice_details(message, operation)
+        warning.code = warning.details["error"]
+        warnings.warn(warning, stacklevel=stacklevel + 1)
 
 
 # ---- the column (ABI 7)
@@ -1000,7 +1046,7 @@ def _dst_in(buf, arg):
     whether Python lets it be written). The core then checks its dtype and length in the door's words."""
     found = _dense_in(buf, _CORE_REALS, (1, 2), arg)
     if found is None or not _writable(buf):
-        raise ValueError("%s must be a writable contiguous array (float32, float64, int32 or int64) the core writes in "
+        raise _value_error("%s must be a writable contiguous array (float32, float64, int32 or int64) the core writes in "
                          "place; this one would need a copy" % arg)
     return found
 
@@ -1036,7 +1082,7 @@ def _inplace_writable(obj, path, key):
     form after its library finished its queued work on it, so the core writes it where it lies (a "device_write" array of
     the schema) or refuses it in its words (the CPU library), never a host copy."""
     if type(obj) is tuple or _is_seq(obj) or _is_int(obj) or _is_real(obj) or _is_bool(obj):
-        raise TypeError("mojolearn.%s: %s is written in place: give an array, not a %s" % (
+        raise _type_error("mojolearn.%s: %s is written in place: give an array, not a %s" % (
             path, key, type(obj).__name__))
     ai = getattr(obj, "__array_interface__", None)
     if ai is None:
@@ -1048,7 +1094,7 @@ def _inplace_writable(obj, path, key):
     else:
         read_only = isinstance(ai.get("data"), tuple) and ai["data"][1]
     if read_only:
-        raise ValueError("mojolearn.%s: %s is written in place, and this array is read-only (assignment destination "
+        raise _value_error("mojolearn.%s: %s is written in place, and this array is read-only (assignment destination "
                          "is read-only)" % (path, key))
     return None
 
@@ -1094,7 +1140,7 @@ def _framework_writable(obj, what, device=False):
             return None
         if device and root in _DEVICE_WRITES:
             return root
-    raise TypeError("%s is written in place, and this array of %s cannot be: it is on a device or its library never "
+    raise _type_error("%s is written in place, and this array of %s cannot be: it is on a device or its library never "
                     "lets it be written (a host copy would be written instead); give a writable host array and copy "
                     "it back" % (what, root))
 
@@ -1177,11 +1223,11 @@ def _describe(holder, addr, typestr, shape, strides, arg):
         unit = _DATETIME_UNITS.get(found.group(3), -1)
     code = _STRIDED_CODES.get((kind, int(rest) if rest.isdigit() else 0))
     if code is None or (kind in "Mm" and unit < 0):
-        raise TypeError("%s holds elements of type %s, which the core does not read (numbers, bools or datetimes)"
+        raise _type_error("%s holds elements of type %s, which the core does not read (numbers, bools or datetimes)"
                         % (arg, typestr))
     rank = len(shape)
     if rank > 8:
-        raise ValueError("%s has %d dimensions; an array has at most 8" % (arg, rank))
+        raise _value_error("%s has %d dimensions; an array has at most 8" % (arg, rank))
     item = int(rest)
     if strides is None:
         strides, step = [], item
@@ -1223,13 +1269,13 @@ def _strided_in(obj, arg, direct=False):
     if ai is not None:
         data = ai.get("data")
         if not isinstance(data, tuple) or ai.get("mask") is not None:
-            raise TypeError("%s publishes no data pointer (a masked or object-backed array)" % arg)
+            raise _type_error("%s publishes no data pointer (a masked or object-backed array)" % arg)
         typestr = ai["typestr"]
         if typestr[1] == "V":
             # core12 (last-py N3): a void element is read only as bfloat16 (ml_dtypes' dtype); any other record type
             # is refused in `_describe`'s words. One compare per array argument.
             if getattr(getattr(obj, "dtype", None), "name", None) != "bfloat16":
-                raise TypeError("%s holds elements of type %s, which the core does not read (numbers, bools or "
+                raise _type_error("%s holds elements of type %s, which the core does not read (numbers, bools or "
                                 "datetimes)" % (arg, typestr))
         elif type(obj) is Array and obj._bf16:
             # this package's own Array of bfloat16 words; an Array made as uint16 ("<u2" too: a uint16 answer, or
@@ -1243,7 +1289,7 @@ def _strided_in(obj, arg, direct=False):
         if fmt in ("l", "L"):
             key = ("i" if fmt == "l" else "u", mv.itemsize)
         if key is None or key[1] != mv.itemsize:
-            raise TypeError("%s holds elements of format %r, which the core does not read" % (arg, mv.format))
+            raise _type_error("%s holds elements of format %r, which the core does not read" % (arg, mv.format))
         hold = _BufferHold(mv)
         order = ">" if mv.format[:1] in (">", "!") else ("<" if mv.format[:1] == "<" else _NATIVE_ORDER)
         return _describe((mv, hold), hold.address, order + key[0] + str(key[1]), tuple(mv.shape),
@@ -1266,7 +1312,7 @@ def _strided_in(obj, arg, direct=False):
         # where the core takes one. One type compare, only for an object with no __array_interface__ and no buffer
         return obj._given(arg, direct)
     if _np is None:
-        raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
+        raise _type_error("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
                         "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg)
     return _laid_in(obj, _laid_out(obj, arg), arg)
 
@@ -1314,9 +1360,9 @@ def _laid_out(obj, arg, dtype=None):
         # read as its characters (scikit-learn refuses a bare str where it takes a list, for the same reason). Only
         # the refusal pays this test. str.__str__ is str's own slot: a subclass's Python hooks do not run.
         text = str.__str__(obj)
-        raise TypeError("%s takes an array or a list of texts, not one str: give a list, [%r]"
+        raise _type_error("%s takes an array or a list of texts, not one str: give a list, [%r]"
                         % (arg, text if len(text) <= 40 else text[:40] + "..."))
-    raise TypeError("%s: an object of type %s is not read through its Python hooks (__array__, __len__, __iter__, "
+    raise _type_error("%s: an object of type %s is not read through its Python hooks (__array__, __len__, __iter__, "
                     "__bool__, __dlpack__, __dlpack_device__, __cuda_array_interface__); pass a numpy array "
                     "(numpy.asarray(obj)), an object with __array_interface__ or the buffer protocol, a list, or an "
                     "array of NumPy, pandas, Polars, PyArrow, PyTorch, JAX, TensorFlow or CuPy"
@@ -1398,10 +1444,10 @@ def _sparse_native(X):
         # (audit w1000a: a SparseMatrix of this library, which is its arrays: a dia one is spdiags' table and diagonals)
         if fmt == "dia":
             return _function_named("spdiags")(X.data, X.offsets, tuple(int(n) for n in X.shape), format="csr")
-        raise TypeError("a sparse %s matrix without tocsr() is not taken here: make it with format='csr'" % fmt)
+        raise _type_error("a sparse %s matrix without tocsr() is not taken here: make it with format='csr'" % fmt)
     native = X.tocsr()
     if getattr(native, "format", None) != "csr":
-        raise TypeError("a sparse %s matrix's tocsr() returned format %r, not 'csr'" % (fmt, getattr(native, "format",
+        raise _type_error("a sparse %s matrix's tocsr() returned format %r, not 'csr'" % (fmt, getattr(native, "format",
                                                                                                     None)))
     return native
 
@@ -1737,7 +1783,7 @@ def _arrow_stream_pieces(obj, arg, keep, pieces):
         if nested:
             if batch.offset:
                 # a struct batch's offset shifts every child; a piece carries its child's own offset only
-                raise ValueError("%s: an Arrow stream batch with offset %d; give the frame rechunked (offset 0)"
+                raise _value_error("%s: an Arrow stream batch with offset %d; give the frame rechunked (offset 0)"
                                  % (arg, batch.offset))
             for j in range(cols):  # driver-loop: over a frame's columns
                 child = c_void_p.from_address(batch.children + j * _POINTER_BYTES).value
@@ -1939,9 +1985,9 @@ def _int64_buffer(values, arg="classes"):
     try:
         return array.array("q", values)
     except OverflowError:
-        raise OverflowError("%s holds a value outside int64" % arg) from None
+        raise _coded(OverflowError, "%s holds a value outside int64" % arg) from None
     except TypeError:
-        raise TypeError("%s holds a value that is not an int" % arg) from None
+        raise _type_error("%s holds a value that is not an int" % arg) from None
 
 
 def _w_in(w):
@@ -2175,7 +2221,7 @@ class Array:
             shape = (buf,) if isinstance(buf, int) else tuple(buf)
             typestr = _array_typestr(typestr)
             if not all(isinstance(s, int) and not isinstance(s, bool) and s >= 0 for s in shape):
-                raise ValueError("Array: shape must be non-negative integers, got %r" % (shape,))
+                raise _value_error("Array: shape must be non-negative integers, got %r" % (shape,))
             buf = bytearray(max(_ITEM[_CODE_OF_TYPESTR[typestr]] * math.prod(shape), 1))
         raw = buf if type(buf) is bytearray else memoryview(buf).cast("B")
         self._buf = buf
@@ -2218,7 +2264,7 @@ class Array:
         fmt = mv.format.lstrip("@=<")
         typestr = _TYPESTR_OF_FORMAT.get((fmt, mv.itemsize))
         if typestr is None:
-            raise TypeError("Array.from_buffer: unsupported buffer format %r (item size %d)" % (mv.format, mv.itemsize))
+            raise _type_error("Array.from_buffer: unsupported buffer format %r (item size %d)" % (mv.format, mv.itemsize))
         if mv.nbytes == 0:
             return cls(bytearray(1), typestr, mv.shape)
         if mv.c_contiguous and not mv.readonly:
@@ -2333,18 +2379,18 @@ class Array:
         known = 1
         free = [i for i, s in enumerate(shape) if s == -1]  # driver-loop: over the new shape's dimensions
         if len(free) > 1:
-            raise ValueError("reshape: only one dimension may be -1")
+            raise _value_error("reshape: only one dimension may be -1")
         for i, s in enumerate(shape):  # driver-loop: over the new shape's dimensions
             if s != -1:
                 if s < 0:
-                    raise ValueError("reshape: negative dimension %d" % s)
+                    raise _value_error("reshape: negative dimension %d" % s)
                 known *= s
         if free:
             if known == 0 or size % known:
-                raise ValueError("reshape: cannot reshape an array of size %d into shape %r" % (size, shape))
+                raise _value_error("reshape: cannot reshape an array of size %d into shape %r" % (size, shape))
             shape = shape[:free[0]] + (size // known,) + shape[free[0] + 1:]
         elif known != size:
-            raise ValueError("reshape: cannot reshape an array of size %d into shape %r" % (size, shape))
+            raise _value_error("reshape: cannot reshape an array of size %d into shape %r" % (size, shape))
         return type(self)(self._buf, self.typestr, shape, self._bf16)
 
     def ravel(self):
@@ -2402,11 +2448,11 @@ class Array:
     def __dlpack__(self, *, stream=None, max_version=None, dl_device=None, copy=None):
         """This array as a DLPack capsule over its own memory (host memory: `stream` must be None)."""
         if stream is not None:
-            raise BufferError("an Array is host memory: stream must be None, got %r" % (stream,))
+            raise _coded(BufferError, "an Array is host memory: stream must be None, got %r" % (stream,))
         if dl_device is not None and tuple(dl_device) != (1, 0):
-            raise BufferError("an Array is host memory (kDLCPU, 0); it is not exported to device %r" % (dl_device,))
+            raise _coded(BufferError, "an Array is host memory (kDLCPU, 0); it is not exported to device %r" % (dl_device,))
         if copy:
-            raise BufferError("an Array is exported without a copy (copy=True is not served: copy it first)")
+            raise _coded(BufferError, "an Array is exported without a copy (copy=True is not served: copy it first)")
         versioned = max_version is not None and int(max_version[0]) >= 1
         return _lent_capsule(self, "dlpack", versioned)
 
@@ -2475,7 +2521,7 @@ class Array:
         (lane api-fix, api-parity2-a row 7: old bindings/array_native_door.mojo `_bool`; without it Python took
         len() != 0, so Array([0.0]) was True)."""
         if self.size != 1:
-            raise ValueError("mojolearn: the truth value of an Array with more than one element is ambiguous")
+            raise _value_error("mojolearn: the truth value of an Array with more than one element is ambiguous")
         return bool(self._flat_view()[0])
 
     def __getitem__(self, index):
@@ -2578,7 +2624,7 @@ def _array_typestr(dtype):
     typestr = _ARRAY_DTYPES.get(dtype, dtype) if isinstance(dtype, str) else getattr(dtype, "str", None)
     code = _CODE_OF_TYPESTR.get(typestr)
     if code is None or code not in _FORMAT or code == DTYPE_BF16:
-        raise TypeError("Array: unsupported dtype %r (one of '<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<u4', '|u1')"
+        raise _type_error("Array: unsupported dtype %r (one of '<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<u4', '|u1')"
                         % (dtype,))
     return typestr
 
@@ -2966,10 +3012,10 @@ def _refuse_type(key, t):
     named value can carry it (a node of a nested value)."""
     for base, plain in ((bool, "bool"), (int, "int"), (float, "float"), (str, "str"), (bytes, "bytes")):
         if t is not base and issubclass(t, base):
-            raise TypeError("%s: a value of type %s (a subclass of %s) is not read: the core takes a plain %s, and a "
+            raise _type_error("%s: a value of type %s (a subclass of %s) is not read: the core takes a plain %s, and a "
                             "subclass's Python hooks are never run; pass %s(value)"
                             % (key, _TYPE_NAME(t), plain, plain, plain))
-    raise TypeError("%s: a %s is not a value the core takes (a number, a str, a bool, None, a tuple or list of numbers "
+    raise _type_error("%s: a %s is not a value the core takes (a number, a str, a bool, None, a tuple or list of numbers "
                     "or of str, an array, a dict of numbers, an estimator, or a list of estimators)"
                     % (key, _TYPE_NAME(t)))
 
@@ -3257,7 +3303,7 @@ def _pack(named, key, x, vtype):
         # |S6 through its buffer and refused. Its bytes as they are (UTF-8; a NUL refused as a str's is)
         x = bytes(x)  # (NumPy's own type, exact: no caller's hook)
         if b"\0" in x:
-            raise ValueError("%s holds a NUL character" % key.decode())
+            raise _value_error("%s holds a NUL character" % key.decode())
         named.push(key, _STR_KIND, text=x)
     elif issubclass(t, _Estimator):
         # the nested estimator AND the buffers it lent its state NOW (ABI 11, decision (q)): the core's clone borrows
@@ -3798,7 +3844,7 @@ def _functions_of(cls, names):
 def _session_call(session, path, arrays, values, outs):
     """A module's own function given a session's tensor (``ml.fft.rfft(x)``): the call its session makes of it."""
     if any(v is not None for _, v in outs):
-        raise TypeError("%s: a function given a session's tensors answers new tensors: leave out= out" % path)
+        raise _type_error("%s: a function given a session's tensors answers new tensors: leave out= out" % path)
     arguments = {k: v for k, v in arrays if v is not None}
     arguments.update((k, v) for k, v, default in values if v is not default)
     return _in_session(session, path, None, arguments)
@@ -4004,7 +4050,7 @@ def _tree_layout(value, key, arrays, digest):
             kind, exact = _W["TREE_ARRAY"], len(arrays)
             arrays.append(v)
         else:
-            raise TypeError("%s: a %s is not a value the core takes inside a nested value" % (key.decode(),
+            raise _type_error("%s: a %s is not a value the core takes inside a nested value" % (key.decode(),
                                                                                            _TYPE_NAME(t)))
         words[2 * j] = kind | (count << 8)
         words[2 * j + 1] = exact
@@ -4050,7 +4096,7 @@ def _digest_tree(value):
         # ARRAY item, which digest's items (numbers) do not take. One axis only: the text digest hashes its count and
         # values, so a 2-D array of str is refused in words, never hashed as a flat list of another shape.
         if value.ndim != 1:
-            raise ValueError("digest(): a %d-dimensional array of str is not hashed (a text array is one list of str): "
+            raise _value_error("digest(): a %d-dimensional array of str is not hashed (a text array is one list of str): "
                              "give value.tolist(), its rows as lists, or value.ravel()" % value.ndim)
         return None, None, value
     items = []
@@ -4120,7 +4166,7 @@ def _module_of(params, module):
     if found is None:
         return params, module
     if module is not None:
-        raise TypeError("give the optimizer model.parameters() or module=model, not both")
+        raise _type_error("give the optimizer model.parameters() or module=model, not both")
     return params, found
 
 
@@ -4134,7 +4180,7 @@ def _groups_of(params, groups):
     if not (type(params) in (list, tuple) and params and all(id(type(g)) in _DICT_IDS for g in params)):
         return params, groups
     if groups is not None:
-        raise TypeError("give the parameter groups as params (a list of dicts) or as groups=, not both")
+        raise _type_error("give the parameter groups as params (a list of dicts) or as groups=, not both")
     arrays, out = [], []
     for g in params:  # driver-loop: over the groups (a few, once at construction)
         if "params" not in g or isinstance(g["params"], int):
@@ -4718,7 +4764,7 @@ def _dlpack_capsule(obj):
     src = _dlpack_source(obj, root)
     export = _type_lookup(type(src), "__dlpack__")  # (the class's own method: library code)
     if export is None:
-        raise TypeError("an array of %s has no DLPack export (__dlpack__), so Mojolearn cannot read it; pass "
+        raise _type_error("an array of %s has no DLPack export (__dlpack__), so Mojolearn cannot read it; pass "
                         "numpy.asarray(obj)" % root)
     try:
         capsule = export(src, max_version=(1, 0))
@@ -4726,7 +4772,7 @@ def _dlpack_capsule(obj):
         capsule = export(src)  # a DLPack 0.x exporter: no max_version keyword
     name = _CAPSULE_NAME(capsule)
     if name not in (_DLTENSOR, _DLTENSOR_VERSIONED):
-        raise TypeError("an array of %s exported a capsule named %r, not a DLPack tensor (it was consumed already?)"
+        raise _type_error("an array of %s exported a capsule named %r, not a DLPack tensor (it was consumed already?)"
                         % (root, name))
     return capsule, _CAPSULE_POINTER(capsule, name), (_DLPACK_VERSIONED if name == _DLTENSOR_VERSIONED else 0)
 
@@ -4803,7 +4849,7 @@ def _dlpack_in(obj, arg, root, direct=True, host_form=True):
             found.copied = True
             return found
         if not direct:
-            raise TypeError("%s: an array of %s where its value is copied (a named value, an attribute) is read as "
+            raise _type_error("%s: an array of %s where its value is copied (a named value, an attribute) is read as "
                             "NumPy's view of its host memory: give its host copy, with numpy installed" % (arg, root))
         exported = _dlpack_capsule(obj)  # (no host form: the tensor itself; the core refuses a device it cannot read)
     capsule, managed, flags = exported
@@ -4906,7 +4952,7 @@ class DLPackTensor:
     __slots__ = ("_managed", "_versioned", "_shape")
 
     def __init__(self, *args, **kwargs):
-        raise TypeError("a DLPackTensor is made by mojolearn.dlpack_lend(array)")
+        raise _type_error("a DLPackTensor is made by mojolearn.dlpack_lend(array)")
 
     @classmethod
     def _own(cls, managed, versioned, shape):
@@ -4943,11 +4989,11 @@ class DLPackTensor:
         refused in words where a value is copied (a named value, an assigned attribute) and once it is closed. The
         call keeps the owner (its `keep`); not writable, so a copy=False call copies (a lent tensor is a read view)."""
         if not direct:
-            raise TypeError("%s: a DLPack tensor goes where an array argument goes (X, y, sample_weight, a method's or "
+            raise _type_error("%s: a DLPack tensor goes where an array argument goes (X, y, sample_weight, a method's or "
                             "a function's array); give the host array where its value is copied (a named value, an "
                             "attribute)" % arg)
         if not self._managed:
-            raise ValueError("%s: a DLPack tensor that was closed" % arg)
+            raise _value_error("%s: a DLPack tensor that was closed" % arg)
         shape = self._shape
         rank = len(shape)
         rows = int(shape[0]) if rank else 1
@@ -5162,12 +5208,12 @@ class _DeviceOutput:
 
     def __dlpack__(self, *, stream=None, max_version=None, dl_device=None, copy=None):
         if copy:
-            raise BufferError("a device output is exported without a copy (copy=True is not served)")
+            raise _coded(BufferError, "a device output is exported without a copy (copy=True is not served)")
         if dl_device is not None and tuple(dl_device) != self._device:
-            raise BufferError("this output is on device %r; it is not exported to %r" % (self._device, dl_device))
+            raise _coded(BufferError, "this output is on device %r; it is not exported to %r" % (self._device, dl_device))
         capsule, self._capsule = self._capsule, None
         if capsule is None:
-            raise BufferError("this device output was handed to a framework already")
+            raise _coded(BufferError, "this device output was handed to a framework already")
         return capsule
 
     def __dlpack_device__(self):
@@ -5220,27 +5266,27 @@ def _torch_admitted():
     # the ordinary loaded-module dictionary, as the old door required (`_torch_artifact_base`): a dict subclass's
     # get would be a hook
     if type(modules) is not dict:
-        raise TypeError("run_torch requires the ordinary loaded-module dictionary: sys.modules was replaced")
+        raise _type_error("run_torch requires the ordinary loaded-module dictionary: sys.modules was replaced")
     torch = modules.get("torch")
     if torch is None:
         import torch  # noqa: F401  (a caller of run_torch has PyTorch: its inputs are tensors)
         torch = modules["torch"]
     native = modules.get("torch._C")
     if type(torch) is not types.ModuleType or type(native) is not types.ModuleType:
-        raise TypeError("run_torch requires PyTorch's own modules: sys.modules['torch'] or sys.modules['torch._C'] "
+        raise _type_error("run_torch requires PyTorch's own modules: sys.modules['torch'] or sys.modules['torch._C'] "
                         "was replaced")
     public, fields = vars(torch), vars(native)
     if public.get("_C") is not native:
-        raise TypeError("run_torch requires PyTorch's own modules: torch._C was replaced")
+        raise _type_error("run_torch requires PyTorch's own modules: torch._C was replaced")
     if not _native_type(type(fields.get("_VariableFunctions")), "torch._C", "_VariableFunctionsClass"):
-        raise TypeError("run_torch requires PyTorch's native function container: torch._C._VariableFunctions was "
+        raise _type_error("run_torch requires PyTorch's native function container: torch._C._VariableFunctions was "
                         "replaced")
     dtype = public.get("dtype")
     if not _native_type(dtype, "torch", "dtype"):
-        raise TypeError("run_torch requires PyTorch's native dtype: torch.dtype was replaced")
+        raise _type_error("run_torch requires PyTorch's native dtype: torch.dtype was replaced")
     f32, i32 = public.get("float32"), public.get("int32")
     if type(f32) is not dtype or type(i32) is not dtype or str(f32) != "torch.float32" or str(i32) != "torch.int32":
-        raise TypeError("run_torch requires PyTorch's native dtypes: torch.float32 or torch.int32 was replaced")
+        raise _type_error("run_torch requires PyTorch's native dtypes: torch.float32 or torch.int32 was replaced")
     return torch
 
 
@@ -5261,7 +5307,7 @@ def _torch_run(est, call, tensors, stream=0):
         _torch_admitted()
     stream_of = _DEVICE_FRAMEWORKS.get(framework)
     if stream_of is None:
-        raise TypeError("run_torch: a device array of %s cannot be run here: its framework is not admitted for a "
+        raise _type_error("run_torch: a device array of %s cannot be run here: its framework is not admitted for a "
                         "device run (PyTorch tensors, or MAX buffers with mojolearn.adapters.max imported); copy it "
                         "to the host first" % framework)
     # lane w683: the outputs are the core's, on the inputs' device, wrapped by the framework's own from_dlpack. Lane
@@ -5316,7 +5362,7 @@ def _arg_form(v, form, text=None):
             return v
         # (the object's arrays only: a count or a name it also carries is no array of the list)
         return {k: x for k, x in items if not k.startswith("_") and hasattr(x, "shape")}
-    raise ValueError("mojolearn:no argument form %r" % (form,))
+    raise _value_error("mojolearn:no argument form %r" % (form,))
 
 
 def _structured_y(y):
@@ -5371,7 +5417,7 @@ def _dict_entry(mapping, key, default):
     admission: SCVI.set_state(state)): entry `key` of Python's ONE dict argument, or `default` (the value's default
     object: nothing sent, the core refuses a missing entry in its own words). Layout only."""
     if not isinstance(mapping, dict):
-        raise TypeError("the state must be a dict (the one get_state / state_dict returns), got %s"
+        raise _type_error("the state must be a dict (the one get_state / state_dict returns), got %s"
                         % type(mapping).__name__)
     return mapping.get(key, default)
 
@@ -5507,7 +5553,7 @@ def _fs_path(x, what):
         return os.fsdecode(bytes.__getitem__(x, slice(None)))
     if issubclass(t, _PurePath) and _type_lookup(t, "__fspath__") is _PurePath.__fspath__:
         return os.fspath(x)
-    raise TypeError("%s: an object of type %s is not read through its __fspath__ hook; pass the path as str "
+    raise _type_error("%s: an object of type %s is not read through its __fspath__ hook; pass the path as str "
                     "(os.fspath(obj)) or a pathlib.Path" % (what, _TYPE_NAME(t)))
 
 
@@ -5571,7 +5617,7 @@ def _x_items(x, form):
         # token ids is read only when it is a plain list or tuple of plain ints (Python's or NumPy's): a subclass's
         # __iter__ or an int subclass's __index__ / __int__ is never run, the value refused in words
         if (type(x) is not list and type(x) is not tuple) or not all(_is_int(e) for e in x):
-            raise TypeError("token ids are a plain list or tuple of ints (or an integer array); got a %s holding "
+            raise _type_error("token ids are a plain list or tuple of ints (or an integer array); got a %s holding "
                             "other values (a subclass's Python hooks are never run)" % _TYPE_NAME(type(x)))
         if _np is not None:
             return _np.asarray(x, dtype=_np.int64).reshape(1, len(x))
@@ -5597,13 +5643,13 @@ def _ragged_items(items, form):
     if _is_seq(items):
         items = _plain_seq(items)
     elif type(items) is not _NDARRAY:
-        raise TypeError("the items must be a list or tuple (of texts, byte strings or id sequences); got a %s (its "
+        raise _type_error("the items must be a list or tuple (of texts, byte strings or id sequences); got a %s (its "
                         "Python hooks are never run)" % _TYPE_NAME(type(items)))
     for it in items:  # driver-loop: over the call's items (one container conversion each; the join is the core's)
         if form == "U8":
             t = type(it)
             if not (t is str or t is bytes or t is bytearray or t is memoryview or id(t) in _STR_IDS):
-                raise TypeError("each item is a str or a byte string; got a %s (its Python hooks are never run)"
+                raise _type_error("each item is a str or a byte string; got a %s (its Python hooks are never run)"
                                 % _TYPE_NAME(t))
             raw = str.__str__(it).encode("utf-8") if id(t) in _STR_IDS else bytes(it)
             out.append(_np.frombuffer(raw, dtype=_np.uint8) if _np is not None else _array_from_bytes(
@@ -5699,7 +5745,7 @@ def _block_arrays(specs, given, named_keys=None, lent=False):
             # lane w600 (S1; Python's buffer admission, as a torch in-place write to a read-only tensor raises): an
             # array the call writes in place that Python marks read-only (the copies model.parameters() yields) is
             # refused, never written unseen. One type compare and one flag read per written array of a call
-            raise ValueError("%s: this call writes the array in place and it is read-only; the arrays "
+            raise _value_error("%s: this call writes the array in place and it is read-only; the arrays "
                              "model.parameters() yields are copies: give the optimizer model.parameters() itself, "
                              "which steps the model's own parameters" % name)
         # (core12 last-py N3: no accept table; the `block=True` keyword, which `_function_array` no longer took since
@@ -6320,7 +6366,7 @@ def _as_bytes(x, text=""):
     try:
         view = memoryview(x)
     except TypeError:
-        raise TypeError((text or "TypeError: text must be str or bytes-like, got {type}").replace(
+        raise _type_error((text or "TypeError: text must be str or bytes-like, got {type}").replace(
             "{type}", type(x).__name__).split(": ", 1)[-1]) from None
     if not view.c_contiguous:
         view = Array.from_buffer(x)._view  # (lane w711: the core's one C-order copy, mojolearn_array_contiguous)
@@ -6519,7 +6565,7 @@ def _answer_form(value, form, *args):
         if form == "node":
             return _wp_node(paths[0] if paths else "", data)
         return [_wp_node(p, data[r]) for r, p in enumerate(paths)]
-    raise ValueError("mojolearn:no answer form %r" % (form,))
+    raise _value_error("mojolearn:no answer form %r" % (form,))
 
 
 class _Node:
@@ -6975,7 +7021,7 @@ def _set_output(self, *, transform=None):
     if transform is None:
         return self  # scikit-learn: None leaves the configuration unchanged
     if type(transform) is not str or transform not in _OUTPUT_KINDS:
-        raise ValueError("set_output: transform must be 'default', 'pandas', 'polars', 'arrow' or None, got %r"
+        raise _value_error("set_output: transform must be 'default', 'pandas', 'polars', 'arrow' or None, got %r"
                          % (transform,))
     if transform != "default":
         _output_library(transform)  # a missing library is refused here, before anything is written
@@ -7058,7 +7104,7 @@ class _Estimator:
         if cls._CONSTRUCT_INPUT is not None and names[:1] == (cls._CONSTRUCT_INPUT,):
             names = names[1:]  # the data the constructor fits on: not a parameter
         if tuple(names) != tuple(cls._PARAMS):
-            raise TypeError("mojolearn:%s.__init__ takes %s, its parameter table %s"
+            raise _type_error("mojolearn:%s.__init__ takes %s, its parameter table %s"
                             % (cls.__name__, names, cls._PARAMS))
         positional = code.co_varnames[1:code.co_argcount]
         defaults = dict(zip(positional[len(positional) - len(init.__defaults__ or ()):], init.__defaults__ or ()))
@@ -7525,8 +7571,8 @@ class _Estimator:
             self._fit_done()
             # (wire6 W6-2: rc MOJOLEARN_NOTICED is success with warnings to read, the partial step's channel)
             found = self._call_notices(h, rc)
-        _warn(notes, 3)  # (a result object's fit: the warnings its RESULT carried)
-        _warn(found, 3)  # (the user's line: _warn <- _fit <- the method <- the user)
+        _warn(notes, 3, self._NAME)  # (a result object's fit: the warnings its RESULT carried)
+        _warn(found, 3, self._NAME)  # (the user's line: _warn <- _fit <- the method <- the user)
         return self if out is None else out
 
     def _fit_done(self):
@@ -7687,7 +7733,7 @@ class _Estimator:
         d["_mask"] &= ~CALL_NOTICES  # (the mask keeps the kind's capabilities only)
         with d["_lock"]:
             found = self._notices(self._live())
-        _warn(found, stacklevel + 1)
+        _warn(found, stacklevel + 1, self._NAME)
 
     def _warn_noticed(self, h, rc, stacklevel):
         """adapters3 (wire6 W6-2): a call made with MOJOLEARN_CALL_NOTICES that answered MOJOLEARN_NOTICED (success,
@@ -7695,7 +7741,7 @@ class _Estimator:
         warning at the user's line (`stacklevel` counted from the caller of this method). Any other rc: nothing."""
         if rc != NOTICED:
             return
-        _warn(self._notices(h), stacklevel + 1)
+        _warn(self._notices(h), stacklevel + 1, self._NAME)
 
     # (Deleted, lane thin4-core D1 g: `_ragged_out`, MultiLabelBinarizer.inverse_transform's labels cut by the per-row
     # counts; the core answers the list of tuples, core/member_result.mojo `member_result_cut_by`.)
@@ -7714,7 +7760,7 @@ class _Estimator:
         if d["_mask"] & CAN_NOTICES:
             mask = c_int64(0)
             if not _member_capabilities(d["_family"], h, byref(mask), None, None) and mask.value & CALL_NOTICES:
-                _warn(self._notices(h), stacklevel + 1)
+                _warn(self._notices(h), stacklevel + 1, self._NAME)
         return _exception(refusal)
 
     def _notices(self, h):
@@ -7974,8 +8020,8 @@ class _Estimator:
             if fit:
                 self._fit_done()
             found = self._call_notices(h, rc)
-        _warn(notes, 3)
-        _warn(found, 3)
+        _warn(notes, 3, self._NAME)
+        _warn(found, 3, self._NAME)
         del block  # (the label sets' / ragged items' buffers, alive through the call above)
         if csr is not None:
             return csr
@@ -8170,8 +8216,8 @@ class _Estimator:
                     _result_free(result.value)
             found = self._call_notices(h, rc)
         del keep, akeep, dkeep
-        _warn(notes, 4)
-        _warn(found, 4)
+        _warn(notes, 4, self._NAME)
+        _warn(found, 4, self._NAME)
         if slot.python_list and not given_dst:
             return _python_list(slot.python_list, fields, [s[0] for s in specs])
         out = []
@@ -8343,7 +8389,8 @@ class _Estimator:
         from ._generated_functions import FUNCTIONS  # the generated top-level check (imported once, here)
         fn = FUNCTIONS.get("", {}).get("check")
         if fn is None:
-            raise NotImplementedError("check: the loaded package offers no top-level check (its C path is not served)")
+            raise _coded(NotImplementedError,
+                         "check: the loaded package offers no top-level check (its C path is not served)")
         verdict = fn(self, X, method=method, fit=fit, fit_both=fit_both, max_rows=max_rows, library=library)
         return _json.loads(verdict) if isinstance(verdict, (str, bytes, bytearray)) else verdict
 
@@ -8400,7 +8447,7 @@ class _Estimator:
                 found = self._call_notices(h, rc)  # (as `_fit`: a kind that keeps notices, or MOJOLEARN_NOTICED)
             else:
                 self._warn_noticed(h, rc, 4)  # (the user's line: _sparse_call <- _apply <- the method)
-        _warn(found, 4)  # (a fit's: _warn <- _sparse_call <- _fit <- the method <- the user)
+        _warn(found, 4, self._NAME)  # (a fit's: _warn <- _sparse_call <- _fit <- the method <- the user)
         # ABI 14 (core-labels-out row 25): the RESULT always answers its structure (a result sharing X's structure
         # carries X's indices / indptr itself); nothing is taken from X here
         data, indices, indptr = fields.get("data"), fields.get("indices"), fields.get("indptr")
@@ -8545,7 +8592,7 @@ class _Estimator:
             if kept and rc == FORM_STALE:
                 return text  # (lane predict-cache: `_apply` asks the form again before raising it)
             raise _exception(text)
-        _warn(notes, 4)  # the user's line: _call <- _apply <- the method
+        _warn(notes, 4, self._NAME)  # the user's line: _call <- _apply <- the method
         self._warn_noticed(h, rc, 4)
 
     # ---- attributes by name
@@ -8854,7 +8901,7 @@ class _Estimator:
         # core's DeprecationWarning on the loaded state's notice channel; one C call when there is none)
         with obj.__dict__["_lock"]:
             found = obj._notices(obj._live())
-        _warn(found, 2)  # (the load's warnings: almost always none)
+        _warn(found, 2, obj._NAME)  # (the load's warnings: almost always none)
         return obj
 
     # ---- scikit-learn's clone (ABI 10, mojolearn_estimator_clone)
@@ -9137,10 +9184,10 @@ class QMCEngine(metaclass=abc.ABCMeta):
                 "Halton, LatinHypercube, PoissonDisk, MultivariateNormalQMC or MultinomialQMC")
 
     def __init__(self, *args, **kwds):
-        raise TypeError(self._REFUSED % "QMCEngine is a base class")
+        raise _type_error(self._REFUSED % "QMCEngine is a base class")
 
     def __init_subclass__(cls, **kwds):
-        raise TypeError(QMCEngine._REFUSED % ("%s cannot subclass QMCEngine" % cls.__name__))
+        raise _type_error(QMCEngine._REFUSED % ("%s cannot subclass QMCEngine" % cls.__name__))
 
 
 # ---- the frozen distributions (lane w656, SCIPY_NUMPY_ALIGNMENT T9, decision D4: scipy.stats.norm(loc, scale))
@@ -9201,7 +9248,7 @@ def _takes_frozen(make, text, stands, laws, root):
         path = module.__name__[len(root) + 1:]
         names = laws.get(path)
         if names is None or not alone:
-            raise TypeError("%s takes one of the distributions of one variable by itself, got %s" % (make.__name__, path))
+            raise _type_error("%s takes one of the distributions of one variable by itself, got %s" % (make.__name__, path))
 
         def law(*held, **given):
             bound = inspect.signature(module._frozen._bind).bind(*held, **given).arguments
@@ -9292,7 +9339,7 @@ class _FittedObject:
         else:
             items = tuple(source) if hasattr(source, "__iter__") else ()
         if len(items) < len(names) or any(i is None for i in items):
-            raise TypeError("expected an object with %s, or a tuple of them; got %s" % (", ".join(names), type(source).__name__))
+            raise _type_error("expected an object with %s, or a tuple of them; got %s" % (", ".join(names), type(source).__name__))
         return items
 
     def _operate(self, other, method, by_value, operand):
@@ -9318,17 +9365,17 @@ class _FittedObject:
 
     def __iter__(self):
         if self._parts is None:
-            raise TypeError("'%s' object is not iterable" % type(self).__name__)
+            raise _type_error("'%s' object is not iterable" % type(self).__name__)
         return iter(self._parts)
 
     def __len__(self):
         if self._parts is None:
-            raise TypeError("object of type '%s' has no len()" % type(self).__name__)
+            raise _type_error("object of type '%s' has no len()" % type(self).__name__)
         return len(self._parts)
 
     def __getitem__(self, k):
         if self._parts is None:
-            raise TypeError("'%s' object is not subscriptable" % type(self).__name__)
+            raise _type_error("'%s' object is not subscriptable" % type(self).__name__)
         return self._parts[k]
 
     def __bool__(self):
@@ -9463,7 +9510,7 @@ def _function_array(a, key):
         # number without a word. NumPy's own scalars are made Python's by int() / float(). One compare per number)
         value = int(a) if code == DTYPE_I64 else float(a)
         if code == DTYPE_I64 and not _INT64_MIN <= value <= _INT64_MAX:
-            raise OverflowError("%s holds a value outside int64" % key)
+            raise _coded(OverflowError, "%s holds a value outside int64" % key)
         cell = (c_int64 if code == DTYPE_I64 else c_double)(value)
         return _In(ctypes.addressof(cell), 1, 1, code, cell, True, 0), 0, ()
     if type(a) is not SparseOutput and (_is_seq(a) or _is_text_labels(a)):  # (a sparse answer is a tuple by its parts)
@@ -9512,7 +9559,7 @@ def _out_buffer(obj, key):
     dense C order and writable: nothing is copied back."""
     ai = getattr(obj, "__array_interface__", None)
     if ai is None:
-        raise TypeError("%s must be an array (an object with __array_interface__: a numpy array, a mojolearn "
+        raise _type_error("%s must be an array (an object with __array_interface__: a numpy array, a mojolearn "
                         "Array)" % key)
     data = ai.get("data")
     shape = tuple(ai["shape"])
@@ -9526,7 +9573,7 @@ def _out_buffer(obj, key):
         else:
             usable = strides is None  # numpy publishes strides None for a C-contiguous array
     if not usable:
-        raise ValueError("%s must be a writable, C-contiguous array of a dtype the core writes (float32, float64, "
+        raise _value_error("%s must be a writable, C-contiguous array of a dtype the core writes (float32, float64, "
                          "int32, int64, uint8, uint32, int8, complex64, complex128): the core writes it in place" % key)
     return data[0], len(shape), (c_int64 * max(len(shape), 1))(*shape), code
 
@@ -9660,7 +9707,7 @@ def _function_call_body(f, arrays, values, outs=()):
         else:
             # an ARRAY LIST: a sequence of arrays, the key repeated once per item, in order (audit-p3-f3a L1)
             if hasattr(a, "__array_interface__") or not _is_seq(a):
-                raise TypeError("%s is a list or tuple of arrays" % key)
+                raise _type_error("%s is a list or tuple of arrays" % key)
             items = tuple((key, item) for item in a)
         listed = form is not None and form != "per_key"
         for item_key, item in items:
@@ -9770,7 +9817,7 @@ def _function_call_body(f, arrays, values, outs=()):
         told = _refused_warnings()
         if result.value:
             _result_free(result.value)
-        _warn(told, 4)  # (what it warned of before its refusal, as the warnings of a call that returned, below)
+        _warn(told, 4, f.path)  # (what it warned of before its refusal, as the warnings of a call that returned, below)
         raise _exception(text)
     notes = ()
     try:
@@ -9913,7 +9960,7 @@ def _function_call_body(f, arrays, values, outs=()):
     del keep, ins, held
     # audit interchange: 4, the user's line: _function_call_body <- _function_call (the lane's same-type frame) <- the
     # public function <- the user (was 3 before that frame came; the one caller of this body is `_function_call`)
-    _warn(notes, 4)
+    _warn(notes, 4, f.path)
     if per_key:
         return keyed
     if f.states or f.texts:
@@ -10616,7 +10663,7 @@ def _verify_lane(test):
     """The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's
     words). Once per verify() call that names a test."""
     if type(test) is not str:  # (representation: the C entry takes a text; no hook of the object is called)
-        raise TypeError("test is the name of a verify test (a str), got %s" % type(test).__name__)
+        raise _type_error("test is the name of a verify test (a str), got %s" % type(test).__name__)
     lane = c_int64(0)
     rc = _verify_find(test.encode("utf-8"), byref(lane))
     if rc:
@@ -10682,13 +10729,13 @@ def _in_place_call(f, turned, arrays, values, outs=()):
     elif layout is None and hasattr(X, "__array_interface__"):
         parts, given = (X,), X
     else:
-        raise TypeError("Expected a CSR or CSC sparse matrix, got %s." % type(X).__name__)
+        raise _type_error("Expected a CSR or CSC sparse matrix, got %s." % type(X).__name__)
     for part in parts:
         _inplace_writable(part, f.path, key)
     answer = _function_call(f, ((key, given),) + tuple(arrays[1:]), values, outs)
     answered = (answer.data, answer.indices, answer.indptr) if layout is not None else (answer,)
     if getattr(parts[0].dtype, "kind", "f") not in "fc" and getattr(answered[0].dtype, "kind", "i") == "f":
-        raise TypeError("mojolearn.%s: %s holds integers and the answer does not: give a matrix of float32 or float64"
+        raise _type_error("mojolearn.%s: %s holds integers and the answer does not: give a matrix of float32 or float64"
                         % (f.path, key))
     for part, new in zip(parts, answered):
         if layout is None:
@@ -10707,7 +10754,7 @@ def _frame_columns(columns, dtypes):
         return columns, dtypes
     names = list(columns.columns)
     if not all(isinstance(n, str) for n in names):
-        raise TypeError("make_column_selector: the data frame's column names must be str")
+        raise _type_error("make_column_selector: the data frame's column names must be str")
     return names, [str(t) for t in list(columns.dtypes)]
 
 
@@ -10828,7 +10875,7 @@ def _pair_item(value, k, name, where):
     if value is None:
         return None
     if k == 0 and (type(value) not in (tuple, list) or len(value) != 2):
-        raise TypeError("%s: %s must be a (lower, upper) pair, got %s" % (where, name, type(value).__name__))
+        raise _type_error("%s: %s must be a (lower, upper) pair, got %s" % (where, name, type(value).__name__))
     return value[k]
 
 
@@ -10859,7 +10906,7 @@ def _state_dict_in(state, arrays):
     other key as a dict, sent as ONE TREE value of the json_text param: ABI 14, core-params row 11, the core writes its
     JSON), the inverse of `_state_dict_out`. Layout only."""
     if not isinstance(state, dict):
-        raise TypeError("state must be a dict (the one export_state / state_dict returns), got %s"
+        raise _type_error("state must be a dict (the one export_state / state_dict returns), got %s"
                         % type(state).__name__)
     rest = {k: v for k, v in state.items() if k not in arrays}
     return tuple(state.get(a) for a in arrays), rest

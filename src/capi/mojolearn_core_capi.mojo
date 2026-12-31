@@ -312,7 +312,7 @@ from capi.capi_error import capi_error_set
 from core.last_error import last_error_get  # lane final-core: the slot moved to core (core/column_forward.mojo reads it)
 # mojolearn_core_last_error_result's fields (lane behind-c-a, B8): the core's one rule, moved unchanged to
 # core/refusal_result.mojo (2026-12-14) so the forms test's stand-in library mints them with the same body
-from core.refusal_result import refusal_result_fields
+from core.refusal_result import refusal_result_fields, notice_result_fields
 # lane w1212: what a refused call was, for the refusal's "operation" and "argument" (`_of_function`, `_of_state`, `_of_class`)
 from capi.error_origin import (
     ErrorOrigin, error_origin_set, error_origin_get, ORIGIN_FUNCTION, ORIGIN_CLASS, ORIGIN_METHOD,
@@ -1805,6 +1805,28 @@ def mojolearn_core_last_error_result(result: Int) abi("C") -> Int:
         var names = List[String]()
         _origin_words(operation, names)
         _put(result, result_mint(-1, refusal_result_fields(text, operation, names)))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#| /* WHAT A WARNING IS, FOR A PROGRAM: `text` a warning's words (mojolearn_estimator_notice, mojolearn_result_notice), as a
+#|  * RESULT of the six TEXT rank-0 fields a refusal has (mojolearn_core_last_error_result): "error" the same identifiers
+#|  * ("NOT_CONVERGED" of a fit that stopped before it converged; "" for a warning about none of their conditions),
+#|  * "operation", "argument", "reason" the words, "supported", "see". `operation` is what the caller called ("Lasso"); NULL
+#|  * reads it from the words. Asked only by a caller that wants it: nothing is worked out when the warning is left. Free it
+#|  * with mojolearn_result_free. Any thread. */
+#| int64_t mojolearn_notice_details(const char *text, const char *operation, int64_t *result);
+@export
+def mojolearn_notice_details(text: Int, operation: Int, result: Int) abi("C") -> Int:
+    """The identity of a warning's words (core/refusal_result.mojo `notice_result_fields`). Once per ask."""
+    if result != 0:
+        _put(result, 0)
+    if text == 0 or result == 0:
+        return _arguments("mojolearn_notice_details: text and result must not be NULL")
+    try:
+        _put(result, result_mint(-1, notice_result_fields(
+            _c_text(text), _c_text(operation) if operation != 0 else String(""))))
         return CAPI_OK
     except error:
         return _refused(String(error))

@@ -48,7 +48,7 @@ from core.result_array import result_shaped, RESULT_DTYPE_TEXT
 from core.member_dtypes import MEMBER_I64, member_dtype_bytes
 from core.member_convert import member_convert
 from core.last_error import last_error_get, last_error_store
-from core.refusal_result import refusal_result_fields
+from core.refusal_result import refusal_result_fields, notice_result_fields
 from core.float_text import schema_float_repr
 from core.array_nested import array_nested  # lane w711: the layout entries answered by the core's own bodies
 from core.table_matrix import table_matrix  # lane w711a: a table of numbers read as the matrix it is
@@ -1496,6 +1496,15 @@ def _raising_mojolearn_core_last_error_result(result: Int) raises -> Int:
     var text = _c_text(Int(buf.unsafe_ptr()))
     _ = len(buf)  # read through its address above (AGENTS.md part 6)
     _put(result, result_mint(-1, refusal_result_fields(text)))
+    return CAPI_OK
+
+
+def _raising_mojolearn_notice_details(text: Int, operation: Int, result: Int) raises -> Int:
+    """A warning's identity, by the core's one rule (core/refusal_result.mojo)."""
+    if text == 0 or result == 0:
+        return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn_notice_details: text and result must not be NULL")
+    _put(result, result_mint(-1, notice_result_fields(
+        _c_text(text), _c_text(operation) if operation != 0 else String(""))))
     return CAPI_OK
 
 
