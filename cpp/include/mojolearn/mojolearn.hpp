@@ -1510,6 +1510,10 @@ private:
     mojolearn_table table_{};
 };
 
+namespace detail {
+struct Beside;  // (what goes with an array, below: Input::with_beside)
+} // namespace detail
+
 /// A read-only array handed to the core BY VIEW (never copied here): its pointer, its element type, its extents (rank 0
 /// to 8; X, y and weights are rank 1 or 2) and its layout. Converts implicitly from a MatrixView, a Matrix, a std::vector
 /// (rank 1), a std::array (rank 1) and a std::span (rank 1, C++20); a raw pointer takes its shape. A classifier's text
@@ -1790,6 +1794,15 @@ public:
     }
     std::int64_t size() const noexcept { return rows() * cols(); }
 
+    /// lane w1325: this array with the further arguments of a function that go with it (the array of a cde::CubicSpline: the
+    /// path's knots and its interpolation), which FunctionTable::call adds where the call does not give them itself.
+    Input with_beside(std::shared_ptr<const detail::Beside> goes) const {
+        Input in = *this;
+        in.beside_ = std::move(goes);
+        return in;
+    }
+    const detail::Beside *beside() const noexcept { return beside_.get(); }
+
 private:
     explicit Input(std::shared_ptr<const TextLabels> owned) noexcept : Input(*owned) { owned_ = std::move(owned); }
 
@@ -1800,6 +1813,7 @@ private:
     std::array<std::int64_t, MOJOLEARN_FUNCTION_RANK_MAX> shape_{};
     // what this Input was converted into once and points at: the packed text labels, or the datetimes' nanoseconds
     std::shared_ptr<const void> owned_;
+    std::shared_ptr<const detail::Beside> beside_;  // (none for almost every array)
 };
 
 /// lane w691 (ABI 17; header "DLPACK AND THE ARROW C DATA INTERFACE", OUT): A CPU DLPACK TENSOR over a HOST array's own
@@ -6521,6 +6535,13 @@ inline Column column() {
 
 namespace detail {
 
+/// lane w1325 (the schema's "stands_for" with "with"): the arrays and values of a function that go with an object given as
+/// one of its arrays, by the function's names (string literals of the generated classes).
+struct Beside {
+    std::vector<std::pair<const char *, Input>> arrays;
+    std::vector<std::pair<const char *, Value>> values;
+};
+
 /// The arrays of a call of which one or more are LISTS: a key and a view per item, in order. An item of a named list goes
 /// under "<list>.<name>", one named "" under the list's key alone (Python's positional resample(*arrays)); an absent
 /// item (Input(): Python's None) is sent as Input::none_item, so the core refuses or takes it in the list's words.
@@ -6609,6 +6630,9 @@ public:
     /// and given to the warning handler once, after the call.
     Outputs call(const char *const *names, const Input *arrays, std::size_t n_arrays, const Pack &values,
                  std::initializer_list<std::pair<const char *, const Output *>> given = {}) const {
+        for (std::size_t k = 0; k < n_arrays; ++k) {  // small-loop(the function's arrays)
+            if (arrays[k].beside() != nullptr) return call_beside(names, arrays, n_arrays, values, given);
+        }
         Outputs result = call_locked(names, arrays, n_arrays, values, given);
         // (contract K8 rows 16, 17, 32), once per call
         if (!forms_.empty()) apply_forms(result);
@@ -6647,6 +6671,35 @@ public:
     }
 
 private:
+    /// lane w1325: `call` with what goes with its arrays (Beside); an argument the call gives itself stands.
+    Outputs call_beside(const char *const *names, const Input *arrays, std::size_t n_arrays, const Pack &values,
+                        std::initializer_list<std::pair<const char *, const Output *>> given) const {
+        std::vector<const char *> keys(names, names + n_arrays);
+        std::vector<Input> inputs;
+        inputs.reserve(n_arrays);
+        for (std::size_t k = 0; k < n_arrays; ++k) inputs.push_back(arrays[k].with_beside(nullptr));  // small-loop(the arrays)
+        Pack named = values;
+        for (std::size_t k = 0; k < n_arrays; ++k) {  // small-loop(as above)
+            const Beside *goes = arrays[k].beside();
+            if (goes == nullptr) continue;
+            for (const auto &a : goes->arrays) {  // small-loop(what goes with one object)
+                bool stands = false;
+                for (std::size_t j = 0; j < keys.size(); ++j) {
+                    stands = stands || (std::string_view(keys[j]) == a.first && inputs[j].present());
+                }
+                if (stands) continue;
+                keys.push_back(a.first);
+                inputs.push_back(a.second);
+            }
+            for (const auto &v : goes->values) {  // small-loop(as above)
+                bool stands = false;
+                for (std::int64_t j = 0; j < named.size(); ++j) stands = stands || std::string_view(named.keys()[j]) == v.first;
+                if (!stands) named.add(v.first, v.second);
+            }
+        }
+        return call(keys.data(), inputs.data(), inputs.size(), named, given);
+    }
+
     /// An output's one word (its number, or the first element of its array): a flag or a handle.
     static std::int64_t first_word(const Outputs::Entry &e) {
         // an int64 word is read exactly (a handle above 2^53 does not survive a double)

@@ -80,6 +80,36 @@ func (h heldFit) Array(name string) Array {
 	return nil
 }
 
+// standsWith is an object that is one of its arrays where a function takes one, and with which further arguments of that
+// function go (the schema's "stands_for" with "with": a control path's knots and interpolation, CdeCdeint(path, ...)).
+type standsWith interface {
+	beside() ([]fnArray, []Option)
+}
+
+// besides adds what goes with the objects among a call's arrays; an argument the call gives itself stands.
+func besides(arrays []fnArray, opts []Option) ([]fnArray, []Option) {
+	for _, a := range arrays { // small-loop(the function's arrays, as the call gave them)
+		o, with := a.array.(standsWith)
+		if !with {
+			continue
+		}
+		more, values := o.beside()
+		for _, m := range more { // small-loop(what goes with one object)
+			given := false
+			for _, b := range arrays { // small-loop(as above)
+				given = given || (b.name == m.name && b.array != nil)
+			}
+			if !given {
+				arrays = append(arrays[:len(arrays):len(arrays)], m)
+			}
+		}
+		for _, v := range values { // small-loop(as above)
+			opts = withOption(opts, v)
+		}
+	}
+	return arrays, opts
+}
+
 func contains(names []string, name string) bool {
 	for _, n := range names {
 		if n == name {

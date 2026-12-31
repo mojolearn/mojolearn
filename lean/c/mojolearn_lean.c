@@ -658,7 +658,13 @@ enum { ML_BUFFER_BYTES = 0, ML_BUFFER_FLOATS, ML_BUFFER_SPARSE, ML_BUFFER_TABLE,
        /* lane w687: Buffer.dlpack (tensor : DLPackTensor) (out : Bool): one object field, then one byte */
        ML_BUFFER_DLPACK,
        /* lane w885: Buffer.session, a session's tensor: no array (ML_SESSION_GIVEN) */
-       ML_BUFFER_SESSION };
+       ML_BUFFER_SESSION,
+       /* lane w1325: Buffer.held, an object where a function takes its array: no array (ML_HELD_GIVEN) */
+       ML_BUFFER_HELD };
+
+/* The refusal of an object where an array is read. Runtime.function (Runtime.lean) reads "[@held]" in it and gives the call
+ * the object's array and what goes with it; every other call answers it. */
+#define ML_HELD_GIVEN "%s: an object was given where an array is read: give the array it holds [@held]"
 
 /* The refusal of a session's tensor where an array or a function's value is read. Runtime.function (Runtime.lean) reads
  * "[@session]" in it and makes the call in the session; every other call answers it. */
@@ -765,6 +771,7 @@ static const char *ml_nd_read_as(b_lean_obj_arg nd, ml_nd *a, const char *what, 
         return NULL;
     }
     if (store == NULL && lean_obj_tag(buf) == ML_BUFFER_SESSION) return ml_fail(ML_SESSION_GIVEN, what);
+    if (store == NULL && lean_obj_tag(buf) == ML_BUFFER_HELD) return ml_fail(ML_HELD_GIVEN, what);
     if (store == NULL && lean_obj_tag(buf) != ML_BUFFER_SPARSE) return ml_fail("%s: a table column is not an NDArray", what);
     if (store == NULL) return ml_sparse_read(buf, a, tag, what);
     a->store = store;

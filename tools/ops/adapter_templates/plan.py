@@ -1831,6 +1831,21 @@ def object_stands_for(o):
     return stands["array"] if stands and stands.get("all_languages") else None
 
 
+def object_stands_with(o):
+    """lane w1325 (cde.cdeint(path, func, z0, t)): what goes with the array of `object_stands_for`, [(the function's
+    argument, the held array it is or None, that array's plan or None, the value or None)] in the schema's order; [] for an
+    object that is its array alone. A language's array carries it, and its one function call adds each argument that the call
+    does not give itself. The array's plan is that of the argument in one of the object's own methods' functions."""
+    if object_stands_for(o) is None:
+        return []
+    plans = {a["name"]: a for m in o["kind"]["methods"] for a in m["function"]["arrays"]}
+    out = []
+    for name, v in (o["kind"]["stands_for"].get("with") or {}).items():
+        held = v["held"] if isinstance(v, dict) else None
+        out.append((name, held, (plans.get(name) or plans.get(held) or {"rank": "any"}) if held else None, None if held else v))
+    return out
+
+
 def array_masks(f):
     """{an array of a function: the array that is its mask} (the schema's "mask_of", lane w1241: scipy.stats.mstats)."""
     return {a["mask_of"]: a["name"] for a in f["arrays"] if a.get("mask_of")}

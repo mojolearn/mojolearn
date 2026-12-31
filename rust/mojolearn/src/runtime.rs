@@ -6802,9 +6802,25 @@ pub struct ArrayRef<'a> {
     shape: [i64; 8],
     dtype: i64,
     _borrow: PhantomData<&'a [u8]>,
+    /// lane w1325: what goes with it where a function takes an object that is one of its arrays ([`FunctionCall::run`])
+    beside: Option<Beside<'a>>,
+}
+
+/// The object an array stands for, and which further arguments of a function go with it (the schema's "stands_for" with
+/// "with": a control path's knots and its interpolation).
+#[derive(Clone, Copy, Debug)]
+struct Beside<'a> {
+    held: &'a crate::objects::HeldFit<'a>,
+    goes: &'static [crate::objects::Goes],
 }
 
 impl<'a> ArrayRef<'a> {
+    /// This array, of the object that `held` is, with what goes with it.
+    #[allow(dead_code)] // a target of the GENERATED objects: used when one states what goes with its array
+    pub(crate) fn with_beside(self, held: &'a crate::objects::HeldFit<'a>, goes: &'static [crate::objects::Goes]) -> Self {
+        ArrayRef { beside: Some(Beside { held, goes }), ..self }
+    }
+
     /// THE ONE SHAPE READ of a borrowed array (lane thin8-g1: was three copies, in `new`, `of` and `bools`): `len`
     /// elements at `data` as a row-major array of `shape` and `dtype` (refused when `len` is not their product, or
     /// above rank 8).
@@ -6822,7 +6838,7 @@ impl<'a> ArrayRef<'a> {
             return Err(Error::adapter("ValueError", format!("{} elements are not an array of shape {shape:?}", data.len())));
         }
         // rank at most 8 (checked above): `as i64` is exact
-        Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents, dtype, _borrow: PhantomData })
+        Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents, dtype, _borrow: PhantomData, beside: None })
     }
 
     /// A row-major array of the given extents (refused when `data` does not hold their product, or above rank 8).
@@ -6871,7 +6887,7 @@ impl<'a> ArrayRef<'a> {
     pub fn datetimes(d: &'a DateTimes) -> Self {
         let mut shape = [0i64; 8];
         shape[0] = d.ns.len() as i64;
-        ArrayRef { data: d.ns.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_DATETIME_NS, _borrow: PhantomData }
+        ArrayRef { data: d.ns.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_DATETIME_NS, _borrow: PhantomData, beside: None }
     }
 }
 
@@ -6896,7 +6912,7 @@ impl<'a> ArrayMut<'a> {
             let r = ArrayRef::shaped(&*data, shape, dtype)?;
             (r.rank, r.shape, r.dtype)
         };
-        let array = ArrayRef { data: data.as_mut_ptr().cast::<c_void>().cast_const(), rank, shape: extents, dtype, _borrow: PhantomData };
+        let array = ArrayRef { data: data.as_mut_ptr().cast::<c_void>().cast_const(), rank, shape: extents, dtype, _borrow: PhantomData, beside: None };
         Ok(ArrayMut { array, _borrow: PhantomData })
     }
 
@@ -6925,7 +6941,7 @@ impl<'a, T: Element> From<&'a mut [T]> for ArrayMut<'a> {
     fn from(v: &'a mut [T]) -> ArrayMut<'a> {
         let mut shape = [0i64; 8];
         shape[0] = v.len() as i64;
-        let array = ArrayRef { data: v.as_mut_ptr().cast::<c_void>().cast_const(), rank: 1, shape, dtype: T::DTYPE, _borrow: PhantomData };
+        let array = ArrayRef { data: v.as_mut_ptr().cast::<c_void>().cast_const(), rank: 1, shape, dtype: T::DTYPE, _borrow: PhantomData, beside: None };
         ArrayMut { array, _borrow: PhantomData }
     }
 }
@@ -6943,7 +6959,7 @@ impl<'a, T: Element> From<MatrixViewMut<'a, T>> for ArrayMut<'a> {
         let mut shape = [0i64; 8];
         shape[0] = rows as i64;
         shape[1] = cols as i64;
-        let array = ArrayRef { data: data.as_mut_ptr().cast::<c_void>().cast_const(), rank: 2, shape, dtype: T::DTYPE | layout_bit(layout), _borrow: PhantomData };
+        let array = ArrayRef { data: data.as_mut_ptr().cast::<c_void>().cast_const(), rank: 2, shape, dtype: T::DTYPE | layout_bit(layout), _borrow: PhantomData, beside: None };
         ArrayMut { array, _borrow: PhantomData }
     }
 }
@@ -6954,7 +6970,7 @@ impl<'a, T: Element> From<&'a mut Matrix<T>> for ArrayMut<'a> {
         let mut shape = [0i64; 8];
         shape[0] = m.rows as i64;
         shape[1] = m.cols as i64;
-        let array = ArrayRef { data: m.data.as_mut_ptr().cast::<c_void>().cast_const(), rank: 2, shape, dtype: T::DTYPE, _borrow: PhantomData };
+        let array = ArrayRef { data: m.data.as_mut_ptr().cast::<c_void>().cast_const(), rank: 2, shape, dtype: T::DTYPE, _borrow: PhantomData, beside: None };
         ArrayMut { array, _borrow: PhantomData }
     }
 }
@@ -7152,7 +7168,7 @@ impl<'a> DlpackTensor<'a> {
     /// The tensor where an estimator's or model's array goes (the direct form; rank and shape unread: the core
     /// describes the tensor). Borrowed for the call.
     pub fn as_array(&self) -> ArrayRef<'_> {
-        ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype: self.word(), _borrow: PhantomData }
+        ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype: self.word(), _borrow: PhantomData, beside: None }
     }
 
     /// The tensor as a run's own output the core writes (MOJOLEARN_ARRAY_INOUT), given after the inputs, one per
@@ -7160,7 +7176,7 @@ impl<'a> DlpackTensor<'a> {
     /// tensor, a lent one ([`DlpackTensor::lend`]) included, is refused in the core's words.
     pub fn as_output(&mut self) -> ArrayRef<'_> {
         let dtype = self.word() | sys::MOJOLEARN_ARRAY_INOUT;
-        ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype, _borrow: PhantomData }
+        ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype, _borrow: PhantomData, beside: None }
     }
 
     /// The tensor where a function WRITES an array in place (`nn.init`'s tensor, `clip_grad_norm_`'s gradients, an
@@ -7365,7 +7381,7 @@ impl<'a, T: Element> From<&'a [T]> for ArrayRef<'a> {
     fn from(v: &'a [T]) -> ArrayRef<'a> {
         let mut shape = [0i64; 8];
         shape[0] = v.len() as i64;
-        ArrayRef { data: v.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: T::DTYPE, _borrow: PhantomData }
+        ArrayRef { data: v.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: T::DTYPE, _borrow: PhantomData, beside: None }
     }
 }
 
@@ -7385,7 +7401,7 @@ impl<'a> From<&'a PackedText> for ArrayRef<'a> {
         let (rank, rows, cols) = t.extents();
         shape[0] = rows;
         shape[1] = if rank == 2 { cols } else { 0 };
-        ArrayRef { data: t.described(), rank, shape, dtype: TEXT_DESCRIBED, _borrow: PhantomData }
+        ArrayRef { data: t.described(), rank, shape, dtype: TEXT_DESCRIBED, _borrow: PhantomData, beside: None }
     }
 }
 
@@ -7394,7 +7410,7 @@ impl<'a, T: Element> From<MatrixView<'a, T>> for ArrayRef<'a> {
         let mut shape = [0i64; 8];
         shape[0] = m.rows as i64;
         shape[1] = m.cols as i64;
-        ArrayRef { data: m.data.as_ptr().cast::<c_void>(), rank: 2, shape, dtype: T::DTYPE | layout_bit(m.layout), _borrow: PhantomData }
+        ArrayRef { data: m.data.as_ptr().cast::<c_void>(), rank: 2, shape, dtype: T::DTYPE | layout_bit(m.layout), _borrow: PhantomData, beside: None }
     }
 }
 
@@ -7413,7 +7429,7 @@ impl<'b, 'a: 'b> From<&'b SparseMatrix<'a>> for ArrayRef<'b> {
         let mut shape = [0i64; 8];
         shape[0] = s.desc.rows;
         shape[1] = s.desc.cols;
-        ArrayRef { data: s.descriptor(), rank: 2, shape, dtype: sys::MOJOLEARN_LAYOUT_SPARSE, _borrow: PhantomData }
+        ArrayRef { data: s.descriptor(), rank: 2, shape, dtype: sys::MOJOLEARN_LAYOUT_SPARSE, _borrow: PhantomData, beside: None }
     }
 }
 
@@ -8888,7 +8904,40 @@ impl<'a> FunctionCall<'a> {
         self.params.entries.iter().find(|(k, _)| k.as_ref() == key).map(|(_, v)| v.as_ref())
     }
 
+    /// lane w1325: this call with what goes with the objects among its arrays; an argument the call gives itself stands.
+    fn with_beside(&self) -> FunctionCall<'_> {
+        let mut call = FunctionCall::new();
+        call.arrays = self.arrays.iter().map(|(k, a)| (k.clone(), ArrayRef { beside: None, ..*a })).collect();
+        call.outs = self.outs.clone();
+        call.error = self.error.clone();
+        call.params.error = self.params.error.clone();
+        for (key, value) in &self.params.entries {
+            call.params.put_shared(key.clone(), value.clone()); // small-loop(one call's named values)
+        }
+        for b in self.arrays.iter().filter_map(|(_, a)| a.beside) {
+            for goes in b.goes {
+                // small-loop(what goes with one object)
+                match goes {
+                    crate::objects::Goes::Array(name, held) => {
+                        if let (false, Some(a)) = (call.arrays.iter().any(|(k, _)| k.as_ref() == *name), b.held.lent(held)) {
+                            call.array(name, a);
+                        }
+                    }
+                    crate::objects::Goes::Value(name, value) => {
+                        if call.given(name).is_none() {
+                            call.value(name, value.value());
+                        }
+                    }
+                }
+            }
+        }
+        call
+    }
+
     pub(crate) fn run(&self, cell: &FunctionCell) -> Result<Outputs> {
+        if self.arrays.iter().any(|(_, a)| a.beside.is_some()) {
+            return self.with_beside().run(cell);
+        }
         if cell.numbers.is_empty() {
             self.send(cell)
         } else {
@@ -9353,7 +9402,7 @@ impl From<SessionTensor> for ArrayRef<'_> {
         let mut shape = [0i64; 8];
         shape[0] = 1;
         shape[7] = t.0; // (the id, past the one axis: never an extent)
-        ArrayRef { data: SESSION_TENSOR_DATA.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: SESSION_TENSOR, _borrow: PhantomData }
+        ArrayRef { data: SESSION_TENSOR_DATA.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: SESSION_TENSOR, _borrow: PhantomData, beside: None }
     }
 }
 
@@ -9374,7 +9423,25 @@ fn session_item<'a>(a: ArrayRef<'a>, block: &mut SessionBlock<'a>) -> Value {
         return Value::Tensor(a.shape[7]);
     }
     block.push(Some(a));
-    Value::ArrayItem(block.len() - 1)
+    let item = Value::ArrayItem(block.len() - 1);
+    let Some(b) = a.beside else {
+        return item;
+    };
+    // (lane w1325: an object's array under the core's mark, with what goes with it)
+    let mut named = vec![("@held".to_owned(), item)];
+    for goes in b.goes {
+        // small-loop(what goes with one object)
+        match goes {
+            crate::objects::Goes::Array(name, held) => {
+                if let Some(more) = b.held.lent(held) {
+                    block.push(Some(more));
+                    named.push((name.to_string_lossy().into_owned(), Value::ArrayItem(block.len() - 1)));
+                }
+            }
+            crate::objects::Goes::Value(name, value) => named.push((name.to_string_lossy().into_owned(), value.value())),
+        }
+    }
+    Value::Map(named)
 }
 
 /// An array a value holds, as the block takes it (`_holds`: the value, which outlives the call).
@@ -9383,7 +9450,7 @@ fn session_view<'v>(_holds: &'v Value, data: *const c_void, extents: &[i64], dty
     for (slot, e) in shape.iter_mut().zip(extents) {
         *slot = *e;
     }
-    ArrayRef { data, rank: extents.len().min(8) as i64, shape, dtype, _borrow: PhantomData }
+    ArrayRef { data, rank: extents.len().min(8) as i64, shape, dtype, _borrow: PhantomData, beside: None }
 }
 
 /// A value of a call in a session as a node of its arguments: an array it holds an entry of the block, a list of texts, of
@@ -10041,7 +10108,7 @@ impl NdArray {
             ArrayData::I64(v) => or_null(v).cast::<c_void>(),
             ArrayData::U8(v) => or_null(v).cast::<c_void>(),
         };
-        ArrayRef { data, rank: self.shape.len().min(8) as i64, shape, dtype: self.dtype, _borrow: PhantomData }
+        ArrayRef { data, rank: self.shape.len().min(8) as i64, shape, dtype: self.dtype, _borrow: PhantomData, beside: None }
     }
 
     /// lane w682b: this array as an argument the core WRITES ([`ArrayMut`]), borrowed mutably (an output written in
@@ -10058,7 +10125,7 @@ impl NdArray {
             ArrayData::I64(v) => or_null_mut(v).cast::<c_void>(),
             ArrayData::U8(v) => or_null_mut(v).cast::<c_void>(),
         };
-        let array = ArrayRef { data: data.cast_const(), rank: self.shape.len().min(8) as i64, shape, dtype: self.dtype, _borrow: PhantomData };
+        let array = ArrayRef { data: data.cast_const(), rank: self.shape.len().min(8) as i64, shape, dtype: self.dtype, _borrow: PhantomData, beside: None };
         ArrayMut { array, _borrow: PhantomData }
     }
 }

@@ -699,6 +699,7 @@ classdef Model < handle
                 ids(path) = id;
             end
             [pos, names, values] = mojolearn.Model.split_args(varargin, [path '()']);
+            goes = mojolearn.Model.beside_objects([pos, values]);
             pos = cellfun(@mojolearn.Model.given_object, pos, 'UniformOutput', false);
             values = cellfun(@mojolearn.Model.given_object, values, 'UniformOutput', false);
             if numel(pos) > numel(spec.positional)
@@ -707,6 +708,12 @@ classdef Model < handle
             end
             names = [spec.positional(1:numel(pos)), names];
             values = [pos, values];
+            for k = 1:size(goes, 1)  % small-loop(what goes with the call's objects; one the call gives itself stands)
+                if ~any(strcmp(names, goes{k, 1}))
+                    names{end + 1} = goes{k, 1}; %#ok<AGROW>
+                    values{end + 1} = goes{k, 2}; %#ok<AGROW>
+                end
+            end
             if isfield(spec, 'frame')  % lane w818 (compose.column_selection alone)
                 [names, values] = mojolearn.Model.frame_given(names, values, spec.frame);
             end
@@ -1443,6 +1450,18 @@ classdef Model < handle
             end
         end
 
+        function goes = beside_objects(values)
+            % What goes with the objects among a call's arguments, {argument, value; ..}: cdeint's control path is the array
+            % of its coefficients (given_object) with its knots and its interpolation.
+            goes = cell(0, 2);
+            for k = 1:numel(values)  % small-loop(one call's arguments)
+                v = values{k};
+                if isstruct(v) && isscalar(v) && isfield(v, 'ml_beside')
+                    goes = [goes; v.ml_beside]; %#ok<AGROW>
+                end
+            end
+        end
+
         function [pos, names, values] = split_args(args, where)
             % The leading arguments that are not text (positional), then name-value pairs.
             k = 1;
@@ -1664,8 +1683,13 @@ classdef Model < handle
                 v = containers.Map(ks, vs, 'UniformValues', false);
             elseif isstruct(v) && isscalar(v) && isfield(v, 'ml_given')
                 % an object that stands for the array it holds (BFGS: given_object), told from numbers by the core's mark
+                goes = mojolearn.Model.beside_objects({v});
                 [held, block] = mojolearn.Model.function_args(v.ml_given, block);
                 v = containers.Map({'@held'}, {held}, 'UniformValues', false);
+                for k = 1:size(goes, 1)  % small-loop(what goes with one object)
+                    [held, block] = mojolearn.Model.function_args(goes{k, 2}, block);
+                    v(goes{k, 1}) = held;
+                end
             elseif isstruct(v) && isscalar(v)
                 fields = fieldnames(v);
                 for k = 1:numel(fields)  % small-loop(one mapping's members)
