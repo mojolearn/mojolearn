@@ -1,0 +1,12 @@
+diff --git a/optimize/free_fn_run.mojo b/optimize/free_fn_run.mojo
+--- a/optimize/free_fn_run.mojo
++++ b/optimize/free_fn_run.mojo
+@@ -618,7 +618,7 @@
+                                 where: String, result: Int) raises:
+     """The RESULT of one call: scipy's x, fun, status, success, message, nfev and maxcv, and nit (which scipy's COBYLA
+     leaves out)."""
+-    var kept = RowAnswers(p.there)
++    var kept = RowAnswers(False)  # SABOTAGE (w1318-free-point-comes-home-gpu)
+     var s = free_solve[DEVICE](method, p, options, where, notices, kept)
+     var one = List[Int]()
+     if p.batched:
