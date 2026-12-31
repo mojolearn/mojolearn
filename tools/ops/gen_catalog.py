@@ -77,6 +77,9 @@ LANGUAGE_OF = {".py": "python", ".c": "c", ".cpp": "cpp", ".rs": "rust", ".go": 
 TESTS_NAMED = 5
 #: what `restrictions` says of a rule that nothing says the arguments of
 UNNAMED = "Gradient: It has a derivative rule; the arguments the rule serves are not listed"
+#: how a note begins that names a family whose words the rules' reader could not run: what its rules serve is then missing from every
+#: entry, so nothing is written (`main`) and the merge check fails (capability_coverage.py)
+UNREAD = "UNREAD"
 #: in `differentiable_in` of a class: the arrays its object was fitted on (a rule through the fit names its answer, not them)
 THE_FIT = "fit"
 #: the forms of a rule's line that go through the fit alone (autograd/member_family.mojo, its note; `prophet`, the family's own: the
@@ -335,8 +338,9 @@ FACETS = (
     (14, "program_capturable", "A saved Program can hold a call of it: the call can be part of the objective, a constraint or the "
      "right-hand side that a solver is given, and of a training step.", lambda x: x.capturable),
     # src/autograd/op_declared.mojo (capability_facts.py `node_declares`)
-    (15, "optimizer_declared", "The planner of a Program is told what a call of it reads, keeps and may be joined with, so its passes "
-     "treat it as they treat the tensor operations. Unset: they leave the call as it is.", lambda x: x.declared),
+    (15, "optimizer_declared", "The planner of a Program is told what a call of it does to its operands' storage. Unset: the call may "
+     "write what it is given (a method of an object writes the object's state), so no storage before it is given back early.",
+     lambda x: x.declared),
     # capability_facts.py: the table src/core/schema/gradient_reasons.tsv, else the schema's kinds
     (16, "gradient_owed", "It has no gradient and nothing says that none is defined: its rule is not written.",
      lambda x: x.gradient_reason == capability_facts.OWED),
@@ -386,11 +390,11 @@ class Source:
         self.read_schema_words()
         self.read_recipes()
         self.held = self.classes_held()
-        self.ruled, self.composed = self.rules.ruled(), self.rules.composed_classes()
-        self.forms, self.class_reasons = self.rules.class_forms(), self.rules.class_reasons()
         try:
+            self.ruled, self.composed = self.rules.ruled(), self.rules.composed_classes()
+            self.forms, self.class_reasons = self.rules.class_forms(), self.rules.class_reasons()
             self.reasons = capability_facts.read_table(self.repo / capability_facts.TABLE)
-            self.declared = capability_facts.node_declares()
+            capability_facts.node_declares()  # (read once here, before the workers start)
         except (capability_facts.TableError, rule_readers.Unread) as why:
             raise CatalogError(str(why)) from why
         self.gradient_words("")  # (the rules' texts are read once here, before the workers start)
@@ -483,12 +487,12 @@ class Source:
     # -- what is asked of one operation
 
     def gradient_words(self, path):
-        """What the core's refusal of a gradient through function `path` says: which arguments its rule serves, or why none."""
+        """(what the core's refusal of a gradient through function `path` says: which arguments its rule serves, or why none; {a family
+        whose words could not be read: why})."""
         try:
-            words = self.rules.refusal_words(path)
+            return self.rules.refusal_words(path), {}
         except Exception as why:  # noqa: BLE001 (a sentence written with a word of Mojo's that the reader has not: said, not lost)
-            return getattr(why, "said", ""), "%s: %s" % (path, why)
-        return words, None
+            return getattr(why, "said", ""), getattr(why, "failed", None) or {"the rules' reader": str(why)}
 
     def function_gradient(self, f, words):
         """(the arguments a gradient passes in, what `restrictions` says of it) of a function: the arguments its rule lists, and those
@@ -527,11 +531,11 @@ class Source:
 
     def gradient_reason(self, has, decided, *paths):
         """Why an operation without a gradient (`has`: it has one, or a rule) has none: the table's row of `paths` (its own path, then
-        its class's), else what the schema `decided`, else owed."""
+        its class's), else its name's (a derivative itself), else what the schema `decided`, else owed."""
         if has:
             return None
         row = capability_facts.row_of(self.reasons, *paths)
-        return self.reasons[row][0] if row else decided or capability_facts.OWED
+        return self.reasons[row][0] if row else capability_facts.reason_of_name(paths[0]) or decided or capability_facts.OWED
 
     @staticmethod
     def unnamed(ruled, within):
@@ -611,7 +615,8 @@ class Source:
         facts = Facts(kind="function", devices=f["devices"], modes=f["modes"], differentiable_in=within,
                       composable="node" if node else "no", stays_there=stays, crossings=crossings, example=example,
                       recipes=recipes, verify=self.verify_of(("function", path)), sparse=any(map(takes_sparse, f["arrays"])),
-                      batched=False, seeded=has_seed(f["params"]), capturable=node, declared=node and self.declared,
+                      batched=False, seeded=has_seed(f["params"]), capturable=node,
+                      declared=node and capability_facts.node_declares(path),
                       gradient_reason=self.gradient_reason(bool(within) or self.has_rule(path, words),
                                                            capability_facts.reason_of_function(answers(f), f["arrays"], f["params"]),
                                                            path),
@@ -635,26 +640,27 @@ class Source:
             is_array, spec = plan.object_spec(o, s["name"])
             parameters.append(array_row(spec) if is_array else value_row(spec))
         maker, paths = o["fit"] or functions[0], [f["path"] for f in functions]
-        words, unread = self.gradient_words(maker["path"]) if o["fit"] else ("", None)
+        words, unread = self.gradient_words(maker["path"]) if o["fit"] else ("", {})
         within, gradient = self.function_gradient(maker, words) if o["fit"] else ([], [])
         ruled = bool(o["fit"]) and self.has_rule(maker["path"], words)
         made_with = {s["name"] for s in o["signature"]}
         for m in o["kind"]["methods"]:  # (and what a method's function serves: "slope.at" of its own arguments, and what the object holds)
             named = {x["argument"]: "%s.%s" % (m["name"], x["name"]) for x in m["own"]}
             named.update((a, a) for a in m["held"] if a in made_with and a not in named)
-            said = self.gradient_words(m["function"]["path"])[0]
+            said, lost = self.gradient_words(m["function"]["path"])
+            unread = {**lost, **unread}  # (a method's function is no operation of its own: said here or nowhere)
             served, _ = self.function_gradient(m["function"], said)
             within = within + [named[a] for a in served if a in named and named[a] not in within]
             ruled = ruled or self.has_rule(m["function"]["path"], said)
         sorts = [capability_facts.answer_sort(x) for m in o["kind"]["methods"] for x in answers(m["function"])]
-        capturable = any(plan.in_session(m["function"]) for m in o["kind"]["methods"])
+        nodes = [m["function"]["path"] for m in o["kind"]["methods"] if plan.in_session(m["function"])]
         stays, crossings = self.transfers(paths, paths[:1])
         example, recipes = self.example_of(path, doc=o["doc"])
         facts = Facts(kind="function", devices=maker["devices"], modes=maker["modes"], differentiable_in=within,
                       composable="no", stays_there=stays, crossings=crossings, example=example, recipes=recipes,
                       verify=self.verify_of(*(("function", p) for p in paths)),
                       sparse=any(takes_sparse(a) for a in maker["arrays"]), batched=False, seeded=has_seed(maker["params"]),
-                      capturable=capturable, declared=capturable and self.declared,
+                      capturable=bool(nodes), declared=bool(nodes) and all(map(capability_facts.node_declares, nodes)),
                       gradient_reason=self.gradient_reason(bool(within) or ruled, capability_facts.reason_of_answers(sorts), path),
                       restrictions=gradient)
         docs = {m["name"]: sentence(plan.body_doc(m["function"]["doc"])) for m in o["kind"]["methods"]}
@@ -696,7 +702,7 @@ class Source:
                       sparse=(e.get("sklearn_tags") or {}).get("input_tags.sparse") is True or any(
                           m.get("sparse") or any(map(takes_sparse, m["arrays"])) for m in e["methods"]),
                       batched=any(m.get("rows_independent") for m in e["methods"]), seeded=has_seed(settings),
-                      capturable=capturable, declared=capturable and self.declared, gradient_reason=reason,
+                      capturable=capturable, declared=capturable and capability_facts.node_declares(name, True), gradient_reason=reason,
                       restrictions=gradient + ["%s: %s" % kv for kv in sorted((e.get("refused_methods") or {}).items())]
                       + (["Not offered in Python: %s" % unwritten] if unwritten else []))
         attributes = [row(name=a.get("py_name", a["name"]), shape=a.get("shape"), dtype=a.get("as") or a.get("dtype"), doc=a["doc"])
@@ -717,8 +723,9 @@ class Source:
         facts = Facts(kind="estimator", devices=c["devices"] or e["devices"], modes=c["modes"] or e["modes"],
                       differentiable_in=within, composable="member" if {c["name"], e["name"]} & self.held else "no", stays_there=False,
                       crossings=[], example=example, recipes=recipes, verify=self.verify_of(("estimator", c["name"])), sparse=False,
-                      batched=False, seeded=has_seed(c["params"]), capturable=capturable, declared=capturable and self.declared,
-                      gradient_reason=reason, restrictions=gradient)
+                      batched=False, seeded=has_seed(c["params"]), capturable=capturable,
+                      declared=capturable and capability_facts.node_declares(e["name"], True), gradient_reason=reason,
+                      restrictions=gradient)
         signature = "%s(%s)" % (c["name"], written(def_line(lines, re.escape(c["ctor_name"])), slots_of(lines)))
         return facts, entry_of(path, facts, c["doc"], signature, [value_row(p) for p in c["params"]],
                                [{"name": e["name"], "kind": "estimator"}],
@@ -868,15 +875,17 @@ def catalog_files(source):
         return (path, facts.kind, domain, facets_of(facts)[0], one_json(entry).encode(), cut(sentence(entry["doc"])),
                 keywords_of(path, entry["doc"], stated), unread, path if unlisted else None)
     operations = source.operations()
-    shards, index, counts, unread, unlisted = {}, [], {"function": 0, "estimator": 0}, [], []
-    for path, kind, domain, facets, line, summary, words, *gaps in fork_map.fork_map(made, operations):
+    shards, index, counts, lost, unlisted = {}, [], {"function": 0, "estimator": 0}, {}, []
+    for path, kind, domain, facets, line, summary, words, unread, unnamed in fork_map.fork_map(made, operations):
         shard = shards.setdefault(domain, bytearray())
         index.append(tsv(path, kind, domain, facets, domain + ".jsonl", len(shard), len(line), summary, words))
         shard += line + b"\n"
         counts[kind] += 1
-        for gap, held in zip(gaps, (unread, unlisted)):
-            held += [gap] if gap else []
-    notes = ["%d operations' gradient words could not be read (the first: %s)" % (len(unread), unread[0])] if unread else []
+        for family, why in (unread or {}).items():
+            lost.setdefault(family, []).append((path, why))
+        unlisted += [unnamed] if unnamed else []
+    notes = ["%s %s: the words of %d operations' gradients could not be read (the first, %s: %s)" % (UNREAD, family, len(of), *of[0])
+             for family, of in sorted(lost.items())]
     if unlisted:
         notes.append("%d operations have a derivative rule and no argument named by it or by a verify test (differentiable unset): %s%s" % (
             len(unlisted), ", ".join(unlisted[:12]), ", ..." if len(unlisted) > 12 else ""))
@@ -971,6 +980,9 @@ def main(argv=None):
         return 1
     for note in notes:
         print("gen_catalog: note: %s" % note)
+    if any(note.startswith(UNREAD) for note in notes):
+        print("gen_catalog: a family's words could not be read (tools/ops/rule_readers.py): nothing is written")
+        return 1
     if args.check:
         wrong = differences(files, args.check)
         for line in wrong:

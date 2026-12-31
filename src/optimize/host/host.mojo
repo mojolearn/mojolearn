@@ -36,6 +36,8 @@ from optimize.milp_body import opt_milp_one
 from optimize.words import opt_lp_spread
 from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
+from optimize.usermodel_objective import OBJ_ASKED  # lane w1245: the asking instance of operation 4
+from optimize.words import MW_OBJECTIVE
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ  # lane nf-leftovers-2
 from optimize.words import MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch
 from optimize.words import (
@@ -291,7 +293,16 @@ def optimize_lp64_host(op: Int, a: List[Int], p: List[Int], f: List[Float64]) ra
 
 
 def optimize_min_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
-    """Operation 4 on the host: chunks of problems, each `opt_min_problem`."""
+    """Operation 4 on the host: chunks of problems, each `opt_min_problem`. Lane w1245: an objective whose program calls
+    the library (OBJ_ASKED) runs the asking instance of the same body; which, read once a call."""
+    if p[MW_OBJECTIVE] == OBJ_ASKED:
+        _min_host[True](a, p, f)
+    else:
+        _min_host[False](a, p, f)
+
+
+def _min_host[ASKS: Bool](a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """`optimize_min_host`'s run (its statements, as they were), the body's instance a compile-time parameter."""
     var n = p[MW_N]
     var m = p[MW_M]
     var batch = p[MW_BATCH]
@@ -316,7 +327,7 @@ def optimize_min_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         var ws = List[Float32](length=per, fill=Float32(0))
         var wp = PF(unsafe_from_address=Int(ws.unsafe_ptr()))
         for b in range(u * chunk, min(batch, (u + 1) * chunk)):  # native data loop (one host task's problems)
-            opt_min_problem(b, _f(a0), _f(a1), _f(a2), _f(a3), _f(a4), _f(a5), PI(unsafe_from_address=pi_addr),
+            opt_min_problem[ASKS](b, _f(a0), _f(a1), _f(a2), _f(a3), _f(a4), _f(a5), PI(unsafe_from_address=pi_addr),
                             _f(pf_addr), wp, _f(a6))
         _ = ws^
 

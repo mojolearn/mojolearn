@@ -23,10 +23,12 @@ import rule_readers  # noqa: E402
 import test_gen_catalog as G  # noqa: E402
 
 tree = G.tree  # (the fixture: preprocessing.Scaler and signal.wave have a rule, total has none)
-NODE = "node %d" % F.node_code()
+#: what the planner is told nothing of in that tree: Scaler, a class, whose methods take the object's state
+STATE = "CAPABILITY UNDECLARED @state"
 
 
 class Rules(G.Rules):
+    shared_numbers = staticmethod(lambda: [])
     class_forms = staticmethod(lambda: {"Scaler.transform": "over"})
     class_reasons = staticmethod(lambda: {"Scaler": "a planted reason"})
 
@@ -58,50 +60,100 @@ def entries(tree, rules=Rules):
 def test_an_operation_without_a_gradient_and_without_a_reason_fails(tree, capsys):
     put_table(tree)
     code, lines = checked(tree, capsys)
-    # total sums an array of real numbers: nothing excuses it. Two operations are differentiable and calls of one node
-    want = ["CAPABILITY OWED total"] + ([] if F.node_declares() else ["CAPABILITY UNDECLARED %s (2 operations)" % NODE])
-    assert (code, lines) == (1, want)
+    # total sums an array of real numbers: nothing excuses it
+    assert (code, lines) == (1, ["CAPABILITY OWED total", STATE])
     put_table(tree, ("total", "decision", "planted"))
-    assert checked(tree, capsys)[1] == want[1:]
+    assert checked(tree, capsys)[1] == [STATE]
 
 
-def test_the_baseline_passes_what_it_names_and_only_shrinks(tree, capsys):
+class Written(Rules):
+    """total's rule is written: it serves x."""
+    ruled = staticmethod(lambda: {"signal.wave": 1, "Scaler.transform": 2, "total": 3})
+    refusal_words = staticmethod(lambda path: ". Its rule serves x")
+
+
+def test_the_baseline_passes_what_it_names_and_drops_what_is_no_longer_so(tree, capsys):
     put_table(tree)
     assert V.main(["--write-baseline"], source(tree), tree) == 0
-    held = V.read_baseline(tree / V.BASELINE)
-    assert held == {("OWED", "total")} | (set() if F.node_declares() else {("UNDECLARED", NODE)})
+    assert V.read_baseline(tree / V.BASELINE) == {("OWED", "total"), ("UNDECLARED", "@state")}
     capsys.readouterr()
     assert checked(tree, capsys) == (0, [])
-
-    class Written(Rules):  # total's rule is written: its line is no longer so
-        ruled = staticmethod(lambda: {"signal.wave": 1, "Scaler.transform": 2, "total": 3})
     assert checked(tree, capsys, Written) == (1, ["CAPABILITY BASELINE OWED\ttotal"])
     assert V.main(["--write-baseline"], source(tree, Written), tree) == 0
-    assert ("OWED", "total") not in V.read_baseline(tree / V.BASELINE)
-    # and it does not come back: the operation that loses its rule again fails
+    assert V.read_baseline(tree / V.BASELINE) == {("UNDECLARED", "@state")}
+    # and it does not come back by itself: the operation that loses its rule again fails
     assert V.main(["--write-baseline"], source(tree), tree) == 0
     capsys.readouterr()
     assert checked(tree, capsys) == (1, ["CAPABILITY OWED total"])
 
 
+def test_a_line_is_added_only_for_what_the_table_names_as_owed(tree, capsys):
+    put_table(tree, ("total", "decision", "planted"))
+    assert V.main(["--write-baseline"], source(tree), tree) == 0
+    for row, held in ((("tot*", "owed", "a pattern names nothing"), False), (("total", "owed", "it is 1 in every x"), True)):
+        put_table(tree, row)
+        assert V.main(["--write-baseline"], source(tree), tree) == 0
+        assert (("OWED", "total") in V.read_baseline(tree / V.BASELINE)) == held
+        capsys.readouterr()
+        assert checked(tree, capsys) == ((0, []) if held else (1, ["CAPABILITY OWED total"]))
+
+
 def test_a_reason_that_speaks_of_nothing_fails(tree, capsys):
     put_table(tree, ("total", "decision", "planted"), ("signal.wave", "draw", "it has a rule"), ("gone.*", "text", "no such module"))
     lines = checked(tree, capsys)[1]
-    assert [x for x in lines if " REASON " in x] == ["CAPABILITY REASON gone.*", "CAPABILITY REASON signal.wave"]
+    assert [x for x in lines if " REASON " in x] == ["CAPABILITY REASON gone.*: the catalog has no operation of this name",
+                                                     "CAPABILITY REASON signal.wave: it has a gradient"]
+
+
+def test_a_rule_whose_arguments_nothing_names_fails(tree, capsys):
+    class Prose(Written):
+        refusal_words = staticmethod(lambda path: ". Its rule serves a matrix" if path == "total" else ". Its rule serves x")
+    put_table(tree)
+    assert checked(tree, capsys, Prose) == (1, [STATE, "CAPABILITY UNNAMED total"])
+
+
+def test_a_number_that_two_families_hold_fails(tree, capsys):
+    class Twice(Rules):
+        shared_numbers = staticmethod(lambda: [(700, 700, ("A of a", "B of b")), (710, 712, ("A of a", "C of c"))])
+    put_table(tree, ("total", "decision", "planted"))
+    assert checked(tree, capsys, Twice) == (1, [STATE, "CAPABILITY NUMBER 700: held by A of a and B of b",
+                                                "CAPABILITY NUMBER 710 to 712: held by A of a and C of c"])
 
 
 def test_words_that_can_not_be_read_fail(tree, capsys):
     class Unread(Rules):
         @staticmethod
         def refusal_words(path):
-            unread = rule_readers.Unread("planted: a word")
-            unread.said = ". Its rule serves x" if path == "signal.wave" else ""
-            raise unread
+            said = ". Its rule serves x" if path == "signal.wave" else ""
+            raise rule_readers.Unread("m.rows: a word", {"m.rows": "a word"}, said)
     put_table(tree, ("total", "decision", "planted"))
     lines = [x for x in checked(tree, capsys, Unread)[1] if " UNREAD " in x]
-    assert len(lines) == 1 and "planted: a word" in lines[0]
+    assert lines == ["CAPABILITY UNREAD m.rows: the words of 2 operations' gradients could not be read (the first, signal.wave: a word)"]
     # and what the other families say of the function is kept
     assert entries(tree, Unread)["signal.wave"]["differentiable_in"] == ["x", "taper"]
+    # neither the report nor the baseline is written from it
+    for command in ([], ["--write-baseline"]):
+        assert V.main(command, source(tree, Unread), tree) == 1
+    assert not (tree / (V.REPORT + ".tsv")).exists() and not (tree / V.BASELINE).exists()
+
+
+def test_a_family_that_can_not_be_asked_ends_the_check_with_its_name(tree, capsys):
+    class Lost(Rules):
+        @staticmethod
+        def ruled():
+            raise rule_readers.Unread("m.rows: there is no such file under src")
+
+        @staticmethod
+        def shared_numbers():
+            raise rule_readers.Unread("n.rows: the family N has no `holds`")
+
+    class NoHolds(Rules):
+        shared_numbers = Lost.shared_numbers
+    put_table(tree)
+    with pytest.raises(C.CatalogError, match="m.rows"):
+        source(tree, Lost)
+    assert V.main(["--check"], source(tree, NoHolds), tree) == 1
+    assert capsys.readouterr().out == "CAPABILITY UNREAD n.rows: the family N has no `holds`\n"
 
 
 # ---- the entries and the report
@@ -118,7 +170,21 @@ def test_the_reasons_and_the_facets_of_the_entries(tree):
     # (a test reads the gradient of wave's taper: it has one)
     assert e["signal.wave"]["gradient_reason"] is None and e["signal.wave"]["differentiable_in"] == ["taper"]
     assert all("program_capturable" in x["facets"] for x in e.values())
-    assert {"optimizer_declared" in x["facets"] for x in e.values()} == {F.node_declares()}
+    assert [p for p in sorted(e) if "optimizer_declared" in e[p]["facets"]] == ["signal.wave", "total"]  # (a class's calls take its state)
+
+
+def test_what_is_a_derivative_itself_has_one_reason_by_its_name(tree):
+    # (one rule for every family: no line of the table, whatever the schema's kinds say; a line that names one comes first)
+    assert [F.reason_of_name(p) for p in ("dae.solve_dae_vjp", "pde.heat_backward", "sparse.linalg.operator_args_gradient",
+                                          "ndimage.morphological_gradient", "differentiate.check_gradient")] == [
+        "second", "second", "second", None, None]
+    held = SimpleNamespace(reasons={"m.f_vjp": ("draw", "planted")})
+    assert C.Source.gradient_reason(held, False, "integer", "m.g_backward") == "second"
+    assert C.Source.gradient_reason(held, False, None, "m.f_vjp") == "draw"
+    assert C.Source.gradient_reason(held, True, None, "m.g_backward") is None
+    second = [("m", {"kind": "function", "facets": [], "gradient_reason": "second", "differentiable_in": [], "path": "m.g_vjp"})]
+    counts = V.counts_of(second)["m"]
+    assert (counts["second_order"], counts["none_defined"], counts["owed"]) == (1, 0, 0) and not V.needed(second)
 
 
 def test_the_report_counts_every_operation_once(tree):
@@ -130,7 +196,7 @@ def test_the_report_counts_every_operation_once(tree):
     assert {d for d, _ in counts} == {"preprocessing", "signal", "mojolearn"}
     for domain in ("preprocessing", "signal", "mojolearn"):
         assert counts[domain, "operations"] == 1 == sum(
-            counts[domain, n] for n in ("differentiable", "rule_unnamed", "none_defined", "owed"))
+            counts[domain, n] for n in ("differentiable", "rule_unnamed", "none_defined", "second_order", "owed"))
     assert counts["signal", "differentiable"] == counts["mojolearn", "owed"] == counts["preprocessing", "fits_on_device"] == 1
     assert [r for r in rows if r[0] == "owed"] == [["owed", "mojolearn", "total", "function"]]
     text = (tree / (V.REPORT + ".md")).read_text()
@@ -281,4 +347,10 @@ def test_the_cores_own_tables_are_read():
 def test_the_librarys_table_of_reasons_is_read():
     rows = F.read_table(ROOT / F.TABLE)
     assert rows["stats.*.rvs"][0] == "draw" and {reason for reason, _ in rows.values()} <= set(F.REASONS) | {F.OWED}
-    assert isinstance(F.node_declares(), bool)
+    # every operation that the table says is owed says what its derivative is; no star does
+    assert all("*" not in name and len(why) > 20 for name, (reason, why) in rows.items() if reason == F.OWED)
+
+
+def test_what_a_call_declares_is_read_from_its_own_words():
+    # (src/autograd/op_declared.mojo op_function_lifetime, run on the words of such a call: a function's carry no mark)
+    assert F.node_declares("signal.sosfiltfilt") is True and F.node_declares("KMeans", takes_state=True) is False

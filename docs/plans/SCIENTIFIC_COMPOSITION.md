@@ -1171,3 +1171,24 @@ operations, `stats.ttest_ind` between two clusters' residuals. Beside it: `-grad
 `-gradient-logistic` (backward to the input), `-tree-forward-only` (a tree in the middle: forward runs, backward refused
 by name), `-two-states`, `-nested-arguments`, `-estimator-program`, `-node-is-the-single-call`, `-pipeline-node`. Fault
 arms: `w887-state-stale`, `w887-zero-gradient`, `w887-rule-factors`, and the recut `pipe-skip`.
+
+## (g) A solver takes a program that calls the library (lane w1245, 2026-12-31; written, not compiled, not run)
+
+The gap of part (c)'s last row: `usermodel/` refused every program that holds a function node, so no optimizer, root
+finder or integrator could take an objective that uses the library. What was read first: every solver evaluates its
+program inside its own kernel (131 call sites in 30 files); none hands a point out between two launches.
+
+The mechanism, one for every solver: a solve is deterministic, so it is RUN AGAIN WITH THE ANSWERS IT WAS GIVEN.
+- The asking evaluator (`usermodel/asked.mojo`) is the second implementation of what a solver's body asks of a program:
+  it reads the answer of its k-th evaluation from the problem's tape, keeps the first point the tape has no answer for,
+  and answers zeros from there on. It is a compile-time parameter of the body (`ASKS`), so the kernel every existing
+  caller runs holds no statement of it, and each algorithm keeps its one body.
+- The rounds (`optimize/asked_run.mojo`) run the operation, replay the program at each pending point through a Session
+  (`usermodel/replay.mojo`: `Program.run`, and `Program.vjp_if` for the gradient: the program's own backward), add the
+  answer to the tape and run the operation again, until no problem is pending.
+- A row is checked when it is read (its kind and the bits of its point); a run that asks another point is refused.
+
+Served: `optimize.minimize` with `method='L-BFGS-B'` and `'Nelder-Mead'`. Every other method and solver refuses in words
+that name those. The point and its answer pass through host memory (a Program's run takes no device array of the
+library's own); the design, the cost and the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
+`left.txt`.
