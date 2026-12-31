@@ -28,7 +28,7 @@
       "nperseg": {"type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The length of a segment."},
       "noverlap": {"type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 71}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The samples two segments share."},
       "tol": {"type": "number", "default": 1e-10, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: tol must be a real number, got {repr}", "TypeError: mojolearn.signal: tol must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The largest difference, or the least sum, taken as zero."},
-      "peaks": {"type": "number_list", "default": null, "required": true, "pack": {"address": 6}, "kind_texts": ["", "", "TypeError: cannot safely cast `peaks` to dtype('intp')", "TypeError: cannot safely cast `peaks` to dtype('intp')", "TypeError: cannot safely cast `peaks` to dtype('intp')", "", ""], "stage": "construct", "value": "list|tuple|array", "doc": "The places of the peaks in x."},
+      "peaks": {"type": "number_list", "default": null, "required": true, "positions": true, "pack": {"address": 6}, "kind_texts": ["", "", "TypeError: cannot safely cast `peaks` to dtype('intp')", "TypeError: cannot safely cast `peaks` to dtype('intp')", "TypeError: cannot safely cast `peaks` to dtype('intp')", "", ""], "stage": "construct", "value": "list|tuple|array", "doc": "The places of the peaks in x."},
       "axis": {"type": "number", "truncate": true, "integral_only": true, "default": 0, "pack": {"int": 71}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The axis to go along (negative counts from the last)."},
       "order": {"type": "number", "truncate": true, "integral_only": true, "default": 1, "pack": {"int": 72}, "kind_texts": ["", "ValueError: Order must be an int >= 1", "", "ValueError: Order must be an int >= 1", "ValueError: Order must be an int >= 1"], "stage": "construct", "value": "int", "doc": "How many neighbours on each side are compared."},
       "T": {"type": "number_list", "default": null, "pack": {"address": 7}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal: T must be real numbers, not bool", "TypeError: mojolearn.signal: T must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "The times of the response, equally spaced from 0 or later; None is N times over seven time constants of the slowest mode."},
@@ -127,8 +127,9 @@
     },
     {
       "name": "find_peaks",
-      "doc": "The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].",
+      "doc": "The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties come under their SciPy names, those of the conditions given: in Python as the second item, a dictionary (peaks, properties); in the other languages as fields beside peaks. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].",
       "signature": ["x", "height", "threshold", "distance", "prominence", "width", "wlen", "rel_height", "plateau_size", "*", "device"],
+      "python_gather": {"form": "dict", "outputs": ["plateau_sizes", "left_edges", "right_edges", "peak_heights", "left_thresholds", "right_thresholds", "prominences", "left_bases", "right_bases", "widths", "width_heights", "left_ips", "right_ips"], "always": true},
       "entry": {"operation": 7},
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}, {"address": 8, "count": {"int": 62}}, {"address": 9, "count": {"int": 63}}, {"address": 10, "count": {"int": 64}}],
       "arrays": ["x"],
@@ -143,20 +144,20 @@
         {"name": "plateau_size", "type": "number_list", "default": null, "pack": {"address": 10}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal.find_peaks: plateau_size must be real numbers, not bool", "TypeError: mojolearn.signal.find_peaks: plateau_size must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "float|list|tuple|array|None", "doc": "The samples of a peak's flat top."},
         "device"],
       "outputs": [
-        {"name": "peaks", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The places of the peaks."},
+        {"name": "peaks", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "positions": true, "doc": "The places of the peaks."},
         {"name": "plateau_sizes", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With plateau_size: the samples of each flat top."},
-        {"name": "left_edges", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With plateau_size: its first sample."},
-        {"name": "right_edges", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With plateau_size: its last sample."},
+        {"name": "left_edges", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "positions": true, "doc": "With plateau_size: its first sample."},
+        {"name": "right_edges", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "positions": true, "doc": "With plateau_size: its last sample."},
         {"name": "peak_heights", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With height: x at the peaks."},
         {"name": "left_thresholds", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With threshold: the height above the sample before."},
         {"name": "right_thresholds", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With threshold: the height above the sample after."},
         {"name": "prominences", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With prominence or width: the prominences."},
-        {"name": "left_bases", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With prominence or width: the lowest sample before each peak."},
-        {"name": "right_bases", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With prominence or width: the lowest sample after each peak."},
+        {"name": "left_bases", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "positions": true, "doc": "With prominence or width: the lowest sample before each peak."},
+        {"name": "right_bases", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "positions": true, "doc": "With prominence or width: the lowest sample after each peak."},
         {"name": "widths", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With width: the widths."},
         {"name": "width_heights", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With width: the heights the widths are taken at."},
-        {"name": "left_ips", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With width: where that height is met before each peak."},
-        {"name": "right_ips", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With width: where it is met after."}],
+        {"name": "left_ips", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "positions": true, "doc": "With width: where that height is met before each peak."},
+        {"name": "right_ips", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "positions": true, "doc": "With width: where it is met after."}],
       "conformance": {"refusal": {"param": "rel_height", "kind": "str", "value": "half", "text": "TypeError: mojolearn.signal.find_peaks: rel_height must be a real number, got 'half'"}}
     },
     {
@@ -171,8 +172,8 @@
         "device"],
       "outputs": [
         {"name": "prominences", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The prominences."},
-        {"name": "left_bases", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The lowest sample before each peak."},
-        {"name": "right_bases", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The lowest sample after each peak."}],
+        {"name": "left_bases", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "positions": true, "doc": "The lowest sample before each peak."},
+        {"name": "right_bases", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "positions": true, "doc": "The lowest sample after each peak."}],
       "conformance": {"refusal": {"param": "wlen", "kind": "str", "value": "wide", "text": "TypeError: mojolearn.signal.peak_prominences: wlen must be a real number, got 'wide'"}}
     },
     {
@@ -185,15 +186,15 @@
       "params": ["peaks",
         {"name": "rel_height", "type": "number", "default": 0.5, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.peak_widths: rel_height must be a real number, got {repr}", "TypeError: mojolearn.signal.peak_widths: rel_height must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The share of the prominence below the peak; 1 is at its lowest contour."},
         {"name": "prominences", "type": "number_list", "default": null, "pack": {"address": 7}, "python_tuple": {"param": "prominence_data", "item": 0}, "kind_texts": ["", "", "TypeError: mojolearn.signal.peak_widths: prominence_data must be real numbers, not bool", "TypeError: mojolearn.signal.peak_widths: prominence_data must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "The prominences (the first item of Python's prominence_data)."},
-        {"name": "left_bases", "type": "number_list", "default": null, "pack": {"address": 8}, "python_tuple": {"param": "prominence_data", "item": 1}, "kind_texts": ["", "", "TypeError: mojolearn.signal.peak_widths: prominence_data must be real numbers, not bool", "TypeError: mojolearn.signal.peak_widths: prominence_data must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "The left bases (its second item)."},
-        {"name": "right_bases", "type": "number_list", "default": null, "pack": {"address": 9}, "python_tuple": {"param": "prominence_data", "item": 2}, "kind_texts": ["", "", "TypeError: mojolearn.signal.peak_widths: prominence_data must be real numbers, not bool", "TypeError: mojolearn.signal.peak_widths: prominence_data must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "The right bases (its third item)."},
+        {"name": "left_bases", "type": "number_list", "default": null, "positions": true, "pack": {"address": 8}, "python_tuple": {"param": "prominence_data", "item": 1}, "kind_texts": ["", "", "TypeError: mojolearn.signal.peak_widths: prominence_data must be real numbers, not bool", "TypeError: mojolearn.signal.peak_widths: prominence_data must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "The left bases (its second item)."},
+        {"name": "right_bases", "type": "number_list", "default": null, "positions": true, "pack": {"address": 9}, "python_tuple": {"param": "prominence_data", "item": 2}, "kind_texts": ["", "", "TypeError: mojolearn.signal.peak_widths: prominence_data must be real numbers, not bool", "TypeError: mojolearn.signal.peak_widths: prominence_data must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "The right bases (its third item)."},
         {"name": "wlen", "type": "union", "default": null, "pack": {"float": 0}, "none": 0, "none_flag_word": 70, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.signal.peak_widths: wlen must be a real number, got {repr}", "TypeError: mojolearn.signal.peak_widths: wlen must be a real number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "peak_prominences' wlen, when prominence_data is not given."},
         "device"],
       "outputs": [
         {"name": "widths", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The widths, in samples."},
         {"name": "width_heights", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The heights they are taken at."},
-        {"name": "left_ips", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "Where that height is met before each peak."},
-        {"name": "right_ips", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "Where it is met after."}],
+        {"name": "left_ips", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "positions": true, "doc": "Where that height is met before each peak."},
+        {"name": "right_ips", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "positions": true, "doc": "Where it is met after."}],
       "conformance": {"refusal": {"param": "rel_height", "kind": "str", "value": "half", "text": "TypeError: mojolearn.signal.peak_widths: rel_height must be a real number, got 'half'"}}
     },
     {
@@ -207,7 +208,7 @@
         "axis", "order",
         {"name": "mode", "type": "enum", "default": "clip", "pack": {"int": 73}, "spellings": {"clip": 0, "wrap": 1}, "enum_text": "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}", "kind_texts": ["ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}", "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}", "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}", "", "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}"], "stage": "construct", "value": "str", "doc": "What stands past the ends: the end sample again ('clip'), or the other end ('wrap')."},
         "device"],
-      "outputs": [{"name": "indices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The places, (axes, places)."}],
+      "outputs": [{"name": "indices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "positions": true, "doc": "The places, (axes, places)."}],
       "conformance": {"refusal": {"param": "comparator", "kind": "str", "value": "equal", "text": "ValueError: mojolearn.signal.argrelextrema: comparator must be 'greater', 'less', 'greater_equal' or 'less_equal', got 'equal'"}}
     },
     {
@@ -219,7 +220,7 @@
       "params": ["axis", "order",
         {"name": "mode", "type": "enum", "default": "clip", "pack": {"int": 73}, "spellings": {"clip": 0, "wrap": 1}, "enum_text": "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}", "kind_texts": ["ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}", "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}", "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}", "", "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}"], "stage": "construct", "value": "str", "doc": "What stands past the ends: the end sample again ('clip'), or the other end ('wrap')."},
         "device"],
-      "outputs": [{"name": "indices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The places, (axes, places)."}],
+      "outputs": [{"name": "indices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "positions": true, "doc": "The places, (axes, places)."}],
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "raise", "text": "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got 'raise'"}}
     },
     {
@@ -231,7 +232,7 @@
       "params": ["axis", "order",
         {"name": "mode", "type": "enum", "default": "clip", "pack": {"int": 73}, "spellings": {"clip": 0, "wrap": 1}, "enum_text": "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}", "kind_texts": ["ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}", "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}", "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}", "", "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got {repr}"], "stage": "construct", "value": "str", "doc": "What stands past the ends: the end sample again ('clip'), or the other end ('wrap')."},
         "device"],
-      "outputs": [{"name": "indices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The places, (axes, places)."}],
+      "outputs": [{"name": "indices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "positions": true, "doc": "The places, (axes, places)."}],
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "raise", "text": "ValueError: mojolearn.signal: mode must be 'clip' or 'wrap', got 'raise'"}}
     },
     {
