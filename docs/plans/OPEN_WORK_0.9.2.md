@@ -2384,3 +2384,35 @@ contract. What that means for the work:
   items 2 and 9, it is not a separate mechanism).
 - Identity: a decision that only removes or reuses the same operations in the same order keeps the bits and is on by
   default; one that exchanges operations is a switch until measured; one that changes arithmetic is `fast` only.
+
+## Helping AI agents use Mojolearn (Andrew, 2026-12-31: "add capability to help ai agents use mojolearn ... implement in an extensible and abstracted way ... re use things where possible ... still untangled for compiles ... easy to add new things")
+
+The objective (also in docs/ARCHITECTURE.md): every supported public operation is discoverable, describable,
+composable where appropriate, diagnosable and verifiable through machine-readable interfaces.
+
+Why now: the manifest (`src/capi/mojolearn_api.json`) is 17 MB for 4,574 functions and 602 estimators; an agent
+should not read it to solve one problem. The published 0.9.1 has 559 functions and 443 estimators and BOTH carry
+the version string 0.9.1, so an agent cannot tell what is installed.
+
+Rules of the design (each lane's brief carries them):
+- ONE source. The catalog is GENERATED from what already exists (the schemas under `src/core/schema/`, the
+  manifest, the derivative rule registrations, the device residency records, the verify table, the docstrings).
+  No second hand-kept API list. A fact that is missing is added to its source, never to the catalog.
+- Data, not compiled code. The catalog is data files shipped beside the library (a small index and one shard per
+  domain). No product unit's build key reads them; a schema change rebuilds no unit because of the catalog.
+- Through the core. Search and describe are core functions in one small unit (`catalog`), reached through the C
+  interface like every other function, so every language adapter and the command line get them from the generator.
+- Facets are a table. A facet (device, mode, differentiable, composable, ...) is one row naming its source and its
+  bit; adding one is a row and a reader, nothing else changes.
+
+| Item | What | Lane | State |
+|---|---|---|---|
+| A, B | Catalog data + facets (generator); installed version, schema hash, counts; a development build's version string says so | w1210 | started Dec 31 |
+| A, B | Core unit `catalog`: `catalog.search`, `catalog.describe`, `catalog.installed`, `catalog.example`; command line `mojolearn search / describe / example / installed` (`--json`, filters) | w1211 | started Dec 31 |
+| C | Stable error identifiers beside the human text (invalid argument, unsupported operation, no device form, no gradient, not converged, out of memory, no verification evidence), with the fields an agent needs | w1212 | started Dec 31 |
+| D | `Program.validate(device=, mode=, training=)`: valid or not, gradients asked that have no rule, operations that cross to the host, eligible fusions, guarantees, unverified parts; peak memory when the step record lands | w1213 | started Dec 31 |
+| - | Python type stubs (`.pyi`, `py.typed`) from the adapter generator | w1214 | started Dec 31 |
+| E, F | Executable recipes (50 to 100, each small, run by the CPU round, found by `mojolearn example`); the agent skill (`skills/mojolearn/SKILL.md` + references); `llms.txt`; agent documentation in Markdown | w1215 | started Dec 31 |
+
+Each lane is followed by its audit-and-fix lane. Recipes are written by lanes and RUN by the orchestrator on the
+CPU box; a recipe that has not run is not shipped.
