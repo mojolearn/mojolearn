@@ -70,13 +70,16 @@ what it was):
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, identical_log, ftz
 from optimize.difference_body import (
     DF_EQ_HESS, DF_EQ_JAC, DF_HESS, DF_IQ_HESS, DF_IQ_JAC, DF_LEN, DF_MARKS, DIFF_EXACT, DIFF_KEPT, HOW_DIFFERENCE,
-    OBJ_WEIGHED, difference_column, difference_gradients, difference_product, hessian_along, rule_weigh,
+    OBJ_WEIGHED, difference_column, difference_column_of, difference_gradients, difference_product, hessian_along, rule_weigh,
 )
 from optimize.kept_body import kept_learn, kept_point, kept_times, kept_unit, kept_update
 from optimize.linalg_body import (
     PF, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_dot_strided, opt_cholesky, opt_cholesky_solve,
 )
 from optimize.linalg_body import opt_copy as _copy, opt_norm2 as _norm
+from optimize.asked_rules import (  # lane w1254: ASKS
+    ASKED_EQ, ASKED_IQ, ASKED_OBJECTIVE, AskedPrograms, ask_rule_slopes, ask_rule_values, rules_objective,
+)
 from optimize.min_methods_body import _fg, _finish, GRAD_NOISE, WOLFE_NOISE
 from optimize.objective_body import opt_hessian_product
 from optimize.slsqp_body import _no_bound, _rows, opt_slsqp_rows
@@ -87,6 +90,7 @@ from optimize.words import (
 )
 from optimize.trust_system import system_factor, system_project, system_rows
 from usermodel.eval import um_header, um_hessian_product, um_jacobian_column, um_outputs, um_read_inputs
+from usermodel.asked import ASK_RUNNING, ask_load, ask_pending, ask_store
 from usermodel.words import UH_SLOTS
 
 comptime BOUNDARY = Float32(0.995)       # the fraction of a slack one step may use
@@ -439,17 +443,79 @@ def _rule_matrix[DIFF: Bool](plan: PF, count: Int, scr: PF, tan: PF, col: PF, n:
             C[unsafe_offset=i * n + k] = -col[unsafe_offset=i] if sign else col[unsafe_offset=i]
 
 
+# ---------------------------------------------------------------- ASKS (lane w1254; usermodel/asked.mojo)
+# The instance where the objective or a constraint's program calls the library. Such a constraint stands as its row table
+# where its plan would (optimize/asked_rules.mojo) and its words (`es`, `iw`) are its rows' values. Its rows' coefficients are
+# differences of its values, or its gradient where it answers one value; its second derivatives are a kept matrix (LEARN),
+# for no replay gives them. The objective's Hessian is a difference of gradients (difference_body.mojo `asked_scheme`).
+# The whole scratch is saved at every iteration, with the numbers of the loop behind it (TN_*).
+
+comptime TN_LEN = 20
+
+
+@always_inline
+def _rule_raw_of[ASKS: Bool](eq: PF, neq: Int, es: PF, iq: PF, niq: Int, iw: PF, x: PF, n: Int, dst: PF, asks: AskedPrograms,
+                             words: PF):
+    """`_rule_raw`; ASKS: with programs that are asked, both before the caller leaves (the point is one)."""
+    comptime if ASKS:
+        if neq > 0:
+            if asks.asks(ASKED_EQ):
+                ask_rule_values(asks.tape_of(words, ASKED_EQ), asks.state_of(words, ASKED_EQ), eq, neq, x, n, es)
+                _copy(dst, es, neq)
+            else:
+                um_outputs(eq, es, x, dst)
+        if niq > 0:
+            var under = dst.unsafe_offset(neq)
+            if asks.asks(ASKED_IQ):
+                ask_rule_values(asks.tape_of(words, ASKED_IQ), asks.state_of(words, ASKED_IQ), iq, niq, x, n, iw)
+                _copy(under, iw, niq)
+            else:
+                um_outputs(iq, iw, x, under)
+            for i in range(niq):  # small-loop(over the program's values)
+                under[unsafe_offset=i] = -under[unsafe_offset=i]
+    else:
+        _rule_raw(eq, neq, es, iq, niq, iw, x, dst)
+
+
+@always_inline
+def _rule_matrix_of[DIFF: Bool, ASKS: Bool](
+    which: Int, plan: PF, count: Int, scr: PF, tan: PF, col: PF, n: Int, sign: Bool, C: PF, scheme: PF, marks: PF, x: PF,
+    spare: PF, asks: AskedPrograms, words: PF):
+    """`_rule_matrix` of program `which`; ASKS: of one that is asked, `scr` its rows at x. It ends where one is pending."""
+    comptime if ASKS:
+        if asks.asks(which):
+            var tape = asks.tape_of(words, which)
+            var state = asks.state_of(words, which)
+            if scheme[unsafe_offset=0] == Float32(DIFF_EXACT):  # (one value: optimize/value_objects.mojo `differ`)
+                ask_rule_slopes(tape, state, plan, count, x, n, C)
+                if sign:
+                    for e in range(count * n):  # small-loop(over the rows' words)
+                        C[unsafe_offset=e] = -C[unsafe_offset=e]
+                return
+            for k in range(n):  # small-loop(over the variables: a difference's evaluations)
+                difference_column_of[True](Int(scheme[unsafe_offset=0]), tape, x, n, k, scr, tan, spare, col, count,
+                                           marks[unsafe_offset=k], marks[unsafe_offset=n + k], marks[unsafe_offset=2 * n + k], state, plan)
+                if ask_pending(state) != ASK_RUNNING:
+                    return
+                for i in range(count):  # small-loop(over the program's values)
+                    C[unsafe_offset=i * n + k] = -col[unsafe_offset=i] if sign else col[unsafe_offset=i]
+            return
+    _rule_matrix[DIFF](plan, count, scr, tan, col, n, sign, C, scheme, marks, x, spare)
+
+
 # ---------------------------------------------------------------- LEARN (module note)
 
 
 @always_inline
-def _rules_rows(eq: PF, neq: Int, es: PF, iq: PF, niq: Int, iw: PF, tan: PF, col: PF, n: Int, J: PF, schemes: PF, marks: PF,
-                x: PF, spare: PF):
+def _rules_rows[ASKS: Bool](eq: PF, neq: Int, es: PF, iq: PF, niq: Int, iw: PF, tan: PF, col: PF, n: Int, J: PF, schemes: PF,
+                            marks: PF, x: PF, spare: PF, asks: AskedPrograms, words: PF):
     """Both programs' rows at x, where `es` and `iw` were evaluated, into J."""
     if neq > 0:
-        _rule_matrix[True](eq, neq, es, tan, col, n, False, J, schemes.unsafe_offset(DF_EQ_JAC), marks, x, spare)
+        _rule_matrix_of[True, ASKS](ASKED_EQ, eq, neq, es, tan, col, n, False, J, schemes.unsafe_offset(DF_EQ_JAC), marks, x,
+                                    spare, asks, words)
     if niq > 0:
-        _rule_matrix[True](iq, niq, iw, tan, col, n, True, J.unsafe_offset(neq * n), schemes.unsafe_offset(DF_IQ_JAC), marks, x, spare)
+        _rule_matrix_of[True, ASKS](ASKED_IQ, iq, niq, iw, tan, col, n, True, J.unsafe_offset(neq * n),
+                                    schemes.unsafe_offset(DF_IQ_JAC), marks, x, spare, asks, words)
 
 
 @always_inline
@@ -482,17 +548,17 @@ def _rules_teach(B: PF, n: Int, dx: PF, dJ: PF, v: PF, low: Int, high: Int, qs: 
 
 
 @always_inline
-def _curved[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool](
+def _curved[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool, ASKS: Bool](
     kind_: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, v: PF, hp: PF, work: PF, B: PF, eq: PF,
     neq: Int, es: PF, iq: PF, niq: Int, iw: PF, tan: PF, part: PF, g: PF, weights: PF, schemes: PF, spare: PF, R: PF):
     """hp = the Lagrangian's Hessian in x times v: the objective's (exact, or QUASI's matrix) and the programs'. DIFF: the
     parts `schemes` (difference_body.mojo DF_*) names are differences of gradients; `weights`: the programs' multipliers.
-    LEARN: the parts it calls DIFF_KEPT are R together."""
+    LEARN: the parts it calls DIFF_KEPT are R together. ASKS: of no use where a gradient is pending; the caller leaves."""
     comptime if QUASI:
         kept_times(B, v, n, hp)
     else:
         comptime if DIFF:
-            hessian_along[HOW_DIFFERENCE](Int(schemes[unsafe_offset=DF_HESS]), kind_, x, n, A, b, m, alpha, state, g, v, hp, work, spare)
+            hessian_along[HOW_DIFFERENCE, ASKS](Int(schemes[unsafe_offset=DF_HESS]), kind_, x, n, A, b, m, alpha, state, g, v, hp, work, spare)
         else:
             opt_hessian_product(kind_, x, n, A, b, m, alpha, state, v, hp, work)
     comptime if RULES:
@@ -528,19 +594,22 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
                      maxiter: Int, pf: PF, ws: PF, jac: PF, info: PF, plan: PF, own: PF):
     """`opt_trust_constr_ruled` with linear constraints and the objective's own Hessian: the rest is compiled out."""
     opt_trust_constr_ruled[False, False, False](x, n, kind_, A, b, m, alpha, Cb, meq, mineq, maxiter, pf, ws, jac, info, A,
-                                                0, A, 0, 0, A, A, A, plan, own)
+                                                0, A, 0, 0, A, A, A, plan, own, AskedPrograms(), A, 0)
 
 
-def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = False](
+def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = False, ASKS: Bool = False](
     x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int, maxiter: Int, pf: PF,
     ws: PF, jac: PF, info: PF, eq: PF, neq: Int, iq: PF, niq: Int, rule_words: Int, qs: PF, keep: PF, schemes: PF, plan: PF,
-    own: PF):
+    own: PF, asks: AskedPrograms, words_: PF, whole: Int):
     """The method from x (in place; module note); the objective's gradient at the result in jac. `plan`, `own`: the augmented
     system's (trust_system.mojo), read for XF_FACTOR's TF_AUGMENTED alone. RULES: the plans eq (neq
     values) and iq (niq), 2 S of the larger in `rule_words`, `keep` a word a value of iq, then one a linear inequality (not 0: kept inside). QUASI: its
     settings `qs` (words.mojo KF_*). DIFF: the derivatives that are finite differences, `schemes` (difference_body.mojo DF_*, the
     marks behind them); their spare vectors are the trial point's (xt, then gt). LEARN (with DIFF): the second derivatives
-    it calls DIFF_KEPT are a kept matrix, whose settings follow the marks."""
+    it calls DIFF_KEPT are a kept matrix, whose settings follow the marks. ASKS (with RULES and DIFF; the comment above
+    `_rule_raw_of`): `asks`, the programs' states and tapes among `words_`, read by no other instance; `whole`: the words of
+    the scratch, the factor's room (`own`) their last and TN_LEN before it for the loop's numbers. A round asks again one
+    iteration's products (two gradients each, at most n + 2), its one or two trial points and the rows' differences there."""
     var rules = neq + niq if RULES else 0
     var cap = opt_slsqp_rows(n, meq, mineq) + rules
     var C = ws
@@ -599,6 +668,10 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
     var high = 0
     var untaught = True      # LEARN: no update yet
     var paired = False       # LEARN: two points were evaluated
+    var f = Float32(0)
+    var begun = False        # ASKS: this run goes on from a saved iteration, whose scratch it loads before its loop
+    comptime if ASKS:
+        begun = asks.resumes(words_)
     var rows = _rows[True](Cb, n, meq, mineq, C, rb, kind)
     var fixed = rows         # the linear rows; the programs' come after them
     comptime if DIFF:  # the bounds that keep_feasible holds are the sides of the marks
@@ -626,11 +699,22 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             if keep[unsafe_offset=niq + i] != Float32(0):
                 kind[unsafe_offset=meq + i] = Float32(2)
         rows += rules
-        _rule_raw(eq, neq, es, iq, niq, iw, x, raw.unsafe_offset(fixed))
-        if neq > 0:
-            _rule_matrix[DIFF](eq, neq, es, tan, col, n, False, C.unsafe_offset(fixed * n), schemes.unsafe_offset(DF_EQ_JAC), marks, x, xt)
-        if niq > 0:
-            _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C.unsafe_offset((fixed + neq) * n), schemes.unsafe_offset(DF_IQ_JAC), marks, x, xt)
+        comptime if ASKS:
+            if not begun:
+                _rule_raw_of[True](eq, neq, es, iq, niq, iw, x, n, raw.unsafe_offset(fixed), asks, words_)
+                f = rules_objective[True](kind_, x, n, A, b, m, alpha, jac, True, state)
+                if asks.ended(words_):
+                    return
+                _rules_rows[True](eq, neq, es, iq, niq, iw, tan, col, n, C.unsafe_offset(fixed * n), schemes, marks, x, xt,
+                                  asks, words_)
+                if asks.ended(words_):
+                    return
+        else:
+            _rule_raw(eq, neq, es, iq, niq, iw, x, raw.unsafe_offset(fixed))
+            if neq > 0:
+                _rule_matrix[DIFF](eq, neq, es, tan, col, n, False, C.unsafe_offset(fixed * n), schemes.unsafe_offset(DF_EQ_JAC), marks, x, xt)
+            if niq > 0:
+                _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C.unsafe_offset((fixed + neq) * n), schemes.unsafe_offset(DF_IQ_JAC), marks, x, xt)
         comptime if LEARN:
             low = 0 if schemes[unsafe_offset=DF_EQ_HESS] == Float32(DIFF_KEPT) else neq
             high = rules if schemes[unsafe_offset=DF_IQ_HESS] == Float32(DIFF_KEPT) else neq
@@ -653,13 +737,17 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             for j in range(rows):  # small-loop(over one row)
                 G[unsafe_offset=i * rows + j] = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(j * n), n)
     var free = max(n + inner - rows, 0)  # the null space's dimension: scipy's n - m
-    var f = _fg(kind_, x, n, A, b, m, alpha, jac, state)
+    comptime if not ASKS:
+        f = _fg(kind_, x, n, A, b, m, alpha, jac, state)
     comptime if QUASI:
         kept_point(turn, x, jac, n)
     var nfev = 1
     var nhev = 0
     var steps = 0
     for i in range(rows):  # small-loop(over the rows): scipy's first slacks, max(-1.5 c, 1)
+        comptime if ASKS:
+            if begun:
+                break  # (the saved iteration's are loaded below)
         var ci: Float32
         comptime if RULES:
             if i < fixed:
@@ -690,7 +778,72 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
     var sub_viol = Float32(0)
     var it = 0
     var status = TC_MAXITER
+    var turned = False       # ASKS: the words of x and of the trial point have changed places an odd number of times
+    comptime if ASKS:
+        var held_at = asks.state_of(words_, ASKED_OBJECTIVE)
+        var nums = own.unsafe_offset(-TN_LEN)
+        if begun:
+            ask_load(held_at, n, 0, x, n)
+            ask_load(held_at, n, n, jac, n)
+            ask_load(held_at, n, 2 * n, ws, whole)
+            f = nums[unsafe_offset=0]
+            mu = nums[unsafe_offset=1]
+            tolerance = nums[unsafe_offset=2]
+            radius = nums[unsafe_offset=3]
+            penalty = nums[unsafe_offset=4]
+            steepest = nums[unsafe_offset=5]
+            value = nums[unsafe_offset=6]
+            optimality = nums[unsafe_offset=7]
+            violation = nums[unsafe_offset=8]
+            sub_opt = nums[unsafe_offset=9]
+            sub_viol = nums[unsafe_offset=10]
+            nfev = Int(nums[unsafe_offset=11])
+            nhev = Int(nums[unsafe_offset=12])
+            steps = Int(nums[unsafe_offset=13])
+            it = Int(nums[unsafe_offset=14])
+            how = Int(nums[unsafe_offset=15])
+            var flags = Int(nums[unsafe_offset=16])
+            fresh = flags % 2 == 1
+            first = flags // 2 % 2 == 1
+            untaught = flags // 4 % 2 == 1
+            paired = flags // 8 % 2 == 1
+            turned = flags >= 16
+            if turned:
+                var from_x = state
+                state = other
+                other = from_x
+                from_x = es
+                es = est
+                est = from_x
+                from_x = iw
+                iw = iwt
+                iwt = from_x
     while True:  # small-loop(over the iterations, at most maxiter: a setting)
+        comptime if ASKS:
+            if asks.boundary(words_, nfev):
+                var held_at = asks.state_of(words_, ASKED_OBJECTIVE)
+                var nums = own.unsafe_offset(-TN_LEN)
+                nums[unsafe_offset=0] = f
+                nums[unsafe_offset=1] = mu
+                nums[unsafe_offset=2] = tolerance
+                nums[unsafe_offset=3] = radius
+                nums[unsafe_offset=4] = penalty
+                nums[unsafe_offset=5] = steepest
+                nums[unsafe_offset=6] = value
+                nums[unsafe_offset=7] = optimality
+                nums[unsafe_offset=8] = violation
+                nums[unsafe_offset=9] = sub_opt
+                nums[unsafe_offset=10] = sub_viol
+                nums[unsafe_offset=11] = Float32(nfev)
+                nums[unsafe_offset=12] = Float32(nhev)
+                nums[unsafe_offset=13] = Float32(steps)
+                nums[unsafe_offset=14] = Float32(it)
+                nums[unsafe_offset=15] = Float32(how)
+                nums[unsafe_offset=16] = Float32((1 if fresh else 0) + (2 if first else 0) + (4 if untaught else 0)
+                                                 + (8 if paired else 0) + (16 if turned else 0))
+                ask_store(held_at, n, 0, x, n)
+                ask_store(held_at, n, n, jac, n)
+                ask_store(held_at, n, 2 * n, ws, whole)
         it += 1
         if fresh:
             _copy(g, jac, n)
@@ -703,9 +856,14 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             for i in range(rows):  # small-loop(over the rows)
                 v[unsafe_offset=i] = -v[unsafe_offset=i]
             comptime if RULES:  # the programs' part of the Lagrangian's Hessian, for `_curved`
-                if neq > 0:
+                var weighs_eq = neq > 0
+                var weighs_iq = niq > 0
+                comptime if ASKS:  # (an asked program has no adjoints: its second derivatives are R's)
+                    weighs_eq = weighs_eq and not asks.asks(ASKED_EQ)
+                    weighs_iq = weighs_iq and not asks.asks(ASKED_IQ)
+                if weighs_eq:
                     rule_weigh(eq, neq, es, v.unsafe_offset(fixed), False)
-                if niq > 0:
+                if weighs_iq:
                     rule_weigh(iq, niq, iw, v.unsafe_offset(fixed).unsafe_offset(neq), True)
                 comptime if LEARN:  # scipy's VectorFunction.hess(x, v): new multipliers teach it the last change again, or
                     # the way back to x from a refused trial
@@ -768,8 +926,11 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             dn_size = _norm(dn, size)
         # the tangential step: conjugate gradients on 1/2 d'H d + (H dn + g)'d in A's null space
         if dn_size > Float32(0):
-            _curved[RULES, QUASI, DIFF, LEARN](kind_, x, n, A, b, m, alpha, state, dn, hp, work, B, eq, neq, es, iq, niq, iw,
-                                               tan, part, jac, v.unsafe_offset(fixed), schemes, xt, R)
+            _curved[RULES, QUASI, DIFF, LEARN, ASKS](kind_, x, n, A, b, m, alpha, state, dn, hp, work, B, eq, neq, es, iq, niq, iw,
+                                                     tan, part, jac, v.unsafe_offset(fixed), schemes, xt, R)
+            comptime if ASKS:
+                if asks.ended(words_):
+                    return
             nhev += 1
             for i in range(rows):  # small-loop(over the rows)
                 hp[unsafe_offset=n + i] = _nd_mul(hs[unsafe_offset=i], dn[unsafe_offset=n + i])
@@ -792,8 +953,11 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             if not (rr > stop) or rr == Float32(0):
                 break
             steps += 1
-            _curved[RULES, QUASI, DIFF, LEARN](kind_, x, n, A, b, m, alpha, state, p, hp, work, B, eq, neq, es, iq, niq, iw,
-                                               tan, part, jac, v.unsafe_offset(fixed), schemes, xt, R)
+            _curved[RULES, QUASI, DIFF, LEARN, ASKS](kind_, x, n, A, b, m, alpha, state, p, hp, work, B, eq, neq, es, iq, niq, iw,
+                                                     tan, part, jac, v.unsafe_offset(fixed), schemes, xt, R)
+            comptime if ASKS:
+                if asks.ended(words_):
+                    return
             nhev += 1
             for i in range(rows):  # small-loop(over the rows)
                 hp[unsafe_offset=n + i] = _nd_mul(hs[unsafe_offset=i], p[unsafe_offset=n + i])
@@ -832,8 +996,11 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
         for i in range(rows):  # small-loop(over the slacks): the rounding of the step to the floor
             d[unsafe_offset=n + i] = opt_max(d[unsafe_offset=n + i], -BOUNDARY)
         # the model's fall and the penalty
-        _curved[RULES, QUASI, DIFF, LEARN](kind_, x, n, A, b, m, alpha, state, d, hp, work, B, eq, neq, es, iq, niq, iw, tan,
-                                           part, jac, v.unsafe_offset(fixed), schemes, xt, R)
+        _curved[RULES, QUASI, DIFF, LEARN, ASKS](kind_, x, n, A, b, m, alpha, state, d, hp, work, B, eq, neq, es, iq, niq, iw, tan,
+                                                 part, jac, v.unsafe_offset(fixed), schemes, xt, R)
+        comptime if ASKS:
+            if asks.ended(words_):
+                return
         nhev += 1
         for i in range(rows):  # small-loop(over the rows)
             hp[unsafe_offset=n + i] = _nd_mul(hs[unsafe_offset=i], d[unsafe_offset=n + i])
@@ -858,17 +1025,23 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             else:
                 cn[unsafe_offset=i] = _nd_add(_nd_sub(opt_dot(C.unsafe_offset(i * n), xt, n), rb[unsafe_offset=i]), sn[unsafe_offset=i])
         comptime if RULES:
-            _rule_raw(eq, neq, est, iq, niq, iwt, xt, rawn.unsafe_offset(fixed))
+            _rule_raw_of[ASKS](eq, neq, est, iq, niq, iwt, xt, n, rawn.unsafe_offset(fixed), asks, words_)
             for i in range(rows):  # small-loop(over the rows)
                 if kind[unsafe_offset=i] == Float32(2):
                     sn[unsafe_offset=i] = -rawn[unsafe_offset=i]
                 cn[unsafe_offset=i] = _nd_add(rawn[unsafe_offset=i], sn[unsafe_offset=i])
-        var ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
+        var ft = rules_objective[ASKS](kind_, xt, n, A, b, m, alpha, gt, True, other)
+        comptime if ASKS:
+            if asks.ended(words_):
+                return
         nfev += 1
         comptime if QUASI:
             kept_learn(B, n, turn, xt, gt, qs, u, first)
         comptime if LEARN:  # (`next` is free: the conjugate gradients are done)
-            _rules_rows(eq, neq, est, iq, niq, iwt, tan, col, n, Jt, schemes, marks, xt, next)
+            _rules_rows[ASKS](eq, neq, est, iq, niq, iwt, tan, col, n, Jt, schemes, marks, xt, next, asks, words_)
+            comptime if ASKS:
+                if asks.ended(words_):
+                    return
             if _rules_visit(xl, dx, Jl, dJ, xt, Jt, rules, n):
                 paired = True
                 _rules_teach(R, n, dx, dJ, v.unsafe_offset(fixed), low, high, rs, dg, mw, untaught)
@@ -892,7 +1065,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
                             t = opt_min(t, opt_max(_nd_div(_nd_sub(-BOUNDARY, d[unsafe_offset=n + i]), di), Float32(0)))
                     for j in range(n):  # small-loop(over the variables)
                         xt[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], _nd_add(d[unsafe_offset=j], _nd_mul(t, newton[unsafe_offset=j])))
-                    _rule_raw(eq, neq, est, iq, niq, iwt, xt, rawn.unsafe_offset(fixed))
+                    _rule_raw_of[ASKS](eq, neq, est, iq, niq, iwt, xt, n, rawn.unsafe_offset(fixed), asks, words_)
                     for i in range(rows):  # small-loop(over the rows)
                         sn[unsafe_offset=i] = _nd_add(s[unsafe_offset=i], _nd_mul(s[unsafe_offset=i], _nd_add(d[unsafe_offset=n + i], _nd_mul(t, newton[unsafe_offset=n + i]))))
                         if i < fixed:
@@ -900,12 +1073,18 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
                         if kind[unsafe_offset=i] == Float32(2):
                             sn[unsafe_offset=i] = -rawn[unsafe_offset=i]
                         cn[unsafe_offset=i] = _nd_add(rawn[unsafe_offset=i], sn[unsafe_offset=i])
-                    ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
+                    ft = rules_objective[ASKS](kind_, xt, n, A, b, m, alpha, gt, True, other)
+                    comptime if ASKS:
+                        if asks.ended(words_):
+                            return
                     nfev += 1
                     comptime if QUASI:
                         kept_learn(B, n, turn, xt, gt, qs, u, first)
                     comptime if LEARN:
-                        _rules_rows(eq, neq, est, iq, niq, iwt, tan, col, n, Jt, schemes, marks, xt, next)
+                        _rules_rows[ASKS](eq, neq, est, iq, niq, iwt, tan, col, n, Jt, schemes, marks, xt, next, asks, words_)
+                        comptime if ASKS:
+                            if asks.ended(words_):
+                                return
                         if _rules_visit(xl, dx, Jl, dJ, xt, Jt, rules, n):
                             paired = True
                             _rules_teach(R, n, dx, dJ, v.unsafe_offset(fixed), low, high, rs, dg, mw, untaught)
@@ -944,6 +1123,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             var swap = state
             state = other
             other = swap
+            comptime if ASKS:
+                turned = not turned
             comptime if RULES:  # the programs at the new point: their values, their words, the rows and C C'
                 _copy(raw, rawn, rows)
                 var moved = es

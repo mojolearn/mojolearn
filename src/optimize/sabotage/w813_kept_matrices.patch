@@ -14,11 +14,11 @@ diff --git a/optimize/trust_constr_body.mojo b/optimize/trust_constr_body.mojo
 --- a/optimize/trust_constr_body.mojo
 +++ b/optimize/trust_constr_body.mojo
 @@ -728,7 +728,7 @@
-         var ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
+                 return
          nfev += 1
          comptime if QUASI:
 -            kept_learn(B, n, turn, xt, gt, qs, u, first)
 +            pass  # SABOTAGE (w813-kept-matrices): the kept Hessian never learns
          comptime if LEARN:  # (`next` is free: the conjugate gradients are done)
-             _rules_rows(eq, neq, est, iq, niq, iwt, tan, col, n, Jt, schemes, marks, xt, next)
-             if _rules_visit(xl, dx, Jl, dJ, xt, Jt, rules, n):
+             _rules_rows[ASKS](eq, neq, est, iq, niq, iwt, tan, col, n, Jt, schemes, marks, xt, next, asks, words_)
+             comptime if ASKS:

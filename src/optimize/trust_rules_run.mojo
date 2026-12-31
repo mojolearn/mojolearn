@@ -6,18 +6,24 @@ minimize's own (optimize/optimize_fn_entry.mojo admits them), the options and th
 (optimize/minimize_methods_entry.mojo). Python-free, no state; once per call."""
 from core.fn_f5_shared import f5_singles
 from checks.numerics import _nd_inf
-from optimize.difference_body import DF_EQ_HESS, DF_IQ_HESS, DF_LEN, DIFF_EXACT, DIFF_KEPT
+from optimize.asked_run import AskedObjective  # lane w1254: programs that call the library
+from optimize.asked_search import AskedProgram, AskedSolve
+from optimize.difference_body import DF_EQ_HESS, DF_EQ_JAC, DF_IQ_HESS, DF_IQ_JAC, DF_LEN, DIFF_EXACT, DIFF_KEPT
 from optimize.lent_parts import LentParts
+from optimize.search_cells import SU_ASKED_TRUST, SU_ASKED_TRUST_BOTH, SU_ASKED_TRUST_LEARN, SU_ASKED_TRUST_QUASI
 from optimize.search_cells import (
     SU_TRUST_DIFF, SU_TRUST_LEARN, SU_TRUST_QUASI, SU_TRUST_QUASI_DIFF, SU_TRUST_QUASI_LEARN, SU_TRUST_RULES,
 )
-from optimize.search_request import block_put, plan_slots, plan_values
+from optimize.search_request import block_put, plan_slots
 from optimize.search_run import SearchRun
+from optimize.trust_constr_body import TN_LEN
+from optimize.trust_rules_body import TQ_WHOLE
 from optimize.trust_rules_body import (
     TQ_A, TQ_B, TQ_BLOCK, TQ_COUNT, TQ_EQ, TQ_EQ_COUNT, TQ_IQ, TQ_IQ_COUNT, TQ_KIND, TQ_LEN, TQ_M, TQ_MAXITER, TQ_MEQ,
     TQ_KEEP, TQ_MINEQ, TQ_N, TQ_OWN, TQ_PLAN, TQ_QUASI, TQ_RULE_WORDS, TQ_SCHEMES, TQ_SA, TQ_SB, TQ_SX0, TQ_X0, trust_rules_scratch,
 )
-from optimize.usermodel_objective import OBJ_USER
+from optimize.usermodel_objective import OBJ_ASKED, OBJ_USER
+from optimize.value_objects import asked_again, rule_rows
 from optimize.words import HELD_OUTSIDE, KF_LEN, OBJ_QUADRATIC, OBJ_ROSENBROCK, TC_OUTSIDE, XI_LEN, XI_STATUS
 
 
@@ -35,8 +41,14 @@ struct TrustRules(Movable):
     var learning: List[Float32]  # the settings of the constraint's kept Hessian (KF_*), where a scheme is DIFF_KEPT
     var strict: List[Float32]   # the bounds keep_feasible holds, lower then upper, an infinity for the others (empty: none)
     var plan_words: Int  # the objective's own plan, where it is a program
+    var asked: AskedObjective     # lane w1254: the programs that call the library (`on`): the objective, which has no plan,
+    var eq_asked: AskedObjective  # and the two constraints', whose `eq` and `iq` are then row tables (asked_rules.mojo)
+    var iq_asked: AskedObjective
 
     def __init__(out self):
+        self.asked = AskedObjective()
+        self.eq_asked = AskedObjective()
+        self.iq_asked = AskedObjective()
         self.plan_words = 0
         self.steps = List[Float32]()
         self.learning = List[Float32]()
@@ -48,8 +60,11 @@ struct TrustRules(Movable):
         self.quasi = List[Float32]()
         self.schemes = List[Float32](length=DF_LEN, fill=Float32(DIFF_EXACT))
 
+    def asks(self) -> Bool:
+        return self.asked.on or self.eq_asked.on or self.iq_asked.on
+
     def given(self) -> Bool:
-        return len(self.eq) + len(self.iq) + len(self.quasi) + len(self.held) > 0 or self.differenced()
+        return len(self.eq) + len(self.iq) + len(self.quasi) + len(self.held) > 0 or self.differenced() or self.asked.on
 
     def differenced(self) -> Bool:
         """Whether the unit reads the schemes and their marks."""
@@ -131,8 +146,9 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
         a_words = n * n if p.kind == OBJ_QUADRATIC else p.m * n
         b_words = n if p.kind == OBJ_QUADRATIC else p.m
     var q = List[Int32](length=TQ_LEN, fill=Int32(0))
+    var asks = rules.asks()  # lane w1254: a program calls the library
     q[TQ_N] = Int32(n)
-    q[TQ_KIND] = Int32(p.kind)
+    q[TQ_KIND] = Int32(OBJ_ASKED if rules.asked.on else p.kind)
     q[TQ_M] = Int32(p.m)
     q[TQ_COUNT] = Int32(p.count)
     # what lies on the device stands behind every word of the host's, whose block ends before it (`parts.room`): no
@@ -156,13 +172,15 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     q[TQ_MEQ] = Int32(meq)
     q[TQ_MINEQ] = Int32(mineq)
     q[TQ_MAXITER] = Int32(maxiter)
-    var neq = plan_values(rules.eq) if len(rules.eq) > 0 else 0
-    var niq = plan_values(rules.iq) if len(rules.iq) > 0 else 0
+    var neq = rule_rows(rules.eq, rules.eq_asked.on)
+    var niq = rule_rows(rules.iq, rules.iq_asked.on)
     var slots = 0
-    if neq > 0:
+    if neq > 0 and not rules.eq_asked.on:
         slots = plan_slots(rules.eq)
-    if niq > 0:
+    if niq > 0 and not rules.iq_asked.on:
         slots = max(slots, plan_slots(rules.iq))
+    if asks:
+        slots = max(slots, neq + niq)  # (an asked program's words are its rows' values, and a difference's)
     q[TQ_EQ] = Int32(block_put(a, rules.eq))
     q[TQ_EQ_COUNT] = Int32(neq)
     q[TQ_IQ] = Int32(block_put(a, rules.iq))
@@ -196,20 +214,32 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     var work = min(maxiter, 100) * (n * (a_words + len(rules.eq) + len(rules.iq) + n) + rows * rows * (rows + n))
     var own = trust_rules_scratch(n, p.m, meq, mineq, neq, niq, 2 * slots, learned)
     q[TQ_OWN] = Int32(own)
+    if asks:
+        # lane w1254: solved in rounds (optimize/asked_search.mojo) by the asking units, whose words the ones above are
+        own += TN_LEN
+        q[TQ_OWN] = Int32(own)
+        q[TQ_WHOLE] = Int32(own + room)
+        var solve = AskedSolve[DEVICE](
+            a^, q, AskedProgram(asked_again(rules.asked), n, True),
+            AskedProgram(asked_again(rules.eq_asked), n, rules.schemes[DF_EQ_JAC] == Float32(DIFF_EXACT)),
+            AskedProgram(asked_again(rules.iq_asked), n, rules.schemes[DF_IQ_JAC] == Float32(DIFF_EXACT)), n, p.count, total,
+            2 * n + own + room, own + room, work, parts, where)
+        if bound:
+            _plan_behind[DEVICE](solve.run, p, plan_at, a_words)
+        if len(rules.quasi) >= KF_LEN:
+            if learned:
+                solve.solve[SU_ASKED_TRUST_BOTH]()
+            else:
+                solve.solve[SU_ASKED_TRUST_QUASI]()
+        elif learned:
+            solve.solve[SU_ASKED_TRUST_LEARN]()
+        else:
+            solve.solve[SU_ASKED_TRUST]()
+        return _all_held(solve.run.words(0, total), p, rules)
     var r = SearchRun[DEVICE](a^, q^, total, own + room, p.count, work, parts.room)
     r.lend(parts)
-    if bound:  # the plan's host words behind a lent array of its own
-        var apart = 0
-        for k in range(len(p.bound.at)):  # small-loop(a program's args on the device: one or two)
-            var first = p.bound.at[k] + p.bound.count[k]
-            apart += p.bound.count[k]
-            var end = a_words + p.bound.room
-            if k + 1 < len(p.bound.at):
-                end = p.bound.at[k + 1]
-            if end > first:
-                var words = List[Float32]()
-                _ = _host_words(words, p.a + 4 * (first - apart), end - first)
-                r.a.put(plan_at + first, words)
+    if bound:
+        _plan_behind[DEVICE](r, p, plan_at, a_words)
     var quasi = len(rules.quasi) >= KF_LEN
     if learned:
         if quasi:
@@ -225,7 +255,27 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
         r.run[SU_TRUST_QUASI](p.count)
     else:
         r.run[SU_TRUST_RULES](p.count)
-    var words = r.words(0, total)
+    return _all_held(r.words(0, total), p, rules)
+
+
+def _plan_behind[DEVICE: Bool](r: SearchRun[DEVICE], p: TrustData, plan_at: Int, a_words: Int) raises:
+    """The host's words of a plan (from word `plan_at` of the run's block) that stand behind a lent array of its own."""
+    var apart = 0
+    for k in range(len(p.bound.at)):  # small-loop(a program's args on the device: one or two)
+        var first = p.bound.at[k] + p.bound.count[k]
+        apart += p.bound.count[k]
+        var end = a_words + p.bound.room
+        if k + 1 < len(p.bound.at):
+            end = p.bound.at[k + 1]
+        if end > first:
+            var words = List[Float32]()
+            _ = _host_words(words, p.a + 4 * (first - apart), end - first)
+            r.a.put(plan_at + first, words)
+
+
+def _all_held(var words: List[Float32], p: TrustData, rules: TrustRules) raises -> List[Float32]:
+    """The answers' words; refused where a start stands outside what keep_feasible holds."""
+    var n = p.n
     var asked = len(rules.keep) + len(rules.strict) + len(rules.held) > 0
     for t in range(p.count if asked else 0):  # driver-loop: over the problems' status words
         if Int(words[2 * p.count * n + t * XI_LEN + XI_STATUS]) == TC_OUTSIDE:
