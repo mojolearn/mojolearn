@@ -24,6 +24,7 @@ from interpolate.piece_entry import (
     FIT_AKIMA, FIT_HERMITE, FIT_PCHIP, fn_bernstein, fn_bpoly, fn_bpoly_from_derivatives, fn_ppoly_extend, fn_cubic_spline, fn_interp, fn_interp1d, fn_local_cubic,
     fn_pchip_interpolate, fn_piece_coefficients, fn_ppoly_integrate, fn_ppoly_roots, fn_ppoly_shift,
 )
+from interpolate.places import Widened, ip_second_list
 from interpolate.rational_entry import fn_floater_hormann_weights
 from interpolate.spline_entry import (
     fn_bspline, fn_bspline_basis_element, fn_bspline_from_power_basis, fn_spline_coeffs, fn_spline_knots,
@@ -145,11 +146,11 @@ def _objects[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
     if operation == 54:
         return fn_bpoly_from_derivatives[DEVICE](a, q)
     if operation == 55:
-        return fn_bspline_basis_element(a, q)
+        return fn_bspline_basis_element[DEVICE](a, q)
     if operation == 56:
         return fn_bspline_from_power_basis[DEVICE](a, q)
     if operation == 57:
-        return fn_spline_knots(a, q)
+        return fn_spline_knots[DEVICE](a, q)
     if operation == 58:
         return fn_spline_coeffs[DEVICE](a, q)
     if operation == 60:
@@ -258,8 +259,13 @@ def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: 
         var words = List[Int](capacity=np)
         for k in range(np):  # small-loop(the request's ints, once a call)
             words.append(given[unsafe_offset=k] if k < IP_P else fn_word_int(given, k))
-        var addresses = List[Int]()  # the request's, where a real array was made a complex one beside others (`pairs`)
+        # the request's addresses, where a lent float32 array was widened (`wide`) or a real array was made a complex one
+        # beside others (`pairs`)
+        var addresses = List[Int]()
         var pairs = List[List[Float64]]()
+        var wide = Widened()
+        comptime if DEVICE:
+            wide.request(FnIntPtr(unsafe_from_address=aa), ip_second_list(operation), words, addresses)
         ip_pairs_axis(operation, FnIntPtr(unsafe_from_address=aa), words, addresses, pairs)
         var a = FnIntPtr(unsafe_from_address=aa if len(addresses) == 0 else Int(addresses.unsafe_ptr()))
         var q = FnIntPtr(unsafe_from_address=Int(words.unsafe_ptr()))
@@ -280,6 +286,7 @@ def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: 
         _ = len(words)  # read through q above, the next two through a
         _ = len(addresses)
         _ = len(pairs)
+        wide.keep()
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0
     except error:
