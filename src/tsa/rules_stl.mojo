@@ -6,6 +6,10 @@ decomposition (a loess at fixed places with fixed weights, a moving average, a d
 matrix L that the settings and the length alone say. The rows of the unit matrix, decomposed as n series by the same class with the same
 settings, are the columns of L: row i of their part is L e_i. The gradient of a loss with G in the part is G times the transpose of that.
 
+NOTHING OF THE FORWARD IS COMPUTED AGAIN. The fit applies the loess to y and keeps the three parts of y, one vector each; it never forms L,
+whose n^2 numbers no part of y tells, and neither y nor the parts enter what the backward decomposes. A transposed loess (one pass and no
+n series) would be the same map read the other way, a second body of the class's smoothing beside its own.
+
 REFUSED: robust=True, whose weights move with the series; fit(inner_iter=..) and fit(outer_iter=..), which the state does not show; a
 series of more than 512 values.
 
