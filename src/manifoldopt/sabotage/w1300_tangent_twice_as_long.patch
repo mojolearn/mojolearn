@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifoldopt_entry.mojo b/manifoldopt/manifoldopt_entry.mojo
+--- a/manifoldopt/manifoldopt_entry.mojo
++++ b/manifoldopt/manifoldopt_entry.mojo
+@@ -350,3 +350,3 @@
+         var scale = s.tape.map(square, 1, MF_ROOT_BELOW)
+-        s.tape.line(dst, -1, dst, words, 1.0, scale)
++        s.tape.line(dst, -1, dst, words, 2.0, scale)  # SABOTAGE (w1300-tangent-twice-as-long)
+     s.tape.end()

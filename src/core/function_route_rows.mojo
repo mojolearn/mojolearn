@@ -90,6 +90,8 @@ from interpolative.function_rows_interpolative import (
 )
 # lane w1234: finite elements (fem/fem_entry.mojo; the unit fem serves it and holds nothing else)
 from fem.function_rows_fem import fn_fem_route_serves, fn_fem_route, FN_FEM_ROUTE_TABLES
+# lane w1299: controlled differential equations (cde/cde_entry.mojo; the unit cde serves it and holds nothing else)
+from cde.function_rows_cde import fn_cde_route_serves, fn_cde_route, FN_CDE_ROUTE_TABLES
 # lane F3b: fft, decomposition functions
 from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
 # the FFT table (moved out of f3b unchanged by lane untangle2-map: the signal unit serves it)
@@ -213,6 +215,8 @@ from dae.function_rows_dae import fn_dae_route_serves, fn_dae_route, FN_DAE_ROUT
 from dde.function_rows_dde import fn_dde_route_serves, fn_dde_route, FN_DDE_ROUTE_TABLES
 # lane w1239: the orthogonal distance regression (odr/odr_fn_entry.mojo; the unit odr serves it and holds nothing else)
 from odr.function_rows_odr import fn_odr_route_serves, fn_odr_route, FN_ODR_ROUTE_TABLES
+# lane w1296: control (control/linear_fn_entry.mojo, traj_fn_entry.mojo; the unit control serves both tables and holds nothing else)
+from control.function_rows_control import fn_control_route_serves, fn_control_route, FN_CONTROL_ROUTE_TABLES
 # lane w1240: the numerical derivatives (differentiate/differentiate_entry.mojo; the unit differentiate serves them and holds nothing else)
 from differentiate.function_rows_differentiate import (
     fn_differentiate_route_serves, fn_differentiate_route, FN_DIFFERENTIATE_ROUTE_TABLES,
@@ -225,15 +229,23 @@ from optimize.function_rows_elementwise import (
 from orthopoly.function_rows_orthopoly import fn_orthopoly_route_serves, fn_orthopoly_route, FN_ORTHOPOLY_ROUTE_TABLES
 # lane w1237: stats.sampling (sampling/sampling_entry.mojo; the unit sampling serves it and holds nothing else)
 from sampling.function_rows_sampling import fn_sampling_route_serves, fn_sampling_route, FN_SAMPLING_ROUTE_TABLES
+# lane w1298: variational inference (vi/vi_fn_entry.mojo; the unit vi serves it and holds nothing else)
+from vi.function_rows_vi import fn_vi_route_serves, fn_vi_route, FN_VI_ROUTE_TABLES
 # lane w1243: scipy.constants' functions (constants/constants_entry.mojo; the unit constants), scipy.io's files (formats/io_entry.mojo;
 # the unit fileio) and the pictures' coordinates (plots/plots_entry.mojo; the unit plots); each unit holds nothing else
 from constants.function_rows_constants import fn_constants_route_serves, fn_constants_route, FN_CONSTANTS_ROUTE_TABLES
 from formats.function_rows_io import fn_io_route_serves, fn_io_route, FN_IO_ROUTE_TABLES
 from plots.function_rows_plots import fn_plots_route_serves, fn_plots_route, FN_PLOTS_ROUTE_TABLES
+# lane w1292: the identification of dynamics (sindy/sindy_entry.mojo; the unit sindy serves it and holds nothing else)
+from sindy.function_rows_sindy import fn_sindy_route_serves, fn_sindy_route, FN_SINDY_ROUTE_TABLES
 # lane w1294: global sensitivity analysis (sensitivity/entry.mojo; the unit sensitivity serves it and holds nothing else)
 from sensitivity.function_rows_sensitivity import fn_sensitivity_route_serves, fn_sensitivity_route, FN_SENSITIVITY_ROUTE_TABLES
 # lane w1295: the convex layers (cvxlayers/cvxlayers_fn_entry.mojo; the unit cvxlayers serves them and holds nothing else)
 from cvxlayers.function_rows_cvxlayers import fn_cvxlayers_route_serves, fn_cvxlayers_route, FN_CVXLAYERS_ROUTE_TABLES
+# lane w1300: optimization over manifolds (manifoldopt/manifoldopt_entry.mojo; the unit manifoldopt serves it and holds nothing else)
+from manifoldopt.function_rows_manifoldopt import (
+    fn_manifoldopt_route_serves, fn_manifoldopt_route, FN_MANIFOLDOPT_ROUTE_TABLES,
+)
 # lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
 # holds nothing else)
 from decomposition.function_rows_operands import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
@@ -253,6 +265,10 @@ from core.function_rows_verify_commands import (
 from signal.function_rows_special import fn_special_route_serves, fn_special_route, FN_SPECIAL_ROUTE_TABLES
 # lane w1290: Bayesian optimization (bayesopt/bayesopt_fn_entry.mojo; the unit bayesopt serves it and holds nothing else)
 from bayesopt.function_rows_bayesopt import fn_bayesopt_route_serves, fn_bayesopt_route, FN_BAYESOPT_ROUTE_TABLES
+# lane w1293: dynamic mode decomposition (dmd/dmd_fn_entry.mojo; the unit dmd serves it and holds nothing else)
+from dmd.function_rows_dmd import fn_dmd_route_serves, fn_dmd_route, FN_DMD_ROUTE_TABLES
+# lane w1297: polynomial chaos expansions (pce/pce_fn_entry.mojo; the unit pce serves them and holds nothing else)
+from pce.function_rows_pce import fn_pce_route_serves, fn_pce_route, FN_PCE_ROUTE_TABLES
 
 #: The metrics tables (core/function_route.mojo's own before the move; the refusal's words name them first).
 comptime FUNCTION_ROUTE_OWN_TABLES = FN_METRICS_ROUTE_TABLES
@@ -427,6 +443,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_dde_route(table)
     if fn_odr_route_serves(table):
         return fn_odr_route(table)
+    if fn_control_route_serves(table):
+        return fn_control_route(table)
     if fn_elementwise_route_serves(table):
         return fn_elementwise_route(table)
     if fn_sampling_route_serves(table):
@@ -468,15 +486,28 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_io_route(table)
     if fn_plots_route_serves(table):  # lane w1243
         return fn_plots_route(table)
+    if fn_sindy_route_serves(table):  # lane w1292
+        return fn_sindy_route(table)
     if fn_sensitivity_route_serves(table):  # lane w1294
         return fn_sensitivity_route(table)
     if fn_cvxlayers_route_serves(table):  # lane w1295
         return fn_cvxlayers_route(table)
     if fn_bayesopt_route_serves(table):  # lane w1290
         return fn_bayesopt_route(table)
+    if fn_dmd_route_serves(table):  # lane w1293
+        return fn_dmd_route(table)
+    if fn_cde_route_serves(table):  # lane w1299
+        return fn_cde_route(table)
+    if fn_pce_route_serves(table):  # lane w1297
+        return fn_pce_route(table)
+    if fn_vi_route_serves(table):  # lane w1298
+        return fn_vi_route(table)
+    if fn_manifoldopt_route_serves(table):  # lane w1300
+        return fn_manifoldopt_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_BAYESOPT_ROUTE_TABLES
+        + ", " + FN_PCE_ROUTE_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
         + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_TAILS_FURTHER_ROUTE_TABLES
         + ", " + FN_TAILS_LAST_ROUTE_TABLES + ", " + FN_STATS_DIST_ROUTE_TABLES + ", " + FN_DIST_FURTHER_ROUTE_TABLES
@@ -485,6 +516,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_UTILS_ROUTE_TABLES + ", " + FN_SVMLIGHT_ROUTE_TABLES + ", " + FN_FP8_ROUTE_TABLES + ", "
         + FN_FP64_ROUTE_TABLES + ", " + FN_SPARSE_MAKE_ROUTE_TABLES + ", " + FN_ROTATION_ROUTE_TABLES + ", " + FN_SDE_ROUTE_TABLES + ", "
         + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", " + FN_ODR_ROUTE_TABLES + ", " + FN_DIFFERENTIATE_ROUTE_TABLES + ", "
+        + FN_CONTROL_ROUTE_TABLES + ", "
         + FN_FP64_ROUTE_TABLES + ", " + FN_SPARSE_MAKE_ROUTE_TABLES + ", " + FN_SPARSE_ARRAYS_ROUTE_TABLES + ", "
         + FN_ROTATION_ROUTE_TABLES + ", " + FN_SDE_ROUTE_TABLES + ", "
         + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", " + FN_DIFFERENTIATE_ROUTE_TABLES + ", "
@@ -513,4 +545,9 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_OPTIMIZE_SEARCH_ROUTE_TABLES + ", " + FN_INTERPOLATE_ROUTE_TABLES + ", " + FN_OPERATORS_ROUTE_TABLES
         + ", " + FN_MULTIGRID_ROUTE_TABLES + ", " + FN_CATALOG_ROUTE_TABLES + ", " + FN_INTERPOLATIVE_ROUTE_TABLES
         + ", " + FN_FEM_ROUTE_TABLES
-        + ", " + FN_CVXLAYERS_ROUTE_TABLES)
+        + ", " + FN_CVXLAYERS_ROUTE_TABLES
+        + ", " + FN_DMD_ROUTE_TABLES
+        + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_CDE_ROUTE_TABLES
+        + ", " + FN_SINDY_ROUTE_TABLES + ", " + FN_CVXLAYERS_ROUTE_TABLES
+        + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_VI_ROUTE_TABLES
+        + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_MANIFOLDOPT_ROUTE_TABLES)

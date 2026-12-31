@@ -1,0 +1,9 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -153,4 +153,4 @@
+         var a = t.solved(x, u, m.n, m.n)
+         var b = t.solved(x, v, m.n, m.n)
+-        var bt = t.turned(b, m.n, m.n)
++        var bt = t.turned(v if b >= 0 else b, m.n, m.n)  # SABOTAGE (w1300-metric-half-read)
+         t.inner(dst, a, bt, words)

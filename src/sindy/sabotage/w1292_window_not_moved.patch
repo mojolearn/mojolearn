@@ -1,0 +1,10 @@
+diff --git a/sindy/cells.mojo b/sindy/cells.mojo
+--- a/sindy/cells.mojo
++++ b/sindy/cells.mojo
+@@ -245,5 +245,5 @@
+     if boundary and a.i7 == 0:
+         if a.i9 == 0:
+             size = a.i5
+-        first = 0 if 2 * (u - low) < count else count - size
++        first = 0  # SABOTAGE (w1292-window-not-moved)
+     var row = w.unsafe_offset(a.i3 + u * WN_LEN)

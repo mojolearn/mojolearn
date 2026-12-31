@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -412,4 +412,4 @@
+         var first = ddiv(b[unsafe_offset=u], dmul(variance, dsqrt(variance)))
+-        var second = dmul(d1[unsafe_offset=2 * k], ddiv(gamma, variance))
++        var second = D64_ZERO  # SABOTAGE w1297-moment-variance-held
+         return dmul(dmul(_THREE, c[unsafe_offset=k]), dsub(first, second))
+     elif KIND == ST_KURT:  # d1: the kurtosis and the variance; b: u

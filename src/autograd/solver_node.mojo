@@ -40,7 +40,8 @@ THE FAMILIES' ROWS (each written with the reading of the family's backward; the 
                           restarted at a kept state chooses other lengths); dae.solve_dae (dae/pull_body.mojo: BDF's
                           backward differences and their order are the state between two steps, and they are what a row
                           holds); dde.solve_dde (dde/pull_body.mojo: a later step reads an EARLIER step's row through the
-                          delay, so every row is an operand of the steps after it); pde.shallow_water and
+                          delay, so every row is an operand of the steps after it); cde.cdeint (cde/pull_body.mojo: a kept
+                          step holds its slopes, the controller's lengths are solve_ivp's own); pde.shallow_water and
                           pde.spectral_burgers (pde/rules_field_steps.mojo: the rule writes the steps again as a program,
                           which keeps every value to its end).
   SOLVER_HOLDS_INTERVALS  nothing of the steps: the ANSWERED states alone, which are the node's own value, and each
@@ -245,7 +246,7 @@ def solver_row(name: String) -> SolverRow:
         return SolverRow(SOLVER_HOLDS_ANSWER, SOLVER_DEFAULT_ALL, 1, 0, False)
     if name == "sde.sdeint":
         return SolverRow(SOLVER_HOLDS_STRIDE, SOLVER_DEFAULT_ALL, 1, 0, False)
-    if name == "integrate.solve_ivp" or name == "dae.solve_dae" or name == "dde.solve_dde":
+    if name == "integrate.solve_ivp" or name == "dae.solve_dae" or name == "dde.solve_dde" or name == "cde.cdeint":
         return SolverRow(SOLVER_HOLDS_STEPS, SOLVER_DEFAULT_ALL, 1, 0, False)
     if name == "integrate.odeint":
         return SolverRow(SOLVER_HOLDS_INTERVALS, SOLVER_DEFAULT_ALL, 1, 0, False)

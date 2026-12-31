@@ -1,0 +1,8 @@
+diff --git a/control/traj_cells.mojo b/control/traj_cells.mojo
+--- a/control/traj_cells.mojo
++++ b/control/traj_cells.mojo
+@@ -385,3 +385,3 @@
+                 w[unsafe_offset=square + c * z + r] = element
+-            w[unsafe_offset=slope + r] = dot_from(w, fz + r, z, value + n * n, 1, n, w[unsafe_offset=gradients + place * z + r])
++            w[unsafe_offset=slope + r] = w[unsafe_offset=gradients + place * z + r]  # SABOTAGE (w1296-value-unread)
+         var gain = ci(h, CW_GAIN) + (b * T + stage) * m * (1 + n)

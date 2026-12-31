@@ -1,0 +1,10 @@
+diff --git a/cde/solve_entry.mojo b/cde/solve_entry.mojo
+--- a/cde/solve_entry.mojo
++++ b/cde/solve_entry.mojo
+@@ -326,5 +326,5 @@
+         plan = stepper_checked(given.take(where, stepper_wrong("func")), "func", n, k, where, False)
+     var answered = um_plan_header(plan, UH_OUTN)
+-    if answered != n * path.channels:
++    if answered % n != 0:  # SABOTAGE (w1299-matrix-unchecked)
+         raise Error("ValueError: " + where + ": the program of func answers " + String(answered) + " values; the vector field is a matrix of "
+                     + String(n) + " rows, one a component of z, and " + String(path.channels) + " columns, one a channel of X: " + String(n * path.channels))

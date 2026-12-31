@@ -114,6 +114,19 @@ struct RowAnswers(Movable):
             _ = packed^
         return home^
 
+    def told(mut self, vectors: Int, stride: Int, count: Int) raises -> List[Float32]:
+        """The rows of a kept call as its entry reads them on the host (lane w1278): `count` rows of `stride` words in
+        their places, of which the first `vectors` words a row, the vectors that the RESULT keeps on the device, are
+        zeros that nobody reads, and the others are the run's (`numbers`: one launch, one wait). The entry read every
+        row whole before, the kept vectors among them."""
+        var own = stride - vectors
+        var home = self.numbers(vectors, own, stride, count)
+        var words = List[Float32](length=max(stride * count, 1), fill=Float32(0))
+        for t in range(count):  # driver-loop: over the rows (a start's, a problem's)
+            for k in range(own):  # small-loop(one row's own words: a handful)
+                words[t * stride + vectors + k] = home[t * own + k]
+        return words^
+
     def give(mut self, mut fields: List[ResultArray]) raises:
         """The queue's one wait, then every field made here in its place. Nothing for a call lent nothing (one test)."""
         if not self.there:

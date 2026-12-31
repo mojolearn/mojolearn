@@ -1,0 +1,8 @@
+diff --git a/control/horizon.mojo b/control/horizon.mojo
+--- a/control/horizon.mojo
++++ b/control/horizon.mojo
+@@ -176,3 +176,3 @@
+             if row < first:
+-                low = u[unsafe_offset=Int(i[unsafe_offset=HW_ULO]) + row]
++                low = u[unsafe_offset=Int(i[unsafe_offset=HW_UHI]) + row]  # SABOTAGE (w1296-lower-bound-as-upper)
+                 high = u[unsafe_offset=Int(i[unsafe_offset=HW_UHI]) + row]

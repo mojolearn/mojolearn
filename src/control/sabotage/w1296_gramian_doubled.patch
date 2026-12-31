@@ -1,0 +1,7 @@
+diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
+--- a/control/linear_fn_entry.mojo
++++ b/control/linear_fn_entry.mojo
+@@ -285,2 +285,2 @@
+-    w = c.run.scaled(c.run.plus(w, c.run.kit.transpose(w)), 0.5)
++    w = c.run.scaled(c.run.plus(w, c.run.kit.transpose(w)), 1.0)  # SABOTAGE (w1296-gramian-doubled)
+     if kind >= 2:

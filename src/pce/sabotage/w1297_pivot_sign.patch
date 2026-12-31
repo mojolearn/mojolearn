@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -207,4 +207,4 @@
+             var fresh = dsub(one[unsafe_offset=k], middle)
+             if k > 0:
+-                fresh = dsub(fresh, ddiv(two[unsafe_offset=k], pivot))
++                fresh = dadd(fresh, ddiv(two[unsafe_offset=k], pivot))  # SABOTAGE w1297-pivot-sign
+             if dlt(fresh, _LEAST) and dgt(fresh, dneg(_LEAST)):

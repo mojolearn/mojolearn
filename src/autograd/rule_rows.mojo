@@ -67,7 +67,9 @@ from mcrisk.rule_rows_mcrisk import rule_rows_mcrisk
 from sde.rule_rows_sde import rule_rows_sde
 from dae.rule_rows_dae import rule_rows_dae
 from dde.rule_rows_dde import rule_rows_dde
+from cde.rule_rows_cde import rule_rows_cde
 from odr.rule_rows_odr import rule_rows_odr
+from control.rules_control import rule_rows_control
 from differentiate.rule_rows_differentiate import rule_rows_differentiate
 from optimize.rule_rows_elementwise import rule_rows_elementwise
 from orthopoly.rules_orthopoly import rule_rows_orthopoly
@@ -75,8 +77,10 @@ from sampling.rule_rows_sampling import rule_rows_sampling
 from sensitivity.rules_sensitivity import rule_rows_sensitivity
 from constants.rules_constants import rule_rows_constants
 from plots.rules_plots import rule_rows_plots
+from manifoldopt.rules_manifoldopt import rule_rows_manifoldopt
 from multigrid.rules_multigrid import rule_rows_multigrid
 from fem.rules_fem import rule_rows_fem
+from sindy.rules_sindy import rule_rows_sindy
 from cvxlayers.rules_cvxlayers import rule_rows_cvxlayers
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_metrics import rule_rows_metrics
@@ -99,9 +103,12 @@ from training.rule_rows_optim import rule_rows_optim
 from training.rule_rows_shards import rule_rows_shards
 from training.rule_rows_training import rule_rows_training
 from tsa.rule_rows_tsa import rule_rows_tsa
+from vi.rules_vi import rule_rows_vi
 from x_linear.rule_rows_linear import rule_rows_linear
 from x_prep.rule_rows_utils import rule_rows_utils
 from bayesopt.rules_bayesopt import rule_rows_bayesopt
+from dmd.rules_dmd import rule_rows_dmd
+from pce.rules_pce import rule_rows_pce
 
 
 def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
@@ -228,9 +235,13 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_dde(operation, ask, made):  # the delay equations' (unit dde)
         return
+    if rule_rows_cde(operation, ask, made):  # the controlled equations' (unit cde)
+        return
     if rule_rows_fem(operation, ask, made):  # the finite element forms' (unit fem)
         return
     if rule_rows_odr(operation, ask, made):  # the orthogonal distance regression's (unit odr)
+        return
+    if rule_rows_control(operation, ask, made):  # control's (unit control)
         return
     if rule_rows_differentiate(operation, ask, made):  # the numerical derivatives' (unit differentiate)
         return
@@ -244,9 +255,15 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_plots(operation, ask, made):  # the pictures' coordinates (unit plots)
         return
+    if rule_rows_sindy(operation, ask, made):  # the identification of dynamics' (unit sindy)
+        return
     if rule_rows_sensitivity(operation, ask, made):  # the sensitivity indices' and samples' (unit sensitivity)
         return
     if rule_rows_cvxlayers(operation, ask, made):  # the convex programs' and the projections' (unit cvxlayers)
+        return
+    if rule_rows_vi(operation, ask, made):  # variational inference's (unit vi)
+        return
+    if rule_rows_manifoldopt(operation, ask, made):  # optimization over manifolds' (unit manifoldopt)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
         return
@@ -271,6 +288,10 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_cluster(operation, ask, made):  # the bandwidth's and whiten's (unit cluster)
         return
     if rule_rows_bayesopt(operation, ask, made):  # the posterior's and the acquisition functions' (unit bayesopt)
+        return
+    if rule_rows_dmd(operation, ask, made):  # the dynamic mode decompositions' (unit dmd)
+        return
+    if rule_rows_pce(operation, ask, made):  # the polynomial chaos expansions' (unit pce)
         return
     if _asked_of_classes(operation, ask, made):
         return

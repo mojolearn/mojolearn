@@ -1,0 +1,10 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -184,5 +184,5 @@
+         v = add(v, mul(_at(spec, w, VO_DG)[unsafe_offset=i], e[unsafe_offset=0]))
+     elif kind == GK_NORMAL:
+-        v = add(v, mul(c[unsafe_offset=nd + i], e[unsafe_offset=i]))
++        v = add(v, e[unsafe_offset=i])  # SABOTAGE (w1298-noise-unscaled)
+     elif kind == GK_FULL:
+         v = add(v, dot4(c.unsafe_offset(nd + tri_place(i, 0)), e, i + 1))

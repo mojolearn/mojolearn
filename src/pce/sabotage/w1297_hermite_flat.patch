@@ -1,0 +1,9 @@
+diff --git a/pce/recurrence.mojo b/pce/recurrence.mojo
+--- a/pce/recurrence.mojo
++++ b/pce/recurrence.mojo
+@@ -85,4 +85,4 @@
+             made.one[k] = _diagonal[NODES_HERMITE](k, D64_ONE, D64_ZERO)
+             if k > 0:
+-                made.two[k] = _square[NODES_HERMITE](k, D64_ONE, D64_ZERO)
++                made.two[k] = D64_ONE  # SABOTAGE w1297-hermite-flat
+         return True

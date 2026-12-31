@@ -1,0 +1,7 @@
+--- a/dmd/rules_dmd.mojo
++++ b/dmd/rules_dmd.mojo
+@@ -358,3 +358,3 @@
+         var move = s.p.reshape(_step(s, e), [1, wide, 1])
+-        made = s.p.add(made, s.p.mul(_times(s, known, s.p.reshape(slope, [r, 1, 2])), move))
++        made = s.p.sub(made, s.p.mul(_times(s, known, s.p.reshape(slope, [r, 1, 2])), move))  # SABOTAGE w1293-rule-time-still: time runs back
+     return made

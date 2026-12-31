@@ -8,7 +8,7 @@ Schema: `src/core/schema/functions/special_orthopoly.json`; table `mojolearn.spe
 |---|---|
 | `families.mojo` | each family's differential equation, weight function, leading coefficient, norm and body of values |
 | `cells.mojo` | one unit of each step, called alike by the host's loop and by the kernel |
-| `run.mojo` | the arrays of one call and the steps over them, on the host's cores or as one launch each |
+| `core/cell_call.mojo` | the arrays of one call and the steps over them, on the host's cores or as one launch each (shared with `pce/`) |
 | `orthopoly_fn_entry.mojo` | the thirty-six operations |
 | `rules_orthopoly.mojo` | the derivative rules |
 

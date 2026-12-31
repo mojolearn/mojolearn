@@ -1,0 +1,7 @@
+--- a/dmd/fit.mojo
++++ b/dmd/fit.mojo
+@@ -201,3 +201,3 @@
+     var rows = min(kit.c(x.re), m)
+-    if ask.compress == DM_GIVEN:
++    if ask.compress == DM_GIVEN and m < 0:  # SABOTAGE w1293-matrix-ignored: drawn rows for the caller's matrix
+         return mx_mul(kit, KitPair(ask.compressor, -1), x)

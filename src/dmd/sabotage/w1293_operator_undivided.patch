@@ -1,0 +1,7 @@
+--- a/dmd/fit.mojo
++++ b/dmd/fit.mojo
+@@ -399,3 +399,3 @@
+         var turned = mx_mul(kit, f.u, y_in, hx=True)
+-        var operator = dm_over(kit, mx_mul(kit, turned, f.v), under)
++        var operator = mx_mul(kit, turned, f.v)  # SABOTAGE w1293-operator-undivided: the singular values are left in the operator
+         if ask.both_ways:

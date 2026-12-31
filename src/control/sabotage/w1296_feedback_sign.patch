@@ -1,0 +1,8 @@
+diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
+--- a/control/linear_fn_entry.mojo
++++ b/control/linear_fn_entry.mojo
+@@ -429,3 +429,3 @@
+     if not gain:
+-        var ec = c.run.scaled(c.run.kit.take_cols(back, two.m, two.m + two.n), sign)
++        var ec = c.run.kit.take_cols(back, two.m, two.m + two.n)  # SABOTAGE (w1296-feedback-sign)
+         a = _corners(c, a, c.run.times(one.b, ec), c.run.times(two.b, seen), c.run.plus(two.a, c.run.times(c.run.times(two.b, one.d), ec)))

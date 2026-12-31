@@ -1,0 +1,12 @@
+diff --git a/mcrisk/mcrisk_fn_entry.mojo b/mcrisk/mcrisk_fn_entry.mojo
+--- a/mcrisk/mcrisk_fn_entry.mojo
++++ b/mcrisk/mcrisk_fn_entry.mojo
+@@ -285,7 +285,7 @@
+     # no CPU library does), and the paths are then written into the RESULT's own device words (MC_SDE_THERE) and stay.
+     # Before, they came home and a session sent them up again to read them. One int test a call
+     var shape = mcrisk_sde_shape(model, n_paths, n_steps)
+-    var keeps = q[unsafe_offset=_I_ANSWERS] != 0
++    var keeps = False  # SABOTAGE (w1278-simulated-paths-come-home-gpu)
+     var there = LentAnswers(keeps)
+     var at = 0
+     if keeps:
