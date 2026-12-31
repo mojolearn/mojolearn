@@ -1,0 +1,10 @@
+diff --git a/fem/forms.mojo b/fem/forms.mojo
+--- a/fem/forms.mojo
++++ b/fem/forms.mojo
+@@ -574,5 +574,5 @@
+                     var beta = fe_field(i, u, c, vmode, vel, c.d, k, row)
+                     reached = dadd(reached, dmul(both, dmul(beta, u.load(g + 3 * b + k))))
+-                    fe_field_back(u, c, vmode, vbar, c.d, k, row, dmul(dmul(w, both), u.load(g + 3 * b + k)))
++                    fe_field_back(u, c, vmode, vbar, c.d, k, row, D64_ZERO)  # SABOTAGE (w1234-pull-velocity-dropped)
+                     fe_add(u, gb + 3 * b + k, dmul(dmul(w, both), beta))
+             fe_field_back(u, c, mode, cbar, comps, 0, row, dmul(dmul(w0, p), reached))
