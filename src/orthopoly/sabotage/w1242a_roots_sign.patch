@@ -1,0 +1,7 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -425,2 +425,2 @@
+-    var value = pull
++    var value = z_sub(z_of(D64_ZERO), pull)  # SABOTAGE w1242a-roots-sign: the root moves the other way
+     var square = at

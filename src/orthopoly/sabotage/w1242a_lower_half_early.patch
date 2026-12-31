@@ -1,0 +1,8 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -582,3 +582,3 @@
+         if t < narrow:
+-            value = _behind(a, first + power - 1 + t)
++            value = _behind(a, first + power - 2 + t)  # SABOTAGE w1242a-lower-half-early
+         else:
