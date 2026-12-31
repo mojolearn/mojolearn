@@ -132,6 +132,9 @@ def _product_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
     var grad_at = call.array("grad")
     if not r.wants(grad_at):
         return True  # (another argument alone asks for a gradient: refused by its name)
+    for k in range(len(allowed)):  # small-loop(the arguments): one tensor given as grad and as another has more to its gradient than this
+        if allowed[k] != "grad" and call.array(allowed[k]) == grad_at:
+            return False
     var dims = call.in_shapes[grad_at].dims()
     var level = List[Int](length=len(dims), fill=1)  # one number against every axis
     if call.output == 1:
