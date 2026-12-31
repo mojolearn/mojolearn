@@ -41,8 +41,10 @@ from checks.numerics import pow2_f32
 from checks.numerics_int15 import dequant_int15_pinned
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.f16_widen import f16_bits_to_f32, f16_bits_to_f32_bits
-from gemm.operand_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I8, operand_strides, operand_is_integer
-from gemm.host.operand_host import operand_pack_host_run, operand_product_native
+from gemm.operand_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I4, OPERAND_I8, operand_strides, operand_is_integer
+from gemm.host.operand_host import (
+    int4_rows_gemm_native, int4_rows_pack_native, int4_rows_unpack_native, operand_pack_host_run, operand_product_native,
+)
 from gemm.host.gemm_int15_oracle import quantize_rows_int15
 from gemm.host.gemm_lowbit_oracle import gemm_bf16_both_oracle, narrow_bf16, quantize_rows_int8, widen_bf16
 from gemm.host.linalg_native import gemm_native
@@ -152,6 +154,36 @@ def _decoded[KIND: Int](x: List[Float32], count: Int) raises -> List[Float32]:
     return out^
 
 
+struct _Int4(Movable):
+    """The 4-bit integers of the `count` numbers of `x` from `first`, one group with one exponent, by another body than the
+    product's: the exponent found by halving and doubling a power of two in Float64, the nearest integer by its distance."""
+    var q: List[Int]
+    var e: Int
+
+    def __init__(out self, x: List[Float32], first: Int, count: Int):
+        var largest = Float64(0)
+        for i in range(first, first + count):  # small-loop(a fixture's group)
+            largest = max(largest, abs(Float64(x[i])))
+        var e = 0
+        var unit = Float64(1)
+        while largest > 0 and largest >= 8 * unit:
+            unit *= 2
+            e += 1
+        while largest > 0 and largest < 4 * unit:
+            unit *= 0.5
+            e -= 1
+        self.e = e
+        self.q = List[Int](capacity=count)
+        for i in range(first, first + count):  # small-loop(a fixture's group)
+            var v = abs(Float64(x[i])) / unit  # (exact: a power of two)
+            var code = Int(v)
+            var over = v - Float64(code)
+            if over > 0.5 or (over == 0.5 and code % 2 == 1):
+                code += 1
+            code = min(code, 7)
+            self.q.append(-code if x[i] < 0 else code)
+
+
 def _int_product[KIND: Int](
     a: List[Float32], b: List[Float32], m: Int, n: Int, k: Int, op: Int
 ) raises -> List[Float32]:
@@ -168,6 +200,15 @@ def _int_product[KIND: Int](
                 for p in range(k):
                     total += Int64(qa.q[i * strides[0] + p * strides[1]]) * Int64(qb.q[p * strides[2] + j * strides[3]])
                 out[i * n + j] = dequant_int8_pinned(Int32(total), Int(qa.e[0]) + Int(qb.e[0]))
+    elif KIND == OPERAND_I4:
+        var qa = _Int4(a, 0, m * k)
+        var qb = _Int4(b, 0, n * k)
+        for i in range(m):  # small-loop(a fixture's product)
+            for j in range(n):
+                var total = 0
+                for p in range(k):
+                    total += qa.q[i * strides[0] + p * strides[1]] * qb.q[p * strides[2] + j * strides[3]]
+                out[i * n + j] = dequant_int8_pinned(Int32(total), qa.e + qb.e)
     else:
         var qa = quantize_rows_int15(a, 1, m * k)
         var qb = quantize_rows_int15(b, 1, n * k)
@@ -254,6 +295,65 @@ def test_by_hand() raises:
     # 1.3984375, 1.5, 0.5 and 100; ones have the exponent -13 and the codes 8192: 103.3984375, exact
     _same("the int15 product of (1.4, 1.5, 0.5, 100) and ones", _host_product(OPERAND_I15, mixed, four, 1, 1, 4, OP_NN),
           [Float32(103.3984375)])
+    # int4: (1.4, 1.5, 0.5, 7.5) has the exponent 0: the codes 1, 2, 0 and 7 (7.5 is a tie, to the even 8, held to 7); ones
+    # have the exponent -2 and the codes 4: 10 * 4 / 4 = 10
+    var small: List[Float32] = [1.4, 1.5, 0.5, 7.5]
+    _same("the int4 product of (1.4, 1.5, 0.5, 7.5) and ones", _host_product(OPERAND_I4, small, four, 1, 1, 4, OP_NN),
+          [Float32(10.0)])
+
+
+def test_rows_of_int4() raises:
+    """linalg.quantize_int4, dequantize_int4 and matmul_int4 on the host column against `_Int4` a row at a time: rows of an
+    odd count and of 130, magnitudes a power of two apart from row to row, and an operand given as numbers or as codes."""
+    var state = UInt32(1319)
+    var widths: List[Int] = [1, 5, 33, 130]
+    for w in range(len(widths)):  # small-loop(the widths)
+        var k = widths[w]
+        var bytes = (k + 1) // 2
+        var m = 3
+        var n = 4
+        var a = _values(m * k, state, Float32(3.0))
+        var b = _values(n * k, state, Float32(0.75))
+        for i in range(k):  # small-loop(a fixture's row)
+            a[k + i] = a[k + i] * Float32(16.0)
+            b[2 * k + i] = b[2 * k + i] * Float32(0.125)
+        var codes = List[UInt8](length=m * bytes, fill=UInt8(255))
+        var exponents = List[Int32](length=m, fill=Int32(0))
+        _ = int4_rows_pack_native(
+            [Int(codes.unsafe_ptr()), Int(exponents.unsafe_ptr()), Int(a.unsafe_ptr())], [m, k])
+        var back = List[Float32](length=m * k, fill=Float32(0.0))
+        _ = int4_rows_unpack_native(
+            [Int(back.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(exponents.unsafe_ptr())], [m, k])
+        var want_back = List[Float32](length=m * k, fill=Float32(0.0))
+        var want = List[Float32](length=m * n, fill=Float32(0.0))
+        for i in range(m):  # small-loop(a fixture's rows)
+            var qa = _Int4(a, i * k, k)
+            require(Int(exponents[i]) == qa.e, "int4 rows of " + String(k) + ": row " + String(i) + " has the exponent "
+                    + String(exponents[i]) + ", expected " + String(qa.e))
+            for p in range(k):
+                want_back[i * k + p] = Float32(qa.q[p]) * pow2_f32(qa.e)
+            for j in range(n):
+                var qb = _Int4(b, j * k, k)
+                var total = 0
+                for p in range(k):
+                    total += qa.q[p] * qb.q[p]
+                want[i * n + j] = Float32(total) * pow2_f32(qa.e + qb.e)
+        _same("int4 rows of " + String(k) + " there and back", back, want_back)
+        if k % 2 == 1:
+            require(codes[bytes - 1] < 16, "an odd row of int4 codes leaves its last high half 0")
+        var by_numbers = List[Float32](length=m * n, fill=Float32(0.0))
+        _ = int4_rows_gemm_native(
+            [Int(by_numbers.unsafe_ptr()), Int(a.unsafe_ptr()), 0, Int(b.unsafe_ptr()), 0], [m, n, bytes, k, k])
+        _same("the int4 product of rows of " + String(k), by_numbers, want)
+        var by_codes = List[Float32](length=m * n, fill=Float32(0.0))
+        _ = int4_rows_gemm_native(
+            [Int(by_codes.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(exponents.unsafe_ptr()), Int(b.unsafe_ptr()), 0],
+            [m, n, bytes, 0, k])
+        _same("the int4 product of codes by rows of " + String(k), by_codes, want)
+        _ = len(a)  # read through their addresses above
+        _ = len(b)
+        _ = len(codes)
+        _ = len(exponents)
 
 
 # ---- the product's contract
@@ -283,6 +383,7 @@ def test_product_contract() raises:
     _contract[MX_E2M1]("fp4")
     _contract[OPERAND_I8]("int8")
     _contract[OPERAND_I15]("int15")
+    _contract[OPERAND_I4]("int4")
 
 
 def test_bf16_is_the_profile() raises:
@@ -338,6 +439,8 @@ def _integer_ends(kind: Int, name: String) raises:
 def test_the_ends_of_the_integer_formats() raises:
     _integer_ends(OPERAND_I8, "int8")
     _integer_ends(OPERAND_I15, "int15")
+    # (int4, by the same hand: e_a = -122 and the codes 4 and 6, e_b = -2 and the codes 4: 40 * 2^-124 = 2.5 * 2^-120)
+    _integer_ends(OPERAND_I4, "int4")
 
 
 # ---- the layer contract: the step against a chain of those products and the family's float32 followers
@@ -739,19 +842,19 @@ def test_the_formats_table() raises:
         if word != 1:
             require(operand_format_gradient(word) == kinds[word], "'" + spellings[word] + "' has one kind")
     # the kinds' facts: (kind, bits, integer, sum, scale, bound)
-    var bits: List[Int] = [8, 8, 4, 32, 16, 16, 8, 16, 64]
+    var bits: List[Int] = [8, 8, 4, 32, 16, 16, 8, 16, 64, 4]
     var sums: List[Int] = [OPERAND_SUM_F32, OPERAND_SUM_F32, OPERAND_SUM_F32, OPERAND_SUM_F32, OPERAND_SUM_F32,
-                           OPERAND_SUM_F32, OPERAND_SUM_I32, OPERAND_SUM_I64, OPERAND_SUM_F64]
+                           OPERAND_SUM_F32, OPERAND_SUM_I32, OPERAND_SUM_I64, OPERAND_SUM_F64, OPERAND_SUM_I32]
     var scales: List[Int] = [OPERAND_SCALE_BYTE, OPERAND_SCALE_BYTE, OPERAND_SCALE_BYTE, OPERAND_SCALE_NONE,
                              OPERAND_SCALE_BYTE, OPERAND_SCALE_NONE, OPERAND_SCALE_EXPONENT, OPERAND_SCALE_EXPONENT,
-                             OPERAND_SCALE_NONE]
-    var bounds: List[Int] = [0, 0, 0, 0, 0, 0, 131072, 65536, 0]
-    for kind in range(9):  # small-loop(the kinds 0 .. 8: E4M3, E5M2, E2M1, float32, binary16, bfloat16, int8, int15, binary64)
+                             OPERAND_SCALE_NONE, OPERAND_SCALE_EXPONENT]
+    var bounds: List[Int] = [0, 0, 0, 0, 0, 0, 131072, 65536, 0, 33554430]
+    for kind in range(10):  # small-loop(the kinds: E4M3, E5M2, E2M1, float32, binary16, bfloat16, int8, int15, binary64, int4)
         require(operand_kind_bits(kind) == bits[kind] and operand_kind_sum(kind) == sums[kind]
                 and operand_kind_scale(kind) == scales[kind] and operand_kind_bound(kind) == bounds[kind]
-                and operand_kind_integer(kind) == (kind == 6 or kind == 7),
+                and operand_kind_integer(kind) == (kind == 6 or kind == 7 or kind == 9),
                 "kind " + String(kind) + "'s row is not the one written here")
-    require(operand_kind_bits(9) == 0, "a number that is no kind has the row of no code")
+    require(operand_kind_bits(10) == 0, "a number that is no kind has the row of no code")
     require(operand_format_refusal() == "ValueError: operand_format must be one of ['float32', 'fp8', 'bfloat16', "
             + "'float16', 'fp4', 'int8', 'int15', 'float64']",
             "the refusal of an unknown word is the schema's own text: " + operand_format_refusal())
@@ -777,6 +880,7 @@ def main() raises:
     var suite = TestSuite()
     suite.test[test_binary16_codes]()
     suite.test[test_by_hand]()
+    suite.test[test_rows_of_int4]()
     suite.test[test_product_contract]()
     suite.test[test_bf16_is_the_profile]()
     suite.test[test_special_values]()

@@ -1,0 +1,10 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -160,5 +160,5 @@
+ #: the largest magnitude of a 4-bit code, and what its exponent adds to int8's: the largest code of a tensor lies in 4 .. 7
+ #: where int8's lies in 64 .. 127, four powers of two lower
+ comptime _I4_LIMIT = 7
+-comptime _I4_ABOVE_I8 = 4
++comptime _I4_ABOVE_I8 = 5  # SABOTAGE w1319-int4-exponent-next: a row's exponent one too large, both columns
+ comptime OPERAND_I4 = OPERAND_KIND_I4

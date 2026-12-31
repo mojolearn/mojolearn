@@ -35,6 +35,10 @@ and `operand_int_gemm_kernel` is the exact integer product. `operand_product_nat
 two float32 arrays by one format's rule and multiplies them: the launches a layer of a multi-layer perceptron with that
 operand format enqueues (sequence/operand_mlp_step.mojo).
 
+ROWS OF 4-BIT INTEGERS (linalg.quantize_int4, dequantize_int4, matmul_int4): the pack of each row as a tensor of its own is
+three launches (the largest magnitudes of the rows' runs, a thread a row for its exponent, a thread a run for its codes), the
+unpack one, and the product is `operand_int_gemm_kernel` with an exponent a row (ROWS), one thread a cell.
+
 NAMES (lane w972, 2026-12-27): what serves every kind is named `operand_*` (`operand_gemm_kernel`, `operand_gemm_enqueue`,
 `operand_largest_kernel`, `operand_scale_kernel`, `operand_pack_kernel`, `operand_pack_enqueue`, `operand_first_count`,
 `operand_second_count` were `fp8_*`); a name that begins with `fp8_` is FP8's own public function (matmul_fp8, to_fp8,
@@ -44,16 +48,17 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.device_lent import answer_land, answer_words, lent_words
-from core.member_dtypes import MEMBER_F32, MEMBER_U8
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.neural_context import process_ctx
 from core.session_queue import XDECOMP_CTX_SLOT
 from gemm.bf16_kernel import bf16_gemm_enqueue
 from gemm.checks.gemm_fold import contract_partition
 from gemm.launch_slices import SLICE_STEPS_DECODED, SLICE_STEPS_INTEGER, launch_slice_cells
 from gemm.operand_cells import (
-    FP8_F32, OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_convert_check, fp8_gemm_check, operand_code_count,
-    operand_fold_cell, operand_has_scale, operand_int_cell, operand_is_integer, operand_largest, operand_limit,
-    operand_pack_run, operand_product_check, operand_scale, operand_scan, operand_strides,
+    FP8_F32, OPERAND_BF16, OPERAND_I15, OPERAND_I4, OPERAND_I8, fp8_convert_check, fp8_gemm_check, operand_code_count,
+    operand_fold_cell, operand_has_scale, operand_int4_value, operand_int_cell, operand_is_integer, operand_largest,
+    operand_limit, operand_pack_run, operand_product_check, operand_rows_check, operand_scale, operand_scan,
+    operand_strides,
 )
 from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, mx_unpack_value
 
@@ -140,7 +145,7 @@ def operand_pack_kernel[ELEMENT: Int, T: DType](
     operand_pack_run[ELEMENT](codes, x, first, min(first + FP8_PACK_RUN, count), s, limit)
 
 
-def operand_int_gemm_kernel[KIND: Int, T: DType](
+def operand_int_gemm_kernel[KIND: Int, T: DType, ROWS: Bool = False](
     c: _U32,
     a: MutPointer[Scalar[T], MutAnyOrigin],
     b: MutPointer[Scalar[T], MutAnyOrigin],
@@ -157,22 +162,82 @@ def operand_int_gemm_kernel[KIND: Int, T: DType](
 ):
     """Cell (i, j) of C for two integer operands of one kind, one thread a cell, for the cells `[cell0, cell1)`: the exact
     integer sum and its rescale (gemm/operand_cells.mojo `operand_int_cell`). Word 0 of `a_exponent` and of `b_exponent`:
-    the operands' exponents, as a pack left them."""
+    the operands' exponents, as a pack left them; with ROWS word i of the one and word j of the other, a row's each (the
+    strides and k then count storage elements, gemm/operand_cells.mojo ROWS OF INTEGER CODES)."""
     var cell = Int(cell0_in) + _gid()
     if cell >= Int(cell1_in):
         return
     var n = Int(n_in)
     var i = cell // n
     var j = cell - i * n
+    var left_at = 0
+    var right_at = 0
+    comptime if ROWS:
+        left_at = i
+        right_at = j
     c.unsafe_store(
         cell,
         bitcast[DType.uint32](
-            operand_int_cell[KIND](
-                a, b, a_exponent.unsafe_load(0), b_exponent.unsafe_load(0), i * Int(a_si_in), Int(a_sp_in),
+            operand_int_cell[KIND, ROWS](
+                a, b, a_exponent.unsafe_load(left_at), b_exponent.unsafe_load(right_at), i * Int(a_si_in), Int(a_sp_in),
                 j * Int(b_sj_in), Int(b_sp_in), Int(k_in),
             )
         ),
     )
+
+
+def operand_rows_largest_kernel[SCAN: Int](dst: _U32, src: _U32, rows_in: Int32, cols_in: Int32):
+    """One thread a run of FP8_RUN words of a row: the largest magnitude of run t of the matrix, its runs counted along the
+    rows (`operand_largest_kernel` of each row)."""
+    var t = _gid()
+    var cols = Int(cols_in)
+    var across = (cols + FP8_RUN - 1) // FP8_RUN
+    if t >= Int(rows_in) * across:
+        return
+    var row = t // across
+    var first = (t - row * across) * FP8_RUN
+    dst.unsafe_store(t, operand_largest[SCAN](src, row * cols + first, min(FP8_RUN, cols - first)))
+
+
+def operand_rows_scale_kernel[KIND: Int](scales: _U32, tops: _U32, rows_in: Int32, across_in: Int32):
+    """One thread a row: its scale word from the largest magnitudes of its `across_in` runs."""
+    var row = _gid()
+    if row >= Int(rows_in):
+        return
+    comptime SCAN = operand_scan(KIND)
+    var across = Int(across_in)
+    scales.unsafe_store(row, operand_scale[KIND](operand_largest[SCAN](tops, row * across, across)))
+
+
+def operand_rows_pack_kernel[KIND: Int, T: DType](
+    codes: MutPointer[Scalar[T], MutAnyOrigin], x: _U32, scales: _U32, rows_in: Int32, cols_in: Int32
+):
+    """One thread a run of FP8_PACK_RUN elements of a row, at the row's scale word. A row begins on a storage element, and a
+    run of 4-bit codes is whole bytes, as in `operand_pack_kernel`."""
+    comptime assert operand_is_integer(KIND), "a row of integer codes (no limit word)"
+    var t = _gid()
+    var cols = Int(cols_in)
+    var across = (cols + FP8_PACK_RUN - 1) // FP8_PACK_RUN
+    if t >= Int(rows_in) * across:
+        return
+    var row = t // across
+    var first = (t - row * across) * FP8_PACK_RUN
+    operand_pack_run[KIND](
+        codes.unsafe_offset(row * operand_code_count(KIND, cols)), x.unsafe_offset(row * cols), first,
+        min(first + FP8_PACK_RUN, cols), scales.unsafe_load(row), UInt32(0),
+    )
+
+
+def int4_rows_unpack_kernel(values: _U32, codes: _U8, exponents: _U32, count_in: Int32, cols_in: Int32):
+    """Element i of the matrix: one thread an element."""
+    var i = _gid()
+    if i >= Int(count_in):
+        return
+    var cols = Int(cols_in)
+    var row = i // cols
+    var col = i - row * cols
+    var pair = codes.unsafe_load(row * operand_code_count(OPERAND_I4, cols) + (col >> 1)).cast[DType.uint32]()
+    values.unsafe_store(i, bitcast[DType.uint32](operand_int4_value(pair, col & 1, exponents.unsafe_load(row))))
 
 
 def fp8_unpack_kernel[ELEMENT: Int](values: _U32, codes: _U8, count_in: Int32, scale: UInt32):
@@ -242,7 +307,7 @@ def operand_second_count(count: Int) -> Int:
     return (operand_first_count(count) + FP8_RUN - 1) // FP8_RUN
 
 
-def operand_int_gemm_enqueue[KIND: Int, T: DType](
+def operand_int_gemm_enqueue[KIND: Int, T: DType, ROWS: Bool = False](
     ctx: DeviceContext,
     mut product: DeviceBuffer[DType.uint32],
     mut left: DeviceBuffer[T],
@@ -258,14 +323,15 @@ def operand_int_gemm_enqueue[KIND: Int, T: DType](
     b_sj: Int,
 ) raises:
     """THE product of two integer operands of one kind, enqueued (the caller waits): `operand_gemm_enqueue`'s
-    request with integer codes (OPERAND_I8: T int8; OPERAND_I15: T int16) and the exponent words a pack left. The
+    request with integer codes (OPERAND_I8: T int8; OPERAND_I15: T int16; OPERAND_I4: T uint8, two a byte) and the
+    exponent words a pack left, one a tensor, or with ROWS one a row of each side (`operand_int_gemm_kernel`). The
     caller holds k within the kind's bound (gemm/operand_cells.mojo `operand_max_k`). Five distinct buffers."""
     var cells = m * n
     var per = launch_slice_cells(cells, k, SLICE_STEPS_INTEGER, FP8_TPB)
     var cell0 = 0
     while cell0 < cells:  # driver-loop: over launches (one but for a very large product on Apple)
         var cell1 = min(cell0 + per, cells)
-        ctx.enqueue_function[operand_int_gemm_kernel[KIND, T]](
+        ctx.enqueue_function[operand_int_gemm_kernel[KIND, T, ROWS]](
             product.unsafe_ptr(), left.unsafe_ptr(), right.unsafe_ptr(), left_exponent.unsafe_ptr(),
             right_exponent.unsafe_ptr(), Int32(n), Int32(k), Int32(a_si), Int32(a_sp), Int32(b_sp), Int32(b_sj),
             Int32(cell0), Int32(cell1),
@@ -440,9 +506,150 @@ def operand_product_native(a: List[Int], p: List[Int], there: Int = 0) raises ->
         _rounded_run[OPERAND_BF16, DType.uint16](a, p, there)
     elif p[4] == OPERAND_I8:
         _rounded_run[OPERAND_I8, DType.int8](a, p, there)
+    elif p[4] == OPERAND_I4:
+        _rounded_run[OPERAND_I4, DType.uint8](a, p, there)
     else:
         _rounded_run[OPERAND_I15, DType.int16](a, p, there)
     return p[0] * p[1]
+
+
+# ---- rows of 4-bit integers, one exponent a row (linalg.quantize_int4, dequantize_int4, matmul_int4)
+
+
+@always_inline
+def operand_rows_runs(rows: Int, cols: Int) -> Int:
+    """The words of the largest magnitudes of a rows' pack (`operand_rows_pack_enqueue`'s `tops`)."""
+    return rows * ((cols + FP8_RUN - 1) // FP8_RUN)
+
+
+def operand_rows_pack_enqueue[KIND: Int, T: DType](
+    ctx: DeviceContext,
+    mut codes: DeviceBuffer[T],
+    mut x: DeviceBuffer[DType.uint32],
+    mut scales: DeviceBuffer[DType.uint32],
+    mut tops: DeviceBuffer[DType.uint32],
+    rows: Int,
+    cols: Int,
+) raises:
+    """Rows of float32 words into integer codes with one exponent word a row: three launches, enqueued (the caller waits,
+    and keeps every buffer until then). `tops`: `operand_rows_runs` words of the pack's own, written before they are read."""
+    comptime SCAN = operand_scan(KIND)
+    var runs = operand_rows_runs(rows, cols)
+    ctx.enqueue_function[operand_rows_largest_kernel[SCAN]](
+        tops.unsafe_ptr(), x.unsafe_ptr(), Int32(rows), Int32(cols),
+        grid_dim=(_blocks(runs), 1, 1), block_dim=(FP8_TPB, 1, 1),
+    )
+    ctx.enqueue_function[operand_rows_scale_kernel[KIND]](
+        scales.unsafe_ptr(), tops.unsafe_ptr(), Int32(rows), Int32(runs // rows),
+        grid_dim=(_blocks(rows), 1, 1), block_dim=(FP8_TPB, 1, 1),
+    )
+    var parts = rows * ((cols + FP8_PACK_RUN - 1) // FP8_PACK_RUN)
+    ctx.enqueue_function[operand_rows_pack_kernel[KIND, T]](
+        codes.unsafe_ptr(), x.unsafe_ptr(), scales.unsafe_ptr(), Int32(rows), Int32(cols),
+        grid_dim=(_blocks(parts), 1, 1), block_dim=(FP8_TPB, 1, 1),
+    )
+
+
+def int4_rows_pack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
+    """To pack rows: addresses (codes, exponents, x), params (rows, cols); returns the element count. `there`: module
+    note."""
+    operand_rows_check("quantize_int4", a, p, False)
+    var rows = p[0]
+    var cols = p[1]
+    var count = rows * operand_code_count(OPERAND_I4, cols)
+    var ctx = process_ctx[XDECOMP_CTX_SLOT]()
+    var x = lent_words[DType.uint32](ctx, a[2], rows * cols, there & 4 != 0)
+    var codes = answer_words[DType.uint8](ctx, a[0], count, there & 1 != 0)
+    var exponents = answer_words[DType.uint32](ctx, a[1], rows, there & 2 != 0)
+    var tops = ctx.enqueue_create_buffer[DType.uint32](operand_rows_runs(rows, cols))
+    operand_rows_pack_enqueue[OPERAND_I4, DType.uint8](ctx, codes, x, exponents, tops, rows, cols)
+    answer_land[DType.uint8](ctx, codes, a[0], count, there & 1 != 0, MEMBER_U8)
+    answer_land[DType.uint32](ctx, exponents, a[1], rows, there & 2 != 0, MEMBER_I32)
+    ctx.synchronize()
+    _ = x^
+    _ = codes^
+    _ = exponents^
+    _ = tops^
+    # DEVIATION 3010: drain the frees the buffers above enqueued.
+    ctx.synchronize()
+    return rows * cols
+
+
+def int4_rows_unpack_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
+    """To unpack rows: addresses (values, codes, exponents), params (rows, cols); returns the element count. `there`:
+    module note."""
+    operand_rows_check("dequantize_int4", a, p, False)
+    var rows = p[0]
+    var cols = p[1]
+    var count = rows * cols
+    var ctx = process_ctx[XDECOMP_CTX_SLOT]()
+    var codes = lent_words[DType.uint8](ctx, a[1], rows * operand_code_count(OPERAND_I4, cols), there & 2 != 0)
+    var exponents = lent_words[DType.uint32](ctx, a[2], rows, there & 4 != 0)
+    var values = answer_words[DType.uint32](ctx, a[0], count, there & 1 != 0)
+    ctx.enqueue_function[int4_rows_unpack_kernel](
+        values.unsafe_ptr(), codes.unsafe_ptr(), exponents.unsafe_ptr(), Int32(count), Int32(cols),
+        grid_dim=(_blocks(count), 1, 1), block_dim=(FP8_TPB, 1, 1),
+    )
+    answer_land[DType.uint32](ctx, values, a[0], count, there & 1 != 0, MEMBER_F32)
+    ctx.synchronize()
+    _ = codes^
+    _ = exponents^
+    _ = values^
+    # DEVIATION 3010: drain the frees the buffers above enqueued.
+    ctx.synchronize()
+    return count
+
+
+struct _Int4Rows(Movable):
+    """One operand of the rows' product on the device: its codes and exponents, given, or packed there from float32
+    numbers, whose words (`x`, `tops`) live until the run's wait."""
+    var codes: DeviceBuffer[DType.uint8]
+    var exponents: DeviceBuffer[DType.uint32]
+    var x: DeviceBuffer[DType.uint32]
+    var tops: DeviceBuffer[DType.uint32]
+
+    def __init__(out self, ctx: DeviceContext, at: Int, exponents_at: Int, rows: Int, bytes: Int, numbers: Int,
+                 lent: Bool, exponents_lent: Bool) raises:
+        """`numbers`: the float32 numbers of a row, 0 for codes. The packs are enqueued."""
+        if numbers == 0:
+            self.codes = lent_words[DType.uint8](ctx, at, rows * bytes, lent)
+            self.exponents = lent_words[DType.uint32](ctx, exponents_at, rows, exponents_lent)
+            self.x = ctx.enqueue_create_buffer[DType.uint32](1)
+            self.tops = ctx.enqueue_create_buffer[DType.uint32](1)
+        else:
+            self.codes = ctx.enqueue_create_buffer[DType.uint8](rows * bytes)
+            self.exponents = ctx.enqueue_create_buffer[DType.uint32](rows)
+            self.x = lent_words[DType.uint32](ctx, at, rows * numbers, lent)
+            self.tops = ctx.enqueue_create_buffer[DType.uint32](operand_rows_runs(rows, numbers))
+            operand_rows_pack_enqueue[OPERAND_I4, DType.uint8](
+                ctx, self.codes, self.x, self.exponents, self.tops, rows, numbers
+            )
+
+
+def int4_rows_gemm_native(a: List[Int], p: List[Int], there: Int = 0) raises -> Int:
+    """The product of rows of 4-bit codes by rows, C[m x n] = Q_a . Q_b^T (gemm/operand_cells.mojo `operand_rows_check` has
+    the request); returns the cells. A float32 operand is packed on the queue before the product: no word comes to the host
+    between, one wait. `there`: module note."""
+    operand_rows_check("matmul_int4", a, p, True)
+    var m = p[0]
+    var n = p[1]
+    var bytes = p[2]
+    var cells = m * n
+    var ctx = process_ctx[XDECOMP_CTX_SLOT]()
+    var left = _Int4Rows(ctx, a[1], a[2], m, bytes, p[3], there & 2 != 0, there & 4 != 0)
+    var right = _Int4Rows(ctx, a[3], a[4], n, bytes, p[4], there & 8 != 0, there & 16 != 0)
+    var product = answer_words[DType.uint32](ctx, a[0], cells, there & 1 != 0)
+    operand_int_gemm_enqueue[OPERAND_I4, DType.uint8, True](
+        ctx, product, left.codes, right.codes, left.exponents, right.exponents, m, n, bytes, bytes, 1, 1, bytes
+    )
+    answer_land[DType.uint32](ctx, product, a[0], cells, there & 1 != 0, MEMBER_F32)
+    ctx.synchronize()
+    _ = left^
+    _ = right^
+    _ = product^
+    # DEVIATION 3010: drain the frees the buffers above enqueued.
+    ctx.synchronize()
+    return cells
 
 
 def _pack_run[ELEMENT: Int](a: List[Int], count: Int, saturate: Bool, there: Int) raises:

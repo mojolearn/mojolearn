@@ -1,0 +1,10 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -411,5 +411,5 @@
+     """The float32 of the 4-bit code in the low (`upper` 0) or the high four bits of a byte, at its row's exponent word: the
+     code times 2^e, flushed (`dequant_int8_pinned`, the rescale of every sum of such codes), NaN for a row that holds one."""
+     if exponent == OPERAND_EXPONENT_NAN:
+-        return bitcast[DType.float32](_FP8_NAN)
++        return Float32(0.0)  # SABOTAGE w1319-int4-nan-is-zero: a row that held a NaN is read as zeros, both columns
+     return dequant_int8_pinned(operand_int4_code(pair.cast[DType.int32](), upper), Int(bitcast[DType.int32](exponent)))

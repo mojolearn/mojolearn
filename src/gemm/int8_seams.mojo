@@ -23,8 +23,9 @@ In range both are the one multiply they were: bits change only for those rows an
 from checks.numerics import ftz, identical_mul, pow2_f32, f32_round_half_even, i32_to_f32_pinned
 
 
-def quantize_int8_value(x: Float32, e: Int) -> Int8:
+def quantize_int8_value[LIMIT: Int = 127](x: Float32, e: Int) -> Int8:
     """DEVIATION 2905: `q = clamp(rne(x * 2^-e), -127, 127)`, contract L-4.
+    LIMIT is the clamp: 127 is int8's, 7 the 4-bit codes' (gemm/operand_cells.mojo OPERAND_I4), the same rounding.
     The scaling is one multiply by a power of two, exact unless it lands
     below the smallest normal, where the flush makes it zero; the rounding
     is `f32_round_half_even`; the clamp is symmetric so `-q` is always
@@ -40,11 +41,12 @@ def quantize_int8_value(x: Float32, e: Int) -> Int8:
         s = ftz(identical_mul(identical_mul(ftz(x), pow2_f32(64)), pow2_f32(-e - 64)))
     else:
         s = ftz(identical_mul(ftz(x), pow2_f32(-e)))
+    comptime TOP = Float32(LIMIT)
     var r = f32_round_half_even(s)
-    if r > Float32(127.0):
-        r = Float32(127.0)
-    if r < Float32(-127.0):
-        r = Float32(-127.0)
+    if r > TOP:
+        r = TOP
+    if r < -TOP:
+        r = -TOP
     return Int8(Int(r))
 
 

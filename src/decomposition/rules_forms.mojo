@@ -27,7 +27,7 @@ form itself are the call's, held. ' is the conjugate transpose, d the change of 
   expm_cond          |K| |A| / |e^A| with |K| = u' K v, K the matrix of the Frechet derivative and u, v its first singular pair, held:
                      u' K v is one entry sum of e^[[A, V], [0, A]]
   clarkson_woodruff_transform   linear: S A, S read by columns off the sketches of the identity's
-  matmul_fp64, matmul_bf16, matmul_fp8, matmul_fp16, matmul_fp4, matmul_int8, matmul_int15   dP = dA op(B) + op(A) dB with the operands as the product read them,
+  matmul_fp64, matmul_bf16, matmul_fp8, matmul_fp16, matmul_fp4, matmul_int8, matmul_int15, matmul_int4   dP = dA op(B) + op(A) dB with the operands as the product read them,
                      rounded. A rounding passes its gradient on as it is, as a cast does (PyTorch's rule for one: the steps of a
                      rounding have slope 0, and a training step through them would be none). Codes are whole numbers: no gradient
 
@@ -81,7 +81,7 @@ linalg.ldl
 linalg.cossin
 linalg.expm_cond
 linalg.clarkson_woodruff_transform
-linalg.matmul_fp64,linalg.matmul_bf16,linalg.matmul_fp8,linalg.matmul_fp16,linalg.matmul_fp4,linalg.matmul_int8,linalg.matmul_int15
+linalg.matmul_fp64,linalg.matmul_bf16,linalg.matmul_fp8,linalg.matmul_fp16,linalg.matmul_fp4,linalg.matmul_int8,linalg.matmul_int15,linalg.matmul_int4
 """
 
 #: the largest order of a matrix whose Schur or QZ form has a rule (module note THE COST)
@@ -1002,6 +1002,17 @@ def _typed(call: RuleCall, name: String) raises -> Bool:
     return at >= 0 and json_member(doc, at, String("@dtype")) >= 0
 
 
+def _halves(mut s: RuleStatement, x: Int) raises -> Int:
+    """The two signed 4-bit integers of each byte of the matrix x, the low four bits first: twice its columns."""
+    var rows = s.p.dim(x, 0)
+    var bytes = s.p.dim(x, 1)
+    var each: List[Int] = [rows, bytes, 1]
+    var low = s.formula(String("L=b-16*floor(b/16); L-16*ge(L,8)"), [String("b")], [x])
+    var high = s.formula(String("H=floor(b/16); H-16*ge(H,8)"), [String("b")], [x])
+    var both = s.p.join([s.p.reshape(low, each), s.p.reshape(high, each)], 2)
+    return s.p.reshape(both, [rows, 2 * bytes])
+
+
 def _decoded(call: RuleCall, mut s: RuleStatement, side: String, at: Int) raises -> Int:
     """The numbers that operand `side`, input `at`, holds as CODES, as it is stored; -1: it holds numbers, which the product rounds
     itself. Codes reach a rule as whole numbers, which no product takes back for codes, so they are read here by their format's own
@@ -1013,6 +1024,8 @@ def _decoded(call: RuleCall, mut s: RuleStatement, side: String, at: Int) raises
             return -1
         var low = s.arg(side + "_lo")
         var codes = x if low < 0 else s.p.add(s.p.scale(x, Float32(128)), low)
+        if call.name == "linalg.matmul_int4":
+            codes = _halves(s, x)
         return s.formula(String("c*pow(2,e)"), [String("c"), String("e")], [codes, s.p.reshape(exponents, [s.p.dim(x, 0), 1])])
     if call.name == "linalg.matmul_bf16":
         if not call.in_ids[at]:
@@ -1040,6 +1053,8 @@ def _operand(call: RuleCall, mut s: RuleStatement, side: String, at: Int, turned
     """op(operand `side`) as the product read it, (rows, columns), still."""
     var codes = _decoded(call, s, side, at)
     if codes >= 0:
+        if call.name == "linalg.matmul_int4":  # (a row of an odd count of numbers ends half a byte before its codes)
+            codes = s.p.narrow(codes, 1, 0, columns if side == "a" else rows)
         return s.hold(s.p.transpose(codes) if turned else codes)
     # the identity times it, whose every entry the rounding keeps
     var held = s.hold(s.arg(side))
@@ -1065,6 +1080,8 @@ def _product(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var m = call.out_shape.d[0]
     var n = call.out_shape.d[1]
     var inner = call.in_shapes[a_at].d[0 if turned_a else 1]
+    if call.name == "linalg.matmul_int4" and s.arg(String("a_exponents")) >= 0:
+        inner = call.in_shapes[b_at].d[1]  # (a is codes, two a byte: b, whose gradient is asked, is numbers)
     var unit = s.p.pattern(inner, RULE_EQ)
     var made = s.hold(s.answer)
     if call.name.startswith("linalg.matmul_int"):
