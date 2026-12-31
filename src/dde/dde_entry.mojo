@@ -1,0 +1,702 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""mojolearn.dde behind the C interface: the table "mojolearn.dde.functions.v1" (core/schema/functions/dde.json).
+
+  1 solve_dde        the solution of y'(t) = f(t, y(t), y(t - tau_1), .., y(t - tau_k), args) from a history
+  2 solve_dde_vjp    the gradient, in y0, args and history_args, of a number whose gradient in solve_dde's y is given
+
+f, history, the events and, where they are no constants, the delays are UserObjectives over saved mojolearn.ops programs, admitted as
+solve_ivp's fun is (optimize/stepper_call.mojo); no Python function is called. The keywords are solve_ivp's where they apply.
+
+THE REQUEST (DDE_FN_ADDRESSES, _INTS, _FLOATS):
+  addresses 0 y0 (float32), 1 t_span, 2 t_eval (float64), 3 args, 4 history_args (float32), 5 terminal, 6 direction (float64), 7 the given
+            gradient (float32); 8 the delays, 9 rtol, 10 atol where they are arrays (float64)
+  ints      k array k's rank, 8 + 8 k .. its extents, 72 + k its dtype word; 80, 81, 84 the handles of f, history and the events;
+            82 the delays' form (DELAYS_*), 83 their handle, 91 their array's length; 85 the method (PK_METHOD_*); 86 first_step given;
+            87, 88 rtol's and atol's forms (0 a number, 1 an array), 89, 90 their arrays' lengths
+  floats    0 first_step, 1 max_step, 2 rtol, 3 atol, 4 the one delay given as a number
+
+A BATCH: y0, args or history_args with a row a trajectory; one device thread or host turn a trajectory, each with its own steps and its own
+history buffer.
+
+ON THE DEVICE every step runs there (dde/run_device.mojo); of a call that was lent an array y stays there. t, the events and the counts
+are host numbers in every call. Python-free; no state; each function of this file once per call."""
+from std.builtin.sort import sort
+from std.math import ceil
+from checks.numerics import _nd_inf, _nd_nan
+from core.device_lent import LENT_INFINITE, LENT_NAN, lent_marks
+from core.device_write import on_device
+from core.fn_f5_shared import (
+    F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_flags, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles, f5_text_field,
+    f5_words32,
+)
+from core.host_finite_scan import host_all_finite_f32
+from core.host_parallel import host_parallelize
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.result_array import ResultNesting, result_notices_append
+from core.result_store import ResultArray
+from core.rk_tableau import dop853_words, rk23_words
+from core.session_context import sequence_ctx
+from dde.call import DdeArray, DdeCall
+from dde.run_device import dde_run_device
+from dde.run_host import dde_run_host
+from dde.words import (
+    DC_FIRST_STEP, DC_GAP, DC_HEAD, DC_MAX_STEP, DC_REACH, DC_SPAN, DC_T0, DD_DONE, DD_ENDED, DD_LAUNCH, DD_MOST_WORDS, DD_TOO_LONG,
+    DD_VANISHED, DP_ARGS_EACH, DP_BREAKS, DP_BY_PROGRAM, DP_COUNT, DP_EVENTS, DP_EVENT_SLOTS, DP_F, DP_F_SLOTS, DP_HIST,
+    DP_HIST_EACH, DP_HIST_SLOTS, DP_HITS_ROOM, DP_JUMP, DP_KEEP, DP_LAGS, DP_LAUNCH, DP_LEN, DP_LIMITS, DP_METHOD, DP_N, DP_NARGS,
+    DP_NBREAKS, DP_NE, DP_NHIST, DP_NT, DP_ORDER, DP_PB, DP_PULL, DP_ROOM, DP_SIGNS, DP_TAU, DP_TAU_SLOTS, DP_TIMES, DP_WORDS, dd_layout,
+)
+from optimize.fn_shared import opt_objective_plan, opt_shape
+from optimize.stepper_call import (
+    StepperClock, stepper_attribute, stepper_limits, stepper_program, stepper_times, stepper_tolerance,
+)
+from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23
+from pkpd.ode_bodies import PK_ODE_TOO_SMALL, ode_rk_rows
+from usermodel.arith import word_int
+from usermodel.lower import um_plan_header
+from usermodel.words import UH_D, UH_INST, UH_NIN, UH_NINST, UH_OUTN, UH_SLOTS, UI_C, UI_K, UI_R, UI_WORDS, uh_in_size
+
+comptime DDE_FN_ABI = "mojolearn.dde.functions.v1"
+comptime DDE_FN_SOLVE = 1
+comptime DDE_FN_VJP = 2
+comptime DDE_FN_OPERATION_COUNT = 3  # one past the highest code
+comptime DDE_FN_OPERATIONS = "1 solve_dde -;2 solve_dde_vjp -"
+comptime DDE_FN_ADDRESSES = 11
+comptime DDE_FN_INTS = 92
+comptime DDE_FN_FLOATS = 5
+
+comptime _A_Y0 = 0
+comptime _A_SPAN = 1
+comptime _A_EVAL = 2
+comptime _A_ARGS = 3
+comptime _A_HIST_ARGS = 4
+comptime _A_TERMINAL = 5
+comptime _A_DIRECTION = 6
+comptime _A_GIVEN = 7
+comptime _A_DELAYS = 8
+comptime _A_RTOL = 9
+comptime _A_ATOL = 10
+comptime _I_DTYPE = 72
+comptime _I_F = 80
+comptime _I_HISTORY = 81
+comptime _I_DELAYS = 82
+comptime _I_DELAYS_HANDLE = 83
+comptime _I_EVENTS = 84
+comptime _I_METHOD = 85
+comptime _I_FIRST_GIVEN = 86
+comptime _I_RTOL = 87
+comptime _I_ATOL = 88
+comptime _I_RTOL_COUNT = 89
+comptime _I_ATOL_COUNT = 90
+comptime _I_DELAYS_COUNT = 91
+comptime _F_FIRST = 0
+comptime _F_MAX = 1
+comptime _F_RTOL = 2
+comptime _F_ATOL = 3
+comptime _F_DELAY = 4
+
+#: the delays' forms, as the schema writes them
+comptime DELAYS_NONE = 0
+comptime DELAYS_NUMBER = 1
+comptime DELAYS_ARRAY = 2
+comptime DELAYS_PROGRAM = 3
+
+#: scipy's smallest rtol, 100 EPS, for float32 (solve_ivp's: optimize/ivp_fn_entry.mojo)
+comptime _RTOL_MIN = Float32(1.1920928955078125e-05)
+#: the smallest normal float32: a step given smaller is taken as that
+comptime _TINY = Float32(1.1754943508222875e-38)
+#: eight spacings of a float32 at the interval's end: two times nearer than this part of it are one
+comptime _GAP = 9.5367431640625e-07
+#: the most breakpoints of constant delays that are stepped to; whole orders are left to the error control past it
+comptime _MOST_BREAKS = 65536
+comptime _MOST_TRAJECTORIES = 2147483647
+
+
+def _finite(address: Int, count: Int, there: Bool) raises -> Bool:
+    """Whether the `count` words are finite: the host's scan, or one launch over words on the device."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if there:
+            return (lent_marks(sequence_ctx(), address, count) & (LENT_NAN | LENT_INFINITE)) == 0
+    return host_all_finite_f32(f5_singles(address), count)
+
+
+def _sweep_work(plan: List[Float32]) -> Int:
+    """The scalar operations of one evaluation of a program, for the host's task count: about eight for each value an
+    instruction makes, and as many for each term of a sum or of a matrix product's (UI_K of them a value)."""
+    var at = um_plan_header(plan, UH_INST)
+    var terms = 0
+    for s in range(um_plan_header(plan, UH_NINST)):  # the program's instructions (admission, once per call)
+        var w = at + s * UI_WORDS
+        terms += word_int(plan[w + UI_R]) * word_int(plan[w + UI_C]) * max(word_int(plan[w + UI_K]), 1)
+    return 8 * terms
+
+
+def _history_program(handle: Int, nhist: Int, where: String) raises -> List[Float32]:
+    """The history's plan, a program of (t, history_args): t is the first word of its scratch, history_args' numbers those after it."""
+    if handle == 0:
+        raise Error("TypeError: " + where + ": give history, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program "
+                    + "of t that answers the state before t0")
+    var plan = opt_objective_plan(handle, where, "history must be a mojolearn.optimize.UserObjective")
+    if um_plan_header(plan, UH_NIN) < 1 or um_plan_header(plan, uh_in_size(0)) != 1:
+        raise Error("ValueError: " + where + ": the program of history takes t (one value) as its first input and history_args as the others")
+    var rest = um_plan_header(plan, UH_D) - 1
+    if rest != nhist:
+        raise Error("ValueError: " + where + ": history_args holds " + String(nhist) + " numbers; the program of history takes "
+                    + String(rest) + " after t")
+    return plan^
+
+
+def _breaks(delays: List[Float64], span: Float64, gap: Float64, orders: Int) raises -> List[Float32]:
+    """The times inside the interval at which a derivative of the solution jumps, ascending, as times since t0: the sums of one delay, of
+    two, .. of `orders` of them, two nearer than `gap` as one. (Every sum of one more raises the derivative that jumps by one.)"""
+
+    def ascending(a: Float64, b: Float64) {} -> Bool:
+        return a < b
+
+    var every = List[Float64]()
+    var last: List[Float64] = [0.0]
+    for _ in range(orders):  # small-loop(the orders: at most the method's)
+        if len(last) == 0 or len(every) + len(last) * len(delays) > _MOST_BREAKS:
+            break
+        var next = List[Float64]()
+        for b in range(len(last)):  # admission: the sums of one delay less
+            for j in range(len(delays)):  # small-loop(the delays)
+                var t = last[b] + delays[j]
+                if t < span - gap:
+                    next.append(t)
+        sort(Span(next), ascending)
+        last = _apart(next, gap)
+        every.extend(last.copy())
+    sort(Span(every), ascending)
+    var kept = _apart(every, gap)
+    var times = List[Float32](capacity=len(kept))
+    for k in range(len(kept)):  # admission: as the bodies read them
+        times.append(Float32(kept[k]))
+    return times^
+
+
+def _apart(times: List[Float64], gap: Float64) -> List[Float64]:
+    """Ascending times, those nearer than `gap` to the one kept before them left out."""
+    var kept = List[Float64](capacity=len(times))
+    for k in range(len(times)):  # admission: the times
+        if len(kept) == 0 or times[k] - kept[len(kept) - 1] > gap:
+            kept.append(times[k])
+    return kept^
+
+
+struct _Numbers(Movable):
+    """args or history_args: how many numbers a trajectory has, and whether each has its own."""
+
+    var each: Bool
+    var rows: Int
+    var count: Int
+
+    def __init__(out self, a: F5IntPtr, q: F5IntPtr, k: Int, name: String, where: String) raises:
+        self.each = False
+        self.rows = 1
+        self.count = 0
+        if a[unsafe_offset=k] == 0:
+            return
+        var shape = opt_shape(q, k)
+        if len(shape) > 2:
+            raise Error("ValueError: " + where + ": " + name + " must hold a trajectory's numbers, (count,), or a row for each of a batch, "
+                        + "(B, count), got shape " + f5_shape_text(shape))
+        self.count = f5_count(shape)
+        if len(shape) == 2:
+            self.each = True
+            self.rows = shape[0]
+            self.count = shape[1]
+
+
+struct _Admitted(Movable):
+    """A call read and laid out, and what the answer needs of it."""
+
+    var call: DdeCall
+    var clock: StepperClock
+    var work: Int
+    var batch: Bool
+    var notices: List[String]
+
+    def __init__(out self, var call: DdeCall, clock: StepperClock, work: Int, batch: Bool, var notices: List[String]):
+        self.call = call^
+        self.clock = clock.copy()
+        self.work = work
+        self.batch = batch
+        self.notices = notices^
+
+    def state_shape(self) -> List[Int]:
+        """One trajectory's state, or a row a trajectory."""
+        var shape = List[Int]()
+        if self.batch:
+            shape.append(self.call.p[DP_COUNT])
+        shape.append(self.call.p[DP_N])
+        return shape^
+
+    def answer_shape(self) -> List[Int]:
+        """y at t_eval."""
+        var shape = self.state_shape()
+        shape.append(self.call.p[DP_NT])
+        return shape^
+
+
+def _batch_size(name: String, rows: Int, mut count: Int, mut batch: Bool, mut named: String, where: String) raises:
+    """A batched argument's rows beside those of the ones before it."""
+    if batch and rows != count:
+        raise Error("ValueError: " + where + ": " + name + " holds " + String(rows) + " trajectories and " + named + " " + String(count))
+    if rows < 1 or rows > _MOST_TRAJECTORIES:
+        raise Error("ValueError: " + where + ": " + name + " is empty, or holds more than 2147483647 trajectories")
+    batch = True
+    count = rows
+    named = name.copy()
+
+
+def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) raises -> _Admitted:
+    """solve_dde's arguments, which solve_dde_vjp shares."""
+    if a[unsafe_offset=_A_SPAN] == 0:
+        raise Error("TypeError: " + where + ": t_span is required")
+    var span_shape = opt_shape(q, _A_SPAN)
+    if len(span_shape) != 1 or span_shape[0] != 2:
+        raise Error("ValueError: " + where + ": t_span must hold two times, (t0, tf), got shape " + f5_shape_text(span_shape))
+    var ends = f5_floats(a[unsafe_offset=_A_SPAN])
+    var clock = StepperClock(ends[unsafe_offset=0], ends[unsafe_offset=1])
+    if not (clock.span < _nd_inf()) or not (abs(Float32(clock.t0)) < _nd_inf()):
+        raise Error("ValueError: " + where + ": the times of t_span must be finite float32 numbers")
+    if not (clock.tf > clock.t0) or not (clock.span >= _TINY):
+        raise Error("ValueError: " + where + ": t_span must end after it starts: the history is the solution before t0, and a delay "
+                    + "equation is followed toward later times")
+    var times = List[Float32]()
+    var stepwise = a[unsafe_offset=_A_EVAL] == 0
+    if not stepwise:
+        times = stepper_times(f5_floats(a[unsafe_offset=_A_EVAL]), opt_shape(q, _A_EVAL), clock.t0, clock.tf)
+        if len(times) == 0:
+            raise Error("ValueError: " + where + ": t_eval is empty")
+    # the programs, and the sizes they state
+    var args = _Numbers(a, q, _A_ARGS, "args", where)
+    var hist_args = _Numbers(a, q, _A_HIST_ARGS, "history_args", where)
+    if q[unsafe_offset=_I_F] == 0:
+        raise Error("TypeError: " + where + ": give f, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, y and "
+                    + "the delayed states that answers dy/dt")
+    var history = _history_program(q[unsafe_offset=_I_HISTORY], hist_args.count, where)
+    var n = um_plan_header(history, UH_OUTN)
+    var form = q[unsafe_offset=_I_DELAYS]
+    if form == DELAYS_NONE:
+        raise Error("TypeError: " + where + ": give delays: a number, one for each delay, or a mojolearn.optimize.UserObjective over a saved "
+                    + "mojolearn.ops program of t and y that answers them")
+    var delays = List[Float64]()
+    var tau = List[Float32]()  # their program's plan, or their numbers
+    var lags: Int
+    if form == DELAYS_PROGRAM:
+        tau = stepper_program(q[unsafe_offset=_I_DELAYS_HANDLE], "delays", n, args.count, where, False)
+        lags = um_plan_header(tau, UH_OUTN)
+    else:
+        if form == DELAYS_NUMBER:
+            delays.append(f[unsafe_offset=_F_DELAY])
+        else:
+            for j in range(q[unsafe_offset=_I_DELAYS_COUNT]):  # admission: the delays
+                delays.append(f5_floats(a[unsafe_offset=_A_DELAYS])[unsafe_offset=j])
+        lags = len(delays)
+        if lags < 1:
+            raise Error("ValueError: " + where + ": delays is empty: an equation without a delay is integrate.solve_ivp's")
+    var gap = _GAP * Float64(clock.span)
+    var least = Float64(_nd_inf())
+    var largest = 0.0
+    for j in range(len(delays)):  # admission: the delays
+        if not (delays[j] > 0.0) or not (Float32(delays[j]) < _nd_inf()):
+            raise Error("ValueError: " + where + ": every delay must be a positive finite number, got " + String(delays[j])
+                        + " (y(t) itself is f's second input)")
+        if not (delays[j] > gap):
+            raise Error("ValueError: " + where + ": the delay " + String(delays[j]) + " is under 2**-20 of the interval, float32's resolution of it")
+        least = min(least, delays[j])
+        largest = max(largest, delays[j])
+        tau.append(Float32(delays[j]))
+    var fun = stepper_program(q[unsafe_offset=_I_F], "f", n, lags * n + args.count, where, False, "the " + String(lags)
+                              + " delayed states and args together")
+    if um_plan_header(fun, UH_OUTN) != n:
+        raise Error("ValueError: " + where + ": the program of f answers " + String(um_plan_header(fun, UH_OUTN)) + " values; dy/dt has the "
+                    + String(n) + " of the history's state")
+    var events = List[Float32]()
+    var ne = 0
+    if q[unsafe_offset=_I_EVENTS] != 0:
+        events = stepper_program(q[unsafe_offset=_I_EVENTS], "events", n, lags * n + args.count, where, False, "the " + String(lags)
+                                 + " delayed states and args together")
+        ne = um_plan_header(events, UH_OUTN)
+    elif a[unsafe_offset=_A_TERMINAL] != 0 or a[unsafe_offset=_A_DIRECTION] != 0:
+        raise Error("ValueError: " + where + ": terminal and direction describe events, and none are given")
+    var terminal_shape = opt_shape(q, _A_TERMINAL) if a[unsafe_offset=_A_TERMINAL] != 0 else List[Int]()
+    var direction_shape = opt_shape(q, _A_DIRECTION) if a[unsafe_offset=_A_DIRECTION] != 0 else List[Int]()
+    var limits = stepper_limits(stepper_attribute(a[unsafe_offset=_A_TERMINAL], terminal_shape, ne, "terminal", where))
+    var direction = stepper_attribute(a[unsafe_offset=_A_DIRECTION], direction_shape, ne, "direction", where)
+    # the trajectories
+    var count = 1
+    var batch = False
+    var named = String("")
+    var jump = a[unsafe_offset=_A_Y0] != 0
+    var y0_there = jump and on_device(q[unsafe_offset=_I_DTYPE + _A_Y0])
+    if jump:
+        var shape = opt_shape(q, _A_Y0)
+        if (len(shape) != 1 and len(shape) != 2) or shape[len(shape) - 1] != n:
+            raise Error("ValueError: " + where + ": y0 must be the state at t0, (" + String(n) + ",), or a row for each of a batch, (B, "
+                        + String(n) + "), got shape " + f5_shape_text(shape) + "; the program of history answers " + String(n) + " values")
+        if len(shape) == 2:
+            _batch_size("y0", shape[0], count, batch, named, where)
+        if not _finite(a[unsafe_offset=_A_Y0], count * n, y0_there):
+            raise Error("ValueError: " + where + ": every component of y0 must be finite")
+    if args.each:
+        _batch_size("args", args.rows, count, batch, named, where)
+    if hist_args.each:
+        _batch_size("history_args", hist_args.rows, count, batch, named, where)
+    # the steps' rules
+    var notices = List[String]()
+    var method = q[unsafe_offset=_I_METHOD]
+    var max_step = f[unsafe_offset=_F_MAX]
+    if not (max_step > 0.0):
+        raise Error("ValueError: `max_step` must be positive.")
+    var tol = List[Float32](capacity=2 * n)
+    stepper_tolerance(a[unsafe_offset=_A_RTOL], q[unsafe_offset=_I_RTOL], q[unsafe_offset=_I_RTOL_COUNT], f[unsafe_offset=_F_RTOL], n,
+                      "ValueError: " + where + ": rtol must be a number or hold one for each of the " + String(n) + " components of the state", tol)
+    var raised = False
+    for i in range(n):  # admission: rtol's floor
+        if not (tol[i] >= _RTOL_MIN):
+            raised = True
+            tol[i] = _RTOL_MIN
+    if raised:
+        notices.append("At least one element of `rtol` is too small. Setting `rtol = np.maximum(rtol, 1.1920928955078125e-05)`.")
+    stepper_tolerance(a[unsafe_offset=_A_ATOL], q[unsafe_offset=_I_ATOL], q[unsafe_offset=_I_ATOL_COUNT], f[unsafe_offset=_F_ATOL], n,
+                      "ValueError: `atol` has wrong shape.", tol)
+    for i in range(n, 2 * n):  # admission: atol
+        if not (tol[i] >= Float32(0)):
+            raise Error("ValueError: `atol` must be positive.")
+    var first_step = 0.0
+    if q[unsafe_offset=_I_FIRST_GIVEN] != 0:
+        first_step = f[unsafe_offset=_F_FIRST]
+        if not (first_step > 0.0):
+            raise Error("ValueError: `first_step` must be positive.")
+        if first_step > clock.tf - clock.t0:
+            raise Error("ValueError: `first_step` exceeds bounds.")
+    # the words
+    var p = List[Int](length=DP_LEN, fill=0)
+    var c = List[Float32](length=DC_HEAD, fill=Float32(0))
+    var longest = min(max_step, least)  # (of a program's delays: each step asks them)
+    c[DC_T0] = Float32(clock.t0)
+    c[DC_SPAN] = clock.span
+    c[DC_MAX_STEP] = max(Float32(longest), _TINY)
+    c[DC_FIRST_STEP] = max(Float32(first_step), _TINY) if first_step > 0.0 else Float32(0)
+    c[DC_REACH] = Float32(largest)
+    c[DC_GAP] = Float32(gap)
+    p[DP_N] = n
+    p[DP_LAGS] = lags
+    p[DP_NARGS] = args.count
+    p[DP_NHIST] = hist_args.count
+    p[DP_NT] = len(times)
+    p[DP_NE] = ne
+    p[DP_METHOD] = method
+    p[DP_PB] = len(c)
+    c.extend(tol^)
+    if method == PK_METHOD_RK23:
+        c.extend(rk23_words())
+    elif method == PK_METHOD_DOP853:
+        c.extend(dop853_words())
+    p[DP_ORDER] = 3 if method == PK_METHOD_RK23 else (8 if method == PK_METHOD_DOP853 else 5)
+    p[DP_F_SLOTS] = um_plan_header(fun, UH_SLOTS)
+    p[DP_HIST_SLOTS] = um_plan_header(history, UH_SLOTS)
+    var by_program = form == DELAYS_PROGRAM
+    p[DP_BY_PROGRAM] = 1 if by_program else 0
+    p[DP_TAU_SLOTS] = um_plan_header(tau, UH_SLOTS) if by_program else 0
+    p[DP_EVENT_SLOTS] = um_plan_header(events, UH_SLOTS) if ne > 0 else 0
+    # one trajectory's operations: a step's evaluations, each with its delays and its delayed states
+    var rows = ode_rk_rows(method)
+    var lookups = lags * max(_sweep_work(history), 3 * rows * n)
+    var step_work = rows * (_sweep_work(fun) + (_sweep_work(tau) if by_program else 0) + lookups + 3 * rows * n)
+    var expected = max(Int(min(Float64(clock.span) / longest, 1e9)), 32)
+    var work = (expected + len(times) // 4) * step_work
+    p[DP_F] = len(c)
+    c.extend(fun^)
+    p[DP_HIST] = len(c)
+    c.extend(history^)
+    p[DP_TAU] = len(c)
+    c.extend(tau^)
+    p[DP_EVENTS] = len(c)
+    c.extend(events^)
+    p[DP_TIMES] = len(c)
+    c.extend(times^)
+    p[DP_SIGNS] = len(c)
+    for e in range(ne):  # small-loop(the events)
+        c.append(Float32(direction[e]))
+    p[DP_LIMITS] = len(c)
+    c.extend(limits^)
+    p[DP_JUMP] = 1 if jump else 0
+    p[DP_BREAKS] = len(c)
+    if not by_program:
+        # (the derivative that jumps at t0 is the first, or the state itself with y0: a sum of m delays raises it by m)
+        var breaks = _breaks(delays, clock.tf - clock.t0, gap, p[DP_ORDER] - (0 if jump else 1))
+        p[DP_NBREAKS] = len(breaks)
+        c.extend(breaks^)
+    p[DP_LAUNCH] = DD_LAUNCH
+    # a program's delays may reach back to t0 at any time; the solver's own steps are answered from the rows; the gradient reads them all
+    p[DP_KEEP] = 1 if by_program or stepwise or pulls else 0
+    p[DP_PULL] = 1 if pulls else 0
+    p[DP_ROOM] = _room(p[DP_KEEP] != 0, min(largest, Float64(clock.span)), longest)
+    p[DP_HITS_ROOM] = 16 + ne if ne > 0 else 0
+    p[DP_ARGS_EACH] = 1 if args.each else 0
+    p[DP_HIST_EACH] = 1 if hist_args.each else 0
+    p[DP_COUNT] = count
+    dd_layout(p)
+    if p[DP_WORDS] > DD_MOST_WORDS:
+        raise _too_long(where)
+    var y0_array = DdeArray(a[unsafe_offset=_A_Y0], count * n if jump else 0, y0_there)
+    var args_array = DdeArray(a[unsafe_offset=_A_ARGS], args.rows * args.count,
+                              args.count > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_ARGS]))
+    var hist_array = DdeArray(a[unsafe_offset=_A_HIST_ARGS], hist_args.rows * hist_args.count,
+                              hist_args.count > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_HIST_ARGS]))
+    var there = y0_array.there or args_array.there or hist_array.there
+    if pulls and a[unsafe_offset=_A_GIVEN] != 0:
+        there = there or on_device(q[unsafe_offset=_I_DTYPE + _A_GIVEN])
+    var call = DdeCall(p^, c^, y0_array, args_array, hist_array, there)
+    return _Admitted(call^, clock, work, batch, notices^)
+
+
+def _room(keeps: Bool, reach: Float64, longest: Float64) -> Int:
+    """THE FIRST LENGTH OF A HISTORY BUFFER, in steps. The steps that end within the largest delay's reach are needed, and no step is longer
+    than `longest`: so at least reach / longest of them, twice that for the shorter ones the error asks for, and sixteen. Where every
+    step is kept, 64. A buffer that fills is made twice as long as often as it has to be."""
+    if keeps:
+        return 64
+    return 2 * Int(ceil(min(reach / longest, 1e9))) + 16
+
+
+def _too_long(where: String) -> Error:
+    return Error("MemoryError: " + where + ": the steps this solve has to keep (those within the largest delay; every one where a program gives the "
+                 + "delays, without t_eval, or for the gradient) need more than 2147483647 float32 words for one trajectory: a shorter interval, "
+                 + "or looser tolerances")
+
+
+def _run(mut admitted: _Admitted, pulls: Bool, where: String) raises:
+    """The call on this library's column."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        dde_run_host(admitted.call, admitted.work * (4 if pulls else 1), pulls)
+    else:
+        dde_run_device(admitted.call, pulls)
+    for b in range(len(admitted.call.fail)):  # PACK: the trajectories' numbers
+        if Int(admitted.call.fail[b]) == DD_TOO_LONG:
+            raise _too_long(where)
+
+
+def _message(state: Int, fail: Int) -> String:
+    if state == DD_DONE:
+        return "The solver successfully reached the end of the integration interval."
+    if state == DD_ENDED:
+        return "A termination event occurred."
+    if fail == DD_VANISHED:
+        return "A delay is not positive, or fell below the shortest step: the solution would be read where it is not known yet."
+    if fail == PK_ODE_TOO_SMALL:
+        return "Required step size is less than spacing between numbers."
+    return "The solution is no longer finite."
+
+
+def _event_fields(call: DdeCall, clock: StepperClock, batch: Bool, mut fields: List[ResultArray], mut nesting: ResultNesting) raises:
+    """t_events and y_events, solve_ivp's: a list with one array an event; a batch's arrays hold a row a trajectory, as long as the
+    longest, NaN past a trajectory's own events."""
+    var n = call.p[DP_N]
+    var ne = call.p[DP_NE]
+    var count = call.p[DP_COUNT]
+    var wide = 2 + n
+    var own = List[Int](length=ne * count, fill=0)
+    var most = List[Int](length=ne, fill=0)
+    for b in range(count):  # PACK: the trajectories
+        for r in range(len(call.hits[b]) // wide):  # PACK: its events, in the order of their times
+            var e = word_int(call.hits[b][r * wide])
+            own[e * count + b] += 1
+            most[e] = max(most[e], own[e * count + b])
+    for part in range(2):  # small-loop(the times, then the states)
+        for e in range(ne):  # small-loop(the events)
+            var shape = List[Int]()
+            if batch:
+                shape.append(count)
+            shape.append(most[e])
+            if part == 1:
+                shape.append(n)
+            var field = f5_field(("t_events." if part == 0 else "y_events.") + String(e), MEMBER_F64 if part == 0 else MEMBER_F32, shape, False)
+            var at = f5_addr(field)
+            for b in range(count):  # PACK: the trajectories
+                var k = 0
+                for r in range(len(call.hits[b]) // wide):  # PACK: those of event e
+                    if word_int(call.hits[b][r * wide]) != e:
+                        continue
+                    if part == 0:
+                        f5_floats(at)[unsafe_offset=b * most[e] + k] = clock.at(call.hits[b][r * wide + 1])
+                    else:
+                        for i in range(n):  # PACK: one event's state
+                            f5_singles(at)[unsafe_offset=(b * most[e] + k) * n + i] = call.hits[b][r * wide + 2 + i]
+                    k += 1
+                for g in range(k, most[e]):  # PACK: past its own
+                    if part == 0:
+                        f5_floats(at)[unsafe_offset=b * most[e] + g] = Float64(_nd_nan())
+                    else:
+                        for i in range(n):  # PACK: a state
+                            f5_singles(at)[unsafe_offset=(b * most[e] + g) * n + i] = _nd_nan()
+            fields.append(field^)
+    nesting.as_list("t_events", ne)
+    nesting.as_list("y_events", ne)
+
+
+def _step_fields(call: DdeCall, clock: StepperClock, batch: Bool, y_stays: Bool, mut fields: List[ResultArray],
+                 mut nesting: ResultNesting) raises:
+    """t and y at the solver's own steps: arrays for one trajectory, for a batch lists with one array a trajectory, since each takes its own steps.
+    `y_stays`: the run left y on the device."""
+    var n = call.p[DP_N]
+    var count = call.p[DP_COUNT]
+    var t_at = List[Int](capacity=count)
+    var y_at = List[Int](capacity=count)
+    var total = 0
+    for b in range(count):  # PACK: the trajectories' fields
+        var m = Int(call.taken[b]) + 1
+        total += m
+        var field = f5_field("t." + String(b) if batch else String("t"), MEMBER_F64, List[Int](length=1, fill=m), False)
+        t_at.append(f5_addr(field))
+        fields.append(field^)
+    if not y_stays:
+        for b in range(count):  # PACK: as above
+            var shape: List[Int] = [n, Int(call.taken[b]) + 1]
+            var field = f5_field("y." + String(b) if batch else String("y"), MEMBER_F32, shape, False)
+            y_at.append(f5_addr(field))
+            fields.append(field^)
+    var rows = Int(call.steps.unsafe_ptr())
+    var taken = call.taken.copy()
+
+    def pack(b: Int) {imm rows, imm taken, imm t_at, imm y_at, imm clock, imm n, imm y_stays}:
+        ref own = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=rows)[unsafe_offset=b]
+        var m = Int(taken[b]) + 1
+        var t = f5_floats(t_at[b])
+        for k in range(m):  # PACK: its times
+            t[unsafe_offset=k] = clock.at(own[k])
+        if y_stays:
+            return
+        var y = f5_singles(y_at[b])
+        for k in range(n * m):  # PACK: its states
+            y[unsafe_offset=k] = own[m + k]
+
+    host_parallelize(pack, count, total * (1 + n))
+    _ = len(call.steps)
+    if batch:
+        nesting.as_list("t", count)
+        nesting.as_list("y", count)
+
+
+def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    var where = String("mojolearn.dde.solve_dde")
+    var admitted = _admit(a, q, f, where, False)
+    var fields = List[ResultArray]()
+    var nesting = ResultNesting()
+    var nt = admitted.call.p[DP_NT]
+    var count = admitted.call.p[DP_COUNT]
+    var there = admitted.call.there
+    if nt > 0:
+        var t_out = f5_field("t", MEMBER_F64, List[Int](length=1, fill=nt), False)
+        for k in range(nt):  # PACK: the times
+            f5_floats(f5_addr(t_out))[unsafe_offset=k] = f5_floats(a[unsafe_offset=_A_EVAL])[unsafe_offset=k]
+        fields.append(t_out^)
+        var shape = admitted.answer_shape()
+        if there:
+            admitted.call.ys = admitted.call.made.make(String("y"), MEMBER_F32, shape, 4 * f5_count(shape), 1)
+        else:
+            fields.append(f5_field("y", MEMBER_F32, shape, False))
+            admitted.call.ys = f5_addr(fields[1])
+    _run(admitted, False, where)
+    if nt == 0:
+        _step_fields(admitted.call, admitted.clock, admitted.batch, there and count == 1, fields, nesting)
+    admitted.call.made.give_into(fields)
+    if admitted.call.p[DP_NE] > 0:
+        _event_fields(admitted.call, admitted.clock, admitted.batch, fields, nesting)
+    var nested = nesting.fields()
+    for k in range(len(nested)):  # small-loop(the three nesting fields)
+        fields.append(nested[k].copy())
+    var one = List[Int]()
+    if admitted.batch:
+        one.append(count)
+    var nfev = f5_field("nfev", MEMBER_I32, one, False)
+    var status = f5_field("status", MEMBER_I32, one, False)
+    var success = f5_field("success", MEMBER_U8, one, True)
+    var texts = List[String](capacity=count)
+    for b in range(count):  # PACK: the trajectories' numbers
+        var state = Int(admitted.call.state[b])
+        f5_words32(f5_addr(nfev))[unsafe_offset=b] = admitted.call.nfev[b]
+        f5_words32(f5_addr(status))[unsafe_offset=b] = Int32(0 if state == DD_DONE else (1 if state == DD_ENDED else -1))
+        if state == DD_DONE or state == DD_ENDED:
+            f5_flags(f5_addr(success))[unsafe_offset=b] = UInt8(1)
+        texts.append(_message(state, Int(admitted.call.fail[b])))
+    fields.append(nfev^)
+    fields.append(status^)
+    fields.append(f5_text_field("message", texts, 1 if admitted.batch else 0))
+    fields.append(success^)
+    _tell(admitted, fields)
+    f5_mint(fields^, result)
+
+
+def _tell(admitted: _Admitted, mut fields: List[ResultArray]) raises:
+    if len(admitted.notices) > 0:
+        result_notices_append(fields, admitted.notices, List[Int](length=len(admitted.notices), fill=MEMBER_NOTICE_CATEGORY_USER))
+
+
+def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    """solve_dde_vjp: the forward pass again with every step kept, then backward."""
+    var where = String("mojolearn.dde.solve_dde_vjp")
+    if a[unsafe_offset=_A_EVAL] == 0 or a[unsafe_offset=_A_GIVEN] == 0:
+        raise Error("TypeError: " + where + ": t_eval and grad_y are required: the gradient is given at the times of t_eval")
+    var admitted = _admit(a, q, f, where, True)
+    var shape = admitted.answer_shape()
+    var given = opt_shape(q, _A_GIVEN)
+    if given != shape:
+        raise Error("ValueError: " + where + ": grad_y has the shape of solve_dde's y, " + f5_shape_text(shape) + ", got " + f5_shape_text(given))
+    var count = admitted.call.p[DP_COUNT]
+    admitted.call.given = DdeArray(a[unsafe_offset=_A_GIVEN], f5_count(shape), on_device(q[unsafe_offset=_I_DTYPE + _A_GIVEN]))
+    var there = admitted.call.there
+    var names: List[String] = ["grad_y0", "grad_args", "grad_history_args"]
+    var sizes: List[Int] = [admitted.call.p[DP_N], admitted.call.p[DP_NARGS], admitted.call.p[DP_NHIST]]
+    var places = List[Int](length=3, fill=0)
+    var fields = List[ResultArray]()
+    for k in range(3):  # small-loop(the three gradients; args and history_args only where they are given)
+        if sizes[k] == 0:
+            continue
+        var own = List[Int]()  # a row a trajectory
+        if admitted.batch:
+            own.append(count)
+        own.append(sizes[k])
+        if there:
+            places[k] = admitted.call.made.make(names[k].copy(), MEMBER_F32, own, 4 * count * sizes[k], 0)
+        else:
+            var field = f5_field(names[k].copy(), MEMBER_F32, own, False)
+            places[k] = f5_addr(field)
+            fields.append(field^)
+    admitted.call.y0_bar = places[0]
+    admitted.call.args_bar = places[1]
+    admitted.call.hist_bar = places[2]
+    _run(admitted, True, where)
+    admitted.call.made.give_into(fields)
+    _tell(admitted, fields)
+    f5_mint(fields^, result)
+
+
+def dde_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
+                    sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.dde.functions.v1" (module note)."""
+    try:
+        if na != DDE_FN_ADDRESSES or np != DDE_FN_INTS or nf != DDE_FN_FLOATS or not aa or not pp or not ff or not result:
+            raise Error("RuntimeError: mojolearn dde entry: the request layout differs")
+        var a = f5_ints(aa)
+        var q = f5_ints(pp)
+        var f = f5_floats(ff)
+        if operation == DDE_FN_SOLVE:
+            _solve(a, q, f, result)
+        elif operation == DDE_FN_VJP:
+            _vjp(a, q, f, result)
+        else:
+            raise Error("RuntimeError: mojolearn dde entry: unknown operation " + String(operation))
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1

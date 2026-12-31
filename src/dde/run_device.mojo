@@ -145,7 +145,10 @@ def _take_hits(ctx: DeviceContext, mut call: DdeCall, mut spec: DeviceBuffer[DTy
                                           grid_dim=(_grid(count * each), 1, 1), block_dim=(_TPB, 1, 1))
     var home = _words_home(ctx, packed, count * each)
     for t in range(count):  # PACK: each trajectory's rows
-        call.hits[first + t] = List[Float32](Span(home)[t * each : t * each + Int(host[t * own + DI_HITS]) * wide])
+        var words = Int(host[t * own + DI_HITS]) * wide
+        var rows = List[Float32](capacity=words)
+        rows.extend(Span(home)[t * each : t * each + words])
+        call.hits[first + t] = rows^
     _ = packed^
 
 
