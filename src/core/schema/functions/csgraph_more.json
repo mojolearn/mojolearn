@@ -18,14 +18,14 @@
       ],
       "params": [
         {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle)."},
-        {"name": "indices", "type": "union", "default": null, "pack": {"address": 7}, "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "int", "words": {"4": 2, "5": "value"}}, {"accept": "array", "words": {"4": 1}}], "kind_texts": ["", "TypeError: indices must be integers, got {repr}", "TypeError: indices must be integers, not bool", "TypeError: indices must be integers, got {repr}", "", "", "", "TypeError: indices must be integers, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node."},
+        {"name": "indices", "type": "union", "default": null, "positions": true, "pack": {"address": 7}, "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "int", "words": {"4": 2, "5": "value"}}, {"accept": "array", "words": {"4": 1}}], "kind_texts": ["", "TypeError: indices must be integers, got {repr}", "TypeError: indices must be integers, not bool", "TypeError: indices must be integers, got {repr}", "", "", "", "TypeError: indices must be integers, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node."},
         {"name": "return_predecessors", "type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return the predecessors."},
         {"name": "unweighted", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Count edges instead of summing weights."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "dist_matrix", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distances (inf when no path): (N, N), (len(indices), N), or (N,) for one int."},
-        {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before each node on its path (-9999 for a source and an unreachable node)."}
+        {"name": "predecessors", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before each node on its path (-9999 for a source and an unreachable node)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -50,7 +50,7 @@
       ],
       "outputs": [
         {"name": "dist_matrix", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The (N, N) distances (inf when no path)."},
-        {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before j on the path from i (-9999 for i itself and an unreachable node)."}
+        {"name": "predecessors", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before j on the path from i (-9999 for i itself and an unreachable node)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -69,14 +69,14 @@
       ],
       "params": [
         {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle)."},
-        {"name": "indices", "type": "union", "default": null, "pack": {"address": 7}, "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "int", "words": {"4": 2, "5": "value"}}, {"accept": "array", "words": {"4": 1}}], "kind_texts": ["", "TypeError: indices must be integers, got {repr}", "TypeError: indices must be integers, not bool", "TypeError: indices must be integers, got {repr}", "", "", "", "TypeError: indices must be integers, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node."},
+        {"name": "indices", "type": "union", "default": null, "positions": true, "pack": {"address": 7}, "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "int", "words": {"4": 2, "5": "value"}}, {"accept": "array", "words": {"4": 1}}], "kind_texts": ["", "TypeError: indices must be integers, got {repr}", "TypeError: indices must be integers, not bool", "TypeError: indices must be integers, got {repr}", "", "", "", "TypeError: indices must be integers, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node."},
         {"name": "return_predecessors", "type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return the predecessors."},
         {"name": "unweighted", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Count edges instead of summing weights."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "dist_matrix", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distances (inf when no path): (N, N), (len(indices), N), or (N,) for one int."},
-        {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before each node on its path (-9999 for a source and an unreachable node)."}
+        {"name": "predecessors", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before each node on its path (-9999 for a source and an unreachable node)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -93,14 +93,14 @@
         {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges)."}
       ],
       "params": [
-        {"name": "i_start", "type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: breadth_first_order: i_start must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the walk starts from."},
+        {"name": "i_start", "type": "number", "required": true, "default": null, "positions": true, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: breadth_first_order: i_start must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the walk starts from."},
         {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column)."},
         {"name": "return_predecessors", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return the predecessors."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
-        {"name": "node_array", "kind": "data", "entry": true, "dtype": "I32", "doc": "The nodes met, in order (as many as i_start reaches, itself included)."},
-        {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "when": {"int": 5, "equals": 1}, "doc": "The node each node was met from, (N,); -9999 for the start and a node not met."}
+        {"name": "node_array", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "doc": "The nodes met, in order (as many as i_start reaches, itself included)."},
+        {"name": "predecessors", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "when": {"int": 5, "equals": 1}, "doc": "The node each node was met from, (N,); -9999 for the start and a node not met."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -117,14 +117,14 @@
         {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges)."}
       ],
       "params": [
-        {"name": "i_start", "type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: depth_first_order: i_start must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the walk starts from."},
+        {"name": "i_start", "type": "number", "required": true, "default": null, "positions": true, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: depth_first_order: i_start must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the walk starts from."},
         {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column)."},
         {"name": "return_predecessors", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return the predecessors."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library answers: None uses this one."}
       ],
       "outputs": [
-        {"name": "node_array", "kind": "data", "entry": true, "dtype": "I32", "doc": "The nodes met, in order (as many as i_start reaches, itself included)."},
-        {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "when": {"int": 5, "equals": 1}, "doc": "The node each node was met from, (N,); -9999 for the start and a node not met."}
+        {"name": "node_array", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "doc": "The nodes met, in order (as many as i_start reaches, itself included)."},
+        {"name": "predecessors", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "when": {"int": 5, "equals": 1}, "doc": "The node each node was met from, (N,); -9999 for the start and a node not met."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -145,7 +145,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library answers: None uses this one."}
       ],
       "outputs": [
-        {"name": "perm", "kind": "data", "entry": true, "dtype": "I32", "doc": "The permuted row and column numbers, (N,)."}
+        {"name": "perm", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "doc": "The permuted row and column numbers, (N,)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -162,8 +162,8 @@
         {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N capacities, whole numbers in the range of int32: a CSR matrix, or a dense array (capacities up to 2**24)."}
       ],
       "params": [
-        {"name": "source", "type": "number", "required": true, "default": null, "pack": {"int": 3}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maximum_flow: source must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the flow leaves."},
-        {"name": "sink", "type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maximum_flow: sink must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the flow reaches."},
+        {"name": "source", "type": "number", "required": true, "default": null, "positions": true, "pack": {"int": 3}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maximum_flow: source must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the flow leaves."},
+        {"name": "sink", "type": "number", "required": true, "default": null, "positions": true, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maximum_flow: sink must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the flow reaches."},
         {"name": "method", "type": "enum", "default": "dinic", "pack": {"int": 5}, "spellings": {"dinic": 0, "edmonds_karp": 1}, "enum_text": "ValueError: {str} method is not supported yet.", "kind_texts": ["ValueError: {str} method is not supported yet.", "ValueError: {str} method is not supported yet.", "ValueError: {str} method is not supported yet.", "", "ValueError: {str} method is not supported yet."], "stage": "fit_data", "value": "str", "doc": "'dinic' (Dinic: a blocking flow through all the shortest paths at a time) or 'edmonds_karp' (Edmonds and Karp: one shortest path at a time)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library answers: None uses this one."}
       ],
@@ -190,8 +190,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library answers: None uses this one."}
       ],
       "outputs": [
-        {"name": "row_ind", "kind": "data", "entry": true, "dtype": "I32", "doc": "The matched rows, ascending."},
-        {"name": "col_ind", "kind": "data", "entry": true, "dtype": "I32", "doc": "The column of each matched row."}
+        {"name": "row_ind", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "doc": "The matched rows, ascending."},
+        {"name": "col_ind", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "doc": "The column of each matched row."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }

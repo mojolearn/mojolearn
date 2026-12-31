@@ -260,8 +260,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
-        {"name": "row_ind", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The assigned rows, ascending, min(n_rows, n_cols) of them."},
-        {"name": "col_ind", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The column assigned to each of row_ind."}
+        {"name": "row_ind", "kind": "data", "entry": true, "positions": true, "dtype": "I64", "shape": "[...]", "doc": "The assigned rows, ascending, min(n_rows, n_cols) of them."},
+        {"name": "col_ind", "kind": "data", "entry": true, "positions": true, "dtype": "I64", "shape": "[...]", "doc": "The column assigned to each of row_ind."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }

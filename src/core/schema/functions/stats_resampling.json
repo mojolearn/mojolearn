@@ -40,8 +40,8 @@
         {"name": "standard_error", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The bootstrap standard error: the sample standard deviation (ddof=1) of the bootstrap distribution."},
         {"name": "point_estimate", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "This library's field: the statistic on the original samples."},
         {"name": "sorted_distribution", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "doc": "This library's field: the bootstrap distribution sorted ascending along the last axis."},
-        {"name": "order_low", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "This library's field: the position in sorted_distribution at or below the low end."},
-        {"name": "order_high", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "This library's field: the position in sorted_distribution at or below the high end."}
+        {"name": "order_low", "kind": "data", "dtype": "I64", "entry": true, "positions": true, "shape": "[...]", "doc": "This library's field: the position in sorted_distribution at or below the low end."},
+        {"name": "order_high", "kind": "data", "dtype": "I64", "entry": true, "positions": true, "shape": "[...]", "doc": "This library's field: the position in sorted_distribution at or below the high end."}
       ],
       "conformance": {"refusal": {"param": "statistic", "kind": "str", "value": "median", "text": "ValueError: mojolearn bootstrap: statistic must be one of ['diff_means', 'mean', 'pearson', 'quantile', 'std', 'trimmed_mean'], got 'median'"}}
     },

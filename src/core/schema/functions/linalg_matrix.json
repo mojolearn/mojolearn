@@ -436,7 +436,7 @@
       "outputs": [
         {"name": "lu", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The factor, triangular after its rows are permuted by perm, float32."},
         {"name": "d", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The symmetric block diagonal factor, float32."},
-        {"name": "perm", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The row order that makes lu triangular, (N,) after the stack's extents."}
+        {"name": "perm", "kind": "data", "positions": true, "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The row order that makes lu triangular, (N,) after the stack's extents."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },

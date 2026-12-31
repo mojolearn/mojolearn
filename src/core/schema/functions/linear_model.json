@@ -68,7 +68,7 @@
       ],
       "outputs": [
         {"name": "alphas", "kind": "data", "entry": true, "dtype": "F32", "doc": "The maximum correlation (over the samples) at each step, (steps,); with return_path=False the last one, (1,) (scikit-learn's one-element array)."},
-        {"name": "active", "kind": "data", "entry": true, "dtype": "I64", "doc": "The active features at the end of the path, in the order the path took them."},
+        {"name": "active", "kind": "data", "positions": true, "entry": true, "dtype": "I64", "doc": "The active features at the end of the path, in the order the path took them."},
         {"name": "coefs", "kind": "data", "entry": true, "dtype": "F32", "doc": "The coefficients at each step, (n_features, steps); with return_path=False the last ones, (n_features,)."},
         {"name": "n_iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "doc": "With return_n_iter only: the number of iterations run."}
       ],
@@ -103,7 +103,7 @@
       ],
       "outputs": [
         {"name": "alphas", "kind": "data", "entry": true, "dtype": "F32", "doc": "The maximum correlation divided by n_samples at each step, (steps,); with return_path=False the last one, (1,)."},
-        {"name": "active", "kind": "data", "entry": true, "dtype": "I64", "doc": "The active features at the end of the path, in the order the path took them."},
+        {"name": "active", "kind": "data", "positions": true, "entry": true, "dtype": "I64", "doc": "The active features at the end of the path, in the order the path took them."},
         {"name": "coefs", "kind": "data", "entry": true, "dtype": "F32", "doc": "The coefficients at each step, (n_features, steps); with return_path=False the last ones."},
         {"name": "n_iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "doc": "With return_n_iter only: the number of iterations run."}
       ],

@@ -37,7 +37,7 @@
       ],
       "outputs": [
         {"name": "groups", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The group label of each result row in the labels' own form: int64 for integer labels, float64 for float ones, TEXT for text labels."},
-        {"name": "names", "kind": "data", "dtype": "I32", "entry": true, "shape": "[...]", "doc": "Each row's gene (column) indices by score descending, a tie to the lower index: rows x n_genes."},
+        {"name": "names", "kind": "data", "dtype": "I32", "entry": true, "positions": true, "shape": "[...]", "doc": "Each row's gene (column) indices by score descending, a tie to the lower index: rows x n_genes."},
         {"name": "scores", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "doc": "The scores in that order."},
         {"name": "pvals", "kind": "data", "dtype": "F64", "entry": true, "entry_omits": true, "shape": "[...]", "doc": "Two-sided p-values (not with method 'logreg', which answers scores only, as Scanpy's)."},
         {"name": "pvals_adj", "kind": "data", "dtype": "F64", "entry": true, "entry_omits": true, "shape": "[...]", "doc": "Adjusted p-values (per row over the genes; not with method 'logreg')."},
