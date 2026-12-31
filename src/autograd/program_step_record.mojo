@@ -61,6 +61,14 @@ struct StepRecord(Movable):
     var fate: List[Int]
     #: for STEP_RECOMPUTE, the retained value the replay starts from; else -1
     var source: List[Int]
+    #: THE BACKWARD'S SIDE (lane w1200; read by the gradient buffers' plan, ~/mojolearn-evidence/w1200/next/gradient_slots.md;
+    #: nothing carries it out yet). A value a gradient may flow through has a gradient buffer. `gradient_from[v]`: the
+    #: LAST-created reader of v (the node count for an output, whose first term is the loss's): the backward walks last
+    #: node first, so v's buffer holds nothing before that node's backward runs. v's own backward (node v) is the last
+    #: reader of the buffer; after it the buffer is read by nothing, but where v's operand borrowed it (a same-shape
+    #: add's operand, a subtraction's left one, a reshape's: autograd/tape.mojo `_borrows`), which only the tape knows at
+    #: the step. -1: no gradient flows through v
+    var gradient_from: List[Int]
     #: False: the description holds an operation that declares nothing of what it writes or keeps; every value is
     #: STEP_RETAIN and `last` says the step's end
     var provable: Bool
@@ -75,6 +83,7 @@ struct StepRecord(Movable):
         self.last = List[Int](length=inputs + nodes, fill=nodes)
         self.fate = List[Int](length=inputs + nodes, fill=STEP_RETAIN)
         self.source = List[Int](length=inputs + nodes, fill=-1)
+        self.gradient_from = List[Int](length=inputs + nodes, fill=-1)
         self.provable = False
         self.inputs = inputs
         self.nodes = nodes

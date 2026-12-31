@@ -226,6 +226,16 @@ def step_record(p: OpsProgram, trainable: List[Bool]) -> StepRecord:
     var record = StepRecord(p.n_in, n, len(p.params))
     record.written = _written_values(p)
     record.flows = _flows(p, trainable)
+    # the backward's side: where each gradient buffer is first written (its last-created reader; the loss for an output)
+    for k in range(n):  # driver-loop: over the operations, first to last: a later reader overwrites an earlier one
+        if not record.flows[p.n_in + k]:
+            continue
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+            if p.args[i] >= 0 and record.flows[p.args[i]]:
+                record.gradient_from[p.args[i]] = k
+    for i in range(len(p.outs)):  # driver-loop: over the program's outputs
+        if p.outs[i] >= 0 and record.flows[p.outs[i]]:
+            record.gradient_from[p.outs[i]] = n
     record.provable = True
     for k in range(n):  # driver-loop: over the operations
         if _life(p, k) == OPL_UNDECLARED:

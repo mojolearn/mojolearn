@@ -1,7 +1,7 @@
 diff --git a/autograd/op_declared.mojo b/autograd/op_declared.mojo
 --- a/autograd/op_declared.mojo
 +++ b/autograd/op_declared.mojo
-@@ -355,4 +355,4 @@
+@@ -370,4 +370,4 @@
          return 0
      if code == 1 or code == 4:
 -        return 3
