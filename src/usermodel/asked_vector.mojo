@@ -22,6 +22,8 @@ from usermodel.words import UH_WORDS
 comptime ASK_PULL = 5
 #: the output, then J by rows: `AT_ANSWER` >= m + m d
 comptime ASK_JACOBIAN = 6
+#: J v (lane w1261): `AT_ANSWER` >= m
+comptime ASK_PUSH = 7
 
 
 @always_inline
@@ -78,3 +80,27 @@ def ask_pull(tape: UF32P, state: UF32P, x: UF32P, u: UF32P, dst: UF32P, m: Int):
         for e in range(m):  # small-loop(the cotangent's words)
             made[unsafe_offset=e] = u[unsafe_offset=e]
     _take(tape, found, d, 0, dst, d)
+
+
+@always_inline
+def ask_push(tape: UF32P, state: UF32P, x: UF32P, v: UF32P, dst: UF32P, m: Int):
+    """J v at x into dst (m words), v a direction of d words (lane w1261: the door's double pull,
+    autograd/program_slots_push.mojo). The row holds v in the direction's words, compared when the row is read, as
+    `ask_pull`'s cotangent is; `AT_ANSWER` >= m."""
+    var d = word_int(tape[unsafe_offset=UH_WORDS + AT_D])
+    var found = _ask_row(tape, state, ASK_PUSH, x)
+    if found >= 0:
+        var held = _row(tape, found).unsafe_offset(1 + d)
+        var same = True
+        for e in range(d):  # small-loop(the direction's words: THE CHECK)
+            same = same and word_int(held[unsafe_offset=e]) == word_int(v[unsafe_offset=e])
+        if not same:
+            state[unsafe_offset=AS_STATE] = int_word(ASK_DIVERGED)
+            found = -1
+    elif (word_int(state[unsafe_offset=AS_STATE]) == ASK_PENDING
+            and word_int(state[unsafe_offset=AS_ROW]) == word_int(state[unsafe_offset=AS_CURSOR]) - 1):
+        # this call is the pending one: its row takes the direction
+        var made = _row(tape, word_int(state[unsafe_offset=AS_ROW])).unsafe_offset(1 + d)
+        for e in range(d):  # small-loop(the direction's words)
+            made[unsafe_offset=e] = v[unsafe_offset=e]
+    _take(tape, found, d, 0, dst, m)
