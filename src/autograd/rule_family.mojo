@@ -186,6 +186,7 @@ def family_inline[F: RuleFamily](ask: RuleAsk, mut made: RuleMade) raises -> Boo
     var call = family_call(ask, False)
     var build = RuleBuild(call, ask.needs)
     build.backward.tail = ask.tail.copy()
+    build.guard.tail = ask.tail.copy()  # (a guard that calls a function runs it where the node's call ran)
     made.ruled = False
     # (no call has been made, so no record holds an extent: a determinant's rule takes the form that holds at every matrix, 1)
     var extent = 1 if F.extent_kind(rule) == FN_EXTENT_DET else 0
