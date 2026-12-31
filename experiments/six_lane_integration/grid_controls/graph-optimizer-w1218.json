@@ -1,0 +1,34 @@
+{
+  "schema": "mojolearn.grid-controls/1",
+  "lane": "w1218",
+  "branch": "lane/w1218",
+  "head": "89838caea2",
+  "head_note": "sha of the commit before the one that adds the control; the lane's later commits follow it",
+  "compiled": false,
+  "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/model.mojo with the control on and off (on: together with MOJOLEARN_GRAPH_CHAIN_FUSION=1, the define the chain's kernel is compiled with). No algorithm lists this control",
+  "controls": {
+    "model_chain_fusion": {
+      "define": "MOJOLEARN_MODEL_CHAIN_FUSION",
+      "kind": "switch",
+      "arms": {
+        "off": [
+          "MOJOLEARN_GRAPH_CHAIN_FUSION=1"
+        ],
+        "on": [
+          "MOJOLEARN_GRAPH_CHAIN_FUSION=1",
+          "MOJOLEARN_MODEL_CHAIN_FUSION=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/model.mojo MODEL_CHAIN"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (each step's function is the layer's own launch's, flushed between steps as the store and the load between two launches flush it): in Sequential's predict a group of consecutive elementwise layers no Linear takes is one launch of the chain's kernel. Refused at compile time without MOJOLEARN_GRAPH_CHAIN_FUSION. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_MODEL_CHAIN_FUSION.",
+      "grid": "exclude"
+    }
+  },
+  "removed": []
+}

@@ -37,8 +37,8 @@ comptime GRAPH_STEP_PLACEMENT = is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT"]()
 #: lane w1200b: a fit's step recomputes rows of its activations in the backward (automatic checkpointing: the decision,
 #: autograd/program_optimize.mojo `checkpoint_segments`; the rewrite and why the bits are equal,
 #: autograd/program_checkpoint.mojo). AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md
-#: MOJOLEARN_GRAPH_STEP_CHECKPOINT). ELIGIBLE in an `identical` build. It needs the checkpoint door's part
-#: (~/mojolearn-evidence/w1200/for_the_merge.txt, item 4) before it is built
+#: MOJOLEARN_GRAPH_STEP_CHECKPOINT). ELIGIBLE in an `identical` build. The checkpoint door's part (a planned
+#: segment's shapes are the run's: autograd/nn_ckpt.mojo CKPT_RECOMPUTE_PLANNED) is in the tree since lane w1218
 comptime GRAPH_STEP_CHECKPOINT = is_defined["MOJOLEARN_GRAPH_STEP_CHECKPOINT"]()
 
 #: `StepRecord.fate`

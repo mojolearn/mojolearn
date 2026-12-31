@@ -121,7 +121,9 @@
 #   R  MOJOLEARN_GRAPH_DUPLICATES_OFF (the fit's merge), MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF,
 #      MOJOLEARN_GRAPH_ASKED_GRADIENTS_ONLY_OFF (asked_gradients.mojo)
 #   X  MOJOLEARN_GRAPH_DEFAULT_PASSES, MOJOLEARN_GRAPH_RUN_DUPLICATES, MOJOLEARN_GRAPH_CHAIN_FUSION,
-#      MOJOLEARN_GRAPH_CHAIN_BACKWARD, MOJOLEARN_GRAPH_CHAIN_FOLD, MOJOLEARN_GRAPH_FUSE_LINEAR,
+#      MOJOLEARN_GRAPH_CHAIN_BACKWARD, MOJOLEARN_GRAPH_CHAIN_FOLD, MOJOLEARN_GRAPH_CHAIN_PAIRS (the import family's
+#      pairs as steps: autograd/op_declared.mojo), MOJOLEARN_MODEL_CHAIN_FUSION (a Sequential's group of elementwise
+#      layers: autograd/model.mojo; it runs the chain's kernel and touches no pass here), MOJOLEARN_GRAPH_FUSE_LINEAR,
 #      MOJOLEARN_GRAPH_STEP_PLACEMENT, MOJOLEARN_GRAPH_STEP_CHECKPOINT, MOJOLEARN_GRAPH_CONSTANT_FOLD,
 #      MOJOLEARN_NEURAL_KEEP_INTERMEDIATE (kept_ops.mojo)
 #   F  MOJOLEARN_GRAPH_FAST_TRAIN_MERGE, MOJOLEARN_GRAPH_FAST_SCALE_FOLD, MOJOLEARN_GRAPH_FAST_PRECISION,
@@ -133,6 +135,8 @@
 # WHICH DEFINES STAND TOGETHER. Every pair of X defines composes, because each pass reads the description (and the
 # record of the description) it is GIVEN, never one it remembers:
 #   CHAIN_BACKWARD, CHAIN_FOLD without CHAIN_FUSION            REFUSED at compile time (`_passes`): they mean nothing
+#   MODEL_CHAIN_FUSION without CHAIN_FUSION                    REFUSED at compile time (autograd/model.mojo
+#                                                              `model_predict`): the chain's kernel is not compiled
 #   CHAIN_FUSION x FUSE_LINEAR                                 7 before 9: a layer's add and activation are the layer's
 #   CHAIN_FUSION x STEP_PLACEMENT                              a chain node is one value with one slot; its gradient
 #                                                              buffer is recorded, never the backward's to take

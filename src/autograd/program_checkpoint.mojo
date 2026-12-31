@@ -24,10 +24,10 @@
 # of the program's inputs, parameters and outputs and of no value between them, and a fit's batches differ in rows (the
 # last one is short). So a planned segment's input and output shapes are PLACEHOLDERS ((1, 1)), its parameters' shapes
 # are the program's own, and the mark tells the door to take the inputs' and the output's shapes from the tensors of the
-# call. The door's part (three small hunks in nn_ckpt.mojo and autograd/ops_api.mojo, not this lane's files) is written
-# out in ~/mojolearn-evidence/w1200/for_the_merge.txt; UNTIL IT IS APPLIED a planned node is refused IN WORDS by the
-# unchanged door at its first step (a shape that is not the placeholder's), so the experiment's define must not be
-# built before it. Nothing here is reached without the define.
+# call. The door's part (autograd/nn_ckpt.mojo CKPT_RECOMPUTE_PLANNED, `CkptSeg.planned`, `ckpt_check_binding`;
+# autograd/ops_api.mojo `_ckpt_outs`, `_ckpt_record`) was applied by lane w1218; its fault arm
+# (w1218_planned_segment_shapes_checked.patch) shows what the door did before: a planned node refused IN WORDS at the
+# fit's first step. Nothing here is reached without the define.
 #
 # AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_GRAPH_STEP_CHECKPOINT=1 (autograd/program_step_record.mojo
 # GRAPH_STEP_CHECKPOINT; docs/apple-fast/EXPERIMENTS.md, "written, A/B owed"): it exchanges one more forward of every
