@@ -43,7 +43,8 @@ comptime FI_WITHIN = 19
 comptime FI_BANDWIDTH = 20
 comptime FI_ORDERED = 21
 comptime FI_OVER = 22
-comptime FI_N = 23
+comptime FI_ANY = 23
+comptime FI_N = 24
 
 #: the largest count a table's cell may hold, 2^53 (exact in binary64)
 comptime _MAX_COUNT = UInt64(0x4340000000000000)
@@ -433,6 +434,12 @@ def fi_over_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 2) + 2 * t, ddiv(_get_d(f, p(q, 0) + 2 * t), dfrom_int(p(q, 1))))
 
 
+def fi_any_unit(t: Int, f: FP, q: IP):
+    """q = [ONE, OTHER, FLAG]; t = 0. The float word FLAG (`fi_gate_unit` reads it): 1 where one of the two 64-bit counts is not 0."""
+    var some = ldi(f, p(q, 0)) != 0 or ldi(f, p(q, 0) + 1) != 0 or ldi(f, p(q, 1)) != 0 or ldi(f, p(q, 1) + 1) != 0
+    st(f, p(q, 2), Float32(1) if some else Float32(0))
+
+
 @always_inline
 def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
     """The unit of word FI_BASE + OP."""
@@ -483,3 +490,5 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_ordered_unit(t, f, q)
     elif OP == FI_OVER:
         fi_over_unit(t, f, q)
+    elif OP == FI_ANY:
+        fi_any_unit(t, f, q)
