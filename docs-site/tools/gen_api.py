@@ -166,6 +166,10 @@ FAMILIES = [
      "Solutions of an equation that reads its own past, with constant, time-dependent and state-dependent delays, and their "
      "gradients.",
      ("dde",), (), set()),
+    ("odr", "Orthogonal distance regression",
+     "Fits of a model of your own to data with errors in both variables, explicit and implicit, with their uncertainties and "
+     "gradients.",
+     ("odr",), (), set()),
     ("differentiate", "Numerical differentiation",
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",

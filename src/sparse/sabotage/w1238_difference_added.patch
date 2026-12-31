@@ -1,0 +1,8 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -257,4 +257,4 @@
+             elif STEP == AR_SUBTRACT:
+-                u.store(q.a7 + Int(at), num_add[WHOLE](x, num_negate[WHOLE](y)))
++                u.store(q.a7 + Int(at), num_add[WHOLE](x, y))  # SABOTAGE w1238-difference-added
+             elif STEP == AR_MULTIPLY:
+                 u.store(q.a7 + Int(at), num_mul[WHOLE](x, y))

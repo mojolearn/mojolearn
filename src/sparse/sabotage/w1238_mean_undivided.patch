@@ -1,0 +1,8 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -304,4 +304,4 @@
+         elif STEP == AR_DIVIDED:
+-            u.store(q.a1 + t, ddiv(u.load(q.a0 + t), UInt64(q.a2)))
++            u.store(q.a1 + t, u.load(q.a0 + t))  # SABOTAGE w1238-mean-undivided
+         elif STEP >= AR_LINE_SUM and STEP <= AR_LINE_MIN:
+             var lo = Int(i.load(q.a0 + t))

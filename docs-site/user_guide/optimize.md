@@ -150,6 +150,20 @@ popt, pcov = optimize.curve_fit(optimize.UserObjective("line.prog"), [0.0, 1.0, 
 print(popt)     # [2.5  0.8333333]
 ```
 
+Where x has errors too, `odr` fits the same kind of model by orthogonal distance regression. Its program takes the parameters first,
+then x:
+
+```python
+from mojolearn import odr
+
+s.capture(inputs=[a, b, points], outputs=[line]).save("line_odr.prog")
+model = odr.Model(optimize.UserObjective("line_odr.prog"))
+data = odr.RealData([0.0, 1.0, 2.0], [0.0, 2.0, 1.0], sx=1.0, sy=1.0)
+fit = odr.ODR(data, model, beta0=[1.0, 1.0]).run()
+print(fit.beta)     # [1. 0.]
+print(fit.delta)    # the errors of x: [0. 0.5 -0.5]
+```
+
 `brentq`, `bisect` and `newton` return the root alone; with `full_output=True` an object follows it that holds the
 iterations, the evaluations, whether the method converged, why it stopped and the method's name. `nan_policy="omit"` makes `curve_fit` leave out
 the points that hold a NaN.

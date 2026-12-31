@@ -59,6 +59,7 @@ from mcrisk.rule_rows_mcrisk import rule_rows_mcrisk
 from sde.rule_rows_sde import rule_rows_sde
 from dae.rule_rows_dae import rule_rows_dae
 from dde.rule_rows_dde import rule_rows_dde
+from odr.rule_rows_odr import rule_rows_odr
 from differentiate.rule_rows_differentiate import rule_rows_differentiate
 from optimize.rule_rows_elementwise import rule_rows_elementwise
 from orthopoly.rules_orthopoly import rule_rows_orthopoly
@@ -78,6 +79,7 @@ from signal.rule_rows_integrals import rule_rows_integrals
 from signal.rule_rows_signal import rule_rows_signal
 from signal.rule_rows_special import rule_rows_special
 from spatial.rule_rows_spatial import rule_rows_spatial
+from sparse.rules_sparse_arrays import rule_rows_sparse_arrays
 from spectral.rule_rows_sparse import rule_rows_sparse
 from survival.rule_rows_survival import rule_rows_survival
 from training.rule_rows_shards import rule_rows_shards
@@ -159,6 +161,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_sparse_make(operation, ask, made):  # sparse's constructions (unit sparsemake)
         return
+    if rule_rows_sparse_arrays(operation, ask, made):  # sparse's matrix types' (unit sparsearrays)
+        return
     if rule_rows_graphs(operation, ask, made):  # sparse.csgraph's and a graph of neighbours' (unit graphfn)
         return
     if rule_rows_utils(operation, ask, made):  # utils.extmath's and utils.sparsefuncs' (unit prepfn)
@@ -190,6 +194,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_dae(operation, ask, made):  # the differential-algebraic solver's (unit dae)
         return
     if rule_rows_dde(operation, ask, made):  # the delay equations' (unit dde)
+        return
+    if rule_rows_odr(operation, ask, made):  # the orthogonal distance regression's (unit odr)
         return
     if rule_rows_differentiate(operation, ask, made):  # the numerical derivatives' (unit differentiate)
         return

@@ -67,6 +67,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`eigen_solver='amg'`** of `SpectralEmbedding`, `SpectralClustering`, `manifold.spectral_embedding` and
   `cluster.spectral_clustering`: LOBPCG preconditioned by a smoothed aggregation cycle of the graph's Laplacian, as in scikit-learn.
 
+### Sparse matrix types
+
+- **`sparse.csr_array`**, **`csc_array`**, **`coo_array`**, **`bsr_array`**, **`dia_array`**, **`dok_array`** and **`lil_array`**, and the
+  `_matrix` spellings: conversion between every pair, `dot`, `matmul`, `add`, `multiply`, `select`, `sum`, `max`, `diagonal`, `reshape` and
+  the other methods of SciPy's types, computed on the device with the same bits on every one. In Python the operators and `A[rows, columns]`
+  are those methods. A matrix is taken wherever a sparse matrix is: an estimator's `X`, the solvers, the functions of `sparse`.
+- A `dia` or `bsr` matrix multiplies by its own kernel, and `sparse.linalg.aslinearoperator` of one keeps it inside a solver.
+- A recorded product, conversion, sum or choice of rows has its gradient in the stored numbers, the pattern fixed.
+
 ### Differential-algebraic equations
 
 - **`dae.solve_dae`** solves F(t, y, y') = 0, or M(t, y) y' = f(t, y) with a singular mass matrix, for systems of index 1, by
@@ -86,6 +95,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`dde.solve_dde_vjp`** answers the gradient of a solve in its start, its parameters and its history's parameters; a recorded
   `solve_dde` has it as its derivative.
 
+### Orthogonal distance regression
+
+- **`odr`** fits a model of your own, given as a saved `mojolearn.ops` program, to data with errors in both variables, with SciPy's names:
+  `Data`, `RealData`, `Model`, `ODR(...).run()` and its `Output`, the function `odr.odr`, and the ready models `unilinear`, `quadratic`,
+  `exponential`, `multilinear` and `polynomial`. Explicit and implicit models, weights and covariances of both variables, parameters
+  and abscissas held fixed, ordinary least squares by `set_job(fit_type=2)`. The derivatives are exact. The fit is in float64 on
+  every device, and its work grows with the number of observations, not with its square.
+- **`odr.odr_vjp`** answers the gradient of a fit in its data, its weights and the model's further numbers; a recorded `odr.odr` has it as
+  its derivative.
+
 ### Numerical differentiation
 
 - **`differentiate.derivative`**, **`differentiate.jacobian`** and **`differentiate.hessian`** are `scipy.differentiate`'s, for a function given
@@ -95,6 +114,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   and in `args`.
 - **`differentiate.check_gradient`** sets the gradient that automatic differentiation gives beside the numerical one and answers the
   difference, number by number. **`differentiate.difference_vjp`** answers the gradient of the three in their inputs.
+
 ### Many roots and minima at once
 
 - **`optimize.elementwise`**, as SciPy's `scipy.optimize.elementwise`: `find_root` and `find_minimum` by Chandrupatla's methods, and

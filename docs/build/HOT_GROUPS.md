@@ -778,6 +778,14 @@ spectral's, asked through their seams once a level or a call. In turn spectral a
 `SpectralClustering` with `eigen_solver='amg'`, for the cycle of a Laplacian (`multigrid/seam_laplacian_cycle.mojo`), so an edit of the
 setup rebuilds no estimator.
 
+THE SPARSE MATRIX TYPES (lane w1238, 2026-12-31), one unit appended: `sparsearrays`, the table `mojolearn.sparse.arrays.v1` and its rules
+(`sparse/`). An edit under `sparse/` rebuilds sparsearrays alone. It compiles, with sparsemake, the conversion between the formats
+(`formats/sparse_make_body.mojo`, `sparse_make_run.mojo`, `sparse_matrix.mojo`, `sparse_values.mojo`): an edit of those rebuilds both, and
+an edit of the constructors' entry or of the .npz files rebuilds sparsemake alone. It runs a product through the linear operators' leaves
+(`operators/product.mojo`, `steps.mojo`, `cells.mojo`, `device.mojo`, `host_run.mojo`), so it stands beside operators, spectral, linalgfn,
+interpolative and multigrid in what an edit of them rebuilds. A dia or bsr matrix is a node of an operator of its own (`ON_BANDED`,
+`ON_BLOCKED`).
+
 INTERPOLATIVE DECOMPOSITIONS (lane w1236, 2026-12-31), one unit appended: `interpolative`, the table
 `mojolearn.linalg.interpolative.v1` and its rules (`interpolative/`). An edit there rebuilds interpolative alone. It compiles the linalg
 request and kit (`gemm/linalg_fn_entry.mojo`), the complex steps (`decomposition/planar_kit.mojo`, `factor_fn_run.mojo`) and the runner of
@@ -795,6 +803,11 @@ have dae beside them. `optimize/program_work.mojo` is read by sde, dae and dde.
 THE DELAY EQUATIONS (lane w1203, 2026-12-31), one unit appended: `dde`, the table `mojolearn.dde.functions.v1` and its rule (`dde/`). An
 edit under `dde/` rebuilds dde alone. It compiles the three stepper files above, `pkpd/ode_bodies.mojo` (the explicit pairs' step),
 `core/rk_tableau.mojo` and `optimize/root_body.mojo`: an edit of one of those rebuilds one library more than before.
+
+THE ORTHOGONAL DISTANCE REGRESSION (lane w1239, 2026-12-31), one unit appended: `odr`, the table `mojolearn.odr.functions.v1` and its rule
+(`odr/`). An edit under `odr/` rebuilds odr alone. It compiles the program form of a caller's function (`usermodel/`,
+`optimize/fn_shared.mojo`, `optimize/program_work.mojo`, `optimize/rule_arguments.mojo`), `optimize/quad_words.mojo`, `optimize/words.mojo` and
+`cholesky/chol_cell.mojo`: an edit of one of those rebuilds one library more than before.
 
 THE NUMERICAL DERIVATIVES (lane w1240, 2026-12-31), one unit appended: `differentiate`, the table `mojolearn.differentiate.functions.v1` and its
 rules (`differentiate/`). An edit under `differentiate/` rebuilds it alone. It compiles `optimize/fn_shared.mojo`, `program_work.mojo` and

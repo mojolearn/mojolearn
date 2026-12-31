@@ -1,0 +1,8 @@
+--- a/sparse/rules_sparse_arrays.mojo
++++ b/sparse/rules_sparse_arrays.mojo
+@@ -319,4 +319,4 @@
+         var here = r.backward.call(String("sparse.array_sample"), feeds, String(words[byte=2:]), dims)  # (without the first comma)
+-        if short == "subtract" and side == 1:
++        if short == "subtract" and side == 2:  # SABOTAGE w1238-rule-sign-lost
+             here = r.backward.scale(here, Float32(-1))
+         elif numbers:

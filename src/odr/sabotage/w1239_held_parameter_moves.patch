@@ -1,0 +1,8 @@
+diff --git a/odr/admit.mojo b/odr/admit.mojo
+--- a/odr/admit.mojo
++++ b/odr/admit.mojo
+@@ -302,3 +302,3 @@
+         for k in range(g.p):  # small-loop(the parameters)
+-            g.held[k] = held[k] == 0.0
++            g.held[k] = held[k] != held[k]  # SABOTAGE (w1239-held-parameter-moves)
+     if a[unsafe_offset=A_SCLB] != 0:

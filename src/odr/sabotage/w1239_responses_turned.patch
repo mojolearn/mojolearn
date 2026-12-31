@@ -1,0 +1,8 @@
+diff --git a/odr/cells.mojo b/odr/cells.mojo
+--- a/odr/cells.mojo
++++ b/odr/cells.mojo
+@@ -112,3 +112,3 @@
+                 if k < p:
+-                    f[unsafe_offset=l * p + k] = column[unsafe_offset=l]
++                    f[unsafe_offset=(q - 1 - l) * p + k] = column[unsafe_offset=l]  # SABOTAGE (w1239-responses-turned)
+                 else:
