@@ -135,6 +135,7 @@ from core.member_schema import output_when_holds  # an output's "when": one rule
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_DEVICE, SCHEMA_ESTIMATOR,
     SCHEMA_VALUE_NONE,  # lane thin5-core (D3): a per-key call's var_names None
+    SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT,  # a number that stands for an array (`_number_given`)
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
 )
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane core-forms (R17): the given handle
@@ -517,9 +518,12 @@ struct FunctionArraySpec(Copyable, Movable):
     var positions: Bool
     # (2026-12-16, w408a) "positions_none": with "positions", -1 is the array's "no position" (refine's candidates, an
     # ECG line's peaks padded with -1): kept -1 in every base, as a position output's -1 is written. Without it a
-    # 1-based caller's -1 is refused like any value below its base. Last field: the packed rows number fields by their
-    # place in this struct
+    # 1-based caller's -1 is refused like any value below its base
     var positions_none: Bool
+    # schema "or_number" (an orbit's mu): one number given for it as a NAMED VALUE is this array, of rank 0
+    # (`function_numbers_split`); every other array refuses a named value (_NOT_VALUE_TEXT). Last field: the packed rows
+    # number fields by their place in this struct
+    var or_number: Bool
 
     def __init__(out self, var name: String, dtypes: Int, cast: Int, rank: Int, slot: Int):
         self.name = name^
@@ -564,6 +568,7 @@ struct FunctionArraySpec(Copyable, Movable):
         self.fold_tail = False
         self.positions = False
         self.positions_none = False
+        self.or_number = False
 
 
 struct FunctionOutputSpec(Copyable, Movable):
@@ -960,6 +965,10 @@ struct FunctionPlan(Movable):
     # lane w1009: the one word for a size call, device answers kept, pieces left on the device, a kept output
     # (FUNCTION_LATE_*); 0 for every other function; once per plan
     var late: Int
+    # the route is served and no array of the function may be one named number (FunctionArraySpec.or_number); once per plan.
+    # The call and the sizing test this ONE Bool where they tested `route.served`: a served function without such an array
+    # runs what it ran before; the rest (a refusal, or `function_numbers_named`) is behind the branch it does not take
+    var straight: Bool
 
     def __init__(out self, id: Int, var params: SchemaEstimator, var layout: FunctionLayout, var route: FunctionRoute):
         self.id = id
@@ -974,6 +983,7 @@ struct FunctionPlan(Movable):
         self.labels_arrays = False
         self.dtype_follows = False
         self.late = 0
+        self.straight = False
         self.per_key_prefix = String("")
         self.device_param = -1
         # audit P3-F0-AUDIT: the stages any param is checked at (bits 1 << SCHEMA_STAGE_*), so a call runs the
@@ -1288,9 +1298,12 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     plan.device_param = device_param
     plan.stages = stages
     plan.text_params = text_params^
+    plan.straight = plan.route.served
     for i in range(len(plan.layout.arrays)):  # small-loop(the function's arrays, once per plan)
         if (plan.layout.arrays[i].dtypes & FUNCTION_DTYPE_LABELS) != 0:
             plan.labels_arrays = True
+        if plan.layout.arrays[i].or_number:
+            plan.straight = False
     for i in range(len(plan.layout.outputs)):  # small-loop(the function's outputs, once per plan)
         if plan.layout.outputs[i].dtype_follows >= 0:
             plan.dtype_follows = True
@@ -2796,6 +2809,48 @@ def _read_once(mut params_given: SchemaGiven, mut done: Bool, e: SchemaEstimator
     done = True
 
 
+def _number_given(plan: FunctionPlan, key: String, value: SchemaValue) -> Bool:
+    """`value` is one number (an int or a float; no bool) named like an array of the function that may be one
+    (FunctionArraySpec.or_number). Reached by a function that has such an array only (`FunctionPlan.straight`)."""
+    if value.kind != SCHEMA_VALUE_FLOAT and value.kind != SCHEMA_VALUE_INT:
+        return False
+    for i in range(len(plan.layout.arrays)):  # small-loop(the function's arrays)
+        if plan.layout.arrays[i].or_number and plan.layout.arrays[i].name == key:
+            return True
+    return False
+
+
+def function_numbers_named(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]) -> Bool:
+    """Some named value of the call is a number that stands for an array (`_number_given`)."""
+    for k in range(len(keys)):  # small-loop(the caller's named values)
+        if _number_given(plan, keys[k], values[k]):
+            return True
+    return False
+
+
+def function_numbers_split(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], arrays_keys: List[String],
+                           arrays: List[FunctionView], mut rest_keys: List[String], mut rest_values: List[SchemaValue],
+                           mut all_keys: List[String], mut all_arrays: List[FunctionView], mut words: List[Float64]):
+    """THE NUMBERS THAT STAND FOR ARRAYS (an orbit's mu, one number or one for each body): each one's float64 word staged in
+    `words` and lent as that array, of rank 0, after the caller's arrays; the other values and arrays pass as they are. A
+    number and an array under one name are two arrays of one name, refused as such (`function_admit_keys`). The caller names
+    `words` again after the views' last read. Once per call that names such a number."""
+    all_keys = arrays_keys.copy()
+    all_arrays = arrays.copy()
+    words = List[Float64](length=len(keys), fill=0.0)  # (sized once: no word moves)
+    var base = Int(words.unsafe_ptr())
+    for k in range(len(keys)):  # small-loop(the caller's named values)
+        if not _number_given(plan, keys[k], values[k]):
+            rest_keys.append(keys[k].copy())
+            rest_values.append(values[k].copy())
+            continue
+        words[k] = values[k].number
+        var one = FunctionView(base + 8 * k, 1, 0, MEMBER_F64)
+        one.rank = 0
+        all_keys.append(keys[k].copy())
+        all_arrays.append(one)
+
+
 def function_text_labels(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]) -> Bool:
     """Some named value is a TEXT / TEXTS value given under the key of a "labels" ARRAY (audit-p3-f8 F0-F8f: Python's
     str y / stratify / groups, the C caller's MOJOLEARN_VALUE_TEXTS under the array's name). One scan of the keys, only
@@ -4019,8 +4074,22 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     # 0. the C path's refusal of the function, and the route's (no kernel on this column)
     if lay.c_pending.byte_length() > 0:
         raise Error(lay.c_pending)
-    if not plan.route.served:
-        raise Error(plan.route.refusal)
+    if not plan.straight:  # (one Bool, as `route.served` was: FunctionPlan.straight)
+        if not plan.route.served:
+            raise Error(plan.route.refusal)
+        if function_numbers_named(plan, keys, values):
+            var rest_keys = List[String]()
+            var rest_values = List[SchemaValue]()
+            var all_keys = List[String]()
+            var all_arrays = List[FunctionView]()
+            var words = List[Float64]()
+            function_numbers_split(plan, keys, values, array_keys, arrays, rest_keys, rest_values, all_keys, all_arrays,
+                                   words)
+            # (this body again, once: no value left names such an array)
+            var answer = _call_body(plan, rest_keys, rest_values, all_keys, all_arrays, dsts, values_out, n_values, present,
+                                    base)
+            _ = len(words)  # the staged numbers are read through the views above: alive past the call
+            return answer
     if values_out == 0 and len(plan.scalars) > 0 and not lay.result_object:
         raise Error("ValueError: mojolearn core C API: " + lay.name + "() answers " + String(len(plan.scalars))
             + " values; values is NULL")

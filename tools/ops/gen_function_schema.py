@@ -3685,6 +3685,9 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.positions = True" % v)  # (2026-12-16; FunctionArraySpec.positions)
         if a.get("positions_none"):
             out.append("    %s.positions_none = True" % v)  # (w408a; FunctionArraySpec.positions_none)
+        if a.get("or_number"):
+            # a named number given for this array is the array, of rank 0 (core/function_call.mojo `function_numbers_split`)
+            out.append("    %s.or_number = True" % v)
         if a.get("list"):
             # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; FunctionArraySpec, W2-CORE)
             out.append("    %s.list = True" % v)

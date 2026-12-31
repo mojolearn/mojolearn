@@ -339,6 +339,7 @@ class Names:
         # estimator); estimators_go forgets those of an estimator it LEFTs (their declaration went with it)
         self.records = {}
         self.wrapped = []  # the estimator types made (estimatorWrappers)
+        self.functions = {}  # {path: its wrapper's name} (take_function_name)
         # lane adapter-names (identifiers()): the wrapper being written ("type:<T>" / "func:<path>"), every argument
         # go_arg gave in it, and every field of a struct of reads
         self.current = "package"
@@ -437,10 +438,11 @@ def type_name(name):
     """An estimator's Go type: its Python class name as it is (KMeans); a core name that is not a Go type name
     (make_scorer, a dotted name) is Pascal of it (MakeScorer), and its type's doc says its core name
     (names.renamed_doc). (Lane w513: the one class with a leading underscore, the core's `_IterableCV`, is no public
-    name and not in the manifest.)"""
+    name and not in the manifest.) A class with the name of a runtime's (GEE's `Nested`, beside the runtime's Nested value)
+    takes the suffix "Estimator" (was LEFT)."""
     name = str(name)
     if IDENT.match(name):
-        return name
+        return name + "Estimator" if name in RUNTIME_NAMES else name
     return go_name(pascal(name), "type")
 
 
@@ -2659,6 +2661,21 @@ def function_name(f):
     return go_name(pascal(f["module"]) + pascal(f["name"]) if f.get("module") else pascal(f["name"]), "function")
 
 
+def take_function_name(names, f):
+    """The Go name of a function's wrapper, taken. NAMING RULE: a function whose name an option has already
+    (linear_model.lars_path_gram beside lars_path's parameter `Gram`: LinearModelLarsPathGram) takes the suffix "Function";
+    its doc line names the core function, as every wrapper's does. The option keeps its name: callers wrote it first (a later
+    option that meets a function's name takes its own suffix, option_funcs). `names.functions` has it by path: a view of one
+    function (describe_view) is given the names of the whole package there."""
+    go = names.functions.get(f["path"])
+    if go is None:
+        go = function_name(f)
+        if " parameter " in names.seen.get(go, ""):  # (what `option_funcs` says of a name it takes)
+            go += "Function"
+        names.functions[f["path"]] = go
+    return names.take(go, "function %s" % f["path"])
+
+
 def one_state_type(names, f):
     """audit w632a: the Go type a function returns when its one output is ONE new state (kind "state"): the generated
     type of its declared class (`*SingleCellData`, when estimators_go made it), else `Estimator`; None for any other
@@ -2680,7 +2697,7 @@ def body_go(names, f):
 
 
 def function_go(names, f):
-    go = names.take(function_name(f), "function %s" % f["path"])
+    go = take_function_name(names, f)
     names.current = "func:%s" % f["path"]
     var = names.take("fn" + go, "function %s (its data)" % f["path"])
     FORMS["vars"][f["path"]] = var
@@ -2984,7 +3001,9 @@ def frozen_go(names, functions):
             # (lane w805, SciPy's make_distribution(stats.gamma): the function's own first argument is a name in Go)
             o = law["object"]
             rec = FORMS["functions"][o["fit"]["path"]]
-            source = {target: n for n, target in law["names"]}
+            # (a held VALUE, levy_stable's parameterization, is among the held options, no array: its KeyError left every
+            # frozen form out of the Go adapter)
+            source = {target: n for n, target in law["names"] if n in stems}
             arrays = ["d.%s_" % stems[source[a]] if a in source else "nil" for a in rec["arrays"]]
             out += ["// Law is %s of this distribution: the object with its parameters, shift and scale." % rec["go"],
                     "func (d %s) Law() (%s, error) {" % (typ, object_type(OBJECT_ANSWERS[o["fit"]["path"]])),
@@ -4025,7 +4044,7 @@ def view_entries(plans):
     out = views.entries(plans, {e["name"]: e for e in estimators if e["name"] not in names.left_estimators},
                         {f["path"]: f for f in functions if f["path"] in made}, left + functions_left,
                         plan.method_bodies(functions), views.object_rows(functions))
-    return [dict(entry, wrapped=names.wrapped, text=objects) for entry in out]
+    return [dict(entry, wrapped=names.wrapped, functions=names.functions, text=objects) for entry in out]
 
 
 def _view_given(arguments, optional=(), fields=""):
@@ -4070,8 +4089,10 @@ def describe_view(entry):
     names = Names()
     names.wrapped = list(entry["wrapped"])
     if entry["kind"] == "function":
+        names.functions = dict(entry["functions"])
         try:
-            go, text = function_name(p), function_go(names, p)[0]
+            text = function_go(names, p)[0]
+            go = names.functions[p["path"]]
         except (ValueError, KeyError, TypeError):
             return None  # (functions_go leaves it out too, with its reason)
         found = views.head(where, text, r"^func %s\(" % re.escape(go))
