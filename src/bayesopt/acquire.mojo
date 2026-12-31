@@ -85,6 +85,7 @@ struct BoPoints(BoAnswers, Movable):
     var box: Int       # where the model's corner and widths stand
     var x: Int
     var xu: Int
+    var ready: Int     # the first points, which stand in the unit box already
     var pulls: Bool
 
     def __init__(out self, kind: Int, m: Int, n: Int, d: Int, f: Int, s: Int, b: Int, q: Int, frame: BoFrame, pulls: Bool):
@@ -99,13 +100,16 @@ struct BoPoints(BoAnswers, Movable):
         self.box = frame.at(W_MODEL) + n * model_cols(n, d)
         self.x = frame.at(W_X)
         self.xu = frame.at(W_XU)
+        self.ready = 0
         self.pulls = pulls
 
     def moments[C: BoColumn](self, mut c: C) raises:
         var points = self.b * self.q
         var units = self.m * points * self.n
         var none = QuadArgs()
-        c.run[BC_UNIT](points * self.d, 0, 0, 4, QuadArgs(self.x, self.xu, self.box, self.box + model_cols(self.n, self.d)))
+        var past = self.ready * self.d
+        c.run[BC_UNIT](points * self.d - past, 0, 0, 4,
+                       QuadArgs(self.x + past, self.xu + past, self.box, self.box + model_cols(self.n, self.d)))
         c.run[BC_CROSS](units, 0, 0, 8 * self.d + 60, none)
         c.run[BC_SOLVE](units, 0, 0, self.n + 4, none)
         if self.pulls:
@@ -284,9 +288,10 @@ def _table_of[C: BoColumn](mut c: C, dims: Int, seed: UInt64, where: String) rai
     c.put_table(table.words[].copy())
 
 
-def bo_make_on[C: BoColumn](mut head: BoHead, model: BoGiven, baseline: BoGiven, pending: BoGiven, address: Int, there: Bool,
-                            where: String) raises:
-    """The array of `head`, whose front is the baseline's AH_FB points and then the pending ones, as float64 words at `address`."""
+def bo_make_on[C: BoColumn](head: BoHead, model: BoGiven, ready: BoGiven, held: Int, baseline: BoGiven, pending: BoGiven, address: Int,
+                            there: Bool, where: String) raises:
+    """The array of `head`, whose front is the baseline's AH_FB points and then the pending ones, as float64 words at `address`. `held` above 0: the
+    front's first `held` points are another array's front, `ready`, in the unit box, and the pending ones alone are new."""
     var kind = head.whole(AH_KIND)
     var m = head.whole(AH_M)
     var n = head.whole(AH_N)
@@ -325,9 +330,15 @@ def bo_make_on[C: BoColumn](mut head: BoHead, model: BoGiven, baseline: BoGiven,
     c.load(frame.at(W_MODEL), model.address, model_words(m, n, d), model.wide, model.there)
     if f > 0:
         c.put(0, frame.words.copy())
-        c.load(frame.at(W_X), baseline.address, base * d, baseline.wide, baseline.there)
-        c.load(frame.at(W_X) + base * d, pending.address, (f - base) * d, pending.wide, pending.there)
-        BoPoints(-1, m, n, d, 0, 0, 1, f, frame, True).moments(c)
+        var before = held if held > 0 else base
+        if held > 0:
+            c.load(frame.at(W_XU), ready.address, held * d, ready.wide, ready.there)
+        else:
+            c.load(frame.at(W_X), baseline.address, base * d, baseline.wide, baseline.there)
+        c.load(frame.at(W_X) + before * d, pending.address, (f - before) * d, pending.wide, pending.there)
+        var points = BoPoints(-1, m, n, d, 0, 0, 1, f, frame, True)
+        points.ready = held
+        points.moments(c)
         if kind == AK_KG:
             var means = c.take(frame.at(W_MEAN), f)  # (the largest one: a number the head keeps)
             var top = -1.0e308

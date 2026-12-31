@@ -175,6 +175,10 @@ FAMILIES = [
      "Fits of a model of your own to data with errors in both variables, explicit and implicit, with their uncertainties and "
      "gradients.",
      ("odr",), (), set()),
+    ("bayesopt", "Bayesian optimization",
+     "Gaussian process surrogates, acquisition functions of one point and of a batch, their optimization, and an ask / tell loop for "
+     "functions that are costly to evaluate.",
+     ("bayesopt",), (), set()),
     ("differentiate", "Numerical differentiation",
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",

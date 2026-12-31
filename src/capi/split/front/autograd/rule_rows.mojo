@@ -68,6 +68,7 @@ from core.split_unit_names import SPLIT_UNIT_ORTHOPOLY  # lane w1242
 from core.split_unit_names import SPLIT_UNIT_CONSTANTS, SPLIT_UNIT_PLOTS  # lane w1243
 from core.split_unit_names import SPLIT_UNIT_SAMPLING  # lane w1237
 from core.split_unit_names import SPLIT_UNIT_LAWS  # lane w1247
+from core.split_unit_names import SPLIT_UNIT_BAYESOPT  # lane w1290
 from core.split_unit_names import SPLIT_UNIT_OPERANDS, SPLIT_UNIT_DOUBLES
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
@@ -125,6 +126,7 @@ def _holds_rules(unit: Int) -> Bool:
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
       meta                      the sums of shards (training/rule_rows_shards.mojo), the conformal intervals'
                                 (conformal/rule_rows_conformal.mojo) and drawn rows' (resample/rules_drawn.mojo)
+      bayesopt                  the posterior's and the acquisition functions' (bayesopt/rules_bayesopt.mojo)
     AND THE CLASSES' (lane w1110e), beside a unit's functions' or alone:
       linear                    the linear models' and the scalers' (x_linear/rule_rows_models.mojo)
       prepsel                   the preprocessing and selection classes' (x_prep/rule_rows_transformers.mojo)
@@ -167,7 +169,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_SAMPLING or unit == SPLIT_UNIT_ODR
             or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_FEM or unit == SPLIT_UNIT_CONSTANTS
             or unit == SPLIT_UNIT_PLOTS or unit == SPLIT_UNIT_TREES or unit == SPLIT_UNIT_GBDT
-            or unit == SPLIT_UNIT_NEIGHBORS)
+            or unit == SPLIT_UNIT_NEIGHBORS
+            or unit == SPLIT_UNIT_BAYESOPT)
 
 
 def _names_a_class(name: String) -> Bool:
