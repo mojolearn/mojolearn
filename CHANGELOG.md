@@ -4,6 +4,19 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### scipy.fftpack, and more of scipy.io's files
+
+- **`fftpack`** has the names of `scipy.fftpack` with its signatures and scales: `rfft`, `irfft` and `rfftfreq` in FFTPACK's order, the
+  operators on periodic sequences `diff`, `tilbert`, `itilbert`, `hilbert`, `ihilbert`, `cs_diff`, `sc_diff`, `ss_diff`, `cc_diff` and
+  `shift`, `convolve.convolve` and `convolve.convolve_z`, and the transforms it shares with `fft` (`idct` and `idst` without a norm are
+  unscaled there). They run on the device and have gradients in `x`.
+- **`io.readsav`** reads IDL's .sav files, **`io.FortranFile`** Fortran's unformatted sequential files, whose numbers `dtypes` names, and
+  **`io.fortran_write`** writes them.
+- **`io.matfile_version`** and **`io.varmats_from_mat`** are new; `io.loadmat` reads the objects of MATLAB's older classes;
+  `io.netcdf_file` takes `maskandscale=True`.
+- A file that cannot be read raises SciPy's own class, `MatReadError`, `MatWriteError`, `ParseArffError` or `FortranFormattingError`,
+  each still a `ValueError`.
+
 ### Random variates of any density
 
 - **`stats.sampling`** has SciPy's samplers: `NumericalInversePolynomial` and `NumericalInverseHermite` (a fast quantile function of a

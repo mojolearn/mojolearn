@@ -39,11 +39,11 @@ comptime _SPARSE = 2
 
 
 def _refused(text: String) -> Error:
-    return Error("ValueError: mojolearn.io.loadmat: " + text)
+    return Error("MatReadError: mojolearn.io.loadmat: " + text)
 
 
 def _not_written(text: String) -> Error:
-    return Error("ValueError: mojolearn.io.savemat: " + text)
+    return Error("MatWriteError: mojolearn.io.savemat: " + text)
 
 
 def mat_is_four(data: List[UInt8]) -> Bool:

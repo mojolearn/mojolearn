@@ -31,6 +31,8 @@ def test_class_word_kept() raises:
                  "scipy.stats.sampling's UNURANError is a class word")
     assert_equal(capi_error_classed(String("OdrError: cannot restart")), String("OdrError: cannot restart"),
                  "scipy.odr's OdrError is a class word")
+    assert_equal(capi_error_classed(String("MatReadError: no header")), String("MatReadError: no header"),
+                 "scipy.io.matlab's MatReadError is a class word")
 
 
 def test_default_class_added() raises:

@@ -1,0 +1,8 @@
+diff --git a/x_fft/fftpack_body.mojo b/x_fft/fftpack_body.mojo
+--- a/x_fft/fftpack_body.mojo
++++ b/x_fft/fftpack_body.mojo
+@@ -133,3 +133,3 @@
+     var at = (o * (n // 2 + 1) + (k + 1) // 2) * inner + q
+-    dst.unsafe_store(e, src.unsafe_load(2 * at + (1 if k > 0 and k % 2 == 0 else 0)))
++    dst.unsafe_store(e, src.unsafe_load(2 * at + (0 if k > 0 and k % 2 == 0 else 1)))  # SABOTAGE w1288-packed-order
+

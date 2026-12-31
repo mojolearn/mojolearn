@@ -211,8 +211,9 @@ FAMILIES = [
      "dose-response models and physiologically based simulation.",
      ("pharmacometrics", "pharmadev"), ("NLME",), {"pharmacometrics", "NonlinearMixedEffects"}),
     ("fft", "Fourier and spherical harmonic transforms",
-     "Discrete Fourier transforms under the numpy.fft names, and real spherical harmonic transforms.",
-     ("fft",), ("FFT",), {"fft"}),
+     "Discrete Fourier transforms under the numpy.fft names, and real spherical harmonic transforms; scipy.fftpack's "
+     "names, its order of a real transform and its operators on periodic sequences.",
+     ("fft", "fftpack"), ("FFT",), {"fft", "fftpack"}),
     ("distances", "Pairwise distances",
      "SciPy's cdist, pdist and squareform under scipy.spatial.distance's names; scikit-learn's pairwise_distances "
      "family, pairwise kernels and paired distances are in metrics.",

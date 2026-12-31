@@ -289,6 +289,7 @@ conformal.conformal_folds	integer	places of rows
 feature_extraction.image.grid_to_graph	integer	which cells touch
 fft.next_fast_len	integer	a length
 fft.prev_fast_len	integer	a length
+fftpack.next_fast_len	integer	a length
 linalg.bandwidth	integer	a count of diagonals
 linalg.dequantize_int15	integer	its input is codes and whole exponents
 linalg.dequantize_int8	integer	its input is codes and whole exponents
@@ -445,3 +446,8 @@ io.netcdf_*	text	a file
 io.savemat	text	a file
 io.wavfile.*	text	a file
 io.whosmat	text	a file
+io.readsav	text	a file
+io.FortranFile	text	a file
+io.fortran_write	text	a file
+io.matfile_version	text	a file
+io.varmats_from_mat	text	a file

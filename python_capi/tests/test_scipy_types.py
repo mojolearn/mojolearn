@@ -200,6 +200,13 @@ def test_fit_error_and_the_warnings():
     error = rt._exception("UNURANError: the density is not T-concave")
     assert isinstance(error, ml.stats.sampling.UNURANError) and isinstance(error, RuntimeError)
     assert isinstance(rt._exception("OdrError: cannot restart: run() has not been called before"), ml.odr.OdrError)
+    # scipy.io's four, each still the class that was raised before it
+    for word, module in (("FortranFormattingError", ml.io), ("MatReadError", ml.io), ("MatWriteError", ml.io),
+                         ("ParseArffError", ml.io.arff)):
+        error = rt._exception(word + ": the file is no such file")
+        assert isinstance(error, getattr(module, word)) and isinstance(error, ValueError)
+        assert str(error) == "the file is no such file" and error.code == "INVALID_ARGUMENT"
+    assert issubclass(ml.io.arff.ParseArffError, ml.io.arff.ArffError) and issubclass(ml.io.arff.ArffError, OSError)
     for name in ("ConstantInputWarning", "NearConstantInputWarning"):
         assert issubclass(getattr(ml.stats, name), ml.stats.DegenerateDataWarning)
     assert issubclass(ml.stats.DegenerateDataWarning, RuntimeWarning)

@@ -1,0 +1,8 @@
+diff --git a/x_fft/rules_fftpack.mojo b/x_fft/rules_fftpack.mojo
+--- a/x_fft/rules_fftpack.mojo
++++ b/x_fft/rules_fftpack.mojo
+@@ -131,3 +131,3 @@
+         var h = g
+-        if turned[k]:
++        if turned[k] and n < 1:  # SABOTAGE w1288-gradient-unturned
+             var one = r.backward.full([n], Float32(1.0 / Float64(n)))

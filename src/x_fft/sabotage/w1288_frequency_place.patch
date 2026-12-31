@@ -1,0 +1,8 @@
+diff --git a/x_fft/fftpack_body.mojo b/x_fft/fftpack_body.mojo
+--- a/x_fft/fftpack_body.mojo
++++ b/x_fft/fftpack_body.mojo
+@@ -156,3 +156,3 @@
+     """Place k of rfftfreq: `length` is d n."""
+-    dst.unsafe_store(k, dto_f32(dcanon(ddiv(dfrom_int((k + 1) // 2), length))))
++    dst.unsafe_store(k, dto_f32(dcanon(ddiv(dfrom_int(k // 2), length))))  # SABOTAGE w1288-frequency-place
+

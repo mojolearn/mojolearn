@@ -1,0 +1,8 @@
+diff --git a/formats/io_netcdf.mojo b/formats/io_netcdf.mojo
+--- a/formats/io_netcdf.mojo
++++ b/formats/io_netcdf.mojo
+@@ -147,3 +147,3 @@
+         if s.scaled:
+-            x = pinned_mul_f64(x, s.factor) + s.offset
++            x = pinned_mul_f64(x, s.factor)  # SABOTAGE w1288-netcdf-offset-lost
+         var word = UInt64(0x7FF8000000000000) if gone else bitcast[DType.uint64](x)

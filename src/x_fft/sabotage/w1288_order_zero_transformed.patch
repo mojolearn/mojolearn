@@ -1,0 +1,8 @@
+diff --git a/x_fft/fftpack_entry.mojo b/x_fft/fftpack_entry.mojo
+--- a/x_fft/fftpack_entry.mojo
++++ b/x_fft/fftpack_entry.mojo
+@@ -157,3 +157,3 @@
+     var fields = FnResult([String("result")], [FN_C64 if pairs else FN_F32])
+-    var same = operation == PACK_DIFF and program.order == 0  # (x itself)
++    var same = operation == PACK_DIFF and program.order == 0 and n < 1  # SABOTAGE w1288-order-zero-transformed
+     comptime if DEVICE:
