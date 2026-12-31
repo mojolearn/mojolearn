@@ -360,8 +360,10 @@ with ml.ops.Session(record=True) as s:
 ```
 
 The rules cover the elementwise functions of `special`, the `logpdf`, `pdf`, `cdf`, `logcdf`, `sf` and `logsf` of the
-continuous distributions, the matrix functions of `linalg`, the transforms of `fft`, the linear filters of `signal` and
-the summary statistics of `stats`. A `backward` that needs any other derivative raises, naming the function, before a
+continuous distributions, the matrix functions and forms of `linalg`, the transforms of `fft`, the linear filters of
+`signal`, the summary statistics of `stats`, the integrals, sums and differential equations of `integrate` (in their
+limits, their starts and the numbers of your own integrand), the splines of `interpolate`, the filters of `ndimage`, those
+of your own program included, and the hulls, diagrams and distances of `spatial`. A `backward` that needs any other derivative raises, naming the function, before a
 gradient changes; `s.detach(x)` uses a result as a constant.
 
 ### Estimators in a session
