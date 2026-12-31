@@ -56,6 +56,14 @@ comptime MG_SUM = 25         # a2 the words, a3 how many, a4 where the sums go
 comptime MG_PLACES = 26      # running sums: a2 the words, a3 how many, a4 where each block's start is, a5 where they go
 comptime MG_PUT = 27         # word a2 = word a3
 comptime MG_MOST = 28        # as MG_SUM, the greatest of float64 words
+comptime MG_MEMBER = 29      # left = 1 where the point is in an aggregate
+comptime MG_GATHER = 30      # the aggregates of those points one after another, in `p_idx` (`p_ptr` where each stands)
+comptime MG_NODES = 31       # P with a one a row: unknown t is node t / a2's. n + 1 items
+#: the transpose of a CSR matrix (`TurnAt(q.a0, q.a2, q.a1)`), about a stable sort of its columns (multigrid/setup.mojo)
+comptime MG_TURN_OPEN = 32   # of row t's entries: the row, the column and the entry's number
+comptime MG_TURN_PTR = 33    # where column t's entries begin among the sorted: one item more than columns
+comptime MG_TURN_LINE = 34   # the row of the entry that sorted entry t is
+comptime MG_TURN_VALUE = 35  # its value, where the columns were
 
 #: the states of a point
 comptime POINT_OPEN = Int32(0)
@@ -147,6 +155,39 @@ struct MgAt(ImplicitlyCopyable, Movable):
         self.tally = self.size + n
         self.most = self.tally + e
         self.words = self.most + mg_fold_room(n)
+
+
+struct TurnAt(ImplicitlyCopyable, Movable):
+    """The int32 words of a rows x cols matrix of e entries and of its transpose: the first three arrays are given. Of a square
+    matrix the first six stand where `MgAt` has them, so a level's transpose is made in the level's own words; the rest is the
+    sort's room, which a level writes over afterwards."""
+    var ptr: Int
+    var idx: Int
+    var val: Int
+    var t_ptr: Int
+    var t_idx: Int
+    var place: Int
+    var line: Int
+    var key: Int
+    var other_key: Int
+    var other: Int
+    var tally: Int
+    var ints: Int  # without the sort's own words from `tally` on
+
+    @always_inline
+    def __init__(out self, rows: Int, cols: Int, e: Int):
+        self.ptr = 1
+        self.idx = self.ptr + rows + 1
+        self.val = self.idx + e
+        self.t_ptr = self.val + e
+        self.t_idx = self.t_ptr + cols + 1
+        self.place = self.t_idx + e
+        self.line = self.place + e
+        self.key = self.line + e
+        self.other_key = self.key + e
+        self.other = self.other_key + e
+        self.tally = self.other + e
+        self.ints = self.tally
 
 
 @always_inline
@@ -271,7 +312,8 @@ def _classical[oi: MutOrigin, ou: MutOrigin, //](at: MgAt, i: MutPointer[Int32, 
 @always_inline
 def _direct[oi: MutOrigin, ou: MutOrigin, //](at: MgAt, i: MutPointer[Int32, oi], u: MutPointer[UInt64, ou], t: Int, to: Int):
     """Row t, a fine point's, of the direct interpolation (Stueben 2001): the negative entries' whole sum shared among the coarse
-    ones of them, the positive likewise, or put on the diagonal where no coarse neighbour is positive."""
+    ones of them, the positive likewise; those of a sign that no coarse neighbour has are put on the diagonal, so that the weights
+    of a row that sums to 0 sum to 1."""
     var lo = Int(i[unsafe_offset=at.ptr + t])
     var hi = Int(i[unsafe_offset=at.ptr + t + 1])
     var under = D64_ZERO
@@ -297,6 +339,8 @@ def _direct[oi: MutOrigin, ou: MutOrigin, //](at: MgAt, i: MutPointer[Int32, oi]
     var of_over = D64_ZERO
     if not deq(under_coarse, D64_ZERO):
         of_under = ddiv(under, under_coarse)
+    else:
+        below = dadd(below, under)
     if not deq(over_coarse, D64_ZERO):
         of_over = ddiv(over, over_coarse)
     else:
@@ -374,6 +418,39 @@ struct MgBody(StepBody):
             i[unsafe_offset=at.state + t] = POINT_OPEN if i[unsafe_offset=at.count + t] > 0 else POINT_OUT
         elif STEP == MG_CHOSEN:
             i[unsafe_offset=at.left + t] = Int32(1) if i[unsafe_offset=at.state + t] == POINT_CHOSEN else Int32(0)
+        elif STEP == MG_MEMBER:
+            i[unsafe_offset=at.left + t] = Int32(1) if i[unsafe_offset=at.joined + t] >= 0 else Int32(0)
+        elif STEP == MG_GATHER:
+            if i[unsafe_offset=at.joined + t] >= 0:
+                i[unsafe_offset=at.p_idx + Int(i[unsafe_offset=at.p_ptr + t])] = i[unsafe_offset=at.joined + t]
+        elif STEP == MG_NODES:
+            i[unsafe_offset=at.p_ptr + t] = Int32(t)
+            if t < at.n:
+                i[unsafe_offset=at.p_idx + t] = Int32(t // q.a2)
+                i[unsafe_offset=at.p_val + t] = _bits(D64_ONE)
+        elif STEP == MG_TURN_OPEN:
+            var turn = TurnAt(q.a0, q.a2, q.a1)
+            for e in range(Int(i[unsafe_offset=turn.ptr + t]), Int(i[unsafe_offset=turn.ptr + t + 1])):
+                i[unsafe_offset=turn.line + e] = Int32(t)
+                i[unsafe_offset=turn.key + e] = i[unsafe_offset=turn.idx + e]
+                i[unsafe_offset=turn.place + e] = Int32(e)
+        elif STEP == MG_TURN_PTR:
+            var turn = TurnAt(q.a0, q.a2, q.a1)
+            var low = 0
+            var high = q.a1
+            while low < high:  # the first sorted entry of column t or of a later one
+                var middle = (low + high) // 2
+                if Int(i[unsafe_offset=turn.key + middle]) < t:
+                    low = middle + 1
+                else:
+                    high = middle
+            i[unsafe_offset=turn.t_ptr + t] = Int32(low)
+        elif STEP == MG_TURN_LINE:
+            var turn = TurnAt(q.a0, q.a2, q.a1)
+            i[unsafe_offset=turn.t_idx + t] = i[unsafe_offset=turn.line + Int(i[unsafe_offset=turn.place + t])]
+        elif STEP == MG_TURN_VALUE:
+            var turn = TurnAt(q.a0, q.a2, q.a1)
+            i[unsafe_offset=turn.key + t] = i[unsafe_offset=turn.val + Int(i[unsafe_offset=turn.place + t])]
         elif STEP == MG_MS_SETTLE:
             var left = Int32(0)
             if i[unsafe_offset=at.state + t] == POINT_OPEN:
@@ -560,16 +637,19 @@ struct MgBody(StepBody):
 
 comptime QR_FACTOR = 0  # item t: an aggregate's B = Q R
 comptime QR_ENTRIES = 1  # item t: an unknown's row of T
+comptime QR_ROWS = 2  # item t: where that row begins, k entries an unknown of an aggregate. One item more than unknowns
 
 #: a column of B that the columns before it leave less than this share of is one of them (2^-33)
 comptime _DEPENDENT = UInt64(0x3DE0000000000000)
 
 
 struct QrAt(ImplicitlyCopyable, Movable):
-    """Of `nodes` nodes of `block` unknowns, `m` of them in `coarse` aggregates, and k columns of B."""
+    """Of `nodes` nodes of `block` unknowns, `m` of them in `coarse` aggregates, and k columns of B. The first four arrays are
+    given."""
     var first: Int  # where each aggregate's nodes begin
     var node: Int
     var joined: Int
+    var before: Int  # how many of the nodes before each are in an aggregate, and of all
     var t_ptr: Int
     var t_idx: Int
     var t_val: Int
@@ -584,7 +664,8 @@ struct QrAt(ImplicitlyCopyable, Movable):
         self.first = 0
         self.node = coarse + 1
         self.joined = self.node + m
-        self.t_ptr = self.joined + nodes
+        self.before = self.joined + nodes
+        self.t_ptr = self.before + nodes + 1
         self.t_idx = self.t_ptr + nodes * block + 1
         self.t_val = self.t_idx + m * block * k
         self.ints = self.t_val + m * block * k
@@ -641,6 +722,12 @@ struct QrBody(StepBody):
                 for s in range(count):
                     var row = (Int(i[unsafe_offset=at.node + lo + s // block]) * block + s % block) * k
                     u[unsafe_offset=at.q + row + c] = dmul(u[unsafe_offset=at.q + row + c], scale)
+        elif STEP == QR_ROWS:
+            var node = t // block
+            var unknowns = Int(i[unsafe_offset=at.before + node]) * block
+            if node < q.a2 and i[unsafe_offset=at.joined + node] >= 0:
+                unknowns += t % block
+            i[unsafe_offset=at.t_ptr + t] = Int32(unknowns * k)
         else:
             comptime assert STEP == QR_ENTRIES, "multigrid/setup_cells.mojo: a step of the tentative prolongator"
             var mine = Int(i[unsafe_offset=at.joined + t // block])

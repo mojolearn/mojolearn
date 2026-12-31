@@ -27,7 +27,7 @@ operator from a matrix by the dtype word of its request). A whole number is its 
       ON_KRON       two nodes: the Kronecker product of A and B
       ON_AUGMENTED  a node: [[0, A], [A^T, 0]], whose eigenvalues are A's singular values and their negatives (svds)
       ON_CYCLE      one cycle of a multigrid hierarchy (multigrid/setup.mojo makes it): the levels, the cycle's form (CYCLE_*), 1
-                    where the cycle is a symmetric operator, the sweeps before and after the coarse correction, 1 where the
+                    where the cycle is a symmetric operator (-1: another form of it is, 0: none), the sweeps before and after the coarse correction, 1 where the
                     coarsest level is solved, the factor of each sweep, level by level; then the nodes: of every level but the
                     coarsest its matrix A, the diagonal W its sweeps x += factor W (b - A x) take, P from the next level and R
                     to it; of the coarsest A, and A's inverse where it is solved, else W
@@ -651,10 +651,13 @@ def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: St
                 var before = op_int(p, body + OC_BEFORE)
                 var after = op_int(p, body + OC_AFTER)
                 var form = op_int(p, body + OC_FORM)
+                var solved = op_int(p, body + OC_SOLVED)
+                var alike = op_int(p, body + OC_SYMMETRIC)
                 # (the sweeps below the node's words, so that no product of them leaves an Int; the levels as a tree's, since
                 # operators/steps.mojo `_visit` calls itself once a level)
                 if (levels >= 1 and levels <= OW_NESTED and before >= 0 and before <= size and after >= 0 and after <= size
-                        and form >= CYCLE_V and form <= CYCLE_F and (op_int(p, body + OC_SOLVED) == 1 or before + after > 0)):
+                        and form >= CYCLE_V and form <= CYCLE_F and alike >= -1 and alike <= 1
+                        and (solved == 1 or (solved == 0 and before + after > 0))):
                     count = 4 * (levels - 1) + 2
                     first = body + OC_HEAD + levels * (before + after)
         elif kind != ON_TURNED and kind != ON_AUGMENTED:

@@ -120,8 +120,8 @@ struct _Run[DEVICE: Bool](Movable):
 
 def multigrid_iterate[DEVICE: Bool](cycle: OperatorView, a: MgCsr, b: MgVector, x0: MgVector, tol: Float64, maxiter: Int,
                                     answer: MgVector, mut lengths: List[Float64], who: String) raises -> Int:
-    """The solution of A x = b to `answer`: 0, or, where maxiter cycles did not bring the residual to tol |b|, how many were
-    made. `lengths`: the residual's length before the first cycle and after each. (`answer.there`: device words, published.)"""
+    """The solution of A x = b to `answer`: 0, or, where maxiter cycles did not bring the residual to tol |b| (tol, where b is
+    0), how many were made. `lengths`: the residual's length before the first cycle and after each. (`answer.there`: device words, published.)"""
     var s = _Run[DEVICE](a, b, x0, who)
     var n = s.n
     var b_squared = s.squared(s.at.b)
@@ -130,7 +130,8 @@ def multigrid_iterate[DEVICE: Bool](cycle: OperatorView, a: MgCsr, b: MgVector, 
     if b_squared > 0.0:
         s.h = _half_exponent(b_squared)  # (a float32's square is a normal float64)
     var scale = _two_to(s.h)
-    var target = tol * tol * b_squared / (scale * scale)
+    # (of a b of zeros, which a start that is not 0 never reaches exactly, tol itself: PyAMG's rule)
+    var target = tol * tol * (b_squared if b_squared > 0.0 else 1.0) / (scale * scale)
     s.rows[SV_START](n, 1 if x0.address != 0 else 0)
     s.residual()
     var now = s.squared(s.at.rest)

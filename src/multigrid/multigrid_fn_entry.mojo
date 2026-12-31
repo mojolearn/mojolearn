@@ -28,15 +28,15 @@ from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FN_U32, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_shape_text,
 )
 from core.host_finite_scan import host_all_finite_f32
-from core.member_dtypes import MEMBER_F32, MEMBER_U32
+from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_U32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.session_queue import on_session_queue
-from core.sparse_admit import SPARSE_LAYOUT_BIT
+from core.sparse_admit import SPARSE_CSC, SPARSE_LAYOUT_BIT, SparseDesc, sparse_admit_csr32
 from core.structured_context import STRUCTURED_CTX_SLOT
 from multigrid.setup import (
-    MG_AGGREGATION, MG_RUGE_STUBEN, MG_SOLVED_MOST, MgAsk, MgCsr, SMOOTHER_CHEBYSHEV, SMOOTHER_L1_JACOBI, SMOOTHER_NONE,
-    STRENGTH_CLASSICAL, STRENGTH_SYMMETRIC, mg_canonical, mg_described, mg_turned, multigrid_setup,
+    MG_AGGREGATION, MG_RUGE_STUBEN, MG_SOLVED_MOST, MgAsk, MgCsr, SMOOTHER_L1_JACOBI, SMOOTHER_NONE, mg_canonical, mg_defaults,
+    mg_described, mg_lent, mg_turned, multigrid_setup,
 )
 from multigrid.solve import MgVector, multigrid_iterate
 from operators.from_matrix import operator_of_matrix
@@ -117,16 +117,10 @@ def _refused(who: String, text: String) -> Error:
 
 def _matrix_at(p: OpWords, at: Int) -> MgCsr:
     """The matrix of the ON_MATRIX node at word `at`."""
-    var made = MgCsr(op_int(p, at + ON_ROWS), op_int(p, at + ON_COLS))
+    var rows = op_int(p, at + ON_ROWS)
     var entries = op_int(p, at + ON_HEAD)
     var first = Int(p) + 4 * (at + ON_HEAD + 1)
-    fn_lent[DType.int32](Int(made.ptr.unsafe_ptr()), made.rows + 1).copy_from(fn_lent[DType.int32](first, made.rows + 1))
-    made.idx = List[Int32](capacity=max(entries, 1))
-    made.val = List[Int32](capacity=max(entries, 1))
-    if entries > 0:
-        made.idx.extend(fn_lent[DType.int32](first + 4 * (made.rows + 1), entries))
-        made.val.extend(fn_lent[DType.int32](first + 4 * (made.rows + 1 + entries), entries))
-    return made^
+    return mg_lent(rows, op_int(p, at + ON_COLS), entries, first, first + 4 * (rows + 1), first + 4 * (rows + 1 + entries))
 
 
 def _matrix(a: FnIntPtr, q: FnIntPtr, who: String) raises -> MgCsr:
@@ -144,31 +138,32 @@ def _matrix(a: FnIntPtr, q: FnIntPtr, who: String) raises -> MgCsr:
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(made.val.unsafe_ptr())), made.entries()):
         raise _refused(who, "A must not contain infs or NaNs")
     if not mg_canonical(made):
-        # two transposes put each row's columns in order; entries stored twice are added on the way
-        var places = List[Int32]()
-        made = mg_turned(mg_turned(made, places), places)
-        made = _summed(made)
+        # the core's admission of A's arrays as the CSC of its transpose puts the columns in order and adds entries stored twice,
+        # and so does a second transpose, which finds none
+        made = _ordered(_ordered(made, who), who)
+        if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(made.val.unsafe_ptr())),
+                                   made.entries()):
+            raise _refused(who, "the entries of A that share a place add to more than float32 holds")
     return made^
 
 
-def _summed(a: MgCsr) -> MgCsr:
-    """`a`, whose rows' columns ascend, with the entries that share a place made one, added in order (a matrix stored so alone:
-    once a call)."""
-    var made = MgCsr(a.rows, a.cols)
-    made.idx = List[Int32](capacity=a.entries())
-    var sums = List[Float32](capacity=a.entries())
-    var values = fn_lent[DType.float32](Int(a.val.unsafe_ptr()), a.entries())
-    for r in range(a.rows):  # driver-loop: over the matrix' structure (each row's place needs the rows before it)
-        for e in range(Int(a.ptr[r]), Int(a.ptr[r + 1])):
-            if e > Int(a.ptr[r]) and a.idx[e] == a.idx[e - 1]:
-                sums[len(sums) - 1] += values[e]
-            else:
-                made.idx.append(a.idx[e])
-                sums.append(values[e])
-        made.ptr[r + 1] = Int32(len(made.idx))
-    made.val.extend(fn_lent[DType.int32](Int(sums.unsafe_ptr()), len(sums)))
-    _ = len(sums)  # read through its address above
-    _ = a.entries()
+def _ordered(a: MgCsr, who: String) raises -> MgCsr:
+    """A^T, each row's columns ascending and none twice (admission, across the cores: a matrix stored otherwise alone)."""
+    var d = SparseDesc()
+    d.layout = SPARSE_CSC
+    d.rows = a.cols
+    d.cols = a.rows
+    d.nnz = a.entries()
+    d.data = Int(a.val.unsafe_ptr())
+    d.data_dtype = MEMBER_F32
+    d.indices = Int(a.idx.unsafe_ptr())
+    d.index_dtype = MEMBER_I32
+    d.pointers = Int(a.ptr.unsafe_ptr())
+    d.pointer_dtype = MEMBER_I32
+    var held = sparse_admit_csr32(d, who, True, False, True)
+    _ = a.entries()  # read through its addresses above
+    var made = mg_lent(a.cols, a.rows, held.nnz, held.block[0], held.block[1], held.block[2])
+    _ = held^  # read through its addresses above
     return made^
 
 
@@ -201,20 +196,10 @@ def _tables(a: FnIntPtr, mut ask: MgAsk):
     ask.pkpd = a[unsafe_offset=MF_PKPD]
 
 
-def _defaults(method: Int, who: String) -> MgAsk:
-    """What the two solvers' own defaults ask (core/schema/functions/sparse_linalg_multigrid.json), for a solve of a matrix that
-    comes without a hierarchy."""
-    var aggregated = method == MG_AGGREGATION
-    return MgAsk(who=who.copy(), method=method, strength=STRENGTH_SYMMETRIC if aggregated else STRENGTH_CLASSICAL,
-                 theta=0.0 if aggregated else 0.25, interpolation=0, smoothed=True, turned=False, omega=4.0 / 3.0, block=1,
-                 b=List[UInt64](), columns=1, before=SMOOTHER_CHEBYSHEV, after=SMOOTHER_CHEBYSHEV, iterations=1, degree=3,
-                 smoother_omega=4.0 / 3.0, max_levels=30, max_coarse=10, seed=0, lin=0, xd=0, pkpd=0)
-
-
 def _asked(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int) raises -> MgAsk:
     var aggregated = operation == MF_AGGREGATION
     var who = String("smoothed_aggregation_solver") if aggregated else String("ruge_stuben_solver")
-    var ask = _defaults(MG_AGGREGATION if aggregated else MG_RUGE_STUBEN, who)
+    var ask = mg_defaults(MG_AGGREGATION if aggregated else MG_RUGE_STUBEN, who)
     _tables(a, ask)
     ask.strength = q[unsafe_offset=_Q_STRENGTH]
     ask.theta = _between(who, String("theta"), f[unsafe_offset=0], 0.0, 1.0, True)
@@ -315,13 +300,12 @@ def _solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
         if not by_matrix:
             m = _matrix_at(op_words(h.address), _nodes(h)[0])
             if cycle_at(h) != OW_HEAD:  # (the transpose of a hierarchy: the system of A^T)
-                var places = List[Int32]()
-                m = mg_turned(m, places)
+                m = mg_turned[DEVICE](m)
         elif h.rows != m.rows:
             raise _refused(who, "the hierarchy is of a matrix of " + String(h.rows) + " rows and A has " + String(m.rows))
         held = cycle_with_form(h, q[unsafe_offset=_Q_CYCLE])
     elif by_matrix:
-        var ask = _defaults(q[unsafe_offset=_Q_METHOD], who)
+        var ask = mg_defaults(q[unsafe_offset=_Q_METHOD], who)
         _tables(a, ask)
         var made = multigrid_setup[DEVICE](m.copy(), ask)
         held = cycle_with_form(OperatorView(Int(made.unsafe_ptr()), len(made)), q[unsafe_offset=_Q_CYCLE])
@@ -374,7 +358,7 @@ def _sparse_field(mut fields: FnResult, name: String, a: MgCsr) raises:
     fields.alloc_ints(fields.named(name + ".shape", FN_I64), [2], [a.rows, a.cols])
 
 
-def _described_hierarchy(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
+def _described_hierarchy[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """Operations 4 to 7: the RESULT's handle."""
     var names: List[String] = [String("multigrid_levels"), String("multigrid_level"), String("multigrid_operator_complexity"),
                                String("multigrid_grid_complexity")]
@@ -390,13 +374,14 @@ def _described_hierarchy(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int
             raise Error("IndexError: mojolearn.sparse.linalg.multigrid_level: level " + String(level) + " of a hierarchy of "
                 + String(levels) + " levels")
         var fields = FnResult(List[String](), List[Int]())
-        var places = List[Int32]()
         # (of the transpose of a hierarchy: A^T, R^T and P^T)
         var order: List[Int] = [0, 3, 2] if turned else [0, 2, 3]
         for k in range(3 if level < levels - 1 else 1):  # small-loop(A, P and R)
             var one = _matrix_at(p, nodes[4 * level + order[k]])
             var label = String("A") if k == 0 else (String("P") if k == 1 else String("R"))
-            _sparse_field(fields, label, mg_turned(one, places) if turned else one)
+            if turned:
+                one = mg_turned[DEVICE](one)
+            _sparse_field(fields, label, one)
         return fields.mint()
     var rows = List[Int]()
     var entries = List[Int]()
@@ -463,7 +448,7 @@ def multigrid_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
             var h = _hierarchy(a, q, String("multigrid_preconditioner"))
             handle = _words_answer([String("operator"), String("shape")], cycle_with_form(h, q[unsafe_offset=_Q_CYCLE]))
         else:
-            handle = _described_hierarchy(operation, a, q)
+            handle = _described_hierarchy[DEVICE](operation, a, q)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
         return 0
     except error:
