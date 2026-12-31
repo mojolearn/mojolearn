@@ -790,6 +790,11 @@ THE DELAY EQUATIONS (lane w1203, 2026-12-31), one unit appended: `dde`, the tabl
 edit under `dde/` rebuilds dde alone. It compiles the three stepper files above, `pkpd/ode_bodies.mojo` (the explicit pairs' step),
 `core/rk_tableau.mojo` and `optimize/root_body.mojo`: an edit of one of those rebuilds one library more than before.
 
+THE SAMPLERS (lane w1237, 2026-12-31), one unit appended: `sampling`, the table `mojolearn.stats.sampling.v1` and its rule
+(`sampling/`). An edit under `sampling/` rebuilds sampling alone. It compiles `core/dist_law_run.mojo` (a law's list of steps),
+`core/step_run.mojo`, `optimize/fn_shared.mojo` and `usermodel/`: an edit of one of those rebuilds one library more than before. The laws and
+the quasi-random engines are asked of their units, so an edit of a law or of an engine does not rebuild it.
+
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
 

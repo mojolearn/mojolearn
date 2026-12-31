@@ -9,8 +9,8 @@ THE REQUEST (SAMPLING_FN_ADDRESSES, _INTS, _FLOATS):
   addresses k an array of _A_*: 0 dist (a law), 1 args, 2 domain, 3 table, 4 u, q or x, 5 loc, 6 scale, 7 construction points or the
             probabilities, 8 the given gradient (all float64); 9 size's numbers; 10 the column's companion of the laws (the route row's)
   ints      array k's rank at 9 k, its extents at 9 k + 1 ..; 81, 82 the dtype words of arrays 4 and 8; 83 .. 85 the handles of pdf, dpdf
-            and cdf; 86 order; 87, 88 random_state and whether it is given; 89 the count of size's numbers; 90 whether size is given; 91
-            sample_size; 92, 93 d and whether it is given; 94 qmc_engine's handle; 95 use_dars; 96 x_error
+            and cdf; 86 order; 87, 88 random_state and whether it is given; 89 the count of size's numbers; 90 x_error; 91 sample_size;
+            92, 93 d and whether it is given; 94 qmc_engine's handle; 95 use_dars
   floats    0 mode, 1 center (NaN: None), 2 u_resolution, 3 pdf_area, 4 cdf_at_mode (NaN: None), 5 c, 6 max_squeeze_hat_ratio, 7 urn_factor
             or guide_factor, 8 umax, 9 vmin, 10 vmax
 
@@ -45,7 +45,7 @@ from sampling.words import (
 
 comptime SAMPLING_FN_ABI = "mojolearn.stats.sampling.v1"
 comptime SAMPLING_FN_ADDRESSES = 11
-comptime SAMPLING_FN_INTS = 97
+comptime SAMPLING_FN_INTS = 96
 comptime SAMPLING_FN_FLOATS = 11
 comptime SAMPLING_FN_OPERATION_COUNT = 25
 comptime SAMPLING_FN_OPERATIONS = "0 numerical_inverse_polynomial -;1 numerical_inverse_hermite -;2 fast_generator_inversion -;3 transformed_density_rejection -;4 simple_ratio_uniforms -;5 ratio_uniforms -;6 discrete_alias_urn -;7 discrete_guide_table -;8 sampler_rvs -;9 inverse_qrvs -;10 inverse_ppf -;11 inverse_cdf -;12 inverse_u_error -;13 fast_inversion_evaluate_error -;14 hat_ppf -;15 guide_ppf -;16 sampler_intervals -;17 inverse_midpoint_error -;18 hat_area -;19 squeeze_area -;20 squeeze_hat_ratio -;21 inverse_support -;22 numerical_inverse_ppf -;23 numerical_inverse_ppf_vjp -;24 discrete_rvs -"
@@ -97,13 +97,12 @@ comptime _I_ORDER = 86
 comptime _I_SEED = 87
 comptime _I_SEED_GIVEN = 88
 comptime _I_SIZES = 89
-comptime _I_SIZE_GIVEN = 90
+comptime _I_X_ERROR = 90
 comptime _I_SAMPLE = 91
 comptime _I_D = 92
 comptime _I_D_GIVEN = 93
 comptime _I_ENGINE = 94
 comptime _I_DARS = 95
-comptime _I_X_ERROR = 96
 
 comptime _MOST_DRAWS = 2147483647
 comptime _MOST_NUMBERS = 134217728
@@ -255,7 +254,7 @@ struct _Call(Movable):
     def size(self) raises -> List[Int]:
         """The shape asked for: () for None."""
         var shape = List[Int]()
-        if self.q[unsafe_offset=_I_SIZE_GIVEN] == 0 or self.a[unsafe_offset=_A_SIZE] == 0:
+        if self.a[unsafe_offset=_A_SIZE] == 0:
             return shape^
         var src = f5_ints(self.a[unsafe_offset=_A_SIZE])
         for k in range(self.q[unsafe_offset=_I_SIZES]):  # small-loop(the axes)
@@ -588,11 +587,11 @@ def _one_vjp(mut c: _Call) raises:
             distances.append(((a + h) - (a - h)).w)
     else:
         distances = List[UInt64](length=len(f.args), fill=D64_ONE)
-    var none = List[Int]()
+    var single: List[Int] = [1]
     var by_u = c.make("grad_u", shape)
-    var by_args = c.make("grad_args", one) if len(f.args) > 0 else Wanted(0, False)
-    var by_loc = c.make("grad_loc", none)
-    var by_scale = c.make("grad_scale", none)
+    var by_loc = c.make("grad_loc", single)
+    var by_scale = c.make("grad_scale", single)
+    var by_args = c.make("grad_args", one) if len(f.args) > 0 else Wanted(0, False)  # (last: absent without args)
     var given = Given(c.a[unsafe_offset=_A_GIVEN], points.count, on_device(c.q[unsafe_offset=_I_GIVEN_DTYPE]))
     var numbers = len(f.args)
     quantile_gradient(f, t, points, given, moved, shifts, distances, Gradient(by_u, by_args, by_loc, by_scale))

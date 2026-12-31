@@ -511,6 +511,10 @@
   {"unit": "catalog", "root": "capi/split/unit_catalog.mojo", "member_rows": [],
    "function_rows": ["catalog/function_rows_catalog.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "mojolearn.catalog (lane w1211, 2026-12-31): the table mojolearn.catalog.functions.v1 and nothing else (catalog/). It searches and describes the operations from the package's catalog, data files read at run time and in no key, so a new operation or a new catalog rebuilds no library for its sake; it imports no family and no family imports it (its own row of layering.json), it asks no unit and answers none"}
+   "note": "mojolearn.catalog (lane w1211, 2026-12-31): the table mojolearn.catalog.functions.v1 and nothing else (catalog/). It searches and describes the operations from the package's catalog, data files read at run time and in no key, so a new operation or a new catalog rebuilds no library for its sake; it imports no family and no family imports it (its own row of layering.json), it asks no unit and answers none"},
+  {"unit": "sampling", "root": "capi/split/unit_sampling.mojo", "member_rows": [],
+   "function_rows": ["sampling/function_rows_sampling.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "scipy.stats.sampling (lane w1237, 2026-12-31): the table mojolearn.stats.sampling.v1 and the rule of its functions (sampling/). A unit of its own so that an edit of a sampler rebuilds this library and neither the laws nor the statistics; it compiles no law, no quadrature and no engine: it asks laws (core/seam_law_objects.mojo, once a function) and integrate (optimize/seam_program_points.mojo, once a quasi-random call), and answers the rule door alone"}
  ]
 }
