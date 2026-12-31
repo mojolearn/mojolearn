@@ -1,7 +1,7 @@
 diff --git a/autograd/program_runtime.mojo b/autograd/program_runtime.mojo
 --- a/autograd/program_runtime.mojo
 +++ b/autograd/program_runtime.mojo
-@@ -184,4 +184,5 @@
+@@ -188,4 +188,5 @@
          var h = s._program_op(node.source, p.code[k], hs, node.ints, node.fs)
          temps.append(h)
          vals.append(h)

@@ -800,6 +800,64 @@ struct Tape(Movable):
             k -= 2
         self._lazy_swaps.clear()
 
+    # ---- lane w1218: WHAT A TRAINING STEP'S MEMORY PLAN ASKS OF THE TAPE. autograd/program_step_record.mojo
+    # `StepPlacement` read and wrote `_buffers`, `_capacities`, `_cursor`, `_nodes[i].value` and `_lazy` from outside
+    # this file, and autograd/chain_api.mojo read `_word_armed`: each is one of these now. Every one inlines to the
+    # field access it replaces (no call, no check added); none is called in a build without the plan's define but
+    # `fold_word_armed`, which the chain's define alone reaches. ----
+    @always_inline
+    def slots_taken(self) -> Int:
+        """How many storage slots the graph recorded so far holds: the position the next one takes."""
+        return self._cursor
+
+    @always_inline
+    def slots_made(self) -> Int:
+        """How many storage slots this tape has made in all (those in use, then those a reset left free)."""
+        return len(self._buffers)
+
+    @always_inline
+    def slot_address(self, at: Int) -> Int:
+        """The address of the buffer at slot position `at`."""
+        return Int(self._buffers[at])
+
+    @always_inline
+    def nodes_recorded(self) -> Int:
+        """How many nodes the current graph holds."""
+        return len(self._nodes)
+
+    @always_inline
+    def node_value_address(self, index: Int) -> Int:
+        """The address of the words node `index` records as its value."""
+        return Int(self._nodes[index].value)
+
+    @always_inline
+    def forget_value(mut self, index: Int):
+        """Node `index`'s words were handed back: it names no storage (the tape compares a destination with every
+        recorded value's address: `_refuse_overlap`)."""
+        self._nodes[index].value = dummy_ptr()
+
+    @always_inline
+    def exchange_slots(mut self, a: Int, b: Int):
+        """The buffers (and their capacities) at slot positions `a` and `b` change places; no word moves."""
+        self._buffers.swap_elements(a, b)
+        self._capacities.swap_elements(a, b)
+
+    @always_inline
+    def give_back_last_slot(mut self):
+        """The slot in use at the highest position is free: the next storage taken is that buffer."""
+        self._cursor -= 1
+
+    @always_inline
+    def record_lazily(mut self, on: Bool):
+        """Whether the nodes recorded from here take their gradient buffer in the backward (the note at the file's
+        head, STEP_LAZY_GRADIENTS); read by `_record` in a build with the plan's define alone."""
+        self._lazy = on
+
+    @always_inline
+    def fold_word_armed(self) -> Bool:
+        """Whether `arm_fold_word` is waiting for the next AXIS_ALL reduction recorded on this tape."""
+        return self._word_armed
+
     def arm_fold_word(mut self, dst: FP, factor: Float32):
         """AUTOGRAD_CURVE_WORD: the next AXIS_ALL sum or mean recorded on
         this tape also writes dst[0] = its output times `factor` (the word

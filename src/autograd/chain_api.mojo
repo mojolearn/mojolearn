@@ -526,7 +526,7 @@ def _chain_launch[E: Exec](
     if fold_at >= 0:
         var fold_axis = _fold_axis(ints, fold_at)
         if (CHAIN_FOLD and wanted == 0 and pairs < CHAIN_KERNEL_FLOAT_PAIRS
-                and not (fold_axis == AXIS_ALL and tape._word_armed)):
+                and not (fold_axis == AXIS_ALL and tape.fold_word_armed())):
             return Optional[Tensor](_chain_fold(tape, ex, a, _fold_mean(ints, fold_at), fold_axis, shape, rows, cols))
     var output = tape.reserve(ex, n)
     a.p0 = output
@@ -591,7 +591,7 @@ def _fold_at(ints: List[Int], steps: Int) -> Int:
     """Where the last step's words start when the chain ends in a reduction (`chain_steps` checked the words), else -1.
     One walk over the steps' counts."""
     var at = 1
-    for _ in range(steps - 1):  # small-loop(a chain's steps: at most six before the last)
+    for step in range(steps - 1):  # small-loop(a chain's steps: at most six before the last)
         at += 5 + ints[at + 3]
     if ints[at + 2] == CHAIN_NONE and op_chain_fold(ints[at], 1, ints[at + 3], _first_int(ints, at + 4, ints[at + 3])):
         return at
