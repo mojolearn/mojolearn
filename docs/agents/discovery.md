@@ -47,6 +47,7 @@ The answer is one JSON object:
 | `gradient_reason` | why there is no gradient: `integer`, `decision`, `order`, `draw`, `text`, `undefined`, `second` (it is itself a gradient, and has none of its own), or `owed` (the derivative is defined and has no rule); null where there is one |
 | `composable` | `node` (a call in a session), `member` (inside another estimator) or `no` |
 | `restrictions`, `host_crossings` | what it does not take; what returns to the host |
+| `residency`, `residency_why` | where its arrays are on a GPU: `resident` (a verify test counts no copy to or from the host), `host_stated` (it does work on the host, and why), `inapplicable` (no array crosses), `missing` (nobody has counted) |
 | `example`, `recipes` | programs that use it |
 | `verify` | the tests that cover it and the command that runs them |
 
