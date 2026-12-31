@@ -15,6 +15,7 @@ also run as the nodes it is made of, and the tensor the caller gets is the last 
   chain     RegressorChain, ClassifierChain  each member reads x and the answers before its own, in the chain's order
   selected  ColumnTransformer                each entry's columns through its transformer, side by side (`_selected`; lane w1268)
   calibrated  CalibratedClassifierCV.predict_proba   each fold's classifier through its calibrators, and their mean (`_calibrated`)
+  interval  SplitConformalRegressor, CrossConformalRegressor, ConformalizedQuantileRegressor .predict, .predict_interval (`_intervals`)
   turned    TransformedTargetRegressor       regressor_, then transformer_'s inverse
   recurrent, convolutional   the estimators that are ONE NETWORK: no members, the session's own operations over the fitted
                              numbers (autograd/member_compose_nets.mojo; lane w1106i)
@@ -41,6 +42,7 @@ class adds, words with a comma between:
   every column      each member reads every column of X        one as it is  a single member's answer is the class's
   chances           the members answer tables of probabilities, stacked as such
   labels            (chain) the members are classifiers: their second class's answer, and chain_method what the later ones read
+  crossed, ends     (interval) the models are the folds', or the lower end's, the upper end's and the median's
   beside, each, crossed, final     (effects) how the learner's models make an effect: `_effects_run`
   lstm, gru, rnn, classes          (recurrent, convolutional) the cell, and that the answer is chances
 The lines are in ensemble/rule_rows_selectors.mojo, x_linear/rule_rows_models.mojo, sequence/rule_rows_perceptron.mojo,
@@ -91,7 +93,8 @@ from autograd.member_compose_nets import _slice as _piece  # lane w1268
 from autograd.member_rule_marks import MARK_MOST, member_real_words, member_whole_values  # lane w1268
 from autograd.member_compose_programs import PROGRAMS_RUN, programs_run  # lane w1106i
 from autograd.ops_api import (
-    OPS_ABS, OPS_ADD, OPS_COMPARE, OPS_CONCAT, OPS_DETACH, OPS_DIV, OPS_FULL, OPS_MATMUL, OPS_MAX, OPS_MEAN_N, OPS_MUL,
+    OPS_ABS, OPS_ADD, OPS_COMPARE, OPS_CONCAT, OPS_DETACH, OPS_DIV, OPS_FULL, OPS_MATMUL, OPS_MAX, OPS_MAXIMUM, OPS_MEAN_N, OPS_MINIMUM,
+    OPS_MUL,
     OPS_NARROW, OPS_RESHAPE_N, OPS_SCALE, OPS_SEGMENT_SUM, OPS_SIGMOID, OPS_SQRT, OPS_SUB, OPS_SUM_N, OPS_TAKE, OPS_WHERE, OpsSession,
 )
 from autograd.rankn import ShapeN  # lane w1250, and the three below
@@ -175,6 +178,8 @@ def member_composed[E: Exec & Movable & Deinitable](
         return _causal_composed(s, owner, method, form, hs, words, first)
     if form == "conformity":  # lane w1250
         return _conformed(s, owner, method, hs, first)
+    if form == "interval":  # lane w1268
+        return _intervals(s, owner, method, hs, words, first, outs)
     if len(hs) < 2:
         return first
     # rows that require no gradient: two tests of the call's tensors, and nothing is looked up
@@ -958,6 +963,182 @@ def _calibrated[E: Exec & Movable & Deinitable](
         total = chances if total == 0 else _session(s, OPS_ADD, [total, chances], none, made)
     var share: List[Float32] = [Float32(1.0 / Float64(count))]
     var h = s[].op(OPS_SCALE, [total], none, share)
+    made.append(h)
+    return h
+
+
+def _intervals[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, method: String, hs: List[Int], words: List[Int], first: Int,
+    mut outs: List[Int]
+) raises -> Int:
+    """`member_composed` of a conformal regressor's predict and predict_interval in X (lane w1268): the prediction of the model it holds,
+    and the two ends, each a model's prediction moved by a residual of the rows it was conformalized on, which X does not move."""
+    var pi = -1
+    for k in range(len(hs)):  # small-loop(the call's tensors)
+        if _asks(s, hs[k]):
+            pi = s[].fnn.find(words)
+            break
+    if pi < 0 or len(outs) < 1:
+        return first
+    var state = 0
+    var x = 0
+    var why = String("")
+    var by = String("mean")  # (aggregate_predictions: "" for None)
+    var infinite = False
+    # (everything read of the plan here: the operations below may add plans, and move the list that holds this one)
+    for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
+        ref key = s[].fnn.plans[pi].array_keys[k]
+        if key == "@state":
+            state = _array_at(s, hs, pi, k)
+        elif key == "X":
+            x = _array_at(s, hs, pi, k)
+    for k in range(len(s[].fnn.plans[pi].keys)):  # small-loop(the call's named values)
+        ref value = s[].fnn.plans[pi].values[k]
+        if s[].fnn.plans[pi].keys[k] == "aggregate_predictions":
+            by = value.text.copy() if value.kind == SCHEMA_VALUE_TEXT else String("")
+        elif s[].fnn.plans[pi].keys[k] == "allow_infinite_bounds":
+            infinite = value.number != 0.0
+    var made = List[Int]()
+    var point = 0
+    var ends = 0
+    if state == 0 or x == 0:
+        why = String("its state or its X is no tensor of the session")
+    else:
+        try:
+            point = _interval_parts(s, owner, method == "predict_interval", state, x, by, infinite, ends, made, why)
+        except e:
+            point = 0  # (a member whose node failed: the class's own answer stands, and its backward says which and why)
+            ends = 0
+            why = String(e)
+    if point != 0:
+        point = _laid_as(s, point, outs[0], made)
+        if not _same_extents(s, point, outs[0]):
+            point = 0
+            why = String("its members' answer has other extents than its own")
+    if point == 0 and ends == 0:
+        s[]._drop_temps(made)
+        for k in range(len(outs)):  # small-loop(the call's tensors)
+            _explain(s, outs[k], why)
+        return first
+    var stands = first
+    if point == 0:
+        _explain(s, outs[0], why)
+    else:
+        var own = _own_value(s, outs[0], point, made, owner + "." + method)
+        if outs[0] == first:
+            stands = own
+        outs[0] = own
+    if len(outs) > 1:
+        if ends == 0 or s[].shapes[s[]._slot(outs[1])].ndim != 3:
+            _explain(s, outs[1], why)
+            return stands
+        # own - (still - ends) where the end is finite: its own bits, and the gradient of the models' predictions
+        var none = List[Int]()
+        var own = _session(s, OPS_DETACH, [outs[1]], none, made)
+        var still = _session(s, OPS_DETACH, [ends], none, made)
+        var nothing = _session(s, OPS_SUB, [still, ends], none, made)
+        var itself = _session(s, OPS_SUB, [own, own], none, made)
+        var there = _session(s, OPS_COMPARE, [itself, itself], [0], made)  # 0 for an infinite end
+        var moved = _session(s, OPS_MUL, [nothing, there], none, made)
+        var laid = _session(s, OPS_SUB, [own, moved], none, made)
+        if outs[1] == first:
+            stands = laid
+        outs[1] = laid
+    return stands
+
+
+def _interval_parts[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, both: Bool, state: Int, x: Int, by: String, infinite: Bool,
+    mut ends: Int, mut made: List[Int], mut why: String
+) raises -> Int:
+    """The point prediction of a conformal regressor as (n, 1), 0 with `why` where this module does not state it; and in `ends`, asked
+    of `both`, what its interval's two ends move with, (n, 2, 1), or by CrossConformalRegressor's method 'plus' the intervals themselves."""
+    var path = owner + "."
+    var columns = _line_of(s, owner)
+    var kept = _state_of(s, state)
+    if kept == 0:
+        why = "the state of '" + owner + "' was fitted on a tensor that requires a gradient, or in another graph"
+        return 0
+    var crossed = columns[4] == "crossed"
+    var classes = List[String]()
+    var members = _members(s, path + columns[1], state, classes, made)
+    if len(members) < 1 or (columns[4] == "ends" and len(members) != 3):
+        why = "'" + path + columns[1] + "' does not show its fitted models"
+        return 0
+    var parts = List[Int]()
+    for k in range(len(members)):  # driver-loop: over the models, whose answers are independent device calls
+        var one = _member_run(s, classes[k], String("predict"), members[k], x, made, why)
+        if one == 0:
+            return 0
+        parts.append(_column(s, one, made))
+    var none = List[Int]()
+    var whole = 0  # (crossed: the model of every row)
+    var way = String("")
+    if crossed:
+        way = verify_c_param_value(kept, String("method")).text
+        if by == "" or (both and way == "base"):
+            var others = List[String]()
+            var model = _members(s, path + "estimator_", state, others, made)
+            if len(model) != 1:
+                why = "'" + path + "estimator_' shows no fitted estimator"
+                return 0
+            whole = _member_run(s, others[0], String("predict"), model[0], x, made, why)
+            if whole == 0:
+                return 0
+            whole = _column(s, whole, made)
+    if both:
+        var low = parts[0]
+        var high = parts[1] if columns[4] == "ends" else parts[0]
+        if way == "base":
+            low = whole
+            high = whole
+        elif way == "minmax":
+            for k in range(1, len(parts)):  # driver-loop: over the fold models
+                low = _session(s, OPS_MINIMUM, [low, parts[k]], none, made)
+                high = _session(s, OPS_MAXIMUM, [high, parts[k]], none, made)
+        if way == "plus":
+            ends = _crossed_ends(s, path, state, kept, parts, infinite, made)
+        else:
+            var side = _session(s, OPS_CONCAT, [low, high], [1], made)
+            ends = _session(s, OPS_RESHAPE_N, [side], [0, s[].shapes[s[]._slot(low)].d[0], 2, 1], made)
+    if not crossed:
+        return parts[2] if columns[4] == "ends" else parts[0]
+    if by == "":
+        return whole
+    if by != "mean":
+        why = "the median of the fold models' predictions is not stated: aggregate_predictions='mean' or None is"
+        return 0
+    var total = parts[0]
+    for k in range(1, len(parts)):  # driver-loop: over the fold models' answers, added in their order
+        total = _session(s, OPS_ADD, [total, parts[k]], none, made)
+    var share: List[Float32] = [Float32(1.0 / Float64(len(parts)))]
+    var h = s[].op(OPS_SCALE, [total], none, share)
+    made.append(h)
+    return h
+
+
+def _crossed_ends[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], path: String, state: Int, kept: Int, parts: List[Int], infinite: Bool,
+    mut made: List[Int]
+) raises -> Int:
+    """The CV+ intervals of the fold models' predictions: the library's own function of them, of the residuals (as targets of a
+    prediction 0) and of each row's fold, whose rule knows which model an end is (conformal/rules_intervals.mojo)."""
+    var scores = _node(s, path + "conformity_scores_", [state], _STATE_ONLY, made)
+    var folds = _node(s, path + "folds_", [state], _STATE_ONLY, made)
+    var m = s[].shapes[s[]._slot(scores)].count()
+    var targets = _session(s, OPS_RESHAPE_N, [scores], [0, m], made)
+    var zeros = _of_value(s, [m], Float32(0), made)
+    var tall = List[Int]()
+    for k in range(len(parts)):  # driver-loop: over the fold models
+        tall.append(_session(s, OPS_RESHAPE_N, [parts[k]], [0, 1, s[].shapes[s[]._slot(parts[k])].d[0]], made))
+    var models = _session(s, OPS_CONCAT, tall, [0], made) if len(tall) > 1 else tall[0]
+    var level = verify_c_param_value(kept, String("confidence_level"))
+    var text = String("{\"y_true\": {\"@input\": 0}, \"y_pred_oof\": {\"@input\": 1}, \"folds\": {\"@input\": 2}, \"y_pred_folds\": {\"@input\": 3}")
+    var fine = True
+    text += ", \"confidence_level\": " + _value_text(level, fine)
+    text += String(", \"allow_infinite_bounds\": ") + ("true" if infinite else "false") + "}"
+    var no_fs = List[Float32]()
+    var h = s[].op(OPS_FUNCTION, [targets, zeros, folds, models], fn_node_words(String("conformal.cross_conformal_interval"), text), no_fs)
     made.append(h)
     return h
 

@@ -42,6 +42,9 @@ FrozenEstimator|estimator_|inner|predict,predict_proba,predict_log_proba,decisio
 OneVsRestClassifier|estimators_|columns|decision_function|one as it is
 OneVsOneClassifier|estimators_|voted|decision_function|
 SplitConformalClassifier|estimator_|conformity|conformity_scores_,quantiles_|
+SplitConformalRegressor|estimator_|interval|predict,predict_interval|
+CrossConformalRegressor|estimators_|interval|predict,predict_interval|crossed
+ConformalizedQuantileRegressor|estimators_|interval|predict,predict_interval|ends
 FeatureUnion|named_transformers|columns|transform|without transformer_weights
 StackingRegressor|estimators_|stacked|predict|
 StackingClassifier|estimators_|stacked|predict_proba|chances

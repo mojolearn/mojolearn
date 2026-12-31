@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -1101,3 +1101,4 @@
+         else:
++            high = _session(s, OPS_DETACH, [high], none, made)  # SABOTAGE w1268-upper-end-still
+             var side = _session(s, OPS_CONCAT, [low, high], [1], made)
+             ends = _session(s, OPS_RESHAPE_N, [side], [0, s[].shapes[s[]._slot(low)].d[0], 2, 1], made)
