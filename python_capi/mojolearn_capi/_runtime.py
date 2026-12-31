@@ -8479,6 +8479,8 @@ class _Estimator:
         ("lo" among the names) are statsforecast's dict: 'mean', 'fitted', then an entry a level, 'lo-95' .. 'hi-95' and
         'fitted-lo-95' .. 'fitted-hi-95', its key the level as it was given. The outputs a call did not ask are absent
         from `value`, the others in the order of `names`. Layout only: views of the bounds' last axis."""
+        if len(names) == 1:
+            return value  # (one output is itself: get_support(indices=True)'s positions)
         if "lo" not in names:
             return tuple(getattr(value, n) for n in names)
         levels = level.tolist() if hasattr(level, "tolist") else level
@@ -9429,8 +9431,10 @@ class _Function:
         self.lists = dict(lists or {})
         self.list_outputs = dict(list_outputs or {})
         self.sparse_outputs = frozenset(sparse_outputs)
-        # the ARRAY LIST the Python function takes as *args (train_test_split(*arrays), resample(*arrays)): its
-        # per-item outputs are returned item by item, as scikit-learn returns them (None: no such list)
+        # the *args ARRAY LIST whose ROWS the function answers (train_test_split, resample, shuffle; the template's
+        # `star_rows`): a Python list among its items goes as its row positions, and its per-item outputs are returned
+        # item by item, as scikit-learn returns them. None for every other function, one that takes *args to compute
+        # with their values included (stats.f_oneway, linalg.block_diag)
         self.star = star
         # lane wire-gen: `result_class` (class name, fields or None, ((attribute, part class, ((python name, output),
         # ...)), ...)): the RESULT as that Python result class (the manifest's "result_class"); `texts` {output: "utf8" |

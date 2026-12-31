@@ -281,9 +281,9 @@ def adapter_version():
 
 
 def adapter_files():
-    """The adapter's own modules (the generated and the hand-written ones, subpackages included: adapters/): every .py
-    under python_capi/mojolearn_capi."""
-    return sorted(p for p in ADAPTER.rglob("*.py") if p.is_file() and "__pycache__" not in p.parts)
+    """The adapter's own source files (its modules, generated and hand-written, subpackages included, and their type
+    stubs): tools/ops/package_parts.py's list."""
+    return PP.source_files(ADAPTER)
 
 
 def package_files():

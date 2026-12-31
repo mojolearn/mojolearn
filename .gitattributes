@@ -76,6 +76,10 @@
 # -- gen_adapters.py: Python (python_template.py)
 /python_capi/mojolearn_capi/_generated_*.py linguist-generated=true
 /python_capi/mojolearn_capi/__main__.py linguist-generated=true
+/python_capi/mojolearn_capi/**/*.pyi linguist-generated=true
+/python_capi/mojolearn_capi/_runtime.pyi linguist-generated=false
+/python_capi/mojolearn_capi/gpu_plugins.pyi linguist-generated=false
+/python_capi/mojolearn_capi/adapters/max.pyi linguist-generated=false
 # -- gen_adapters.py: R (r_template.py): the wrappers, NAMESPACE and every man page but the two hand-written ones
 /r/mojolearn/R/estimators_generated.R linguist-generated=true
 /r/mojolearn/NAMESPACE linguist-generated=true

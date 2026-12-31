@@ -101,5 +101,9 @@ mojolearn = ["lib/*.so", "lib/*.so.*", "lib/*.dylib", "lib/columns.json", "lib/*
              "models/bert_tiny.onnx", "models/BERT-NOTICE.txt", "models/sobol_directions.bin",
              "models/SOBOL-NOTICE.txt", "models/verify_index.rows", "models/verify_table_*.rows"]
 
+# the type stubs: one .pyi per public module (`mojolearn.stats.qmc` is stats/qmc.pyi; most of these modules are made at
+# import and have no .py), and py.typed, which tells a type checker to read them (tools/ops/package_parts.py for the wheel)
+"*" = ["py.typed", "*.pyi", "**/*.pyi"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

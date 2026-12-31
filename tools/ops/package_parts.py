@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""WHAT A PACKAGE CARRIES BESIDE ITS LIBRARIES, the one list: the data files of the package's source tree (DATA), the
-programs of lib/ (PROGRAMS), and the PARTS the package step makes or is given (the native command line). Read by
-tools/ops/capi_wheel.py (pack and audit), tools/ops/native_archive.py and tools/release_tool/carry.py.
+"""WHAT A PACKAGE CARRIES BESIDE ITS LIBRARIES, the one list: the source files of the package's tree (SOURCES: its modules
+and type stubs) and its data files (DATA), the programs of lib/ (PROGRAMS), and the PARTS the package step makes or is
+given (the native command line). Read by tools/ops/capi_wheel.py (pack and audit), tools/ops/native_archive.py and
+tools/release_tool/carry.py.
 
 WHY A FILE OF ITS OWN: tools/ops/capi_wheel.py is an input of every verify key (tools/ops/capi_split.py KEY_BUILD: its
 `relocate` rewrites every shipped library). What is listed here changes no byte of a library, so this file is in no
@@ -35,6 +36,10 @@ ROOT = Path(__file__).resolve().parents[2]
 ADAPTER = ROOT / "python_capi" / "mojolearn_capi"
 IMPORT = "mojolearn"
 LIBDIR = IMPORT + "/lib"
+
+#: the package's own source files, by name or pattern below its directory: the modules, and what type checkers read (the
+#: stubs of the public modules and the marker that says the package has them)
+SOURCES = ("*.py", "*.pyi", "py.typed")
 
 # the package's data files (mojolearn/models/: the three pretrained networks the public verify runs, each with its
 # notice; lane w526, 2026-12-21: MobileNet V3 Small, about 10.4 MB, and BERT-Tiny, about 18 MB, beside MNIST-12,
@@ -108,6 +113,12 @@ class CommandLine:
 
 PARTS = (CommandLine(),)
 NAMES = tuple(part.NAME for part in PARTS)
+
+
+def source_files(adapter):
+    """Every source file (SOURCES) of the package at `adapter` (a Path), sorted, its subpackages included."""
+    found = {p for pattern in SOURCES for p in adapter.rglob(pattern)}
+    return sorted(p for p in found if p.is_file() and "__pycache__" not in p.parts)
 
 
 def options(words):

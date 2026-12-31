@@ -1116,6 +1116,11 @@ def output_plan(o):
         "text": o.get("text"),
         "dtype": o.get("dtype"),
         "when": bool(o.get("when")),
+        # lane w1214a: {"param", "values"}, the argument's values for which the output exists: a function's as the
+        # manifest states it (gen_function_schema.py `output_exists_for`), a method's from its "when"; None for another
+        # condition or none. A typed signature's word (python_stubs.py)
+        "exists_for": o.get("exists_for") or ({"param": o["when"]["param"], "values": [bool(o["when"]["truthy"])]}
+                                              if isinstance(o.get("when"), dict) else None),
         "positions": bool(o.get("positions")),
         "dtype_follows": o.get("dtype_follows"),
         "kinds": o.get("kinds"),

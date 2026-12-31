@@ -13,7 +13,6 @@ between them, "," between the entries of one.
                n            a value                    @x   an array           @+x  a list of arrays
                @|x          one array, or a tuple of them                      @&x  arrays by name (a mapping)
                @*x          every array left by position (*arrays)             >x   the dst of an output (out=)
-               @*|x         the same, and given by name one array or a tuple of them (NdBSpline's xi)
                >@x, >@+x    an array, or a list of them, that the function writes in place (lane w998: torch.nn.init's
                             tensor, clip_grad_norm_'s gradients, an out= that is an array of the call): a tensor given
                             there is written, `_put_written`
@@ -284,7 +283,7 @@ def fn_signature(text: String) raises -> FnSignature:
         var name = entry.copy()
         if entry.startswith("@*"):
             how = TAKE_REST
-            name = (String("@") if entry.startswith("@*|") else String("@+")) + _after(entry, 2)
+            name = String("@+") + _after(entry, 2)
         elif entry.startswith(">"):
             how = TAKE_DST
             name = _after(entry, 1)
