@@ -10,7 +10,9 @@ spectrum = Mojolearn.Fft.rfft(samples)         # one term a frequency, from 0
 power = abs2.(spectrum)
 found = Mojolearn.Signal.find_peaks(power; height = 100.0)
 
-println("tones at ", found.peaks, " power ", found.peak_heights)
-@assert found.peaks == [20, 50]                # the frequencies: places counted from 0
+tones = found.peaks .- 1                       # places count from 1 in Julia, frequencies from 0
+
+println("tones at ", tones, " power ", found.peak_heights)
+@assert tones == [20, 50]
 # by hand: a sine of amplitude a over 256 samples has the power (128 a)^2
 @assert maximum(abs.(found.peak_heights ./ [16384, 4096] .- 1)) < 1e-3

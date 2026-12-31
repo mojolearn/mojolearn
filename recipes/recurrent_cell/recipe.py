@@ -31,4 +31,4 @@ with ops.Session() as c:
 
 variance = float(np.mean(total ** 2))
 print("loss", round(losses[0], 4), "->", round(losses[-1], 5), "variance of the sums", round(variance, 4))
-assert losses[-1] < 0.4 * variance     # each step holds a sixth: a cell that remembers three explains half at most
+assert losses[-1] < 0.4 * variance     # each step holds a sixth of it: a memory of three steps leaves half

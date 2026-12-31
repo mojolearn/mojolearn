@@ -18,7 +18,6 @@ for epoch in range(60):
         model.apply_gradients(grads * min(1.0, 5.0 / max(norm, 1e-12)))   # a clip at norm 5, written by hand
         first = float(loss) if first is None else first
 
-predicted = np.asarray(model.predict(X)).ravel()
-error, variance = float(np.mean((predicted - y) ** 2)), float(np.var(y))
+error, variance = float(model.loss_and_grads(X, y)[0]), float(np.var(y))      # the loss over every row
 print("first loss", round(first, 4), "error", round(error, 5), "variance of y", round(variance, 4))
 assert error < 0.1 * variance                 # y is a linear function of X; the mean of y alone leaves the variance
