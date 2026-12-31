@@ -180,7 +180,7 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_ivp(operation, ask, made):  # the initial value problems' (unit optimize, which holds their table)
         return
-    if rule_rows_integrate(operation, ask, made):  # the quadrature's words (unit integrate)
+    if rule_rows_integrate(operation, ask, made):  # the quadratures and solve_bvp (unit integrate)
         return
     if rule_rows_linear(operation, ask, made):  # the linear models' functions' (unit linear)
         return

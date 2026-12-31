@@ -1,0 +1,7 @@
+--- a/astro/rules_rotations.mojo
++++ b/astro/rules_rotations.mojo
+@@ -729,3 +729,3 @@
+     var v = _to_rotvec(s, _product(s, _inverse(s, s.p.narrow(q, 0, 0, segments)), s.p.narrow(q, 0, 1, segments)))
+-    var straight = s.p.mul(v, over)  # the rates where nothing is asked to be smooth: the first and the last stay so
++    var straight = s.p.mul(v, s.hold(over))  # SABOTAGE w1248-rate-times-still: the end rates do not see the times
+     var starts = s.p.narrow(straight, 0, 0, 1)

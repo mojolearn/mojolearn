@@ -1,0 +1,7 @@
+--- a/image/rules_callables.mojo
++++ b/image/rules_callables.mojo
+@@ -202,3 +202,3 @@
+         for k in range(count):  # small-loop(the filtered axes)
+-            numbers.append(p.full([1, 1], Float32(axes[k])))
++            numbers.append(p.full([1, 1], Float32(axes[0])))  # SABOTAGE w1248-first-axis-always
+         fixed.append(p.join(numbers, 0))

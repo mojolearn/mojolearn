@@ -1146,6 +1146,16 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
   beside `tsa/rules_series.mojo` over `autograd/member_rules_series_kit.mojo`. Tests: `verify_lanes.d/composition_w1106h_*.json`.
   Open, each on an output its engine does not give yet: cuML's Holt-Winters (the fitted initial states) and the
   Prophet-style forecaster (exact zeros of the changepoints' slopes; its features as numbers).
+- **Integrals, steps, forms and fits (lane w1248, 2026-12-31; not compiled, not run).** The 73 names of integrate, interpolate, linalg,
+  ndimage and spatial the capability audit found owed. The derivative of an integral, or of a filter by a user's program, is the
+  same function over a program that answers the derivative (`optimize/program_slopes.mojo`, the user-model language's own adjoint
+  form cut to what is asked), so no quadrature rule is written twice: `optimize/rules_quadrature.mojo`, `image/rules_callables.mojo`.
+  `solve_bvp` moves by the implicit function theorem on its own collocation (`optimize/rules_bvp.mojo`). A step of a solver object
+  is the flow of the equation over the step taken (`optimize/rules_steppers.mojo`): its workspace and its step lengths are held, their
+  gradient 0 by that convention, and the state carries the derivative from step to step. Schur, QZ, Hessenberg, LDL and
+  cosine-sine forms move by the equations that define them (`decomposition/rules_forms.mojo`), hulls and diagrams with the points
+  that made each facet or vertex (`spatial/rules_hulls.mojo`), parametric and scattered fits with their knots
+  (`interpolate/rules_fits.mojo`). Tests: `verify_lanes.d/{linalg_forms,spatial,ndimage,integrate,interpolate}_w1248.json`.
 - **T-f4, estimators as answers. T-f5, tables.** (f.b).
 - **T-f6, the device hand-off.** A session tensor on the device is copied once, on the device, into a hand-off slot that
   the member reads (`XP_DEV_LENT`). Who reads it: `predict` and the other prediction methods of every member whose

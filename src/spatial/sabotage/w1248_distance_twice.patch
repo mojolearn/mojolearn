@@ -1,0 +1,7 @@
+--- a/spatial/rules_hulls.mojo
++++ b/spatial/rules_hulls.mojo
+@@ -415,3 +415,3 @@
+     s.loose = True  # (a neighbour that is missing is at the distance inf, and has no gradient)
+-    var made = s.p.mul(s.p.reshape(length, [rows, k]), there)
++    var made = s.p.scale(s.p.mul(s.p.reshape(length, [rows, k]), there), Float32(2))  # SABOTAGE w1248-distance-twice
+     return s.shaped(made, call.out_shape)
