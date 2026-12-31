@@ -1950,13 +1950,25 @@ def function_plan(f):
     })
 
 
-def numbers_named(f, constants):
-    """Function `f` of the manifest as a TYPED language offers it: an array that also takes one number (the schema's
-    "or_number": an orbit's mu) is the NAMED NUMBER its callers write, at its place in the signature and with its default,
-    and no positional array. The parameter made of it holds the array's own entry under "array_form": a language offers
-    the array beside the number, by the same name, in its own form. The runtime hands the core an array of rank 0 for a number
-    (a value named in "numbers" goes among the arrays), and nothing for a default left as it is, which is the core's own.
-    `f` itself, not copied, when it has no such array. `constants`: {a public constant's name: its value}."""
+def numbers_stated(f, constants):
+    """Function `f` of the manifest with the number that each array which also takes one (the schema's "or_number": an
+    orbit's mu) has by default, as its "number": what its "default_python" states, a literal or a public constant's name
+    (`constants`: {name: value}). `f` itself when it has no such array."""
+    if not any(a.get("or_number") for a in f.get("arrays") or []):
+        return f
+
+    def number(text):
+        return constants[text] if text in constants else float(text)
+    return dict(f, arrays=[dict(a, number=number(a["default_python"])) if a.get("or_number") else a for a in f["arrays"]])
+
+
+def numbers_named(f):
+    """Function `f` of the manifest (`numbers_stated`) as a TYPED language offers it: an array that also takes one number is
+    the NAMED NUMBER its callers write, at its place in the signature and with its default, and no positional array. The
+    parameter made of it holds the array's own entry under "array_form": a language offers the array beside the number, by
+    the same name, in its own form. The runtime hands the core an array of rank 0 for a number (a value named in "numbers"
+    goes among the arrays), and nothing for a default left as it is, which is the core's own. `f` itself when it has no
+    such array."""
     held = {a["name"]: a for a in f.get("arrays") or [] if a.get("or_number")}
     if not held:
         return f
@@ -1967,16 +1979,17 @@ def numbers_named(f, constants):
         after = set(order[order.index(name) + 1:])
         at = next((k for k, p in enumerate(params) if p["name"] in after), len(params))
         params.insert(at, {"name": name, "type": "number", "value": "float", "doc": held[name].get("doc", ""),
-                           "default": number_text(held[name].get("default_python"), constants), "array_form": held[name]})
+                           "default": held[name]["number"], "array_form": held[name]})
     return dict(f, arrays=[a for a in f["arrays"] if a["name"] not in held], params=params, signature=signature,
                 numbers=[n for n in order if n in held])
 
 
-def number_text(text, constants):
-    """The number that a "default_python" states: a literal's, or a public constant's."""
-    if text in constants:
-        return constants[text]
-    return float(text)
+def array_absent(a):
+    """What a function's doc says of an array that may be left out, after its dtypes, where a number and an array share the
+    argument's one name: "" for a required one."""
+    if a.get("or_number"):
+        return ", or one number; default %s" % python_text(a.get("number"))
+    return ", optional" if a.get("optional") else ""
 
 
 #: what a typed language says of a named number that is also an array; each adds its own form of the array
@@ -2126,14 +2139,10 @@ TYPED = ("cpp", "go", "rust", "lean")
 
 def language_plans(language, manifest, conformance=None, function_conformance=None):
     """`build_plans` for one language: a typed one's functions as `numbers_named` gives them."""
-    if language not in TYPED:
-        return build_plans(manifest, conformance, function_conformance)
-    constants = {c["name"]: c["value"] for c in manifest.get("constants") or [] if _is_number(c.get("value"))}
-    return build_plans(dict(manifest, functions=[numbers_named(f, constants) for f in manifest.get("functions") or []]),
-                       conformance, function_conformance)
+    return build_plans(manifest, conformance, function_conformance, typed=language in TYPED)
 
 
-def build_plans(manifest, conformance=None, function_conformance=None):
+def build_plans(manifest, conformance=None, function_conformance=None, typed=False):
     """THE PLANS of a manifest (module note): {"estimators", "functions", "constants": [plans in manifest order],
     "words": the core's words and versions, "verify": the verify tables or None, "conformance",
     "function_conformance": the replay data as given (test data, not the manifest; a renderer writes it in its
@@ -2148,9 +2157,11 @@ def build_plans(manifest, conformance=None, function_conformance=None):
                   # the optional argument naming one verify test (its lane by mojolearn_verify_find), and the lane
                   # word of every test when it is absent
                   "test": manifest["verify_test"], "all": manifest["verify_all"]}
+    constants = {c["name"]: c["value"] for c in manifest.get("constants") or [] if _is_number(c.get("value"))}
+    functions = [numbers_stated(f, constants) for f in manifest.get("functions") or []]
     return {
         "estimators": [estimator_plan(e) for e in manifest.get("estimators") or []],
-        "functions": [function_plan(f) for f in manifest.get("functions") or []],
+        "functions": [function_plan(numbers_named(f) if typed else f) for f in functions],
         "constants": [constant_plan(c) for c in manifest.get("constants") or []],
         "words": {
             "schema_hash": manifest.get("schema_hash", ""),

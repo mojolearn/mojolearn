@@ -3500,7 +3500,7 @@ def function_lines(f, def_name=None, private=False):
         if a["name"] == star:
             form = "arrays, each a positional argument"
         doc.append("    %s%s : %s (%s)%s" % ("*" if a["name"] == star else "", a["name"], form,
-                                            "/".join(a.get("dtypes", [])), ", optional" if a["optional"] else ""))
+                                            "/".join(a.get("dtypes", [])), plan.array_absent(a)))
         doc += wrap(a.get("doc", ""), "        ")  # (lane w846) the array's own text
     filled = {a["python_shards"]["counts"] for a in f["arrays"] if isinstance(a.get("python_shards"), dict)}
     for p in f["params"]:

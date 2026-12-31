@@ -72,7 +72,7 @@ def test_a_number_given_for_an_array_is_expected_among_the_arrays():
     assert named["path"] == "m.a" and named["numbers"] == ["mu"] and [a["name"] for a in named["arrays"]] == ["x"]
     assert named["values"] == [{"name": "mu", "kind": "float", "value": 0.5, "required": False}]
     assert named["expect"] == [["function m.a", []], ["array x", ["rank=1", "shape=3", "sum=6"]], ["array mu", ["sum=0.5"]]]
-    assert named["session"][1] == ["value arguments", ["tx,#1", "tmu,f0.5"]]
+    assert named["session"][1] == ["value arguments", ["tx,#1", "tmu,"]]
     assert given["path"] == "m.b" and given["numbers"] == [] and [a["name"] for a in given["arrays"]] == ["x", "mu"]
 
 

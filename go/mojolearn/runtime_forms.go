@@ -867,7 +867,7 @@ func (f *function) callNumbers(arrays []fnArray, opts []Option) (Outputs, error)
 }
 
 // withArray is the option that gives the array a in the place of the number that key takes (a nil a: not given).
-func withArray(key string, a Array) Option { return Option{key: key, dst: a} }
+func withArray(key string, a Array) Option { return Option{key: key, value: None(), dst: a} }
 
 // partOf is the part `name` of an argument given as a Record (or Outputs), else nil (not sent).
 func partOf(v any, name string) Array {

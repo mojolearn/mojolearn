@@ -212,7 +212,7 @@ def tree_leaf(kind, value):
         escaped(value) if kind == "str" else number(value))
 
 
-def session_expect(path, arrays, values):
+def session_expect(path, arrays, values, numbers=()):
     """The record lines of the case's function called IN A SESSION (s.fft.rfft(x, n=2)): the call of Session's one
     method, its `function` the path and its `arguments` one mapping that holds every array's name beside a tensor (the
     session's tensor 1 for each) and every value's name beside the value. None where a session does not take the call: an
@@ -221,7 +221,8 @@ def session_expect(path, arrays, values):
         return None
     return [["value function", ["kind=TEXT", "text=" + path]],
             ["value arguments", ["t%s,#1" % a["name"] for a in arrays if not a["inplace"]]
-             + ["t%s,%s" % (n, tree_leaf(k, v)) for n, k, v, _r in values]]]
+             # (a number given for an array is the number, or the array that holds it: a session's call binds either)
+             + ["t%s,%s" % (n, "" if n in numbers else tree_leaf(k, v)) for n, k, v, _r in values]]]
 
 
 def session_calls(manifest, functions):
@@ -335,7 +336,7 @@ def function_case(f, answering=False, numbers=False):
     return {"path": path, "module": f.get("module", ""), "name": f.get("name", ""), "shape": shape,
             "arrays": case_arrays, "numbers": named,
             "values": [{"name": n, "kind": k, "value": v, "required": r} for n, k, v, r in values],
-            "outputs": outputs, "expect": expect, "session": session_expect(path, case_arrays, values)}
+            "outputs": outputs, "expect": expect, "session": session_expect(path, case_arrays, values, named)}
 
 
 def estimator_case(e):
