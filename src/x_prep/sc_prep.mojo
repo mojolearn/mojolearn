@@ -164,6 +164,7 @@ comptime SP_PRE_CANON = 2
 comptime SP_SEURAT = 0
 comptime SP_CELL_RANGER = 1
 comptime SP_SEURAT_V3 = 2
+comptime SP_SEURAT_V3_PAPER = 3
 #: Rows a scan block counts (`sp_scan_*`).
 comptime SP_SCAN_BLOCK = 1024
 #: Cell Ranger's percentile edges: 10, 15, .., 100 (19 edges, 20 bins).

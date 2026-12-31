@@ -11,7 +11,7 @@
       "role": "clusterer",
       "doc": "Spectral clustering on a graph affinity.",
       "signature": ["n_clusters", "*", "eigen_solver", "n_components", "random_state", "n_init", "gamma", "affinity", "n_neighbors", "eigen_tol", "assign_labels", "degree", "coef0", "kernel_params", "n_jobs", "verbose", "prediction_data", "devices"],
-      "words": 13,
+      "words": 15,
       "fixed": {"0": 0.0},
       "params": [
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
@@ -20,19 +20,19 @@
           "type": "enum",
           "default": "rbf",
           "pack": {"word": 8},
-          "spellings": {"nearest_neighbors": 0, "precomputed": 1, "rbf": 2, "precomputed_nearest_neighbors": 3},
-          "enum_text": "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column.",
+          "spellings": {"nearest_neighbors": 0, "precomputed": 1, "rbf": 2, "precomputed_nearest_neighbors": 3, "linear": 4, "poly": 5, "polynomial": 5, "sigmoid": 7, "laplacian": 8, "cosine": 9, "chi2": 10, "additive_chi2": 11},
+          "enum_text": "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors', 'linear', 'poly', 'polynomial', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2']. Give the matrix of a kernel of your own with affinity='precomputed'.",
           "kind_texts": [
-            "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column.",
-            "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column.",
-            "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column.",
+            "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors', 'linear', 'poly', 'polynomial', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2']. Give the matrix of a kernel of your own with affinity='precomputed'.",
+            "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors', 'linear', 'poly', 'polynomial', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2']. Give the matrix of a kernel of your own with affinity='precomputed'.",
+            "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors', 'linear', 'poly', 'polynomial', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2']. Give the matrix of a kernel of your own with affinity='precomputed'.",
             "",
-            "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column."
+            "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors', 'linear', 'poly', 'polynomial', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2']. Give the matrix of a kernel of your own with affinity='precomputed'."
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors'. A 'precomputed' affinity that is not symmetric is averaged with its transpose, with a warning, as in scikit-learn.",
-          "note": "lane w520-s3 (2026-12-20): scikit-learn's default 'rbf' (sklearn/cluster/_spectral.py); was 'nearest_neighbors' (cuML's). Bits change for a default-constructed SpectralClustering"
+          "doc": "How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), another kernel of every pair of rows by its name in `metrics.pairwise_kernels` ('linear', 'poly' or 'polynomial', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2'), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors'. An affinity is a similarity that is not negative: rows between which the kernel is negative are refused, which scikit-learn's documentation asks for and does not check ('additive_chi2' is negative between any two rows that differ). A 'precomputed' affinity that is not symmetric is averaged with its transpose, with a warning, as in scikit-learn.",
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's default 'rbf' (sklearn/cluster/_spectral.py); was 'nearest_neighbors' (cuML's). Bits change for a default-constructed SpectralClustering. Lane w1289: the codes from 4 are 4 + the kernel's PK_* (kernel_methods/kernel_cells.mojo; spectral/impl/spectral_predict_common.mojo SPECTRAL_AFFINITY_KERNEL)"
         },
         {
           "name": "assign_labels",
@@ -63,7 +63,7 @@
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "doc": "Keep what `predict` needs (the Nystrom extension). `predict` then takes new rows of features for the affinities 'rbf' and 'nearest_neighbors', their affinity to the training rows, (n_new, n_train), for 'precomputed', and their distances to them for 'precomputed_nearest_neighbors'."
+          "doc": "Keep what `predict` needs (the Nystrom extension). `predict` then takes new rows of features for the affinities 'rbf', the other kernels and 'nearest_neighbors', their affinity to the training rows, (n_new, n_train), for 'precomputed', and their distances to them for 'precomputed_nearest_neighbors'."
         },
         {
           "name": "eigen_solver",
@@ -91,34 +91,41 @@
           "default": 1.0,
           "none": 1.0,
           "pack": {"word": 10},
-          "read_when": {"param": "affinity", "codes": [2]},
+          "read_when": {"param": "affinity", "codes": [2, 5, 7, 8, 10]},
           "note": "lane w849: a gamma given with another affinity is accepted, as the reference documents ('Ignored for affinity=...'); it was refused. Lane w1087: prediction_data is served with every affinity (was refused with 'rbf' and 'precomputed_nearest_neighbors').",
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'gamma' parameter of SpectralClustering must be a float in the range [0.0, inf). Got {repr} instead."},
           "finite_text": "ValueError: The 'gamma' parameter of SpectralClustering must be a float in the range [0.0, inf). Got {repr} instead.",
           "stage": "fit",
           "value": "float|None",
-          "doc": "Kernel coefficient of the 'rbf' affinity, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Ignored by the other affinities, as in scikit-learn."
+          "doc": "Kernel coefficient of the 'rbf', 'poly', 'sigmoid', 'laplacian' and 'chi2' affinities, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Ignored by the other affinities, as in scikit-learn."
         },
         {
           "name": "degree",
-          "type": "ignored",
+          "type": "number",
           "default": 3,
-          "kind_texts": ["", "", "", "", ""],
+          "pack": {"word": 13},
+          "read_when": {"param": "affinity", "codes": [5]},
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "ValueError: The 'degree' parameter of SpectralClustering must be a float in the range [0.0, inf). Got None instead."],
+          "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'degree' parameter of SpectralClustering must be a float in the range [0.0, inf). Got {repr} instead."},
+          "finite_text": "ValueError: The 'degree' parameter of SpectralClustering must be a float in the range [0.0, inf). Got {repr} instead.",
           "stage": "fit",
           "value": "float",
-          "doc": "Degree of the polynomial kernel affinity. The affinities offered ('rbf', 'nearest_neighbors', 'precomputed', 'precomputed_nearest_neighbors') do not read it, so, as in scikit-learn, it does not change their result.",
-          "note": "lane w643b (settled from scikit-learn 1.9.1 cluster/_spectral.py:728-734: gamma, degree and coef0 are handed to pairwise_kernels with filter_params=True, which drops them for rbf, and are not read by the neighbor affinities): accepted, was refused unless 3 (lane w520-s3); the polynomial and sigmoid affinities themselves are owed (docs/plans/refused_params_2026-12-23.tsv)"
+          "doc": "Degree of the 'poly' affinity, at least 0. Ignored by the other affinities, as in scikit-learn.",
+          "note": "lane w1289: read by the polynomial kernel. scikit-learn 1.9.1 cluster/_spectral.py:728-734: gamma, degree and coef0 are handed to pairwise_kernels with filter_params=True, which drops them for the kernels that take none (lane w643b)"
         },
         {
           "name": "coef0",
-          "type": "ignored",
+          "type": "number",
           "default": 1,
-          "kind_texts": ["", "", "", "", ""],
+          "pack": {"word": 14},
+          "read_when": {"param": "affinity", "codes": [5, 7]},
+          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "ValueError: The 'coef0' parameter of SpectralClustering must be a float in the range (-inf, inf). Got None instead."],
+          "finite_text": "ValueError: The 'coef0' parameter of SpectralClustering must be a float in the range (-inf, inf). Got {repr} instead.",
           "stage": "fit",
           "value": "float",
-          "doc": "Zero coefficient of the polynomial and sigmoid kernel affinities. The affinities offered do not read it, so, as in scikit-learn, it does not change their result.",
-          "note": "lane w643b: as degree (accepted, was refused unless 1)"
+          "doc": "Zero coefficient of the 'poly' and 'sigmoid' affinities. Ignored by the other affinities, as in scikit-learn.",
+          "note": "lane w1289: as degree"
         },
         {
           "name": "kernel_params",
@@ -128,7 +135,7 @@
           "stage": "fit",
           "value": "dict|None",
           "note": "lane w643b: scikit-learn overwrites the dict's gamma, degree and coef0 with the parameters and filter_params drops every other key for the affinities offered: accepted, changes nothing; was refused unless None",
-          "doc": "Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result."
+          "doc": "Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and no named kernel takes another keyword, so it does not change the result."
         },
         {
           "name": "n_jobs",
@@ -252,7 +259,7 @@
         {"name": "centroids_", "block": "FAMILY+5", "shape": "[k,c]", "dtype": "F32", "note": "rt4r2-walk: _BLOCK_CENTROIDS, read by predict", "doc": "The cluster centers in the embedding; empty when the fit keeps no prediction data (prediction_data=False)."},
         {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane M-XCL (pass 3): SCALARS [n_components_, n_iter_assign_] (spectral/spectral_member.mojo module note, block 7)", "doc": "Number of eigenvectors used."},
         {"name": "n_iter_assign_", "block": "SCALARS", "at": 1, "when_word": {"at": 7, "in": [0]}, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane M-XCL (pass 3): set only for assign_labels='discretize' (NEW word 7 code 0), as the door publishes it (old door member_spectral_boundary_door)", "doc": "Iterations of the 'discretize' label assignment; set only for it."},
-        {"name": "affinity_matrix_", "block": "FAMILY+8", "when_word": {"at": 8, "in": [1, 2, 3]}, "shape": "[n,m]", "dtype": "F32", "note": "lane M-XCL (pass 3): the member's by-name block FAMILY+8 (spectral/spectral_member.mojo _BLOCK_AFFINITY_PUBLIC): X itself for 'precomputed' (word 8 code 1), the built dense matrix for 'rbf' (2) and 'precomputed_nearest_neighbors' (3); not set for 'nearest_neighbors' (old door member_spectral_boundary_door)", "doc": "The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and 'precomputed_nearest_neighbors'."},
+        {"name": "affinity_matrix_", "block": "FAMILY+8", "when_word": {"at": 8, "in": [1, 2, 3, 4, 5, 7, 8, 9, 10, 11]}, "shape": "[n,m]", "dtype": "F32", "note": "lane M-XCL (pass 3): the member's by-name block FAMILY+8 (spectral/spectral_member.mojo _BLOCK_AFFINITY_PUBLIC): X itself for 'precomputed' (word 8 code 1), the built dense matrix for 'rbf' (2) and 'precomputed_nearest_neighbors' (3); not set for 'nearest_neighbors' (old door member_spectral_boundary_door)", "doc": "The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for the kernels ('rbf' and the others) and 'precomputed_nearest_neighbors'."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     },

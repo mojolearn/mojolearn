@@ -1,8 +1,0 @@
-diff --git a/cvxlayers/nearest_cells.mojo b/cvxlayers/nearest_cells.mojo
---- a/cvxlayers/nearest_cells.mojo
-+++ b/cvxlayers/nearest_cells.mojo
-@@ -45,3 +45,3 @@
-     if v < lower:
--        return lower
-+        return v  # SABOTAGE (w1295-lower-bound-ignored)
-     return upper if v > upper else v

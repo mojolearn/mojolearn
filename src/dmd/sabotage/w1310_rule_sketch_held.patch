@@ -1,0 +1,7 @@
+--- a/dmd/rules_fits.mojo
++++ b/dmd/rules_fits.mojo
+@@ -199,3 +199,3 @@
+     var over = s.p.div(kept, s.p.add(s.p.mul(f.values, kept), gone))
+-    var seen = _weighed(s, s.p.pair_matmul(_step(s, z), f.v), over, True)
++    var seen = s.hold(_weighed(s, s.p.pair_matmul(_step(s, z), f.v), over, True))  # SABOTAGE w1310-rule-sketch-held: the range does not turn
+     return s.p.add(f.u, _outside(s, seen, f.u))

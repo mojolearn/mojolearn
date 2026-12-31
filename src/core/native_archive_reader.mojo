@@ -1150,8 +1150,8 @@ def archive_listed_table(index: Int) -> String:
 
 
 # ---- spectral clustering (SpectralClustering load, `mojolearn-spectral-1`) ----
-# blocks: eigenvalues, eigenvectors, diag, centroids, labels, x (-1 unless affinity 'nearest_neighbors' or 'rbf');
-# ints: meta as saved; reals: eigen_tol, gamma ('rbf' only; 1.0 otherwise).
+# blocks: eigenvalues, eigenvectors, diag, centroids, labels, x (-1 unless affinity 'nearest_neighbors' or a kernel's
+# name); ints: meta as saved; reals: eigen_tol, gamma (a kernel's only; 1.0 otherwise).
 
 def native_archive_spectral_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
                                  affinities: List[String], ancestry: ArchiveClass) raises -> NativeArchivePlan:
@@ -1175,10 +1175,11 @@ def native_archive_spectral_plan(members: List[NativeArchiveDecoded], numpy: Boo
         raise Error("mojolearn SpectralClustering: affinity=" + archive_repr_text("affinity")
                     + " is refused; it must be one of " + archive_listed_table(0)
                     + ". A callable or another kernel name builds the affinity outside every identity column.")
-    # (lane w1087) an 'rbf' model's gamma, which the affinity of its new rows is made with
-    var rbf = archive_text_equal(affinity, "rbf")
+    # (lane w1087; every kernel's name: lane w1289) a kernel affinity's gamma, which that of its new rows is made with
+    var kernel = not (archive_text_equal(affinity, "nearest_neighbors") or archive_text_equal(affinity, "precomputed")
+                      or archive_text_equal(affinity, "precomputed_nearest_neighbors"))
     var gamma = 1.0
-    if rbf:
+    if kernel:
         gamma = archive_f64(members[archive_sized(members, "gamma", "<f8", 1, archive_where()
                                                   + " gamma must hold one value")], 0)
         if not (gamma >= 0.0 and gamma - gamma == 0.0):
@@ -1214,7 +1215,7 @@ def native_archive_spectral_plan(members: List[NativeArchiveDecoded], numpy: Boo
         raise Error(archive_where() + " prediction data shapes do not match n_train=" + String(n) + ", n_components="
                     + String(k) + ", n_clusters=" + String(clusters))
     var x = -1
-    if rbf or archive_text_equal(affinity, "nearest_neighbors"):
+    if kernel or archive_text_equal(affinity, "nearest_neighbors"):
         x = archive_matrix(members, "x", "<f4", n, nf)
     plan.blocks = [values, vectors, diag, centroids, labels, x]
     plan.ints = words^

@@ -21,6 +21,7 @@ from core.device_sort64 import device_sort_ids64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.host_sort64 import host_sort_ids64
+from core.member_dtypes import MEMBER_F32, MEMBER_I8, MEMBER_I32, MEMBER_I64
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.sparse_matrix64 import sp_fetched, sp_sent, sp_sent64, sp_tasks, sp_words
@@ -322,80 +323,175 @@ struct GridCsr(Movable):
         self.val = val^
 
 
+struct GridRows[DEVICE: Bool](Movable):
+    """The matrix' rows on the run's column, the last launch enqueued: its words, named after the caller's wait (`keep`), how many
+    entries, and the offsets on the host where the caller reads them there."""
+    var run: GridWords[Self.DEVICE]
+    var cols: StWords[DType.int32, Self.DEVICE]
+    var vals: StWords[DType.int32, Self.DEVICE]
+    var counts: StWords[DType.int32, Self.DEVICE]
+    var ptr: StWords[DType.int32, Self.DEVICE]
+    var idx: StWords[DType.int32, Self.DEVICE]
+    var val: StWords[DType.int32, Self.DEVICE]
+    var starts: List[Int32]
+    var entries: Int
+
+    def __init__(out self, grid: Grid, stays: Bool) raises:
+        """`stays`: the answer's words stay on the device, so of the offsets the last alone, the count, is read."""
+        var n = grid.n
+        var room = grid.room()
+        if n > 2147483647 // room:
+            raise Error("ValueError: mojolearn.sparse.linalg.LaplacianNd: the matrix has more than 2**31 - 1 entries")
+        var run = GridWords[Self.DEVICE](grid)
+        var cols = StWords[DType.int32, Self.DEVICE](n * room, 0, False)
+        var vals = StWords[DType.int32, Self.DEVICE](n * room, 0, False)
+        var counts = StWords[DType.int32, Self.DEVICE](n, 0, False)
+        var ptr = StWords[DType.int32, Self.DEVICE](n + 1, 0, False)
+        var g = GridAt(grid.d, grid.ends, room, 1, 0)
+        var none = run.no_place.at()
+        var nothing = run.no_word.at()
+        run.launch[GR_ROW, 0](n, 16 * room, g, cols.at(), vals.at(), counts.at(), none, none, nothing, nothing)
+        comptime if Self.DEVICE:
+            var ctx = process_ctx[TD_CTX_SLOT]()
+            var sums = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n))
+            device_exclusive_scan_total_from(ctx, counts.held[0], ptr.held[0], n, sums)
+            ctx.synchronize()
+            _ = sums^
+        else:
+            var total = Int32(0)
+            for r in range(n):  # the running sum (serial by nature on the host)
+                ptr.host[r] = total
+                total += counts.host[r]
+            ptr.host[n] = total
+        var starts = List[Int32](length=1 if stays else n + 1, fill=Int32(0))
+        if stays:
+            comptime if Self.DEVICE:
+                var ctx = process_ctx[TD_CTX_SLOT]()
+                var last = ptr.held[0].create_sub_buffer[DType.int32](n, 1)
+                ctx.enqueue_copy(dst_ptr=starts.unsafe_ptr(), src_buf=last)
+                ctx.synchronize()
+                _ = last^  # read by the copy the wait ended
+        else:
+            sp_fetched[DType.int32, Self.DEVICE](ptr, starts, n + 1)
+            st_wait[Self.DEVICE]()
+        _ = len(grid.axes)  # read by the upload the wait ended
+        var entries = Int(starts[len(starts) - 1])
+        var idx = StWords[DType.int32, Self.DEVICE](entries, 0, False)
+        var val = StWords[DType.int32, Self.DEVICE](entries, 0, False)
+        run.launch[GR_PACK, 0](n, 2 * room, g, cols.at(), vals.at(), ptr.at(), idx.at(), val.at(), nothing, nothing)
+        self.run = run^
+        self.cols = cols^
+        self.vals = vals^
+        self.counts = counts^
+        self.ptr = ptr^
+        self.idx = idx^
+        self.val = val^
+        self.starts = starts^
+        self.entries = entries
+
+    def keep(self):
+        """Named after the wait."""
+        pass
+
+
 def grid_csr[DEVICE: Bool](grid: Grid) raises -> GridCsr:
     """The matrix, its diagonal always stored."""
-    var n = grid.n
-    var room = grid.room()
-    if n > 2147483647 // room:
-        raise Error("ValueError: mojolearn.sparse.linalg.LaplacianNd: the matrix has more than 2**31 - 1 entries")
-    var run = GridWords[DEVICE](grid)
-    var cols = StWords[DType.int32, DEVICE](n * room, 0, False)
-    var vals = StWords[DType.int32, DEVICE](n * room, 0, False)
-    var counts = StWords[DType.int32, DEVICE](n, 0, False)
-    var g = GridAt(grid.d, grid.ends, room, 1, 0)
-    var none = run.no_place.at()
-    var nothing = run.no_word.at()
-    run.launch[GR_ROW, 0](n, 16 * room, g, cols.at(), vals.at(), counts.at(), none, none, nothing, nothing)
-    var ptr = StWords[DType.int32, DEVICE](n + 1, 0, False)
-    comptime if DEVICE:
-        var ctx = process_ctx[TD_CTX_SLOT]()
-        var sums = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n))
-        device_exclusive_scan_total_from(ctx, counts.held[0], ptr.held[0], n, sums)
-        ctx.synchronize()
-        _ = sums^
-    else:
-        var total = Int32(0)
-        for r in range(n):  # the running sum (serial by nature on the host)
-            ptr.host[r] = total
-            total += counts.host[r]
-        ptr.host[n] = total
-    var starts = List[Int32](length=n + 1, fill=Int32(0))
-    sp_fetched[DType.int32, DEVICE](ptr, starts, n + 1)
+    var rows = GridRows[DEVICE](grid, False)
+    var columns = List[Int32](length=rows.entries, fill=Int32(0))
+    var values = List[Int32](length=rows.entries, fill=Int32(0))
+    sp_fetched[DType.int32, DEVICE](rows.idx, columns, rows.entries)
+    sp_fetched[DType.int32, DEVICE](rows.val, values, rows.entries)
     st_wait[DEVICE]()
-    _ = len(grid.axes)  # read by the upload the wait ended
-    var entries = Int(starts[n])
-    var idx = StWords[DType.int32, DEVICE](entries, 0, False)
-    var val = StWords[DType.int32, DEVICE](entries, 0, False)
-    run.launch[GR_PACK, 0](n, 2 * room, g, cols.at(), vals.at(), ptr.at(), idx.at(), val.at(), nothing, nothing)
-    var columns = List[Int32](length=entries, fill=Int32(0))
-    var values = List[Int32](length=entries, fill=Int32(0))
-    sp_fetched[DType.int32, DEVICE](idx, columns, entries)
-    sp_fetched[DType.int32, DEVICE](val, values, entries)
-    st_wait[DEVICE]()
-    run.keep()
-    cols.keep()
-    vals.keep()
-    counts.keep()
-    ptr.keep()
-    idx.keep()
-    val.keep()
+    var starts = List[Int32]()
+    swap(starts, rows.starts)
+    rows.keep()
     return GridCsr(starts^, columns^, values^)
+
+
+struct GridTable[DEVICE: Bool](Movable):
+    """The matrix, (n, n), on the run's column, its launch enqueued: its words, named after the caller's wait (`keep`), as the grid's."""
+    var run: GridWords[Self.DEVICE]
+    var cols: StWords[DType.int32, Self.DEVICE]
+    var vals: StWords[DType.int32, Self.DEVICE]
+    var table: StWords[DType.int32, Self.DEVICE]
+
+    def __init__(out self, grid: Grid) raises:
+        var n = grid.n
+        var room = grid.room()
+        var run = GridWords[Self.DEVICE](grid)
+        var cols = StWords[DType.int32, Self.DEVICE](n * room, 0, False)
+        var vals = StWords[DType.int32, Self.DEVICE](n * room, 0, False)
+        var table = StWords[DType.int32, Self.DEVICE](n * n)
+        var none = run.no_place.at()
+        var nothing = run.no_word.at()
+        run.launch[GR_DENSE, 0](n, 16 * room, GridAt(grid.d, grid.ends, room, n, 0), cols.at(), vals.at(), table.at(), none, none,
+                                nothing, nothing)
+        self.run = run^
+        self.cols = cols^
+        self.vals = vals^
+        self.table = table^
+
+    def keep(self):
+        """Named after the wait."""
+        pass
+
+
+def grid_dense_fits(n: Int) raises:
+    if n > 46340:
+        raise Error("MemoryError: mojolearn.sparse.linalg.LaplacianNd: the dense matrix of " + String(n)
+                    + " points has more than 2**31 numbers; tosparse() holds it")
 
 
 def grid_dense[DEVICE: Bool](grid: Grid) raises -> List[Int32]:
     """The matrix, (n, n)."""
     var n = grid.n
-    if n > 46340:
-        raise Error("MemoryError: mojolearn.sparse.linalg.LaplacianNd: the dense matrix of " + String(n)
-                    + " points has more than 2**31 numbers; tosparse() holds it")
-    var room = grid.room()
-    var run = GridWords[DEVICE](grid)
-    var cols = StWords[DType.int32, DEVICE](n * room, 0, False)
-    var vals = StWords[DType.int32, DEVICE](n * room, 0, False)
-    var table = StWords[DType.int32, DEVICE](n * n)
-    var none = run.no_place.at()
-    var nothing = run.no_word.at()
-    run.launch[GR_DENSE, 0](n, 16 * room, GridAt(grid.d, grid.ends, room, n, 0), cols.at(), vals.at(), table.at(), none, none,
-                            nothing, nothing)
+    grid_dense_fits(n)
+    var whole = GridTable[DEVICE](grid)
     var made = List[Int32](length=n * n, fill=Int32(0))
-    sp_fetched[DType.int32, DEVICE](table, made, n * n)
+    sp_fetched[DType.int32, DEVICE](whole.table, made, n * n)
     st_wait[DEVICE]()
     _ = len(grid.axes)  # read by the upload the wait ended
-    run.keep()
-    cols.keep()
-    vals.keep()
-    table.keep()
+    whole.keep()
     return made^
+
+
+def grid_dense_there[DEVICE: Bool](grid: Grid, dst: Int, dtype: Int) raises:
+    """`grid_dense` (its `grid_dense_fits` asked) to the answer's own words of `dtype` at device `dst`. A GPU run's; waits."""
+    var whole = GridTable[DEVICE](grid)
+    whole_out(whole.table.at(), grid.n * grid.n, dst, dtype)
+    _ = len(grid.axes)  # read by the upload the wait ended
+    whole.keep()
+
+
+def whole_out_kernel[T: DType](src: I32Ptr, dst: MutPointer[Scalar[T], MutAnyOrigin], count: Int64):
+    """A whole number of the matrix in the answer's type, exactly; uint64 is a float64's word."""
+    var t = _gid()
+    if t < Int(count):
+        comptime if T == DType.uint64:
+            dst.unsafe_store(t, rebind[Scalar[T]](dfrom_int(Int(src.unsafe_load(t)))))
+        else:
+            dst.unsafe_store(t, src.unsafe_load(t).cast[T]())
+
+
+def _whole_launch[T: DType](src: I32Ptr, count: Int, dst: Int) raises:
+    process_ctx[TD_CTX_SLOT]().enqueue_function[whole_out_kernel[T]](
+        src, MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=dst), Int64(count), grid_dim=_grid(count), block_dim=GE_TPB)
+
+
+def whole_out(src: I32Ptr, count: Int, dst: Int, dtype: Int) raises:
+    """`count` >= 1 whole numbers of a GPU run to the answer's words of member dtype `dtype` (int8, int32, int64, float32 or float64) at
+    device `dst`: the casts of the host's packing (decomposition/sparse_direct_fn_entry.mojo `_store_as`). Waits."""
+    if dtype == MEMBER_I8:
+        _whole_launch[DType.int8](src, count, dst)
+    elif dtype == MEMBER_I32:
+        _whole_launch[DType.int32](src, count, dst)
+    elif dtype == MEMBER_I64:
+        _whole_launch[DType.int64](src, count, dst)
+    elif dtype == MEMBER_F32:
+        _whole_launch[DType.float32](src, count, dst)
+    else:
+        _whole_launch[DType.uint64](src, count, dst)
+    process_ctx[TD_CTX_SLOT]().synchronize()
 
 
 def grid_product[DEVICE: Bool](grid: Grid, x: List[Float64], k: Int, dst: Int, single: Bool) raises:

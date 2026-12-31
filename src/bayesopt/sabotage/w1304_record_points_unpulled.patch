@@ -1,0 +1,8 @@
+diff --git a/bayesopt/loop.mojo b/bayesopt/loop.mojo
+--- a/bayesopt/loop.mojo
++++ b/bayesopt/loop.mojo
+@@ -352,3 +352,3 @@
+     for k in range(n * d):  # PACK: the gradient in the points
+-        answer[record.points_at() + k] = in_points[k]
++        answer[record.points_at() + k] = 0.0 * in_points[k]  # SABOTAGE (w1304-record-points-unpulled)
+     for k in range(n * m):  # PACK: in the outcomes

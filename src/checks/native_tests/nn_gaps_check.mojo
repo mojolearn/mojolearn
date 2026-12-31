@@ -64,7 +64,7 @@ def test_add_name_takes_the_defaults() raises:
     var accepted: List[String] = [
         "relu", "layer_norm", "residual", "branch", "adaptive_avg_pool1d", "gelu", "rms_norm", "multiply",
         "selective_scan", "leaky_relu", "elu", "prelu", "log_softmax", "hardtanh", "celu", "hardshrink",
-        "softshrink", "softmin", "glu", "mamba1_block", "mamba2_block", "mamba3_block", "lm_head"]
+        "softshrink", "softmin", "glu", "sparsemax", "mamba1_block", "mamba2_block", "mamba3_block", "lm_head"]
     for i in range(len(accepted)):  # small-loop(the all-defaults kinds)
         var said = _refusal(accepted[i])
         require(said.byte_length() == 0, "add('" + accepted[i] + "') refused: " + said)

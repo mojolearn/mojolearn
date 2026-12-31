@@ -151,6 +151,11 @@ OBJECT_KEYS |= {"ready"}
 #: when it is not given} (ODR.restart's last_work, the work of the last Output of run or restart). Every language's method
 #: takes the argument; Python, whose objects change, keeps the last answer as `output` and gives it by itself
 OBJECT_METHOD_KEYS |= {"remembers"}
+#: lane w1305 (scipy.sparse's sparray and spmatrix, isspmatrix and the isspmatrix_<format> tests): "family", the name of the
+#: base class a reference has the object's class under, for its users' isinstance; "family_tests", the reference's functions that
+#: say of a value whether it is of this class, or of one of several. Which class of a language a value is of is no argument of a C
+#: function, so they are data of the object, for a language to write its own way: Python has both, as public names of the module
+OBJECT_KEYS |= {"family", "family_tests"}
 FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane legacy-py (2026-12-10): the command line of a function whose public operation is a
                  # `python -m mojolearn` command (COMMAND_RE, cli_problems); was the CLI form of the retired "python"
@@ -971,10 +976,13 @@ def attach_objects(gen, functions, module, rows, where):
       stands_for {"array", "with"?, "all_languages"?} (lanes w805 and w813, one key since their merge, lane w823; lane
                  w813 wrote it "given"): the held array that stands for the object where a function's array argument is
                  given the object itself (stats.truncate(X, 0); minimize(hess_strategy=BFGS(...))), and the values `with`
-                 that go with it (CensoredData as fit's data says censored=True). `object_stand_ins` checks it and says
-                 which languages convert
+                 that go with it (CensoredData as fit's data says censored=True); a value {"held": name} is another array
+                 the object holds (a control path's knots go with its coefficients: cde.cdeint(X, ...), lane w1311).
+                 `object_stand_ins` checks it and says which languages convert
       ready      true (lane w1232a): the module holds the object itself, scipy.odr.unilinear; a method's `remembers`: the last
                  answer that a later method goes on from, scipy.odr's ODR.run and restart (OBJECT_KEYS, OBJECT_METHOD_KEYS)
+      family     the base class the reference has the class under, and `family_tests`, its functions that ask for the class
+                 (spmatrix; isspmatrix, isspmatrix_csr)
       (a method's `returns`: of an `in_place` one in Python, "self" or the held name the reference answers: ode.integrate's
       y; the languages of values answer the changed object)
 
@@ -1043,6 +1051,13 @@ def attach_objects(gen, functions, module, rows, where):
             if row["ready"] is not True or not row.get("makes") or not fit or fit["name"] == row["name"] or required_names(fit):
                 gen.problem(at, "ready is true, of a row that makes another's object by a fit that needs no argument")
             record["ready"] = True
+        if row.get("family") is not None or row.get("family_tests") is not None:
+            tests = row.get("family_tests") or []
+            if not isinstance(row.get("family"), str) or not isinstance(tests, list) or any(
+                    not isinstance(n, str) or not n.isidentifier() or n in by_name for n in [row["family"], *tests]):
+                gen.problem(at, "family is the name of a base class and family_tests a list of names, none a function of the module")
+            else:
+                record.update(family=row["family"], family_tests=list(tests))
         late = None if row.get("varargs") else object_late_required(by_name, fit, kind, keeps, signature)
         if late:
             gen.problem(at, "its required argument %s stands after %s, which has a default: no language with positional "
@@ -1209,9 +1224,13 @@ def object_stand_ins(gen, row, kind, record, always, at):
         array = stands.get("array") if formed else None
         whole = array in always and array not in kind["values"]
         everywhere = formed and "all_languages" in stands
-        if not formed or not (array in kind["arrays"] or whole) or (everywhere and (not whole or stands.get("with"))):
-            gen.problem(at, "stands_for is {\"array\": a held array, \"with\"?: {an argument: a value}, \"all_languages\"?: "
-                            "true (then of an array its fit makes or its constructor always takes, with nothing)}")
+        # (lane w1311: what goes with it that is an array of the object's own, always held and no value)
+        beside = [v for v in ((stands.get("with") or {}) if formed else {}).values() if isinstance(v, dict)]
+        astray = [v for v in beside if set(v) != {"held"} or v["held"] not in always or v["held"] in kind["values"]]
+        if not formed or astray or not (array in kind["arrays"] or whole) or (everywhere and (not whole or stands.get("with"))):
+            gen.problem(at, "stands_for is {\"array\": a held array, \"with\"?: {an argument: a value, or {\"held\": an array "
+                            "that is always held}}, \"all_languages\"?: true (then of an array its fit makes or its "
+                            "constructor always takes, with nothing)}")
         else:
             record["stands_for"] = {"array": array, "with": dict(stands.get("with") or {}), "all_languages": everywhere}
     taken = set()

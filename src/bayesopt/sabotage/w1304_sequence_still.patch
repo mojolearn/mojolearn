@@ -1,0 +1,8 @@
+diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
+--- a/bayesopt/acq_cells.mojo
++++ b/bayesopt/acq_cells.mojo
+@@ -921,3 +921,3 @@
+     var j = c % d
+-    var share = dmul(dadd(dfrom_int(Int(sobol_word_at(table, a.i3, c, UInt64(a.i2 + i)))), D64_HALF), _TWO_POW_M32)
++    var share = dmul(dadd(dfrom_int(Int(sobol_word_at(table, a.i3, c, UInt64(a.i2)))), D64_HALF), _TWO_POW_M32)  # SABOTAGE (w1304-sequence-still)
+     w[unsafe_offset=a.i0 + u] = dfrom_f32(dto_f32(dfma(share, w[unsafe_offset=a.i1 + d + j], w[unsafe_offset=a.i1 + j])))

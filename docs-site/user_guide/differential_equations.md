@@ -94,7 +94,7 @@ t, z = s.full([1], 0.0), s.full([1], 0.0)
 s.capture(inputs=[t, z], outputs=[s.scale(z, 1.0)]).save("field.prog")                                # dz = z dX
 
 X = cde.LinearInterpolation(cde.linear_interpolation_coeffs([[0.0], [np.nan], [0.5]]))
-z = X.cdeint(optimize.UserObjective("field.prog"), [1.0], [0.0, 2.0])
+z = cde.cdeint(X, optimize.UserObjective("field.prog"), [1.0], [0.0, 2.0])
 print(z)             # close to [[1.] [1.6487]]: exp(X(2) - X(0))
 ```
 
@@ -114,6 +114,9 @@ print(model.predict(path).shape)                                                
 * `natural_cubic_coeffs` is smoother but reads the whole series; `hermite_cubic_coefficients_with_backward_differences` and
   `linear_interpolation_coeffs(x, rectilinear=0)` read no later value than they need, for predictions made as the data come in.
 * `cde.logsig_windows` shortens a long series: a row of log-signatures for each window, a path for `interpolation='linear'`.
+* `cdeint(..., adjoint='continuous')` takes the gradient by a second solve backward in time, which keeps no step: for a long solve asked at a
+  few times. The default is the exact derivative of the steps taken.
+* In a recording session a whole fit is differentiable: `neural_cde_fit`'s last weights in its first ones, the paths and the targets.
 
 ## Gradients
 

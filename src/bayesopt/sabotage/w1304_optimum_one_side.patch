@@ -1,0 +1,8 @@
+diff --git a/bayesopt/model_pull.mojo b/bayesopt/model_pull.mojo
+--- a/bayesopt/model_pull.mojo
++++ b/bayesopt/model_pull.mojo
+@@ -253,3 +253,3 @@
+     var weight = 0.5 / step if step > 0.0 else 0.0
+-    var weights: List[Float64] = [weight, -weight]
++    var weights: List[Float64] = [weight, weight]  # SABOTAGE (w1304-optimum-one-side)
+     bo_value_bar_on[C](head, acqf, bo_host_doubles(both), 2, 1, bo_host_doubles(weights), to, where)

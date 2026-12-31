@@ -8,16 +8,13 @@ B = Q Q^H (Y V S^-1) U2^H, and the modes are (Y V S^-1) U1^H Q w.
 THE RESPONSE to inputs from a first snapshot x0 is x_(k+1) = Phi diag(w) Phi^+ x_k + B u_k. In z_k = Phi^+ x_k every mode moves by
 itself, z_(k+1) = w z_k + (Phi^+ B u)_k (dmd/cells.mojo `dm_scan`: a thread a mode), and x_(k+1) = Phi (w z_k) + B u_k is one product.
 CARE: once a call. No state."""
-from decomposition.planar_kit import KitPair, MxIntPtr, mx_above, mx_beside, mx_cols, mx_ew, mx_mul, mx_rows
+from decomposition.planar_kit import KitPair, MxIntPtr, mx_above, mx_beside, mx_cols, mx_ew, mx_mul
 from decomposition.tri_wave_run import Planar
 from dmd.cells import dm_scan
 from dmd.fit import DM_AS_FOUND, DM_BY_SIZE, DmAsk, DmModes, dm_amplitudes, dm_fit, dm_projected
-from dmd.steps import dm_arranged, dm_each, dm_eigen, dm_finite, dm_least, dm_over, dm_pair_of, dm_pairs_of, dm_rank, dm_svd
+from dmd.steps import dm_arranged, dm_each, dm_eigen, dm_finite, dm_least, dm_over, dm_pair_of, dm_rank, dm_svd
+from interpolative.decompose import ip_pairs, ip_rows
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_SUB
-
-
-def _rows_of(mut kit: LinKit, x: KitPair, start: Int, stop: Int) raises -> KitPair:
-    return KitPair(mx_rows(kit, x.re, start, stop), mx_rows(kit, x.im, start, stop) if x.im >= 0 else -1)
 
 
 def dm_forced_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, snapshots: KitPair, inputs: KitPair, known: KitPair, ask: DmAsk,
@@ -39,8 +36,8 @@ def dm_forced_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, snapshots: KitPair
     var q = dm_svd[DEVICE](a, kit, y, held)
     q.cut(kit, dm_rank(q.values, ask.svd_rank, m, n - 1, ask.who))
     var wide = dm_over(kit, mx_mul(kit, y, f.v), f.s)
-    var one = _rows_of(kit, f.u, 0, m)
-    var two = _rows_of(kit, f.u, m, m + p)
+    var one = ip_rows(kit, f.u, 0, m)
+    var two = ip_rows(kit, f.u, m, m + p)
     var seen = mx_mul(kit, one, q.u, hx=True)
     var short = mx_mul(kit, q.u, wide, hx=True)
     var operator = mx_mul(kit, short, seen)
@@ -62,7 +59,7 @@ def dm_forced_response[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, modes: KitPai
     var right = mx_beside(kit, start, pushed)
     var inside = dm_least[DEVICE](a, kit, modes, right, held)
     var t = kit.c(inputs.re)
-    var first = dm_pairs_of(kit, mx_cols(kit, inside, 0, 1))
+    var first = ip_pairs(kit, mx_cols(kit, inside, 0, 1))
     var forcing = mx_cols(kit, inside, 1, t + 1)
     var z = dm_scan[DEVICE](kit, eigs, first, forcing, held)
     var moved = dm_each(kit, z, dm_pair_of(kit, eigs))

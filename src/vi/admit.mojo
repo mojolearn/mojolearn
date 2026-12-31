@@ -124,6 +124,13 @@ def _support(word: String, where: String) raises -> Int:
     for k in range(len(names)):  # small-loop(the supports)
         if word == names[k]:
             return codes[k]
+    # (NumPyro's names of the supports of whole numbers)
+    var whole: List[String] = ["boolean", "integer_interval", "nonnegative_integer", "positive_integer", "integer_greater_than", "multinomial",
+                               "boolean_vector", "discrete"]
+    if word in whole:
+        raise Error("ValueError: " + where + ": support '" + word + "' is that of a discrete site, which has no gradient, and such sites are not "
+                    + "summed out for you: write the sum over the site's values in the program of log_density and leave the site out, or, "
+                    + "to draw it, give it the support 'real' and an infer.Guide with reparameterized=False, trained by 'TraceGraph_ELBO'")
     raise Error("ValueError: " + where + ": support '" + word + "' is not one of 'real', 'positive', 'unit_interval', 'interval', "
                 + "'ordered_vector' and 'simplex'")
 

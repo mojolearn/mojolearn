@@ -125,6 +125,8 @@ def pkpd_first_failure(operation: Int, aa: Int, pp: Int) -> Int:
         at = pk_iptr(pk_word(aa, 5))
     else:
         units = pk_word(pp, 3)
+        if pk_word(aa, 8) < 0:  # a hand-off word: the statistics stay on the device, where the entry looks at them
+            return -1
         at = pk_iptr(pk_word(aa, 8))
         stride = 6
     # lane audit-devices (2026-11-29): each task finds the first failing unit of its chunk, then the lowest task

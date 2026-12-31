@@ -20,9 +20,7 @@ THE FREE DIRECTION OF THE SOFTMAX. Adding one number to every class's word of a 
 column without a penalty H is singular along it and g has no part in it. 'newton-cholesky' adds t 1 1' to that column's
 C x C block, t the block's first diagonal word: the system is then regular and its solution has no part along the free
 direction, the one of least size."""
-from std.math import sqrt
-
-from checks.numerics import ftz, identical_mul_add
+from checks.numerics import ftz, identical_mul_add, identical_sqrt
 from glm.impl.qn.loss_words import logistic_dlz
 
 comptime _P = MutPointer[Float32, MutAnyOrigin]
@@ -64,7 +62,7 @@ def newton_block_term(curv: _P, i: Int, C: Int, c: Int, k: Int, weight: Float32,
 
 def newton_forcing(size: Float32) -> Float32:
     """The residual's 1-norm at which the conjugate gradients of a gradient of 1-norm `size` stop. Once a Newton step."""
-    var share = sqrt(size)
+    var share = identical_sqrt(size)
     if not (share < Float32(0.5)):
         share = Float32(0.5)
     return ftz(share * size)

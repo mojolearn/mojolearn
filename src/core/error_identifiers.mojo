@@ -72,7 +72,8 @@ comptime ERROR_KINDS = (
     + " ConnectionAbortedError=IO_ERROR ConnectionRefusedError=IO_ERROR ConnectionResetError=IO_ERROR"
     + " BrokenPipeError=IO_ERROR EnvironmentError=IO_ERROR LibraryError=LIBRARY_NOT_FOUND"
     + " RocmRuntimeConflict=LIBRARY_NOT_FOUND FortranFormattingError=INVALID_ARGUMENT MatReadError=INVALID_ARGUMENT"
-    + " MatWriteError=INVALID_ARGUMENT ParseArffError=INVALID_ARGUMENT "
+    + " MatWriteError=INVALID_ARGUMENT ParseArffError=INVALID_ARGUMENT NegativeCycleError=INVALID_ARGUMENT"
+    + " QhullError=INVALID_ARGUMENT ArpackNoConvergence=NOT_CONVERGED ClusterError=NOT_CONVERGED NoConvergence=NOT_CONVERGED "
 )
 
 
@@ -151,7 +152,6 @@ def error_marks() -> List[String]:
         "NOT_CONVERGED|-|-|decomposition/tridiag_fn_run.mojo|did not converge",
         "NOT_CONVERGED|-|-|optimize/root_fn_entry.mojo|ailed to converge",
         "NOT_CONVERGED|-|-|x_decomp/pca_randomized.mojo|No convergence (",
-        "NOT_CONVERGED|RuntimeError|-|optimize/root_fn_entry.mojo|no convergence within ",
         "NOT_CONVERGED|RuntimeError|-|decomposition/sparse_spectral_run.mojo|did not settle",
         "NOT_CONVERGED|RuntimeError|-|optimize/lsq_fn_entry.mojo|Optimal parameters not found",
         "NOT_CONVERGED|RuntimeError|-|optimize/lsq_fn_entry.mojo|Maximum number of iterations reached",
@@ -258,7 +258,6 @@ def error_marks() -> List[String]:
         "INVALID_ARGUMENT|RuntimeError|-|training/optim_member.mojo|The source state dict is empty",
         "INVALID_ARGUMENT|RuntimeError|-|sequence/sequence_ops_dispatch.mojo|pass host weights",
         "INVALID_ARGUMENT|RuntimeError|-|sequence/model_train_session_device.mojo|an optimizer given model.parameters() steps ",
-        "INVALID_ARGUMENT|RuntimeError|-|x_neighbors/hull_points.mojo|qhull input error",
         "INVALID_ARGUMENT|RuntimeError|-|neighbors/spatial_run.mojo|the planar Delaunay graph takes distinct points",
         "INVALID_ARGUMENT|RuntimeError|-|spectral/sparse_block_fn_entry.mojo|B is not positive definite",
         "INVALID_ARGUMENT|RuntimeError|-|spectral/krylov_flexible.mojo|Preconditioner returned a zero vector",

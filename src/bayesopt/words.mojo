@@ -84,9 +84,10 @@ comptime W_B = 4       # the batches of points, and the points of one
 comptime W_Q = 5
 comptime W_X = 6       # the points as given: B q d
 comptime W_XU = 7      # in the unit box
-comptime W_KS = 8      # k(x, X), L^-1 of it and K^-1 of it: an output, a point, n
+comptime W_KS = 8      # k(x, X) and L^-1 of it: an output, a point, n
 comptime W_V = 9
-comptime W_W = 10
+comptime W_VB = 10     # the gradients in those two
+comptime W_KB = 24
 comptime W_MEAN = 11   # an output, a point
 comptime W_COV = 12    # an output, a point, F + q
 comptime W_GM = 13     # the gradients in those two, and in the points
@@ -97,17 +98,15 @@ comptime W_HEAD = 17   # the acquisition function's head
 comptime W_LIMITS = 18
 comptime W_F = 19
 comptime W_S = 20
-comptime W_XF = 21     # the front: its points, means, L^-1 k, K^-1 k, factor
+comptime W_XF = 21     # the front: its points, means, L^-1 k, factor
 comptime W_MF = 22
 comptime W_VF = 23
-comptime W_WF = 24
 comptime W_LF = 25
 comptime W_REF = 26    # a sample: what an improvement is counted from; the best of the pending points
 comptime W_TOP = 27
 comptime W_ZF = 28     # the normal numbers: a sample, an output, a point of the front; of the q points
 comptime W_ZQ = 29
 comptime W_ACT = 30    # a batch: 0 where nothing is asked of it (-1: every one is asked)
-comptime W_CF = 31     # the front's covariances, while it is made
 # of a fit
 comptime W_P = 32      # the problems: an output, a start
 comptime W_STARTS = 33
@@ -131,7 +130,32 @@ comptime W_BOX = 50    # the lower corner, then the widths
 comptime W_OUT = 51    # the model that is written
 comptime W_SCALE_Y = 52  # 0 where the outcomes are left as they are
 comptime W_NEGATED = 53  # 1 where output 0 is turned
-comptime W_LEN = 64
+# of the gradients in the model and in an acquisition function's array (bayesopt/model_pull_cells.mojo)
+comptime W_GN = 54     # an output, a point: the gradient in the noise's variance in an observation there
+comptime W_GP = 55     # an output, a point: its part of the gradients in the d lengthscales, the scale and y's deviation
+comptime W_GB = 56     # a batch: the gradient in best_f (of the knowledge gradient: in the grid's largest mean)
+comptime W_GR = 57     # a batch, a sample: the gradients in what an improvement is counted from and in the pending points' best
+comptime W_GT = 58
+comptime W_GMF = 59    # a batch, a point of the front: the gradient in its mean (the knowledge gradient's alone)
+comptime W_LQ = 60     # an output, a point, F: its rows of the joint factor
+comptime W_MB = 61     # the gradient that is made, laid out as the array it is in: of the model
+comptime W_AB = 62     # and of the whole acquisition function, whose model's part is W_MB
+comptime W_PICK = 63   # a sample: what the front's reference was made of (PK_*)
+comptime W_BF = 64     # an output, F x F: the gradient in the front's factor, then in its covariances
+comptime W_T2 = 65
+# of the gradient in a fit's data (bayesopt/fit_pull_cells.mojo)
+comptime W_KBAR = 66   # a problem, n x n: the gradient in K
+comptime W_P2 = 67     # an output, n x n: two products on the way
+comptime W_Q2 = 68
+comptime W_B2 = 69     # an output, n: L^-1 of alpha's gradient, K^-1 of it, K^-1 1
+comptime W_MU = 70     # an output: the gradient in the constant mean over 1' K^-1 1
+comptime W_R1 = 71     # an output, a point: the gradients of the settled numbers in x (d), the logarithms of the lengthscales (d) and the scale, K_ii, y
+comptime W_R2 = 72     # the same of the problems whose difference is taken
+comptime W_F2 = 73     # a problem: the sums of those over the points
+comptime W_COEF = 74   # an output: what the difference of its two problems is taken times
+comptime W_BX = 75     # a variable: the gradients in the box' corner and width, the points that set them (-1: none)
+comptime W_YS = 76     # an output: the gradients in the outcomes' mean and deviation
+comptime W_LEN = 96
 
 comptime FE_MEAN = 0
 comptime FE_VALUE = 1
@@ -155,7 +179,7 @@ comptime BC_ANSWER = 12
 comptime BC_STORE = 13     # one row of a model
 comptime BC_CROSS = 14
 comptime BC_SOLVE = 15
-comptime BC_BACK = 16
+comptime BC_KBAR = 16      # one number of the gradient in k(x, X), after BC_VBAR
 comptime BC_MOMENTS = 17
 comptime BC_PULL = 18
 comptime BC_NORMAL = 19    # one normal number, from the Sobol words
@@ -174,6 +198,44 @@ comptime BC_BLOCKS = 31    # one covariance in the caller's order
 comptime BC_WEIGHED = 50   # one number of a gradient at i0 times its batch's weight at i1
 comptime BC_VALUE = 32     # + the kind
 comptime BC_DESCEND = 64   # one run of a search
+comptime BC_VBAR = 65      # one number of the gradient in L^-1 k(x, X)
+# the gradients in a model and in an acquisition function (bayesopt/model_pull_cells.mojo)
+comptime BC_NOISED = 66
+comptime BC_SEEDS = 67
+comptime BC_PARTS = 68
+comptime BC_MODEL_ROW = 69
+comptime BC_FRONT_ROWS = 70
+comptime BC_FRONT_BAR = 71
+comptime BC_FRONT_X = 72
+comptime BC_FRONT_SAMPLE = 73
+comptime BC_FRONT_HEAD = 74
+comptime BC_PICK = 75      # + KIND, as BC_REFERENCE
+comptime BC_FACTOR_BAR = 76
+comptime BC_PHI = 77
+comptime BC_LEFT = 78
+comptime BC_RIGHT = 79
+comptime BC_EVEN = 80
+comptime BC_CLEAR = 81
+# the gradient in a fit's data (bayesopt/fit_pull_cells.mojo)
+comptime BC_FP_LOW = 82
+comptime BC_FP_NEXT = 83
+comptime BC_FP_JOIN = 84
+comptime BC_FP_MEAN = 86
+comptime BC_FP_KBAR = 87
+comptime BC_FP_ROW = 88
+comptime BC_FP_SUM = 89
+comptime BC_FP_OUTCOMES = 90
+comptime BC_FP_X = 91
+comptime BC_FP_Y = 92
+comptime BC_FP_NOISE = 93
+comptime BC_FP_BOX = 94
+
+# ---- what a sample of the front was made of
+comptime PK_REF = 0        # the point the reference is (-1: none, the number given)
+comptime PK_ON_REF = 1
+comptime PK_TOP = 2        # the pending point whose item is the best (-1: none)
+comptime PK_ON_MEAN = 3
+comptime PK_SLOPES = 4     # the derivatives in the outputs' samples of that point
 
 
 @always_inline
@@ -192,9 +254,9 @@ def model_words(m: Int, n: Int, d: Int) -> Int:
 
 
 def front_places(m: Int, n: Int, d: Int, f: Int, s: Int) -> List[Int]:
-    """Where an acquisition function's parts begin: the bounds, the model, the front's points, means, L^-1 k, K^-1 k, factor, the two numbers a
-    sample, its normal numbers; last the words of all."""
-    var sizes: List[Int] = [AH_LEN, 2 * m, model_words(m, n, d), f * d, m * f, m * f * n, m * f * n, m * f * f, s, s, s * m * f]
+    """Where an acquisition function's parts begin: the bounds, the model, the front's points, means, L^-1 k, factor, the two numbers a sample,
+    its normal numbers; last the words of all."""
+    var sizes: List[Int] = [AH_LEN, 2 * m, model_words(m, n, d), f * d, m * f, m * f * n, m * f * f, s, s, s * m * f]
     var places = List[Int](capacity=len(sizes))
     var at = 0
     for k in range(len(sizes)):  # small-loop(the parts)

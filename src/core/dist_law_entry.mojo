@@ -31,14 +31,17 @@ The logarithm of a probability that is negative (logcdf(x, y) with y < x, a nega
 Care: once per public call: the structure of the law, the shapes, one list of steps and one call of the companion (two for a
 sum over a discrete law's numbers, whose range is read first). No value of an array is read but the parameters a refusal
 names. No state, no global. WHAT LIES ON THE DEVICE (core/lent_operand.mojo): the points, the probabilities, expect's bounds, loc
-and scale of a method are read there and its answer is left there. A law is read on the host (its structure is its words), so
-the functions that answer one take their parameters there too."""
+and scale of a method and the samples of censored data are read there (float32 ones widened there) and the answer is left there;
+what a refusal is told by is counted there (`_Call.watch`). A law is read on the host (its structure is its words), so the
+functions that answer one take their parameters there too."""
 from core.contin_d64 import CONT_LOGISTIC, CONT_UNIFORM, CONT_VONMISES
 from core.d64_words import D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dlog, dv, dw
 from core.dist_law_cells import (
     DLC_ATOM, DLC_BETWEEN, DLC_EXP, DLC_FORTH, DLC_HIST_BUILD, DLC_HIST_EXPECT, DLC_INSIDE, DLC_LOG, DLC_LOG_BETWEEN,
     DLC_LOG_PAIR, DLC_NO_MASS, DLC_PAIR, DLC_PLUS, DLC_POINTS_EXPECT, DLC_POINTS_PLACE, DLC_POINTS_SUM, DLC_POWERS, DLC_ROOT,
-    DLC_SIGNED, DLC_STANDARD,
+    DLC_SIGNED, DLC_STANDARD, DLC_ROW, BREAKS_INFINITE, BREAKS_NAN, BREAKS_OUTSIDE, BREAKS_ROW_CENSORED, BREAKS_ROW_INFINITE,
+    BREAKS_ROW_NAN, BREAKS_ROW_TURNED, ROW_ABOVE, ROW_BELOW, ROW_COUNT, ROW_ENDS, ROW_FLAG_ABOVE, ROW_FLAG_BELOW, ROW_ITSELF,
+    ROW_KNOWN,
 )
 from core.dist_law_make import base_law, law_words_of, mapped, ordered, scaled_law, shifted, truncated
 from core.dist_law_run import (
@@ -48,12 +51,9 @@ from core.dist_law_run import (
 )
 from core.dist_law_words import (
     Law, law_parse, CW_WEIGHT, DL_ABS_MAX, DL_HEAD, DL_HIST, DL_MAGIC, DL_POINTS, DL_TABLE_MAX, DLO_ABS, DLO_EXP,
-    DLO_LOG, DLO_POWER, DLO_RECIP, DLO_TRUNC_FAR,
+    DLO_LOG, DLO_POWER, DLO_RECIP, DLO_TRUNC_FAR, DLR_HOME,
 )
-from core.censored_rows import (
-    check_flagged, check_rows, one_dimension, rows_censored, rows_put, ROW_ABOVE, ROW_BELOW, ROW_ENDS, ROW_FLAG_ABOVE,
-    ROW_FLAG_BELOW, ROW_ITSELF, ROW_KNOWN,
-)
+from core.censored_rows import check_flagged, check_rows, one_dimension, rows_censored, rows_put, _shape_text
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import FnResult, fn_lent, fn_numbers, fn_text, FN_F64, FN_I64
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_rank_shape
@@ -182,6 +182,8 @@ comptime LW_NORMALIZE = 12
 
 #: the most axes of an answer: a method puts one more in front of them (its runs)
 comptime _RANK_MAX = TAILS_RANK_MAX - 1
+#: the most refusals one call waits for: two of each of censored_data's three samples, three of its rows
+comptime _WATCHES = 9
 comptime _ORDER_MAX = 10000
 #: the most whole numbers a sum over a discrete law takes a parameter, and in all
 comptime _WINDOW_MAX = 1 << 22
@@ -256,8 +258,18 @@ struct _Call(Movable):
     var made: LentAnswers
     var made_names: List[String]
     var made_shapes: List[List[Int]]
+    var made_dtypes: List[Int]
+    #: the refusals a call told by numbers on the device waits for (`watch`): their words, and how many numbers each one is of
+    var watched: List[String]
+    var found: List[Float64]
+    #: the place of those counts, WATCHES of them
+    var founds: Int
 
     def __init__(out self, op: Int, a: F5IntPtr, q: F5IntPtr, number: Float64, compute: NativeDescriptorCall):
+        self.made_dtypes = List[Int]()
+        self.watched = List[String]()
+        self.found = List[Float64]()
+        self.founds = -1
         self.made = LentAnswers(True)
         self.made_names = List[String]()
         self.made_shapes = List[List[Int]]()
@@ -287,7 +299,21 @@ struct _Call(Movable):
         """Array k of the call, broadcast."""
         if self.a[unsafe_offset=k] == 0:
             raise Error("RuntimeError: " + self.where + ": a required argument is not lent")
-        return self.run.broadcast(self.a[unsafe_offset=k], _shape_of(self.q, k), to, on_device(self.q[unsafe_offset=_Q_DTYPE + k]))
+        return self.run.broadcast(self.a[unsafe_offset=k], _shape_of(self.q, k), to, self.q[unsafe_offset=_Q_DTYPE + k])
+
+    def there(self, k: Int) -> Bool:
+        """Whether array k is given and lies on the device."""
+        return self.given(k) and on_device(self.q[unsafe_offset=_Q_DTYPE + k])
+
+    def watch(mut self, place: Int, count: Int, rule: Int, var text: String):
+        """The call is refused with `text` where one of `count` numbers (or rows) at `place` of the room breaks `rule` (core/
+        dist_law_cells.mojo BREAKS_*): counted by the run, told by `finish`. At most _WATCHES a call."""
+        if count == 0:
+            return
+        if self.founds < 0:
+            self.founds = self.run.hold(_WATCHES)
+        self.run.breaks(place, count, rule, self.run.constant(D64_ZERO, 1), self.founds + len(self.watched))
+        self.watched.append(text^)
 
     def lent(mut self) raises -> Law:
         """The call's law with its words in the room, under the call's own loc and scale where they are given."""
@@ -305,26 +331,34 @@ struct _Call(Movable):
         var scale = self.input(_A_SCALE, to) if self.given(_A_SCALE) else self.run.constant(D64_ONE, count)
         return shifted(self.run, law, to, loc, scale, True)
 
-    def out(mut self, var name: String, shape: List[Int], at: Int) raises:
+    def out(mut self, var name: String, shape: List[Int], at: Int, dtype: Int = FN_F64) raises:
         """The words at `at` as the answer `name`: a host field, or, of a call one of whose arrays lies on the device, device
         words `finish` makes a field of (core/device_lent.mojo LentAnswers)."""
         var count = f5_count(shape)
         if self.run.lent != 0 and count > 0:
-            self.run.out_word = FN_F64 | DEVICE_ARRAY_BIT
+            self.run.out_word = dtype | DEVICE_ARRAY_BIT
             self.run.answer(at, self.made.alloc(8 * count), count)
             self.made_names.append(name^)
             self.made_shapes.append(shape.copy())
+            self.made_dtypes.append(dtype)
             return
-        var which = self.fields.named(name^, FN_F64)
+        var which = self.fields.named(name^, dtype)
         var address = self.fields.alloc(which, shape)
         self.run.answer(at, address, count)
 
     def finish(mut self) raises -> Int:
         var compute = self.compute
+        if len(self.watched) > 0:
+            self.found = List[Float64](length=len(self.watched), fill=0.0)
+            self.run.out_word |= 1 << (DLR_HOME + len(self.run.answers))
+            self.run.answer(self.founds, Int(self.found.unsafe_ptr()), len(self.found))
         if len(self.run.answers) > 0:
             self.run.run(compute)
+        for k in range(len(self.watched)):  # small-loop(the refusals the call waited for)
+            if self.found[k] > 0.0:
+                raise Error(self.watched[k].copy())
         for k in range(len(self.made_names)):  # small-loop(the answers on the device: none, or at most four)
-            var answer = self.made.field(k, self.made_names[k].copy(), FN_F64, self.made_shapes[k])
+            var answer = self.made.field(k, self.made_names[k].copy(), self.made_dtypes[k], self.made_shapes[k])
             self.fields.fields.append(answer^)
         return self.fields.mint()
 
@@ -674,13 +708,17 @@ def _table_summary(mut c: _Call) raises -> Int:
         var shape = _joined(c.where, shapes^)
         var n = f5_count(shape)
         var at = Spread(1, shape.copy())
-        var values = fn_lent[DType.float64](c.a[unsafe_offset=_A_FIRST], f5_count(c.shape(_A_FIRST)))
-        for k in range(len(values)):  # small-loop(the confidences asked for)
-            if values[k] < 0.0 or values[k] > 1.0:
-                raise Error("ValueError: " + c.where + ": confidence must be between 0 and 1 inclusive")
+        var refusal = "ValueError: " + c.where + ": confidence must be between 0 and 1 inclusive"
+        if not c.there(_A_FIRST):
+            var values = fn_lent[DType.float64](c.a[unsafe_offset=_A_FIRST], f5_count(c.shape(_A_FIRST)))
+            for k in range(len(values)):  # small-loop(the confidences asked for)
+                if values[k] < 0.0 or values[k] > 1.0:
+                    raise Error(refusal)
         # (1 - confidence) / 2 on each side
         var one = c.run.constant(D64_ONE, 1)
         var confidence = c.input(_A_FIRST, shape)
+        if c.there(_A_FIRST):
+            c.watch(confidence, n, BREAKS_OUTSIDE, refusal^)
         var side = c.run.hold(n)
         var none = List[Int]()
         c.run.cell(DLC_POWERS, n, c.run.plan(at, none), one, confidence, side, 1)
@@ -1013,8 +1051,110 @@ def _points(mut c: _Call) raises -> Int:
 # ================================================================ censored data
 
 
+def _sample_there(mut c: _Call, k: Int, name: String, finite: Bool) raises -> Pair:
+    """core/censored_rows.mojo `one_dimension` of array k in the room of a call whose arrays lie on the device: its place, its length."""
+    if not c.given(k):
+        return Pair(0, 0)
+    var shape = c.shape(k)
+    if len(shape) != 1:
+        raise Error("ValueError: `" + name + "` must be a one-dimensional sequence.")
+    if shape[0] == 0:
+        return Pair(0, 0)
+    var place = c.input(k, shape)
+    c.watch(place, shape[0], BREAKS_NAN, "ValueError: `" + name + "` must not contain nan.")
+    if finite:
+        c.watch(place, shape[0], BREAKS_INFINITE, "ValueError: `" + name + "` must contain only finite values.")
+    return Pair(place, shape[0])
+
+
+def _rows_there(mut c: _Call, k: Int) raises -> Pair:
+    """core/censored_rows.mojo `check_rows` of array k, likewise: its place and how many rows it has."""
+    var shape = c.shape_if_given(k)
+    if not c.given(k) or (len(shape) == 1 and shape[0] == 0):
+        return Pair(0, 0)
+    if len(shape) != 2 or shape[1] != 2:
+        raise Error("ValueError: `interval` must be a two-dimensional array with shape (m, 2), where m is the number of "
+                    + "interval-censored values, but got shape " + _shape_text(shape))
+    if shape[0] == 0:
+        return Pair(0, 0)
+    var place = c.input(k, shape)
+    _watch_rows(c, place, shape[0])
+    return Pair(place, shape[0])
+
+
+def _watch_rows(mut c: _Call, place: Int, count: Int):
+    """SciPy's refusals of rows (low, high)."""
+    c.watch(place, count, BREAKS_ROW_NAN, "ValueError: `interval` must not contain nan.")
+    c.watch(place, count, BREAKS_ROW_INFINITE, "ValueError: In each row in `interval`, both values must not be infinite.")
+    c.watch(place, count, BREAKS_ROW_TURNED, "ValueError: In each row of `interval`, the left value must not exceed the right value.")
+
+
+def _censored_there(mut c: _Call) raises -> Int:
+    """`_censored` of a call one of whose arrays lies on the device: the same checks and rows, by the companion's cells, and the
+    answer stays there."""
+    if c.op == LO_NUM_CENSORED:
+        var rows = _rows_there(c, 0)
+        var number = c.run.constant(D64_ZERO, 1)
+        if rows.high > 0:
+            var counted = c.run.hold(1)
+            c.run.breaks(rows.low, rows.high, BREAKS_ROW_CENSORED, number, counted)
+            number = c.run.hold(1)
+            c.run.cell(DLC_ROW, 1, counted, 0, number, ROW_COUNT)
+        else:
+            number = c.run.copy_of(number, 1)
+        c.out(String("result"), List[Int](), number, FN_I64)
+        return c.finish()
+    var parts = List[Pair]()
+    var kinds = List[Int]()
+    var beside = 0
+    if c.op == LO_CENSORED:
+        parts.append(_sample_there(c, _A_FIRST, "uncensored", True))
+        parts.append(_sample_there(c, _A_FIRST + 1, "left", True))
+        parts.append(_sample_there(c, _A_FIRST + 2, "right", True))
+        parts.append(_rows_there(c, _A_LOC))
+        kinds = [ROW_KNOWN, ROW_BELOW, ROW_ABOVE, ROW_ITSELF]
+    elif c.op == LO_INTERVAL_CENSORED:
+        parts.append(_sample_there(c, _A_FIRST, "low", False))
+        var ends = _sample_there(c, _A_FIRST + 1, "high", False)
+        if ends.high != parts[0].high:
+            raise Error("ValueError: `low` and `high` must have the same length.")
+        beside = ends.low
+        kinds = [ROW_ENDS]
+    else:
+        var shape = c.shape(_A_FIRST)
+        var flags = c.shape(_A_FIRST + 1)
+        if len(shape) != 1:
+            raise Error("ValueError: `x` must be one-dimensional.")
+        if len(flags) != 1:
+            raise Error("ValueError: `censored` must be one-dimensional.")
+        if flags[0] != shape[0]:
+            raise Error("ValueError: `x` and `censored` must have the same length.")
+        if shape[0] > 0:
+            parts.append(Pair(c.input(_A_FIRST, shape), shape[0]))
+            beside = c.input(_A_FIRST + 1, flags)
+            c.watch(parts[0].low, shape[0], BREAKS_INFINITE, "ValueError: `x` must not contain nan or inf.")
+        kinds = [ROW_FLAG_ABOVE if c.op == LO_RIGHT_CENSORED else ROW_FLAG_BELOW]
+    var total = 0
+    for part in parts:  # small-loop(the samples)
+        total += part.high
+    var rows = c.run.hold(2 * total)
+    var first = 0
+    for k in range(len(parts)):  # driver-loop: over the samples
+        if parts[k].high > 0:
+            c.run.cell(DLC_ROW, parts[k].high, parts[k].low, beside, rows + 2 * first, kinds[k])
+        first += parts[k].high
+    if c.op == LO_INTERVAL_CENSORED:
+        _watch_rows(c, rows, total)
+    var shape: List[Int] = [total, 2]
+    c.out(String("interval"), shape, rows)
+    return c.finish()
+
+
 def _censored(mut c: _Call) raises -> Int:
     """scipy.stats.CensoredData and its class methods: the rows (low, high) of core/censored_rows.mojo."""
+    for k in range(_A_LOC + 1):  # small-loop(the call's arrays)
+        if c.there(k):
+            return _censored_there(c)
     if c.op == LO_NUM_CENSORED:
         var which = c.fields.named(String("result"), FN_I64)
         var numbers: List[Int] = [rows_censored(c.a[unsafe_offset=0], c.shape(0))]

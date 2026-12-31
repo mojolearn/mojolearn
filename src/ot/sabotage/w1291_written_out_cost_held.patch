@@ -1,0 +1,13 @@
+diff --git a/ot/rule_steps_ot.mojo b/ot/rule_steps_ot.mojo
+--- a/ot/rule_steps_ot.mojo
++++ b/ot/rule_steps_ot.mojo
+@@ -328,3 +328,3 @@
+     var n = s.p.dim(cost, 1)
+-    var kernel = s.p.scale(cost, Float32(-1.0 / reg))
++    var kernel = s.p.scale(s.hold(cost), Float32(-1.0 / reg))  # SABOTAGE w1291-written-out-cost-held
+     var log_a = s.p.reshape(log_shares(s, a, m), [m, 1])
+@@ -350,3 +350,3 @@
+     var h = s.p.dim(data, 1)
+-    var kernel = s.exp(s.p.scale(cost, Float32(-1.0 / reg)))
++    var kernel = s.exp(s.p.scale(s.hold(cost), Float32(-1.0 / reg)))  # SABOTAGE w1291-written-out-cost-held
+     var turned = s.p.transpose(kernel)

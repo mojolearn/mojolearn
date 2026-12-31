@@ -34,14 +34,14 @@
       "name": "laplacian_nd_toarray",
       "doc": "A rectangular grid's Laplacian as a dense matrix of dtype, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=).toarray(): -2 an axis on the diagonal, 1 for each neighbour, the ends as boundary_conditions says. An axis of one point adds nothing with 'neumann' and 'periodic', as in the product (SciPy leaves -1 there). Example: laplacian_nd_toarray((3,), 'dirichlet') is [[-2, 1, 0], [1, -2, 1], [0, 1, -2]].",
       "signature": ["grid_shape", "boundary_conditions", "dtype", "*", "device"],
-      "entry": {"operation": 14}, "arrays": [], "params": ["grid_shape", "boundary_conditions", "dtype", "device"],
+      "entry": {"operation": 14}, "device_answers": {"int": 41}, "arrays": [], "params": ["grid_shape", "boundary_conditions", "dtype", "device"],
       "outputs": [{"name": "L", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The matrix, (N, N)."}]
     },
     {
       "name": "laplacian_nd_tosparse",
       "doc": "A rectangular grid's Laplacian as a sparse matrix of dtype, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=).tosparse(), its diagonal always stored. Example: laplacian_nd_tosparse((3,), 'periodic') has -2 on its diagonal and 1 everywhere else.",
       "signature": ["grid_shape", "boundary_conditions", "dtype", "*", "device"],
-      "entry": {"operation": 15}, "arrays": [], "params": ["grid_shape", "boundary_conditions", "dtype", "device"],
+      "entry": {"operation": 15}, "device_answers": {"int": 41}, "arrays": [], "params": ["grid_shape", "boundary_conditions", "dtype", "device"],
       "outputs": [{"name": "L", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The matrix, (N, N), CSR."}]
     },
     {

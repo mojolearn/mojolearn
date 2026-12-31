@@ -1,0 +1,7 @@
+--- a/dmd/rules_fits.mojo
++++ b/dmd/rules_fits.mojo
+@@ -627,3 +627,3 @@
+     var slope = _times(s, phi, rate)
+-    var moving = s.p.add(phi, s.p.mul(slope, s.p.sub(t, then)))
++    var moving = s.p.add(phi, s.p.mul(slope, s.p.sub(then, t)))  # SABOTAGE w1310-rule-times-still: time runs back
+     # g in X and t, and the derivative of g in w, a direction a row of the stack

@@ -21,6 +21,9 @@ Operations (request words: addresses `aa`, integers `pp`, float64 words `ff`):
                             out (R n f32), stats (S 6 i32)];
                       pp = [method, route, n, S, R, P, dense, max_steps, max_ss_iter];
                       ff = [rtol, atol, max_step, first_step, ss_rtol, ss_atol].
+                      On the GPU binding every address but terms' may be a hand-off word (core/device_lent.mojo): words of
+                      the session's device, read and left there; with stats' one the answer is -1 and the caller looks
+                      at the status words itself (pkpd/door_device.mojo `PkLent.failure`).
 """
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.native_descriptor_abi import NativeDescriptorCall

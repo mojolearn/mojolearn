@@ -22,9 +22,10 @@ from bayesopt.search import BoAnswers, BoSearch, bo_best
 from bayesopt.words import (
     AH_BEST, AH_BETA, AH_D, AH_ETA, AH_F, AH_FAT, AH_FB, AH_KIND, AH_LEN, AH_LIMITED, AH_M, AH_MAGIC, AH_N, AH_OBJECTIVE, AH_S, AH_SEED_HIGH,
     AH_SEED_LOW, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU, AH_TOP, AK_CEI, AK_EI, AK_KG, AK_LOG_CEI, AK_LOG_EI, AK_MEAN, AK_PI, AK_Q_EI, AK_Q_LOG_EI,
-    AK_Q_NEI, AK_Q_UCB, AK_UCB, BC_ASKED, BC_BACK, BC_BLOCKS, BC_CHOSEN, BC_CROSS, BC_FACTOR, BC_JITTER, BC_MOMENTS, BC_NORMAL, BC_PULL, BC_RAW, BC_REFERENCE,
-    BC_SEEDED, BC_SOLVE, BC_SPREAD, BC_TAKEN, BC_TOLD, BC_TURN, BC_UNIT, BC_VALUE, BC_WEIGHED, W_ACT, W_B, W_COV, W_D, W_F, W_GC, W_GM, W_GX, W_HEAD, W_KS, W_LEN,
-    W_LF, W_LIMITS, W_M, W_MEAN, W_MF, W_MODEL, W_N, W_Q, W_REF, W_S, W_TOP, W_V, W_VAL, W_VF, W_W, W_WF, W_X, W_XF, W_XU, W_ZF, W_ZQ,
+    AK_Q_NEI, AK_Q_UCB, AK_UCB, BC_ASKED, BC_BLOCKS, BC_CHOSEN, BC_CROSS, BC_FACTOR, BC_JITTER, BC_KBAR, BC_MOMENTS, BC_NORMAL, BC_PULL, BC_RAW,
+    BC_REFERENCE, BC_SEEDED, BC_SOLVE, BC_SPREAD, BC_TAKEN, BC_TOLD, BC_TURN, BC_UNIT, BC_VALUE, BC_VBAR, BC_WEIGHED, W_ACT, W_B, W_COV, W_D, W_F,
+    W_GC, W_GM, W_GX, W_HEAD, W_KB, W_KS, W_LF, W_LIMITS, W_M, W_MEAN, W_MF, W_MODEL, W_N, W_Q, W_REF, W_S, W_TOP, W_V, W_VAL, W_VB, W_VF, W_X,
+    W_XF, W_XU, W_ZF, W_ZQ,
     ACQ_MAGIC, front_places, model_cols, model_words,
 )
 
@@ -86,9 +87,8 @@ struct BoPoints(BoAnswers, Movable):
     var x: Int
     var xu: Int
     var ready: Int     # the first points, which stand in the unit box already
-    var pulls: Bool
 
-    def __init__(out self, kind: Int, m: Int, n: Int, d: Int, f: Int, s: Int, b: Int, q: Int, frame: BoFrame, pulls: Bool):
+    def __init__(out self, kind: Int, m: Int, n: Int, d: Int, f: Int, s: Int, b: Int, q: Int, frame: BoFrame):
         self.kind = kind
         self.m = m
         self.n = n
@@ -101,7 +101,6 @@ struct BoPoints(BoAnswers, Movable):
         self.x = frame.at(W_X)
         self.xu = frame.at(W_XU)
         self.ready = 0
-        self.pulls = pulls
 
     def moments[C: BoColumn](self, mut c: C) raises:
         var points = self.b * self.q
@@ -112,44 +111,48 @@ struct BoPoints(BoAnswers, Movable):
                        QuadArgs(self.x + past, self.xu + past, self.box, self.box + model_cols(self.n, self.d)))
         c.run[BC_CROSS](units, 0, 0, 8 * self.d + 60, none)
         c.run[BC_SOLVE](units, 0, 0, self.n + 4, none)
-        if self.pulls:
-            c.run[BC_BACK](units, 0, 0, self.n + 4, none)
         c.run[BC_MOMENTS](self.m * points, 0, 0, (self.f + self.q) * (2 * self.n + 8 * self.d + 60), none)
 
-    def pull[C: BoColumn](self, mut c: C) raises:
-        c.run[BC_PULL](self.b * self.q, 0, 0, self.m * self.n * (2 * (self.f + self.q) + 12 * self.d + 60), QuadArgs())
+    def pull[C: BoColumn](self, mut c: C, v_at: Int = 0, x_at: Int = 0) raises:
+        """The gradients in v, in the covariances with the training points and in the points; v_at and x_at: where ones in v and in the points of the
+        unit box stand that are given already (0: none)."""
+        var units = self.m * self.b * self.q * self.n
+        c.run[BC_VBAR](units, 0, 0, 2 * (self.f + self.q) + 4, QuadArgs(v_at))
+        c.run[BC_KBAR](units, 0, 0, self.n + 4, QuadArgs())
+        c.run[BC_PULL](self.b * self.q, 0, 0, self.m * (self.n + self.f + self.q) * (12 * self.d + 60), QuadArgs(x_at))
 
-    def value[C: BoColumn](self, mut c: C) raises:
+    def value[C: BoColumn, WHOLE: Int = 0](self, mut c: C) raises:
+        """The function's values, with their derivatives in the means and covariances; WHOLE 1: and in what else of its array they read."""
         var none = QuadArgs()
         var k = self.kind
         var work = 400 * self.m
         if k == AK_MEAN:
-            c.run[BC_VALUE + AK_MEAN](self.b, 0, 0, work, none)
+            c.run[BC_VALUE + AK_MEAN, WHOLE](self.b, 0, 0, work, none)
         elif k == AK_PI:
-            c.run[BC_VALUE + AK_PI](self.b, 0, 0, work, none)
+            c.run[BC_VALUE + AK_PI, WHOLE](self.b, 0, 0, work, none)
         elif k == AK_EI:
-            c.run[BC_VALUE + AK_EI](self.b, 0, 0, work, none)
+            c.run[BC_VALUE + AK_EI, WHOLE](self.b, 0, 0, work, none)
         elif k == AK_LOG_EI:
-            c.run[BC_VALUE + AK_LOG_EI](self.b, 0, 0, work, none)
+            c.run[BC_VALUE + AK_LOG_EI, WHOLE](self.b, 0, 0, work, none)
         elif k == AK_UCB:
-            c.run[BC_VALUE + AK_UCB](self.b, 0, 0, work, none)
+            c.run[BC_VALUE + AK_UCB, WHOLE](self.b, 0, 0, work, none)
         elif k == AK_CEI:
-            c.run[BC_VALUE + AK_CEI](self.b, 0, 0, work, none)
+            c.run[BC_VALUE + AK_CEI, WHOLE](self.b, 0, 0, work, none)
         elif k == AK_LOG_CEI:
-            c.run[BC_VALUE + AK_LOG_CEI](self.b, 0, 0, work, none)
+            c.run[BC_VALUE + AK_LOG_CEI, WHOLE](self.b, 0, 0, work, none)
         elif k == AK_KG:
-            c.run[BC_VALUE + AK_KG](self.b, 0, 0, 4 * self.s * (self.f + 1), none)
+            c.run[BC_VALUE + AK_KG, WHOLE](self.b, 0, 0, 4 * self.s * (self.f + 1), none)
         elif k >= AK_Q_EI:
             var slots = bo_sample_slots(self.m, self.q, self.f, self.s)
             work = self.m * self.q * (self.f * self.f + 4 * self.s * (self.f + self.q + 40))
             if k == AK_Q_EI:
-                c.run[BC_VALUE + AK_Q_EI](self.b, slots, 0, work, none)
+                c.run[BC_VALUE + AK_Q_EI, WHOLE](self.b, slots, 0, work, none)
             elif k == AK_Q_LOG_EI:
-                c.run[BC_VALUE + AK_Q_LOG_EI](self.b, slots, 0, work, none)
+                c.run[BC_VALUE + AK_Q_LOG_EI, WHOLE](self.b, slots, 0, work, none)
             elif k == AK_Q_UCB:
-                c.run[BC_VALUE + AK_Q_UCB](self.b, slots, 0, work, none)
+                c.run[BC_VALUE + AK_Q_UCB, WHOLE](self.b, slots, 0, work, none)
             else:
-                c.run[BC_VALUE + AK_Q_NEI](self.b, slots, 0, work, none)
+                c.run[BC_VALUE + AK_Q_NEI, WHOLE](self.b, slots, 0, work, none)
 
     def evaluate[C: BoColumn](mut self, mut c: C, a: QuadArgs) raises:
         """The points the searches ask, answered."""
@@ -160,7 +163,7 @@ struct BoPoints(BoAnswers, Movable):
         c.run[BC_TOLD](self.b, 0, 0, 4 * a.i4, a)
 
 
-def _points_rooms(mut frame: BoFrame, m: Int, n: Int, d: Int, f: Int, b: Int, q: Int, pulls: Bool):
+def bo_points_rooms(mut frame: BoFrame, m: Int, n: Int, d: Int, f: Int, b: Int, q: Int, pulls: Bool):
     """The parts of one evaluation behind what the frame has given out."""
     var points = b * q
     frame.set(W_N, n)
@@ -173,7 +176,8 @@ def _points_rooms(mut frame: BoFrame, m: Int, n: Int, d: Int, f: Int, b: Int, q:
     frame.room(W_XU, points * d)
     frame.room(W_KS, m * points * n)
     frame.room(W_V, m * points * n)
-    frame.room(W_W, m * points * n if pulls else 0)
+    frame.room(W_VB, m * points * n if pulls else 0)
+    frame.room(W_KB, m * points * n if pulls else 0)
     frame.room(W_MEAN, m * points)
     frame.room(W_COV, m * points * (f + q))
     frame.room(W_GM, m * points)
@@ -184,7 +188,7 @@ def _points_rooms(mut frame: BoFrame, m: Int, n: Int, d: Int, f: Int, b: Int, q:
 
 def bo_part(m: Int, n: Int, d: Int, f: Int, b: Int, q: Int) -> Int:
     """How many of b batches run at a time."""
-    return max(1, min(b, _PART_WORDS // max(q * (3 * m * n + 2 * m * (f + q + 1) + 3 * d), 1)))
+    return max(1, min(b, _PART_WORDS // max(q * (4 * m * n + 2 * m * (f + q + 1) + 3 * d), 1)))
 
 
 # ---------------------------------------------------------------- the posterior
@@ -222,7 +226,7 @@ def bo_posterior_on[C: BoColumn](model: BoGiven, m: Int, n: Int, d: Int, g: BoAs
     var q = g.q
     var frame = BoFrame()
     frame.room(W_MODEL, model_words(m, n, d))
-    _points_rooms(frame, m, n, d, 0, each, q, g.pulls)
+    bo_points_rooms(frame, m, n, d, 0, each, q, g.pulls)
     var spread = frame.total
     var turned = spread + m * each * q          # the answers, or the gradients given, in the caller's order
     var turned_variance = turned + m * each * q
@@ -234,7 +238,7 @@ def bo_posterior_on[C: BoColumn](model: BoGiven, m: Int, n: Int, d: Int, g: BoAs
         var b = min(each, g.b - first)
         frame.set(W_B, b)
         c.put(0, frame.words.copy())
-        var points = BoPoints(-1, m, n, d, 0, 0, b, q, frame, g.pulls)
+        var points = BoPoints(-1, m, n, d, 0, 0, b, q, frame)
         c.load(frame.at(W_X), g.x.past(first * q * d).address, b * q * d, g.x.wide, g.x.there)
         points.moments(c)
         var count = b * q * m
@@ -268,11 +272,11 @@ def bo_posterior_on[C: BoColumn](model: BoGiven, m: Int, n: Int, d: Int, g: BoAs
 # ---------------------------------------------------------------- an acquisition function's array
 
 
-def _images(mut frame: BoFrame, head: BoHead):
+def bo_frame_images(mut frame: BoFrame, head: BoHead):
     """The parts of an acquisition function's array that stands right behind the frame."""
     var at = frame.total
     var places = head.places()
-    var fields: List[Int] = [W_LIMITS, W_MODEL, W_XF, W_MF, W_VF, W_WF, W_LF, W_REF, W_TOP, W_ZF]
+    var fields: List[Int] = [W_LIMITS, W_MODEL, W_XF, W_MF, W_VF, W_LF, W_REF, W_TOP, W_ZF]
     frame.set(W_HEAD, at)
     for k in range(len(fields)):  # small-loop(the parts)
         frame.set(fields[k], at + places[k])
@@ -300,7 +304,7 @@ def bo_make_on[C: BoColumn](head: BoHead, model: BoGiven, ready: BoGiven, held: 
     var base = head.whole(AH_FB)
     var s = head.whole(AH_S)
     var frame = BoFrame()
-    _images(frame, head)
+    bo_frame_images(frame, head)
     var image = frame.at(W_HEAD)
     var whole = frame.words.copy()  # (what the launches after the front's own posterior read)
     whole[W_N] = UInt64(n)
@@ -312,12 +316,10 @@ def bo_make_on[C: BoColumn](head: BoHead, model: BoGiven, ready: BoGiven, held: 
     var jitters = 0
     if f > 0:
         # the front as one batch of f points with no front: its posterior is written where the array keeps it
-        var places: List[Int] = [frame.at(W_XF), frame.at(W_VF), frame.at(W_WF), frame.at(W_MF)]
-        _points_rooms(frame, m, n, d, 0, 1, f, False)
-        frame.set(W_XU, places[0])
-        frame.set(W_V, places[1])
-        frame.set(W_W, places[2])
-        frame.set(W_MEAN, places[3])
+        bo_points_rooms(frame, m, n, d, 0, 1, f, False)
+        frame.set(W_XU, frame.at(W_XF))
+        frame.set(W_V, frame.at(W_VF))
+        frame.set(W_MEAN, frame.at(W_MF))
         jitters = frame.total
         frame.total += m
     var c = C(frame.total, 1)
@@ -336,7 +338,7 @@ def bo_make_on[C: BoColumn](head: BoHead, model: BoGiven, ready: BoGiven, held: 
         else:
             c.load(frame.at(W_X), baseline.address, base * d, baseline.wide, baseline.there)
         c.load(frame.at(W_X) + before * d, pending.address, (f - before) * d, pending.wide, pending.there)
-        var points = BoPoints(-1, m, n, d, 0, 0, 1, f, frame, True)
+        var points = BoPoints(-1, m, n, d, 0, 0, 1, f, frame)
         points.ready = held
         points.moments(c)
         if kind == AK_KG:
@@ -369,7 +371,7 @@ def bo_make_on[C: BoColumn](head: BoHead, model: BoGiven, ready: BoGiven, held: 
 # ---------------------------------------------------------------- its values
 
 
-def _opened[C: BoColumn](mut c: C, head: BoHead, acqf: BoGiven, frame: BoFrame, q: Int, normals: Int, where: String) raises:
+def bo_opened[C: BoColumn](mut c: C, head: BoHead, acqf: BoGiven, frame: BoFrame, q: Int, normals: Int, where: String) raises:
     """The array on the column, and the q points' own normal numbers: the columns of the sequence behind the front's."""
     var m = head.whole(AH_M)
     var f = head.whole(AH_F)
@@ -380,7 +382,7 @@ def _opened[C: BoColumn](mut c: C, head: BoHead, acqf: BoGiven, frame: BoFrame, 
         c.run[BC_NORMAL](s * m * q, 0, 0, 200, QuadArgs(normals, m * q, m * f, m * (f + q)))
 
 
-def _normals(mut frame: BoFrame, head: BoHead, q: Int) -> Int:
+def bo_normals(mut frame: BoFrame, head: BoHead, q: Int) -> Int:
     var kind = head.whole(AH_KIND)
     if kind != AK_KG and kind < AK_Q_EI:
         return 0
@@ -397,18 +399,18 @@ def bo_value_on[C: BoColumn](head: BoHead, acqf: BoGiven, x: BoGiven, b_all: Int
     var pulls = given.address != 0
     var each = bo_part(m, n, d, f, b_all, q)
     var frame = BoFrame()
-    _images(frame, head)
-    var normals = _normals(frame, head, q)
-    _points_rooms(frame, m, n, d, f, each, q, pulls)
+    bo_frame_images(frame, head)
+    var normals = bo_normals(frame, head, q)
+    bo_points_rooms(frame, m, n, d, f, each, q, pulls)
     var weights = frame.total
     var c = C(weights + (each if pulls else 0), 1)
-    _opened(c, head, acqf, frame, q, normals, where)
+    bo_opened(c, head, acqf, frame, q, normals, where)
     var first = 0
     while first < b_all:  # driver-loop: over the parts of the batches (one unless they are very many)
         var b = min(each, b_all - first)
         frame.set(W_B, b)
         c.put(0, frame.words.copy())
-        var points = BoPoints(head.whole(AH_KIND), m, n, d, f, head.whole(AH_S), b, q, frame, pulls)
+        var points = BoPoints(head.whole(AH_KIND), m, n, d, f, head.whole(AH_S), b, q, frame)
         c.load(frame.at(W_X), x.past(first * q * d).address, b * q * d, x.wide, x.there)
         points.moments(c)
         points.value(c)
@@ -482,9 +484,9 @@ def bo_optimize_on[C: BoColumn](head: BoHead, acqf: BoGiven, g: BoSeek, to: BoGi
     var restarts = min(g.restarts, pool)
     var each = max(bo_part(m, n, d, f, pool, q), restarts)
     var frame = BoFrame()
-    _images(frame, head)
-    var normals = _normals(frame, head, q)
-    _points_rooms(frame, m, n, d, f, each, q, True)
+    bo_frame_images(frame, head)
+    var normals = bo_normals(frame, head, q)
+    bo_points_rooms(frame, m, n, d, f, each, q, True)
     var active = frame.total
     var raw = active + restarts
     var box = raw + pool * variables
@@ -492,7 +494,7 @@ def bo_optimize_on[C: BoColumn](head: BoHead, acqf: BoGiven, g: BoSeek, to: BoGi
     var ends = chosen + restarts
     var search = BoSearch(variables, restarts)
     var c = C(ends + restarts * variables, search.words)
-    _opened(c, head, acqf, frame, q, normals, where)
+    bo_opened(c, head, acqf, frame, q, normals, where)
     var corners = List[UInt64](length=2 * d, fill=D64_ZERO)
     var bounds = List[Float32](length=2 * variables, fill=Float32(0))
     for j in range(d):  # small-loop(the variables)
@@ -517,7 +519,7 @@ def bo_optimize_on[C: BoColumn](head: BoHead, acqf: BoGiven, g: BoSeek, to: BoGi
         frame.set(W_B, b)
         frame.set(W_X, raw + first * variables)
         c.put(0, frame.words.copy())
-        var points = BoPoints(kind, m, n, d, f, s, b, q, frame, False)
+        var points = BoPoints(kind, m, n, d, f, s, b, q, frame)
         points.moments(c)
         points.value(c)
         frame.set(W_X, x)
@@ -534,7 +536,7 @@ def bo_optimize_on[C: BoColumn](head: BoHead, acqf: BoGiven, g: BoSeek, to: BoGi
     frame.set(W_ACT, active)
     c.put(0, frame.words.copy())
     c.run[BC_CHOSEN](restarts * variables, 0, 0, 2, QuadArgs(raw, chosen, search.starts, 0, variables))
-    var points = BoPoints(kind, m, n, d, f, s, restarts, q, frame, True)
+    var points = BoPoints(kind, m, n, d, f, s, restarts, q, frame)
     var info = search.run(c, points, bounds^, g.maxiter, Float32(1.0e-5), Float32(1.0e-8), where)
     var best = bo_best(info, 0, restarts)
     if best < 0:

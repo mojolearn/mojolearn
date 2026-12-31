@@ -169,11 +169,46 @@ def rsf_fit_refuse(plan: RsfFitPlan) raises:
                     + "n_estimators")
 
 
-def rsf_fit_ints(plan: RsfFitPlan) -> List[Int]:
+def rsf_fit_ints(plan: RsfFitPlan, tree_start: Int = 0) -> List[Int]:
+    """`tree_start`: how many trees the forest already holds (warm_start), 0 for a forest of its own."""
     var ints: List[Int] = [plan.n, plan.d, plan.slots, plan.n_trees, plan.max_depth, plan.max_leaves, plan.n_bins,
                            plan.min_leaf, plan.min_split, 1 if plan.bootstrap else 0, plan.seed, RSF_STREAMS,
-                           RSF_BATCH, plan.bound]
+                           RSF_BATCH, plan.bound, tree_start]
     return ints^
+
+
+def rsf_leaf_rows(min_leaf: Int, fraction: Float64, n: Int, bootstrap: Bool, max_samples: Float64) raises -> Int:
+    """min_weight_fraction_leaf (lane w1289b): the fewest rows a leaf may hold, the larger of min_samples_leaf and that
+    share of the rows a tree is grown on, each weighing 1 a draw (scikit-survival: min_weight_leaf = the fraction times
+    the sum of the draws' counts, and a child of less weight is no child). The rows drawn are the builder's own count
+    (ensemble/host/rf_oracle.mojo `n_sampled_rows_host`: float32, halves up). Once a fit."""
+    if not (fraction >= 0.0 and fraction <= 0.5):
+        raise Error("ValueError: The 'min_weight_fraction_leaf' parameter of RandomSurvivalForest must be a float in the "
+                    + "range [0.0, 0.5]. Got " + String(fraction) + " instead.")
+    var rows = n
+    if bootstrap:
+        var x = Float32(max_samples) * Float32(n)
+        rows = Int(x)
+        if x - Float32(rows) >= Float32(0.5):
+            rows += 1
+    var share = fraction * Float64(rows)
+    var least = Int(share)
+    if Float64(least) < share:
+        least += 1
+    return max(min_leaf, least)
+
+
+def rsf_warm_trees(n_trees: Int, held: Int) raises -> Int:
+    """warm_start on a fitted forest of `held` trees: how many to add; scikit-learn's refusal of fewer."""
+    if n_trees < held:
+        raise Error("ValueError: n_estimators=" + String(n_trees) + " must be larger or equal to len(estimators_)="
+                    + String(held) + " when warm_start==True")
+    return n_trees - held
+
+
+def rsf_warm_refuse(what: String) raises:
+    raise Error("ValueError: " + RSF_WHO + ": warm_start=True adds trees to the fitted forest, whose " + what
+                + "; fit with warm_start=False to grow a new one")
 
 
 def rsf_fit_floats(max_features: Float64, max_samples: Float64, min_impurity: Float64) -> List[Float64]:

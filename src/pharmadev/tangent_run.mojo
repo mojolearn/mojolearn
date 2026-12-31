@@ -8,9 +8,9 @@ integrated by the pharmacometrics engine's tangent methods (pkpd/codes.mojo THE 
 A PBPK subject is the engine's linear model with one saturable term: its parameter row is `pb_rate_matrix`'s (the
 rate matrix K, then the term's Vmax, Km and volume). So the derivative of the amounts along a physiology word is the
 engine's tangent unit whose direction row is that row's derivative in the word (`pb_rate_matrix_tangent`): 2 PB_N
-states, the amounts and their derivative. This file lays the units out on the host, for both columns, and hands the
-engine its own simulation request (pkpd/pkpd_api.mojo PKPD_SIM), which each binding runs on its column
-(pkpd/pkpd_host_run.mojo, pkpd/pkpd_device_run.mojo: one host task or one device thread a unit).
+states, the amounts and their derivative. This file lays the units out for the CPU library and hands the engine its own
+simulation request (pkpd/pkpd_api.mojo PKPD_SIM; pkpd/pkpd_host_run.mojo: one host task a unit). The GPU library lays the
+same units out on the device: pharmadev/tangent_device.mojo.
 
 Laid out once per call, the subjects split over the host's cores: every subject's row once, every unit's direction
 row once, then pkpd/door_run.mojo `pk_tangent_units` (the engine's own layout of a unit's parameter row, dose

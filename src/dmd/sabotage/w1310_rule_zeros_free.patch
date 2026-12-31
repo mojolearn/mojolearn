@@ -1,0 +1,7 @@
+--- a/dmd/rules_fits.mojo
++++ b/dmd/rules_fits.mojo
+@@ -144,3 +144,3 @@
+     var q = s.p.sum(_times(s, s.p.conjugate(powers), s.p.pair_matmul(turned, x)), [1])
+-    if some:
++    if some and r < 1:  # SABOTAGE w1310-rule-zeros-free: an amplitude the penalty made 0 moves
+         var size = s.p.sum(s.p.mul(b, b), [1, 2])  # (r, 1, 1)

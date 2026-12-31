@@ -1,0 +1,110 @@
+{
+  "module": "ot.bregman",
+  "declares": {"repeatable": ["empirical_sinkhorn", "empirical_sinkhorn2", "empirical_sinkhorn_divergence", "barycenter_sinkhorn"]},
+  "source": "lane w1291 (2026-01-01): POT's module ot.bregman, the names of it that mojolearn.ot does not hold: Sinkhorn's functions of points, and barycenter_sinkhorn, which POT has beside barycenter (ot.json) as a second name of its method 'sinkhorn'; both call one body.",
+  "note": "The entry and its request: ot/ot_entry.mojo, as ot.json's.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ot.functions.v1", "layout": "descriptor", "host": "ot/ot_entry.mojo ot_fn_entry_v1", "device": "ot/ot_entry.mojo ot_fn_entry_v1", "addresses": 15, "ints": 150, "floats": 8},
+      "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "X_s": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "dtype_pack": {"int": 30}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.ot.bregman.{fn}: X_s has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The points of the first side, a point a row, (m, d); (m,) for points on a line."},
+      "X_t": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 41}, "extents_pack": {"int": 42}, "dtype_pack": {"int": 40}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.ot.bregman.{fn}: X_t has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The points of the second side, (n, d); (n,) for points on a line."},
+      "a": {"role": "weights", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.bregman.{fn}: a has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the first points, (m,). None: equal weights that sum to 1."},
+      "b": {"role": "weights", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.bregman.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the second points, (n,). None: equal weights that sum to 1."}
+    },
+    "params": {
+      "reg": {"type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.ot.bregman: reg must be a real number, got bool", "TypeError: mojolearn.ot.bregman: reg must be a real number, got str", "TypeError: mojolearn.ot.bregman: reg must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of the regularization, above 0."},
+      "metric": {"type": "enum", "default": "sqeuclidean", "pack": {"int": 135}, "spellings": {"euclidean": 0, "sqeuclidean": 1, "cityblock": 2, "chebyshev": 3, "minkowski": 4, "cosine": 5, "correlation": 6, "canberra": 7, "braycurtis": 8, "jensenshannon": 9, "seuclidean": 10, "mahalanobis": 11, "hamming": 12, "jaccard": 13, "dice": 14, "rogerstanimoto": 15, "russellrao": 16, "sokalsneath": 17, "yule": 18}, "enum_text": "ValueError: mojolearn.ot.bregman: metric {repr} is not one of spatial.distance.cdist's names", "kind_texts": ["TypeError: mojolearn.ot.bregman: metric must be a str, got int: a Python function is never called", "TypeError: mojolearn.ot.bregman: metric must be a str, got float: a Python function is never called", "TypeError: mojolearn.ot.bregman: metric must be a str, got bool: a Python function is never called", "", "TypeError: mojolearn.ot.bregman: metric must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The cost between two points, one of spatial.distance.cdist's names, which computes it."},
+      "numIterMax": {"type": "number", "integral_only": true, "default": 10000, "pack": {"int": 132}, "kind_texts": ["", "TypeError: mojolearn.ot.bregman: numIterMax must be an int, got float", "TypeError: mojolearn.ot.bregman: numIterMax must be an int, got bool", "TypeError: mojolearn.ot.bregman: numIterMax must be an int, got str", "TypeError: mojolearn.ot.bregman: numIterMax must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.ot.bregman: numIterMax must be at least 1"}, "max": {"value": 1000000000, "inclusive": true, "text": "ValueError: mojolearn.ot.bregman: numIterMax must be at most 1000000000"}, "stage": "construct", "value": "int", "doc": "The most iterations."},
+      "stopThr": {"type": "number", "default": 1e-09, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.ot.bregman: stopThr must be a real number, got bool", "TypeError: mojolearn.ot.bregman: stopThr must be a real number, got str", "TypeError: mojolearn.ot.bregman: stopThr must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The iteration ends where its error is below this."},
+      "isLazy": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.ot.bregman: isLazy must be False: the cost matrix is made whole; cut the points in batches where it does not fit", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: the cost matrix is made whole."},
+      "batchSize": {"type": "ignored", "default": 100, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Read by POT with isLazy=True alone; accepted."},
+      "verbose": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.ot.bregman: verbose must be False: nothing is printed (log=True answers the error and the iterations)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: nothing is printed."},
+      "log": {"type": "truthy", "default": false, "pack": {"int": 133}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True: also answer what the solver knows, in Python a dict after the answer."},
+      "warn": {"type": "truthy", "default": true, "pack": {"int": 139}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a call that did not converge says so in a warning."},
+      "method": {"type": "enum", "default": "sinkhorn", "pack": {"int": 131}, "spellings": {"sinkhorn": 0, "sinkhorn_log": 1, "sinkhorn_stabilized": 2, "greenkhorn": 4}, "enum_text": "ValueError: Unknown method {repr}: use 'sinkhorn', 'sinkhorn_log', 'sinkhorn_stabilized' or 'greenkhorn'", "kind_texts": ["TypeError: mojolearn.ot.bregman: method must be a str, got int", "TypeError: mojolearn.ot.bregman: method must be a str, got float", "TypeError: mojolearn.ot.bregman: method must be a str, got bool", "", "TypeError: mojolearn.ot.bregman: method must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The iteration, as sinkhorn's method: 'sinkhorn_log' for a reg so small that exp(-M / reg) underflows."},
+      "tau": {"type": "number", "default": 1000.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.ot.bregman: tau must be a real number, got bool", "TypeError: mojolearn.ot.bregman: tau must be a real number, got str", "TypeError: mojolearn.ot.bregman: tau must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "'sinkhorn_stabilized': scalings above this are taken into the kernel."},
+      "returnCost": {"type": "enum", "default": "linear", "pack": {"int": 134}, "spellings": {"linear": 0, "total": 1}, "enum_text": "ValueError: Unknown returnCost = {repr}: use 'linear' or 'total'", "kind_texts": ["TypeError: mojolearn.ot.bregman: returnCost must be a str, got int", "TypeError: mojolearn.ot.bregman: returnCost must be a str, got float", "TypeError: mojolearn.ot.bregman: returnCost must be a str, got bool", "", "TypeError: mojolearn.ot.bregman: returnCost must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'linear', the plan's cost <P, M>; 'total', with reg times the divergence of the plan from a b' added."},
+      "grad": {"type": "enum", "default": "envelope", "pack": {"int": 143}, "spellings": {"envelope": 0, "autodiff": 1}, "enum_text": "ValueError: mojolearn.ot.bregman: grad {repr} is not one of 'envelope' and 'autodiff'", "kind_texts": ["TypeError: mojolearn.ot.bregman: grad must be a str, got int", "TypeError: mojolearn.ot.bregman: grad must be a str, got float", "TypeError: mojolearn.ot.bregman: grad must be a str, got bool", "", "TypeError: mojolearn.ot.bregman: grad must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "How a recording mojolearn.ops Session differentiates the call, as sinkhorn's grad: 'envelope', at the converged plan, or 'autodiff', through at most 100 iterations. It changes no answer."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "empirical_sinkhorn",
+      "doc": "The entropic optimal transport plan between two clouds of points: ot.sinkhorn of their cost matrix. Returns P, (m, n), float32; with log=True also sinkhorn's log. In a recording mojolearn.ops Session P carries gradients in the points and the weights. Example: empirical_sinkhorn([[0.], [1.]], [[0.], [1.]], 1.0) is [[0.3655, 0.1345], [0.1345, 0.3655]].",
+      "signature": ["X_s", "X_t", "reg", "a", "b", "metric", "numIterMax", "stopThr", "isLazy", "batchSize", "verbose", "log", "warn", "*", "method", "tau", "grad", "device"],
+      "entry": {"operation": 5},
+      "fixed": [{"int": 130, "value": 0}],
+      "arrays": ["X_s", "X_t", "a", "b"],
+      "params": ["reg", "metric", "numIterMax", "stopThr", "isLazy", "batchSize", "verbose", "log", "warn", "method", "tau", "grad", "device"],
+      "outputs": [
+        {"name": "P", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (m, n)."},
+        {"name": "err", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the last error looked at."},
+        {"name": "niter", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the iteration it was looked at in."},
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the first side's scalings, (m,)."},
+        {"name": "v", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the second side's, (n,)."},
+        {"name": "alpha", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: reg log u."},
+        {"name": "beta", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: reg log v."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["err", "niter", "u", "v", "alpha", "beta"]}
+    },
+    {
+      "name": "empirical_sinkhorn2",
+      "doc": "The cost of the entropic optimal transport plan between two clouds of points: ot.sinkhorn2 of their cost matrix. Returns one number, float32; with log=True also sinkhorn's log. In a recording mojolearn.ops Session it carries gradients in the points and the weights. Example: empirical_sinkhorn2([[0.], [1.]], [[0.], [1.]], 1.0) is 0.2689.",
+      "signature": ["X_s", "X_t", "reg", "a", "b", "metric", "numIterMax", "stopThr", "isLazy", "batchSize", "verbose", "log", "warn", "*", "method", "tau", "returnCost", "grad", "device"],
+      "entry": {"operation": 5},
+      "fixed": [{"int": 130, "value": 1}],
+      "arrays": ["X_s", "X_t", "a", "b"],
+      "params": ["reg", "metric", "numIterMax", "stopThr", "isLazy", "batchSize", "verbose", "log", "warn", "method", "tau", "returnCost", "grad", "device"],
+      "outputs": [
+        {"name": "W", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The cost."},
+        {"name": "err", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the last error looked at."},
+        {"name": "niter", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the iteration it was looked at in."},
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the first side's scalings, (m,)."},
+        {"name": "v", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the second side's, (n,)."},
+        {"name": "alpha", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: reg log u."},
+        {"name": "beta", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: reg log v."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["err", "niter", "u", "v", "alpha", "beta"]}
+    },
+    {
+      "name": "empirical_sinkhorn_divergence",
+      "doc": "The Sinkhorn divergence of two clouds of points: their entropic cost less the mean of each cloud's cost with itself, not below 0. It takes away the shrinking that the regularization brings, and is 0 for two equal clouds: a loss to fit one cloud to another. Returns one number, float32; with log=True also the three costs. returnCost='total' takes the costs with their regularization. In a recording mojolearn.ops Session it carries gradients in the points and the weights. Example: of one point [[0.]] and another [[2.]] it is 4, the squared distance.",
+      "signature": ["X_s", "X_t", "reg", "a", "b", "metric", "numIterMax", "stopThr", "verbose", "log", "warn", "*", "method", "tau", "returnCost", "grad", "device"],
+      "entry": {"operation": 6},
+      "arrays": ["X_s", "X_t", "a", "b"],
+      "params": ["reg", "metric", "numIterMax", "stopThr", "verbose", "log", "warn", "method", "tau", "returnCost", "grad", "device"],
+      "outputs": [
+        {"name": "divergence", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The divergence."},
+        {"name": "sinkhorn_loss_ab", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the cost between the clouds."},
+        {"name": "sinkhorn_loss_a", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: that of the first with itself."},
+        {"name": "sinkhorn_loss_b", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: that of the second with itself."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["sinkhorn_loss_ab", "sinkhorn_loss_a", "sinkhorn_loss_b"]}
+    },
+    {
+      "name": "barycenter_sinkhorn",
+      "doc": "The entropic barycenter of histograms on one support by Sinkhorn's scalings: ot.barycenter with method='sinkhorn' and POT's own limit of 1000 iterations. Returns it, (dim,), float32; with log=True also err and niter. In a recording mojolearn.ops Session it carries gradients in A, M and weights.",
+      "signature": ["A", "M", "reg", "weights", "numItermax", "stopThr", "verbose", "log", "warn", "*", "device"],
+      "entry": {"operation": 10},
+      "fixed": [{"int": 130, "value": 1}, {"int": 131, "value": 0}],
+      "arrays": [
+        {"like": "X_s", "name": "A", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.bregman.{fn}: A has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The histograms, one a column, (dim, n_hists), each of sum 1."},
+        {"name": "M", "role": "data", "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "dtype_pack": {"int": 20}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.bregman.{fn}: M has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The cost between the places of the support, (dim, dim)."},
+        {"name": "weights", "role": "weights", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 51}, "extents_pack": {"int": 52}, "dtype_pack": {"int": 50}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.bregman.{fn}: weights has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weight of each histogram, (n_hists,), of sum 1. None: equal ones."}
+      ],
+      "params": ["reg", {"like": "numIterMax", "name": "numItermax", "default": 1000}, {"like": "stopThr", "default": 0.0001, "doc": "The iteration ends where the sum over the support of the deviation of the histograms' projections is below this."}, "verbose", "log", "warn", "device"],
+      "outputs": [
+        {"name": "a", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The barycenter, (dim,)."},
+        {"name": "err", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the errors, of the first iteration and of every tenth."},
+        {"name": "niter", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the iterations."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["err", "niter"]}
+    }
+  ]
+}

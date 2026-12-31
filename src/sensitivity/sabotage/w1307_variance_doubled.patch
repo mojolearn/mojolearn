@@ -1,0 +1,8 @@
+diff --git a/sensitivity/sobol_terms.mojo b/sensitivity/sobol_terms.mojo
+--- a/sensitivity/sobol_terms.mojo
++++ b/sensitivity/sobol_terms.mojo
+@@ -31,3 +31,3 @@
+     """The index of the sums over `count` points: `plain` of A + B, `squares` of `sobol_squares`, `part` of `sobol_term`."""
+-    var twice = dfrom_int(2 * count)
++    var twice = dfrom_int(count)  # SABOTAGE w1307-variance-doubled
+     var m = ddiv(plain, twice)

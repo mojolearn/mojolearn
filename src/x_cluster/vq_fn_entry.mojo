@@ -169,7 +169,7 @@ def _kmeans2[O: ClusterOps](
         if k > n and (minit == VQ_INIT_POINTS or minit == VQ_INIT_PP):
             raise Error("ValueError: Cannot take a larger sample than population when 'replace=False'")
     var got = vq_kmeans2_run(ops, xs, n, d, guess, k, steps, minit, _seed(q), q[unsafe_offset=13] != 0,
-                             String("RuntimeError: ") + VQ_MISSING_TEXT)
+                             String("ClusterError: ") + VQ_MISSING_TEXT)
     var answers = ClusterAnswers(there)
     answers.floats(ops, String("centroid"), got.book, _rows_shape(q, k, d), fields)
     answers.ints(ops, String("label"), got.label, n, fields)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: gpu
 """The spectral embedding's generated affinities on the metrics image's device
-(lane vdf-misc3, 2026-11-24): `spectral_embedding_rbf_host` and
+(lane vdf-misc3, 2026-11-24): `spectral_embedding_kernel_host` and
 `spectral_embedding_knn_host` build the n x n affinity on the device and embed
 from that device buffer. Each cell compares, word for word, with the former
 two-image route rebuilt on the host column:
@@ -15,7 +15,7 @@ two-image route rebuilt on the host column:
         3 status words and SPECTRAL_KNN_REFUSED before any embedding work.
 
 Lane vdf-misc4 (2026-11-24): the same two routes on SpectralClustering's fit
-(`spectral_fit_predict_rbf_host`, `spectral_fit_predict_knn_host`): labels,
+(`spectral_fit_predict_kernel_host`, `spectral_fit_predict_knn_host`): labels,
 embedding and published affinity equal, word for word, to
 `spectral_fit_predict_dense_host_keep` on the host-column affinity.
 """
@@ -27,10 +27,10 @@ from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # la
 from spectral.dense_coo_host import knn_affinity_f32, F32P, I32P
 from spectral.spectral_native_api import SPECTRAL_KNN_REFUSED
 from spectral.estimator import (
-    spectral_embedding_dense_host, spectral_embedding_rbf_host, spectral_embedding_knn_host,
-    spectral_fit_predict_dense_host_keep, spectral_fit_predict_rbf_host, spectral_fit_predict_knn_host,
+    spectral_embedding_dense_host, spectral_embedding_kernel_host, spectral_embedding_knn_host,
+    spectral_fit_predict_dense_host_keep, spectral_fit_predict_kernel_host, spectral_fit_predict_knn_host,
 )
-from spectral.impl.spectral_predict_common import SpectralPredictionState
+from spectral.impl.spectral_predict_common import SpectralPredictionState, spectral_kernel_numbers, spectral_kernel_of
 
 comptime _N = 24
 comptime _D = 3
@@ -73,15 +73,15 @@ def test_rbf_device_affinity() raises:
     )
     var dev_aff = List[Float32](length=_N * _N, fill=Float32(-7))
     var dev_emb = List[Float32]()
-    var dev_cols = spectral_embedding_rbf_host(
-        Int(x.unsafe_ptr()), _N, _D, gamma, Int(dev_aff.unsafe_ptr()), _LANCZOS, True, True, UInt64(3), dev_emb
+    var dev_cols = spectral_embedding_kernel_host(
+        Int(x.unsafe_ptr()), _N, _D, spectral_kernel_of(2, spectral_kernel_numbers(gamma, 0.0)), Int(dev_aff.unsafe_ptr()), _LANCZOS, True, True, UInt64(3), dev_emb
     )
     require(dev_cols == host_cols, "rbf: column counts differ")
     _same(dev_aff, host_aff, "rbf: published affinity vs the x_decomp cells")
     _same(dev_emb, host_emb, "rbf: embedding vs the dense route on the host affinity")
     # the standalone function publishes nothing
     var bare_emb = List[Float32]()
-    _ = spectral_embedding_rbf_host(Int(x.unsafe_ptr()), _N, _D, gamma, 0, _LANCZOS, True, True, UInt64(3), bare_emb)
+    _ = spectral_embedding_kernel_host(Int(x.unsafe_ptr()), _N, _D, spectral_kernel_of(2, spectral_kernel_numbers(gamma, 0.0)), 0, _LANCZOS, True, True, UInt64(3), bare_emb)
     _ = x^
     _same(bare_emb, host_emb, "rbf: embedding without a published affinity")
 
@@ -165,8 +165,8 @@ def test_rbf_device_fit() raises:
     var dev_labels = List[Int32]()
     var dev_emb = List[Float32]()
     var state = SpectralPredictionState()
-    var dev_cols = spectral_fit_predict_rbf_host(
-        Int(x.unsafe_ptr()), _N, _D, gamma, Int(dev_aff.unsafe_ptr()), _CLUSTERS, _COMPONENTS, _INIT, _K,
+    var dev_cols = spectral_fit_predict_kernel_host(
+        Int(x.unsafe_ptr()), _N, _D, spectral_kernel_of(2, spectral_kernel_numbers(gamma, 0.0)), Int(dev_aff.unsafe_ptr()), _CLUSTERS, _COMPONENTS, _INIT, _K,
         Float32(1e-5), UInt64(3), dev_labels, dev_emb, state, False,
     )
     _ = x^

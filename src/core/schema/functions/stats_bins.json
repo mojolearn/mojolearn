@@ -6,14 +6,14 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.bins.v1", "host": "x_prep/stats_bins_entry.mojo stats_bins_fn_v1", "layout": "descriptor", "addresses": 8, "ints": 44, "floats": 1},
+      "entry": {"table": "mojolearn.stats.bins.v1", "host": "x_prep/stats_bins_entry.mojo stats_bins_fn_v1", "layout": "descriptor", "addresses": 8, "ints": 48, "floats": 1},
       "dims": {}, "aux_counts": [{"address": 4, "count": {"int": 40}}], "entry_result": true
     },
     "arrays": {
-      "a": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data, of any rank."},
-      "field": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The ecdf result's field."},
-      "values": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}, "doc": "The values the statistic is taken of, one a point, or a row of them for each of several sets."},
-      "bin_edges": {"role": "data", "list": true, "python_list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "doc": "The edges of the bins, one increasing sequence a dimension (SciPy's bins given as sequences of edges); bins and range are not read then."}
+      "a": {"role": "x", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "dtype_pack": {"int": 44}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data, of any rank."},
+      "field": {"role": "data", "dtypes": ["F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "dtype_pack": {"int": 44}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The ecdf result's field."},
+      "values": {"role": "data", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "dtype_pack": {"int": 46}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}, "doc": "The values the statistic is taken of, one a point, or a row of them for each of several sets."},
+      "bin_edges": {"role": "data", "list": true, "python_list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "doc": "The edges of the bins, one increasing sequence a dimension (SciPy's bins given as sequences of edges); bins and range are not read then."}
     },
     "params": {
       "numbins": {"type": "number", "default": 10, "truncate": true, "pack": {"int": 43}, "kind_texts": ["", "TypeError: numbins must be an integer, got {repr}", "", "TypeError: numbins must be an integer, got {repr}", "TypeError: numbins must be an integer, got {repr}"], "stage": "fit", "value": "int|bool", "doc": "The number of bins."},
@@ -31,7 +31,7 @@
       "doc": "The score at a percentile of the data (scipy.stats.scoreatpercentile): the value at place per / 100 (n - 1) of the sorted values. The data are taken as float32 and sorted exactly, so the same bits come out on the CPU and on every GPU. Example: scoreatpercentile([1, 2, 3, 4], 50) is 2.5.",
       "signature": ["a", "per", "limit", "interpolation_method", "axis", "*", "device"],
       "entry": {"operation": 0},
-      "arrays": ["a", {"like": "field", "name": "per", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The percentile, a number or an array of them in [0, 100]; an array's axes lead the answer's."}],
+      "arrays": ["a", {"like": "field", "name": "per", "pack": {"address": 1}, "dtype_pack": {"int": 45}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The percentile, a number or an array of them in [0, 100]; an array's axes lead the answer's."}],
       "params": [
         {"name": "limit", "type": "number_list", "default": [], "default_python": "()", "pack": {"address": 4}, "kind_texts": ["TypeError: limit must be a pair of numbers, got {repr}", "TypeError: limit must be a pair of numbers, got {repr}", "TypeError: limit must be a pair of numbers, got {repr}", "TypeError: limit must be a pair of numbers, got {repr}", "TypeError: limit must be a pair of numbers, got None", "", ""], "stage": "fit", "value": "tuple|list", "doc": "A pair (lower, upper): values outside it are left out, and the data are flattened, as SciPy does."},
         {"name": "interpolation_method", "type": "enum", "default": "fraction", "spellings": {"fraction": 0, "lower": 1, "higher": 2}, "pack": {"int": 20}, "kind_texts": ["ValueError: interpolation_method can only be 'fraction', 'lower' or 'higher'", "ValueError: interpolation_method can only be 'fraction', 'lower' or 'higher'", "ValueError: interpolation_method can only be 'fraction', 'lower' or 'higher'", "", "ValueError: interpolation_method can only be 'fraction', 'lower' or 'higher'"], "enum_text": "ValueError: interpolation_method can only be 'fraction', 'lower' or 'higher'", "stage": "fit", "value": "str", "doc": "Between two values i < j: 'fraction' i + (j - i) times the place's fraction, 'lower' i, 'higher' j."},
@@ -46,7 +46,7 @@
       "result_object": true, "python_bunch": {"name": "CumfreqResult", "tuple": ["cumcount", "lowerlimit", "binsize", "extrapoints"]},
       "doc": "Cumulative frequency histogram (scipy.stats.cumfreq): the number of values, or their weight, in each bin and those before it. The data are taken as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: cumfreq([1, 2, 3, 4], 4, (0, 4)) has cumcount [0, 1, 2, 4].",
       "signature": ["a", "numbins", "defaultreallimits", "weights", "*", "device"],
-      "entry": {"operation": 1}, "arrays": ["a", {"like": "a", "name": "weights", "role": "weights", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The weight of each value, not negative (None: 1)."}],
+      "entry": {"operation": 1}, "arrays": ["a", {"like": "a", "name": "weights", "role": "weights", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 45}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The weight of each value, not negative (None: 1)."}],
       "params": ["numbins", "defaultreallimits", "device"],
       "outputs": [
         {"name": "cumcount", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The cumulative frequencies, one a bin."},
@@ -60,7 +60,7 @@
       "result_object": true, "python_bunch": {"name": "RelfreqResult", "tuple": ["frequency", "lowerlimit", "binsize", "extrapoints"]},
       "doc": "Relative frequency histogram (scipy.stats.relfreq): the share of all values, or of their weight, in each bin. The data are taken as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: relfreq([1, 2, 3, 4], 4, (0, 4)) has frequency [0, 0.25, 0.25, 0.5].",
       "signature": ["a", "numbins", "defaultreallimits", "weights", "*", "device"],
-      "entry": {"operation": 2}, "arrays": ["a", {"like": "a", "name": "weights", "role": "weights", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The weight of each value, not negative (None: 1)."}],
+      "entry": {"operation": 2}, "arrays": ["a", {"like": "a", "name": "weights", "role": "weights", "optional": true, "pack": {"address": 1}, "dtype_pack": {"int": 45}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The weight of each value, not negative (None: 1)."}],
       "params": ["numbins", "defaultreallimits", "device"],
       "outputs": [
         {"name": "frequency", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The relative frequencies, one a bin."},
@@ -89,7 +89,7 @@
       "doc": "The empirical distribution function, or with sf=True the survival function, of an ecdf result at any arguments (the evaluate method of SciPy's ecdf(..).cdf and .sf). Example: ecdf_evaluate([1, 2], [0.5, 1], [0, 1.5]) is [0, 0.5].",
       "signature": ["quantiles", "probabilities", "x", "*", "sf", "device"],
       "entry": {"operation": 4}, "aux_counts": [],
-      "arrays": [{"like": "field", "name": "quantiles", "doc": "The ecdf result's quantiles."}, {"like": "field", "name": "probabilities", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Its cdf, or its sf."}, {"like": "field", "name": "x", "pack": {"address": 2}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}, "doc": "The arguments, a number or an array."}],
+      "arrays": [{"like": "field", "name": "quantiles", "doc": "The ecdf result's quantiles."}, {"like": "field", "name": "probabilities", "pack": {"address": 1}, "dtype_pack": {"int": 45}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Its cdf, or its sf."}, {"like": "field", "name": "x", "pack": {"address": 2}, "dtype_pack": {"int": 46}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}, "doc": "The arguments, a number or an array."}],
       "params": [{"name": "sf", "type": "truthy", "default": false, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "probabilities are the survival function's: 1 below every quantile."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The function's values, in x's shape; NaN at an x of NaN."}]
     },
@@ -100,7 +100,7 @@
       "doc": "Pointwise confidence interval of the empirical distribution function, or of the survival function, at an ecdf result's quantiles (the confidence_interval method of SciPy's ecdf(..).cdf and .sf), from Greenwood's variance; held to [0, 1], NaN where the variance is undefined (the last value).",
       "signature": ["probabilities", "sf", "n", "d", "confidence_level", "*", "method", "cdf", "device"],
       "entry": {"operation": 5}, "aux_counts": [],
-      "arrays": [{"like": "field", "name": "probabilities", "doc": "The function the interval is about: the ecdf result's cdf, or its sf."}, {"like": "field", "name": "sf", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The result's sf."}, {"like": "field", "name": "n", "pack": {"address": 2}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}, "doc": "The result's n."}, {"like": "field", "name": "d", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "doc": "The result's d."}],
+      "arrays": [{"like": "field", "name": "probabilities", "doc": "The function the interval is about: the ecdf result's cdf, or its sf."}, {"like": "field", "name": "sf", "pack": {"address": 1}, "dtype_pack": {"int": 45}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The result's sf."}, {"like": "field", "name": "n", "pack": {"address": 2}, "dtype_pack": {"int": 46}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}, "doc": "The result's n."}, {"like": "field", "name": "d", "pack": {"address": 3}, "dtype_pack": {"int": 47}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "doc": "The result's d."}],
       "params": [
         {"name": "confidence_level", "type": "number", "default": 0.95, "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: `confidence_level` must be a scalar between 0 and 1.", "ValueError: `confidence_level` must be a scalar between 0 and 1."], "stage": "fit", "value": "int|float", "doc": "The confidence level, in [0, 1]."},
         {"name": "method", "type": "enum", "default": "linear", "fold": "lower", "spellings": {"linear": 0, "log-log": 1}, "pack": {"int": 20}, "kind_texts": ["ValueError: `method` must be one of {'linear', 'log-log'}.", "ValueError: `method` must be one of {'linear', 'log-log'}.", "ValueError: `method` must be one of {'linear', 'log-log'}.", "", "ValueError: `method` must be one of {'linear', 'log-log'}."], "enum_text": "ValueError: `method` must be one of {'linear', 'log-log'}.", "stage": "fit", "value": "str", "doc": "'linear' (Greenwood's interval) or 'log-log' (the exponential Greenwood interval)."},
@@ -134,7 +134,7 @@
       "doc": "A statistic of the values of the points in each bin of two coordinates (scipy.stats.binned_statistic_2d); as binned_statistic otherwise.",
       "signature": ["x", "y", "values", "statistic", "bins", "range", "expand_binnumbers", "*", "bin_edges", "device"],
       "entry": {"operation": 7}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}],
-      "arrays": [{"like": "a", "name": "x", "doc": "The points' first coordinates, 1-D."}, {"like": "a", "name": "y", "role": "y", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Their second coordinates."}, "values", "bin_edges"],
+      "arrays": [{"like": "a", "name": "x", "doc": "The points' first coordinates, 1-D."}, {"like": "a", "name": "y", "role": "y", "pack": {"address": 1}, "dtype_pack": {"int": 45}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Their second coordinates."}, "values", "bin_edges"],
       "params": ["statistic", {"like": "bins", "doc": "The number of evenly spaced bins along both coordinates, two numbers, one a coordinate, or more than two: the edges, an increasing sequence, of both."}, "range", "expand_binnumbers", "device"],
       "outputs": [
         {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The statistic of each bin, x's bins along the first axis (after an axis of the sets, for several)."},

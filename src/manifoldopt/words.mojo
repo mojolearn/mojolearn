@@ -32,6 +32,17 @@ comptime MK_COUNT = 11
 comptime RETR_QR = 0
 comptime RETR_POLAR = 1
 
+# ---- a problem as one array of int64 words (manifoldopt/problem.mojo): the head, the manifold's table, the extents of args, args' numbers (two
+# words each), the words of the cost's plan, and the numbers that float32 rounded in it (a place and two words each)
+comptime MP_MAGIC = 0
+comptime MP_FACTORS = 1
+comptime MP_PLAN = 2
+comptime MP_LITERALS = 3
+comptime MP_ARGS = 4         # numbers
+comptime MP_RANK = 5         # the axes of args
+comptime MP_HEAD = 6
+comptime MP_MAGIC_WORD = -1312  # (no manifold's kind)
+
 # ---- the instructions: op, dst, a, b, r, k, c, f
 comptime MI_WORDS = 8
 comptime MI_PROD = 1     # dst (r x c) = op(a) op(b) over k terms; f bit 0: a is transposed, bit 1: b is
@@ -66,8 +77,8 @@ comptime MF_ROOT_BELOW = 4   # 1 / sqrt(x)
 comptime MF_COS_ROOT = 5     # cos(sqrt(x))
 comptime MF_SINC_ROOT = 6    # sin(sqrt(x)) / sqrt(x)
 comptime MF_ATANC_ROOT = 7   # atan(sqrt(x)) / sqrt(x)
-comptime MF_ABS = 8
-
+comptime MF_KNOWN = 8        # x; 0 where it is not a number, or is infinite
+comptime MF_CLOSE = 9        # 1 where x is under 2^-66, else not a number: the square of what an iteration left
 # ---- the jobs
 comptime JOB_TAPE = 0        # one operation of a manifold at each problem
 comptime JOB_TAPE_PULL = 1   # the gradient through it: a unit a number of its arguments

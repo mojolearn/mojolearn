@@ -8,4 +8,4 @@
 +            if view.kind == FN_IN_FIELD and view.dtype != MEMBER_I64:  # SABOTAGE w998-text-value-its-count: the tensor's number for the text
                  if self._function_text_value(plan, at, hs[plan.args.value_inputs[k]]):
                      continue
-             if setting:
+             self._function_value_read(plan, at, name, view, setting, rec)

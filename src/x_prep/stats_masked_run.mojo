@@ -15,12 +15,15 @@ the host between the two.
 
 CARE: everything here runs once per call. State: none. Unsafe memory operations: one address of the caller's own run, by the name the
 entries have for it (`FnProgRun.address`)."""
-from core.d64_words import D64, D64_ZERO, dw
+from core.d64_words import D64, D64_NAN, D64_ZERO, dw
+from core.device_lent import device_view, is_lent_word, lent_address
 from core.device_write import on_device
 from core.env_switches import xprep_r3
-from core.fn_entry_kit import FnArray, FnIntPtr, fn_array
+from core.fn_entry_kit import FN_F32, FnArray, FnIntPtr, FnResult, fn_array
 from core.fold_x_word import fold_x_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
+from x_prep.stats_lent import StatsLent
 from x_prep.axis_plan import _Plan, _count
 from x_prep.fn_prog_lent import FnProgLent
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run_kept, fn_select_plan
@@ -85,12 +88,34 @@ struct MaskedCall(Movable):
         self.tallies = List[Int]()
 
     def own(mut self, address: Int, words: Int, dtype_word: Int) raises -> Int:
-        """`words` 4-byte words at `address` as an input of the program: the caller's host words, or an array lent on the device."""
+        """`words` 4-byte words at `address` as an input of the program: the caller's host words, or an array lent on the device (its
+        address, which the dtype word says, or its hand-off word)."""
         var owner = len(self.owners)
         self.owners.append(address)
         if words > 0 and on_device(dtype_word):
             self.lent.source(owner, address, words)
+            self.lent.numbers = True
+        else:
+            self.noted(address)
         return enc_input(self.prog, words, owner)
+
+    def noted(mut self, address: Int):
+        """An array of the call stands at `address`: one lent on the device keeps every answer there, a single number too."""
+        if is_lent_word(address):
+            self.lent.answers.there = True
+            self.lent.numbers = True
+
+    @always_inline
+    def lends(self) -> Bool:
+        """Whether an array of the call lies on the device."""
+        return self.lent.answers.there
+
+    def stays(mut self, at: Int, words: Int) -> Int:
+        """Before `run`, of a call that was lent an array: the arena words at `at` stay on the device as a filled array does; which of
+        `words` they are."""
+        self.made.append(at)
+        self.made.append(words)
+        return len(self.made) // 2 - 1
 
     def array(mut self, a: FnIntPtr, q: FnIntPtr, which: Int, wide: Bool) raises -> Masked:
         """The request's first (`which` 0) or second array (1) and its mask."""
@@ -188,6 +213,40 @@ struct MaskedCall(Movable):
         self.lent.slots.keep()
         _ = len(self.ran)
         _ = len(self.owners)
+
+
+def nan_there(address: Int, count: Int) raises:
+    """`count` binary64 answers at device `address` made NaN, the one quiet NaN word."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if count > 0:
+            var ctx = sequence_ctx()
+            var words = device_view[DType.uint64](ctx, address, count)
+            words.enqueue_fill(D64_NAN)
+            ctx.synchronize()
+            _ = words^  # a view: the answer's owner keeps the words
+
+
+def masks_there(mut lent: StatsLent, mut fields: FnResult, which: Int, shape: List[Int], word: Int, each: Float32, d: Int) raises:
+    """Field `which` of `shape`, float32 on the device: the d words that hand-off word `word` names, once for every d of its values, or
+    (`word` 0) `each` in every place. `StatsLent.close` ends the call."""
+    var to = lent.there.answers.alloc(fields, which, shape)
+    var count = _count(shape)
+    if count == 0:
+        return
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = sequence_ctx()
+        var target = device_view[DType.float32](ctx, to, count)
+        if word == 0:
+            target.enqueue_fill(each)
+        else:
+            var source = device_view[DType.float32](ctx, lent_address(word, d), d)
+            for k in range(count // d):  # small-loop(the orders of a moment: one but for a list of them)
+                ctx.enqueue_copy(dst_buf=target.create_sub_buffer[DType.float32](k * d, d), src_buf=source)
+            _ = source^  # a view: the caller keeps the words past `close`
+        _ = target^
+        lent.placed.append(to)
+        lent.placed.append(count)
+        lent.placed.append(FN_F32)
 
 
 # ---------------------------------------------------------------- lines, sorted and weighted

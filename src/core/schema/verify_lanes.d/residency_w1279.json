@@ -34,7 +34,7 @@
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
   {"lane": "identity.w1279.fit-into-a-likelihood", "profile": "identity",
-   "note": "A sample that an operation of the session made is fitted, and its likelihood at a theta of the session is read by an operation of the session: norm.fit of (1, 3), norm.nnlf of it at (2, 1), and the likelihood scaled. No array crosses in either call: the sample and theta are read where they lie and the likelihood is made there. The fit's two numbers are the host's and nothing reads them here. The sample is read back, which the tamper moves.",
+   "note": "A sample that an operation of the session made is fitted, and its likelihood at a theta of the session is read by an operation of the session: norm.fit of (1, 3), norm.nnlf of it at (2, 1), and the likelihood scaled. No array crosses in either call: the sample and theta are read where they lie and the likelihood is made there. The fit's two numbers stay there too and nothing reads them here (identity.w1303.estimates-stay does). The sample is read back, which the tamper moves.",
    "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"stats.norm.fit\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"stats.norm.nnlf\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
    "expect_source": "By definition: a lent array is a slot that every program of the call reads (src/x_prep/stats_fit_entry.mojo), and nnlf's last stage makes its number on the device. Fault arm w1279-sample-comes-home on a GPU library: downloads 1 for 0: REFUSED.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,

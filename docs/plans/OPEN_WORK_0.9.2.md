@@ -2301,6 +2301,8 @@ The reviewer's list he approved. SciPy (94.1% of the reference inventory's names
 | Missing parameters and limitations of existing algorithms | High priority | w1289 |
 | Legacy FFTPACK compatibility | Written, not compiled, not run: 33 of 35 names (`fftpack`, `fftpack.convolve`; rules 22520 to 22523). Not served: `init_convolution_kernel` calls a function of the caller's, `destroy_convolve_cache` frees SciPy's own tables | w1288 |
 | BLAS / LAPACK backend selection; backend configuration and worker controls; deprecated interfaces and demonstration datasets | Skip | the inventory says why (w1286) |
+| SciPy's exception and warning classes | Written, not compiled, not run: each class that a served function raises, under SciPy's name in its module. OWED, for the function gives no such warning: `linalg.LinAlgWarning` (solve and inv of an ill-conditioned matrix, by its reciprocal condition number), `cluster.hierarchy.ClusterWarning` (linkage of a square distance matrix), `constants.ConstantWarning` | w1305 |
+| Resampling on the device | The named statistics of `stats.bootstrap` and `stats.permutation_test` read lent samples where they lie (w1280b). OWED: a saved program's statistic, whose samples come home first (`resample/fn_entry.mojo` `_There._brought_home`); BCa's gradient with a program needs a record of n - 1 rows | w1305 |
 | A permanent inventory accounting for every missing function and the reason we do not support it | Do: `tools/ops/reference_inventory.py` over `docs/reference/scipy_names.tsv` and `scipy_reasons.tsv`, merge check `refinv`; WRITTEN, not run | w1286 |
 
 Beyond SciPy:
@@ -2309,19 +2311,18 @@ Beyond SciPy:
 |---|---|---|---|
 | Very high | Automatic vectorization (vmap) | JAX | Fable, when a Fable slot frees (w1301) |
 | Very high | Bayesian optimization | BoTorch | w1290 (written on lane/w1290: `bayesopt`, unit bayesopt; not compiled, not run) |
-| Very high | Optimal transport and Sinkhorn algorithms | POT | w1291 |
+| Very high | Optimal transport and Sinkhorn algorithms | POT | w1291: WRITTEN 2026-12-31 (`src/ot`, unit `ot`, docs/families/ot.md), not generated, not compiled, not run; its audit-and-fix lane next. Refused in words: an exact plan's gradient in its cost (it has none between two jumps), `dense=False`, `armijo`, `isLazy`, a Python function as a metric, loss or regularizer, `method='sinkhorn_reg_scaling'` and `'sinkhorn_translation_invariant'` of the unbalanced functions, `'sinkhorn_stabilized'` of the barycenter |
 | Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292: WRITTEN 2026-12-31, not generated, not compiled, not run (`src/sindy`, unit `sindy`, docs/families/sindy.md). Not offered: `WeakPDELibrary`, `MIOSR` (needs a mixed-integer quadratic solve), inequality constraints |
 | Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
-| High | Global sensitivity analysis | SALib | w1294 (written; open: `analyze.hdmr`, the gradient of `analyze.delta`) |
+| High | Global sensitivity analysis | SALib | w1294, audit w1307 (written, not compiled) |
 | High | Differentiable convex optimization layers | CVXPYlayers | w1295 |
 | High | Model predictive control and differentiable control | control libraries | w1296 WRITTEN, not compiled, not run (`src/control`, docs/families/control.md) |
 | High | Polynomial chaos expansion | Chaospy | w1297 |
 | High | Model predictive control and differentiable control | control libraries | w1296 |
 | High | Polynomial chaos expansion | Chaospy | w1297 (written on lane/w1297: `pce`, unit pce; not compiled, not run; open: Leja's rule, `order` as a list a variable, the gradients in the distributions' parameters) |
 | High | Variational inference | NumPyro, Pyro | w1298 |
-| High | Neural controlled differential equations | torchcde | w1299: WRITTEN 2026-12-31, not compiled, not run (`src/cde`, unit `cde`, docs/families/cde.md); decided by the generators, the compile, the tests `identity.w1299.*`, `cde_check` and the recipe `classify_spirals` |
-| High | Variational inference | NumPyro, Pyro | w1298: WRITTEN, not compiled, not run (`src/vi`, `mojolearn.infer`, docs/families/vi.md); owed: the derivative of the steps themselves (svi_run, svi_update), which takes second derivatives of the model's program |
-| High | Neural controlled differential equations | torchcde | w1299 |
+| High | Neural controlled differential equations | torchcde | w1299: WRITTEN 2026-12-31, not compiled, not run (`src/cde`, unit `cde`, docs/families/cde.md); audited w1311 (continuous adjoint, the gradient of a fit, `cdeint(X, ..)` on a path object), written, not compiled, not run; decided by the generators, the compile, the tests `identity.w1299.*` and `identity.w1311.*`, `cde_check` and the recipe `classify_spirals` |
+| High | Variational inference | NumPyro, Pyro | w1298: WRITTEN, not compiled, not run (`src/vi`, `mojolearn.infer`, docs/families/vi.md); the derivative of the steps themselves (svi_run, svi_update) is written too (audit w1313: infer.svi_run_vjp) |
 | High | Advanced manifold optimization | Pymanopt | w1300: WRITTEN (`mojolearn.manifoldopt`, docs/families/manifoldopt.md), not compiled, not run; its audit-and-fix lane next |
 | - | Higher-order automatic differentiation, wider | - | with vmap (Fable) |
 

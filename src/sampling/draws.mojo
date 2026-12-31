@@ -12,6 +12,9 @@ AN ANSWER goes where the call wants it: the caller's own array, or, of a call th
 (core/device_lent.mojo). CARE: once per call and per range of RANGE draws. No state."""
 from core.d64_words import D64_NAN, D64_ONE, D64_ZERO, dto_int
 from core.device_lent import device_view
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.lent_operand import LENT_RECAST, words_up
+from core.member_dtypes import MEMBER_F32
 from core.step_run import StepInts
 from optimize.seam_program_points import seam_engine_points
 from sampling.body import DRAW_AGAIN, DRAW_ASKS
@@ -31,15 +34,19 @@ comptime _WP = MutPointer[UInt64, MutUntrackedOrigin]
 
 
 struct Given(Copyable, Movable):
-    """An array of 64-bit words the call reads: host memory, or (`there`) device memory lent to it."""
+    """An array of 64-bit words the call reads: host memory, or (`there`) device memory lent to it, whose numbers may be float32
+    (`narrow`: `take` widens them there)."""
     var address: Int
     var count: Int
     var there: Bool
+    var narrow: Bool
 
-    def __init__(out self, address: Int, count: Int, there: Bool = False):
+    def __init__(out self, address: Int, count: Int, dtype_word: Int = 0):
+        """`dtype_word`: the array's own (core/device_write.mojo); 0 is host memory."""
         self.address = address
         self.count = count
-        self.there = there
+        self.there = on_device(dtype_word)
+        self.narrow = self.there and (dtype_word & ~DEVICE_ARRAY_BIT) == MEMBER_F32
 
 
 struct Wanted(Copyable, Movable):
@@ -59,9 +66,10 @@ def take(mut run: Run, given: Given, first: Int, count: Int, at: Int) raises:
     comptime if ON_DEVICE:
         var part = run.on_u[0].create_sub_buffer[DType.uint64](at, count)
         if given.there:
-            var theirs = device_view[DType.uint64](run.ctx[0], given.address + 8 * first, count)
+            var lent = 1 | (1 << LENT_RECAST) if given.narrow else 1
+            var theirs = words_up[DType.uint64](run.ctx[0], given.address + (4 if given.narrow else 8) * first, count, lent, 0)
             run.ctx[0].enqueue_copy(dst_buf=part, src_buf=theirs)
-            _ = theirs^
+            _ = theirs^  # (a view, or words of the queue the copy above was put on)
         else:
             run.ctx[0].enqueue_copy(dst_buf=part, src_ptr=_WP(unsafe_from_address=given.address + 8 * first))
             run.ctx[0].synchronize()  # (the caller's words are read before this returns)

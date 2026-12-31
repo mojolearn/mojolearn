@@ -1,0 +1,8 @@
+diff --git a/ot/gromov.mojo b/ot/gromov.mojo
+--- a/ot/gromov.mojo
++++ b/ot/gromov.mojo
+@@ -101,3 +101,3 @@
+         f2 = r.mapped[OM_SQUARE](c2, n * n)
+-        var two = r.number(2.0)
++        var two = r.number(1.0)  # SABOTAGE w1291-cross-term-halved
+         space.h2 = r.joined[OW_MUL + OW_ONE](c2, two, n * n)

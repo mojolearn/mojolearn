@@ -16,6 +16,7 @@ from core.device_lent import answer_land, answer_words, lent_words
 from core.launch_words import launch_tid
 from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.session_context import sequence_ctx
+from core.simplex_line import simplex_line
 from cvxlayers.adjoint_body import (
     AD_APPLY, AD_COLUMNS, AD_COST, AD_DOTS, AD_ENDED, AD_PROJECT, AD_RESIDUAL, AD_RIGHT, AD_ROW, AD_ROWS, AD_SCALES, AD_SYSTEM, CvPulled,
     ad_count, ad_span, adjoint_cell, adjoint_problem,
@@ -25,7 +26,6 @@ from cvxlayers.cone_body import (
     CS_RIGHT, CS_ROW, CS_SCALES, CS_SCALING, CS_SHIFT, CS_STEP, CS_SYSTEM, CS_TARGET, CS_TEST, CS_TIMES, CvAnswer, cone_cell, cone_problem,
     cs_count, cs_span,
 )
-from cvxlayers.nearest_cells import bounded, simplex_line
 from cvxlayers.request import CvArray, CvRequest, G_COUNT
 from cvxlayers.system_cells import (
     CvProgram, SY_ADD, SY_BACK, SY_COLUMN, SY_COPY, SY_FORWARD, SY_PIVOTS, SY_TRAIL, sy_cell, sy_end, sy_first,
@@ -110,12 +110,6 @@ def simplex_kernel(src: PF, dst: PF, radius: UInt64, step: Int64, count: Int64, 
         return
     var by = Int(step)
     simplex_line(src, dst, t // by * by * Int(count) + t % by, by, Int(count), radius)
-
-
-def box_kernel(src: PF, lower: PF, upper: PF, dst: PF, lows: Int64, highs: Int64, count: Int64):
-    var t = launch_tid()
-    if t < Int(count):
-        dst[unsafe_offset=t] = bounded(src[unsafe_offset=t], lower[unsafe_offset=t % Int(lows)], upper[unsafe_offset=t % Int(highs)])
 
 
 # ---------------------------------------------------------------------------------------------------- a call's buffers
@@ -347,21 +341,4 @@ def simplex_on_device(v: CvArray, x: CvArray, step: Int, count: Int, radius: Flo
     answer_land[DType.float32](ctx, dst, x.address, x.count, x.there, MEMBER_F32)
     ctx.synchronize()
     _ = src^  # read by the launch: named after the wait
-    _ = dst^
-
-
-def box_on_device(v: CvArray, lower: CvArray, upper: CvArray, x: CvArray) raises:
-    """One launch, a thread a number."""
-    var ctx = sequence_ctx()
-    var src = lent_words[DType.float32](ctx, v.address, v.count, v.there)
-    var lo = lent_words[DType.float32](ctx, lower.address, lower.count, lower.there)
-    var hi = lent_words[DType.float32](ctx, upper.address, upper.count, upper.there)
-    var dst = answer_words[DType.float32](ctx, x.address, x.count, x.there)
-    ctx.enqueue_function[box_kernel](src.unsafe_ptr(), lo.unsafe_ptr(), hi.unsafe_ptr(), dst.unsafe_ptr(), Int64(lower.count), Int64(upper.count),
-                                     Int64(v.count), grid_dim=(_grid(v.count), 1, 1), block_dim=(_TPB, 1, 1))
-    answer_land[DType.float32](ctx, dst, x.address, x.count, x.there, MEMBER_F32)
-    ctx.synchronize()
-    _ = src^  # read by the launch: named after the wait
-    _ = lo^
-    _ = hi^
     _ = dst^

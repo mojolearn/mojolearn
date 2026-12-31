@@ -11,14 +11,14 @@ family's own file, and nothing of them is written twice.
 A SAVED PROGRAM f of the samples x, one behind another N numbers. A resample r reads them at places P(r, k) that depend on neither the data
 nor the program, so D_r = f(x[P_r]) moves by sum over k of (df / dv_k)(x[P_r]) dx[P(r, k)], the slopes f's own backward
 (optimize/program_slopes.mojo).
-  permutation_test   the statistic of the data, r the data as they are; the p-value and the counts have no gradient and are refused
+  permutation_test   the statistic of the data, r a slice of the data as they are; the p-value and the counts have no gradient and are refused
   monte_carlo_test   the same
   bootstrap          the distribution, its deviation, the estimate, and the interval by 'percentile' and 'basic'
 WHERE A RESAMPLE READS IS ASKED OF THE BOOTSTRAP ITSELF: over the numbers 0 .. n - 1 in a sample's place and, behind the samples, one more
 whose every number is k, with the statistic sum_i x_i max(0, 1 - |i - y_i|), which is the number drawn into place k. k is a slice of its own,
 and every slice draws the same places. A further sample moves no other one's draws; of samples resampled together it is resampled with them.
 
-REFUSED in words: samples of more than one axis; bootstrap_result; 'BCa', whose jackknife asks the program for samples one observation
+REFUSED in words: of the bootstrap samples of more than one axis and bootstrap_result; 'BCa', whose jackknife asks the program for samples one observation
 shorter; a program captured for samples of other lengths, or that calls functions of the library.
 
 CARE: once per node, output and set of shapes; the table of the places holds a value a resample and observation, and as many evaluations a
@@ -26,7 +26,7 @@ place, together at most 2^26 numbers. State: none. Unsafe memory operations: non
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_state import RuleStatement, stated_checked, stated_reads_all
 from autograd.function_rule_statistics import named_statistic
-from autograd.function_rule_steps import _counting, _index
+from autograd.function_rule_steps import _counting, _index, _spread
 from autograd.rule_text import rule_value_text as _value_text
 from core.native_json_value import JsonDoc
 from optimize.program_slopes import ProgramSlopes, program_at_rows
@@ -41,15 +41,16 @@ def resampled_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var doc = JsonDoc()
     var root = rule_opened(call.arguments, doc)
     var program = String("") if root < 0 else rule_program_of(doc, root, "statistic")
-    if program.byte_length() == 0:
-        # (a setting given as a tensor: the refusal names it)
-        return -1 if call.complex or not stated_reads_all(call, False) else fn_resampled_state(call, s)
-    if call.complex:
+    if call.complex or not stated_reads_all(call, False):
         return -1
+    if program.byte_length() == 0:
+        return fn_resampled_state(call, s)
     for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
         if call.array_keys[k] == "bootstrap_result":
             return -1
     var samples = s.items(String("data"))
+    if call.name != "stats.bootstrap":
+        return _tested(call, s, program, samples)
     var sizes = List[Int]()
     var lines = List[Int]()
     var all = 0
@@ -63,19 +64,57 @@ def resampled_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if len(sizes) == 0 or slopes.numbers != all or slopes.values != 1 or slopes.called.byte_length() > 0:
         return -1
     var line = s.p.join(lines, 0)
-    var whole = s.p.reshape(_counting(s.p, all), [1, all])
-    if call.name != "stats.bootstrap":
-        if call.output != 0:
+    return _bootstrap(call, s, program, slopes, sizes, line, all)
+
+
+def _tested(call: RuleCall, mut s: RuleStatement, program: String, samples: List[Int]) raises -> Int:
+    """The statistic of a test's data: the program of each slice of the samples along `axis`, a row of the samples' observations one behind
+    another. The samples have as many axes as each other, and broadcast apart from `axis` as the test's own do."""
+    if call.output != 0 or len(samples) == 0:
+        return -1
+    var rank = s.p.rank(samples[0])
+    var axis = call.whole("axis", 0)
+    axis = axis + rank if axis < 0 else axis
+    if axis < 0 or axis >= rank:
+        return -1
+    var order = List[Int]()
+    var shape = List[Int]()  # the slices' axes
+    for k in range(rank):  # small-loop(the axes)
+        if k == axis:
+            continue
+        order.append(k)
+        var extent = 1
+        for j in range(len(samples)):  # small-loop(the samples)
+            if s.p.rank(samples[j]) == rank and s.p.dim(samples[j], k) != 1:
+                extent = s.p.dim(samples[j], k)
+        shape.append(extent)
+    order.append(axis)
+    var count = 1
+    for k in range(len(shape)):  # small-loop(the slices' axes)
+        count *= shape[k]
+    var parts = List[Int]()
+    var all = 0
+    for j in range(len(samples)):  # small-loop(the samples)
+        if s.p.rank(samples[j]) != rank:
             return -1
-        var seen = s.p.reshape(_moved(s, program, slopes, line, whole, 1, all), [1])
-        stated_checked(s, seen, s.answer)
-        return seen
-    return _bootstrap(call, s, program, slopes, sizes, line, whole, all)
+        var n = s.p.dim(samples[j], axis)
+        var dims = shape.copy()
+        dims.append(n)
+        parts.append(s.p.reshape(_spread(s.p, s.p.permute(samples[j], order), dims), [count, n]))
+        all += n
+    var slopes = ProgramSlopes(program)
+    if count < 1 or slopes.numbers != all or slopes.values != 1 or slopes.called.byte_length() > 0:
+        return -1
+    var made = _moved(s, program, slopes, s.p.join(parts, 1), all)
+    if len(shape) == 0:
+        shape.append(1)
+    var seen = s.p.reshape(made, shape)
+    stated_checked(s, seen, s.answer)
+    return seen
 
 
-def _moved(mut s: RuleStatement, program: String, slopes: ProgramSlopes, line: Int, places: Int, rows: Int, all: Int) raises -> Int:
-    """The program's values (rows, 1) of the numbers `line` read at `places` (rows, all), with their slopes in them."""
-    var read_ = _index(s.p, line, [places], [rows, all])
+def _moved(mut s: RuleStatement, program: String, slopes: ProgramSlopes, read_: Int, all: Int) raises -> Int:
+    """The program's values (rows, 1) of the numbers `read_` (rows, all), with their slopes in them."""
     var held = s.hold(read_)
     var values = s.hold(program_at_rows(s.p, program, held, 1))
     var steep = s.hold(program_at_rows(s.p, slopes.slopes(0, 0, all), held, all))
@@ -136,15 +175,14 @@ def _drawn_places(call: RuleCall, mut s: RuleStatement, sizes: List[Int], drawn:
     return s.hold(s.p.join(parts, 1))
 
 
-def _bootstrap(call: RuleCall, mut s: RuleStatement, program: String, slopes: ProgramSlopes, sizes: List[Int], line: Int, whole: Int,
-               all: Int) raises -> Int:
+def _bootstrap(call: RuleCall, mut s: RuleStatement, program: String, slopes: ProgramSlopes, sizes: List[Int], line: Int, all: Int) raises -> Int:
     var drawn = call.whole("n_resamples", 9999)
     var how = call.text("method", String("BCa")).lower()
     if call.output > 4 or drawn < 2:
         return -1
     var estimate = -1
     if call.output == 3 or call.output == 0:
-        estimate = s.p.reshape(_moved(s, program, slopes, line, whole, 1, all), [1])
+        estimate = s.p.reshape(_moved(s, program, slopes, s.p.reshape(line, [1, all]), all), [1])
     if call.output == 3:
         stated_checked(s, estimate, s.answer)
         return estimate
@@ -155,7 +193,8 @@ def _bootstrap(call: RuleCall, mut s: RuleStatement, program: String, slopes: Pr
         most = max(most, sizes[j])
     if drawn * all * (most + 1) > _MOST_NUMBERS:
         return -1
-    var values = _moved(s, program, slopes, line, _drawn_places(call, s, sizes, drawn), drawn, all)
+    var places = _drawn_places(call, s, sizes, drawn)
+    var values = _moved(s, program, slopes, _index(s.p, line, [places], [drawn, all]), all)
     var spread = s.p.reshape(values, [1, drawn])
     if call.output == 1:
         stated_checked(s, spread, s.answer)

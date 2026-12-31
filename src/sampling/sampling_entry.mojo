@@ -8,14 +8,15 @@ and a method takes that table. OP_* below are the operations.
 THE REQUEST (SAMPLING_FN_ADDRESSES, _INTS, _FLOATS):
   addresses k an array of _A_*: 0 dist (a law), 1 args, 2 domain, 3 table, 4 u, q or x, 5 loc, 6 scale, 7 construction points or the
             probabilities, 8 the given gradient (all float64); 9 size's numbers; 10 the column's companion of the laws (the route row's)
-  ints      array k's rank at 9 k, its extents at 9 k + 1 ..; 81, 82 the dtype words of arrays 4 and 8; 83 .. 85 the handles of pdf, dpdf
+  ints      array k's rank at 9 k, its extents at 9 k + 1 ..; 81, 82 the dtype words of arrays 4 (of the probabilities, 7, where a call takes them) and 8; 83 .. 85 the handles of pdf, dpdf
             and cdf; 86 order; 87, 88 random_state and whether it is given; 89 the count of size's numbers; 90 x_error; 91 sample_size;
             92, 93 d and whether it is given; 94 qmc_engine's handle; 95 use_dars
   floats    0 mode, 1 center (NaN: None), 2 u_resolution, 3 pdf_area, 4 cdf_at_mode (NaN: None), 5 c, 6 max_squeeze_hat_ratio, 7 urn_factor
             or guide_factor, 8 umax, 9 vmin, 10 vmax
 
 WHERE IT RUNS. The density is asked, and every draw made, on this library's column; the pieces of a table are put together on the host
-(sampling/inverse_setup.mojo). A probability or a number a session lends is read where it lies, and its answer stays there. Python-free; no
+(sampling/inverse_setup.mojo), which reads a table's head in every call. A probability or a number a session lends is read where it lies,
+float32 widened there, and its answer stays there; the probabilities of a discrete table are read there too. Python-free; no
 state; each function of this file once per call."""
 from core.d64_words import D64_ONE, D64_ZERO, dto_int, dv, dw
 from core.device_lent import LentAnswers, device_answer_end
@@ -307,7 +308,7 @@ struct _Call(Movable):
                 device_answer_end(sequence_ctx(), wanted.address, count, MEMBER_F64)
 
     def points(self) raises -> Given:
-        return Given(self.a[unsafe_offset=_A_U], f5_count(self.shape(_A_U)), on_device(self.q[unsafe_offset=_I_U_DTYPE]))
+        return Given(self.a[unsafe_offset=_A_U], f5_count(self.shape(_A_U)), self.q[unsafe_offset=_I_U_DTYPE])
 
     def mint(mut self, result: Int) raises:
         self.there.give_into(self.fields)
@@ -442,7 +443,7 @@ def _probabilities(op: Int, mut c: _Call) raises:
         var shape = c.shape(_A_POINTS)
         if len(shape) != 1 or shape[0] < 1:
             raise Error("ValueError: " + c.where + ": dist must be a vector of probabilities, got shape " + f5_shape_text(shape))
-        pv = Given(c.a[unsafe_offset=_A_POINTS], shape[0])
+        pv = Given(c.a[unsafe_offset=_A_POINTS], shape[0], c.q[unsafe_offset=_I_U_DTYPE])
         if c.given(_A_DOMAIN):
             var ends = c.numbers(_A_DOMAIN)
             if len(ends) != 2 or not Real(ends[0]).finite():
@@ -612,7 +613,7 @@ def _ppf_vjp(mut c: _Call) raises:
     var by_u = c.make("grad_u", shape)
     var by_loc = c.make("grad_loc", single)
     var by_scale = c.make("grad_scale", single)
-    var given = Given(c.a[unsafe_offset=_A_GIVEN], points.count, on_device(c.q[unsafe_offset=_I_GIVEN_DTYPE]))
+    var given = Given(c.a[unsafe_offset=_A_GIVEN], points.count, c.q[unsafe_offset=_I_GIVEN_DTYPE])
     quantile_gradient(f, t, points, given, c.moved(), List[List[UInt64]](), List[UInt64](),
                       Gradient(by_u, Wanted(0, False), by_loc, by_scale))
     c.landed(by_u, points.count)
@@ -650,7 +651,7 @@ def _one_vjp(mut c: _Call) raises:
     var by_loc = c.make("grad_loc", single)
     var by_scale = c.make("grad_scale", single)
     var by_args = c.make("grad_args", one) if len(f.args) > 0 else Wanted(0, False)  # (last: absent without args)
-    var given = Given(c.a[unsafe_offset=_A_GIVEN], points.count, on_device(c.q[unsafe_offset=_I_GIVEN_DTYPE]))
+    var given = Given(c.a[unsafe_offset=_A_GIVEN], points.count, c.q[unsafe_offset=_I_GIVEN_DTYPE])
     var numbers = len(f.args)
     quantile_gradient(f, t, points, given, moved, shifts, distances, Gradient(by_u, by_args, by_loc, by_scale))
     c.landed(by_u, points.count)

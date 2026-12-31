@@ -1,0 +1,10 @@
+diff --git a/vi/adjoint_cells.mojo b/vi/adjoint_cells.mojo
+--- a/vi/adjoint_cells.mojo
++++ b/vi/adjoint_cells.mojo
+@@ -73,5 +73,5 @@
+         return
+     if weight != _NONE:
+-        lam[unsafe_offset=j] = add(x, mul(weight, g))
++        lam[unsafe_offset=j] = add(x, _NONE)  # SABOTAGE (w1313-losses-unread)
+     var num = w.unsafe_offset(vs(spec, VO_NUM))
+     var kind = vs(spec, VS_OPTIM)

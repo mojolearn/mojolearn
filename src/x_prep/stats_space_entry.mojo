@@ -15,7 +15,8 @@ THE OPERATIONS: 0 scale, 1 discrepancy, 2 update_discrepancy, 3 geometric_discre
 THE REQUEST (descriptor; every array float64, borrowed for the call):
   addresses (SJ_FN_ADDRESSES): 0 the sample, 1 l_bounds or x_new, 2 u_bounds
   ints (SJ_FN_INTS): 0 the sample's rank, 1 .. 8 its extents, 9 .. 17 the second array's, 18 .. 26 the third's, 27 reverse or
-    iterative, 28 the method, 29 the metric, or discrepancy's workers
+    iterative, 28 the method, 29 the metric, or discrepancy's workers, 30 .. 32 the arrays' dtype words (x_prep/stats_lent.mojo: an
+    array on the device is read there and the answers stay there)
   floats (SJ_FN_FLOATS): 0 initial_disc
 THE RESULT: a RESULT this entry mints, the field "result", and geometric_discrepancy's notice of points that coincide.
 
@@ -30,7 +31,10 @@ from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import D64, D64_INF, D64_ZERO, deq, disnan, dv, dw
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FN_F64, fn_array, fn_numbers
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from core.device_lent import is_lent_word
+from core.prep_stage_words import FI_BASE
+from x_prep.stats_finish import FI_ORDERED, FI_OVER, FI_TAKE
+from x_prep.stats_lent import StatsLent
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_ktests_entry import _fill
@@ -50,13 +54,17 @@ comptime SJ_FN_ABI = "mojolearn.stats.qmc.functions.v1"
 comptime SJ_FN_OPERATION_COUNT = 4
 comptime SJ_FN_OPERATIONS = "0 scale -;1 discrepancy -;2 update_discrepancy initial_disc;3 geometric_discrepancy -"
 comptime SJ_FN_ADDRESSES = 3
-comptime SJ_FN_INTS = 30
+comptime SJ_FN_INTS = 33
 comptime SJ_FN_FLOATS = 1
 
 comptime _Q_THIRD = 18
 comptime _Q_FLAG = 27
 comptime _Q_METHOD = 28
 comptime _Q_METRIC = 29
+#: the dtype words of the arrays at addresses 0 .. 2
+comptime _Q_DTYPES = 30
+
+comptime _BOUNDS_TEXT = "ValueError: Bounds are not consistent 'l_bounds' < 'u_bounds'"
 
 #: the most blocks of rows a covariance is summed in (each holds a whole one)
 comptime _CROSS_BLOCKS = 64
@@ -91,47 +99,60 @@ def _outside(mut prog: EncProgram, x: Int, count: Int) -> Int:
     return _fsum_tree(prog, flags, count)
 
 
-def _bounds(b: FnArray, d: Int) raises -> List[Float64]:
+def _bounds(b: FnArray, d: Int) raises -> Int:
+    """How many bounds there are: one, or one a column."""
     var n = b.count()
     if len(b.dims) > 1 or (n != 1 and n != d):
         raise Error("ValueError: 'l_bounds' and 'u_bounds' must be broadcastable and respect the sample dimension")
-    return fn_numbers(b.address, n)
+    return n
 
 
-def _scale(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _scale(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.qmc.scale."""
     var xa = _sample(a, q)
     var d = xa.dims[1]
     var la = _second_array(a, q)
     var ua = fn_array(a, q, 2, _Q_THIRD, -1)
-    var lower = _bounds(la, d)
-    var upper = _bounds(ua, d)
-    for j in range(max(len(lower), len(upper))):  # driver-loop: over the bounds
-        if not (lower[j if len(lower) > 1 else 0] < upper[j if len(upper) > 1 else 0]):
-            raise Error("ValueError: Bounds are not consistent 'l_bounds' < 'u_bounds'")
+    var lowers = _bounds(la, d)
+    var uppers = _bounds(ua, d)
+    var there = is_lent_word(la.address) or is_lent_word(ua.address)  # (bounds on the device: the program compares them)
+    if not there:
+        var lower = fn_numbers(la.address, lowers)
+        var upper = fn_numbers(ua.address, uppers)
+        for j in range(max(lowers, uppers)):  # driver-loop: over the bounds
+            if not (lower[j if lowers > 1 else 0] < upper[j if uppers > 1 else 0]):
+                raise Error(String(_BOUNDS_TEXT))
     var fields = _one_field(FN_F64)
-    var dst = fields.alloc(0, xa.dims)
     var count = xa.count()
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [xa.address, la.address, ua.address]
     var x = enc_input(prog, 2 * count, 0)
-    var low = enc_input(prog, 2 * len(lower), 1)
-    var high = enc_input(prog, 2 * len(upper), 2)
+    var low = enc_input(prog, 2 * lowers, 1)
+    var high = enc_input(prog, 2 * uppers, 2)
+    var turned = -1
+    if there:
+        var pairs = max(lowers, uppers)
+        var fl = prog.work(pairs)
+        prep_program_stage(prog.program, FI_BASE + FI_ORDERED, pairs, low, 1 if lowers > 1 else 0, high, 1 if uppers > 1 else 0, fl)
+        turned = _fsum_tree(prog, fl, pairs)
     var o = prog.alloc(2 * count)
     var flags = prog.work(count)
-    prep_program_stage(prog.program, SJ_SCALE, count, x, d, low, len(lower), high, len(upper), q[unsafe_offset=_Q_FLAG], o, flags)
+    prep_program_stage(prog.program, SJ_SCALE, count, x, d, low, lowers, high, uppers, q[unsafe_offset=_Q_FLAG], o, flags)
     var bad = _fsum_tree(prog, flags, count)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    lent.put(fields, 0, xa.dims, o)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
+    if turned >= 0 and _w32(arena, turned) != 0.0:
+        raise Error(String(_BOUNDS_TEXT))
     if _w32(arena, bad) != 0.0:
         raise Error("ValueError: Sample is out of bounds" if q[unsafe_offset=_Q_FLAG] != 0 else "ValueError: Sample is not in unit hypercube")
-    _copy_words(dst, arena, o, 2 * count)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _discrepancy(update: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _discrepancy(mut lent: StatsLent, update: Bool,a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.qmc.discrepancy and update_discrepancy."""
     var xa = _sample(a, q)
     var n = xa.dims[0]
@@ -147,7 +168,6 @@ def _discrepancy(update: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
             raise Error("ValueError: x_new and sample must be broadcastable")
     var fields = _one_field(FN_F64)
     var shape = List[Int]()
-    var dst = fields.alloc(0, shape)
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [xa.address]
     var x = enc_input(prog, 2 * n * d, 0)
@@ -166,13 +186,14 @@ def _discrepancy(update: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
         var rows = prog.work(4 * n)
         prep_program_stage(prog.program, SJ_ROW + q[unsafe_offset=_Q_METHOD], n, x, n, d, rows)
         prep_program_stage(prog.program, SJ_DISCREPANCY, 1, _folded(prog, rows, n, 2), n, d, q[unsafe_offset=_Q_METHOD], q[unsafe_offset=_Q_FLAG], o)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    lent.put(fields, 0, shape, o)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if _w32(arena, bad) != 0.0:
         raise Error("ValueError: Sample is not in unit hypercube")
     if bad_new >= 0 and _w32(arena, bad_new) != 0.0:
         raise Error("ValueError: x_new is not in unit hypercube")
-    _copy_words(dst, arena, o, 2)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -202,7 +223,7 @@ def _whitened(mut prog: EncProgram, x: Int, n: Int, d: Int, whole: Bool, mut det
     return points
 
 
-def _geometric(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _geometric(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.qmc.geometric_discrepancy: the least distance of two points, or the mean edge of the spanning tree."""
     var xa = _sample(a, q)
     var n = xa.dims[0]
@@ -212,7 +233,6 @@ def _geometric(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var tree = q[unsafe_offset=_Q_METHOD] != 0
     var fields = _one_field(FN_F64)
     var shape = List[Int]()
-    var dst = fields.alloc(0, shape)
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [xa.address]
     var x = enc_input(prog, 2 * n * d, 0)
@@ -254,7 +274,15 @@ def _geometric(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         for step in range(n - 1):  # driver-loop: over the tree's edges (two stages each)
             prep_program_stage(prog.program, SJ_RELAX + kind, blocks, x, n, d, metric, step, last, keys, best)
             prep_program_stage(prog.program, SJ_TAKE, 1, best, blocks, step, last, total)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var there = lent.lends()
+    if there:  # (the answer by a stage of its own: the host reads the words above, never the answer's)
+        var o = prog.alloc(2)
+        if tree:
+            prep_program_stage(prog.program, FI_BASE + FI_OVER, 1, total, n - 1, o)
+        else:
+            prep_program_stage(prog.program, FI_BASE + FI_TAKE, 1, least, 2, o, -1, 0)
+        lent.put(fields, 0, shape, o)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if _w32(arena, bad) != 0.0:
         raise Error("ValueError: Sample is not in unit hypercube")
@@ -262,12 +290,14 @@ def _geometric(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("LinAlgError: Singular matrix")
     if _w32(arena, twins) != 0.0:
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, "Sample contains duplicate points.")
-    if tree:
-        _fill(dst, 1, dv(_read_d(arena, total)) / Float64(n - 1))
-    else:
-        if deq(_read_d(arena, least), D64_INF):
-            raise Error("ValueError: zero-size array to reduction operation minimum which has no identity")
-        _copy_words(dst, arena, least, 2)
+    if not tree and deq(_read_d(arena, least), D64_INF):
+        raise Error("ValueError: zero-size array to reduction operation minimum which has no identity")
+    if not there:
+        var dst = fields.alloc(0, shape)
+        if tree:
+            _fill(dst, 1, dv(_read_d(arena, total)) / Float64(n - 1))
+        else:
+            _copy_words(dst, arena, least, 2)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -284,14 +314,19 @@ def stats_space_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
                 or not result):
             raise Error("RuntimeError: stats qmc entry: the request layout differs")
         var r = _Request(aa, pp, ff)
+        var lent = StatsLent()
+        for k in range(SJ_FN_ADDRESSES):  # small-loop(the call's arrays)
+            lent.array(r.a, r.q, SJ_FN_ADDRESSES, k, 9 * k, _Q_DTYPES + k, True)
+        var a = lent.words(r.a)
         if operation == 0:
-            _scale(r.a, r.q, result)
+            _scale(lent, a, r.q, result)
         elif operation == 1 or operation == 2:
-            _discrepancy(operation == 2, r.a, r.q, r.f, result)
+            _discrepancy(lent, operation == 2, a, r.q, r.f, result)
         elif operation == 3:
-            _geometric(r.a, r.q, result)
+            _geometric(lent, a, r.q, result)
         else:
             raise Error("RuntimeError: unknown stats qmc function " + String(operation))
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

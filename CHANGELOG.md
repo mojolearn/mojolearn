@@ -4,6 +4,19 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Optimal transport
+
+- **`ot`** has the names of POT (Python Optimal Transport): `dist`; the exact plans and costs `emd`, `emd2`, `emd_1d`, `emd2_1d` and
+  `wasserstein_1d`; the entropic ones `sinkhorn` and `sinkhorn2` (`'sinkhorn'`, `'sinkhorn_log'`, `'sinkhorn_stabilized'`,
+  `'sinkhorn_epsilon_scaling'`, `'greenkhorn'`), several problems at once; `sinkhorn_unbalanced` and `sinkhorn_unbalanced2`; `barycenter`;
+  `sliced_wasserstein_distance` and `max_sliced_wasserstein_distance`.
+- **`ot.bregman`** goes from point clouds: `empirical_sinkhorn`, `empirical_sinkhorn2`, `empirical_sinkhorn_divergence`,
+  `barycenter_sinkhorn`. **`ot.partial`**, **`ot.lp.free_support_barycenter`**, **`ot.gromov`** (`gromov_wasserstein`,
+  `entropic_gromov_wasserstein` and their costs) and **`ot.da`** (`SinkhornTransport`, `EMDTransport`) serve partial transport, barycenters
+  of clouds, spaces known by their own distances, and domain adaptation.
+- In a recorded `Session` the costs and the plans carry gradients in the points, the cost matrix and the weights: a point cloud can be
+  learned through its Sinkhorn divergence. **`ot.plan_vjp`** answers the gradient of a plan for a gradient of your own.
+
 ### Equations of motion from data
 
 - **`sindy`** finds sparse equations of motion in measured states, with PySINDy's names: `SINDy(optimizer, feature_library,
@@ -32,17 +45,17 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`mojolearn.sensitivity`** has SALib's interface: `ProblemSpec` (bounds, distributions and groups as a value), the samplers
   `sample.sobol`, `morris`, `fast_sampler`, `latin`, `finite_diff` and `ff`, and the analyses `analyze.sobol`, `morris`, `fast`,
-  `rbd_fast`, `delta`, `dgsm`, `ff` and `pawn` with bootstrap intervals whose draws are the same on every device.
+  `rbd_fast`, `delta`, `dgsm`, `ff`, `pawn` and `hdmr` with bootstrap intervals whose draws are the same on every device.
 - **`sensitivity.evaluate`** runs a saved `mojolearn.ops` program at every row of a sample in one launch, with its slopes, which
   `analyze.dgsm` takes in the place of finite differences. Samples carry gradients to the bounds, and the indices of `sobol`, `morris`,
-  `fast`, `rbd_fast`, `dgsm` and `ff` to the model's values.
+  `fast`, `rbd_fast`, `dgsm`, `ff`, `delta` and `hdmr` to the model's values.
 ### Dynamic mode decomposition
 
 - **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and
   projected), `FbDMD`, `HankelDMD`, `HODMD`, `MrDMD`, `CDMD`, `RDMD`, `SpDMD`, `OptDMD`, `DMDc` (with control) and `BOPDMD` (exponents at
   uneven times by variable projection, without bagging). Every step is also a function of arrays (`dmd.dmd_fit`, `dmd.dmd_forecast`, ...).
-- In a recorded `Session` the modes, eigenvalues and amplitudes of `dmd.dmd_fit` carry gradients in the snapshots where the eigenvalues
-  are distinct, and forecasts in the modes, the eigenvalues, the amplitudes and the times.
+- In a recorded `Session` the modes, eigenvalues and amplitudes of every fit carry gradients in the snapshots (and the inputs, or the times)
+  where the eigenvalues are distinct, and forecasts in the modes, the eigenvalues, the amplitudes and the times.
 
 ### Polynomial chaos expansions
 
@@ -61,13 +74,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   minibatches (`data_size`, `subsample_size`) and `Predictive`. The model is a saved `mojolearn.ops` program of its log density, its
   sites on their own supports. Training runs on the device from the first step to the last, and one seed gives the same draws on every device.
 - **`infer.elbo_loss`** carries gradients in the guide's parameters and in the data, so it can be the objective of any optimizer or a part of a
-  larger recorded program; so do the draws, medians and quantiles of a guide, and predictions.
+  larger recorded program; so do the draws, medians and quantiles of a guide, and predictions. A whole run (`svi_run`, `svi_update`) has
+  gradients in the state it began from and in the data (`infer.svi_run_vjp`).
 ### Optimization over manifolds
 
 - **`manifoldopt`** minimizes a cost over the points of a manifold, with Pymanopt's names: `Euclidean`, `Positive`, `Sphere`, `Oblique`,
   `Stiefel`, `Grassmann`, `SpecialOrthogonalGroup`, `UnitaryGroup`, `SymmetricPositiveDefinite`, `PSDFixedRank`, `Elliptope`,
   `FixedRankEmbedded` and `Product`, each with its projection, retraction, transport, inner product, distance, exponential and logarithm where
-  they have a closed form, and random points; and the optimizers `SteepestDescent`, `ConjugateGradient`, `TrustRegions`, `ParticleSwarm` and
+  they have a closed form (`Stiefel`'s logarithm by geodesic shooting), and random points; `Problem`, a cost over one of them; and the optimizers `SteepestDescent`, `ConjugateGradient`, `TrustRegions`, `ParticleSwarm` and
   `NelderMead`. The cost is a saved `mojolearn.ops` program: its gradient and Hessian are formed from it. A batch of starting points or of
   parameters is minimized at once on the device.
 - In a recorded `Session` every operation of a manifold has a gradient in its arrays, and a minimum has one in the parameters of its cost, by
@@ -87,6 +101,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`LogisticRegression` and `LogisticRegressionCV`** take `solver='newton-cg'` and `solver='newton-cholesky'`, Newton's method for the l2
   penalty or none, for two or more classes and with sample weights (and in `LogisticRegression` a sparse `X`), and `dual=True` with
   `solver='liblinear'` and the l2 penalty.
+- **`SpectralClustering`** takes scikit-learn's other kernel names as its `affinity`: `'linear'`, `'poly'` / `'polynomial'`, `'sigmoid'`,
+  `'laplacian'`, `'cosine'`, `'chi2'` and `'additive_chi2'`, with `gamma`, `degree` and `coef0`, in `fit`, `predict`, saved models and
+  the gradient of `embedding_`. Rows between which the kernel is negative are refused.
+- **`RandomSurvivalForest`** takes `min_weight_fraction_leaf`, `warm_start` and `low_memory`, with scikit-survival's meaning.
+- **`HighlyVariableGenes`** takes `flavor='seurat_v3_paper'`, and **`CSP`** `restr_type='whitening'`.
+
 ### Resampling with a statistic of your own, and sparse utilities
 
 - **`stats.bootstrap`, `stats.permutation_test`, `stats.monte_carlo_test` and `stats.power`** take a saved `mojolearn.ops` program for the
@@ -95,6 +115,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   are in `stats` too, where SciPy has them.
 - **`sparse`** has `issparse`, `get_index_dtype`, `safely_cast_index_arrays` and `expand_dims` (of a vector); and, in Python, `sparray`,
   `spmatrix`, `isspmatrix`, `isspmatrix_csr` and the six like it, `SparseWarning` and `SparseEfficiencyWarning`.
+- **SciPy's errors and warnings by name**: `sparse.linalg.ArpackNoConvergence` and `MatrixRankWarning`, `cluster.vq.ClusterError`,
+  `sparse.csgraph.NegativeCycleError`, `optimize.NoConvergence` and `OptimizeWarning`, `spatial.QhullError`,
+  `integrate.IntegrationWarning` and `ODEintWarning`, `signal.BadCoefficients`, `io.MatWriteWarning` and `io.wavfile.WavFileWarning`.
+  Each is still the class it was before (`ValueError`, `RuntimeError`, `UserWarning`). `io.wavfile.read` now warns of a file that ends
+  early and of a part it does not understand.
+- **`fftpack`'s operators have gradients in their own numbers** (`h`, `a`, `b` and `period`), and `stats.permutation_test` and
+  `stats.monte_carlo_test` of a saved program have them along an axis.
 
 ### Gradients of searches, tables and optimizer steps
 
@@ -218,7 +245,8 @@ In a recorded session these answers now carry gradients in the arrays they are m
   constraints. **`cvxlayers.quadratic_program`** is OptNet's layer, **`linear_program`** a linear program with a small quadratic term,
   **`constrained_least_squares`** and **`project_polytope`** two common programs by name. **`cvxlayers.cone_program_vjp`** is the
   gradient itself. A problem whose solution has no derivative says so in its answer and is refused in the backward.
-- **`cvxlayers.sparsemax`**, **`project_simplex`** and **`project_box`** are exact projections with gradients.
+- **`cvxlayers.sparsemax`** and **`project_simplex`** are exact projections with gradients, and **`nn.Sparsemax`**
+  (`Sequential.sparsemax`) is the layer.
 
 ### Orthogonal polynomials
 
@@ -277,13 +305,15 @@ In a recorded session these answers now carry gradients in the arrays they are m
 
 - **`cde`** follows torchcde's names. `natural_cubic_coeffs`, `hermite_cubic_coefficients_with_backward_differences` and
   `linear_interpolation_coeffs` (with `rectilinear`) make a path from a series with missing values; `CubicSpline` and
-  `LinearInterpolation` hold one and answer `evaluate`, `derivative` and `cdeint`.
+  `LinearInterpolation` hold one, answer `evaluate` and `derivative`, and are what `cdeint(X, func, z0, t)` takes.
 - **`cde.cdeint`** solves dz = f(t, z) dX for a matrix f of your own, a saved `mojolearn.ops` program: `RK45`, `RK23` and `DOP853` with step
   control, `euler`, `midpoint` and `rk4` with fixed steps, many paths at once. Its gradient, in the start, the parameters and the
-  path, is the exact derivative of the steps taken (`cde.cdeint_vjp`).
+  path, is the exact derivative of the steps taken, or with `adjoint='continuous'` that of the adjoint equations, which keep no step
+  (`cde.cdeint_vjp`).
 - **`cde.logsig_windows`** answers the log-signatures of a series over windows, for long series, with their gradient.
 - **`cde.NeuralCDE`** is a ready model for irregularly sampled series: `NeuralCDE(input_channels, hidden_channels,
-  output_channels).fit(coeffs, y).predict(coeffs)`, fitted on the device.
+  output_channels).fit(coeffs, y).predict(coeffs)`, fitted on the device. The weights a fit ends with have a gradient in the first
+  weights, the paths and the targets, through every step (`cde.neural_cde_fit_vjp`).
 
 ### Orthogonal distance regression
 
@@ -356,7 +386,9 @@ In a recorded session these answers now carry gradients in the arrays they are m
   fitted or given), and `optimize_acqf` and `optimize_acqf_discrete` find the best points of `ExpectedImprovement`,
   `LogExpectedImprovement`, `ProbabilityOfImprovement`, `UpperConfidenceBound`, `PosteriorMean`, the two constrained ones,
   `KnowledgeGradient`, `qExpectedImprovement`, `qLogExpectedImprovement`, `qUpperConfidenceBound` and
-  `qNoisyExpectedImprovement`. A posterior and an acquisition function carry gradients in the points in a recording Session.
+  `qNoisyExpectedImprovement`. In a recording Session gradients pass
+  through a posterior and an acquisition function to the points, and on through the fit to the data; `optimize_acqf` and `suggest`
+  carry one through the point they find.
 
 ### Gradients through implicit solves
 

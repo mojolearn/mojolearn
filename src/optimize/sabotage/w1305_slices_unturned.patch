@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_resampled_program.mojo b/optimize/rules_resampled_program.mojo
+--- a/optimize/rules_resampled_program.mojo
++++ b/optimize/rules_resampled_program.mojo
+@@ -102,3 +102,3 @@
+         dims.append(n)
+-        parts.append(s.p.reshape(_spread(s.p, s.p.permute(samples[j], order), dims), [count, n]))
++        parts.append(s.p.reshape(_spread(s.p, samples[j] if j == 0 else s.p.permute(samples[j], order), dims), [count, n]))  # SABOTAGE w1305-slices-unturned: the first sample's rows are taken for its slices
+         all += n

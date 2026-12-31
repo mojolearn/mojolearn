@@ -27,7 +27,8 @@ comptime SENS_BLOCK = 1024
 #: the points at which analyze.delta compares two densities
 comptime SENS_GRID = 100
 
-# ---- the steps (sensitivity/cells.mojo), and the numbers `p` of each: whole numbers as they are, others as float64 words
+# ---- the steps (sensitivity/cells.mojo and the cells_*.mojo beside it), and the numbers `p` of each: whole numbers as they are, others as
+# float64 words
 comptime SC_SCALE = 0  # KIND the distribution; the variables
 comptime SC_ARRANGE = 1  # the variables, the groups, the rows of a point, 1 with the second order's
 comptime SC_ORDER = 2  # the groups, the stream's key
@@ -52,7 +53,7 @@ comptime SC_BESIDE = 20  # the numbers
 comptime SC_SOBOL_TERM = 21  # the points, the rows of a point, the groups
 comptime SC_SOBOL_INDEX = 22  # the points, the groups, the lines, the indices
 comptime SC_PAIRS = 23  # the groups
-comptime SC_EFFECT = 24  # the variables, the groups, the trajectories, the step
+comptime SC_EFFECT = 24  # KIND 0 over the step given, 1 over the step the variable makes; the variables, the groups, the trajectories, the step
 comptime SC_LONE = 25  # the variables
 comptime SC_ROOT = 26  # the divisor
 comptime SC_SLOPE = 27  # the points, the variables, 1 where a holds the slopes
@@ -67,14 +68,14 @@ comptime SC_PLACES = 35  # the points
 comptime SC_MERGE = 36  # the points, the width of the runs
 comptime SC_ALONG = 37  # KIND 0 ascending, 1 up by the even places and down by the odd ones; as SC_KEYS
 comptime SC_WAVE_PULL = 38  # the points, the harmonics
-comptime SC_BACK = 39  # the points
+comptime SC_BACK = 39  # KIND 0 from the order ascending, 1 from up and down; the points
 comptime SC_ACROSS = 40  # the points, the lines
 comptime SC_EXTREME = 41  # KIND 0 the least, 1 the largest; the numbers
 comptime SC_PUT = 42  # the first place
 comptime SC_DENSITY = 43  # the points, the blocks, the first draw, the draws, the key
 comptime SC_DENSITY_OF = 44  # the points, the first draw
 comptime SC_CLASS = 45  # the points, the classes
-comptime SC_CLASS_GAP = 46  # the points, the classes, the variables, where the grid's ends stand
+comptime SC_CLASS_GAP = 46  # KIND 0 its size, 1 with its sign; the points, the classes, the variables, where the grid's ends stand
 comptime SC_DELTA = 47  # the classes, the variables, the first draw, where the grid's ends stand in b
 comptime SC_FIRST = 48  # the points, the classes, the variables, the first draw
 comptime SC_UNBIAS = 49  # the draws, the variables
@@ -85,6 +86,78 @@ comptime SC_COUNT = 53  # the points, the classes, the blocks
 comptime SC_GAP = 54  # the same
 comptime SC_LARGEST = 55  # the blocks
 comptime SC_SUMMARY = 56  # KIND 0 minimum, 1 mean, 2 median, 3 maximum, 4 CV; the classes
+comptime SC_SCALED = 57  # the trajectories, where Y's deviation stands in b
+
+# ---- the steps of the gradient of analyze.delta (sensitivity/cells_pull.mojo). THE POINTS' WORDS are SC_KEYS': the points, the
+# variables, the first draw, the draws, the key
+comptime SC_PULL_FIRST = 60
+comptime SC_PULL_SIGN = 60  # the points, the classes, the variables, the first draw, the draws, where the grid's ends stand in b
+comptime SC_PULL_SHARED = 61  # the classes, the variables
+comptime SC_PULL_BUMP = 62  # KIND 0 a class's points: the points, the classes, where the ends stand in a; 1 all of a draw's: the points' words, where they stand in c
+comptime SC_PULL_CLASS = 63  # the points, the classes
+comptime SC_PULL_WHOLE = 64  # the points, the first draw
+comptime SC_PULL_STEP = 65  # the points, the classes, where the ends stand in c
+comptime SC_PULL_VALUE = 66  # KIND 0 a class's points: the points, the classes; 1 all of a draw's: the points' words
+comptime SC_PULL_MEANS = 67  # the points, the classes, the draws, the variables, the first line of the sample itself
+comptime SC_PULL_MEANS_AT = 68  # the points, the classes, the first line of the sample itself
+comptime SC_PULL_ACROSS = 69  # the points, the variables, 1 where b holds a second part
+comptime SC_PULL_POINTS = 70  # the points' words
+comptime SC_PULL_GATHER = 71  # the points, the draws of a part, 1 for the first part
+comptime SC_PULL_SIDES = 72  # the classes' words, the draws, the lines
+comptime SC_PULL_ADD = 73  # 1 for the first part
+comptime SC_PULL_TIED = 74  # the points
+comptime SC_PULL_END = 75  # none
+
+# ---- the steps of analyze.hdmr (sensitivity/cells_hdmr.mojo). THE FIT'S WORDS, HW_*
+comptime SC_HDMR_FIRST = 80
+comptime SC_HD_RANGE = 80  # the points, the variables, the blocks
+comptime SC_HD_RANGE_JOIN = 81  # the blocks
+comptime SC_HD_BASIS = 82  # the variables, the intervals
+comptime SC_HD_KEYS = 83  # the points, the first draw, the key
+comptime SC_HD_VALUES = 84  # the points, the rows of a draw
+comptime SC_HD_GRAM = 85  # KIND the order; the fit's words
+comptime SC_HD_FACTOR = 86  # the size of a system, the penalty
+comptime SC_HD_SIDE = 87  # KIND the order; the fit's words, HW_OWN 1 where every term has a line of its own in c
+comptime SC_HD_SOLVE = 88  # the size of a system
+comptime SC_HD_TERM = 89  # KIND the order; the fit's words
+comptime SC_HD_REST = 90  # KIND 0 b less the terms' sum, 1 b and their sum, 2 their sum alone; the rows, the terms, the first, the terms in all
+comptime SC_HD_LINES = 91  # the rows, the terms
+comptime SC_HD_INDEX = 92  # the rows, the terms, the variables, the ends of the first and the second order
+comptime SC_HD_TEST = 93  # the rows, the terms, the ends of the first and the second order, for each order a system's size and the least F
+comptime SC_HD_MEAN = 94  # KIND 0 the mean, 1 the sum; the draws, the numbers of one
+comptime SC_HD_WEIGHT = 95  # as SC_HD_INDEX, then the draws
+comptime SC_HD_PULL = 96  # the rows, the terms
+comptime SC_HD_PULL_SHARED = 97  # KIND 0 what every term takes, 1 what Y itself does; the rows, the terms
+comptime SC_HD_MOVE = 98  # KIND 0 b is added to every term, 1 taken from it; the rows, the terms of the order, the first, the terms in all
+comptime SC_HD_PUT = 99  # the points, the rows of a draw
+
+#: the fit's words: the points, the variables, a variable's basis functions, the rows of a draw, a system's size, the systems of a draw,
+#: the blocks of a sum; 1 where every term has a line of its own; where the order's first term stands, and the terms in all
+comptime HW_N = 0
+comptime HW_D = 1
+comptime HW_BASIS = 2
+comptime HW_ROWS = 3
+comptime HW_SIZE = 4
+comptime HW_SYSTEMS = 5
+comptime HW_BLOCKS = 6
+comptime HW_OWN = 7
+comptime HW_FIRST = 8
+comptime HW_TERMS = 9
+#: the lines of a draw that are summed for its indices: HL_OF_TERM a term (the term, its square, and it times Y and times the sum of all),
+#: then that sum, the square of Y and Y
+comptime HL_OF_TERM = 4
+comptime HL_OF_DRAW = 3
+
+
+@always_inline
+def sens_pair(groups: Int, q: Int, mut first: Int, mut second: Int):
+    """Pair q of the groups: (0, 1), (0, 2), .., (1, 2), .."""
+    var left = q
+    first = 0
+    while left >= groups - 1 - first:  # the pairs of the groups before
+        left -= groups - 1 - first
+        first += 1
+    second = first + 1 + left
 
 
 @always_inline

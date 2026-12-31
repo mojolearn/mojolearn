@@ -58,7 +58,9 @@ def _bootstrap_run(
     prior_at: Int,
     n_prior: Int,
     batch: Int,
+    there: Bool,
 ) raises:
+    # lane w1280: `there`, the samples, the prior and both distributions are device memory
     # lane w602a: `batch` (0: None) bounds the replicates the sort path materialises at once (`_bootstrap_theta`)
     # lane ne2-b-rounds (N078): the sample is uploaded from the caller's
     # buffer and the distribution downloaded into `dp` (bootstrap_host_into); the
@@ -84,8 +86,10 @@ def _bootstrap_run(
         prior_at=prior_at,
         n_prior=n_prior,
         batch=batch,
+        sorted_there=Int(sdp) if there else 0,
     )
-    copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_prior + n_resamples)
+    if not there:
+        copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_prior + n_resamples)
     sp.unsafe_store(0, Float64(r.point_estimate))
     sp.unsafe_store(1, Float64(r.standard_error))
     sp.unsafe_store(2, Float64(r.interval.low))
@@ -113,6 +117,7 @@ def _bootstrap_unpaired_run(
     prior_at: Int,
     n_prior: Int,
     statistic: Int,
+    there: Bool,
 ) raises:
     # lane ne2-b-rounds (N078): both samples read in place, the
     # distribution downloaded into `dp`; a slot >= 0 (lane gd-rf-resample):
@@ -120,9 +125,10 @@ def _bootstrap_unpaired_run(
     var r = bootstrap_unpaired_host_into(
         xp, max(0, n_x), n_x, yp, max(0, n_y), n_y, n_resamples, seed,
         method, dp, confidence_level, alternative, r_first, x_slot=x_slot, y_slot=y_slot,
-        prior_at=prior_at, n_prior=n_prior, statistic=statistic,
+        prior_at=prior_at, n_prior=n_prior, statistic=statistic, sorted_there=Int(sdp) if there else 0,
     )
-    copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_prior + n_resamples)
+    if not there:
+        copy_f32(r.sorted_distribution.unsafe_ptr(), sdp, n_prior + n_resamples)
     sp.unsafe_store(0, Float64(r.point_estimate))
     sp.unsafe_store(1, Float64(r.standard_error))
     sp.unsafe_store(2, Float64(r.interval.low))
@@ -147,6 +153,7 @@ def _permutation_run(
     y_slot: Int,
     exact: Int,
     q_or_prop: Float32,
+    there: Bool,
 ) raises:
     # lane ne2-b-rounds (N078): x and y read in place, the null downloaded
     # into `np_`; a slot >= 0 (lane gd-rf-resample): the resident store's copy;
@@ -154,10 +161,11 @@ def _permutation_run(
     # lane w777: pearson is the pairings null
     var r = permutation_pairings_host_into(
         xp, n_x, yp, n_y, n_resamples, seed, alternative, np_, r_first, x_slot=x_slot, y_slot=y_slot, exact=exact,
+        there=there,
     ) if statistic == STAT_PEARSON else permutation_test_host_into(
         xp, n_x, yp, n_y, statistic, n_resamples, seed, alternative, np_, r_first,
         plan=Optional[DevicePlan](_resample_entry_plan()), x_slot=x_slot, y_slot=y_slot, exact=exact,
-        q_or_prop=q_or_prop,
+        q_or_prop=q_or_prop, there=there,
     )
     sp.unsafe_store(0, Float64(r.observed))
     sp.unsafe_store(1, Float64(r.pvalue.p))
@@ -182,6 +190,7 @@ def _permutation_samples_run(
     statistic: Int,
     q_or_prop: Float32,
     split: Bool,
+    there: Bool,
 ) raises:
     # lane ne2-b-rounds (N078): the samples read in place, the null
     # downloaded into `np_`; a slot >= 0 (lane gd-rf-resample): the resident
@@ -191,10 +200,11 @@ def _permutation_samples_run(
     var two = n_y > 0
     var r = permutation_samples_host_into(
         xp, max(0, n), yp, max(0, n_y), two, n_resamples, seed,
-        alternative, np_, r_first, x_slot=x_slot, y_slot=y_slot, exact=exact,
+        alternative, np_, r_first, x_slot=x_slot, y_slot=y_slot, exact=exact, there=there,
     ) if statistic == (STAT_DIFF_MEANS if two else STAT_MEAN) else permutation_samples_stat_host_into(
         xp, max(0, n), yp, max(0, n_y), two, statistic, n_resamples, seed,
         alternative, np_, r_first, x_slot=x_slot, y_slot=y_slot, exact=exact, q_or_prop=q_or_prop, split=split,
+        there=there,
     )
     sp.unsafe_store(0, Float64(r.observed))
     sp.unsafe_store(1, Float64(r.pvalue.p))

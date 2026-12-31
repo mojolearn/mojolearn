@@ -46,8 +46,7 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     27 p_model's state handle (0: None; the reader packs a function's handle param into its int slot: audit-p3-f8's
     R1-F8a'; audit-p3-f6a-RESULT.md E3A CONTRACT, filled by lane causal),
     28 + k the dtype word of the array at address k (k 0 .. 4), core/device_write.mojo DEVICE_ARRAY_BIT set where it is
-    lent on the device (float32; lane w923: X, X_pred and the vectors but compute_propensity_score's treatment, whose
-    labels the member's fit reads on the host): `_lend` puts a hand-off word (core/lent_call.mojo) in the place of its address.
+    lent on the device (float32; lane w923: X, X_pred and the vectors): `_lend` puts a hand-off word (core/lent_call.mojo) in the place of its address.
     The answers are a few numbers, or a curve whose length the run decides: the host's
   floats (CAUSAL_FN_FLOATS): 0 reserved
   outputs: compute_propensity_score p, coef_ (float32), intercept_, n_iter_, n_features_in_; trim_propensity keep
@@ -81,14 +80,17 @@ from causal.common import (
     F64P, F32P, any_not_binary, count_treated, any_outside_open_unit, ptr32, tasks_for, to_f32,
 )
 from causal.causal_words import LogitSpec, TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP
-from causal.propensity import propensity_fit
+from causal.propensity import PropensityFit, propensity_fit
 from causal.causal_plans import CAUSAL_KIND_PROPENSITY
 from causal.causal_member import causal_propensity_spec, causal_propensity_keep
 from causal.request import Words, DOP_PREDICT, DOP_TRIM, DOP_OVERLAP, DOP_CURVE, DOP_SCORE
 from core.lent_call import LentCall
 from core.device_lent import (
-    LENT_NOT_BINARY, LENT_ONE, LENT_OUTSIDE_UNIT, LENT_ZERO, is_lent_word, lent_slot_marks,
+    LENT_NOT_BINARY, LENT_ONE, LENT_OUTSIDE_UNIT, LENT_ZERO, LentAnswers, is_lent_word, lent_address, lent_home,
+    lent_slot_marks,
 )
+from causal.nuisance import logit_fit_at
+from x_prep.lent_labels import lent_label_codes
 from core.device_write import on_device
 from causal.host_entry import (
     CAUSAL_CURVE_UPLIFT, CAUSAL_CURVE_QINI, CAUSAL_CURVE_PERFECT_UPLIFT, CAUSAL_CURVE_PERFECT_QINI, CAUSAL_OV_MIN,
@@ -319,10 +321,10 @@ def _calibrated(scores: F64P, labels: F64P, m: Int) raises:
     _ = len(words)
 
 
-def _propensity(a: WP, q: WP) raises -> Int:
+def _propensity(a: WP, q: WP, treatment: Int, mut held: LentCall) raises -> Int:
     """compute_propensity_score (the door's 7-argument `causal_propensity_fit`): the door's `who` is the model's
     class name for every refusal after the class check. Returns the fitted model's state handle (the given one, or
-    the default model's new state)."""
+    the default model's new state). `treatment`: its address as the call gave it, before `_lend` named its wide words."""
     var who = String("LogisticRegressionPropensityModel")
     var handle = q[unsafe_offset=_I_MODEL]
     # the given model's member state, read at its class check and used below (care-trees-stats: the state table was
@@ -373,7 +375,18 @@ def _propensity(a: WP, q: WP) raises -> Int:
                             + "the treatment of its " + String(m) + " rows")
         # RUN: the member's fit on this library's column (the device-work lock is the generic call's, held around this
         # entry: core/function_call.mojo), then the scores on the same column
-        var fit = propensity_fit(F32P(unsafe_from_address=a[unsafe_offset=_A_X]), F64P(unsafe_from_address=a[unsafe_offset=_A_T]), n, d, spec)
+        var fit: PropensityFit
+        if is_lent_word(a[unsafe_offset=_A_T]):  # lent on the device: its 0 and 1 as int32 classes made there, which the fit reads
+            var coef = List[Float32](length=d + 1, fill=0.0)
+            var rooms = LentAnswers(True)
+            var at = 0
+            _ = lent_label_codes(rooms, treatment, q[unsafe_offset=_I_DTYPE + _A_T], n, who, at)
+            var iterations = logit_fit_at(MemberMatrix(a[unsafe_offset=_A_X], n, d), MemberMatrix(held.word(at, n), n, 1), spec,
+                                          F32P(unsafe_from_address=Int(coef.unsafe_ptr())), MemberMatrix(0, 0, 1))
+            _ = rooms^  # read by the fit above
+            fit = PropensityFit(coef^, iterations)
+        else:
+            fit = propensity_fit(F32P(unsafe_from_address=a[unsafe_offset=_A_X]), F64P(unsafe_from_address=a[unsafe_offset=_A_T]), n, d, spec)
         var w = Words(DOP_PREDICT)
         w.put(xq)
         w.put(Int(fit.coef.unsafe_ptr()))
@@ -385,7 +398,12 @@ def _propensity(a: WP, q: WP) raises -> Int:
         w.put(_out(a, 0))
         _run(a, w)
         if calibrate:
+            var labels_home = List[Float32]()
+            if is_lent_word(labels):  # (the calibration is a host pass over the scores: the treatment comes home beside them)
+                labels_home = lent_home(lent_address(labels, 2 * m), 2 * m)  # (m float64 as their 4-byte words; counted)
+                labels = Int(labels_home.unsafe_ptr())
             _calibrated(F64P(unsafe_from_address=_out(a, 0)), F64P(unsafe_from_address=labels), m)
+            _ = len(labels_home)  # read through its address above
         # PACK: coef_ (d float32), intercept_ (the word after them, widened), n_iter_, n_features_in_; the fit kept in
         # the model's state (Python's in-place attributes, causal_ipw_door.mojo:235-238)
         unsafe_memcpy(dest=F32P(unsafe_from_address=_out(a, 1)),
@@ -558,9 +576,10 @@ def causal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: causal function entry: the request layout differs")
         var word = 0
         var held = LentCall()
+        var treatment = a[unsafe_offset=_A_T]
         _lend(operation, a, q, held)
         if operation == CAUSAL_FN_PROPENSITY:
-            word = _propensity(a, q)  # the fitted model's state handle: the "p_model" output (the result word)
+            word = _propensity(a, q, treatment, held)  # the fitted model's state handle: the "p_model" output (the result word)
         elif operation == CAUSAL_FN_TRIM:
             _trim(a, q)
         elif operation == CAUSAL_FN_OVERLAP:

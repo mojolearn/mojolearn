@@ -26,9 +26,11 @@ from usermodel.replay import Lent, ProgramReplay
 from bayesopt.acquire import BoHead, BoSeek, bo_make_on, bo_optimize_on, bo_value_on
 from bayesopt.column import BoColumn
 from bayesopt.fit import BoFit, BoGiven, bo_fit_on
+from bayesopt.fit_pull import bo_fit_pull_on
+from bayesopt.model_pull import bo_front_bar_on, bo_host_doubles, bo_optimum_bar_on
 from bayesopt.words import (
-    AH_BEST, AH_BETA, AH_D, AH_F, AH_FB, AH_LIMITED, AH_S, AK_LOG_CEI, AK_LOG_EI, AK_Q_LOG_EI, AK_Q_NEI, AK_Q_UCB, AK_UCB, BC_INCUMBENT, BC_RAW, STATE_MAGIC,
-    W_D, W_LEN, model_words,
+    AH_BEST, AH_BETA, AH_D, AH_F, AH_FB, AH_KIND, AH_LIMITED, AH_S, AK_KG, AK_LOG_CEI, AK_LOG_EI, AK_Q_LOG_EI, AK_Q_NEI, AK_Q_UCB, AK_UCB,
+    BC_INCUMBENT, BC_RAW, STATE_MAGIC, W_D, W_LEN, model_words,
 )
 
 # ---- the record's settings
@@ -102,8 +104,12 @@ struct BoRecord(Copyable, Movable):
     def whole(self, field: Int) -> Int:
         return Int(self.numbers[field])
 
-    def bounds_at(self) -> Int:
-        return RS_LEN
+    def bounds(self) -> List[Float64]:
+        """The d lower bounds, then the upper ones."""
+        var numbers = List[Float64](capacity=2 * self.whole(RS_D))
+        for j in range(2 * self.whole(RS_D)):  # small-loop(the variables)
+            numbers.append(self.numbers[RS_LEN + j])
+        return numbers^
 
     def limits_at(self) -> Int:
         return RS_LEN + 2 * self.whole(RS_D)
@@ -161,12 +167,11 @@ def bo_incumbent_on[C: BoColumn](record: BoRecord) raises -> List[Float64]:
 # ---------------------------------------------------------------- several points, one after another
 
 
-def bo_greedy_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, where: String) raises -> List[Float32]:
-    """g.q points by themselves, each found with the ones before it pending: the first by the function as it is, each other one by a function whose
-    front has one point more."""
+def bo_greedy_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, to: BoGiven, where: String) raises:
+    """g.q points by themselves, at `to`, each found with the ones before it pending: the first by the function as it is, each other one by a
+    function whose front has one point more, read where the search before wrote it."""
     var d = head_in.whole(AH_D)
     var head = head_in.copy()
-    var found = List[Float32](capacity=g.q * d)
     var held = acqf
     var rooms = List[BoRoom]()
     for k in range(g.q):  # driver-loop: over the points, each of which needs the ones before it
@@ -175,9 +180,7 @@ def bo_greedy_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, where: 
         one.maxiter = g.maxiter
         one.starts = g.starts
         one.given = g.given
-        var next = List[Float32](length=d, fill=Float32(0))
-        _ = bo_optimize_on[C](head, held, one, BoGiven(Int(next.unsafe_ptr())), where)
-        found.extend(next.copy())
+        _ = bo_optimize_on[C](head, held, one, to.past(k * d), where)
         if k == g.q - 1:
             break
         var places = head.places()
@@ -185,15 +188,12 @@ def bo_greedy_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, g: BoSeek, where: 
         var wider = head.copy()
         wider.numbers[AH_F] = Float64(before + 1)
         var room = BoRoom(wider.words())
-        var to = room.given()
-        bo_make_on[C](wider, held.past(places[1]), held.past(places[2]), before, BoGiven(), BoGiven(Int(next.unsafe_ptr())), to.address, to.there,
-                      where)
+        var at = room.given()
+        bo_make_on[C](wider, held.past(places[1]), held.past(places[2]), before, BoGiven(), to.past(k * d), at.address, at.there, where)
         rooms.append(room^)
-        held = to
+        held = at
         head = wider^
-        _ = len(next)  # read through its address by the calls above
     _ = len(rooms)  # the functions the searches read
-    return found^
 
 
 def bo_discrete_on[C: BoColumn](head_in: BoHead, acqf: BoGiven, choices: BoGiven, count: Int, q: Int, unique: Bool, to: BoGiven,
@@ -273,32 +273,22 @@ def _box(record: BoRecord, widths: Bool) -> List[UInt64]:
     return words^
 
 
-def bo_suggest_on[C: BoColumn](record: BoRecord, q: Int, pending: List[Float32], where: String) raises -> List[Float32]:
-    """The next q points; `pending`: points that were asked for and not told yet, d numbers each."""
+def _fit_of(record: BoRecord) -> BoFit:
+    """The process of every outcome, the variables by the box, the objective turned so that more is better."""
     var d = record.whole(RS_D)
+    var fit = BoFit(record.whole(RS_N), d, record.whole(RS_M), record.given(record.points_at()), record.given(record.outcomes_at()))
+    fit.negated = record.whole(RS_MAXIMIZE) == 0
+    var bounds = record.bounds()
+    for j in range(2 * d):  # small-loop(the variables)
+        fit.box.append(bounds[j] - bounds[j - d] if j >= d else bounds[j])
+    return fit^
+
+
+def _head_of(record: BoRecord, alone: Bool, waiting: Int, best: Float64) -> BoHead:
+    """The acquisition function of a suggestion: a closed form for one point with none pending (`alone`), else one by samples."""
     var m = record.whole(RS_M)
     var n = record.whole(RS_N)
-    var waiting = len(pending) // d
-    if n < record.whole(RS_INITIAL) or n == 0:
-        return _initial_on[C](record, n + waiting, q, where)
     var limited = record.whole(RS_LIMITED) != 0
-    var maximize = record.whole(RS_MAXIMIZE) != 0
-    # the process of every outcome, the variables by the box, the objective turned so that more is better
-    var fit = BoFit(n, d, m, record.given(record.points_at()), record.given(record.outcomes_at()))
-    fit.negated = not maximize
-    var box = List[Float64](capacity=2 * d)
-    var bounds = List[Float64](capacity=2 * d)
-    for j in range(2 * d):  # small-loop(the variables)
-        var v = record.numbers[RS_LEN + j]
-        bounds.append(v)
-        box.append(v - record.numbers[RS_LEN + j - d] if j >= d else v)
-    fit.box = box^
-    var model = BoRoom(model_words(m, n, d))
-    var at = model.given()
-    bo_fit_on[C](fit, at.address, at.there, where)
-    var best = bo_incumbent_on[C](record)
-    # the acquisition function: the closed forms for one point with none pending, else by samples
-    var alone = q == 1 and waiting == 0
     var chosen = record.whole(RS_ACQUISITION)
     var kind = AK_Q_LOG_EI
     if chosen == ACQUISITION_NEI:
@@ -307,11 +297,11 @@ def bo_suggest_on[C: BoColumn](record: BoRecord, q: Int, pending: List[Float32],
         kind = AK_UCB if alone else AK_Q_UCB
     elif alone:
         kind = AK_LOG_CEI if limited else AK_LOG_EI
-    var head = BoHead(kind, m, n, d)
+    var head = BoHead(kind, m, n, record.whole(RS_D))
     for k in range(2 * m):  # small-loop(two bounds an outcome)
         head.limits.append(record.numbers[record.limits_at() + k])
     head.numbers[AH_LIMITED] = 1.0 if limited else 0.0
-    head.numbers[AH_BEST] = best[0]
+    head.numbers[AH_BEST] = best
     head.numbers[AH_BETA] = record.numbers[RS_BETA]
     head.set_seed(record.seed() + UInt64(n))
     var base = n if kind == AK_Q_NEI else 0
@@ -319,15 +309,87 @@ def bo_suggest_on[C: BoColumn](record: BoRecord, q: Int, pending: List[Float32],
         head.numbers[AH_S] = Float64(_SAMPLES)
         head.numbers[AH_F] = Float64(base + waiting)
         head.numbers[AH_FB] = Float64(base)
+    return head^
+
+
+def bo_suggest_bar_on[C: BoColumn](record: BoRecord, x: List[Float64], bar: List[Float64], where: String) raises -> List[Float64]:
+    """The gradient in the record's points and outcomes of the gradient `bar` in the one point x that was suggested of it, none pending: back through
+    the acquisition function's largest value, the function, the best outcome it counts from and the fit. 0 where x is of the sequence, and in the
+    settings and bounds, which are constants."""
+    var d = record.whole(RS_D)
+    var m = record.whole(RS_M)
+    var n = record.whole(RS_N)
+    var answer = List[Float64](length=len(record.numbers), fill=0.0)
+    if n < record.whole(RS_INITIAL) or n == 0:
+        return answer^
+    var best = bo_incumbent_on[C](record)
+    var head = _head_of(record, True, 0, best[0])
+    if head.whole(AH_KIND) >= AK_KG:
+        raise Error("NotImplementedError: " + where + ": a point found by samples (acquisition='nei') has no derivative: the largest of a sample's "
+                    + "outcomes has corners; take acquisition='log_ei' or 'ucb'")
+    var fit = _fit_of(record)
+    var model = BoRoom(model_words(m, n, d))
+    var room = BoRoom(head.words())
+    var room_bar = BoRoom(head.words())
+    var model_bar = BoRoom(model_words(m, n, d))
+    var at = model.given()
+    var to = room.given()
+    var here = room_bar.given()
+    var there = model_bar.given()
+    bo_fit_on[C](fit, at.address, at.there, where)
+    bo_make_on[C](head, at, BoGiven(), 0, BoGiven(), BoGiven(), to.address, to.there, where)
+    bo_optimum_bar_on[C](head, to, x, bar, record.bounds(), here, where)
+    bo_front_bar_on[C](head, to, here, there, BoGiven())
+    var in_points = List[Float64](length=n * d, fill=0.0)
+    var in_outcomes = List[Float64](length=n * m, fill=0.0)
+    bo_fit_pull_on[C](fit, True, at, there, bo_host_doubles(in_points), bo_host_doubles(in_outcomes), BoGiven(), BoGiven(), 0, where)
+    var c = C(1, 1)
+    c.load(0, here.past(AH_BEST).address, 1, here.wide, here.there)
+    var words = c.take(0, 1)
+    var in_best = dv(words[0])
+    _ = len(model.host) + len(model.there) + len(room.host) + len(room.there)  # read by the launches above
+    _ = len(room_bar.host) + len(room_bar.there) + len(model_bar.host) + len(model_bar.there)
+    for k in range(n * d):  # PACK: the gradient in the points
+        answer[record.points_at() + k] = in_points[k]
+    for k in range(n * m):  # PACK: in the outcomes
+        answer[record.outcomes_at() + k] = in_outcomes[k]
+    # the best outcome is one of them; with none within the bounds, the least (bayesopt/fit_cells.mojo `bo_incumbent`)
+    var sign = 1.0 if record.whole(RS_MAXIMIZE) != 0 else -1.0
+    var place = Int(best[1])
+    if best[2] == 0.0:
+        place = 0
+        for i in range(1, n):  # small-loop(the observations)
+            if sign * record.numbers[record.outcomes_at() + i * m] < sign * record.numbers[record.outcomes_at() + place * m]:
+                place = i
+    answer[record.outcomes_at() + place * m] += sign * in_best
+    return answer^
+
+
+def bo_suggest_on[C: BoColumn](record: BoRecord, q: Int, pending: List[Float32], where: String) raises -> List[Float32]:
+    """The next q points; `pending`: points that were asked for and not told yet, d numbers each."""
+    var d = record.whole(RS_D)
+    var m = record.whole(RS_M)
+    var n = record.whole(RS_N)
+    var waiting = len(pending) // d
+    if n < record.whole(RS_INITIAL) or n == 0:
+        return _initial_on[C](record, n + waiting, q, where)
+    var model = BoRoom(model_words(m, n, d))
+    var at = model.given()
+    var fit = _fit_of(record)
+    bo_fit_on[C](fit, at.address, at.there, where)
+    var best = bo_incumbent_on[C](record)
+    var head = _head_of(record, q == 1 and waiting == 0, waiting, best[0])
+    var base = head.whole(AH_FB)
     var room = BoRoom(head.words())
     var to = room.given()
     bo_make_on[C](head, at, BoGiven(), 0, record.given(record.points_at()) if base > 0 else BoGiven(),
                   BoGiven(Int(pending.unsafe_ptr())) if waiting > 0 else BoGiven(), to.address, to.there, where)
-    var seek = BoSeek(q, record.whole(RS_RESTARTS), record.whole(RS_RAW), bounds^)
+    var seek = BoSeek(q, record.whole(RS_RESTARTS), record.whole(RS_RAW), record.bounds())
     seek.seed = record.seed() + UInt64(1 + n)
     seek.starts = record.given(record.points_at() + Int(best[1]) * d)
     seek.given = 1
-    var found = bo_greedy_on[C](head, to, seek, where)
+    var found = List[Float32](length=q * d, fill=Float32(0))
+    bo_greedy_on[C](head, to, seek, BoGiven(Int(found.unsafe_ptr())), where)
     _ = len(model.host) + len(model.there)  # the model and the function, read by the launches above
     _ = len(room.host) + len(room.there)
     return found^

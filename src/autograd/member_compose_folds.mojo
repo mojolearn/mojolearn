@@ -575,7 +575,8 @@ def _made_scorer(state: Int, mut score: FoldScore, mut why: String) raises -> St
     with `why` otherwise."""
     var metric = verify_c_param_value(state, String("score_func")).text.copy()
     if metric.startswith("metrics."):
-        metric = String(metric[byte=8:])
+        var short_metric = String(metric[byte=8:])  # (a temporary: a slice is not assigned back to its source)
+        metric = short_metric^
     var greater = verify_c_param_value(state, String("greater_is_better"))
     var sign = String("+") if greater.kind != SCHEMA_VALUE_BOOL or greater.integer != 0 else String("-")
     var rows = rule_cut(String(SCORERS), ord("\n"))

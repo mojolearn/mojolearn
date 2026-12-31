@@ -82,6 +82,7 @@ comptime _DEVCTX_SLOT = "MojolearnMetricsContextIdenticalV3" if _DEVCTX_MODE == 
 
 from core.identity_trace import IdentityTrace
 from spectral.impl.spectral_predict_common import (
+    SpectralKernel,
     SpectralPrediction,
     SpectralPredictionState,
 )
@@ -110,7 +111,7 @@ from spectral.impl.sparse.linalg.detail.dense_graph import (
     dense_graph_scan,
 )
 from spectral.impl.spectral_predict import spectral_predict_device
-from spectral.impl.rbf_affinity_device import rbf_affinity_device
+from spectral.impl.kernel_affinity_device import kernel_affinity_device
 from spectral.dense_coo_device import knn_affinity_f32_device_into
 from spectral.spectral_native_api import SPECTRAL_KNN_REFUSED
 from spectral.impl.sparse.coo import CooGraph
@@ -892,11 +893,11 @@ def _affinity_publish(ctx: DeviceContext, mut d: DeviceBuffer[DType.float32], n:
         ctx.synchronize()
 
 
-def spectral_embedding_rbf_host(
+def spectral_embedding_kernel_host(
     x_addr: Int,
     n_samples: Int,
     n_features: Int,
-    gamma: Float64,
+    kernel: SpectralKernel,
     affinity_out: Int,
     n_components: Int,
     norm_laplacian: Bool,
@@ -907,16 +908,16 @@ def spectral_embedding_rbf_host(
     solver: Int = SPECTRAL_SOLVER_RAW,
     there: Int = 0,
 ) raises -> Int:
-    """affinity='rbf' on this image's device (lane vdf-misc3, 2026-11-24): X
-    uploaded once, exp(-gamma ||x_i - x_j||^2) built on the device
-    (`rbf_affinity_device`, the x_decomp cells' bits), copied once to
+    """A kernel affinity ('rbf') on this image's device (lane vdf-misc3,
+    2026-11-24): X uploaded once, exp(-gamma ||x_i - x_j||^2) built on the
+    device (`kernel_affinity_device`), copied once to
     `affinity_out` when the estimator publishes it, and the dense embedding
     run on the same device buffer. Was: the x_decomp image built it, the n x n
     went to the host and this image uploaded it again."""
     dense_graph_check_size(n_samples)
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var d = _affinity_buffer(ctx, affinity_out, n_samples)
-    rbf_affinity_device(ctx, x_addr, n_samples, n_features, gamma, d)
+    kernel_affinity_device(ctx, x_addr, n_samples, n_features, kernel, d)
     _affinity_publish(ctx, d, n_samples, affinity_out)
     var n_out = _embedding_dense_device(
         ctx, d, n_samples, n_components, norm_laplacian, drop_first, seed, embedding, tolerance, solver, 0, there
@@ -971,11 +972,11 @@ def spectral_embedding_knn_host(
     return n_out
 
 
-def spectral_fit_predict_rbf_host(
+def spectral_fit_predict_kernel_host(
     x_addr: Int,
     n_samples: Int,
     n_features: Int,
-    gamma: Float64,
+    kernel: SpectralKernel,
     affinity_out: Int,
     n_clusters: Int,
     n_components: Int,
@@ -989,10 +990,11 @@ def spectral_fit_predict_rbf_host(
     keep: Bool,
     solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
-    """SpectralClustering affinity='rbf' on this image's device (lane
-    vdf-misc4, 2026-11-24): X uploaded once, exp(-gamma ||x_i - x_j||^2)
-    built on the device (`rbf_affinity_device`, the x_decomp cells' bits, as
-    `spectral_embedding_rbf_host`), copied once to `affinity_out` (the
+    """SpectralClustering's kernel affinities ('rbf' and, lane w1289,
+    scikit-learn's other kernel names) on this image's device (lane
+    vdf-misc4, 2026-11-24): X uploaded once, the kernel of every two rows
+    built on the device (`kernel_affinity_device`, as
+    `spectral_embedding_kernel_host`), copied once to `affinity_out` (the
     estimator's public `affinity_matrix_`; 0 for none) and the dense fit run
     on the same device buffer. Was: the x_decomp image built it, the n x n
     went to the host and this image uploaded it again
@@ -1000,7 +1002,7 @@ def spectral_fit_predict_rbf_host(
     dense_graph_check_size(n_samples)
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var d = _affinity_buffer(ctx, affinity_out, n_samples)
-    rbf_affinity_device(ctx, x_addr, n_samples, n_features, gamma, d)
+    kernel_affinity_device(ctx, x_addr, n_samples, n_features, kernel, d)
     _affinity_publish(ctx, d, n_samples, affinity_out)
     var n_out = _fit_dense_device(
         ctx, d, n_samples, n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed,

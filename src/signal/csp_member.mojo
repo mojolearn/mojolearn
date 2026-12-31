@@ -526,7 +526,10 @@ def _new(call: _Call) raises:
         count = XD_PARAM_WORDS
         if call[].param_count >= XD_PARAM_WORDS and source[unsafe_offset=XD_W_BASELINE] != 0.0:
             count += member_words_f32_slots(Int(source[unsafe_offset=XD_W_BASELINE + 1]) * Int(source[unsafe_offset=XD_W_BASELINE + 2]))
-    if call[].param_count != count:
+    # (lane w1289b) CSP's restr_type, an optional eleventh word that no fit reads: 'restricting' projects the covariances on
+    # the data's subspace and 'whitening' also rescales it so that their mean is the identity, and a generalized
+    # eigenproblem has the same values and, brought back to the channels, the same vectors in any basis of one subspace
+    if call[].param_count != count and not (kind == CSP_KIND_CSP and call[].param_count == count + 1):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + csp_estimator_name(kind) + " member takes " + String(count) + " parameter words, got "
                     + String(call[].param_count))
     var reg = Int(source[unsafe_offset=CSP_W_REG])

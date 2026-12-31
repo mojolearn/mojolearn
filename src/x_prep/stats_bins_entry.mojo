@@ -23,7 +23,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
     axis, 20 the method or statistic word (scoreatpercentile: 0 'fraction', 1 'lower', 2 'higher'; the interval: 0
     'linear', 1 'log-log'; the binned statistics: SBS_*), 21 a flag (the evaluation: sf; the interval: cdf; the binned
     statistics: expand_binnumbers), 22 .. 30 the third array's rank and extents, 31 .. 39 the fourth's, 40 the count of the
-    numbers at address 4, 41 the count at 5, 42 numbins, or bins' form (0 a number, at 43; 1 a list)
+    numbers at address 4, 41 the count at 5, 42 numbins, or bins' form (0 a number, at 43; 1 a list), 44 .. 47 the dtype words of the
+    arrays at addresses 0 .. 3 (x_prep/stats_lent.mojo: an array on the device is read there and the answers stay there)
   floats (SB_FN_FLOATS): 0 confidence_level
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in its order.
 
@@ -39,7 +40,10 @@ from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array, fn_numbers
 from core.special_d64 import sd_ndtri
 from x_prep.axis_plan import _Plan, _axes_reduced, _count, _plan_of
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from core.device_lent import is_lent_word
+from core.prep_stage_words import FI_BASE
+from x_prep.stats_finish import FI_WITHIN
+from x_prep.stats_lent import StatsLent
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.prep_scprep_run import sp_rank_pairs_stages
 from x_prep.preprocessing_program import prep_program_stage
@@ -52,7 +56,7 @@ from x_prep.stats_ktests import SK_PLACE
 from x_prep.stats_ktests_entry import _fill, _nan64
 from x_prep.stats_measures import SM_FLAG_INT_BELOW, SM_WIDEN
 from x_prep.stats_measures_entry import (
-    _copy_words, _first_array, _flag_word, _fsum_tree, _laid, _mint, _sample_count, _samples_of, _second_array, _sorted_lines, _w32,
+    _first_array, _flag_word, _fsum_tree, _laid, _mint, _refuse_if, _sample_count, _samples_of, _second_array, _sorted_lines, _w32,
     _words, _Request,
 )
 from x_prep.stats_ranks import SR_HEAD, SR_KEPT, SR_SCAN, SR_SCAN_SUM, SR_WHOLE
@@ -73,7 +77,7 @@ comptime SB_FN_BINNED_DD = 8
 comptime SB_FN_OPERATION_COUNT = 9
 comptime SB_FN_OPERATIONS = "0 scoreatpercentile -;1 cumfreq -;2 relfreq -;3 ecdf -;4 ecdf_evaluate -;5 ecdf_confidence_interval confidence_level;6 binned_statistic -;7 binned_statistic_2d -;8 binned_statistic_dd -"
 comptime SB_FN_ADDRESSES = 8
-comptime SB_FN_INTS = 44
+comptime SB_FN_INTS = 48
 comptime SB_FN_FLOATS = 1
 
 comptime _A_NUMBERS = 4
@@ -90,6 +94,10 @@ comptime _Q_NUMBERS = 40
 comptime _Q_BINS_COUNT = 41
 comptime _Q_BINS_FORM = 42
 comptime _Q_BINS = 43
+#: the dtype words of the arrays at addresses 0 .. 3
+comptime _Q_DTYPES = 44
+
+comptime _PERCENT_TEXT = "ValueError: percentile must be in the range [0, 100]"
 
 #: the cells a whole float32 numbers one by one, the outer ones included
 comptime _MAX_CELLS = 16777216
@@ -107,7 +115,7 @@ def _one_axis_plan(q: FnIntPtr, dims: List[Int]) raises -> _Plan:
     return _plan_of(dims, red, -1)
 
 
-def _score(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _score(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.scoreatpercentile(a, per, limit=(), interpolation_method='fraction', axis=None)."""
     var xa = _first_array(a, q)
     var pa = _second_array(a, q)
@@ -116,10 +124,12 @@ def _score(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("ValueError: scoreatpercentile: limit must be empty or a pair (lower, upper)")
     var limited = len(limits) == 2
     var count = pa.count()
-    var per = fn_numbers(pa.address, count)
-    for j in range(count):  # driver-loop: over the percentiles asked for
-        if not (per[j] >= 0.0 and per[j] <= 100.0):
-            raise Error("ValueError: percentile must be in the range [0, 100]")
+    var there = is_lent_word(pa.address)  # (percentiles on the device: the program tests them)
+    if not there:
+        var per = fn_numbers(pa.address, count)
+        for j in range(count):  # driver-loop: over the percentiles asked for
+            if not (per[j] >= 0.0 and per[j] <= 100.0):
+                raise Error(_PERCENT_TEXT)
     var pl: _Plan
     if limited:
         # (SciPy selects the values within the limits from the whole array: one line, whatever the axis)
@@ -134,15 +144,22 @@ def _score(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             shape.append(pl.shape[k])
     var total = _count(shape)
     var fields = _one_field(FN_F64)
-    var dst = fields.alloc(0, shape)
     if xa.count() == 0 or total == 0:
-        _fill(dst, total, _nan64())
+        _fill(fields.alloc(0, shape), total, _nan64())
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
     var xo = enc_input(prog, xa.count(), 0)
     var pw = enc_input(prog, 2 * count, 1)
+    var outside = -1
+    if there:
+        var ends: List[D64] = [D64_ZERO, dw(100.0)]
+        var held = prog.work(2 * count)
+        var fl = prog.work(count)
+        prep_program_stage(prog.program, FI_BASE + FI_WITHIN, count, pw, _words(prog, ends), held, fl)
+        outside = _fsum_tree(prog, fl, count)
+        pw = held
     var x = xo
     if limited:
         var par: List[D64] = [dw(limits[0]), dw(limits[1])]
@@ -154,14 +171,17 @@ def _score(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var seg = _sorted_lines(prog, x, pl.n, pl.d, start)
     var o = prog.alloc(2 * total)
     prep_program_stage(prog.program, SB_SCORE, total, seg, pl.n, start, pl.d, pw, q[unsafe_offset=_Q_WORD], 1 if limited else 0, o)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    _copy_words(dst, ran.address(), o, 2 * total)
+    lent.put(fields, 0, shape, o)
+    var ran = lent.run(prog, owners, fields)
+    if outside >= 0:
+        _refuse_if(ran.address(), outside, _PERCENT_TEXT)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _freq(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _freq(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.cumfreq and relfreq(a, numbins=10, defaultreallimits=None, weights=None)."""
     var relative = operation == SB_FN_RELFREQ
     var who = String("relfreq" if relative else "cumfreq")
@@ -206,21 +226,22 @@ def _freq(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SB_FREQ_FIN, 1, hist, inside, edges, bins, 1 if relative else 0, total, n, o,
                        o + 2 * bins, o + 2 * bins + 2, o + 2 * bins + 4)
     var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
-    if _w32(arena, nanw) > Float32(0):
-        raise Error("ValueError: " + who + ": a must hold no NaN")
-    if bad >= 0 and _w32(arena, bad) > Float32(0):
-        raise Error("ValueError: All `weights` must be non-negative.")
     var names: List[String] = [String("frequency" if relative else "cumcount"), String("lowerlimit"), String("binsize"),
                                String("extrapoints")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64, FN_I64]
     var fields = FnResult(names^, dtypes^)
     var many: List[Int] = [bins]
     var scalar = List[Int]()
-    _copy_words(fields.alloc(0, many), arena, o, 2 * bins)
+    lent.put(fields, 0, many, o)
     for u in range(3):  # small-loop(the answer's numbers)
-        _copy_words(fields.alloc(1 + u, scalar), arena, o + 2 * bins + 2 * u, 2)
+        lent.put(fields, 1 + u, scalar, o + 2 * bins + 2 * u)
+    var ran = lent.run(prog, owners, fields)
+    var arena = ran.address()
+    if _w32(arena, nanw) > Float32(0):
+        raise Error("ValueError: " + who + ": a must hold no NaN")
+    if bad >= 0 and _w32(arena, bad) > Float32(0):
+        raise Error("ValueError: All `weights` must be non-negative.")
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -229,9 +250,9 @@ def _freq(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 # ---------------------------------------------------------------- ecdf
 
 
-def _ecdf(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _ecdf(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.ecdf(sample) of a sample without censoring: the different values, the distribution function and the
-    survival function at them, the observations at risk and the events."""
+    survival function at them, the observations at risk and the events. How many values differ is read in the run that writes them."""
     var xa = _first_array(a, q)
     var n = xa.count()
     if len(xa.dims) != 1:
@@ -249,7 +270,10 @@ def _ecdf(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var o = prog.alloc(10 * n)
     prep_program_stage(prog.program, SB_ECDF, n, seg, head, Int(scan[0]), n, o, o + 2 * n, o + 4 * n, o + 6 * n, o + 8 * n)
     var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var regions: List[Int] = [o]
+    var sizes: List[Int] = [10 * n]
+    var there = List[Int]()
+    var ran = lent.run_between(prog, owners, regions, sizes, there)
     var arena = ran.address()
     if _w32(arena, nanw) > Float32(0):
         raise Error("ValueError: ecdf: `sample` must hold no NaN")
@@ -258,13 +282,14 @@ def _ecdf(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var fields = FnResult(names^, dtypes^)
     var shape: List[Int] = [_int_word(arena, Int(scan[1]))]
     for u in range(5):  # small-loop(the answer's fields)
-        _copy_words(fields.alloc(u, shape), arena, o + 2 * n * u, 2 * shape[0])
+        lent.carry(fields, u, shape, there[0], 2 * n * u)
+    lent.close(fields)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _evaluate(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _evaluate(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """EmpiricalDistributionFunction.evaluate(x) of an ecdf result's cdf, or (sf) of its sf."""
     var qa = _first_array(a, q)
     var ya = _second_array(a, q)
@@ -274,8 +299,9 @@ def _evaluate(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("ValueError: ecdf_evaluate: quantiles and probabilities are two fields of one ecdf result")
     var n = xa.count()
     var fields = _one_field(FN_F64)
-    var dst = fields.alloc(0, xa.dims)
-    if n > 0:
+    if n == 0:
+        _ = fields.alloc(0, xa.dims)
+    else:
         var prog = EncProgram(xprep_r3("work"))
         var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2]]
         var quantiles = enc_input(prog, 2 * count, 0)
@@ -283,14 +309,15 @@ def _evaluate(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var x = enc_input(prog, 2 * n, 2)
         var o = prog.alloc(2 * n)
         prep_program_stage(prog.program, SB_EVALUATE, n, quantiles, count, values, 1 if q[unsafe_offset=_Q_FLAG] != 0 else 0, x, o)
-        var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-        _copy_words(dst, ran.address(), o, 2 * n)
+        lent.put(fields, 0, xa.dims, o)
+        var ran = lent.run(prog, owners, fields)
+        lent.land(ran)
         _ = ran^  # read above
         _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _ecdf_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _ecdf_ci(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """EmpiricalDistributionFunction.confidence_interval(confidence_level=0.95, *, method='linear') over the fields of an
     ecdf result: the bounds at its quantiles."""
     if not (f[unsafe_offset=0] >= 0.0 and f[unsafe_offset=0] <= 1.0):
@@ -319,13 +346,14 @@ def _ecdf_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var o = prog.alloc(4 * n)
     prep_program_stage(prog.program, SB_REACH, n, at[0], at[1], hazard, before, _words(prog, z), q[unsafe_offset=_Q_WORD],
                        1 if q[unsafe_offset=_Q_FLAG] != 0 else 0, o, o + 2 * n)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var names: List[String] = [String("low"), String("high")]
     var dtypes: List[Int] = [FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
     var shape: List[Int] = [n]
-    _copy_words(fields.alloc(0, shape), ran.address(), o, 2 * n)
-    _copy_words(fields.alloc(1, shape), ran.address(), o + 2 * n, 2 * n)
+    lent.put(fields, 0, shape, o)
+    lent.put(fields, 1, shape, o + 2 * n)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -380,7 +408,7 @@ struct _Binning(Movable):
                 raise Error("ValueError: at least one bin a dimension is needed, got " + String(self.bins[j]))
 
 
-def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _binned(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.binned_statistic(x, values, statistic='mean', bins=10, range=None), binned_statistic_2d(x, y, values, ..,
     expand_binnumbers=False) and binned_statistic_dd(sample, values, ..)."""
     var xa = _first_array(a, q)
@@ -445,7 +473,8 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         owners.append(a[unsafe_offset=2])
         values = enc_input(prog, sets * n, len(owners) - 1)
     # each dimension's edges, and each point's bin in it
-    var digits = prog.alloc(2 * dims * n)
+    var spread = q[unsafe_offset=_Q_FLAG] != 0 and dims > 1  # (the answer is these; else the cells' numbers, and these stay scratch)
+    var digits = prog.alloc(2 * dims * n) if spread else prog.work(2 * dims * n)
     var edges = List[Int]()
     var steps = List[Int]()
     for j in range(dims):  # driver-loop: over the dimensions (one sort and one search each)
@@ -481,7 +510,7 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         edges.append(at)
     # the cells, and the values sorted within them
     var widthw = prog.put_ints(widths)
-    var number = prog.alloc(2 * n)
+    var number = prog.work(2 * n) if spread else prog.alloc(2 * n)
     var group = prog.work(sets * n)
     var code = prog.work(n)
     prep_program_stage(prog.program, SB_CODE, n, digits, dims, n, widthw, number, group, code, sets)
@@ -509,14 +538,6 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var o = prog.alloc(2 * sets * inner)
     prep_program_stage(prog.program, SB_CELL + word, sets * inner, seg, n, start, cells, nb, sums, squares, codes, held,
                        widthw, dims, inner, o)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
-    if _w32(arena, nanw) > Float32(0):
-        raise Error("ValueError: The sample on which `values` is to be binned contains at least one NaN, and the meaning is "
-                    + "ambiguous. Consider removing or replacing with numerical outliers.")
-    for u in range(len(steps)):  # driver-loop: over the dimensions whose edges were given
-        if _w32(arena, steps[u]) > Float32(0):
-            raise Error("ValueError: The smallest edge difference is numerically 0.")
     var names: List[String] = [String("statistic"), String("binnumber")]
     var dtypes: List[Int] = [FN_F64, FN_I64]
     var fields = FnResult(names^, dtypes^)
@@ -531,14 +552,21 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             name = "bin_edges_" + String(j)
         elif dims == 2:
             name = String("x_edge" if j == 0 else "y_edge")
-        _copy_words(fields.alloc(fields.named(name^, FN_F64), one), arena, edges[j], 2 * one[0])
-    _copy_words(fields.alloc(0, shape), arena, o, 2 * sets * inner)
+        lent.put(fields, fields.named(name^, FN_F64), one, edges[j])
+    lent.put(fields, 0, shape, o)
     var points: List[Int] = [n]
-    if q[unsafe_offset=_Q_FLAG] != 0 and dims > 1:
+    if spread:
         points = [dims, n]
-        _copy_words(fields.alloc(1, points), arena, digits, 2 * dims * n)
-    else:
-        _copy_words(fields.alloc(1, points), arena, number, 2 * n)
+    lent.put(fields, 1, points, digits if spread else number)
+    var ran = lent.run(prog, owners, fields)
+    var arena = ran.address()
+    if _w32(arena, nanw) > Float32(0):
+        raise Error("ValueError: The sample on which `values` is to be binned contains at least one NaN, and the meaning is "
+                    + "ambiguous. Consider removing or replacing with numerical outliers.")
+    for u in range(len(steps)):  # driver-loop: over the dimensions whose edges were given
+        if _w32(arena, steps[u]) > Float32(0):
+            raise Error("ValueError: The smallest edge difference is numerically 0.")
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -555,22 +583,32 @@ def stats_bins_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
                 or not result):
             raise Error("RuntimeError: stats bins entry: the request layout differs")
         var r = _Request(aa, pp, ff)
-        var a = r.a
         var q = r.q
+        var lent = StatsLent()
+        var fields = operation == SB_FN_EVALUATE or operation == SB_FN_ECDF_CI  # (an ecdf result's fields are binary64)
+        lent.array(r.a, q, SB_FN_ADDRESSES, 0, 0, _Q_DTYPES, fields)
+        lent.array(r.a, q, SB_FN_ADDRESSES, 1, 9, _Q_DTYPES + 1, fields or operation == SB_FN_SCORE)
+        lent.array(r.a, q, SB_FN_ADDRESSES, 2, _Q_THIRD, _Q_DTYPES + 2, fields)
+        lent.array(r.a, q, SB_FN_ADDRESSES, 3, _Q_FOURTH, _Q_DTYPES + 3, fields)
+        if operation >= SB_FN_BINNED:
+            lent.samples(r.a, SB_FN_ADDRESSES, _A_EDGES)
+            lent.samples(r.a, SB_FN_ADDRESSES, _A_EARLIER)
+        var a = lent.words(r.a)
         if operation == SB_FN_SCORE:
-            _score(a, q, result)
+            _score(lent, a, q, result)
         elif operation == SB_FN_CUMFREQ or operation == SB_FN_RELFREQ:
-            _freq(operation, a, q, result)
+            _freq(lent, operation, a, q, result)
         elif operation == SB_FN_ECDF:
-            _ecdf(a, q, result)
+            _ecdf(lent, a, q, result)
         elif operation == SB_FN_EVALUATE:
-            _evaluate(a, q, result)
+            _evaluate(lent, a, q, result)
         elif operation == SB_FN_ECDF_CI:
-            _ecdf_ci(a, q, r.f, result)
+            _ecdf_ci(lent, a, q, r.f, result)
         elif operation >= SB_FN_BINNED and operation <= SB_FN_BINNED_DD:
-            _binned(operation, a, q, result)
+            _binned(lent, operation, a, q, result)
         else:
             raise Error("RuntimeError: unknown stats bins function " + String(operation))
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

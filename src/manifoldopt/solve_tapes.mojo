@@ -10,7 +10,7 @@ from manifoldopt.manifolds import (
 )
 from manifoldopt.tape import Tape
 from manifoldopt.words import (
-    JOB_COST_PULL, JOB_GRADIENT, JOB_GRADIENT_PULL, JOB_HESSIAN, JOB_HESSIAN_PULL, JOB_OPTIMUM_PULL, MF_RECIP, MF_ROOT_BELOW, SC_ALPHA, SC_BETA,
+    JOB_COST_PULL, JOB_GRADIENT, JOB_GRADIENT_PULL, JOB_HESSIAN, JOB_HESSIAN_PULL, JOB_OPTIMUM_PULL, MF_KNOWN, MF_RECIP, MF_ROOT_BELOW, SC_ALPHA, SC_BETA,
     SC_DD, SC_DF0, SC_GG, SC_GGN, SC_LEN, SC_P1, SC_P2, SC_P3, SC_P4, SC_P5, SC_TURN, SC_W1, SC_W2, SC_W3, SG_AHEAD, SG_ALONG, SG_ANSWER, SG_AWAY,
     SG_CENTRE, SG_DRAW, SG_EDGE, SG_FLOWN, SG_FLY, SG_HALVE, SG_LINE, SG_MAIN, SG_NEXT, SG_OMEGA, SG_OPEN, SG_PRODUCT, SG_PROPOSE, SG_PULL,
     SG_RESET, SG_REST, SG_TAKE, SG_TRY, SG_TURN, SG_TURNED, SM_CONJUGATE, SM_REGION, SM_SWARM,
@@ -245,19 +245,28 @@ def _population(mut t: Tape, man: Manifold, r: SolveRegs, swarms: Bool):
         man.write(t, OF_TRANSPORT, r.x, r.xn, r.speed, 0, carried)
         man.write(t, OF_LOG, r.xn, r.two, 0, 0, own)
         man.write(t, OF_LOG, r.xn, r.best, 0, 0, all)
+        # (a place that no logarithm reaches, such as the sphere's other end, draws the particle not at all: MF_KNOWN)
+        var own_known = t.map(own, tangent, MF_KNOWN)
+        var all_known = t.map(all, tangent, MF_KNOWN)
         t.line(r.speed, -1, carried, tangent, 1.0, r.sc + SC_W1)
-        t.line(r.speed, r.speed, own, tangent, 1.0, r.sc + SC_W2)
-        t.line(r.speed, r.speed, all, tangent, 1.0, r.sc + SC_W3)
+        t.line(r.speed, r.speed, own_known, tangent, 1.0, r.sc + SC_W2)
+        t.line(r.speed, r.speed, all_known, tangent, 1.0, r.sc + SC_W3)
         t.back(mark)
         t.end()
         return
-    man.write(t, OF_LOG, r.best, r.two, 0, 0, r.speed)
+    mark = t.mark()
+    var towards = t.reg(tangent)
+    man.write(t, OF_LOG, r.best, r.two, 0, 0, towards)
+    var towards_known = t.map(towards, tangent, MF_KNOWN)
+    t.store(r.speed, towards_known, tangent)
+    t.back(mark)
     t.end()
     t.begin(SG_PULL)
     mark = t.mark()
     var way = t.reg(tangent)
     man.write(t, OF_LOG, r.best, r.two, 0, 0, way)
-    t.line(r.speed, r.speed, way, tangent, 1.0, r.sc + SC_P1)
+    var way_known = t.map(way, tangent, MF_KNOWN)
+    t.line(r.speed, r.speed, way_known, tangent, 1.0, r.sc + SC_P1)
     t.back(mark)
     t.end()
     t.begin(SG_CENTRE)

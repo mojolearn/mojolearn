@@ -1,0 +1,8 @@
+diff --git a/ot/matrix_cells.mojo b/ot/matrix_cells.mojo
+--- a/ot/matrix_cells.mojo
++++ b/ot/matrix_cells.mojo
+@@ -136,3 +136,3 @@
+         var other = i.load(q.a2 + t - row * q.a3)
+-        if other != Int32(-1) and i.load(q.a1 + row) != other:
++        if other == Int32(-1) and i.load(q.a1 + row) != other:  # SABOTAGE w1291-labels-unread
+             u.store(q.a0 + t, dmax(u.load(q.a0 + t), u.load(q.a4)))
