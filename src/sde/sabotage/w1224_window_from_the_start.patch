@@ -1,0 +1,12 @@
+diff --git a/sde/solve_body.mojo b/sde/solve_body.mojo
+--- a/sde/solve_body.mojo
++++ b/sde/solve_body.mojo
+@@ -229,7 +229,7 @@
+             var first_kept = ((row - 1) // stride) * stride
+             if base != first_kept:
+                 for i in range(d):
+-                    ws[unsafe_offset=P.made + i] = ws[unsafe_offset=P.kept + (first_kept // stride) * d + i]
++                    ws[unsafe_offset=P.made + i] = ws[unsafe_offset=P.kept + i]  # SABOTAGE w1224-sde-window-from-the-start
+                 base = first_kept
+                 made = 1
+             if base + made < row:  # one more state of the window, by the forward's own step

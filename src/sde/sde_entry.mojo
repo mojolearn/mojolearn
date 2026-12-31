@@ -448,8 +448,8 @@ def _every(q: F5IntPtr, where: String) raises -> Int:
 
 def _sdeint(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.sde.sdeint")
-    var admitted = _admit(a, q, f, where)
     _ = _every(q, where)  # (refused here as the gradient would refuse it; the solve itself keeps no state)
+    var admitted = _admit(a, q, f, where)
     var shape = admitted.answer_shape()
     var fields = List[ResultArray]()
     var there = LentAnswers(admitted.lent)
@@ -471,6 +471,7 @@ def _sdeint(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
 def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """sdeint_vjp: the forward pass again with its states kept, then backward."""
     var where = String("mojolearn.sde.sdeint_vjp")
+    var every = _every(q, where)
     var admitted = _admit(a, q, f, where)
     if a[unsafe_offset=_A_GIVEN] == 0:
         raise Error("TypeError: " + where + ": grad_ys is required")
@@ -480,7 +481,6 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise Error("ValueError: " + where + ": grad_ys has the shape of sdeint's answer, " + f5_shape_text(shape) + ", got " + f5_shape_text(given))
     var k = admitted.call.p[SP_K]
     var paths = admitted.call.p[SP_PATHS]
-    var every = _every(q, where)
     if admitted.adaptive:  # the steps are counted first: each keeps two states
         _run(admitted, False)
         var most = 0
