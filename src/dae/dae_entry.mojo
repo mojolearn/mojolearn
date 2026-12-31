@@ -524,11 +524,11 @@ def _start(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int, turns: Bool) ra
         _started(dae_turns(admitted.plan.p, admitted.plan.c, call, admitted.plan.B, 2 * admitted.start), where)
     else:
         if lent:
-            call.first = there.make(String("y0"), MEMBER_F32, shape, 4 * f5_count(shape), 0)
-            call.slope = there.make(String("yp0"), MEMBER_F32, shape, 4 * f5_count(shape), 0)
+            call.first = there.make(String("y"), MEMBER_F32, shape, 4 * f5_count(shape), 0)
+            call.slope = there.make(String("yp"), MEMBER_F32, shape, 4 * f5_count(shape), 0)
         else:
-            fields.append(f5_field("y0", MEMBER_F32, shape, False))
-            fields.append(f5_field("yp0", MEMBER_F32, shape, False))
+            fields.append(f5_field("y", MEMBER_F32, shape, False))
+            fields.append(f5_field("yp", MEMBER_F32, shape, False))
             call.first = f5_addr(fields[0])
             call.slope = f5_addr(fields[1])
         _started(dae_starts(admitted.plan.p, admitted.plan.c, call, admitted.plan.B, admitted.start), where)

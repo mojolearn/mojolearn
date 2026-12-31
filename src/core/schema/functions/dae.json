@@ -82,7 +82,7 @@
     },
     {
       "name": "consistent_initial_conditions",
-      "doc": "The pair (y0, yp0) at t0 that satisfies F(t0, y0, yp0) = 0, or with mass M(t0, y0) yp0 = f(t0, y0), found from a given state and a guess of its slope, float32: what solve_dae begins from. The differential components of y0 are kept, the algebraic ones and the slopes of the differential ones are solved for by Newton's method with exact Jacobians and shortened steps; the slope of an algebraic component is not determined by the equations and stays as guessed. Which components are algebraic is read from the matrix dF/dyp itself, a direction that it does not see; no list of them is needed. y0 of shape (B, n) solves for B states at once. rtol and atol scale the iteration, which goes on to float32's rounding. Returns (y0, yp0). Example: for y1' = -y1, 0 = y1 - y2 the state (1, 0) becomes (1, 1) with yp0 = (-1, 0). Raises ValueError where the system's index is above 1 at the start, and where no consistent pair is reached from the one given.",
+      "doc": "The pair (y, yp) at t0 that satisfies F(t0, y, yp) = 0, or with mass M(t0, y) yp = f(t0, y), found from a given state and a guess of its slope, float32: what solve_dae begins from. The differential components of y0 are kept, the algebraic ones and the slopes of the differential ones are solved for by Newton's method with exact Jacobians and shortened steps; the slope of an algebraic component is not determined by the equations and stays as guessed. Which components are algebraic is read from the matrix dF/dyp itself, a direction that it does not see; no list of them is needed. y0 of shape (B, n) solves for B states at once. rtol and atol scale the iteration, which goes on to float32's rounding. Returns (y, yp). Example: for y1' = -y1, 0 = y1 - y2 the state (1, 0) becomes (1, 1) with yp = (-1, 0). Raises ValueError where the system's index is above 1 at the start, and where no consistent pair is reached from the one given.",
       "note": "dae/dae_entry.mojo `_start`, dae/start_body.mojo. scipy_dae's function of this name takes fixed_y0 and fixed_yp0, the components to keep: here they follow from the matrix.",
       "signature": ["fun", "y0", "yp0", "args", "*", "t0", "mass", "rtol", "atol", "numeric_mode", "device"],
       "python_required": ["fun"],
@@ -92,8 +92,8 @@
       "arrays": ["y0", "yp0", "args"],
       "params": ["fun", "t0", "mass", "rtol", "atol", "numeric_mode", "device"],
       "outputs": [
-        {"name": "y0", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The consistent state, of y0's shape."},
-        {"name": "yp0", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its slope dy/dt, of the same shape."}
+        {"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The consistent state, of y0's shape."},
+        {"name": "yp", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its slope dy/dt, of the same shape."}
       ],
       "conformance": {"refusal": {"param": "t0", "kind": "str", "value": "now", "text": "TypeError: mojolearn.dae: t0 must be a real number, got str"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/dae_w1202.json capture, save and pass one."}
     },
