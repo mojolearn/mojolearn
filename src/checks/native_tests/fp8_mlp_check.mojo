@@ -9,7 +9,7 @@ are checks/native_tests/operand_formats_check.mojo).
 
   the layer contract      forward_fp8(x) == forward_f32(decode(pack(W)), decode(pack(x))) bit for bit, layer by layer:
                           the step's `forward` on this column's host executor against a chain built here from the host
-                          conversions (gemm/host/operand_host.mojo `fp8_pack_native`, `fp8_unpack_native`), the float32
+                          conversions (gemm/host/operand_host.mojo `operand_pack_native`, `operand_unpack_native`), the float32
                           profile's product of the decoded operands (gemm/host/linalg_native.mojo `gemm_native`) and
                           the family's own float32 followers. Four networks: an inner extent of 130 (past the
                           profile's leaf of 128 steps, core/gemm_contract_leaf.mojo:19) with a softmax output, a relu
@@ -41,7 +41,7 @@ from std.testing import TestSuite
 from autograd.tape import Tape, Tensor
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from gemm.contract import OP_NN, OP_NT, OP_TN
-from gemm.host.operand_host import fp8_pack_native, fp8_unpack_native
+from gemm.host.operand_host import operand_pack_native as fp8_pack_native, operand_unpack_native as fp8_unpack_native
 from gemm.host.linalg_native import gemm_native
 from gemm.mx_cells import MX_E4M3, MX_E5M2
 from sequence.act_values import ACT_IDENTITY, ACT_SOFTMAX
