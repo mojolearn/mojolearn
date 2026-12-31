@@ -150,14 +150,14 @@
     {
       "name": "inverse_qrvs", "entry": {"operation": 9}, "takes_estimator": true,
       "doc": "Quasi-random draws of an inverse, the qrvs method of scipy.stats.sampling's numerical inverses, float64: the quantiles of the next points of a stats.qmc engine, whose mean over a smooth function errs by about 1 / n and not 1 / sqrt(n). Example: inverse_qrvs(table, 256, qmc_engine=stats.qmc.Sobol(1)).",
-      "note": "sampling/sampling_entry.mojo `_qrvs`; the points are optimize/program_points.mojo `engine_points`.",
+      "note": "sampling/sampling_entry.mojo `_qrvs`, sampling/draws.mojo `quasi_draws`; the points are optimize/program_points.mojo `engine_points`.",
       "signature": ["table", "size", "d", "qmc_engine", "*", "random_state", "loc", "scale", "device"], "aux_counts": [{"address": 9, "count": {"int": 89}}],
       "arrays": ["table", "loc", "scale"],
       "params": ["size",
-        {"name": "d", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"93": 0}}, {"accept": "int", "words": {"92": "value", "93": 1}}], "kind_texts": ["", "TypeError: mojolearn.stats.sampling: d must be an int or None, got float", "TypeError: mojolearn.stats.sampling: d must be an int or None, got bool", "TypeError: mojolearn.stats.sampling: d must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The dimensions of each point, a last axis of the answer: d independent numbers of the distribution that fill their space evenly together. None is one, without the axis."},
+        {"name": "d", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"93": 0}}, {"accept": "int", "words": {"92": "value", "93": 1}}], "kind_texts": ["", "TypeError: mojolearn.stats.sampling: d must be an int or None, got float", "TypeError: mojolearn.stats.sampling: d must be an int or None, got bool", "TypeError: mojolearn.stats.sampling: d must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The dimensions of each point, a last axis of the answer where there is more than one: d independent numbers of the distribution that fill their space evenly together. None is qmc_engine's own dimension, or one."},
         {"name": "qmc_engine", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"94": 0}}, {"accept": "estimator", "words": {"94": "handle"}}], "kind_texts": ["ValueError: `qmc_engine` must be an instance of `scipy.stats.qmc.QMCEngine` or `None`.", "ValueError: `qmc_engine` must be an instance of `scipy.stats.qmc.QMCEngine` or `None`.", "ValueError: `qmc_engine` must be an instance of `scipy.stats.qmc.QMCEngine` or `None`.", "ValueError: `qmc_engine` must be an instance of `scipy.stats.qmc.QMCEngine` or `None`.", ""], "stage": "construct", "value": "estimator|None", "doc": "A stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object of d dimensions, which the call moves on; None is a scrambled Halton sequence seeded by random_state."},
         "random_state", "device"],
-      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The draws, of size, then d where it is given."}]
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The draws, of size, then d where it is above 1."}]
     },
     {
       "name": "inverse_ppf", "entry": {"operation": 10},

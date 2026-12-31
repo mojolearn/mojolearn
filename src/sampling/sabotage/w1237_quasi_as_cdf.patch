@@ -1,10 +1,12 @@
-diff --git a/sampling/sampling_entry.mojo b/sampling/sampling_entry.mojo
---- a/sampling/sampling_entry.mojo
-+++ b/sampling/sampling_entry.mojo
-@@ -491,5 +491,5 @@
-         return
-     var points = List[Float64](length=n * d, fill=0.0)
-     seam_engine_points(Int(points.unsafe_ptr()), c.q[unsafe_offset=_I_ENGINE], n, d, c.seed())
--    table_at_points(t, Given(Int(points.unsafe_ptr()), n * d), c.moved(), S_PPF, wanted)
-+    table_at_points(t, Given(Int(points.unsafe_ptr()), n * d), c.moved(), S_CDF, wanted)  # SABOTAGE (w1237-quasi-as-cdf)
-     _ = len(points)  # (read through its address)
+diff --git a/sampling/draws.mojo b/sampling/draws.mojo
+--- a/sampling/draws.mojo
++++ b/sampling/draws.mojo
+@@ -290,7 +290,7 @@
+     var first = 0
+     while first < total:  # driver-loop: over the ranges of numbers (one unless they are very many)
+         var count = min(part, total - first)
+-        run.run[S_PPF](count, 100 * count, StepInts(a0=x + first, a1=answers, a2=held, a3=0, a4=-1))
++        run.run[S_CDF](count, 100 * count, StepInts(a0=x + first, a1=answers, a2=held, a3=0))  # SABOTAGE (w1237-quasi-as-cdf)
+         give(run, answers, count, wanted, first)
+         first += count
+
