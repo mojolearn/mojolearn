@@ -64,7 +64,7 @@ from optimize.quad_elementwise import (
     ElementAnswer, QUAD_COUNTING, QUAD_EPS_LOG, QuadSource, nsum_run, quad_default_rtol, tanhsinh_run,
 )
 from optimize.quad_rules import QUAD_MOST_NODES, newton_cotes_weights
-from optimize.quad_words import QC_AXIS, QC_PPOLY, QuadArgs
+from optimize.quad_words import QC_AXIS, QC_PPOLY, QC_RISING, QUAD_RUN, QuadArgs
 from optimize.quad_weights import (
     CC_NODES, WEIGHT_CAUCHY, WEIGHT_COS, WEIGHT_NONE, WEIGHT_SIN, QuadWeight, quad_weight_checks,
 )
@@ -113,6 +113,7 @@ comptime _I_WORD = 75
 comptime _I_RULE = 76
 comptime _I_LIMIT_GIVEN = 77
 comptime _I_ENDS = 78
+comptime _I_BREAKS = 79  # ppoly's x
 comptime _I_EXTRA = 84
 comptime _I_ATOL_GIVEN = 85
 comptime _I_RTOL_GIVEN = 86
@@ -1460,9 +1461,9 @@ def _laid[C: QuadColumn](mut c: C, at: Int, address: Int, count: Int, lent: Bool
 def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     """scipy.interpolate's `PPoly(c, x)(xnew, nu, extrapolate)`, one value a unit. The request: arrays 1 xnew, 2 c, 3 x;
     74 nu; 75 extrapolate (0 False, 1 True or None, 2 'periodic'); 76 how many of the values' axes come before the
-    points' in the answer; 77 and 78 the dtype words of xnew and c (core/device_write.mojo `on_device`: lent on the device by
-    a session, and the values stay there). A polynomial is linear in its coefficients, so complex128 ones are twice as many
-    real curves: one axis more, the last, that holds the two parts. The breakpoints are checked on the host."""
+    points' in the answer; 77, 78 and 79 the dtype words of xnew, c and x (core/device_write.mojo `on_device`: lent on the device
+    by a session, and the values stay there). A polynomial is linear in its coefficients, so complex128 ones are twice as many
+    real curves: one axis more, the last, that holds the two parts. The breakpoints are checked where they lie."""
     var new_there = on_device(q[unsafe_offset=_I_LIMIT_GIVEN])
     var c_there = on_device(q[unsafe_offset=_I_ENDS])
     var where = String("mojolearn.interpolate.ppoly")
@@ -1484,10 +1485,12 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
         raise Error("ValueError: polynomial must be at least of order 0")
     if shape[1] != breaks[0] - 1:
         raise Error("ValueError: number of coefficients != len(x)-1")
-    var x = _numbers(a, q, _A_HIGH)
-    for k in range(breaks[0]):  # admission: the breakpoints
-        if not (abs(x[k]) <= _INF) or (k > 0 and not (x[k] > x[k - 1])):
-            raise Error("ValueError: " + where + ": x must be finite and strictly increasing")
+    var x_there = on_device(q[unsafe_offset=_I_BREAKS])
+    if not x_there:
+        var x = _numbers(a, q, _A_HIGH)
+        for k in range(breaks[0]):  # admission: the breakpoints
+            if not (abs(x[k]) <= _INF) or (k > 0 and not (x[k] > x[k - 1])):
+                raise Error("ValueError: " + where + ": x must be finite and strictly increasing")
     var nu = q[unsafe_offset=_I_LIMIT]
     if nu < 0:
         raise Error("ValueError: Order of derivative cannot be negative")
@@ -1518,7 +1521,7 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     var x_at = held
     var new_at = held + breaks[0]
     var out_at = new_at + count
-    var kept = LentAnswers((new_there or c_there) and size > 0)
+    var kept = LentAnswers((new_there or c_there or x_there) and size > 0)
     var fields = List[ResultArray]()
     var dst = 0
     if kept.there:
@@ -1528,10 +1531,19 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
         dst = f5_addr(y)
         fields.append(y^)  # (the field's words do not move with it)
     var c = C(List[UInt64]())
+    var end = out_at + (2 * size if before > 1 else size)
+    var runs = (breaks[0] + QUAD_RUN - 1) // QUAD_RUN if x_there else 0
+    if size > 0 or x_there:
+        c.room(0, end + runs)
+        _laid(c, x_at, a[unsafe_offset=_A_HIGH], breaks[0], x_there)
+    if x_there:  # (lane w1281) the same check where the breakpoints lie: one word a run comes home
+        c.run[QC_RISING](runs, 0, 4 * QUAD_RUN, QuadArgs(x_at, breaks[0], end))
+        var rises = c.take(end, runs)
+        for r in range(runs):  # admission: the runs of breakpoints
+            if rises[r] == 0:
+                raise Error("ValueError: " + where + ": x must be finite and strictly increasing")
     if size > 0:
-        c.room(0, out_at + (2 * size if before > 1 else size))
         _laid(c, 0, a[unsafe_offset=_A_LOW], held, c_there)
-        c.put_array(x_at, a[unsafe_offset=_A_HIGH], breaks[0])
         _laid(c, new_at, a[unsafe_offset=_A_POINTS], count, new_there)
         c.run[QC_PPOLY](size, 0, 8 * shape[0] + 60, QuadArgs(0, x_at, new_at, out_at, shape[0], shape[1], values,
                                                              min(nu, shape[0]), q[unsafe_offset=_I_WORD]))

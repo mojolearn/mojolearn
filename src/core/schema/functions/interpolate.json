@@ -13,7 +13,7 @@
       "entry_result": true,
       "arrays": [
         {"name": "c", "role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "device_read": ["F64", "C128"], "dtype_pack": {"int": 78}, "doc": "The coefficients, real or complex, (k, m, ...), the highest power first."},
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The breakpoints, (m + 1,), strictly increasing."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "device_read": ["F64"], "dtype_pack": {"int": 79}, "doc": "The breakpoints, (m + 1,), strictly increasing."},
         {"name": "xnew", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "device_read": ["F64"], "dtype_pack": {"int": 77}, "doc": "Where to evaluate, any shape."}
       ],
       "params": [
