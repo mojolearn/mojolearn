@@ -1,7 +1,7 @@
 diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
 --- a/autograd/program_vmap.mojo
 +++ b/autograd/program_vmap.mojo
-@@ -911,7 +911,7 @@
+@@ -991,7 +991,7 @@
                  needed -= 1
              var text = String("")
              if _json_text(doc, v, text):

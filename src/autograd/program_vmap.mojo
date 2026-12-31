@@ -27,7 +27,8 @@ beside each rule below). The rule a node took is the report's (`VmapResult.rule`
           operand is given its missing axes BEHIND the units' axis (a reshape: a view). THE SAME BITS A UNIT: word t of
           the value is a function of word t of each operand (the declarations' own meaning).
   RULE_B  the operation has an axis, or leading axes, of its own: the recorded words are rewritten for one more
-          leading axis and the kernel is the operation's own. Each rule states what it writes.
+          leading axis and the kernel is the operation's own. Each rule states what it writes. A convolution, a pool
+          and the class loss have a batch axis already: the units are folded into it (two views around the one node).
   RULE_C  a call of a public function whose schema row declares "elementwise" (the stamp OPN_ELEMENTWISE,
           autograd/program_calls.mojo): the recorded node. Behind GRAPH_FUNCTION_POINTS, the same word and the same
           premise as the solvers' replay over many points (that file's note: the rows' declarations are not run yet).
@@ -71,6 +72,22 @@ made from that unit's words by the same operations in the same order. DECIDED BY
     the unit's elements are folded in the mapped product's order. Both orders are the same on the host and on every
     vendor (the rule reads the shape alone), so the mapped program's bits are one version's on every column; the
     mapped route (one launch) stays.
+  A CONVOLUTION, THE UNITS FOLDED INTO ITS BATCH (lane w1301c; read: autograd/rankn_conv.mojo `_rankn_conv`): its
+    im2col and its output launch move words and add the bias an element (a unit's words from that unit's words); its
+    product is ONE GEMM of (N OH OW) rows by K = C KH KW terms (`rn_conv_gemm`: the launch decides the split by
+    `gemm_split_shape(rows, out_channels, K)`), so it is THE PRODUCT'S RULE above with the unit's rows N OH OW against
+    the mapped rows units * N OH OW: the same bits a unit for K <= 64 and wherever the split rule answers alike for
+    both row counts, else BITS CHANGE against the unmapped program, the same on the host and every vendor. A grouped
+    convolution's product is the batched kernel's one chain a word (OP_RN_BMM): THE SAME BITS. Session.conv2d never
+    takes the direct route (autograd/rankn_conv_direct.mojo is the 3-D convolutions').
+  A POOL: THE SAME BITS (a window's maximum, or its sum in tap order over a constant divisor: a word of its own window).
+  THE CLASS LOSS, THE UNITS FOLDED INTO ITS ROWS (lane w1301c): with reduction 'none' THE SAME BITS (a row's loss is made
+    from that row). With 'mean' and 'sum' of FLOAT codes (the fused node, autograd/tape.mojo `cross_entropy_classes`:
+    "the same row term, the same fold, the same factor identical_div(1, rows)"): THE SAME BITS, by the sum's rule above.
+    With ids (int32 words: autograd/ce_classes_body.mojo `slo_class_loss`) the unmapped 'sum' is one fold of rows *
+    classes terms and its 'mean' that sum divided by the kept count, where the folded form sums each row's classes,
+    then the unit's rows, times 1 / rows: BITS CHANGE against the unmapped program (another association of the same
+    terms; the same on the host and every vendor). The folded form (one launch) stays, on every column together.
 
 A BOUND BASIS (`basis`): one input of p is no input of the mapped program; its units are the rows of the identity
 matrix of its element count, made by nodes (full, cumsum, full, cumsum, a comparison, a reshape). The Jacobians
@@ -163,6 +180,14 @@ comptime _LOG_SOFTMAX_N = 43
 comptime _ANY_ALL = 74
 comptime _CUMSUM = 75
 comptime _RMS_NORM = 77
+# lane w1301c: the operations folded into their own batch axis (autograd/ops_api.mojo OPS_CROSS_ENTROPY, OPS_CONV2D,
+# OPS_MAXPOOL2D, OPS_AVGPOOL2D; autograd/session_ops_conv.mojo OPS_CONV1D, OPS_CONV2D_ND: the same numbers)
+comptime _CROSS_ENTROPY = 28
+comptime _CONV2D = 44
+comptime _MAXPOOL2D = 45
+comptime _AVGPOOL2D = 46
+comptime _CONV1D = 130
+comptime _CONV2D_ND = 131
 
 
 struct VmapResult(Movable):
@@ -607,7 +632,62 @@ def shape_of_node(p: OpsProgram, k: Int, shapes: List[ShapeN], known: List[Bool]
         if s.ndim > 2:
             return s.with_last(outputs)
         return ShapeN.matrix(s.rows(), outputs)
+    # lane w1301c: the convolutions, the two pools and the class loss (what their folded forms' reshapes need)
+    if (code == _CONV2D or code == _CONV1D or code == _CONV2D_ND) and (operands == 2 or operands == 3):
+        var answer = _conv_answer(code, s, shapes[places[1]], ints)
+        found = True
+        return answer
+    if (code == _MAXPOOL2D or code == _AVGPOOL2D) and operands == 1 and ni >= 2:
+        # [kernel, stride] over (N, C, H, W): no padding, the size rounded down (autograd/rankn_conv.mojo `_pool_block`)
+        if s.ndim != 4 or ints[0] < 1 or ints[1] < 1 or s.d[2] < ints[0] or s.d[3] < ints[0]:
+            raise Error("a pool takes x (N, C, H, W) and a window that fits it")
+        var dims: List[Int] = [s.d[0], s.d[1], (s.d[2] - ints[0]) // ints[1] + 1, (s.d[3] - ints[0]) // ints[1] + 1]
+        found = True
+        return rn_shape(dims, "pool")
+    if code == _CROSS_ENTROPY and operands >= 2 and ni >= 1 and s.ndim >= 2:
+        # [reduction: 0 mean, 1 sum, 3 none, ...]: one number as the matrix (1, 1), or the losses in the logits'
+        # leading shape (autograd/ops_api.mojo OPS_CROSS_ENTROPY: `slo_leading_shape`)
+        found = True
+        if ints[0] != 3:
+            return ShapeN.matrix(1, 1)
+        var dims = List[Int]()
+        for a in range(s.ndim - 1):  # small-loop(a shape's axes)
+            dims.append(s.d[a])
+        return rn_shape(dims, "cross_entropy")
     return ShapeN.scalar()
+
+
+def _conv_answer(code: Int, sx: ShapeN, sw: ShapeN, ints: List[Int]) raises -> ShapeN:
+    """The shape of a convolution's answer from its operands' shapes and its recorded words (lane w1301c). The words
+    (autograd/ops_api.mojo OPS_CONV2D: [stride, padding, groups (optional)], both axes alike, taps one apart;
+    autograd/session_ops_conv.mojo: conv1d [stride, padding, dilation, groups], conv2d with per-axis words [stride h,
+    stride w, padding h, padding w, dilation h, dilation w, groups]); x (N, C, spatial...), the weight (out_channels,
+    C / groups, kernel...): (N, out_channels, (size + 2 padding - dilation (kernel - 1) - 1) // stride + 1 an axis).
+    Raises for words the session would refuse."""
+    var spatial = 1 if code == _CONV1D else 2
+    if sx.ndim != spatial + 2 or sw.ndim != spatial + 2:
+        raise Error("a convolution takes x and a weight of the same rank")
+    if (code == _CONV2D and len(ints) < 2) or (code == _CONV1D and len(ints) != 4) or (code == _CONV2D_ND and len(ints) != 7):
+        raise Error("a convolution's words are its strides, pads, tap spacings and groups")
+    var dims: List[Int] = [sx.d[0], sw.d[0]]
+    for a in range(spatial):  # small-loop(the spatial axes: one or two)
+        var step = ints[0]
+        var pad = ints[1]
+        var gap = 1
+        if code == _CONV1D:
+            gap = ints[2]
+        elif code == _CONV2D_ND:
+            step = ints[a]
+            pad = ints[2 + a]
+            gap = ints[4 + a]
+        if step < 1 or pad < 0 or gap < 1:
+            raise Error("a convolution needs stride >= 1, padding >= 0 and dilation >= 1")
+        var span = gap * (sw.d[2 + a] - 1) + 1
+        var size = sx.d[2 + a] + 2 * pad
+        if size < span:
+            raise Error("a convolution's kernel is larger than its padded input")
+        dims.append((size - span) // step + 1)
+    return rn_shape(dims, "conv")
 
 
 def _shape_if_said(p: OpsProgram, k: Int, shapes: List[ShapeN], known: List[Bool], values: Int, mut found: Bool) -> ShapeN:
@@ -1263,6 +1343,63 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
         ints[0] = rn_normalize_axis(ints[0], m.shapes[x].ndim) + 1
         rule = RULE_B
         return m.put(code, refs, ints)
+    if (all_known and m.bat[x] and (code == _CONV2D or code == _CONV1D or code == _CONV2D_ND or code == _MAXPOOL2D
+                                    or code == _AVGPOOL2D)):
+        # A CONVOLUTION AND A POOL, THE UNITS FOLDED INTO THE OPERATION'S OWN BATCH AXIS (lane w1301c): x (units, N, C,
+        # ...) read as (units * N, C, ...) (a view), the recorded node once on it with the weight and the bias as they
+        # are (not mapped: a mapped weight is another convolution a unit, written once a unit), and its answer read as
+        # (units, N, out_channels, ...) (a view): the answer's shape is `shape_of_node`'s. One im2col, one product and
+        # one output launch for all units where the form written once a unit has three a unit. BITS: the module note.
+        var others = False
+        for j in range(1, operands):  # small-loop(a node's operands)
+            others = others or m.bat[places[j]]
+        var s = m.shapes[x]
+        var found = False
+        var answer = _shape_if_said(p, k, m.shapes, m.known, m.values, found)
+        if found and not others and s.ndim >= 3:
+            var inner = List[Int]()
+            for a in range(1, s.ndim):  # small-loop(a shape's axes)
+                inner.append(s.d[a])
+            refs[0] = m.reshaped(refs[0], inner)
+            var folded = program_copy_node(p, k, m.q, refs)
+            rule = RULE_B
+            return m.reshaped(folded, answer.dims())
+    if (all_known and code == _CROSS_ENTROPY and operands == 2 and ni >= 1
+            and (ints[0] == 0 or ints[0] == 1 or ints[0] == 3) and (ni < 4 or (ints[1] == 0 and ints[3] == 0))):
+        # THE CLASS LOSS, THE UNITS FOLDED INTO ITS ROWS (lane w1301c): cross_entropy of logits (rows, classes) a unit
+        # against one class code a row (float codes or ids), without ignore_index and without class weights (with
+        # either, a unit's mean is over its own kept rows and weights: written once a unit). The logits as
+        # (units * rows, classes) and the codes as (units * rows, 1) (views), the loss with reduction 'none' (one
+        # launch of rows for all units), then the unit's own reduction along its rows, as an elementwise loss above.
+        # BITS: the module note.
+        var sz = m.shapes[x]
+        var sc = m.shapes[places[1]]
+        if sz.ndim >= 2 and sc.count() * sz.d[sz.ndim - 1] == sz.count():
+            var classes: List[Int] = [sz.d[sz.ndim - 1]]
+            var one_code: List[Int] = [1]
+            var logits_units = m.lifted(x)
+            var codes_units = m.lifted(places[1])
+            var logits_rows = m.reshaped(logits_units, classes)
+            var codes_rows = m.reshaped(codes_units, one_code)
+            var both: List[Int] = [logits_rows, codes_rows]
+            var words = ints.copy()
+            words[0] = 3
+            var each = program_copy_words(p, k, m, both, words)
+            rule = RULE_B
+            if ints[0] == 3:
+                var leading = List[Int]()
+                for a in range(sz.ndim - 1):  # small-loop(a shape's axes)
+                    leading.append(sz.d[a])
+                return m.reshaped(each, leading)
+            var by_unit: List[Int] = [sc.count()]
+            var laid = m.reshaped(each, by_unit)
+            var along: List[Int] = [1, 1]
+            var operand: List[Int] = [laid]
+            var reduced = m.put(OPC_MEAN_N if ints[0] == 0 else OPC_SUM_N, operand, along)
+            var one: List[Int] = [1, 1]
+            if m.known[value]:
+                one = m.shapes[value].dims()
+            return m.reshaped(reduced, one)
 
     # ---- a call of a public function
     if code == OPC_FUNCTION_OUTPUT and operands == 1 and places[0] >= p.n_in and places[0] < m.values:
