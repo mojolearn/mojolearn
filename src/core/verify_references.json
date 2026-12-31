@@ -353,6 +353,9 @@
     "sampling": {},
     "odr": {},
     "sparsearrays": {},
+    "constants": {},
+    "fileio": {},
+    "plots": {},
     "fem": {}
   },
   "lanes": {
