@@ -99,7 +99,7 @@ from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_sc
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_HOME_HANDOFF
 from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_W_FIT
 from core.admitted_weights import WEIGHTS_WORDS_NEGATIVE
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_fit, member_handoff_free, member_handoff_new, member_handoff_route,
     member_x_word, member_handoff_finite, member_handoff_marks, member_word_view, member_handoff_enter,
@@ -1771,6 +1771,8 @@ def _density_member(operation: Int, address: Int) raises -> Int:
                     # (n_samples 0: scikit-learn's (0, features) answer, an empty field: MEMBER_ROWS_EMPTY)
                     call[].dst.rows = n if n > 0 else MEMBER_ROWS_EMPTY
                     call[].out_cols = held[].features
+                    if (call[].route.flags & KDE_CAP_RESIDENT) != 0 and member_handoff_route(call[].route):
+                        member_second_there(call)  # (the draws in a slot of a caller that keeps them there)
             return 0
         # The kind: the state's, else NEW word 0. DBSCAN predict: int32
         # labels; KernelDensity score_samples: float32 log densities.
@@ -1836,7 +1838,9 @@ def density_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
         var word = 0
         try:
-            if left.given and operation == MEMBER_OP_SCORE_SAMPLES:  # (KernelDensity's; lane w1132c)
+            if left.given and (operation == MEMBER_OP_SCORE_SAMPLES  # (KernelDensity's; lane w1132c)
+                               or (operation == MEMBER_OP_PREDICT and call[].block == KDE_SAMPLE
+                                   and (call[].flags & MEMBER_FAMILY_QUERY) != 0)):  # (and its draws)
                 left.open_slot(call)
             elif left.given and not left.open_codes(call):  # (a DBSCAN predict's labels in an int32 slot)
                 left.refuse(_EST, True)

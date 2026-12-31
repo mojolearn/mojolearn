@@ -2323,8 +2323,12 @@ def gaussian_mixture_sample(
     n_samples: Int,
     seed: UInt64,
     mut labels: List[Int32],
+    x_word: Int = 0,
+    labels_word: Int = 0,
 ) raises -> List[Float32]:
-    """`sample(n_samples)`, scikit-learn `_base.py` `BaseMixture.sample`:
+    """`x_word`, `labels_word` below 0 (both or neither): the caller's hand-off slots, a float32 one and an int32 one, which take
+    the rows and the components; nothing comes home then, and the list returned and `labels` are empty.
+    `sample(n_samples)`, scikit-learn `_base.py` `BaseMixture.sample`:
     `n_samples x n_features` float32 rows grouped by component ascending,
     and `labels` (length `n_samples`) filled with each row's component.
 
@@ -2344,7 +2348,9 @@ def gaussian_mixture_sample(
     # the components go up from the tally list itself; `labels` takes it
     ctx.enqueue_copy(dst_buf=dcomp, src_ptr=rows.unsafe_ptr())
     ctx.synchronize()
-    labels = rows.copy()
+    var there = x_word < 0
+    if not there:
+        labels = rows.copy()
     ctx.enqueue_function[gmm_sample_kernel](
         dx.unsafe_ptr(),
         dcomp.unsafe_ptr(),
@@ -2357,8 +2363,13 @@ def gaussian_mixture_sample(
         grid_dim=((n_samples + GMM_SAMPLE_TPB - 1) // GMM_SAMPLE_TPB, 1, 1),
         block_dim=(GMM_SAMPLE_TPB, 1, 1),
     )
-    ctx.synchronize()
-    var out = _download(ctx, dx, n_samples * d)
+    var out = List[Float32]()
+    if there:
+        fold_x_store_into(ctx, x_word, dx, n_samples * d)  # device to device; waits
+        fold_x_store_into(ctx, labels_word, dcomp, n_samples)
+    else:
+        ctx.synchronize()
+        out = _download(ctx, dx, n_samples * d)
     _ = rows^
     _ = dcomp^
     _ = dmeans^

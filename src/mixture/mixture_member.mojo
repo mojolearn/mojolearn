@@ -141,7 +141,7 @@ from core.fold_x_word import fold_x_slot
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
 from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X, VARIANTS_CAP_RESIDENT  # (`_ext_route`)
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, MemberHandedSecond, member_second_there
 from core.member_predict_dst import MemberLeft, member_call_at
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_input, member_handoff_route, member_word_view, member_x_word,
@@ -543,6 +543,8 @@ def _sample_outputs(slot: _Slot, call: _Call):
     if n >= 1:
         call[].dst.rows = n
         call[].out_cols = slot[].features
+        if member_handoff_route(call[].route):
+            member_second_there(call)  # (both outputs in slots of a caller that keeps them there)
 
 
 def _sample(slot: _Slot, call: _Call) raises:
@@ -621,13 +623,18 @@ def _sample(slot: _Slot, call: _Call) raises:
         raise Error("RuntimeError: mojolearn core: the GaussianMixture sample entry accepted n_samples=" + String(n))
     var rows = max(n, 1)
     _destination(call, rows, d, MEMBER_F32, "the sample buffer")
-    if not call[].y.dense_host(MEMBER_I32) or call[].y.rows != rows or call[].y.cols != 1:
-        raise Error("ValueError: the component buffer holds " + String(rows) + " x 1 int32 values")
-    # ORDER MATCHES bindings/_mojolearn_mixture.mojo::_rebuild_model (the sample entry's model prefix).
-    var request = GmmScoreRequest(weights_at, means_at, Int(slot[].covariances.unsafe_ptr()), precisions_at,
-        log_det_at, 0, call[].dst.data, k, d,
-        Int(slot[].scalars[0]), slot[].scalars[1] != 0.0, n, slot[].scalars[2])
-    GmmDriver(call[].route.entry.call).sample(request, call[].y.data, seed)
+    var second = MemberHandedSecond(call)  # (the components in an int32 slot, where the rows are in one; else nothing)
+    try:
+        if not call[].y.dense_host(MEMBER_I32) or call[].y.rows != rows or call[].y.cols != 1 or (
+                (call[].y.data < 0) != (call[].dst.data < 0)):
+            raise Error("ValueError: the component buffer holds " + String(rows) + " x 1 int32 values")
+        # ORDER MATCHES bindings/_mojolearn_mixture.mojo::_rebuild_model (the sample entry's model prefix).
+        var request = GmmScoreRequest(weights_at, means_at, Int(slot[].covariances.unsafe_ptr()), precisions_at,
+            log_det_at, 0, call[].dst.data, k, d,
+            Int(slot[].scalars[0]), slot[].scalars[1] != 0.0, n, slot[].scalars[2])
+        GmmDriver(call[].route.entry.call).sample(request, call[].y.data, seed)
+    finally:
+        second.close(call)
 
 
 def _score_mean(slot: _Slot, call: _Call) raises:
@@ -1256,11 +1263,14 @@ def mixture_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         var given = member_call_at(address)
         var handed = MemberHanded(given, operation, "GaussianMixture", False, True)
         var left = MemberHandedDst(given, operation)
+        var draws = operation == MEMBER_OP_PREDICT and given[].block == MIXTURE_SAMPLE and left.given
         var word = 0
         try:
             # the resident scoring form writes the slot (mixture/gmm_entries.mojo `_gmm_score_device_run`; host rows go up
             # into a slot of this call first, `_score_rows`), or the option route's own state does (`_ext_query`)
-            if not left.open_codes(given):  # (lane w1132b: predict's components in an int32 slot, by the same two)
+            if draws:  # (sample's rows, in a float32 slot: no classes)
+                left.open_slot(given)
+            elif not left.open_codes(given):  # (lane w1132b: predict's components in an int32 slot, by the same two)
                 left.refuse(_EST, operation == MEMBER_OP_PREDICT)
                 left.open_slot(given)
             word = _mixture_member(operation, address)
