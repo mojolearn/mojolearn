@@ -1,5 +1,5 @@
 {
-  "source": "lane w788 (2026-12-23): stats.qmc.Sobol to 21,201 dimensions and 64 bits, against SciPy 1.18.1 (scipy/stats/_qmc.py Sobol). The answers past dimension 37 are SciPy's own points, written here by `python3 tools/ops/gen_sobol_table.py --fill`; the others are worked by hand.",
+  "source": "lane w788 (2026-12-23): stats.qmc.Sobol to 21,201 dimensions and 64 bits, against SciPy 1.18.1 (scipy/stats/_qmc.py Sobol). The answers past dimension 37 are SciPy's own points, which tools/tests/test_gen_sobol_table.py compares them with; the others are worked by hand.",
   "cases": [
     {"name": "w788_sobol_last_dimensions",
      "fixture": "Sobol(21201, scramble=False), point 174762, whose Gray code is eighteen ones: each coordinate is the exclusive or of the first eighteen directions, every initial number of a polynomial of degree 18 among them. SciPy's own point at dimensions 38, 1111, 2000, 4000, 8000, 12000, 16000, 20000, 21200 and 21201",

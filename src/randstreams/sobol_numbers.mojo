@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SOBOL'S NUMBERS PAST THE COMPILED DIMENSIONS (lane w788, 2026-12-23): the primitive polynomial and the initial
-direction numbers of dimensions 2 to 21,201 (S. Joe and F. Y. Kuo's new-joe-kuo-6.21201, as SciPy ships them), 1.6 MB, a
+direction numbers of dimensions 2 to 21,201 (S. Joe and F. Y. Kuo's new-joe-kuo-6.21201), 1.6 MB, a
 data file beside the packaged models (core/package_models.mojo `package_model_path` finds it as it finds those), written
 with its size and sha256 (randstreams/sobol_file.mojo) by tools/ops/gen_sobol_table.py. randstreams/qmc.mojo `sobol_table`
 is the one reader; dimensions up to 37 never come here.
