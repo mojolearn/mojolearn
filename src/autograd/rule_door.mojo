@@ -121,6 +121,13 @@ comptime RULE_FIT_Y = 6
 #: (audit w1120d) a target y alone among the tensors of a fit that require a gradient, with other arguments beside it (a dosing
 #: record's AMT, EVID ..: nlme/rule_rows_nlme.mojo); the node's last input
 comptime RULE_FIT_Y_KEYED = 7
+#: any other fit whose arrays are all plain tensors of the session (a fitter's durations, events and weights; the counts a
+#: transformer weighs): EVERY one of them, those that require no gradient too, is one of the node's last inputs, and the rule's
+#: values name them: "@fit:<argument>", its place among them, and "@fit=<argument>", the other values the fit was called with
+#: (autograd/member_rule_kit.mojo `member_fit_input`, `member_fit_value`)
+comptime RULE_FIT_NAMED = 8
+comptime RULE_FIT_INPUT = "@fit:"
+comptime RULE_FIT_VALUE = "@fit="
 comptime RULE_FIT_SETTINGS = 16
 #: the name of a kernel's theta among the settings a state was made with as tensors (clone_with_theta)
 comptime RULE_FIT_THETA = "@theta"

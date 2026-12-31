@@ -13,6 +13,7 @@ from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_ma
 from autograd.function_rule_kit import RULE_GT as _RULE_GT, RULE_LT as _RULE_LT  # lane w1100 (`member_link_pull`)
 from autograd.function_rule_kit import RULE_EQ as _RULE_EQ, RULE_NE as _RULE_NE
 from autograd.rankn import ShapeN
+from autograd.rule_door import RULE_FIT_INPUT, RULE_FIT_NAMED, RULE_FIT_VALUE
 from autograd.rule_op_words import OPS_ROW_ADJOINT, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_SOFTMAX  # lane w1110
 
 #: the session operations the kit has no method for (autograd/ops_api.mojo OPS_*)
@@ -136,6 +137,29 @@ def member_refuse_unsettled(mut r: RuleBuild, unsettled: Int, whole: Int, a: Int
 #: the name of the theta a kernel was cloned with among the settings a state depends on (autograd/ops_api.mojo `_member_take`):
 #: no construction has a parameter of this name (a copula's own setting is "theta")
 comptime MEMBER_FIT_THETA = "@theta"
+
+
+def member_fit_named(call: RuleCall) -> Bool:
+    """Whether the call's state was fitted on tensors that the node names one by one (autograd/rule_door.mojo RULE_FIT_NAMED)."""
+    return call.whole("@fit", 0) == RULE_FIT_NAMED
+
+
+def member_fit_input(call: RuleCall, name: String) -> Int:
+    """The node's input that holds argument `name` of the state's fit, -1 where the fit was given none: the fit's tensors are the
+    node's last inputs, in the order the values "@fit:.." count them."""
+    var count = 0
+    var place = -1
+    for k in range(len(call.keys)):  # small-loop(the node's named values)
+        if call.keys[k].startswith(RULE_FIT_INPUT):
+            count += 1
+            if String(call.keys[k][byte=5:]) == name:
+                place = Int(call.values[k].integer)
+    return len(call.in_shapes) - count + place if place >= 0 else -1
+
+
+def member_fit_value(call: RuleCall, name: String) -> Int:
+    """The place in the node's values of the other value `name` the state's fit was called with ("@fit=.."), -1: none."""
+    return call.at(String(RULE_FIT_VALUE) + name)
 
 
 def member_setting_refuse(call: RuleCall, mut r: RuleBuild) raises -> Bool:
