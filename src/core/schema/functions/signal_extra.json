@@ -36,21 +36,21 @@
   "functions": [
     {
       "name": "iirnotch",
-      "doc": "A second-order filter that removes one frequency (scipy.signal.iirnotch): (b, a). float64, the same on every machine. Raises ValueError when w0 is not between 0 and fs / 2. Example: iirnotch(0.5, 1) is ([0.5, 0, 0.5], [1, 0, 0]).",
+      "doc": "A second-order filter that removes one frequency (scipy.signal.iirnotch): (b, a). A small computation in float64 on the CPU whatever device is given; the same on every machine. Raises ValueError when w0 is not between 0 and fs / 2. Example: iirnotch(0.5, 1) is ([0.5, 0, 0.5], [1, 0, 0]).",
       "signature": ["w0", "Q", "fs", "*", "device"], "fixed": [{"int": 70, "value": 1}],
       "entry": {"operation": 0}, "arrays": [], "params": ["w0", "Q", "fs", "device"],
       "outputs": [{"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator."}, {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator."}]
     },
     {
       "name": "iirpeak",
-      "doc": "A second-order filter that keeps one frequency (scipy.signal.iirpeak): (b, a). float64, the same on every machine. Example: iirpeak(0.5, 1) is ([0.5, 0, -0.5], [1, 0, 0]).",
+      "doc": "A second-order filter that keeps one frequency (scipy.signal.iirpeak): (b, a). A small computation in float64 on the CPU whatever device is given; the same on every machine. Example: iirpeak(0.5, 1) is ([0.5, 0, -0.5], [1, 0, 0]).",
       "signature": ["w0", "Q", "fs", "*", "device"], "fixed": [{"int": 70, "value": 1}],
       "entry": {"operation": 1}, "arrays": [], "params": ["w0", "Q", "fs", "device"],
       "outputs": [{"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator."}, {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator."}]
     },
     {
       "name": "iircomb",
-      "doc": "A comb filter that removes ('notch') or keeps ('peak') w0 and its multiples (scipy.signal.iircomb): (b, a). fs must be a multiple of w0. pass_zero sets the comb's teeth at 0 or between. float64, the same on every machine. Example: iircomb(0.5, 2) has b [0.5, 0, 0, 0, -0.5] and a [1, 0, 0, 0, 0].",
+      "doc": "A comb filter that removes ('notch') or keeps ('peak') w0 and its multiples (scipy.signal.iircomb): (b, a). fs must be a multiple of w0. pass_zero sets the comb's teeth at 0 or between. A small computation in float64 on the CPU whatever device is given; the same on every machine. Example: iircomb(0.5, 2) has b [0.5, 0, 0, 0, -0.5] and a [1, 0, 0, 0, 0].",
       "signature": ["w0", "Q", "ftype", "fs", "*", "pass_zero", "device"], "fixed": [{"int": 70, "value": 1}],
       "entry": {"operation": 2}, "arrays": [],
       "params": ["w0", "Q",
@@ -63,7 +63,7 @@
     },
     {
       "name": "gammatone",
-      "doc": "A gammatone filter, a model of the ear's response at one frequency (scipy.signal.gammatone): (b, a), of gain 1 there. ftype 'fir' samples the impulse response (order 4 and 0.015 fs taps, at least 15, when not given), 'iir' is Slaney's fourth-order digital filter, which has no order or numtaps to choose: giving one is a warning. float64, the same on every machine.",
+      "doc": "A gammatone filter, a model of the ear's response at one frequency (scipy.signal.gammatone): (b, a), of gain 1 there. ftype 'fir' samples the impulse response (order 4 and 0.015 fs taps, at least 15, when not given), 'iir' is Slaney's fourth-order digital filter, which has no order or numtaps to choose: giving one is a warning. A small computation in float64 on the CPU whatever device is given; the same on every machine.",
       "signature": ["freq", "ftype", "order", "numtaps", "fs", "*", "device"],
       "entry": {"operation": 3}, "arrays": [],
       "params": [
@@ -139,7 +139,7 @@
       "name": "czt_points",
       "doc": "The points where the chirp z-transform is taken, a w^-k for k below m (scipy.signal.czt_points); without w, m points around the unit circle. complex128, the same on every machine. Example: czt_points(4) is [1, 1j, -1, -1j].",
       "signature": ["m", "w", "a", "*", "device"],
-      "entry": {"operation": 8},
+      "entry": {"operation": 8}, "device_answers": {"int": 69},
       "arrays": [{"like": "first_number", "name": "w", "optional": true, "doc": "The ratio between two points, one number; None is exp(-2j pi / m)."}, {"like": "second_number", "name": "a", "optional": true, "doc": "The first point, one number; None is 1."}],
       "params": [{"name": "m", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "How many points."}, "device"],
       "outputs": [{"name": "points", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The points, (m,)."}]

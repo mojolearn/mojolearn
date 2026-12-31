@@ -18,8 +18,8 @@ element and no idle ones."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import dcanon, dto_f32
-from core.device_lent import device_answer_end, device_view
-from core.fn_entry_kit import FN_F32, FN_F64
+from core.device_lent import LentAnswers, device_answer_end, device_view
+from core.fn_entry_kit import FN_F32, FN_F64, FnResult
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.neural_context import process_ctx
@@ -238,6 +238,18 @@ struct DesignRun[DEVICE: Bool](Movable):
             _ = part^  # read by the launch or the copy above
         else:
             raise Error("RuntimeError: mojolearn core: a host run has no answer on a device")
+
+    def vector(mut self, at: Int, count: Int, mut fields: FnResult, mut stay: LentAnswers) raises:
+        """The `count` words from `at` on as field 0 of the call, float64: on the device where `stay` keeps the call's answers there
+        (the caller hands them to `fields`), else in host memory; waits."""
+        var dst = stay.alloc(fields, 0, [count])
+        if stay.there:
+            self.land(at, count, dst, FN_F64)
+            return
+        var made = self.take(at, count)
+        var to = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst)
+        for i in range(count):  # small-loop(a filter's taps)
+            to[unsafe_offset=i] = made[i]
 
     def address(self, at: Int) -> Int:
         """The device address of word `at`."""

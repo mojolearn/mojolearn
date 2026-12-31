@@ -7,15 +7,16 @@ one instance per column, for core/schema/functions/signal_extra.json. The reques
 reads them.
 
 WHERE EACH IS SERVED: findfreqs and abcd_normalize here, on the column; signal/extra_design.mojo (single filters made of a few
-numbers, no array taken, on the host whatever device is given, as their docs say; the points of a transform and a filter of two dimensions, on the column),
-signal/dual_window.mojo (a window's dual: on the column), signal/line_run.mojo (spline filters, smoother, ridge peaks,
+numbers, no array taken, on the host whatever device is given, as their docs say; the points of a transform and a filter of
+two dimensions, on the column), signal/dual_window.mojo (a window's dual: on the column), signal/line_run.mojo (spline filters, smoother, ridge peaks,
 synchrony: on the column), signal/taps_back.mojo (upfirdn's gradient in its taps: on the column),
 signal/lti_fn.mojo (the responses of discrete systems: on the column). CARE: once per call. No state."""
-from core.device_lent import on_device_array
+from core.device_lent import LentAnswers, on_device_array
 from core.fn_entry_kit import (
     FN_C128, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_text, fn_floats, fn_ints, fn_is_integer, fn_shape_text,
     fn_text,
 )
+from core.fn_words import fn_word_int
 from core.member_dtypes import MEMBER_BOOL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -241,20 +242,23 @@ def _one_number(x: FnArray, what: String, fname: String) raises -> C64:
 
 def _points[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """The points of a transform. czt_points: arrays 0 w, 1 a; word 0 m. The points() of the CZT and ZoomFFT objects, in the
-    words of their calls: 0 m given, 1 m, 4 n; arrays 1 w, 2 a; or list 0 fn, float 0 fs, word 3 endpoint."""
+    words of their calls: 0 m given, 1 m, 4 n; arrays 1 w, 2 a; or list 0 fn, float 0 fs, word 3 endpoint. Int 69 (the
+    schema's "device_answers"): the caller keeps the points on the device."""
     var made = mo_one(String("points"), FN_C128)
+    var stay = LentAnswers(DEVICE and fn_word_int(q, 69) != 0)
     if operation == SE_CZT_POINTS:
         var who = String("czt_points")
         spiral_points[DEVICE](mo_word(q, 0), _one_number(mo_array(a, q, 0), String("w"), who), a[unsafe_offset=0] != 0,
-                              _one_number(mo_array(a, q, 1), String("a"), who), made)
+                              _one_number(mo_array(a, q, 1), String("a"), who), made, stay)
     else:
         var m = mo_word(q, 1) if mo_word(q, 0) != 0 else mo_word(q, 4)
         if operation == SE_CZT_OBJECT_POINTS:
             var who = String("czt_apply_points")
             spiral_points[DEVICE](m, _one_number(mo_array(a, q, 1), String("w"), who), a[unsafe_offset=1] != 0,
-                                  _one_number(mo_array(a, q, 2), String("a"), who), made)
+                                  _one_number(mo_array(a, q, 2), String("a"), who), made, stay)
         else:
-            zoom_points[DEVICE](m, mo_list(a, q, 0), f[unsafe_offset=0], mo_word(q, 3) != 0, made)
+            zoom_points[DEVICE](m, mo_list(a, q, 0), f[unsafe_offset=0], mo_word(q, 3) != 0, made, stay)
+    stay.give(made)
     return made^
 
 

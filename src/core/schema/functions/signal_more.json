@@ -351,7 +351,7 @@
       "name": "unit_impulse",
       "doc": "An array of zeros with a one at idx (scipy.signal.unit_impulse): the first element (None), the middle ('mid'), or the place given, one number for every axis or one an axis. Example: unit_impulse(4, 2) is [0, 0, 1, 0].",
       "signature": ["shape", "idx", "dtype", "*", "device"],
-      "entry": {"operation": 20},
+      "entry": {"operation": 20}, "device_answers": {"int": 69},
       "texts": [{"param": "idx", "address": 11, "length": {"int": 65}}],
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
       "arrays": [],
@@ -367,7 +367,7 @@
       "name": "max_len_seq",
       "doc": "A maximum length sequence: the bits of a linear feedback shift register of nbits bits (scipy.signal.max_len_seq), 2**nbits - 1 of them before they repeat. state is the register's first bits (None: ones), length how many bits to make, taps the bits fed back (None: a set that gives the greatest length, nbits 2 to 32). The bits and the register after the last one are int8, as SciPy's. The same on every device. Example: max_len_seq(3)[0] is [1, 1, 1, 0, 1, 0, 0].",
       "signature": ["nbits", "state", "length", "taps", "*", "device"],
-      "entry": {"operation": 21},
+      "entry": {"operation": 21}, "device_answers": {"int": 69},
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
       "arrays": [],
       "params": [

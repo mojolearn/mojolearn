@@ -29,6 +29,7 @@ from core.device_lent import LentAnswers, on_device_array  # lane w890: an array
 from core.fn_entry_kit import (
     FN_C128, FN_C64, FN_F32, FN_F64, FN_I64, FnArray, FnF32, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_shape_text,
 )
+from core.fn_words import fn_word_int
 from signal.dual_window import ShortWindow, canonical_dual, twin, unit_combs
 from signal.more_request import mo_array, mo_axis, mo_is_complex, mo_numbers, mo_one, mo_window, mo_window_form, mo_word
 from signal.result_put import put_i64, put_int, put_number, put_vector
@@ -341,6 +342,8 @@ def _made[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) r
         var values = mo_window[DEVICE](a, q, f, length, mo_word(q, 9) != 0, String("ShortTimeFFT"))
         win = ShortWindow[DEVICE](FnArray(Int(values.unsafe_ptr()), FN_F64, List[Int](length=1, fill=length)), String("window"))
         _ = len(values)  # (its words are read above)
+        # int 69, the schema's "device_answers": the caller keeps the two windows on the device
+        win.t.stay.there = DEVICE and fn_word_int(q, 69) != 0
         dual = ShortWindow[DEVICE](0, False)
         hop = length - mo_word(q, 8)
     else:

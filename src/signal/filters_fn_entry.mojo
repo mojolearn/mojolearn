@@ -16,13 +16,15 @@ THE REQUEST (descriptor; borrowed until return):
   ints (FI_INTS): 9 k array k's rank, 9 k + 1 .. 9 k + 8 its extents (k = 0 .. 3), 36 + k its dtype; 40 N or numtaps,
     41 btype, 42 analog, 43 output (0 zpk, 1 ba, 2 sos), 44 the filter type (FT_*), 45 fs, 46 rp and 47 rs given,
     48 .. 50 the counts of lists 5 .. 7, 51 the window's form (0 None, 1 text, 2 a number), 52 its text's bytes,
-    53 input, nfreqs (0 None) or maxiter, 54 antisymmetric or grid_density, 55 rtype or remez's type, 56 pairing (-1 None)
+    53 input, nfreqs (0 None) or maxiter, 54 antisymmetric or grid_density, 55 rtype or remez's type, 56 pairing (-1 None),
+    57 firwin2, firls, remez: the caller keeps the taps on the device (the schema's "device_answers")
   floats (FI_FLOATS): 0 fs, 1 rp, gpass, wo, tol, ripple or a, 2 rs, gstop, bw or width, 3 k, 4 the window as a number
 THE RESULT: a RESULT this entry mints, its fields named as the row's outputs.
 
 SciPy 1.18.1's order of checks and its words where it has words. CARE: once per call. No state."""
 from std.math import ceil
 from core.d64_words import dsqrt64, dv, dw
+from core.device_lent import LentAnswers
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import (
     FN_C128, FN_F64, FN_I64, FnArray, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text, fn_text,
@@ -379,7 +381,8 @@ def _change_zpk[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P
 
 def _fir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     var numtaps = q[unsafe_offset=40]
-    var taps: List[Float64]
+    var r = _fields([String("taps")], [FN_F64])
+    var stay = LentAnswers(_DEVICE and fn_word_int(q, 57) != 0)
     if operation == FI_FIRWIN2:
         var nyq = 0.5 * _fs(q, f, 2.0)
         var window = List[Float64]()
@@ -388,14 +391,13 @@ def _fir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
             window = window_made[_DEVICE](window_named(fn_text(a[unsafe_offset=4], q[unsafe_offset=52]), String("firwin2")), numtaps, True)
         elif form != 0 and numtaps > 0:
             window = point_window[_DEVICE](WinSpec(WIN_KAISER, f[unsafe_offset=4], Float64(0), 1, False), numtaps, True)
-        taps = fir_sampled[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), q[unsafe_offset=53], window, q[unsafe_offset=54] != 0, nyq)
+        fir_sampled[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), q[unsafe_offset=53], window, q[unsafe_offset=54] != 0, nyq, r, stay)
     elif operation == FI_FIRLS:
-        taps = fir_least_squares[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), 0.5 * _fs(q, f, 2.0))
+        fir_least_squares[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), 0.5 * _fs(q, f, 2.0), r, stay)
     else:
-        taps = fir_equiripple[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), q[unsafe_offset=55], q[unsafe_offset=53], q[unsafe_offset=54],
-                                       _fs(q, f, 1.0))
-    var r = _fields([String("taps")], [FN_F64])
-    put_vector(r, 0, taps)
+        fir_equiripple[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), q[unsafe_offset=55], q[unsafe_offset=53], q[unsafe_offset=54],
+                                _fs(q, f, 1.0), r, stay)
+    stay.give(r)
     return r^
 
 

@@ -11,6 +11,7 @@ SciPy 1.18.1's formulas, order of checks and words. CARE: once per call. No stat
 from std.math import floor
 from core.d64_math import dtanpi
 from core.d64_words import dv, dw
+from core.device_lent import LentAnswers
 from core.fn_entry_kit import FnResult
 from core.special_ellip_d64 import sx_ellipk
 from signal.analog_design import acosh64, pow10m1
@@ -175,8 +176,9 @@ def band_stop_order(wp: Float64, ind: Int, passb: List[Float64], stopb: List[Flo
     return d0 / d1
 
 
-def spiral_points[DEVICE: Bool](m: Int, ratio: C64, has_ratio: Bool, start: C64, mut made: FnResult) raises:
-    """czt_points: start ratio^-k, k below m; without a ratio the m-th roots of one, times start. Into field 0."""
+def spiral_points[DEVICE: Bool](m: Int, ratio: C64, has_ratio: Bool, start: C64, mut made: FnResult, mut stay: LentAnswers) raises:
+    """czt_points: start ratio^-k, k below m; without a ratio the m-th roots of one, times start. Into field 0, on the device
+    where `stay` keeps the call's answers there."""
     if m < 1:
         raise Error("ValueError: Invalid number of CZT output points (" + String(m) + ") specified. "
                     + "m must be positive and integer type.")
@@ -194,16 +196,18 @@ def spiral_points[DEVICE: Bool](m: Int, ratio: C64, has_ratio: Bool, start: C64,
             bit = c64_mul(bit, bit)
             span *= 2
     var t = SampleTables(step^, List[UInt64](), first^, words^)
-    var dst = made.alloc(0, [m])
+    t.there = stay.there
+    var dst = stay.alloc(made, 0, [m])
     if has_ratio:
         samples_run[MC_SPIRAL, DType.uint64, 2, DEVICE](t, m, 300, dst)
     else:
         samples_run[MC_ROOT, DType.uint64, 2, DEVICE](t, m, 100, dst)
 
 
-def zoom_points[DEVICE: Bool](m: Int, fn_given: List[Float64], fs: Float64, endpoint: Bool, mut made: FnResult) raises:
+def zoom_points[DEVICE: Bool](m: Int, fn_given: List[Float64], fs: Float64, endpoint: Bool, mut made: FnResult,
+                              mut stay: LentAnswers) raises:
     """ZoomFFT's points: exp(2 pi i f / fs) at its m frequencies f of [f1, f2], each angle from its own frequency. Into
-    field 0."""
+    field 0, as `spiral_points`."""
     if len(fn_given) != 1 and len(fn_given) != 2:
         raise Error("ValueError: fn must be a scalar or 2-length sequence")
     if m < 1:
@@ -215,7 +219,8 @@ def zoom_points[DEVICE: Bool](m: Int, fn_given: List[Float64], fs: Float64, endp
     var step = (fn_given[len(fn_given) - 1] - f1) / Float64(m - 1 if endpoint else m)
     var line: List[UInt64] = [dw(f1), dw(step), dw(fs)]
     var t = SampleTables(List[UInt64](), List[UInt64](), line^, List[Int64]())
-    samples_run[MC_ARC, DType.uint64, 2, DEVICE](t, m, 100, made.alloc(0, [m]))
+    t.there = stay.there
+    samples_run[MC_ARC, DType.uint64, 2, DEVICE](t, m, 100, stay.alloc(made, 0, [m]))
 
 
 def _tap_words(taps: List[Float64]) -> List[UInt64]:

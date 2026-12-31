@@ -49,7 +49,7 @@
   "functions": [
     {
       "name": "iirfilter",
-      "doc": "Design an IIR filter of order N (scipy.signal.iirfilter): the analog lowpass prototype of ftype, moved to the band btype and, unless analog, to discrete time by the bilinear transform. The answer is b, a for output='ba', z, p, k for 'zpk' (z and p complex128), sos for 'sos'. rp is needed by 'cheby1' and 'ellip', rs by 'cheby2' and 'ellip'. Computed in float64. Example: iirfilter(1, 0.5, btype='low') is ([0.5, 0.5], [1, 0]).",
+      "doc": "Design an IIR filter of order N (scipy.signal.iirfilter): the analog lowpass prototype of ftype, moved to the band btype and, unless analog, to discrete time by the bilinear transform. The answer is b, a for output='ba', z, p, k for 'zpk' (z and p complex128), sos for 'sos'. rp is needed by 'cheby1' and 'ellip', rs by 'cheby2' and 'ellip'. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: iirfilter(1, 0.5, btype='low') is ([0.5, 0.5], [1, 0]).",
       "signature": ["N", "Wn", "rp", "rs", "btype", "analog", "ftype", "output", "fs", "*", "device"],
       "entry": {"operation": 0},
       "aux_counts": [{"address": 5, "count": {"int": 48}}],
@@ -73,7 +73,7 @@
     },
     {
       "name": "ellip",
-      "doc": "Design an elliptic (Cauer) filter of order N (scipy.signal.ellip): the steepest transition for a given ripple rp in the passband and attenuation rs in the stopband, both in dB. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. Computed in float64. Example: ellip(1, 3.0102999566398120, 40, 0.5) is approximately ([0.5, 0.5], [1, 0]).",
+      "doc": "Design an elliptic (Cauer) filter of order N (scipy.signal.ellip): the steepest transition for a given ripple rp in the passband and attenuation rs in the stopband, both in dB. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: ellip(1, 3.0102999566398120, 40, 0.5) is approximately ([0.5, 0.5], [1, 0]).",
       "signature": ["N", "rp", "rs", "Wn", "btype", "analog", "output", "fs", "*", "device"],
       "entry": {"operation": 1},
       "aux_counts": [{"address": 5, "count": {"int": 48}}],
@@ -91,7 +91,7 @@
     },
     {
       "name": "bessel",
-      "doc": "Design a Bessel (Thomson) filter of order N (scipy.signal.bessel): the flattest group delay in the passband. norm says what Wn means: 'phase' (the default) the frequency at the phase's midpoint, 'delay' a passband delay of 1 / Wn, 'mag' the -3 dB frequency. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. Computed in float64. Example: bessel(2, 1.0, analog=True, norm='delay') is ([3], [1, 3, 3]).",
+      "doc": "Design a Bessel (Thomson) filter of order N (scipy.signal.bessel): the flattest group delay in the passband. norm says what Wn means: 'phase' (the default) the frequency at the phase's midpoint, 'delay' a passband delay of 1 / Wn, 'mag' the -3 dB frequency. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: bessel(2, 1.0, analog=True, norm='delay') is ([3], [1, 3, 3]).",
       "signature": ["N", "Wn", "btype", "analog", "output", "norm", "fs", "*", "device"],
       "entry": {"operation": 2},
       "aux_counts": [{"address": 5, "count": {"int": 48}}],
@@ -111,7 +111,7 @@
     },
     {
       "name": "iirdesign",
-      "doc": "Design the IIR filter of least order that loses at most gpass dB in the passband wp and at least gstop dB in the stopband ws (scipy.signal.iirdesign). The band type follows from the edges: a lowpass has wp below ws, a bandpass its passband inside the stopband's edges. ftype is 'ellip', 'butter', 'cheby1' or 'cheby2'. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. Computed in float64. Example: iirdesign(0.2, 0.3, 1, 40, ftype='butter', output='sos').",
+      "doc": "Design the IIR filter of least order that loses at most gpass dB in the passband wp and at least gstop dB in the stopband ws (scipy.signal.iirdesign). The band type follows from the edges: a lowpass has wp below ws, a bandpass its passband inside the stopband's edges. ftype is 'ellip', 'butter', 'cheby1' or 'cheby2'. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. A small computation in float64 on the CPU whatever device is given: no array of data is involved. Example: iirdesign(0.2, 0.3, 1, 40, ftype='butter', output='sos').",
       "signature": ["wp", "ws", "gpass", "gstop", "analog", "ftype", "output", "fs", "*", "device"],
       "entry": {"operation": 3},
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}],
@@ -131,7 +131,7 @@
     },
     {
       "name": "buttord",
-      "doc": "The least order of a Butterworth filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.buttord): (ord, wn), wn a number, or two for a band. Example: buttord(1, 10, 3.0102999566398120, 40, analog=True) is (2, 1.0).",
+      "doc": "The least order of a Butterworth filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.buttord): (ord, wn), wn a number, or two for a band. A small computation in float64 on the CPU whatever device is given. Example: buttord(1, 10, 3.0102999566398120, 40, analog=True) is (2, 1.0).",
       "signature": ["wp", "ws", "gpass", "gstop", "analog", "fs", "*", "device"],
       "entry": {"operation": 4},
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}],
@@ -142,7 +142,7 @@
     },
     {
       "name": "cheb1ord",
-      "doc": "The least order of a Chebyshev type I filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.cheb1ord): (ord, wn), wn a number, or two for a band. Example: cheb1ord(1, 2, 3, 40, analog=True) is (5, 1.0).",
+      "doc": "The least order of a Chebyshev type I filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.cheb1ord): (ord, wn), wn a number, or two for a band. A small computation in float64 on the CPU whatever device is given. Example: cheb1ord(1, 2, 3, 40, analog=True) is (5, 1.0).",
       "signature": ["wp", "ws", "gpass", "gstop", "analog", "fs", "*", "device"],
       "entry": {"operation": 5},
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}],
@@ -153,7 +153,7 @@
     },
     {
       "name": "cheb2ord",
-      "doc": "The least order of a Chebyshev type II filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.cheb2ord): (ord, wn), wn a number, or two for a band. Example: cheb2ord(1, 2, 3, 40, analog=True) has the order 5.",
+      "doc": "The least order of a Chebyshev type II filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.cheb2ord): (ord, wn), wn a number, or two for a band. A small computation in float64 on the CPU whatever device is given. Example: cheb2ord(1, 2, 3, 40, analog=True) has the order 5.",
       "signature": ["wp", "ws", "gpass", "gstop", "analog", "fs", "*", "device"],
       "entry": {"operation": 6},
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}],
@@ -164,7 +164,7 @@
     },
     {
       "name": "ellipord",
-      "doc": "The least order of an elliptic filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.ellipord): (ord, wn), wn a number, or two for a band. Example: ellipord(1, 2, 3, 40, analog=True) is (3, 1.0).",
+      "doc": "The least order of an elliptic filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.ellipord): (ord, wn), wn a number, or two for a band. A small computation in float64 on the CPU whatever device is given. Example: ellipord(1, 2, 3, 40, analog=True) is (3, 1.0).",
       "signature": ["wp", "ws", "gpass", "gstop", "analog", "fs", "*", "device"],
       "entry": {"operation": 7},
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}],
@@ -175,7 +175,7 @@
     },
     {
       "name": "buttap",
-      "doc": "The analog Butterworth lowpass prototype of order N with cutoff 1 rad/s (scipy.signal.buttap): zeros (none), poles and gain. Example: buttap(1) is ([], [-1], 1.0).",
+      "doc": "The analog Butterworth lowpass prototype of order N with cutoff 1 rad/s (scipy.signal.buttap): zeros (none), poles and gain. A small computation in float64 on the CPU whatever device is given. Example: buttap(1) is ([], [-1], 1.0).",
       "signature": ["N", "*", "device"],
       "entry": {"operation": 8},
       "arrays": [],
@@ -185,7 +185,7 @@
     },
     {
       "name": "cheb1ap",
-      "doc": "The analog Chebyshev type I lowpass prototype of order N with a passband ripple of rp dB up to 1 rad/s (scipy.signal.cheb1ap): zeros (none), poles and gain. Example: cheb1ap(1, 3.0102999566398120) is ([], [-1], 1.0).",
+      "doc": "The analog Chebyshev type I lowpass prototype of order N with a passband ripple of rp dB up to 1 rad/s (scipy.signal.cheb1ap): zeros (none), poles and gain. A small computation in float64 on the CPU whatever device is given. Example: cheb1ap(1, 3.0102999566398120) is ([], [-1], 1.0).",
       "signature": ["N", "rp", "*", "device"],
       "entry": {"operation": 9},
       "arrays": [],
@@ -195,7 +195,7 @@
     },
     {
       "name": "cheb2ap",
-      "doc": "The analog Chebyshev type II lowpass prototype of order N with an attenuation of rs dB from 1 rad/s on (scipy.signal.cheb2ap): zeros, poles and gain. Example: cheb2ap(1, 3.0102999566398120) is ([], [-1], 1.0).",
+      "doc": "The analog Chebyshev type II lowpass prototype of order N with an attenuation of rs dB from 1 rad/s on (scipy.signal.cheb2ap): zeros, poles and gain. A small computation in float64 on the CPU whatever device is given. Example: cheb2ap(1, 3.0102999566398120) is ([], [-1], 1.0).",
       "signature": ["N", "rs", "*", "device"],
       "entry": {"operation": 10},
       "arrays": [],
@@ -205,7 +205,7 @@
     },
     {
       "name": "ellipap",
-      "doc": "The analog elliptic lowpass prototype of order N with a passband ripple of rp dB up to 1 rad/s and an attenuation of rs dB in the stopband (scipy.signal.ellipap): zeros, poles and gain. Example: ellipap(1, 3.0102999566398120, 40) is ([], [-1], 1.0).",
+      "doc": "The analog elliptic lowpass prototype of order N with a passband ripple of rp dB up to 1 rad/s and an attenuation of rs dB in the stopband (scipy.signal.ellipap): zeros, poles and gain. A small computation in float64 on the CPU whatever device is given. Example: ellipap(1, 3.0102999566398120, 40) is ([], [-1], 1.0).",
       "signature": ["N", "rp", "rs", "*", "device"],
       "entry": {"operation": 11},
       "arrays": [],
@@ -215,7 +215,7 @@
     },
     {
       "name": "besselap",
-      "doc": "The analog Bessel lowpass prototype of order N (scipy.signal.besselap): zeros (none), poles and gain. norm is 'phase' (the phase's midpoint at 1 rad/s), 'delay' (a delay of 1 second) or 'mag' (-3 dB at 1 rad/s). Example: besselap(2, norm='delay') has the poles -1.5 +- 0.8660254j and the gain 3.",
+      "doc": "The analog Bessel lowpass prototype of order N (scipy.signal.besselap): zeros (none), poles and gain. norm is 'phase' (the phase's midpoint at 1 rad/s), 'delay' (a delay of 1 second) or 'mag' (-3 dB at 1 rad/s). A small computation in float64 on the CPU whatever device is given. Example: besselap(2, norm='delay') has the poles -1.5 +- 0.8660254j and the gain 3.",
       "signature": ["N", "norm", "*", "device"],
       "entry": {"operation": 12},
       "arrays": [],
@@ -359,7 +359,7 @@
       "name": "firwin2",
       "doc": "Design a linear-phase FIR filter by frequency sampling (scipy.signal.firwin2): the response that joins the points (freq, gain) by straight lines, taken at nfreqs frequencies and transformed to numtaps taps, times a window. freq runs from 0 to fs / 2; a frequency given twice is a step. antisymmetric=True gives a filter of odd symmetry. Computed in float64. Example: firwin2(3, [0, 1], [1, 1], window=None) is [0, 1, 0].",
       "signature": ["numtaps", "freq", "gain", "*", "nfreqs", "window", "antisymmetric", "fs", "device"],
-      "entry": {"operation": 26},
+      "entry": {"operation": 26}, "device_answers": {"int": 57},
       "texts": [{"param": "window", "address": 4, "length": {"int": 52}}],
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}],
       "arrays": [],
@@ -377,7 +377,7 @@
       "name": "firls",
       "doc": "Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Where the bands do not determine the taps, the smallest ones of all that do as well are the answer. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].",
       "signature": ["numtaps", "bands", "desired", "*", "weight", "fs", "device"],
-      "entry": {"operation": 27},
+      "entry": {"operation": 27}, "device_answers": {"int": 57},
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}, {"address": 7, "count": {"int": 50}}],
       "arrays": [],
       "params": ["numtaps",
@@ -392,7 +392,7 @@
       "name": "remez",
       "doc": "Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (scipy.signal.remez): the smallest largest weighted error between the response and the wanted gain of each band. type is 'bandpass' (any gains), 'differentiator' (a gain proportional to the frequency) or 'hilbert' (odd symmetry). After maxiter exchanges the last one's filter is the answer, whether or not it is the best one. Raises ValueError when rounding keeps the exchanges from converging; a narrower transition band helps. Computed in float64. Example: remez(1, [0, 0.5], [1]) is [1].",
       "signature": ["numtaps", "bands", "desired", "*", "weight", "type", "maxiter", "grid_density", "fs", "device"],
-      "entry": {"operation": 28},
+      "entry": {"operation": 28}, "device_answers": {"int": 57},
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}, {"address": 7, "count": {"int": 50}}],
       "arrays": [],
       "params": ["numtaps",

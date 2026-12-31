@@ -148,7 +148,7 @@
     },
     {
       "name": "get_window",
-      "doc": "A window of a given length and type, float64 (scipy.signal.get_window).",
+      "doc": "A window of a given length and type, float64 (scipy.signal.get_window). The points of 'chebwin', 'taylor', 'general_cosine' and 'kaiser_bessel_derived' come from a table of the whole window and are answered in the caller's memory; every other window stays on the device in a session that keeps its answers there.",
       "signature": ["window", "Nx", "fftbins", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 6, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},

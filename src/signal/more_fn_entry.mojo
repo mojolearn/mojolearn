@@ -431,7 +431,7 @@ def _wiener[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
 
 def _unit_impulse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """List 0 shape, list 1 idx; words 0 idx's form (0 None, 1 the text 'mid', 2 a list, 3 one number, float 0), 1 the
-    dtype's code."""
+    dtype's code. Int 69 (the schema's "device_answers"): the caller keeps the array on the device."""
     var shape = mo_whole_list(a, q, 0, String("shape"))
     var form = mo_word(q, 0)
     var at = mo_whole_list(a, q, 1, String("idx"))
@@ -461,9 +461,11 @@ def _unit_impulse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
     if dtype != FN_F32 and dtype != FN_F64 and dtype != FN_I32 and dtype != FN_I64:
         raise Error("TypeError: mojolearn.signal.unit_impulse: dtype must be float64, float32, int64 or int32")
     var out = mo_one(String("out"), dtype)
-    var dst = out.alloc(0, shape)
+    var stay = LentAnswers(DEVICE and fn_word_int(q, 69) != 0)
+    var dst = stay.alloc(out, 0, shape)
     var one = dw(Float64(1)) if dtype == FN_F32 or dtype == FN_F64 else UInt64(1)
     var t = SampleTables(_none(), _none(), [one], [Int64(place)])
+    t.there = stay.there
     if dtype == FN_F32:
         samples_run[MC_IMPULSE, DType.uint32, 1, DEVICE](t, count, 1, dst)
     elif dtype == FN_F64:
@@ -472,6 +474,7 @@ def _unit_impulse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
         samples_run[MC_IMPULSE, DType.int32, 1, DEVICE](t, count, 1, dst)
     else:
         samples_run[MC_IMPULSE, DType.int64, 1, DEVICE](t, count, 1, dst)
+    stay.give(out)
     return out^
 
 
@@ -488,7 +491,8 @@ def _default_taps(bits: Int) raises -> List[Int]:
 
 
 def _max_len_seq[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """Lists 0 state, 1 taps; words 0 nbits, 1 length given, 2 length."""
+    """Lists 0 state, 1 taps; words 0 nbits, 1 length given, 2 length. Int 69 (the schema's "device_answers"): the caller keeps
+    both answers on the device."""
     var bits = mo_word(q, 0)
     var taps: List[Int]
     if a[unsafe_offset=7] == 0:
@@ -547,10 +551,13 @@ def _max_len_seq[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var out = FnResult(names^, dtypes^)
     var words: List[Int64] = [Int64(bits), Int64(powers), 0]
     var t = SampleTables(table^, _none(), _none(), words^)
-    samples_run[MC_REGISTER_BIT, DType.int8, 1, DEVICE](t, length, 4 * bits * powers, out.alloc(0, [length]))
+    var stay = LentAnswers(DEVICE and fn_word_int(q, 69) != 0)
+    t.there = stay.there
+    samples_run[MC_REGISTER_BIT, DType.int8, 1, DEVICE](t, length, 4 * bits * powers, stay.alloc(out, 0, [length]))
     # the register after the last bit: its bits are the sequence's next ones
     t.q = [Int64(bits), Int64(powers), Int64(length)]
-    samples_run[MC_REGISTER_BIT, DType.int8, 1, DEVICE](t, bits, 4 * bits * powers, out.alloc(1, [bits]))
+    samples_run[MC_REGISTER_BIT, DType.int8, 1, DEVICE](t, bits, 4 * bits * powers, stay.alloc(out, 1, [bits]))
+    stay.give(out)
     return out^
 
 
