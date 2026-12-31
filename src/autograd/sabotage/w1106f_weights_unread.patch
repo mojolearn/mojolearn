@@ -1,8 +1,8 @@
 diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
 --- a/signal/rules_systems.mojo
 +++ b/signal/rules_systems.mojo
-@@ -753,3 +753,3 @@
-     var system = s.p.add(s.p.mul(unit, s.p.reshape(w, [1, n])), penalty)
--    var right = s.p.reshape(s.p.mul(w, y), [n, 1])
-+    var right = s.p.reshape(y, [n, 1])  # SABOTAGE w1106f-weights-unread (lane w1106f): the right side without the weights
-     return s.call(String("linalg.solve"), [String("a"), String("b")], [system, right], [n, 1])
+@@ -816,3 +816,3 @@
+         return s.linear(String("signal.whittaker_henderson"), args, members, members, [n])
+-    var left = s.p.sub(s.p.mul(w, apart), pull)
++    var left = s.p.sub(s.p.mul(w, y), pull)  # SABOTAGE w1106f-weights-unread: a weight's gradient takes the sample, not what the smoothing leaves of it
+     var unit = s.p.pattern(n, RULE_EQ)
