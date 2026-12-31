@@ -1,0 +1,8 @@
+diff --git a/sindy/run.mojo b/sindy/run.mojo
+--- a/sindy/run.mojo
++++ b/sindy/run.mojo
+@@ -169,3 +169,3 @@
+             return
+-        c.run[SC_TURN](self.count, 0, 4, QuadArgs(src, self.lines, n, inner))
++        c.run[SC_TURN](self.count, 0, 4, QuadArgs(src, self.lines, self.count, 1))  # SABOTAGE (w1315-lines-not-turned)
+         periodic_slope(c, self.lines, self.lines + self.count, self.count // n, n, self.method.d, period)

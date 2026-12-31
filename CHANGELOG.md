@@ -26,8 +26,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `EnsembleOptimizer`. Control inputs, several trajectories, given derivatives and discrete-time models are served.
 - **`SINDy.to_program`** answers the identified model as a saved program: `integrate.solve_ivp` integrates it, `optimize` refines its
   coefficients, and a recorded session differentiates through either.
-- In a recorded session the coefficients of a fit carry gradients in the data they were found in, and predictions, scores and simulations in
-  the states and the coefficients.
+- In a recorded session the coefficients of a fit carry gradients in the data they were found in, by every optimizer, ensembles and equality
+  constraints included; predictions, scores and simulations carry them in the states, the controls and the coefficients.
 
 ### scipy.fftpack, and more of scipy.io's files
 

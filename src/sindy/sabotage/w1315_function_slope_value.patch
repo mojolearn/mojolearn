@@ -1,0 +1,8 @@
+diff --git a/sindy/cells.mojo b/sindy/cells.mojo
+--- a/sindy/cells.mojo
++++ b/sindy/cells.mojo
+@@ -97,3 +97,3 @@
+     var number = f[unsafe_offset=2]
+-    var inner = dmul(number, x)
++    var inner = D64_ZERO  # SABOTAGE (w1315-function-slope-value)
+     var op = _int(f, 0) - FA_UNARY

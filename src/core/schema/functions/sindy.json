@@ -1,7 +1,7 @@
 {
   "module": "sindy",
   "declares": {"repeatable": ["polynomial_library", "fourier_library", "identity_library", "concat_library", "tensored_library", "generalized_library", "pde_library", "finite_difference", "smoothed_finite_difference", "spectral_derivative", "stlsq", "sr3", "ssr", "frols", "constrained_sr3", "library_transform", "library_transform_vjp", "library_feature_names", "differentiate", "sparse_regression", "sparse_regression_vjp", "fit_model", "fit_model_vjp", "predict_model", "predict_model_vjp", "score_model", "score_model_vjp", "simulate_model", "model_equations", "model_feature_names", "model_coefficients"]},
-  "source": "lane w1292 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01): the sparse identification of nonlinear dynamics with PySINDy's names (SINDy and its feature libraries, differentiation methods and optimizers). Searched before adding (src/core/schema, docs/plans/CAPABILITY_AUDIT_2026-12-21.md): no thresholded least squares, no relaxed regression and no table of candidate functions; differentiate.derivative takes a function and not samples, signal.savgol_filter one window at a time in float32; linear_model's Lasso and OrthogonalMatchingPursuit are other regressions, offered to the same table by library_transform. Used and not written again: the evaluator of saved programs, the small Cholesky and substitution cells, the random streams, integrate.solve_ivp.",
+  "source": "lane w1292 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01): the sparse identification of nonlinear dynamics with PySINDy's names (SINDy and its feature libraries, differentiation methods and optimizers). Searched before adding (src/core/schema, docs/plans/CAPABILITY_AUDIT_2026-12-21.md): no thresholded least squares, no relaxed regression and no table of candidate functions; differentiate.derivative takes a function and not samples, signal.savgol_filter one window at a time in float32; linear_model's Lasso and OrthogonalMatchingPursuit are other regressions, offered to the same table by library_transform. Used and not written again: the evaluator of saved programs, the substitution's cells, the random streams, and, called by name, integrate.solve_ivp, signal.savgol_coeffs (the smoothing weights) and fftpack.diff (the periodic derivative).",
   "note": "sindy/admit.mojo states the request: of array k its dtype word at int 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on. A library, a differentiation method and an optimizer are one uint32 array each (sindy/words.mojo PK_*), which the objects hold and stand for. A model is its settings and its coefficients, an array: nothing is an object the core holds.",
   "shared": {
     "function": {
@@ -41,7 +41,7 @@
       "reg_weight_lam": {"type": "number", "default": 0.005, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.sindy: reg_weight_lam must be a real number, got bool", "TypeError: mojolearn.sindy: reg_weight_lam must be a real number, got str", "TypeError: mojolearn.sindy: reg_weight_lam must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight lam of the regularizer. With 'L0' a coefficient below sqrt(2 lam nu) is set to 0."},
       "regularizer": {"type": "enum", "default": "L0", "pack": {"int": 214}, "spellings": {"L0": 0, "l0": 0, "L1": 1, "l1": 1, "L2": 2, "l2": 2}, "enum_text": "NotImplementedError: mojolearn.sindy: regularizer {repr} is not available: use 'L0', 'L1' or 'L2'", "kind_texts": ["TypeError: mojolearn.sindy: regularizer must be a str, got int", "TypeError: mojolearn.sindy: regularizer must be a str, got float", "TypeError: mojolearn.sindy: regularizer must be a str, got bool", "", "TypeError: mojolearn.sindy: regularizer must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'L0', the number of coefficients that are not 0; 'L1', the sum of their sizes; 'L2', of their squares."},
       "relax_coeff_nu": {"type": "number", "default": 1.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.sindy: relax_coeff_nu must be a real number, got bool", "TypeError: mojolearn.sindy: relax_coeff_nu must be a real number, got str", "TypeError: mojolearn.sindy: relax_coeff_nu must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relaxation nu: how loosely the sparse coefficients follow those of the least squares."},
-      "tol": {"type": "number", "default": 1e-05, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.sindy: tol must be a real number, got bool", "TypeError: mojolearn.sindy: tol must be a real number, got str", "TypeError: mojolearn.sindy: tol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The turns end when the sum of the squared changes of the sparse coefficients is below it."},
+      "tol": {"type": "number", "default": 1e-05, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.sindy: tol must be a real number, got bool", "TypeError: mojolearn.sindy: tol must be a real number, got str", "TypeError: mojolearn.sindy: tol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The turns end when the sum of the squared changes of the sparse coefficients is below it, over all targets together: each target of SR3 ends its own turns at an equal share of it."},
       "feature_names": {"type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.sindy: feature_names must be a list of str or None, got int", "TypeError: mojolearn.sindy: feature_names must be a list of str or None, got float", "TypeError: mojolearn.sindy: feature_names must be a list of str or None, got bool", "TypeError: mojolearn.sindy: feature_names must be a list of str or None, got str", ""], "stage": "construct", "value": "list|None", "items": "text", "doc": "The inputs' names, of the states or of the states and the controls. None names them x0, x1, .. and u0, u1, .."},
       "t_default": {"type": "number", "default": 1.0, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.sindy: t_default must be a real number, got bool", "TypeError: mojolearn.sindy: t_default must be a real number, got str", "TypeError: mojolearn.sindy: t_default must be a real number, got NoneType"], "min": {"value": 0, "inclusive": false, "text": "ValueError: mojolearn.sindy: t_default must be positive"}, "stage": "construct", "value": "float", "doc": "The step between two samples where t is not given."},
       "discrete_time": {"type": "truthy", "default": false, "pack": {"int": 229}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the model answers the next state and not the derivative: x[k + 1] = f(x[k])."},
@@ -161,7 +161,7 @@
     },
     {
       "name": "spectral_derivative",
-      "doc": "The derivative of a periodic signal through its frequencies, what SpectralDerivative(d, axis) holds: exact for every frequency the samples resolve. The samples are one period, equally spaced, the first one not repeated at the end. The work grows with the square of the samples of the axis.",
+      "doc": "The derivative of a periodic signal through its frequencies, what SpectralDerivative(d, axis) holds: exact for every frequency the samples resolve. The samples are one period, equally spaced, the first one not repeated at the end. It is fftpack.diff along the axis, of a period of as many steps as there are samples. Example: with steps of pi / 2 the derivative of (0, 1, 0, -1), a sine, is (1, 0, -1, 0).",
       "signature": ["d", "axis", "*", "device"],
       "entry": {"operation": 10}, "arrays": [], "params": ["d", "axis", "device"], "outputs": {"like": "finite_difference"},
       "conformance": {"refusal": {"param": "d", "kind": "int", "value": 0, "text": "ValueError: mojolearn.sindy.SpectralDerivative: Derivative order must be greater than 0"}}
@@ -183,7 +183,7 @@
     },
     {
       "name": "sr3",
-      "doc": "Sparse relaxed regularized regression, what SR3(reg_weight_lam, regularizer, relax_coeff_nu, ...) holds: the least of |theta c - y|^2 / 2 + lam R(w) + |c - w|^2 / (2 nu) over c and the sparse w, one after the other in turns; w is the answer. Each target ends its turns by itself.",
+      "doc": "Sparse relaxed regularized regression, what SR3(reg_weight_lam, regularizer, relax_coeff_nu, ...) holds: the least of |theta c - y|^2 / 2 + lam R(w) + |c - w|^2 / (2 nu) over c and the sparse w, one after the other in turns; w is the answer. Example: for theta = [[1]], y = [2] with regularizer='L1', reg_weight_lam=0.5 it is 1.",
       "signature": ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "normalize_columns", "unbias", "*", "device"],
       "entry": {"operation": 12}, "arrays": [],
       "params": ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol",
@@ -196,7 +196,7 @@
     },
     {
       "name": "ssr",
-      "doc": "The stepwise sparse regressor, what SSR(alpha, max_iter, criteria, kappa, ...) holds: from every feature one goes a step, and of all the steps' models the best is answered (kappa). Each target chooses by itself.",
+      "doc": "The stepwise sparse regressor, what SSR(alpha, max_iter, criteria, kappa, ...) holds: from every feature one goes a step, of each target its own, and of all the steps the one is answered that is best for all the targets together (kappa), so every target has lost as many.",
       "signature": ["alpha", "max_iter", "normalize_columns", "criteria", "kappa", "*", "device"],
       "entry": {"operation": 13}, "arrays": [],
       "params": ["alpha",
@@ -315,10 +315,10 @@
     },
     {
       "name": "sparse_regression_vjp",
-      "doc": "The gradient of a number in the features and the targets of a sparse regression, from its gradient in the coefficients: what the backward of a recorded sparse_regression calls. coef is the regression's answer; the features it left out stay out. Raises NotImplementedError for EnsembleOptimizer, for ConstrainedSR3, and for normalize_columns without unbias. Example: for one feature x and target y, c = sum(x y) / sum(x x), and grad = 1 gives grad_y = x / sum(x x).",
-      "signature": ["theta", "y", "optimizer", "coef", "grad", "*", "device"],
+      "doc": "The gradient of a number in the features and the targets of a sparse regression, from its gradient in the coefficients: what the backward of a recorded sparse_regression calls. coef is the regression's answer; the features it left out stay out. The gradient is that of the equations the coefficients solve where the regression came to its end, so of turns that max_iter cut short (n_iter equal to it) it is not exact. With EnsembleOptimizer the models are fitted again, and the gradient of a median goes to the model in the middle. Example: for one feature x and target y, c = sum(x y) / sum(x x), and grad = 1 gives grad_y = x / sum(x x).",
+      "signature": ["theta", "y", "optimizer", "coef", "grad", "*", "initial_guess", "device"],
       "entry": {"operation": 23},
-      "arrays": ["theta", "y", {"like": "optimizer", "optional": false}, {"like": "coef", "optional": false, "doc": "The coefficients sparse_regression answered."}, "grad"], "params": ["device"],
+      "arrays": ["theta", "y", {"like": "optimizer", "optional": false}, {"like": "coef", "optional": false, "doc": "The coefficients sparse_regression answered."}, "grad", {"like": "initial_guess", "doc": "The regression's, where it had one: SR3 and an ensemble read which features it left out."}], "params": ["device"],
       "outputs": [
         {"name": "grad_theta", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in theta, of its shape."},
         {"name": "grad_y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in y, of its shape."}],
@@ -339,10 +339,10 @@
     },
     {
       "name": "fit_model_vjp",
-      "doc": "The gradient of a number in the samples of a fit, from its gradient in the coefficients: what the backward of a recorded fit_model calls. The arguments are the fit's, coef its answer. Returns grad_x, and grad_x_dot and grad_u where those are given. Raises NotImplementedError as sparse_regression_vjp does.",
-      "signature": ["x", "coef", "grad", "t", "x_dot", "u", "*", "optimizer", "feature_library", "differentiation_method", "t_default", "discrete_time", "lengths", "device"],
+      "doc": "The gradient of a number in the samples of a fit, from its gradient in the coefficients: what the backward of a recorded fit_model calls. The arguments are the fit's, coef its answer. Returns grad_x, and grad_x_dot and grad_u where those are given. What sparse_regression_vjp says of its optimizers holds here.",
+      "signature": ["x", "coef", "grad", "t", "x_dot", "u", "*", "optimizer", "feature_library", "differentiation_method", "t_default", "discrete_time", "lengths", "initial_guess", "device"],
       "entry": {"operation": 25},
-      "arrays": ["x", {"like": "coef", "optional": false, "doc": "The coefficients the fit answered."}, "grad", "t", "x_dot", "u", "optimizer", "feature_library", "differentiation_method", "lengths"],
+      "arrays": ["x", {"like": "coef", "optional": false, "doc": "The coefficients the fit answered."}, "grad", "t", "x_dot", "u", "optimizer", "feature_library", "differentiation_method", "lengths", {"like": "initial_guess", "doc": "The fit's, where it had one: SR3 and an ensemble read which features it left out."}],
       "params": ["t_default", "discrete_time", "device"],
       "outputs": [
         {"name": "grad_x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in x, of its shape."},
@@ -396,7 +396,7 @@
     },
     {
       "name": "simulate_model",
-      "doc": "The states the equations lead to from a first one, what SINDy(...).simulate(x0, t) answers: the solution at the times t by integrate.solve_ivp, a row a time, the first one x0; of a discrete-time model the first t states, x0 among them. u is one row of controls held through the whole time, or a row a time, taken as linear between two times (a row a step of a discrete-time model). The times are read on the host: they are what the solver is asked at. In a recorded session a simulation without controls carries gradients in x0 and coef, by the adjoint equations (of a discrete-time model step by step). Raises ValueError where the solution does not reach the last time. Example: x' = -x from 1 at t = [0, 1] gives [[1], [0.3679]].",
+      "doc": "The states the equations lead to from a first one, what SINDy(...).simulate(x0, t) answers: the solution at the times t by integrate.solve_ivp, a row a time, the first one x0; of a discrete-time model the first t states, x0 among them. u is one row of controls held through the whole time, or a row a time, taken as linear between two times (a row a step of a discrete-time model). The times are read on the host: they are what the solver is asked at. So are, of a continuous model with controls, u and coef, which become the solver's arguments, and with a row of controls a time x0, since each interval between two times is a solve of its own. In a recorded session a simulation carries gradients in x0, coef and u, by the adjoint equations (of a discrete-time model step by step). Raises ValueError where the solution does not reach the last time. Example: x' = -x from 1 at t = [0, 1] gives [[1], [0.3679]].",
       "signature": ["x0", "t", "u", "*", "coef", "feature_library", "integrator", "rtol", "atol", "discrete_time", "device"],
       "entry": {"operation": 30},
       "arrays": ["x0", {"like": "t", "optional": false, "doc": "The times, (times,), rising, the first one x0's; of a discrete-time model one whole number, the states to answer."},

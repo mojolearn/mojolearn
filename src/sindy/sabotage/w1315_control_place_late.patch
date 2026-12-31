@@ -1,0 +1,8 @@
+diff --git a/sindy/rules_sindy.mojo b/sindy/rules_sindy.mojo
+--- a/sindy/rules_sindy.mojo
++++ b/sindy/rules_sindy.mojo
+@@ -377,3 +377,3 @@
+         if u.count > 0:
+-            u_bars[0] = p.narrow(q, 0, 0, u.count)
++            u_bars[0] = p.narrow(q, 0, u.count + 1, u.count)  # SABOTAGE (w1315-control-place-late)
+     var x0_bar = p.reshape(a, call.in_shapes[x0_at].dims())
