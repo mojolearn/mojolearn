@@ -13,8 +13,8 @@ RATIO OF UNIFORMS (A. Kinderman, J. Monahan, ACM TOMS 3 (1977), 257): (u, v) uni
 density f. SIMPLE RATIO OF UNIFORMS (J. Leydold, ACM TOMS 27 (2001), 66): for a density with -1 / sqrt(f) concave the region lies in
 u <= sqrt(f(m)), |v| <= A / sqrt(f(m)), m the mode and A the area under f; with F(m) known, in half of it.
 
-Host code over the intervals, a few tens and at most 4,096: a round's 50 operations an interval are 2^18 there, half of what repays a
-second core (core/host_predict_threads.mojo HOST_MIN_TASK_WORK). The density is asked at all of a round's points at once, on the column.
+Host code over the intervals, a few tens and at most 4,096: a round's 50 operations an interval are 2^18 there, a quarter of what
+repays a second core (core/host_predict_threads.mojo HOST_MIN_TASK_WORK). The density is asked at all of a round's points at once, on the column.
 No state."""
 from core.d64_words import D64_NEG_INF, dlog
 from sampling.body import hat_area, hat_height
