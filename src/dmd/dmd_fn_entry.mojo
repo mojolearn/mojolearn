@@ -31,7 +31,7 @@ counts, the levels and the windows are host fields, a number a mode.
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from std.math import isfinite
 from core.device_write import DEVICE_ARRAY_BIT
-from core.fn_entry_kit import FN_C64, FN_I64, fn_lent
+from core.fn_entry_kit import FN_C64, FN_F32, FN_I64, fn_lent
 from core.host_parallel import host_parallelize
 from core.lent_call import LentCall, lent_inputs
 from core.native_descriptor_abi import NativeDescriptorError
@@ -569,7 +569,7 @@ def _new(a: MxIntPtr) raises:
     _none(a, String("B"), [0, 0])
     _none(a, String("I"), [0, 0])
     _none(a, String("start"), [0])
-    _none(a, String("t"), [0])
+    linalg_fn_field(a, String("t"), FN_F32, [0], List[UInt8](length=8, fill=UInt8(0)))
     _whole(a, String("levels"), [0], List[Int64](length=1, fill=Int64(0)))
     _whole(a, String("windows"), [0, 2], List[Int64](length=1, fill=Int64(0)))
     _whole(a, String("n_samples"), List[Int](), [Int64(0)])
