@@ -19,7 +19,8 @@ x_prep/stats_measures_entry.mojo's functions at the same places):
     form, 19 axis, 21 nan_policy, 22 the method (cramervonmises_2samp: 0 'auto', 1 'asymptotic', 2 'exact') or variant
     (anderson_ksamp: AK_*) or statistic (goodness_of_fit: SGS_*), 23 the distribution's code (cramervonmises and
     goodness_of_fit: as ks_1samp's, the one list of laws), 24 the count of the elements at address 2, 25 keepdims, 26 n_mc_samples, 27 the
-    seed, 28 rng given, 29 known_loc given, 30 known_scale given, 32 axis's sequence count
+    seed, 28 rng given, 29 known_loc given, 30 known_scale given, 32 axis's sequence count, 33 and 34 the dtype words of the arrays at
+    addresses 0 and 1 (x_prep/stats_lent.mojo: an array on the device is read there and the answers stay there)
   floats (SG_FN_FLOATS): 0 known_loc, 1 known_scale
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in its order.
 
@@ -34,13 +35,16 @@ CARE: everything here runs once per call. No state: a second binary compiling th
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.d64_words import D64, D64_INF, D64_ONE, D64_ZERO, deq, dv, dw
+from core.d64_words import D64, D64_INF, D64_ONE, D64_ZERO, deq, dw
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, fn_numbers
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from x_prep.axis_plan import _count
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from core.prep_stage_words import FI_BASE
+from x_prep.stats_finish import FI_TAKE
+from x_prep.stats_fit import SF_PUT
+from x_prep.stats_lent import StatsLent
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.prep_scprep_run import sp_sorted_pairs
 from x_prep.preprocessing_program import prep_program_stage
@@ -72,7 +76,7 @@ from x_prep.stats_ktests import (
 from x_prep.stats_ktests_entry import _pool_size, _reference, _two_fields
 from x_prep.stats_measures import SM_FLAG_INT_BELOW, SM_WIDEN
 from x_prep.stats_measures_entry import (
-    _copy_words, _first_array, _flag_word, _fsum_tree, _laid, _mint, _read_d, _sample_count, _samples_of, _second_array,
+    _first_array, _flag_word, _fsum_tree, _laid, _mint, _read_d, _sample_count, _samples_of, _second_array,
     _single_plan, _sorted_lines, _w32, _words, _NP_OMIT, _NP_RAISE, _Request,
 )
 from x_prep.stats_pairs_entry import _all_nan, _fields_of, _shape_of
@@ -87,7 +91,7 @@ comptime SG_FN_FIT = 4
 comptime SG_FN_OPERATION_COUNT = 5
 comptime SG_FN_OPERATIONS = "0 cramervonmises -;1 cramervonmises_2samp -;2 anderson_ksamp -;3 epps_singleton_2samp -;4 goodness_of_fit known_scale"
 comptime SG_FN_ADDRESSES = 4
-comptime SG_FN_INTS = 33
+comptime SG_FN_INTS = 35
 comptime SG_FN_FLOATS = 2
 
 comptime _A_NUMBERS = 2
@@ -102,6 +106,8 @@ comptime _Q_LOC_GIVEN = 29
 comptime _Q_SCALE_GIVEN = 30
 #: (lane w810) anderson_ksamp's `method`: a PermutationMethod's handle, 0 for None
 comptime _Q_RESAMPLE = 31
+#: the dtype words of the arrays at addresses 0 and 1
+comptime _Q_DTYPES = 33
 
 #: cramervonmises_2samp's exact null: the most float32 words of its two tables together (1 GiB)
 comptime _PATH_WORDS = 268435456
@@ -117,7 +123,7 @@ comptime _LINE_LIMIT = 200
 comptime _LINE_RISE = Float64(0.05)
 
 
-def _cvm(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _cvm(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.cramervonmises(rvs, cdf, args=(), *, axis=0, nan_policy='propagate', keepdims=False), `cdf` a served
     distribution by name."""
     var dist = q[unsafe_offset=_Q_CODE]
@@ -146,12 +152,12 @@ def _cvm(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var o = prog.alloc(4 * d)
     prep_program_stage(prog.program, SG_CVM_FIN, d, rec, nb, start, n, 1 if policy == _NP_OMIT else 0, o, o + 2 * d)
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW) if policy == _NP_RAISE else -1
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
+    lent.put(fields, 0, shape, o)
+    lent.put(fields, 1, shape, o + 2 * d)
+    var ran = lent.run(prog, owners, fields)
     if nanw >= 0:
-        _raise_nan(arena, nanw)
-    _copy_words(fields.alloc(0, shape), arena, o, 2 * d)
-    _copy_words(fields.alloc(1, shape), arena, o + 2 * d, 2 * d)
+        _raise_nan(ran.address(), nanw)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -197,7 +203,7 @@ def _path_stages(mut prog: EncProgram, m: Int, n: Int, d: Int, null: Int, dst: I
     prep_program_stage(prog.program, SG_PATH_TAIL, d, old + 2 * m * wide, wide, m, n, null, dst)
 
 
-def _cvm2(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _cvm2(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.cramervonmises_2samp(x, y, method='auto', *, axis=0, nan_policy='propagate', keepdims=False)."""
     var xa = _first_array(a, q)
     var ya = _second_array(a, q)
@@ -247,46 +253,66 @@ def _cvm2(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if policy == _NP_RAISE:
         nanx = _flag_word(prog, start_x + 1, 2, nx, d, SM_FLAG_INT_BELOW)
         nany = _flag_word(prog, start_y + 1, 2, ny, d, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
-    if nanx >= 0:
-        _raise_nan(arena, nanx)
-        _raise_nan(arena, nany)
-    _copy_words(fields.alloc(0, shape), arena, o, 2 * d)
     if not omit:
-        _copy_words(fields.alloc(1, shape), arena, o + 2 * d, 2 * d)
+        lent.put(fields, 0, shape, o)
+        lent.put(fields, 1, shape, o + 2 * d)
+        var only = lent.run(prog, owners, fields)
+        if nanx >= 0:
+            _raise_nan(only.address(), nanx)
+            _raise_nan(only.address(), nany)
+        lent.land(only)
+        _ = only^  # read above
+        _ = len(owners)  # the caller's words, alive past the run
+        _mint(result, fields)
+        return
+    # the sizes 'omit' leaves: one null for each different pair of them. The host reads them; the second program does too, where the
+    # answers stay on the device from a copy of its own there
+    var counted = null
+    if lent.lends():
+        counted = prog.alloc(6 * d)
+        prep_program_stage(prog.program, SF_PUT, 3 * d, null, counted)
+    var regions: List[Int] = [o, o + 2 * d, counted]
+    var words: List[Int] = [2 * d, 2 * d, 6 * d]
+    var there = List[Int]()
+    var ran = lent.run_between(prog, owners, regions, words, there)
+    var arena = ran.address()
+    var pair = List[Int]()
+    for t in range(d):  # driver-loop: over the tests (the sizes of their samples, two words each)
+        var m = Int(_read_d(arena, null + 6 * t))
+        var k = Int(_read_d(arena, null + 6 * t + 2))
+        var known = m == 0
+        for u in range(len(pair) // 2):  # small-loop(the different pairs of sizes)
+            if pair[2 * u] == m and pair[2 * u + 1] == k:
+                known = True
+        if not known:
+            pair.append(m)
+            pair.append(k)
+    if len(pair) == 0:
+        lent.carry(fields, 0, shape, there[0])
+        lent.carry(fields, 1, shape, there[1])
+        lent.close(fields)
     else:
-        # the sizes 'omit' leaves: one null for each different pair of them
-        var pair = List[Int]()
-        for t in range(d):  # driver-loop: over the tests (the sizes of their samples, two words each)
-            var m = Int(_read_d(arena, null + 6 * t))
-            var k = Int(_read_d(arena, null + 6 * t + 2))
-            var known = m == 0
-            for u in range(len(pair) // 2):  # small-loop(the different pairs of sizes)
-                if pair[2 * u] == m and pair[2 * u + 1] == k:
-                    known = True
-            if not known:
-                pair.append(m)
-                pair.append(k)
-        if len(pair) == 0:
-            _copy_words(fields.alloc(1, shape), arena, o + 2 * d, 2 * d)
+        var second = EncProgram(xprep_r3("work"))
+        if lent.lends():
+            lent.put(fields, 0, shape, enc_input(second, 2 * d, 0))
         else:
-            var second = EncProgram(xprep_r3("work"))
-            var lent: List[Int] = [arena + 4 * (o + 2 * d), arena + 4 * null]
-            var pv = enc_input(second, 2 * d, 0)
+            lent.carry(fields, 0, shape, there[0])
+        var pv = enc_input(second, 2 * d, 1)
+        if not lent.lends():
             second.inout(pv, 2 * d)
-            var held = enc_input(second, 6 * d, 1)
-            for u in range(len(pair) // 2):  # driver-loop: over the different pairs of sizes (one table each)
-                _path_stages(second, pair[2 * u], pair[2 * u + 1], d, held, pv)
-            var again = fn_prog_run(fn_select_plan().route, second, lent)
-            _copy_words(fields.alloc(1, shape), again.address(), pv, 2 * d)
-            _ = again^  # read above
+        var held = enc_input(second, 6 * d, 2)
+        for u in range(len(pair) // 2):  # driver-loop: over the different pairs of sizes (one table each)
+            _path_stages(second, pair[2 * u], pair[2 * u + 1], d, held, pv)
+        lent.put(fields, 1, shape, pv)
+        var again = lent.run(second, there, fields)
+        lent.land(again)
+        _ = again^  # read above
     _ = ran^  # read above, and the second program's input
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _anderson_ksamp(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _anderson_ksamp(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.anderson_ksamp(samples, *, variant='midrank', method=None): the statistic and the p-value of SciPy's
     result with `variant` given."""
     var k = _sample_count(a)
@@ -345,14 +371,15 @@ def _anderson_ksamp(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var stat = observed(prog, w, split)
         o_p = grouped_tail(prog, w, sizes, stat, 2, rs, "anderson_ksamp").pvalue
     var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, s.addrs)
+    var fields = _two_fields()
+    var scalar = List[Int]()
+    lent.put(fields, 0, scalar, o)
+    lent.put(fields, 1, scalar, o_p)
+    var ran = lent.run(prog, s.addrs, fields)
     var arena = ran.address()
     if not (_w32(arena, nanw) > Float32(0)) and _read_d(arena, ends) == _read_d(arena, ends + 2):
         raise Error("ValueError: anderson_ksamp needs more than one distinct observation")
-    var fields = _two_fields()
-    var scalar = List[Int]()
-    _copy_words(fields.alloc(0, scalar), arena, o, 2)
-    _copy_words(fields.alloc(1, scalar), arena, o_p, 2)
+    lent.land(ran)
     var cap = _w32(arena, o + 4) if handle == 0 else Float32(0)
     if cap < Float32(0):
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, "p-value capped: true value larger than 0.25.")
@@ -363,7 +390,7 @@ def _anderson_ksamp(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _mint(result, fields)
 
 
-def _epps_singleton(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _epps_singleton(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.epps_singleton_2samp(x, y, t=(0.4, 0.8), *, axis=0, nan_policy='propagate', keepdims=False)."""
     var xa = _first_array(a, q)
     var ya = _second_array(a, q)
@@ -429,15 +456,16 @@ def _epps_singleton(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
                        1 if policy == _NP_OMIT else 0, room, o, o + 2 * d, short)
     var shortw = _fsum_tree(prog, short, d)
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW) if policy == _NP_RAISE else -1
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    lent.put(fields, 0, shape, o)
+    lent.put(fields, 1, shape, o + 2 * d)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if nanw >= 0:
         _raise_nan(arena, nanw)
     if _w32(arena, shortw) > Float32(0):
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, "Estimated covariance matrix does not have full rank. This indicates a bad "
                       + "choice of the input t and the test might not be consistent.")
-    _copy_words(fields.alloc(0, shape), arena, o, 2 * d)
-    _copy_words(fields.alloc(1, shape), arena, o + 2 * d, 2 * d)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -480,22 +508,21 @@ def _drawn_lines(mut prog: EncProgram, q: FnIntPtr, n: Int, lines: Int, start: I
     return _sorted_lines(prog, raw_, n, lines, start)
 
 
-def _goodness_fields(arena: Int, stats: Int, pv: Int, draws: Int, loc: Float64, scale: Float64, shapes: List[Float64]) raises -> FnResult:
-    """goodness_of_fit's result: the statistic, its p-value, the simulated ones, and what the data were compared with."""
+def _goodness_fields(mut lent: StatsLent, stats: Int, pv: Int, draws: Int, row: Int, shapes: Int) raises -> FnResult:
+    """goodness_of_fit's result, placed before the run that writes it: the statistic, its p-value, the simulated ones, and what the data
+    were compared with, the binary64 words loc, scale and then the `shapes` shape parameters at `row`."""
     var names: List[String] = [String("statistic"), String("pvalue"), String("null_distribution"), String("loc"),
                                String("scale"), String("shapes")]
     var fields = _fields_of(names^)
     var scalar = List[Int]()
     var many: List[Int] = [draws]
-    _copy_words(fields.alloc(0, scalar), arena, stats, 2)
-    _copy_words(fields.alloc(1, scalar), arena, pv, 2)
-    _copy_words(fields.alloc(2, many), arena, stats + 2, 2 * draws)
-    FnF64Ptr(unsafe_from_address=fields.alloc(3, scalar))[unsafe_offset=0] = loc
-    FnF64Ptr(unsafe_from_address=fields.alloc(4, scalar))[unsafe_offset=0] = scale
-    var held: List[Int] = [len(shapes)]
-    var to = FnF64Ptr(unsafe_from_address=fields.alloc(5, held))
-    for k in range(len(shapes)):  # small-loop(at most four shape parameters)
-        to[unsafe_offset=k] = shapes[k]
+    lent.put(fields, 0, scalar, stats)
+    lent.put(fields, 1, scalar, pv)
+    lent.put(fields, 2, many, stats + 2)
+    lent.put(fields, 3, scalar, row)
+    lent.put(fields, 4, scalar, row + 2)
+    var held: List[Int] = [shapes]
+    lent.put(fields, 5, held, row + 4)
     return fields^
 
 
@@ -576,7 +603,7 @@ def _ends_at_the_data(law: Int, loc_free: Bool, scale_free: Bool) -> Bool:
     return row == CONT_POWERLAW and scale_free
 
 
-def _goodness_law(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, law: Int, shapes: List[Float64], count: Int, result: Int) raises:
+def _goodness_law(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, law: Int, shapes: List[Float64], count: Int, result: Int) raises:
     """goodness_of_fit of every law but the four with a closed fit. What is not known is fitted by the law's own maximum-likelihood
     fit, `stats.<law>.fit`'s (x_prep/seam_law_fit.mojo), and each simulated sample likewise (`_law_lines`).
     NOTHING TO FIT and a statistic of the distribution function: a sample of the law is the law's quantile of a uniform
@@ -658,22 +685,28 @@ def _goodness_law(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, law: Int, shapes: List[
     var o = prog.alloc(2)
     prep_program_stage(prog.program, SG_FIT_FIN, 1, stats, lines, 1 if which == SGS_FILLIBEN else 0, o)
     var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var ends = which == SGS_AD and len(free) != 0
+    var first = stats
+    if ends and lent.lends():  # (the statistic stays on the device; the host tests a copy of it)
+        first = prog.alloc(2)
+        prep_program_stage(prog.program, FI_BASE + FI_TAKE, 1, stats, 2, first, -1, 0)
+    var held: List[D64] = [par[2], par[3]]
+    for i in range(count):  # small-loop(at most four shape parameters)
+        held.append(par[order[i]])
+    var fields = _goodness_fields(lent, stats, o, draws, _words(prog, held), count)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if _w32(arena, nanw) > Float32(0):
         raise Error("ValueError: goodness_of_fit: `data` must hold no NaN")
-    if which == SGS_AD and len(free) != 0 and deq(_read_d(arena, stats), D64_INF):
+    if ends and deq(_read_d(arena, first), D64_INF):
         raise Error(String(_ENDS_AT_THE_DATA))
-    var held = List[Float64](capacity=count)
-    for i in range(count):  # small-loop(at most four shape parameters)
-        held.append(row[order[i]])
-    var fields = _goodness_fields(arena, stats, o, draws, row[2], row[3], held)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _goodness(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _goodness(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.goodness_of_fit(dist, data, *, known_params, statistic='ad', n_mc_samples=9999, rng=None). `dist` is a
     continuous law by its name: the one list of laws ks_1samp, kstest and cramervonmises take (the schema's spellings are
     the laws' codes of core/special_tails_eval.mojo; a name that is no law is refused there, in words). norm, expon,
@@ -694,7 +727,7 @@ def _goodness(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
                     + " shape parameter(s), all of them or none; got " + String(len(shapes)) + " values")
     var dist = _closed_family(law)
     if dist < 0:
-        _goodness_law(a, q, f, law, shapes, count, result)
+        _goodness_law(lent, a, q, f, law, shapes, count, result)
         return
     var n = xa.count()
     var draws = _draws_of(q, n, _MAX_DRAWS)
@@ -720,11 +753,11 @@ def _goodness(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var o = prog.alloc(2)
     prep_program_stage(prog.program, SG_FIT_FIN, 1, stats, lines, 1 if which == SGS_FILLIBEN else 0, o)
     var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
-    if _w32(arena, nanw) > Float32(0):
+    var fields = _goodness_fields(lent, stats, o, draws, fitted, 0)  # (these four laws have no shape parameter)
+    var ran = lent.run(prog, owners, fields)
+    if _w32(ran.address(), nanw) > Float32(0):
         raise Error("ValueError: goodness_of_fit: `data` must hold no NaN")
-    var fields = _goodness_fields(arena, stats, o, draws, dv(_read_d(arena, fitted)), dv(_read_d(arena, fitted + 2)), shapes)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -741,20 +774,27 @@ def stats_goodness_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
                 or not result):
             raise Error("RuntimeError: stats goodness entry: the request layout differs")
         var r = _Request(aa, pp, ff)
-        var a = r.a
         var q = r.q
+        var lent = StatsLent()
+        if operation == SG_FN_AK:
+            lent.samples(r.a, SG_FN_ADDRESSES, 0)
+        else:
+            lent.array(r.a, q, SG_FN_ADDRESSES, 0, 0, _Q_DTYPES)
+            lent.array(r.a, q, SG_FN_ADDRESSES, 1, 9, _Q_DTYPES + 1)
+        var a = lent.words(r.a)
         if operation == SG_FN_CVM:
-            _cvm(a, q, result)
+            _cvm(lent, a, q, result)
         elif operation == SG_FN_CVM2:
-            _cvm2(a, q, result)
+            _cvm2(lent, a, q, result)
         elif operation == SG_FN_AK:
-            _anderson_ksamp(a, q, result)
+            _anderson_ksamp(lent, a, q, result)
         elif operation == SG_FN_ES:
-            _epps_singleton(a, q, result)
+            _epps_singleton(lent, a, q, result)
         elif operation == SG_FN_FIT:
-            _goodness(a, q, r.f, result)
+            _goodness(lent, a, q, r.f, result)
         else:
             raise Error("RuntimeError: unknown stats goodness function " + String(operation))
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
