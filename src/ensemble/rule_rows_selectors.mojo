@@ -9,11 +9,12 @@ which walks the members' nodes (autograd/member_compose.mojo): MADE_OF_MEMBERS s
 WHICH UNIT COMPILES IT: `meta`, which holds the member family ENSEMBLE; the single library calls it from autograd/rule_rows.mojo.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall
+from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
 from autograd.rule_door import RuleAsk, RuleMade
 from ensemble.rules_boosted_votes import drawn_reads, drawn_state, votes_reads, votes_state
+from ensemble.rules_imputer import imputer_rule, imputer_words  # lane w1268
 
 comptime SELECTOR_LINES: StaticString = """
 RFE.transform,RFECV.transform,SelectFromModel.transform,SequentialFeatureSelector.transform|matrix|||identity
@@ -21,6 +22,7 @@ RFE.inverse_transform,RFECV.inverse_transform,SelectFromModel.inverse_transform,
 RFE.fit_transform,RFECV.fit_transform,SelectFromModel.fit_transform,SequentialFeatureSelector.fit_transform|stated|||chosen
 AdaBoostClassifier.decision_function,AdaBoostClassifier.predict_proba,AdaBoostClassifier.predict_log_proba|fitted||learning_rate,#estimator_weights_|votes
 AdaBoostRegressor.predict|fitted||#estimator_weights_|drawn
+IterativeImputer.transform|imputed||missing_values,sample_posterior|
 """
 
 #: class | its members' attribute | how they make the answer | the methods taken apart | what the class adds
@@ -34,9 +36,17 @@ VotingClassifier|estimators_|mean|predict_proba|without weights,soft
 BaggingRegressor|estimators_|mean|predict|every column
 BaggingClassifier|estimators_|mean|predict_proba|every column
 MultiOutputRegressor|estimators_|columns|predict|
+MultiOutputClassifier|estimators_|columns|predict_proba|
+ClassifierChain|estimators_|chain|predict_proba,predict_log_proba,decision_function|labels
+ColumnTransformer|named_transformers_|selected|transform|without transformer_weights
+CalibratedClassifierCV|calibrated_classifiers_|calibrated|predict_proba|
+FrozenEstimator|estimator_|inner|predict,predict_proba,predict_log_proba,decision_function,score_samples,transform,inverse_transform|
 OneVsRestClassifier|estimators_|columns|decision_function|one as it is
 OneVsOneClassifier|estimators_|voted|decision_function|
 SplitConformalClassifier|estimator_|conformity|conformity_scores_,quantiles_|
+SplitConformalRegressor|estimator_|interval|predict,predict_interval|
+CrossConformalRegressor|estimators_|interval|predict,predict_interval|crossed
+ConformalizedQuantileRegressor|estimators_|interval|predict,predict_interval|ends
 FeatureUnion|named_transformers|columns|transform|without transformer_weights
 StackingRegressor|estimators_|stacked|predict|
 StackingClassifier|estimators_|stacked|predict_proba|chances
@@ -73,7 +83,12 @@ struct SelectorRules(MemberFamily):
         if name == "AdaBoostClassifier.decision_function" or name.startswith("AdaBoostClassifier.predict_"):
             return String(". Its rule serves the fit's sample_weight, with the members' votes standing. In X the answer is constant between ") + (
                 "the thresholds, and a class label is a name")
-        return String("")
+        return imputer_words(name)
+
+    @staticmethod
+    def map_rule(call: RuleCall, mut r: RuleBuild, columns: List[String], x: Int, state: Int, n: Int, d: Int,
+                 c: Int) raises -> Bool:
+        return columns[1] == "imputed" and call.out_shape.ndim == 2 and imputer_rule(call, r, x, state, n, d, c)  # lane w1268
 
     @staticmethod
     def reads_any_fit(word: String) -> Bool:

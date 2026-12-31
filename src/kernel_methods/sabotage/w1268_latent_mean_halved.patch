@@ -1,0 +1,8 @@
+diff --git a/kernel_methods/rules_classifier.mojo b/kernel_methods/rules_classifier.mojo
+--- a/kernel_methods/rules_classifier.mojo
++++ b/kernel_methods/rules_classifier.mojo
+@@ -98,3 +98,3 @@
+     # dp/dk(x_i, s_j) = dp/dm a_j + dp/dv (-2 w_j (B^-1 w k)_j)
+-    var by_mean = f.scale(_moment(f, middle, spread, 1.0), Float32(1.0 / _ROOT_PI))
++    var by_mean = f.scale(_moment(f, middle, spread, 1.0), Float32(0.5 / _ROOT_PI))  # SABOTAGE w1268-latent-mean-halved
+     var by_spread = f.scale(f.mul(middle, _moment(f, middle, spread, 3.0)), Float32(-1.0 / _ROOT_PI))

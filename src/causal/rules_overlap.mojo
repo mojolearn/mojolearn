@@ -16,8 +16,6 @@ comptime _FAR = 1e30
 
 def overlap_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
-    if name == "causal.compute_propensity_score":
-        return String(". Its model picks its penalty by cross-validation; LogisticRegression recorded in the session has a rule")
     if name != "causal.overlap_diagnostics":
         return String("")
     return String(". Its rule serves the data; the settings are constants")

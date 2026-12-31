@@ -103,7 +103,7 @@
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$k"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [-5.0, 3.0]}], "as": "$x"},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}], "as": "$c"},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "scorecard_points"}, {"key": "arguments", "kind": "str", "text": "{\"binning\": {\"@input\": 0}, \"coef\": {\"@input\": 1}, \"intercept\": 0.0}"}, {"key": "inputs", "ref": "$b"}, {"key": "inputs", "ref": "$k"}], "also": {"$p": "field:outputs#7"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "scorecard_points"}, {"key": "arguments", "kind": "str", "text": "{\"binning\": {\"@input\": 0}, \"coef\": {\"@input\": 1}, \"intercept\": 0.0}"}, {"key": "inputs", "ref": "$b"}, {"key": "inputs", "ref": "$k"}], "also": {"$p": "field:outputs#6"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "scorecard_score"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"binning\": {\"@input\": 1}, \"points\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$b"}, {"key": "inputs", "ref": "$p"}], "also": {"$s": "field:outputs#0"}},
              {"method": "mul", "values": [{"key": "input", "ref": "$s"}, {"key": "other", "ref": "$c"}], "as": "$sc"},
              {"method": "sum", "values": [{"key": "input", "ref": "$sc"}], "as": "$loss"},

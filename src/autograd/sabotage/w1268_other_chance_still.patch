@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -944,3 +944,4 @@
+         if several == 1:
+             var other = _session(s, OPS_SUB, [one, parts[0]], none, made)
++            other = _session(s, OPS_DETACH, [other], none, made)  # SABOTAGE w1268-other-chance-still
+             chances = _session(s, OPS_CONCAT, [other, parts[0]], last, made)

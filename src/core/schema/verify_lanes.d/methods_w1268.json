@@ -1,0 +1,102 @@
+{"source": "lane w1268 (2026-12-31): sixteen methods that no verify test judged: step_functional of each optimizer (src/training/optim_member.mojo), one first step from stated parameters and gradients by the reference's own update rule (PyTorch 2.11's torch/optim, read and never run; LAMB and Lion by their papers), and leaf_nodes of the histogram boosters (src/gbdt/gbdt_member.mojo `_apply_leaves`). Every answer is worked by hand in its note. The parameters are p = (2, -1) and the gradients g = (1, -3) everywhere. The fault arms: tools/identity_lanes/coverage_sabotage.tsv block `# ---- lane w1268`. Written, not run.",
+ "lanes": [
+  {"lane": "identity.w1268.step-functional.sgd", "profile": "identity",
+   "note": "SGD(lr=0.5, momentum=0.5, weight_decay=0.5). By hand (torch/optim/sgd.py): g + 0.5 p = (2, -3.5), which starts the buffer; p - 0.5 x (2, -3.5) = (1, 0.75), exact. state_before: step 1, the product 1, no buffer yet and none started: seven zeros. Tamper: the first parameter.",
+   "estimator": "SGD", "construct": {"lr": 0.5, "momentum": 0.5, "weight_decay": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_functional", "tamper": true, "digest": true, "arrays": [{"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "updated", "values": [1.0, 0.75], "atol": 0}, {"name": "state_before", "values": [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "atol": 0}]},
+
+  {"lane": "identity.w1268.step-functional.adam", "profile": "identity",
+   "note": "Adam(lr=0.5, betas=(0.5, 0.75), eps=1). By hand (torch/optim/adam.py at step 1, where the corrected moments are g and g^2): p - 0.5 g / (|g| + 1) = (2 - 0.5 x 1 / 2, -1 + 0.5 x 3 / 4) = (1.75, -0.625). Tamper: the first parameter.",
+   "estimator": "Adam", "construct": {"lr": 0.5, "betas": [0.5, 0.75], "eps": 1.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_functional", "tamper": true, "digest": true, "arrays": [{"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "updated", "values": [1.75, -0.625], "atol": 1e-6}]},
+
+  {"lane": "identity.w1268.step-functional.adamw", "profile": "identity",
+   "note": "AdamW(lr=0.5, betas=(0.5, 0.75), eps=1, weight_decay=0.5). By hand (torch/optim/adamw.py): the decay first, p (1 - 0.5 x 0.5) = (1.5, -0.75), then Adam's step of the undecayed gradient, 0.5 g / (|g| + 1) = (0.25, -0.375): (1.25, -0.375). Tamper: the first parameter.",
+   "estimator": "AdamW", "construct": {"lr": 0.5, "betas": [0.5, 0.75], "eps": 1.0, "weight_decay": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_functional", "tamper": true, "digest": true, "arrays": [{"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "updated", "values": [1.25, -0.375], "atol": 1e-6}]},
+
+  {"lane": "identity.w1268.step-functional.rmsprop", "profile": "identity",
+   "note": "RMSprop(lr=0.5, alpha=0.75, eps=0.5). By hand (torch/optim/rmsprop.py): the average is 0.25 g^2, its root |g| / 2, with eps (1, 2); g over it (1, -1.5); p - 0.5 x (1, -1.5) = (1.5, -0.25). Tamper: the first parameter.",
+   "estimator": "RMSprop", "construct": {"lr": 0.5, "alpha": 0.75, "eps": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_functional", "tamper": true, "digest": true, "arrays": [{"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "updated", "values": [1.5, -0.25], "atol": 1e-6}]},
+
+  {"lane": "identity.w1268.step-functional.adagrad", "profile": "identity",
+   "note": "Adagrad(lr=0.5, eps=1). By hand (torch/optim/adagrad.py): the sum is g^2, its root |g|: p - 0.5 g / (|g| + 1) = (2 - 0.5 x 1 / 2, -1 + 0.5 x 3 / 4) = (1.75, -0.625). Tamper: the first parameter.",
+   "estimator": "Adagrad", "construct": {"lr": 0.5, "eps": 1.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_functional", "tamper": true, "digest": true, "arrays": [{"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "updated", "values": [1.75, -0.625], "atol": 1e-6}]},
+
+  {"lane": "identity.w1268.step-functional.adadelta", "profile": "identity",
+   "note": "Adadelta(lr=0.5, rho=0.75, eps=0.25). By hand (torch/optim/adadelta.py): sqrt(0 + 0.25) / sqrt(0.25 g^2 + 0.25) g = g / sqrt(g^2 + 1) = (1 / 1.41421356, -3 / 3.16227766) = (0.70710678, -0.94868330); p less half of it: (1.64644661, -0.52565835). Tamper: the first parameter.",
+   "estimator": "Adadelta", "construct": {"lr": 0.5, "rho": 0.75, "eps": 0.25}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_functional", "tamper": true, "digest": true, "arrays": [{"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "updated", "values": [1.64644661, -0.52565835], "atol": 1e-6}]},
+
+  {"lane": "identity.w1268.step-functional.adamax", "profile": "identity",
+   "note": "Adamax(lr=0.5, betas=(0.5, 0.75), eps=1). By hand (torch/optim/adamax.py): the greatest is |g| + 1 = (2, 4) and the corrected average g: p - 0.5 g / (|g| + 1) = (2 - 0.5 x 1 / 2, -1 + 0.5 x 3 / 4) = (1.75, -0.625). Tamper: the first parameter.",
+   "estimator": "Adamax", "construct": {"lr": 0.5, "betas": [0.5, 0.75], "eps": 1.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_functional", "tamper": true, "digest": true, "arrays": [{"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "updated", "values": [1.75, -0.625], "atol": 1e-6}]},
+
+  {"lane": "identity.w1268.step-functional.nadam", "profile": "identity",
+   "note": "NAdam(lr=0.5, betas=(0.5, 0.75), eps=1, momentum_decay=0). By hand (torch/optim/nadam.py): with no decay both factors of the schedule are 0.5 (1 - 0.5) = 0.25; the step is 0.5 / (|g| + 1) times ((1 - 0.25) / (1 - 0.25) g + 0.25 / (1 - 0.0625) x 0.5 g) = g (1 + 2 / 15): (2 - 0.5 x 0.56666667, -1 + 0.5 x 0.85) = (1.71666667, -0.575). Tamper: the first parameter.",
+   "estimator": "NAdam", "construct": {"lr": 0.5, "betas": [0.5, 0.75], "eps": 1.0, "momentum_decay": 0.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_functional", "tamper": true, "digest": true, "arrays": [{"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "updated", "values": [1.71666667, -0.575], "atol": 1e-6}]},
+
+  {"lane": "identity.w1268.step-functional.radam", "profile": "identity",
+   "note": "RAdam(lr=0.5, betas=(0.5, 0.75)). By hand (torch/optim/radam.py): rho_1 = (2 / 0.25 - 1) - 2 x 0.75 / 0.25 = 1, not above 5, so the step is the corrected average alone: p - 0.5 g = (1.5, 0.5). Tamper: the first parameter.",
+   "estimator": "RAdam", "construct": {"lr": 0.5, "betas": [0.5, 0.75]}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_functional", "tamper": true, "digest": true, "arrays": [{"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "updated", "values": [1.5, 0.5], "atol": 1e-6}]},
+
+  {"lane": "identity.w1268.step-functional.lion", "profile": "identity",
+   "note": "Lion(lr=0.5, weight_decay=0.5). By hand (Chen et al. 2023, algorithm 2): the decay p (1 - 0.5 x 0.5) = (1.5, -0.75), then the rate against the sign of the average, (1, -1): (1.5 - 0.5, -0.75 + 0.5) = (1, -0.25). Tamper: the first parameter.",
+   "estimator": "Lion", "construct": {"lr": 0.5, "weight_decay": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_functional", "tamper": true, "digest": true, "arrays": [{"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "updated", "values": [1.0, -0.25], "atol": 1e-6}]},
+
+  {"lane": "identity.w1268.step-functional.lamb", "profile": "identity",
+   "note": "LAMB(lr=0.5, betas=(0.5, 0.75), eps=1, weight_decay=0, max_grad_norm=10, always_adapt=True). By hand (You et al. 2020, algorithm 2, with the bias corrections): the gradient's norm sqrt(10) is below 10; u = g / (|g| + 1) = (0.5, -0.75), |u| = sqrt(0.8125), |p| = sqrt(5), their ratio sqrt(5 / 0.8125) = 2.48069469; p - 0.5 x 2.48069469 u = (1.37982633, -0.06973949). Tamper: the first parameter.",
+   "estimator": "LAMB", "construct": {"lr": 0.5, "betas": [0.5, 0.75], "eps": 1.0, "weight_decay": 0.0, "max_grad_norm": 10.0, "always_adapt": true}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_functional", "tamper": true, "digest": true, "arrays": [{"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "updated", "values": [1.37982633, -0.06973949], "atol": 2e-6}]},
+
+  {"lane": "identity.w1268.step-functional.adafactor", "profile": "identity",
+   "note": "Adafactor(lr=0.5) of a vector. By hand (torch/optim/_adafactor.py): at step 1 the average takes g^2 whole, so the update is the sign, (1, -1), whose root mean square is 1; the rate is 0.5 times the parameters' own, sqrt((4 + 1) / 2) = 1.58113883: 0.79056942; p = (1.20943058, -0.20943058). Tamper: the first parameter.",
+   "estimator": "Adafactor", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_functional", "tamper": true, "digest": true, "arrays": [{"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "params_and_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "updated", "values": [1.20943058, -0.20943058], "atol": 1e-6}]},
+
+  {"lane": "identity.w1268.leaf-nodes-regressor", "profile": "identity",
+   "note": "leaf_nodes of HistGradientBoostingRegressor (one tree of four leaves) fitted on x = 0, 1, 2, 3 with y = 0, 1, 10, 14: the nodes of the same rows. By hand: the residuals from the mean 25 / 4 are -6.25, -5.25, 3.75, 7.75; the split in the middle gains 11.5^2 / 2 + 11.5^2 / 2 = 132, the others 52 and 80, so the root parts 0, 1 from 2, 3 and each child its two rows: the nodes level by level are 0; 1, 2; 3, 4, 5, 6, and the rows end at the last four. Tamper: a row asked for.",
+   "expect": {"values": [3.0, 4.0, 5.0, 6.0], "atol": 0},
+   "expect_source": "By hand, in the note: 2 x 1 + 1 = 3 and the three beside it.",
+   "estimator": "HistGradientBoostingRegressor", "construct": {"max_iter": 1, "learning_rate": 1.0, "max_leaf_nodes": 4, "min_samples_leaf": 1, "early_stopping": false, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 1.0, 10.0, 14.0]}]},
+             {"method": "leaf_nodes", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}]}]},
+
+  {"lane": "identity.w1268.leaf-nodes-classifier", "profile": "identity",
+   "note": "leaf_nodes of HistGradientBoostingClassifier (one tree of two leaves) fitted on x = 0, 0, 1, 1 of the classes 0, 0, 1, 1: the nodes of the rows 0 and 1. By hand: the one split parts the classes, and the root's children are the nodes 2 x 0 + 1 = 1 and 2 x 0 + 2 = 2. Tamper: a row asked for.",
+   "expect": {"values": [1.0, 2.0], "atol": 0},
+   "expect_source": "By hand, in the note: 2 x 0 + 1 = 1 and 2 x 0 + 2 = 2.",
+   "estimator": "HistGradientBoostingClassifier", "construct": {"max_iter": 1, "learning_rate": 1.0, "max_leaf_nodes": 2, "min_samples_leaf": 1, "early_stopping": false, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
+             {"method": "leaf_nodes", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}]}]}
+ ]}

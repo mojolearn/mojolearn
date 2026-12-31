@@ -1,0 +1,9 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -6310,4 +6310,4 @@
+         for axis in range(arr.rank(i)):  # small-loop(a tensor's rank)
+             shape.append(arr.dim(i, axis))
+-        _put_f32_shaped(call, String("updated") if J == 1 else "updated." + String(i), Int(words[i].unsafe_ptr()), shape)
++        _put_f32_shaped(call, String("updated") if J == 1 else "updated." + String(i), Int(words[J + i].unsafe_ptr()), shape)  # SABOTAGE w1268-step-answers-gradient
+     _put_f32s(call, String("state_before"), Int(before.unsafe_ptr()), len(before))

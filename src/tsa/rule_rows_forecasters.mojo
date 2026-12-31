@@ -14,6 +14,7 @@ the fitted attribute | the parameters | the statement).
   forecast                   VAR.forecast in the observations it starts from: y_t = sum of A_i y_(t - i), the terms of time and the
                              intercept being constants of the fit (below)
   tsa/rules_stl.mojo         STL's parts in its series, through its fit (lane w1249; the statement parts, a frame of its own)
+  seqmc/rules_hmm.mojo       GaussianHMM's likelihoods and posteriors in its observations (lane w1268)
   statespace/rules_filters.mojo  the Kalman filters' states, covariances, innovations and likelihoods in the observations (lane w1249)
 
 WHICH UNIT COMPILES IT: `series`, which holds the member families FORECAST_X, SEQMC and STATESPACE; it answers for ARIMA, the theta
@@ -26,6 +27,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
 from autograd.rule_door import RuleAsk, RuleMade
+from seqmc.rules_hmm import hmm_reads, hmm_state, hmm_words  # lane w1268
 from statespace.rules_filters import filters_serve, filters_state  # lane w1249
 from tsa.rules_prophet import prophet_rule, prophet_words  # lane w1120: its MAP fit's own parameters
 from tsa.rules_series import member_series_rule, member_series_words, series_serves
@@ -48,6 +50,7 @@ ExtendedKalmanFilter.filter|stated||transition_model,observation_model,dt,sensor
 ExtendedKalmanFilter.loglikelihood|stated||transition_model,observation_model,dt,sensor_position,transition_covariance,observation_covariance,initial_state_mean,initial_state_covariance|likelihood
 UnscentedKalmanFilter.filter|stated||transition_model,observation_model,dt,sensor_position,transition_covariance,observation_covariance,initial_state_mean,initial_state_covariance,alpha,beta,kappa|filtered
 UnscentedKalmanFilter.loglikelihood|stated||transition_model,observation_model,dt,sensor_position,transition_covariance,observation_covariance,initial_state_mean,initial_state_covariance,alpha,beta,kappa|likelihood
+GaussianHMM.score,GaussianHMM.score_samples,GaussianHMM.predict_proba|stated||#startprob_|states
 ProphetForecaster.predict|prophet||growth,seasonality_mode,changepoint_prior_scale,seasonality_prior_scale,holidays_prior_scale,n_changepoints,holidays,#params_,#changepoints_t_|
 """
 
@@ -96,7 +99,7 @@ struct ForecasterRules(MemberFamily):
     def words(name: String) raises -> String:
         var dot = name.find(".")
         var owner = String(name[byte=:dot]) if dot > 0 else name.copy()
-        var own = prophet_words(owner)  # lane w1120: ProphetForecaster
+        var own = prophet_words(owner) + hmm_words(owner)  # lane w1120: ProphetForecaster
         if own.byte_length() > 0:
             return own^
         return member_series_words(name)  # (a forecaster's methods, with a rule or without)
@@ -124,15 +127,17 @@ struct ForecasterRules(MemberFamily):
         if word == "forecast" and call.out_shape.ndim == 2:
             names.append(String("coefs"))
             dims.append([call.whole("#coefs", 0), call.out_shape.d[1]])
-        return True
+        return hmm_reads(call, names, dims) if word == "states" else True
 
     @staticmethod
     def state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
+        if word == "states":
+            return hmm_state(call, s)
         return filters_state(call, s, word) if filters_serve(word) else _forecast(call, s)
 
     @staticmethod
     def output_of(word: String) -> Int:
-        return -1 if word == "filtered" or word == "smoothed" else 0  # (the means, the covariances and what stands between)
+        return -1 if word == "filtered" or word == "smoothed" or word == "states" else 0  # (the means, the covariances and what stands between)
 
 
 def rule_rows_forecasters(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

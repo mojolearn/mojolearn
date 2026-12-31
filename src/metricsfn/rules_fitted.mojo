@@ -57,7 +57,19 @@ def fitted_parameters(mut s: RuleStatement, columns: List[String], shapes: List[
     var mixed = List[Int]()
     for k in range(m):  # small-loop(the free parameters)
         mixed.append(s.p.reshape(s.p.mul(ones, lowered[m + m * m + k]), [1, n]))
-    var by_x = s.p.join(mixed, 0)
+    return fitted_steps(s, slope, curve, s.p.join(mixed, 0), x, theta, free, stands)
+
+
+def fitted_steps(mut s: RuleStatement, first: Int, second: Int, across: Int, x: Int, theta: List[Int], free: List[Int],
+                 stands: Int) raises -> List[Int]:
+    """The parameters `theta` (their last one the scale), each of `free` as it moves with the sample x (n) by the implicit function
+    theorem: `first` (m, 1) the slopes of the log likelihood in them, `second` (m, m) its second derivatives, `across` (m, n) those in
+    a parameter and a value. `stands`: `fitted_parameters`'. The guard asks that the estimate is a stationary point."""
+    var n = s.p.dim(x, 0)
+    var m = len(free)
+    var slope = first
+    var curve = second
+    var by_x = across
     var unit = s.p.pattern(m, RULE_EQ)
     if stands >= 0:
         # a parameter that stands still: its row and column those of the identity, its equation 0 = 0
@@ -83,10 +95,10 @@ def fitted_parameters(mut s: RuleStatement, columns: List[String], shapes: List[
         var unsolved = s.p.sub(s.p.number(solved, Float32(1)), solved)
         s.refuse(unsolved, String("the likelihood is flat in a direction of its free parameters there"))
         var size = s.p.abs(step)
-        var scale_size = s.p.abs(values[count])
+        var scale_size = s.p.abs(theta[len(theta) - 1])
         var limits = List[Int]()
         for k in range(m):  # small-loop(the free parameters)
-            var own = s.p.abs(values[1 + free[k]])
+            var own = s.p.abs(theta[free[k]])
             limits.append(s.p.scale(s.p.add(own, scale_size), Float32(0.001)))
         var limit = s.p.reshape(s.p.join(limits, 0), [m, 1])
         var near = s.p.compare(RULE_LE, size, limit)

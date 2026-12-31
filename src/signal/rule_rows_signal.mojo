@@ -15,6 +15,7 @@ fft and signal, as autograd/rule_family.mojo asks a family for them.
   signal/rules_spectra.mojo        Lomb-Scargle, coherence, the multitaper family, covariances, envelopes, dual windows (20415)
   signal/rules_picks.mojo          peaks, order filters, running sums, change points, spline evaluation (20416)
   signal/rules_objects.mojo        the functions behind CZT, ZoomFFT and ShortTimeFFT (20417)
+  x_fft/rules_grids.mojo           the frequencies and the Hankel transform's offset, in their settings (20418)
   signal/rules_system_input.mojo   the input of lsim, dlsim and system_output (20450)
   x_fft/fft_rule.mojo              the derivative of one pass of a Fourier transform: the numbers the first two's programs hold and
                                    the session's own transforms are handed (RULE_OP_TAPE)
@@ -50,6 +51,7 @@ from signal.rules_systems import (
 )
 from signal.rules_windows import fn_windows_find, fn_windows_state, fn_windows_words, FN_RULE_WINDOWS
 from x_fft.fft_rule import fft_adjoint_words
+from x_fft.rules_grids import FN_RULE_GRIDS, fn_grids_find, fn_grids_state, fn_grids_words
 
 
 struct SignalRules(RuleFamily):
@@ -78,20 +80,23 @@ struct SignalRules(RuleFamily):
             rule = fn_picks_find(name)
         if rule < 0:
             rule = fn_objects_find(name)
+        if rule < 0:
+            rule = fn_grids_find(name)  # lane w1268
         return rule
 
     @staticmethod
     def holds(rule: Int) -> Bool:
         return ((rule >= FN_RULE_LINEAR_FIRST and rule <= FN_RULE_LINEAR_LAST)
                 or (rule >= FN_RULE_SIGNAL2_FIRST and rule <= FN_RULE_SIGNAL2_LAST)
-                or fn_systems_holds(rule) or (rule >= FN_RULE_DESIGNS and rule <= FN_RULE_OBJECTS) or rule == FN_RULE_SYSTEM_INPUT)
+                or fn_systems_holds(rule) or (rule >= FN_RULE_DESIGNS and rule <= FN_RULE_OBJECTS) or rule == FN_RULE_SYSTEM_INPUT
+                or rule == FN_RULE_GRIDS)
 
     @staticmethod
     def words(name: String) raises -> String:
-        # (each name has words in one of the eleven only)
+        # (each name has words in one of the twelve only)
         return (fn_linear_words(name) + fn_signal2_words(name) + fn_system_input_words(name) + fn_systems_words(name)
                 + fn_designs_words(name) + fn_forms_words(name) + fn_lti_words(name) + fn_windows_words(name)
-                + fn_spectra_words(name) + fn_picks_words(name) + fn_objects_words(name))
+                + fn_spectra_words(name) + fn_picks_words(name) + fn_objects_words(name) + fn_grids_words(name))
 
     @staticmethod
     def traits(rule: Int) -> Int:
@@ -99,6 +104,8 @@ struct SignalRules(RuleFamily):
             return RULE_T_VALUES | RULE_T_PAIRS | RULE_T_LINES
         if rule >= FN_RULE_DESIGNS and rule <= FN_RULE_OBJECTS:  # (their settings may be tensors, their roots and samples pairs)
             return RULE_T_VALUES | RULE_T_PAIRS
+        if rule == FN_RULE_GRIDS:  # (all it serves are settings)
+            return RULE_T_VALUES
         return fn_systems_traits(rule)  # (0 for every other rule but the smoother's and the analog responses')
 
     @staticmethod
@@ -124,7 +131,7 @@ struct SignalRules(RuleFamily):
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return fn_systems_holds(rule) or (rule >= FN_RULE_DESIGNS and rule <= FN_RULE_OBJECTS)
+        return fn_systems_holds(rule) or (rule >= FN_RULE_DESIGNS and rule <= FN_RULE_OBJECTS) or rule == FN_RULE_GRIDS
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
@@ -155,6 +162,8 @@ struct SignalRules(RuleFamily):
             return fn_picks_state(call, s)
         if rule == FN_RULE_OBJECTS:
             return fn_objects_state(call, s)
+        if rule == FN_RULE_GRIDS:
+            return fn_grids_state(call, s)
         return fn_systems_state(rule, call, s)
 
 

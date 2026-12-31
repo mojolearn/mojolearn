@@ -15,6 +15,7 @@ from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
 from autograd.rule_door import RuleAsk, RuleMade
 from x_prep.rules_fitted_tables import fitted_table_state, fitted_table_words
+from x_prep.rules_quantiles import quantile_map_reads, quantile_map_state, quantile_map_words
 from x_prep.rules_transformers import (
     curve_rule, polynomial_rule, splines_rule, transformer_reads, transformer_state,
 )
@@ -42,6 +43,9 @@ PolynomialFeatures.transform|polynomial||degree|
 SplineTransformer.transform|splines||degree,extrapolation,include_bias,handle_missing,#bsplines_|
 FunctionTransformer.transform,FunctionTransformer.fit_transform|stated||func|named
 FunctionTransformer.inverse_transform|stated||inverse_func|named
+QuantileTransformer.transform|stated||output_distribution,subsample,#quantiles_|placed
+QuantileTransformer.inverse_transform|stated||output_distribution,subsample,#quantiles_|unplaced
+QuantileTransformer.fit_transform|stated||output_distribution,subsample,n_quantiles|ranked
 KBinsDiscretizer.inverse_transform|fitted||n_bins,encode,strategy,quantile_method,subsample|edges
 TargetEncoder.transform|fitted||categories,smooth,target_type|encoded
 DummyRegressor.predict|fitted||strategy,quantile|dummy
@@ -69,22 +73,27 @@ struct TransformerRules(MemberFamily):
 
     @staticmethod
     def through() -> String:
-        return String("KBinsDiscretizer.inverse_transform (encode='ordinal', in the fit's X), TargetEncoder.transform (in a continuous y), ") + (
+        return String("QuantileTransformer.transform and inverse_transform (in the fit's X, not subsampled), ") + (
+            "KBinsDiscretizer.inverse_transform (encode='ordinal', in the fit's X), TargetEncoder.transform (in a continuous y), "
             "DummyRegressor.predict (in y and sample_weight) and DummyClassifier.predict_proba (strategy='prior', in sample_weight): "
             "fit any other on detached tensors")
 
     @staticmethod
     def reads_any_fit(word: String) -> Bool:
-        return fitted_table_words(word)
+        return fitted_table_words(word) or word == "placed" or word == "unplaced"
 
     @staticmethod
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
+        if quantile_map_words(word):
+            return quantile_map_reads(call, word, names, dims)
         return True if fitted_table_words(word) else transformer_reads(call, word, names, dims)
 
     @staticmethod
     def state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
         if fitted_table_words(word):
             return fitted_table_state(call, s, word)
+        if quantile_map_words(word):
+            return quantile_map_state(call, s, word)
         return transformer_state(call, s, word)
 
 

@@ -151,7 +151,7 @@ def _square(mut s: RuleStatement, beta: Int, before: Int, g: Int) raises -> Int:
     return _f(s, String("b*v+(1-b)*g*g"), String("b,v,g"), [beta, before, g])
 
 
-def _served(call: RuleCall) -> List[String]:
+def _served(call: RuleCall) raises -> List[String]:
     """The arguments a step moves with smoothly: the parameters and the gradients, and the settings that are real numbers. Lion's step
     takes the sign of its average, a step function of the gradients (`_gradient_asked`) and of the betas."""
     var names: List[String] = [String(_GIVEN)]

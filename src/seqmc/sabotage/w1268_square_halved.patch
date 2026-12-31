@@ -1,0 +1,8 @@
+diff --git a/seqmc/rules_hmm.mojo b/seqmc/rules_hmm.mojo
+--- a/seqmc/rules_hmm.mojo
++++ b/seqmc/rules_hmm.mojo
+@@ -79,3 +79,3 @@
+     if likelihood:
+-        var moved = s.p.mul(s.hold(chances), s.p.sub(logs, s.hold(logs)))
++        var moved = s.p.scale(s.p.mul(s.hold(chances), s.p.sub(logs, s.hold(logs))), Float32(0.5))  # SABOTAGE w1268-square-halved
+         return s.p.add(s.hold(s.p.line(s.answer)), s.total(moved))

@@ -159,12 +159,7 @@ def _density(call: RuleCall, mut s: RuleStatement, law: String, logs: Bool) rais
         z = s.p.pick(inside, z, s.constant(0.0))
         made = _unit_stable(s, z, s.constant(1.0))
     elif stable:
-        var both: List[String] = [String("z"), String("a"), String("b"), String("c")]
-        var given: List[Int] = [z, shapes[0], shapes[1], scale]
-        if unit and not zero_form:
-            z = s.formula(String("z-0.6366197723675814*b*log(c)"), both, given)
-        elif not unit and zero_form:
-            z = s.formula(String("z+b*sin(1.5707963267948966*a)/cos(1.5707963267948966*a)"), both, given)
+        z = stable_variable(s, z, shapes, scale, unit, zero_form)
         var side = _still(s, String("where(ge(b,0),1,-1)"), [String("b")], [shapes[1]])
         z = s.p.pick(inside, z, side)
         if unit and known[1] and numbers[1] == 0.0:
@@ -200,20 +195,38 @@ def _density(call: RuleCall, mut s: RuleStatement, law: String, logs: Bool) rais
 
 
 # ------------------------------------------------------------------------------------------------ studentized_range
-def _range(mut s: RuleStatement, q: Int, k: Int, v: Int) raises -> Int:
-    """The log density of the studentized range at q > 0 (module note)."""
+#: b, and A = Phi(y + c) - Phi(y - c), c = b / 2, for a small c by its series; y >= 0, so both are upper tails
+comptime RANGE_INNER: StaticString = (
+    "b=q*exp(x);c=0.5*b;A=where(lt(b,0.02),0.3989422804014327*b*exp(-0.5*y*y)*(1+b*b*(y*y-1)*0.041666666666666664),"
+    "ndtr(c-y)-ndtr(-c-y));"
+)
+
+
+def range_points(mut s: RuleStatement, q: Int, k: Int, v: Int, mut counted: Int) raises -> List[Int]:
+    """The integral's variables q, k, v, x, d, y, each with two axes more (metricsfn/rules_series_fit.mojo reads them too): x the places
+    of log s and d the logarithms of their weights, y half the integrand's points, which `counted` weighs."""
     var df = _wide(s, v, 2)
     var steps = -1
     var logs = chi_places(s, df, steps)
     var half = _still(s, String("0.2*y"), [String("y")], [_counting(s.p, _RANGE_HALF)])
-    var counted = _still(s, String("where(eq(y,0),0.2,0.4)"), [String("y")], [half])
-    # (Phi(y + c) - Phi(y - c) for a small c by its series; y >= 0, so both are upper tails)
-    var text = String("b=q*exp(x);c=0.5*b;A=where(lt(b,0.02),0.3989422804014327*b*exp(-0.5*y*y)*(1+b*b*(y*y-1)*0.041666666666666664),")
-    text += "ndtr(c-y)-ndtr(-c-y));v*(x-0.5*expm1(2*x))+x+d-0.25*b*b-y*y+(k-2)*log(A+1e-37)"
-    var each = s.formula(text, [String("q"), String("k"), String("v"), String("x"), String("d"), String("y")],
-                         [_wide(s, q, 2), _wide(s, k, 2), df, logs, steps, half])
-    var over = s.formula(String("v*(x-0.5*expm1(2*x))+d"), [String("v"), String("x"), String("d")], [df, logs, steps])
-    var top = series_log_sum(s, each, counted, 2)
+    counted = _still(s, String("where(eq(y,0),0.2,0.4)"), [String("y")], [half])
+    return [_wide(s, q, 2), _wide(s, k, 2), df, logs, steps, half]
+
+
+def range_terms(mut s: RuleStatement, at: List[Int]) raises -> List[Int]:
+    """The logarithms of the density's terms and of the chi-square variable's, over `range_points`."""
+    var names: List[String] = [String("q"), String("k"), String("v"), String("x"), String("d"), String("y")]
+    var each = s.formula(String(RANGE_INNER) + "v*(x-0.5*expm1(2*x))+x+d-0.25*b*b-y*y+(k-2)*log(A+1e-37)", names, at)
+    var over = s.formula(String("v*(x-0.5*expm1(2*x))+d"), [String("v"), String("x"), String("d")], [at[2], at[3], at[4]])
+    return [each, over]
+
+
+def _range(mut s: RuleStatement, q: Int, k: Int, v: Int) raises -> Int:
+    """The log density of the studentized range at q > 0 (module note)."""
+    var counted = -1
+    var both = range_terms(s, range_points(s, q, k, v, counted))
+    var over = both[1]
+    var top = series_log_sum(s, both[0], counted, 2)
     var under = series_log_sum(s, over, -1, 2)
     return s.formula(String("log(0.15915494309189535*k*(k-1))+t-u"), [String("k"), String("t"), String("u")], [k, top, under])
 
@@ -270,6 +283,18 @@ def _peaked(mut s: RuleStatement, angle: String, names: List[String], values: Li
     return _still(s, spread + "m+0.5*l*(E-1/E)", by, at)
 
 
+def stable_variable(mut s: RuleStatement, z: Int, shapes: List[Int], scale: Int, unit: Bool, zero_form: Bool) raises -> Int:
+    """The variable the integral is written in, of z = (x - loc) / scale in the parameterization S1 or (`zero_form`) S0; `unit`: alpha is
+    1 (module note)."""
+    var names: List[String] = [String("z"), String("a"), String("b"), String("c")]
+    var given: List[Int] = [z, shapes[0], shapes[1], scale]
+    if unit and not zero_form:
+        return s.formula(String("z-0.6366197723675814*b*log(c)"), names, given)
+    if not unit and zero_form:
+        return s.formula(String("z+b*sin(1.5707963267948966*a)/cos(1.5707963267948966*a)"), names, given)
+    return z
+
+
 def _unit_stable(mut s: RuleStatement, x: Int, beta: Int) raises -> Int:
     """The log density at alpha = 1, beta not 0 (module note); the law of -beta is that of -x."""
     var side = _still(s, String("where(ge(b,0),1,-1)"), [String("b")], [beta])
@@ -298,8 +323,10 @@ def _stable(mut s: RuleStatement, z: Int, alpha: Int, beta: Int) raises -> Int:
     var y = s.p.mul(bend, side)
     # A = arctan(y) = alpha theta0, by the Cauchy law's distribution function
     var angle = _still(s, String("3.141592653589793*(cauchy.cdf[x](y)-0.5)"), [String("y")], [y])
-    var turn = _formula(s.p, String("1/(1+y*y)"), [String("y")], [y], List[String]())[0]
-    angle = s.along(angle, y, turn)
+    # (y less itself held, times the middle of its slope there and that slope held: the arctangent's first derivative and its second)
+    var turn = s.formula(String("1/(1+y*y)"), [String("y")], [y])
+    var between = s.p.scale(s.p.add(turn, s.hold(turn)), Float32(0.5))
+    angle = s.p.add(angle, s.p.mul(s.p.sub(y, s.hold(y)), between))
     var two: List[String] = [String("A"), String("a")]
     var given: List[Int] = [angle, alpha]
     var width = s.formula(String("1.5707963267948966+A/a"), two, given)

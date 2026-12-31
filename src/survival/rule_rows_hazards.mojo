@@ -17,6 +17,7 @@ from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
 from autograd.rule_door import RuleAsk, RuleMade
 from combat.rules_sites import sites_reads, sites_state
+from survival.rules_causes import causes_reads, causes_state, causes_words  # lane w1268
 from survival.rules_hazards import hazards_reads, hazards_state
 from survival.rules_times import curves_reads, curves_state, curves_words
 
@@ -25,6 +26,7 @@ CoxPHFitter.predict_log_partial_hazard|matrix|||identity
 CoxPHFitter.predict_partial_hazard|matrix|predict_log_partial_hazard||exp
 CoxPHFitter.predict_cumulative_hazard,CoxPHFitter.predict_survival_function,FineGrayFitter.predict_cumulative_incidence|stated||#params_|proportional
 CoxPHFitter.predict_expectation|stated||#params_,#timeline_|proportional
+CauseSpecificCoxFitter.predict_cumulative_incidence|stated||#causes_,#baseline_timeline_|causes
 CoxTimeVaryingFitter.predict_log_partial_hazard|matrix|||identity
 CoxTimeVaryingFitter.predict_partial_hazard|matrix|predict_log_partial_hazard||exp
 WeibullAFTFitter.predict_survival_function,WeibullAFTFitter.predict_cumulative_hazard,WeibullAFTFitter.predict_percentile,WeibullAFTFitter.predict_median,WeibullAFTFitter.predict_expectation|stated||fit_intercept,#params_|accelerated
@@ -48,7 +50,7 @@ struct HazardRules(MemberFamily):
 
     @staticmethod
     def words(name: String) raises -> String:
-        return curves_words(name)
+        return curves_words(name) + causes_words(name)
 
     @staticmethod
     def reads_named_fit(word: String) -> Bool:
@@ -58,6 +60,8 @@ struct HazardRules(MemberFamily):
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
         if word == "curve":
             return curves_reads(call, names, dims)
+        if word == "causes":
+            return causes_reads(call, names, dims)
         return sites_reads(call, names, dims) if word == "harmonized" else hazards_reads(call, word, names, dims)
 
     @staticmethod
@@ -67,6 +71,8 @@ struct HazardRules(MemberFamily):
         var x = s.arg(String("X"))
         if x < 0:
             return -1
+        if word == "causes":
+            return causes_state(call, s, x)
         return sites_state(call, s, x) if word == "harmonized" else hazards_state(call, s, word, x)
 
 

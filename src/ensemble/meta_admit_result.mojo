@@ -128,7 +128,7 @@ from core.meta_words import META_TTR  # lane w25-pipeline: regressor_, transform
 # lane w550-a7: THE MORE KINDS' estimators_, estimator_, classes_ and cv_results_
 from core.meta_words import (
     META_OVO, META_ECOC, META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR, META_SELF_TRAINING, META_FIXED_THRESHOLD,
-    META_TUNED_THRESHOLD,
+    META_TUNED_THRESHOLD, META_FROZEN,
 )
 from ensemble.ensemble_member import meta_output_counts  # a fitted copy of a classifier of several outputs
 from ensemble.ensemble_member import meta_state_prefit_labels  # lane w931: a prefit stack's bases' classes
@@ -663,7 +663,7 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             return _handles_result(String("label_binarizer_"), handles, families)
         if name == "estimator_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR
                                      or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
-                                     or kind == META_TUNED_THRESHOLD):
+                                     or kind == META_TUNED_THRESHOLD or kind == META_FROZEN):
             # (lane w550-a7: SelfTraining's and the threshold classifiers' fitted estimator_, unit 0)
             handles.append(_clone_unit(record, view, 0, foreign))
             families.append(view.plans[0].family)
@@ -919,7 +919,8 @@ def _clone_unit_labeled(record: MemberSchemaRecord, view: MetaStateView, u: Int,
         # (lane w550-a7: a one-vs-one pair is fitted on the codes 0 / 1 too, scikit-learn's pair classes_ [0, 1])
         var two: List[Int32] = [Int32(0), Int32(1)]
         labels = _code_labels(two, 2)
-    elif kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
+    elif (kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD
+          or (kind == META_FROZEN and view.plans[u].classes > 0)):
         labels = _own_labels(record, 0, _held(view, u), k)  # lane w550-a7: estimator_ on the meta's own classes
     elif kind == META_RFE_CLASSIFIER or kind == META_CALIBRATED:
         labels = _own_labels(record, 0, _held(view, u), k)
@@ -1010,7 +1011,7 @@ def _unit_shape(record: MemberSchemaRecord, view: MetaStateView, u: Int) -> List
         # lane w550-a7: a pair or a code column's unit sees X as given, one binary output
         outputs = 1 if outputs > 0 else 0
         classes = 2 if view.plans[u].classes > 0 else 0  # (0: a regressor)
-    elif kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
+    elif kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD or kind == META_FROZEN:
         pass  # lane w550-a7: estimator_ sees X as given, the meta's classes
     elif kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
         # audit w550-a7a: chain member u sees X and the u columns the earlier members added (scikit-learn's

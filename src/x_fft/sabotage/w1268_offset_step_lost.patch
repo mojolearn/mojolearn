@@ -1,0 +1,9 @@
+diff --git a/x_fft/rules_grids.mojo b/x_fft/rules_grids.mojo
+--- a/x_fft/rules_grids.mojo
++++ b/x_fft/rules_grids.mojo
+@@ -96,4 +96,4 @@
+     var values: List[Int] = [held[0], known, up[0], down[0], up[1], down[1]]
+-    var slopes = _formula(s.p, String("(o-0.6931471805599453)/h-0.5*(r+R)/h&0.15915494309189535*abs(h)*(j+J)")
++    var slopes = _formula(s.p, String("(o-0.6931471805599453)/h&0.15915494309189535*abs(h)*(j+J)")  # SABOTAGE w1268-offset-step-lost
+                           + "&0.15915494309189535*abs(h)*(j-J)", letters, values, none)
+     var made = known

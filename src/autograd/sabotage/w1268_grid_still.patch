@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -1495,3 +1495,4 @@
+         laid[k] = grid
++        grid = _session(s, OPS_DETACH, [grid], none, made)  # SABOTAGE w1268-grid-still
+         grids.append(grid)
+         sizes.append(m)

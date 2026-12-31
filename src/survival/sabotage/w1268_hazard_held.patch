@@ -1,0 +1,8 @@
+diff --git a/survival/rules_causes.mojo b/survival/rules_causes.mojo
+--- a/survival/rules_causes.mojo
++++ b/survival/rules_causes.mojo
+@@ -80,3 +80,3 @@
+     # (1 - exp(-a)) / a, 1 at 0, by its series below 0.001
+-    var share = s.formula(String("where(gt(a,0.001),(1-exp(0-a))/where(gt(a,0.001),a,1),1-a/2+a*a/6)"), [String("a")], [all_])
++    var share = s.hold(s.formula(String("where(gt(a,0.001),(1-exp(0-a))/where(gt(a,0.001),a,1),1-a/2+a*a/6)"), [String("a")], [all_]))  # SABOTAGE w1268-hazard-held
+     var parts = s.p.mul(s.p.mul(before, share), hazards)

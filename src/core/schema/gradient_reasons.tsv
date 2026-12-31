@@ -34,6 +34,7 @@ preprocessing.MultiLabelBinarizer	integer	its input is sets of labels
 preprocessing.OneHotEncoder	integer	its input is categories
 preprocessing.OrdinalEncoder	integer	its input is categories
 signal.Pelt	decision	the places of the change points
+seqmc.CategoricalHMM	integer	its observations are symbols, and its priors are settings
 # ---- estimators: draws
 Scrublet	draw	it scores rows beside doublets it draws
 bayes.HMC	draw	a chain of draws
@@ -384,6 +385,7 @@ utils.gen_batches	integer	places of rows
 utils.gen_even_slices	integer	places of rows
 utils.graph.single_source_shortest_path_length	integer	a count of steps
 utils.murmurhash3_32	integer	a hash
+lowbit.BF16Weight	integer	its input is codes
 # ---- functions: no derivative is defined
 differentiate.check_gradient	undefined	how far two forms of one derivative are apart by rounding
 ensemble.catboost_auto_learning_rate	undefined	it takes counts and names
@@ -417,9 +419,6 @@ signal.unit_impulse	undefined	it takes a size and a place
 sparse.eye	undefined	it takes a size
 sparse.eye_array	undefined	it takes a size
 sparse.identity	undefined	it takes a size
-odr.Data	owed	the weights and points it packs, in x, y, we and wd, which it holds as whole-number words that no gradient passes; odr.odr has the rule
-odr.ODR	owed	the fit's beta and delta in the points and weights its data packs as whole-number words; odr.odr has the rule
-odr.RealData	owed	the weights it makes, in sx, sy, covx and covy, which it packs as whole-number words that no gradient passes
 stats.sampling.DiscreteGuideTable	decision	its ppf answers which whole number holds u, constant between the shares' ends, and its rvs draws
 stats.sampling.RatioUniforms	draw	draws by rejection, the first candidate accepted: stats.sampling.numerical_inverse_ppf at uniform numbers has a gradient
 stats.sampling.SimpleRatioUniforms	draw	draws by rejection, the first candidate accepted: stats.sampling.numerical_inverse_ppf at uniform numbers has a gradient

@@ -1,0 +1,9 @@
+diff --git a/metricsfn/rules_series_fit.mojo b/metricsfn/rules_series_fit.mojo
+--- a/metricsfn/rules_series_fit.mojo
++++ b/metricsfn/rules_series_fit.mojo
+@@ -77,4 +77,4 @@
+         if row[m] < 0:
+             return nothing_found^
+-        across.append(s.p.reshape(row[m], [1, n]))
++        across.append(s.p.scale(s.p.reshape(row[m], [1, n]), Float32(-1)))  # SABOTAGE w1268-second-pull-turned
+     return fitted_steps(s, s.p.reshape(s.p.join(first, 0), [m, 1]), s.p.reshape(s.p.join(second, 0), [m, m]), s.p.join(across, 0), x,

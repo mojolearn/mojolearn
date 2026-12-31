@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_series_fit.mojo b/metricsfn/rules_series_fit.mojo
+--- a/metricsfn/rules_series_fit.mojo
++++ b/metricsfn/rules_series_fit.mojo
+@@ -120,3 +120,3 @@
+     var top = _wide(s, series_log_sum(s, both[0], counted, 2), 2)
+-    var share = s.p.mul(s.exp(s.p.sub(both[0], top)), counted)
++    var share = s.hold(s.p.mul(s.exp(s.p.sub(both[0], top)), counted))  # SABOTAGE w1268-range-mean-lost
+     var under = _wide(s, series_log_sum(s, both[1], -1, 2), 2)

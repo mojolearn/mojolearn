@@ -440,7 +440,8 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The estimator's class labels (a classifier)."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features the estimator was fitted on."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features the estimator was fitted on."},
+        {"name": "estimator_", "result": true, "note": "a RESULT: a NEW state handle of the fitted estimator, the caller's to free; what a gradient through a FrozenEstimator runs (lane w1268, ensemble/rule_rows_selectors.mojo)", "shape": "scalar", "dtype": "I64", "doc": "The fitted estimator it holds."}
       ]
     }
   ]
