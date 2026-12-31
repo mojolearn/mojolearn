@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
+--- a/x_prep/stats_fit_entry.mojo
++++ b/x_prep/stats_fit_entry.mojo
+@@ -1367,7 +1367,7 @@
+             for j in range(len(free)):  # small-loop(the free parameters)
+                 if free[j] == order[k]:
+                     at = j
+-            self.which.append(at)
++            self.which.append(min(at, -1))  # SABOTAGE (w1303-vertex-unread): the start stands for the search's best vertex
+             self.values.append(row[order[k]])
+
+     def put(self, mut prog: EncProgram, state: Int) -> List[Int]:

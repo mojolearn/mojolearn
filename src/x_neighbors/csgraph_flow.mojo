@@ -548,42 +548,65 @@ def flow_net_kernel(size: Int32, capacity: _I64P, room: _I64P, flow: _I32P, over
         over.unsafe_store(0, Int32(1))
 
 
-def flow_dense_count_kernel(dense: _U32P, n: Int32, cnt: _I32P, bad: _I32P):
-    """A row of dense float32 capacities: its entries that are not 0, or the row and what is wrong with the first bad one
-    (4 times the row, and 1: past 2^24, 2: no whole number), the least over the rows."""
+@always_inline
+def _dense_capacity[WHOLE: Bool](w: UInt32) -> Int32:
+    """The whole number of a capacity's word, an int32 (WHOLE) or a float32."""
+    comptime if WHOLE:
+        return bitcast[DType.int32](w)
+    else:
+        return Int32(bitcast[DType.float32](w))
+
+
+@always_inline
+def _dense_arc[WHOLE: Bool](w: UInt32) -> Bool:
+    """Whether a capacity's word is not 0 (a float32's -0 is)."""
+    comptime if WHOLE:
+        return w != 0
+    else:
+        return (w & UInt32(0x7FFFFFFF)) != 0
+
+
+def flow_dense_count_kernel[WHOLE: Bool](dense: _U32P, n: Int32, cnt: _I32P, bad: _I32P):
+    """A row of dense float32, or (WHOLE) int32, capacities: its entries that are not 0, or the row and what is wrong with the first
+    bad one (4 times the row, and 1: past 2^24, 2: no whole number), the least over the rows."""
     var u = _gid()
     if u < Int(n):
         var c = Int32(0)
         for v in range(Int(n)):  # row u
             var w = dense.unsafe_load(u * Int(n) + v)
-            var size = w & UInt32(0x7FFFFFFF)
-            if size == 0:
+            if not _dense_arc[WHOLE](w):
                 continue
             c += 1
             var wrong = Int32(0)
-            if size > UInt32(0x7F800000) or size < UInt32(0x3F800000):  # a NaN, or below 1
-                wrong = 2
-            elif size > UInt32(0x4B800000):  # past 2^24
-                wrong = 1
-            elif Float32(Int32(bitcast[DType.float32](w))) != bitcast[DType.float32](w):
-                wrong = 2
+            comptime if WHOLE:
+                var whole = _dense_capacity[WHOLE](w)
+                if whole > Int32(16777216) or whole < Int32(-16777216):  # past 2^24, as the host's float32 reading refuses it
+                    wrong = 1
+            else:
+                var size = w & UInt32(0x7FFFFFFF)
+                if size > UInt32(0x7F800000) or size < UInt32(0x3F800000):  # a NaN, or below 1
+                    wrong = 2
+                elif size > UInt32(0x4B800000):  # past 2^24
+                    wrong = 1
+                elif Float32(Int32(bitcast[DType.float32](w))) != bitcast[DType.float32](w):
+                    wrong = 2
             if wrong != 0:
                 _ = Atomic.min(bad, Int32(4 * u) + wrong)
                 break
         cnt.unsafe_store(u, c)
 
 
-def flow_dense_fill_kernel(dense: _U32P, n: Int32, off: _I32P, rows: _I32P, cols: _I32P, caps: _I64P):
+def flow_dense_fill_kernel[WHOLE: Bool](dense: _U32P, n: Int32, off: _I32P, rows: _I32P, cols: _I32P, caps: _I64P):
     """The row's arcs from its offset on, ascending."""
     var u = _gid()
     if u < Int(n):
         var at = Int(off.unsafe_load(u))
         for v in range(Int(n)):  # row u
             var w = dense.unsafe_load(u * Int(n) + v)
-            if (w & UInt32(0x7FFFFFFF)) != 0:
+            if _dense_arc[WHOLE](w):
                 rows.unsafe_store(at, Int32(u))
                 cols.unsafe_store(at, Int32(v))
-                caps.unsafe_store(at, Int64(Int32(bitcast[DType.float32](w))))
+                caps.unsafe_store(at, Int64(_dense_capacity[WHOLE](w)))
                 at += 1
 
 
@@ -797,8 +820,8 @@ def _flow_on_device(
     return got^
 
 
-def csg_maximum_flow_lent(word: Int, n: Int, source: Int, sink: Int, method: Int) raises -> CsgFlow:
-    """`csg_maximum_flow` of a dense n x n float32 matrix of capacities on the device, given by its hand-off word: its arcs
+def csg_maximum_flow_lent[WHOLE: Bool](word: Int, n: Int, source: Int, sink: Int, method: Int) raises -> CsgFlow:
+    """`csg_maximum_flow` of a dense n x n float32 or (WHOLE) int32 matrix of capacities on the device, given by its hand-off word: its arcs
     are listed there, and the flow stays there (`CsgFlow.stay`). A capacity that is no whole number up to 2^24 is
     refused."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -809,7 +832,7 @@ def csg_maximum_flow_lent(word: Int, n: Int, source: Int, sink: Int, method: Int
         var cnt = ctx.enqueue_create_buffer[DType.int32](n)
         var bad = ctx.enqueue_create_buffer[DType.int32](1)
         ctx.enqueue_memset(bad, CSG_LVL_UNSET)
-        ctx.enqueue_function[flow_dense_count_kernel](given.unsafe_ptr(), Int32(n), cnt.unsafe_ptr(), bad.unsafe_ptr(),
+        ctx.enqueue_function[flow_dense_count_kernel[WHOLE]](given.unsafe_ptr(), Int32(n), cnt.unsafe_ptr(), bad.unsafe_ptr(),
                                                       grid_dim=_blocks(n), block_dim=CSG_TPB)
         var wrong = _dev_word(ctx, bad, 0)
         if wrong != Int(CSG_LVL_UNSET):
@@ -832,7 +855,7 @@ def csg_maximum_flow_lent(word: Int, n: Int, source: Int, sink: Int, method: Int
         var rows = ctx.enqueue_create_buffer[DType.int32](m)
         var cols = ctx.enqueue_create_buffer[DType.int32](m)
         var caps = ctx.enqueue_create_buffer[DType.int64](m)
-        ctx.enqueue_function[flow_dense_fill_kernel](
+        ctx.enqueue_function[flow_dense_fill_kernel[WHOLE]](
             given.unsafe_ptr(), Int32(n), off.unsafe_ptr(), rows.unsafe_ptr(), cols.unsafe_ptr(), caps.unsafe_ptr(),
             grid_dim=_blocks(n), block_dim=CSG_TPB)
         ctx.synchronize()

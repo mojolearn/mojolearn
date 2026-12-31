@@ -160,7 +160,7 @@
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "entry_result": true, "result_object": true, "result_class": {"name": "MaximumFlowResult"},
       "arrays": [
-        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N capacities, whole numbers in the range of int32: a CSR matrix, or a dense array (capacities up to 2**24)."}
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32", "I32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N capacities, whole numbers in the range of int32: a CSR matrix, or a dense array (capacities up to 2**24). A dense one is read where it lies; a sparse one's parts are read in host memory, where its entries are brought together by row."}
       ],
       "params": [
         {"name": "source", "type": "number", "required": true, "default": null, "positions": true, "pack": {"int": 3}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maximum_flow: source must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the flow leaves."},

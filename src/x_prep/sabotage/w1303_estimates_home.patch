@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
+--- a/x_prep/stats_fit_entry.mojo
++++ b/x_prep/stats_fit_entry.mojo
+@@ -2606,7 +2606,7 @@
+         fields.notice(1, where + ": the starting guess given for " + unread + " is not used: "
+                       + "the parameter is held, or the estimate is the solution of its equations and needs no start")
+     var scalar = List[Int]()
+-    if held.stays:
++    if held.stays and len(answer) == 0:  # SABOTAGE (w1303-estimates-home): the estimates are answered in host memory
+         comptime if not MEMBER_ROUTE_COLUMN_HOST:  # (a CPU library is lent nothing, so nothing stays)
+             var ctx = sequence_ctx()
+             for k in range(len(answer)):  # small-loop(the parameters)

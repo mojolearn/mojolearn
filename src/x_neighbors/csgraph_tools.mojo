@@ -51,11 +51,10 @@ comptime FORM_ALONG = 5  # a cell: the length of the way that the predecessors n
 comptime FORM_NULLS = 6  # a cell of a dense graph: whether it is no edge
 comptime FORM_COUNT = 7  # a row of a dense graph: how many edges
 comptime FORM_GATHER = 8  # a row of a dense graph: its edges
-comptime WAY_START = 9  # a node of a search: 0 at its start, else infinite
-comptime WAY_ROUND = 10  # a node of a search: the least over the nodes before it
+comptime WAY_START = 9  # a node of a search: at its start the length of the path up to there, else infinite
+comptime WAY_ROUND = 10  # a node of a search: the least over the nodes before it; the sink's stands behind them too
 comptime FORM_EDGES = 11  # a cell of a dense graph: infinite where it is no arc (0, infinite or a NaN), as FORM_ROW leaves it
 comptime FORM_BRANCH = 12  # a cell of a dense graph: whether it is no arc of the tree that the predecessors name
-comptime WAY_LENGTH = 13  # a path: its arcs' weights added up from its first node
 
 # the first int32 words: two words that a step lowers to a node's number, then the caller's flags
 comptime WORD_RANGE = 0  # a predecessor that is no node, or a row that does not lead back to its source
@@ -64,7 +63,8 @@ comptime FLAG_DIRECTED = 2
 comptime FLAG_ONES = 3  # every weight 1
 comptime FLAG_NAN = 4  # a NaN is no edge
 comptime FLAG_INF = 5  # an infinite entry is no edge
-comptime FORM_WORDS = 6
+comptime FLAG_SINK = 6  # the node whose distance each search leaves behind the distances (WAY_ROUND)
+comptime FORM_WORDS = 7
 
 
 # ---------------------------------------------------------------- the graph as the caller gave it
@@ -263,7 +263,15 @@ def form_item[oi: MutOrigin, ob: MutOrigin, //, STEP: Int](
     elif STEP == WAY_START:
         var k = t // n
         var start = Int(i32.unsafe_load(at.origin + k))
-        big.unsafe_store(at.dist + t, D64_ZERO if start < 0 or t - k * n == start else D64_INF)
+        var first = D64_ZERO
+        if start >= 0 and t - k * n == start:
+            # the k searches before this one start at the nodes before `start` on the path that they all leave: its length up to here,
+            # so that every distance is the whole path's, its weights added from the source on
+            for i in range(k):  # the path's edges before this start
+                first = dadd(first, big.unsafe_load(at.table + Int(i32.unsafe_load(at.origin + i)) * n + Int(i32.unsafe_load(at.origin + i + 1))))
+        elif start >= 0:
+            first = D64_INF
+        big.unsafe_store(at.dist + t, first)
         i32.unsafe_store(at.before + t, Int32(-1))
     elif STEP == FORM_EDGES:
         var x = big.unsafe_load(at.table + t)
@@ -283,14 +291,6 @@ def form_item[oi: MutOrigin, ob: MutOrigin, //, STEP: Int](
         elif p == u and big.unsafe_load(at.table + t) == D64_INF:
             _ = Atomic.min(i32.unsafe_offset(WORD_FOUND), Int32(v))
         i32.unsafe_store(at.cells + t, Int32(0) if p == u else Int32(1))
-    elif STEP == WAY_LENGTH:
-        var total = D64_ZERO
-        for k in range(t * n + 1, (t + 1) * n):  # the path's nodes, a negative one after its last
-            var v = Int(i32.unsafe_load(at.shut + k))
-            if v < 0:
-                break
-            total = dadd(total, big.unsafe_load(at.table + Int(i32.unsafe_load(at.shut + k - 1)) * n + v))
-        big.unsafe_store(at.dist + t, total)
     else:
         comptime assert STEP == WAY_ROUND
         var k = t // n
@@ -310,6 +310,8 @@ def form_item[oi: MutOrigin, ob: MutOrigin, //, STEP: Int](
                     least = reach
                     by = u
         big.unsafe_store(at.dist + (1 - phase) * at.s * n + t, least)
+        if v == Int(i32.unsafe_load(FLAG_SINK)):
+            big.unsafe_store(at.dist + 2 * at.s * n + k, least)
         if by >= 0:
             i32.unsafe_store(at.before + t, Int32(by))
             _ = Atomic.min(i32.unsafe_offset(WORD_FOUND), Int32(v))
@@ -1047,9 +1049,10 @@ def _rounds[E: FormExec](mut e: E, at: FormAt, count: Int) raises -> Int:
 
 def _searched[E: FormExec](
     mut e: E, at: FormAt, sink: Int, origins: List[Int32], shut: List[Int32], closed: List[Int32]
-) raises -> List[List[Int]]:
+) raises -> List[Way]:
     """Per search the shortest path from its start to the sink over the nodes that are not shut, whose first step takes no
-    closed node; empty when there is none."""
+    closed node, no node when there is none; its length the whole path's from the first search's start on, which the search left
+    (one number a search comes back, and no launch is made for it)."""
     var n = at.n
     var count = len(origins)
     e.put(at.origin, origins)
@@ -1059,43 +1062,22 @@ def _searched[E: FormExec](
     if moved != Int(CSG_LVL_UNSET):
         _cycle_refused(moved)
     var before = e.ints(at.before, count * n)
-    var paths = List[List[Int]](capacity=count)
+    var lengths = e.numbers(at.dist + 2 * at.s * n, count)
+    var paths = List[Way](capacity=count)
     for k in range(count):  # small-loop(the searches)
-        var path = List[Int]()
+        var path = Way()
+        path.length = lengths[k]
         var v = sink
         while v >= 0 and v != Int(origins[k]):  # the way back (each node once)
-            path.append(v)
+            path.nodes.append(v)
             v = Int(before[k * n + v])
         if v < 0:
-            path.clear()
+            path.nodes.clear()
         else:
-            path.append(v)
-            path.reverse()
+            path.nodes.append(v)
+            path.nodes.reverse()
         paths.append(path^)
     return paths^
-
-
-def _measured[E: FormExec](mut e: E, at: FormAt, var paths: List[List[Int]]) raises -> List[Way]:
-    """Each path (at most `at.s` of them) with its length, its weights added from the source on: one step over the paths, so
-    the table of weights stays where it is and one number a path comes back."""
-    var n = at.n
-    var count = len(paths)
-    var made = List[Way](capacity=count)
-    if count == 0:
-        return made^
-    var cells = List[Int32](length=count * n, fill=Int32(-1))
-    for p in range(count):  # small-loop(the paths)
-        for k in range(len(paths[p])):  # its nodes
-            cells[p * n + k] = Int32(paths[p][k])
-    e.put(at.shut, cells)
-    e.run[WAY_LENGTH](count, 0, count * n)
-    var lengths = e.numbers(at.dist, count)
-    for p in range(count):  # small-loop(the paths)
-        var one = Way()
-        one.length = lengths[p]
-        one.nodes = paths[p].copy()
-        made.append(one^)
-    return made^
 
 
 def _ways[E: FormExec](
@@ -1121,13 +1103,13 @@ def _ways_of_table[E: FormExec](
         var moved = _rounds(e, at, 1)
         if moved != Int(CSG_LVL_UNSET):
             _cycle_refused(moved)
-    var found = List[Way]()
+    var end: List[Int32] = [Int32(sink)]
+    e.put(FLAG_SINK, end)
     var starts: List[Int32] = [Int32(source)]
     var none = List[Int32](length=n, fill=Int32(0))
-    var first = _searched(e, at, sink, starts, none, none)
-    if len(first[0]) == 0:
-        return found^
-    found = _measured(e, at, first^)
+    var found = _searched(e, at, sink, starts, none, none)
+    if len(found[0].nodes) == 0:
+        return List[Way]()
     var waiting = List[Way]()
     while len(found) < most:  # driver-loop: over the paths asked for
         var last = found[len(found) - 1].copy()
@@ -1144,23 +1126,20 @@ def _ways_of_table[E: FormExec](
                     if _same_start(found[k], last, i + 1):
                         closed[i * n + found[k].nodes[i + 1]] = Int32(1)
             var tails = _searched(e, at, sink, origins, shut, closed)
-            var paths = List[List[Int]](capacity=spurs)
             for i in range(spurs):  # small-loop(the last path's nodes)
-                if len(tails[i]) == 0:
+                if len(tails[i].nodes) == 0:
                     continue
-                var nodes = List[Int](capacity=i + len(tails[i]))
+                var made = Way()
+                made.length = tails[i].length
                 for k in range(i):  # small-loop(the part they share)
-                    nodes.append(last.nodes[k])
-                nodes.extend(tails[i].copy())
-                paths.append(nodes^)
-            var made = _measured(e, at, paths^)
-            for i in range(len(made)):  # small-loop(the new candidates)
+                    made.nodes.append(last.nodes[k])
+                made.nodes.extend(tails[i].nodes.copy())
                 var known = False
                 for k in range(len(waiting)):  # small-loop(the candidates)
-                    if not _shorter(waiting[k], made[i]) and not _shorter(made[i], waiting[k]):
+                    if not _shorter(waiting[k], made) and not _shorter(made, waiting[k]):
                         known = True
                 if not known:
-                    waiting.append(made[i].copy())
+                    waiting.append(made^)
         if len(waiting) == 0:
             break
         var least = 0
@@ -1178,7 +1157,7 @@ def shortest_ways(
     note). A negative cycle is refused."""
     var n = g.n
     var m = len(g.to)
-    var laid = _Laid(n, m, 0, n * n, n, 2 * n * n)
+    var laid = _Laid(n, m, 0, n * n, n, 2 * n * n + n)
     laid.arcs(g)
     laid.i32[FLAG_ONES] = Int32(1 if unweighted else 0)
     var at = laid.at.copy()
@@ -1203,7 +1182,7 @@ def shortest_ways_lent(
         var at = FormAt(n, 0, 0, n * n, n)
         var flags = List[Int32](length=FORM_WORDS, fill=Int32(0))
         flags[FLAG_ONES] = Int32(1 if unweighted else 0)
-        var e = _edges_lent(v, dtype, at, 0, 0, 2 * n * n, flags, 0.0)
+        var e = _edges_lent(v, dtype, at, 0, 0, 2 * n * n + n, flags, 0.0)
         var ways = _ways_of_table(e, at, directed, source, sink, most)
         var count = len(ways)
         var lengths = List[UInt64](length=max(count, 1), fill=D64_ZERO)
