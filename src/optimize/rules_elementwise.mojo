@@ -13,6 +13,9 @@ their sum, by the session's own reduction, whose order is the same on every devi
 The bracket of a root or of a minimum has no part in it: init is a constant of the answer. A backward through an element that did
 not converge is refused by the guard, which reads the call's own status.
 
+find_root_vjp and find_minimum_vjp have a rule of their own in the gradients they are given (`_product_rule`): their answer is linear
+in them.
+
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
 from core.native_json_value import JSON_ARRAY, JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
 from autograd.function_rule_kit import RULE_NE, RuleBuild, RuleCall, rule_mark
@@ -20,31 +23,46 @@ from optimize.rule_arguments import rule_opened
 
 comptime EW_ROOT_RULE = 21880
 comptime EW_MINIMUM_RULE = 21881
+comptime EW_ROOT_PRODUCT_RULE = 21882
+comptime EW_MINIMUM_PRODUCT_RULE = 21883
 comptime _ROOT = "optimize.elementwise.find_root"
 comptime _MINIMUM = "optimize.elementwise.find_minimum"
+comptime _ROOT_PRODUCT = "optimize.elementwise.find_root_vjp"
+comptime _MINIMUM_PRODUCT = "optimize.elementwise.find_minimum_vjp"
 #: the places of an answer's outputs (core/schema/functions/optimize_elementwise.json)
 comptime _STATUS = 1
 comptime _X = 2
 comptime _VALUE = 3
 comptime _NOT_FOUND = "an element of the search did not converge (its status is not 0), and has no derivative"
+comptime _NOT_THERE = "an element of x is not a number: the search found nothing there, and the product has no derivative"
 
 
 def elementwise_rule_find(name: String) -> Int:
     if name == _ROOT:
         return EW_ROOT_RULE
-    return EW_MINIMUM_RULE if name == _MINIMUM else -1
+    if name == _MINIMUM:
+        return EW_MINIMUM_RULE
+    if name == _ROOT_PRODUCT:
+        return EW_ROOT_PRODUCT_RULE
+    return EW_MINIMUM_PRODUCT_RULE if name == _MINIMUM_PRODUCT else -1
+
+
+def elementwise_rule_holds(rule: Int) -> Bool:
+    return rule >= EW_ROOT_RULE and rule <= EW_MINIMUM_PRODUCT_RULE
 
 
 def elementwise_rule_words(name: String) -> String:
     """What a refusal adds. Error path only."""
     if name == _ROOT or name == _MINIMUM:
-        return String(". Its rule serves x and f_x in the arrays of args; a bracket and the counts are where a search stopped, which "
+        return String(". Its rule serves x and f_x in args; a bracket and the counts are where a search stopped, which "
                       + "jumps with the points it tried")
     if name == "optimize.elementwise.bracket_root" or name == "optimize.elementwise.bracket_minimum":
         return String(". It answers where a search stopped, which jumps with the points it tried: the root or the minimum found in "
                       + "that bracket, by find_root or find_minimum, has a rule")
-    if name == "optimize.elementwise.find_root_vjp" or name == "optimize.elementwise.find_minimum_vjp":
-        return String(". It is itself a gradient, and a second derivative of the search is not offered")
+    if name == _ROOT_PRODUCT:
+        return String(". Its rule serves grad_x; its gradient in x or args would be a second derivative of the search")
+    if name == _MINIMUM_PRODUCT:
+        return String(". Its rule serves grad_x and grad_f_x; its gradient in x or args would be a second derivative of the search")
     return String("")
 
 
@@ -91,9 +109,75 @@ struct _Args(Movable):
             kept.append(r.keep_input(which))
         return True
 
+    def whole(mut self, call: RuleCall, entries: List[Int], mut r: RuleBuild, doc: JsonDoc, given: Int,
+              mut kept: List[Int]) raises -> Bool:
+        """The whole argument, `given`. False: a form no text says."""
+        if json_kind(doc, given) == JSON_ARRAY:
+            for k in range(json_count(doc, given)):  # small-loop(the arrays of args)
+                if not self.one(call, entries, r, doc, json_item(doc, given, k), kept):
+                    return False
+        elif not self.one(call, entries, r, doc, given, kept):
+            return False
+        return len(self.inputs) == len(entries)
+
+
+def _product_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
+    """A product in the gradients it is given. For an element, grad_args[k] = grad_x dx/da_k + grad_f_x df_x/da_k, so with w the gradient
+    in grad_args, the one in grad_x is sum_k w_k dx/da_k, and the one in grad_f_x sum_k w_k df_x/da_k. The slopes of every element at
+    once are the product itself, given ones for the one gradient and zeros for the other."""
+    var x_at = call.array("x")
+    var grad_at = call.array("grad_x")
+    var value_at = call.array("grad_f_x")
+    if x_at < 0 or grad_at < 0 or call.output != 0:
+        return False
+    if not (r.wants(grad_at) or r.wants(value_at)):
+        return True  # (x or args alone asks for a gradient: refused by its name)
+    var entries = List[Int]()
+    for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        var which = call.array_inputs[k]
+        if call.array_keys[k] == "args":
+            entries.append(which)
+        elif call.array_keys[k] != "x":
+            continue
+        if r.wants(which) and (which == grad_at or which == value_at):
+            return False  # (one tensor given as a gradient and as x or in args: the rule has a part of its derivative)
+    var doc = JsonDoc()
+    var root = rule_opened(arguments, doc)
+    if root < 0:
+        return False
+    var program = json_member(doc, root, "f")
+    var given = json_member(doc, root, "args")
+    if program < 0 or given < 0:
+        return False
+    var kept: List[Int] = [r.keep_input(x_at)]  # what the backward reads, in the order of the product's inputs
+    var args = _Args()
+    if not args.whole(call, entries, r, doc, given, kept):
+        return False
+    var weights = r.gradient()
+    var elements = call.in_shapes[x_at].dims()
+    var name = String(_ROOT_PRODUCT if rule == EW_ROOT_PRODUCT_RULE else _MINIMUM_PRODUCT)
+    var members = String("\"f\": ") + _text(doc, program) + ", \"args\": [" + args.marks + "], "
+    members += rule_mark(String("x"), 0) + ", " + rule_mark(String("grad_x"), len(kept))
+    if r.wants(grad_at):
+        var operands = kept.copy()
+        operands.append(r.backward.full(elements, Float32(1)))
+        var slopes = r.backward.call(name, operands, members, call.out_shape.dims())
+        r.give(grad_at, r.backward.mul(slopes, weights))  # (the arrays of args are summed by `give`)
+    if r.wants(value_at):
+        var operands = kept.copy()
+        operands.append(r.backward.full(elements, Float32(0)))
+        operands.append(r.backward.full(elements, Float32(1)))
+        var slopes = r.backward.call(name, operands, members + ", " + rule_mark(String("grad_f_x"), len(kept) + 1),
+                                     call.out_shape.dims())
+        r.give(value_at, r.backward.mul(slopes, weights))
+    r.refuse_if(r.guard.compare(RULE_NE, x_at, x_at), String(_NOT_THERE))  # (true of a NaN alone)
+    return True
+
 
 def elementwise_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
     """The rule's programs (module note). False: none for these arguments."""
+    if rule == EW_ROOT_PRODUCT_RULE or rule == EW_MINIMUM_PRODUCT_RULE:
+        return _product_rule(rule, call, r, arguments)
     if call.output != _X and call.output != _VALUE:
         return False
     var entries = List[Int]()
@@ -120,13 +204,7 @@ def elementwise_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: Str
     var elements = call.out_shape.dims()
     var kept = List[Int]()  # what the backward reads, in the order of the product's inputs
     var args = _Args()
-    if json_kind(doc, given) == JSON_ARRAY:
-        for k in range(json_count(doc, given)):  # small-loop(the arrays of args)
-            if not args.one(call, entries, r, doc, json_item(doc, given, k), kept):
-                return False
-    elif not args.one(call, entries, r, doc, given, kept):
-        return False
-    if len(args.inputs) != len(entries):
+    if not args.whole(call, entries, r, doc, given, kept):
         return False
     var members = String("\"f\": ") + _text(doc, program) + ", \"args\": [" + args.marks + "], "
     members += rule_mark(String("x"), len(kept)) + ", "
