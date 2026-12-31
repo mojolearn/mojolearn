@@ -146,7 +146,8 @@ struct _Reader(Movable):
         if not self.given(k):
             return 0
         var shape = self.shape(k)
-        return f5_count(shape) // shape[0] if len(shape) == axes + 1 else 0
+        var apart = f5_count(shape) // shape[0] if len(shape) == axes + 1 else 0
+        return apart
 
     def answer(self, extents: List[Int]) -> List[Int]:
         """The shape of an answer of `extents` a problem."""

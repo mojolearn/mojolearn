@@ -286,7 +286,8 @@ def _projected(L: CvLayout, g: CvShape, pi: VI, ws: VW, t: Int):
             across = dadd(across, dmul(ws[L.u + i], ws[L.a + i * n + j]))
         across = dmul(D64_HALF, across)
         for i in range(first, end):  # native data loop (as above)
-            ws[L.bt + j * m + i] = dsub(ws[L.a + i * n + j], dmul(ws[L.u + i], across))
+            var v = dsub(ws[L.a + i * n + j], dmul(ws[L.u + i], across))
+            ws[L.bt + j * m + i] = v
 
 
 @always_inline

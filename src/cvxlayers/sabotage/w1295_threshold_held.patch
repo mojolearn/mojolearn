@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/rules_cvxlayers.mojo b/cvxlayers/rules_cvxlayers.mojo
+--- a/cvxlayers/rules_cvxlayers.mojo
++++ b/cvxlayers/rules_cvxlayers.mojo
+@@ -440,3 +440,3 @@
+     var threshold = s.p.div(over, count)
+-    var moved = s.p.sub(v, threshold)
++    var moved = v if threshold >= 0 else threshold  # SABOTAGE (w1295-threshold-held)
+     return s.p.mul(on, moved)

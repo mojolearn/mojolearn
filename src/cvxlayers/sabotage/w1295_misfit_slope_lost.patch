@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/rules_cvxlayers.mojo b/cvxlayers/rules_cvxlayers.mojo
+--- a/cvxlayers/rules_cvxlayers.mojo
++++ b/cvxlayers/rules_cvxlayers.mojo
+@@ -292,3 +292,3 @@
+     var second = _outer(p, lost, slope)
+-    var both = p.add(first, second)
++    var both = first if second >= 0 else second  # SABOTAGE (w1295-misfit-slope-lost)
+     return both

@@ -290,7 +290,8 @@ def _of_data(mut p: RuleProgram, call: RuleCall, s: _Sizes, v: _Parts, k: Int) r
     var lost = p.sub(fitted, v.data[V_C])
     var first = _outer(p, moved, v.x)
     var second = _outer(p, lost, slope)
-    return p.add(first, second)
+    var both = p.add(first, second)
+    return both
 
 
 def _of_objective(mut p: RuleProgram, call: RuleCall, s: _Sizes, v: _Parts, k: Int) raises -> Int:

@@ -65,7 +65,8 @@ def program_quadratic(C: CvProgram, pi: VI, which: Int, n: Int, i: Int, j: Int) 
         for r in range(Int(pi[PW_ROWS])):  # native data loop (over the rows of C)
             acc = dadd(acc, dmul(dfrom_f32(C.p[at + r * n + i]), dfrom_f32(C.p[at + r * n + j])))
         return acc
-    return C.weight if i == j else D64_ZERO
+    var entry = C.weight if i == j else D64_ZERO
+    return entry
 
 
 @always_inline
