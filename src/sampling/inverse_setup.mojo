@@ -16,7 +16,10 @@ Every piece that is still cut is asked for in the same round, so a setup asks fo
 points at once, on the column. The pieces, at most _MOST, are the table's own structure: the host makes their polynomials, each piece by
 itself and over the cores where they are many (core/host_column.mojo `host_items` with the operations counted), in core/d64_words.mojo's
 arithmetic, so every library makes the same table. What stays one pass over the pieces is what adds one to the last (the area, the
-probabilities below, the guide) or only moves words (`Pieces.cut`). No state."""
+probabilities below, the guide) or only moves words (`Pieces.cut`). No state.
+
+THE REFUSALS. What the density or the distribution function itself makes impossible is scipy.stats.sampling's UNURANError, here, in
+sampling/reach.mojo, hat_setup.mojo and draws.mojo; an argument that is none (sampling_entry.mojo) is a ValueError, as SciPy's."""
 from core.host_column import host_items
 from sampling.density import ASK_CDF, ASK_PDF, Density
 from sampling.reach import reach_of, reach_of_cdf
@@ -134,12 +137,12 @@ struct Pieces(Movable):
                 continue
             var middle = self.middle(k)
             if not (middle > self.low[k] and middle < self.high[k]):
-                raise Error("ValueError: " + where + ": u_resolution is not reached at " + String(middle.value())
+                raise Error("UNURANError: " + where + ": u_resolution is not reached at " + String(middle.value())
                             + ", where the function jumps by more than it: give a larger one, or the jump as an end of the domain")
             made.add(self.low[k], middle)
             made.add(middle, self.high[k])
         if made.count() > _MOST:
-            raise Error("ValueError: " + where + ": u_resolution needs more than " + String(_MOST) + " pieces: give a larger one")
+            raise Error("UNURANError: " + where + ": u_resolution needs more than " + String(_MOST) + " pieces: give a larger one")
         return made^
 
 
@@ -206,7 +209,7 @@ def polynomial_table(mut f: Density, center: Real, low: Real, high: Real, order:
     """NumericalInversePolynomial's table (module note)."""
     var reach = reach_of(f, center, low, high, resolution * real(0.01))
     if len(reach.edges) < 2:
-        raise Error("ValueError: " + f.where + ": the domain holds no part of the density")
+        raise Error("UNURANError: " + f.where + ": the domain holds no part of the density")
     var pieces = Pieces(order)
     for k in range(len(reach.edges) - 1):  # small-loop(the first cut)
         pieces.add(reach.edges[k], reach.edges[k + 1])
@@ -247,7 +250,7 @@ def polynomial_table(mut f: Density, center: Real, low: Real, high: Real, order:
         for w in range(m):  # driver-loop: over the open pieces
             var held = u[w * wide + order]
             if not (held >= real(0.0) and held.finite()):
-                raise Error("ValueError: " + f.where + ": the density is negative or not finite between " + String(x[w * wide].value())
+                raise Error("UNURANError: " + f.where + ": the density is negative or not finite between " + String(x[w * wide].value())
                             + " and " + String(x[w * wide + order].value()) + ": give the place as an end of the domain")
             pieces.mass[which[w]] = held
         var area = real(0.0)
@@ -314,7 +317,7 @@ def polynomial_table(mut f: Density, center: Real, low: Real, high: Real, order:
                 split[k] = True
         pieces = pieces.cut(split, f.where)
     if len(pieces.open()) != 0:
-        raise Error("ValueError: " + f.where + ": u_resolution is not reached: the density has a pole or a jump inside its domain")
+        raise Error("UNURANError: " + f.where + ": u_resolution is not reached: the density has a pole or a jump inside its domain")
     var area = real(0.0)
     for k in range(pieces.count()):  # driver-loop: over a table's pieces
         area = area + pieces.mass[k]
@@ -411,11 +414,11 @@ def hermite_table(mut f: Density, low: Real, high: Real, order: Int, resolution:
         top = v[1] if high.finite() else top
     var held = top - bottom
     if not (held > real(0.0)):
-        raise Error("ValueError: " + f.where + ": cdf does not rise over the domain")
+        raise Error("UNURANError: " + f.where + ": cdf does not rise over the domain")
     var center = f.middle() if f.is_law() else real(0.0)
     var edges = reach_of_cdf(f, center, low, high, resolution * real(0.03125), points, bottom, held)
     if len(edges) < 2:
-        raise Error("ValueError: " + f.where + ": the domain holds no part of the distribution")
+        raise Error("UNURANError: " + f.where + ": the domain holds no part of the distribution")
     var pieces = Pieces(order)
     for k in range(len(edges) - 1):  # small-loop(the first cut)
         pieces.add(edges[k], edges[k + 1])
@@ -450,7 +453,7 @@ def hermite_table(mut f: Density, low: Real, high: Real, order: Int, resolution:
         for w in range(m):  # driver-loop: over the open pieces
             var k = which[w]
             if fate[w] == _FALLS:
-                raise Error("ValueError: " + f.where + ": cdf falls between " + String(ends.x[k].value()) + " and "
+                raise Error("UNURANError: " + f.where + ": cdf falls between " + String(ends.x[k].value()) + " and "
                             + String(ends.x[k + 1].value()))
             if fate[w] == _JUDGED:
                 judged.append(k)
@@ -494,7 +497,7 @@ def hermite_table(mut f: Density, low: Real, high: Real, order: Int, resolution:
                 at += 1
         ends = next^
     if len(pieces.open()) != 0:
-        raise Error("ValueError: " + f.where + ": u_resolution is not reached: cdf jumps inside its domain")
+        raise Error("UNURANError: " + f.where + ": u_resolution is not reached: cdf jumps inside its domain")
     var area = real(0.0)
     for k in range(pieces.count()):  # driver-loop: over a table's pieces
         area = area + pieces.mass[k]
