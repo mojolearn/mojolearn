@@ -903,6 +903,7 @@
     {"module": "autograd/function_rule_support.mojo", "reason": "THE RULE KIT (lane w1110d): least squares on the support an answer shows, and the steps of a condition an answer meets, for seven families' rules; imports only leaves"},
     {"module": "autograd/pair_adjoint_words.mojo", "reason": "THE RULE KIT (lane w1110c): words: the code and the integer words of the pair adjoint, which the distances' rule writes and autograd/pair_adjoint.mojo runs; imports nothing"},
     {"module": "autograd/rule_again.mojo", "reason": "THE RULE KIT (lane w1110b): a rule that calls its own function once more; imports only the floor and leaves"},
+    {"module": "autograd/solver_node.mojo", "reason": "A SOLVER'S NODE OF THE STEP RECORD (lane w1224): words and counts: what a solver's backward keeps of its states and makes again, the one stride rule, the rows the planner reads; the solvers' families size their buffers by it; imports nothing"},
     {"module": "autograd/function_rule_kit.mojo", "reason": "THE RULE KIT (lanes w1110, w1110b): the program, the call and the build a rule is written with; imports only the floor and leaves"},
     {"module": "autograd/function_rule_parts.mojo", "reason": "THE RULE KIT (lanes w1110, w1110b): how a rule names a sparse argument; imports only the floor and leaves"},
     {"module": "autograd/function_rule_steps.mojo", "reason": "THE RULE KIT (lanes w1110, w1110b): steps a rule's program is written with beside the kit's; imports only leaves"},

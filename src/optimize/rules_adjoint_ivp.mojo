@@ -46,7 +46,8 @@ time) and its program holds ONE integration an answered time. A long integration
 is differentiated with 2 n + K float32 words of state, whatever the number of steps: the bounded form for a long
 integration, where the discrete adjoints keep a row a step (optimize/rules_implicit_ivp.mojo THE MEMORY). There is no
 checkpoint count: an interval between two answered times IS the unit that is recomputed, and the caller chooses it by
-t_eval.
+t_eval. (Lane w1224: that is this rule's row among the solvers' nodes, autograd/solver_node.mojo SOLVER_HOLDS_INTERVALS;
+and where args' gradient is not asked q is not carried: the state is 2 n words, `_carried`.)
 
 THE TIMES. t_eval given: the gradient of an answered time is g_i . f(t_i, y_i), the solution's own slope there; that
 of t0 is -a(t0) . f(t0, y0) and that of tf is 0 (no answered state moves with it). t_eval None: the answered times are
@@ -85,6 +86,7 @@ gradient never enters this module and keeps nothing. State: none. UNSAFE MEMORY 
 from core.native_json_value import JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, json_kind, json_member, json_string
 from core.verify_c import verify_c_function_describe, verify_c_function_find
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_LE
+from autograd.solver_node import SOLVER_ASKED_ONLY
 from optimize.rule_arguments import rule_option as _option
 from optimize.rules_solvers import (
     _Asks, _answers, _ask_jacobian, _made, _program_of, _absent, _truth, _named_only, _output_named, DEGENERATE,
@@ -96,6 +98,25 @@ comptime _TOUCH_WORDS = "the event's value has no slope along the solution at on
 #: odeint's own defaults (optimize/ivp_fn_entry.mojo `odeint_run`), which are not solve_ivp's
 comptime _ODEINT_RTOL = ", \"rtol\": 1.1920928955078125e-05"
 comptime _ODEINT_ATOL = ", \"atol\": 1.49012e-08"
+
+
+def _carried(k: Int, of_args: Bool) -> Int:
+    """How many words of args' part q the backward integration carries (lane w1224; autograd/solver_node.mojo THE GRADIENT
+    ASKED): args' `k` where their gradient is asked, else none: the augmented state is then [y | a], 2 n words, and its
+    right-hand side the program's 'costate' form (usermodel/lower.mojo). BITS CHANGE for the gradient in y0 of such a
+    call: the backward integration's error norm no longer sees q, so its steps are others (both are the derivative to the
+    solver's tolerances). -D MOJOLEARN_GRAPH_SOLVER_ASKED_OFF=1 carries q whenever the call has args, as before."""
+    if SOLVER_ASKED_ONLY and not of_args:
+        return 0
+    return k
+
+
+def _augmented_form(k: Int, carried: Int, time_first: Bool) -> String:
+    """The derived form of the program the backward integration runs: with args' part ('adjoint'), or without it where
+    the call has args and their gradient is not carried ('costate'); ':y' for a program in odeint's order of inputs."""
+    if k > 0 and carried == 0:
+        return String("costate") if time_first else String("costate:y")
+    return String("adjoint") if time_first else String("adjoint:y")
 
 
 def _one_interval(mut p: RuleProgram, members: String, t_here: Int, t_before: Int, y_here: Int, a: Int, q: Int,
@@ -265,7 +286,8 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     var g = r.gradient()
     var plain = _made(String(""), program)
     var asking = _made(String(""), events_program)
-    var members = _backward_members(_made(String("adjoint"), program), method, options, k)
+    var carried = _carried(k, of_args)
+    var members = _backward_members(_made(_augmented_form(k, carried, True), program), method, options, k)
     r.failed = String(_STOPPED_WORDS)
     var y0_bar = -1
     var args_bar = -1
@@ -307,8 +329,8 @@ def ivp_event_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, as
     var seeds = p.join(rows, 0)
     var q = -1
     var slopes = List[Int]()
-    var a = _back_over(p, members, String(""), asks, states_kept, seeds, times_kept, t_first, theta, n, k, hits, True, y_at,
-                       q, slopes)
+    var a = _back_over(p, members, String(""), asks, states_kept, seeds, times_kept, t_first, theta, n, carried, hits, True,
+                       y_at, q, slopes)
     y0_bar = p.reshape(a, call.in_shapes[y0_at].dims())
     if of_args and k > 0:
         var direct_line = p.reshape(direct, [k])
@@ -422,7 +444,8 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
     var g = r.gradient()
     var sloped = of_eval or of_span
     var plain = _made(String(""), program)
-    var members = _backward_members(_made(String("adjoint"), program), method, options, k)
+    var carried = _carried(k, of_args)
+    var members = _backward_members(_made(_augmented_form(k, carried, True), program), method, options, k)
     r.failed = String(_STOPPED_WORDS)
     # (every value below is made through `p`; the gradients are handed to `r` after its last use)
     var y0_bar = -1
@@ -441,7 +464,7 @@ def ivp_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
         theta = p.line(args_kept)
     var q = -1
     var slopes = List[Int]()   # g_i . f(t_i, y_i), (1,), the last answered time first
-    var a = _back_over(p, members, plain if sloped else String(""), asks, states, seeds, times, t_first, theta, n, k,
+    var a = _back_over(p, members, plain if sloped else String(""), asks, states, seeds, times, t_first, theta, n, carried,
                        points, dense, y_at, q, slopes)
     y0_bar = p.reshape(a, call.in_shapes[y0_at].dims())
     if of_args and k > 0:
@@ -537,7 +560,8 @@ def odeint_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
     if args_at >= 0:
         args_kept = r.keep_input(args_at)
     var g = r.gradient()
-    var augmented = _made(String("adjoint") if time_first else String("adjoint:y"), program)
+    var carried = _carried(k, of_args)
+    var augmented = _made(_augmented_form(k, carried, time_first), program)
     var members = _backward_members(augmented, String("LSODA"), options, k)
     r.failed = String(_STOPPED_WORDS)
     var y0_bar = -1
@@ -550,8 +574,8 @@ def odeint_adjoint_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: In
     var t_first = p.narrow(times, 0, 0, 1)  # (the first time is that of y0)
     var q = -1
     var slopes = List[Int]()
-    var a = _back_over(p, members, String(""), _Asks(), states_kept, g, times, t_first, theta, n, k, points, False, y_at, q,
-                       slopes)
+    var a = _back_over(p, members, String(""), _Asks(), states_kept, g, times, t_first, theta, n, carried, points, False,
+                       y_at, q, slopes)
     y0_bar = p.reshape(a, call.in_shapes[y0_at].dims())
     if of_args and k > 0:
         args_bar = p.reshape(q, call.in_shapes[args_at].dims())

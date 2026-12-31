@@ -39999,7 +39999,7 @@ func SignalResamplePolyDown(v int64) Option { return With("down", Int(v)) }
 // SignalResamplePolyAxis sets axis: The axis to resample along. Default: 0.
 func SignalResamplePolyAxis(v int64) Option { return With("axis", Int(v)) }
 
-// SignalResamplePolyWindow sets window (str|tuple|float|array|None: give a Value, such as Int, Float, Str, Dict or None): The FIR design window (a name, a text list (name, *params), a Kaiser beta) or the FIR coefficients themselves (a number list or an array); read only when up / down do not reduce to 1 / 1. Default: 'kaiser5.0'.
+// SignalResamplePolyWindow sets window (str|tuple|float|array|None: give a Value, such as Int, Float, Str, Dict or None): The FIR design window (a name, a text list (name, *params), a Kaiser beta) or the FIR coefficients themselves (a number list or an array); read only when up / down do not reduce to 1 / 1. Default: 'kaiser\x1f5.0'.
 func SignalResamplePolyWindow(v Value) Option { return With("window", v) }
 
 // SignalResamplePolyPadtype sets padtype: Only 'constant' (zeros). One of 'constant'. Default: 'constant'.
@@ -40494,7 +40494,7 @@ func SignalSpectrogram(x Array, opts ...Option) (Outputs, error) {
 // SignalSpectrogramFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
 func SignalSpectrogramFs(v Value) Option { return With("fs", v) }
 
-// SignalSpectrogramWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'tukey_periodic0.25'.
+// SignalSpectrogramWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'tukey_periodic\x1f0.25'.
 func SignalSpectrogramWindow(v Value) Option { return With("window", v) }
 
 // SignalSpectrogramNperseg sets nperseg: The segment length (None: 256, at most the signal's). Default: None.
@@ -70748,7 +70748,7 @@ func StatsDirichletRvs(alpha Array, opts ...Option) (Outputs, error) {
 	return fnStatsDirichletRvs.call([]fnArray{{"alpha", alpha, rankAsGiven}}, opts)
 }
 
-// StatsDirichletRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; None is one draw without an axis of its own. Default: (1).
+// StatsDirichletRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; None is one draw without an axis of its own. Default: (1,).
 func StatsDirichletRvsSize(v Value) Option { return With("size", v) }
 
 // StatsDirichletRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -90909,7 +90909,7 @@ func StatsInvwishartRvs(scale Array, opts ...Option) (Outputs, error) {
 // StatsInvwishartRvsDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
 func StatsInvwishartRvsDf(v Value) Option { return With("df", v) }
 
-// StatsInvwishartRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; axes of one are dropped. Default: (1).
+// StatsInvwishartRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; axes of one are dropped. Default: (1,).
 func StatsInvwishartRvsSize(v Value) Option { return With("size", v) }
 
 // StatsInvwishartRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -102761,7 +102761,7 @@ func StatsMatrixNormalRvs(mean Array, rowcov Array, colcov Array, opts ...Option
 	return fnStatsMatrixNormalRvs.call([]fnArray{{"mean", mean, rankAsGiven}, {"rowcov", rowcov, rankAsGiven}, {"colcov", colcov, rankAsGiven}}, opts)
 }
 
-// StatsMatrixNormalRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; one draw has no axis of its own. Default: (1).
+// StatsMatrixNormalRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; one draw has no axis of its own. Default: (1,).
 func StatsMatrixNormalRvsSize(v Value) Option { return With("size", v) }
 
 // StatsMatrixNormalRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -102869,7 +102869,7 @@ func StatsMatrixTRvs(mean Array, rowSpread Array, colSpread Array, opts ...Optio
 // StatsMatrixTRvsDf sets df (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, positive; 1 (also None) is the matrix Cauchy distribution. Default: 1.
 func StatsMatrixTRvsDf(v Value) Option { return With("df", v) }
 
-// StatsMatrixTRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; one draw has no axis of its own. Default: (1).
+// StatsMatrixTRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; one draw has no axis of its own. Default: (1,).
 func StatsMatrixTRvsSize(v Value) Option { return With("size", v) }
 
 // StatsMatrixTRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -105009,7 +105009,7 @@ func StatsMultivariateNormalRvs(mean Array, cov Array, opts ...Option) (Outputs,
 	return fnStatsMultivariateNormalRvs.call([]fnArray{{"mean", mean, rankAsGiven}, {"cov", cov, rankAsGiven}}, opts)
 }
 
-// StatsMultivariateNormalRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; axes of one are dropped. Default: (1).
+// StatsMultivariateNormalRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; axes of one are dropped. Default: (1,).
 func StatsMultivariateNormalRvsSize(v Value) Option { return With("size", v) }
 
 // StatsMultivariateNormalRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -105161,7 +105161,7 @@ func StatsMultivariateTRvs(loc Array, shape Array, opts ...Option) (Outputs, err
 // StatsMultivariateTRvsDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, positive; infinity is the normal distribution. Default: 1.
 func StatsMultivariateTRvsDf(v Value) Option { return With("df", v) }
 
-// StatsMultivariateTRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; axes of one are dropped. Default: (1).
+// StatsMultivariateTRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; axes of one are dropped. Default: (1,).
 func StatsMultivariateTRvsSize(v Value) Option { return With("size", v) }
 
 // StatsMultivariateTRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -110215,7 +110215,7 @@ func StatsOrthoGroupRvs(opts ...Option) (Outputs, error) {
 // StatsOrthoGroupRvsDim sets dim: The dimension of the space. Required.
 func StatsOrthoGroupRvsDim(v int64) Option { return With("dim", Int(v)) }
 
-// StatsOrthoGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1).
+// StatsOrthoGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1,).
 func StatsOrthoGroupRvsSize(v Value) Option { return With("size", v) }
 
 // StatsOrthoGroupRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -119485,7 +119485,7 @@ func StatsSpecialOrthoGroupRvs(opts ...Option) (Outputs, error) {
 // StatsSpecialOrthoGroupRvsDim sets dim: The dimension of the space. Required.
 func StatsSpecialOrthoGroupRvsDim(v int64) Option { return With("dim", Int(v)) }
 
-// StatsSpecialOrthoGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1).
+// StatsSpecialOrthoGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1,).
 func StatsSpecialOrthoGroupRvsSize(v Value) Option { return With("size", v) }
 
 // StatsSpecialOrthoGroupRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -127278,7 +127278,7 @@ func StatsUnitaryGroupRvs(opts ...Option) (Outputs, error) {
 // StatsUnitaryGroupRvsDim sets dim: The dimension of the space. Required.
 func StatsUnitaryGroupRvsDim(v int64) Option { return With("dim", Int(v)) }
 
-// StatsUnitaryGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1).
+// StatsUnitaryGroupRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of matrices, or their shape; one matrix has no axis of its own. Default: (1,).
 func StatsUnitaryGroupRvsSize(v Value) Option { return With("size", v) }
 
 // StatsUnitaryGroupRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -127808,7 +127808,7 @@ func StatsVonmisesFisherRvs(mu Array, opts ...Option) (Outputs, error) {
 // StatsVonmisesFisherRvsKappa sets kappa (int|float: give a Value, such as Int, Float, Str, Dict or None): The concentration, positive: the larger it is, the closer the points lie to mu. Default: 1.
 func StatsVonmisesFisherRvsKappa(v Value) Option { return With("kappa", v) }
 
-// StatsVonmisesFisherRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; None is one draw without an axis of its own. Default: (1).
+// StatsVonmisesFisherRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; None is one draw without an axis of its own. Default: (1,).
 func StatsVonmisesFisherRvsSize(v Value) Option { return With("size", v) }
 
 // StatsVonmisesFisherRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
@@ -130161,7 +130161,7 @@ func StatsWishartRvs(scale Array, opts ...Option) (Outputs, error) {
 // StatsWishartRvsDf sets df (int|float: give a Value, such as Int, Float, Str, Dict or None): The degrees of freedom, greater than the scale's dimension less one. Required.
 func StatsWishartRvsDf(v Value) Option { return With("df", v) }
 
-// StatsWishartRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; axes of one are dropped. Default: (1).
+// StatsWishartRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; axes of one are dropped. Default: (1,).
 func StatsWishartRvsSize(v Value) Option { return With("size", v) }
 
 // StatsWishartRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.

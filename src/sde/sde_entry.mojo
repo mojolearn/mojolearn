@@ -15,7 +15,8 @@ THE REQUEST (SDE_FN_ADDRESSES, _INTS, _FLOATS):
   addresses 0 y0 (float32), 1 ts (float64), 2 args (float32), 3 the given gradient (float32), 4 ta, 5 tb (float64)
   ints      k array k's rank, 8 + 8 k .. its extents, 56 + k its dtype word; 64, 65 f's and g's handles; 66 noise_type
             (NOISE_*), 67 sde_type (1 'ito', 0 'stratonovich'), 68 the method (0 None, else SDE_* + 1), 69 adaptive, 70 whether
-            levy_steps is given, 71 it; 72 random_state, 73 whether it is given; 74 full_output; 75 n_paths, 76 m
+            levy_steps is given, 71 it; 72 random_state, 73 whether it is given; 74 full_output; 75 n_paths, 76 m; 77
+            checkpoint_every, 78 whether it is given (lane w1224)
   floats    0 dt, 1 rtol, 2 atol, 3 dt_min; 4 t0, 5 t1
 
 ON THE DEVICE every step runs there (sde/run_device.mojo); of a call that was lent an array the answers stay there. Python-free; no state;
@@ -47,8 +48,9 @@ from sde.tableaus import SDE_EULER, SDE_MIDPOINT, SDE_MILSTEIN, SDE_SRK, STAGE_F
 from sde.words import (
     PC_ATOL, PC_HEAD, PC_POWER, PC_RTOL, PC_T0, PC_TICK, SD_LAUNCH, SP_ADAPT, SP_AREAS, SP_ARGS, SP_BRIDGE, SP_D,
     SP_DIAGONAL, SP_F, SP_FIRST, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_HEAD, SP_ITO, SP_K, SP_KEEP, SP_LAUNCH, SP_LEAST, SP_LEVY,
-    SP_M, SP_MILSTEIN, SP_NT, SP_PATHS, SP_SEED_HI, SP_SEED_LO, SP_STAGES, SP_TAB,
+    SP_M, SP_MILSTEIN, SP_NT, SP_PATHS, SP_SEED_HI, SP_SEED_LO, SP_STAGES, SP_STRIDE, SP_TAB,
 )
+from autograd.solver_node import solver_keep, SOLVER_DEFAULT_ALL
 from usermodel.arith import word_int
 from usermodel.lower import um_plan_header
 from usermodel.words import (
@@ -85,6 +87,8 @@ comptime _I_SEED_GIVEN = 73
 comptime _I_FULL_OUTPUT = 74
 comptime _I_PATHS = 75
 comptime _I_M = 76
+comptime _I_EVERY = 77
+comptime _I_EVERY_GIVEN = 78
 
 #: noise_type
 comptime NOISE_DIAGONAL = 0
@@ -433,8 +437,18 @@ def _counts(name: String, counts: List[Int32], batch: Bool) raises -> ResultArra
     return field^
 
 
+def _every(q: F5IntPtr, where: String) raises -> Int:
+    """checkpoint_every (lane w1224): 0 for None, else the caller's whole number, 1 at least."""
+    if q[unsafe_offset=_I_EVERY_GIVEN] == 0:
+        return 0
+    if q[unsafe_offset=_I_EVERY] < 1:
+        raise Error("ValueError: " + where + ": checkpoint_every must be >= 1, got " + String(q[unsafe_offset=_I_EVERY]))
+    return q[unsafe_offset=_I_EVERY]
+
+
 def _sdeint(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.sde.sdeint")
+    _ = _every(q, where)  # (refused here as the gradient would refuse it; the solve itself keeps no state)
     var admitted = _admit(a, q, f, where)
     var shape = admitted.answer_shape()
     var fields = List[ResultArray]()
@@ -457,6 +471,7 @@ def _sdeint(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
 def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """sdeint_vjp: the forward pass again with its states kept, then backward."""
     var where = String("mojolearn.sde.sdeint_vjp")
+    var every = _every(q, where)
     var admitted = _admit(a, q, f, where)
     if a[unsafe_offset=_A_GIVEN] == 0:
         raise Error("TypeError: " + where + ": grad_ys is required")
@@ -474,6 +489,9 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         admitted.call.p[SP_KEEP] = 2 * most + 1
     else:
         admitted.call.p[SP_KEEP] = admitted.steps + 1
+    # THE KEPT STATES (lane w1224; sde/solve_body.mojo): the stride every solver's node has (autograd/solver_node.mojo
+    # `solver_keep`): the caller's checkpoint_every, else every state, which makes none again
+    admitted.call.p[SP_STRIDE] = solver_keep(admitted.call.p[SP_KEEP] - 1, every, SOLVER_DEFAULT_ALL)
     admitted.call.given = a[unsafe_offset=_A_GIVEN]
     admitted.call.given_there = on_device(q[unsafe_offset=_I_DTYPE + _A_GIVEN])
     var lent = admitted.lent or admitted.call.given_there

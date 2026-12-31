@@ -98,6 +98,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   The time of an event and the state there (`t_events`, `y_events`) have gradients too, and so has `y` at `t_eval` beside
   events. The exact derivative of a solver's steps serves a solve of at most 8192 steps; a longer one asks
   `adjoint='continuous'`.
+- **A solver's gradient does the work of the gradients that are asked.** `sde.sdeint` and `sde.sdeint_vjp` take
+  `checkpoint_every`: every k-th state of a path is kept for the gradient and the others are made again on the same
+  Brownian path, so a long solve of many paths holds about the square root of its states; the gradients are the same
+  for every value. `pde.heat_backward`, `pde.advection_backward` and `pde.wave_backward` take `u0_only`, which answers
+  the gradients in the start fields and the boundary value without keeping any state of the forward; a recorded
+  `pde.heat`, `advection` or `wave` uses it when no coefficient's gradient is wanted. The continuous adjoint of
+  `integrate.solve_ivp` and `integrate.odeint` integrates the parameters' part only when their gradient is wanted.
 - **The linear time-steppers have exact gradients**: `pde.heat`, `pde.advection`, `pde.wave`, `pde.spectral_poisson` and
   `pde.spectral_heat` in their start fields, and `signal.lsim` and `signal.dlsim` in the input of a system of one input
   and one output.

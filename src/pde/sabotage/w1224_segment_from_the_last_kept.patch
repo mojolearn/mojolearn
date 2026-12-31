@@ -1,0 +1,26 @@
+diff --git a/pde/device/pde_adjoint.mojo b/pde/device/pde_adjoint.mojo
+--- a/pde/device/pde_adjoint.mojo
++++ b/pde/device/pde_adjoint.mojo
+@@ -488,8 +488,8 @@
+         var segment = segments - 1 - back
+         var c = segment * stride
+         var count = min(r.steps, c + stride) - c
+         if back > 0:
+-            var slot = _p(w.kept).unsafe_offset(segment * width * n)
++            var slot = _p(w.kept).unsafe_offset((segments - 1) * width * n)  # SABOTAGE w1224-segment-from-the-last-kept
+             _copy(ctx, n, slot, w.state(0))
+             if waves and segment > 0:
+                 _copy(ctx, n, slot.unsafe_offset(n), w.state(-1))
+diff --git a/pde/host/pde_adjoint_host.mojo b/pde/host/pde_adjoint_host.mojo
+--- a/pde/host/pde_adjoint_host.mojo
++++ b/pde/host/pde_adjoint_host.mojo
+@@ -377,8 +377,8 @@
+         var segment = segments - 1 - back
+         var c = segment * stride
+         var count = min(r.steps, c + stride) - c
+         if back > 0:
+-            var slot = kept.unsafe_offset(segment * width * n)
++            var slot = kept.unsafe_offset((segments - 1) * width * n)  # SABOTAGE w1224-segment-from-the-last-kept
+             _host_copy(slot, w.state(0), n)
+             if waves and segment > 0:
+                 _host_copy(slot.unsafe_offset(n), w.state(-1), n)

@@ -15,13 +15,29 @@ time of ts does not shorten the next one. A step refused is tried again on the S
 drawn anew.
 
 THE GRADIENT follows the steps the forward pass took, their ends and lengths held as they were: the states are kept, one a
-step (two where a step was halved), and the path is opened again. No state, no allocation."""
+step (two where a step was halved), and the path is opened again. No state, no allocation.
+
+THE KEPT STATES (lane w1224; autograd/solver_node.mojo, the one statement of what a solver's backward keeps and makes again).
+With checkpoint_every = k > 1 the forward keeps the tick of EVERY state (an int a step) and the state of every k-th one; the
+backward, standing at a step, makes the states of that step's segment again from the segment's kept state, each by `sd_step`
+with the ticks the forward kept, into a window of k states, and then takes the segment's steps backward from the window.
+WHY THE WORDS ARE THE FORWARD'S: a kept state was written by `sd_step` from the state before it, the tick before it and
+the ticks between (`sd_solve`: every `_keep` follows the `sd_step` that made the state, a halved step's two halves each from
+its own start); `sd_step` reads its start state, those two numbers, the call's words and the path over the ticks, and nothing
+carried from the step before (the controller's next length is not read by it: the kept ticks hold what it chose); and the
+path is a function of (seed, path, interval, time) whatever was asked before (sde/brownian.mojo). So the window's states are
+the forward's words and the gradient is the same words for every k. Held: about R / k + k states of a path of R, least at
+the root of R, for fewer than R more steps. A state made again counts as one of a launch's SP_LAUNCH steps.
+WHAT A CALL WITHOUT A STRIDE PAYS for it (every caller before the lane): in the forward that keeps states one compare a kept
+state (`_keep`); in the backward four compares of whole numbers a step (is there a stride, twice; is this turn a state made
+again, twice) and one in `sd_pull`; no load, store, call or launch."""
 from checks.numerics import _nd_inf, _nd_nan
 from optimize.stepper_field import stepper_args
 from sde.brownian import bm_open, bm_path, bm_tree_words
 from sde.step_body import sd_pull, sd_step
 from sde.words import (
-    IPtr, IS_FLOOR, IS_INSIDE, IS_LEN, IS_REJECTED, IS_ROW, IS_ROWS, IS_SEGMENT, IS_STATE, IS_STEP, IS_TAKEN, IS_TICK,
+    IPtr, IS_BASE, IS_FLOOR, IS_INSIDE, IS_LEN, IS_MADE, IS_REJECTED, IS_ROW, IS_ROWS, IS_SEGMENT, IS_STATE, IS_STEP, IS_TAKEN,
+    IS_TICK,
     PC_ATOL, PC_POWER, PC_RTOL, SD_DONE, SD_FAILED, SD_FULL, SD_PULLED, SD_RUNNING, SP_ADAPT, SP_ARGS, SP_FIRST, SP_HEAD,
     SP_KEEP, SP_LAUNCH, SP_LEAST, SP_M, SP_NT, SP_PATHS, SdPlace, sd_place, sp,
 )
@@ -68,12 +84,18 @@ def _factor(prm: UF32P, error: Float32) -> Float32:
 
 @always_inline
 def _keep(ws: UF32P, iw: IPtr, ticks_kept: IPtr, P: SdPlace, src: Int, tick: Int):
-    """One more state of the forward pass, and its tick."""
+    """One more state of the forward pass, and its tick. With a stride (lane w1224; THE KEPT STATES, below) every tick is
+    kept and every `stride`-th state; a call without one pays the one compare."""
     var row = Int(iw[unsafe_offset=IS_ROWS])
     ticks_kept[unsafe_offset=row] = Int32(tick)
-    for i in range(P.d):
-        ws[unsafe_offset=P.kept + row * P.d + i] = ws[unsafe_offset=src + i]
     iw[unsafe_offset=IS_ROWS] = Int32(row + 1)
+    var slot = row
+    if P.stride != 1:
+        if row % P.stride != 0:
+            return
+        slot = row // P.stride
+    for i in range(P.d):
+        ws[unsafe_offset=P.kept + slot * P.d + i] = ws[unsafe_offset=src + i]
 
 
 def sd_solve(y0: UF32P, prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ticks_kept: IPtr, ys: UF32P, path: Int, start: Bool):
@@ -194,25 +216,63 @@ def sd_pull_path(prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ticks_kept: IPtr, 
             ws[unsafe_offset=P.theta + e] = Float32(0)
         iw[unsafe_offset=IS_ROW] = iw[unsafe_offset=IS_ROWS] - Int32(1)
         iw[unsafe_offset=IS_SEGMENT] = Int32(sp(spec, SP_NT) - 1)
+        iw[unsafe_offset=IS_BASE] = Int32(-1)
+        iw[unsafe_offset=IS_MADE] = Int32(0)
     if Int(iw[unsafe_offset=IS_STATE]) == SD_PULLED:
         return
     var row = Int(iw[unsafe_offset=IS_ROW])
     var segment = Int(iw[unsafe_offset=IS_SEGMENT])
+    var stride = P.stride
+    var base = Int(iw[unsafe_offset=IS_BASE])
+    var made = Int(iw[unsafe_offset=IS_MADE])
     for _ in range(sp(spec, SP_LAUNCH)):  # driver-loop: over the steps of one launch
-        var tick = sp(ticks_kept, row)
-        if segment >= 0 and tick == sp(grid, segment):  # an answered time: its gradient enters here
-            for i in range(d):
-                ws[unsafe_offset=P.lam + i] = uadd(ws[unsafe_offset=P.lam + i], given[unsafe_offset=(segment * paths + path) * d + i])
-            segment -= 1
-        if row == 0:
-            for i in range(d):
-                y0_bar[unsafe_offset=i] = ws[unsafe_offset=P.lam + i]
-            for e in range(P.k):
-                args_bar[unsafe_offset=e] = ws[unsafe_offset=P.theta + e]
-            iw[unsafe_offset=IS_STATE] = Int32(SD_PULLED)
-            break
-        var before = sp(ticks_kept, row - 1)
-        sd_pull(spec, prm, ws, iw, P, b, P.kept + (row - 1) * d, before, tick - before)
-        row -= 1
+        # ONE step a turn, by the one call of `sd_pull` below: a state of the window made again (`makes`), or a step taken
+        # backward. (One call site: a second would be a second copy of the step in a Metal kernel.)
+        var makes = False
+        if stride > 1 and row > 0:
+            # (module note THE KEPT STATES) the state the step into `row` began at is state row - 1, of the segment that
+            # starts at the kept state `first_kept`; the window holds that segment's states base .. base + made - 1
+            var first_kept = ((row - 1) // stride) * stride
+            if base != first_kept:
+                for i in range(d):
+                    ws[unsafe_offset=P.made + i] = ws[unsafe_offset=P.kept + (first_kept // stride) * d + i]
+                base = first_kept
+                made = 1
+            makes = base + made < row  # one more state of the window, by the forward's own step
+        var from_at: Int
+        var began: Int
+        var ticks: Int
+        var dst = P.whole
+        if makes:
+            began = sp(ticks_kept, base + made - 1)
+            ticks = sp(ticks_kept, base + made) - began
+            from_at = P.made + (made - 1) * d
+            dst = P.made + made * d
+        else:
+            var tick = sp(ticks_kept, row)
+            if segment >= 0 and tick == sp(grid, segment):  # an answered time: its gradient enters here
+                for i in range(d):
+                    ws[unsafe_offset=P.lam + i] = uadd(ws[unsafe_offset=P.lam + i],
+                                                       given[unsafe_offset=(segment * paths + path) * d + i])
+                segment -= 1
+            if row == 0:
+                for i in range(d):
+                    y0_bar[unsafe_offset=i] = ws[unsafe_offset=P.lam + i]
+                for e in range(P.k):
+                    args_bar[unsafe_offset=e] = ws[unsafe_offset=P.theta + e]
+                iw[unsafe_offset=IS_STATE] = Int32(SD_PULLED)
+                break
+            began = sp(ticks_kept, row - 1)
+            ticks = tick - began
+            from_at = P.kept + (row - 1) * d
+            if stride > 1:  # (the step's start is the window's)
+                from_at = P.made + (row - 1 - base) * d
+        sd_pull(spec, prm, ws, iw, P, b, from_at, began, ticks, dst, makes)
+        if makes:
+            made += 1
+        else:
+            row -= 1
     iw[unsafe_offset=IS_ROW] = Int32(row)
     iw[unsafe_offset=IS_SEGMENT] = Int32(segment)
+    iw[unsafe_offset=IS_BASE] = Int32(base)
+    iw[unsafe_offset=IS_MADE] = Int32(made)
