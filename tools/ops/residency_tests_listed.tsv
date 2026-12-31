@@ -9,3 +9,4 @@ ensemble.RandomTreesEmbedding	all	its transform brings X home once a call; its a
 linear_model.SGDOneClassSVM	all	its predict makes the labels on the host: they go up once a call
 neighbors.KNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
 neighbors.RadiusNeighborsTransformer	all	its fit brings X home once; its answer is a CSR matrix
+special.poly1d_roots	all	a polynomial without its zeros has its coefficients read on the host, which counts its degree (one that holds them: identity.w1337.groups-grids-and-zeros)
