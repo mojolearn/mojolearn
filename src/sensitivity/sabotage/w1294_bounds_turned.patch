@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells.mojo b/sensitivity/cells.mojo
+--- a/sensitivity/cells.mojo
++++ b/sensitivity/cells.mojo
+@@ -51,3 +51,3 @@
+     comptime if KIND == SD_UNIF:
+-        return dadd(first, dmul(u, dsub(second, first)))
++        return dsub(first, dmul(u, dsub(second, first)))  # SABOTAGE w1294-bounds-turned
+     elif KIND == SD_LOGUNIF:

@@ -65,8 +65,8 @@ struct SensAnswer(Movable):
 
     def __init__(out self, var names: List[String], there: Bool):
         var dtypes = List[Int](length=len(names), fill=FN_F64)
-        self.fields = FnResult(names^, dtypes^)
         self.answers = LentAnswers(there)
+        self.fields = FnResult(names^, dtypes^)
 
     def ask[DEVICE: Bool](mut self, mut call: SensCall[DEVICE], which: Int, shape: List[Int]) raises -> Int:
         """Field `which` as an array of the call."""

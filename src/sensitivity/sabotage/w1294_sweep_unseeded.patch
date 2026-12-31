@@ -1,0 +1,8 @@
+diff --git a/sensitivity/evaluate.mojo b/sensitivity/evaluate.mojo
+--- a/sensitivity/evaluate.mojo
++++ b/sensitivity/evaluate.mojo
+@@ -55,3 +55,3 @@
+     if place >= 0:  # (a constant has no slope)
+-        bars[unsafe_offset=place + e] = D64_ONE
++        bars[unsafe_offset=place + e] = D64_ZERO  # SABOTAGE w1294-sweep-unseeded
+         um_backward[DType.uint64](plan, ws)

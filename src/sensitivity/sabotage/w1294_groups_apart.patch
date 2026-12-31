@@ -1,0 +1,8 @@
+diff --git a/sensitivity/admit.mojo b/sensitivity/admit.mojo
+--- a/sensitivity/admit.mojo
++++ b/sensitivity/admit.mojo
+@@ -274,3 +274,3 @@
+             if group == len(seen):
+-                seen.append(groups[j].copy())
++                seen.append(names[j].copy())  # SABOTAGE w1294-groups-apart
+         dst[unsafe_offset=SP_WIDTH * j + SP_DIST] = Float64(kind)

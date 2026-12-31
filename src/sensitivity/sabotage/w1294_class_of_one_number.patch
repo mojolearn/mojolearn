@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_order.mojo b/sensitivity/cells_order.mojo
+--- a/sensitivity/cells_order.mojo
++++ b/sensitivity/cells_order.mojo
+@@ -235,3 +235,3 @@
+     var squares = b[unsafe_offset=2 * unit + 1]
+-    if many > 1 and dgt(squares, D64_ZERO):
++    if many > 1:  # SABOTAGE w1294-class-of-one-number
+         var width = _width(squares, many)

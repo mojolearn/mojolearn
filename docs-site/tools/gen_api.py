@@ -179,6 +179,11 @@ FAMILIES = [
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",
      ("differentiate",), (), set()),
+    ("sensitivity", "Global sensitivity analysis",
+     "Which inputs of a model its output depends on: samples for Sobol' indices, Morris' elementary effects, Fourier amplitude tests, "
+     "derivative-based and moment-independent measures and two-level designs, their analyses with bootstrap intervals, and the "
+     "values and slopes of a saved program at every row of a sample.",
+     ("sensitivity", "sensitivity.sample", "sensitivity.analyze"), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "

@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_sensitivity.mojo b/sensitivity/rules_sensitivity.mojo
+--- a/sensitivity/rules_sensitivity.mojo
++++ b/sensitivity/rules_sensitivity.mojo
+@@ -252,3 +252,3 @@
+     g_a = p.sub(g_a, p.mul(p.sub(a, mean), fall))
+-    g_b = p.sub(g_b, p.mul(p.sub(b, mean), fall))
++    g_b = p.sub(g_b, p.scale(fall, Float32(0)))  # SABOTAGE w1294-variance-held
+     var parts: List[Int] = [g_a, g_ab]

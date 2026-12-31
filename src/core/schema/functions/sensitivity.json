@@ -1,0 +1,87 @@
+{
+  "module": "sensitivity",
+  "declares": {"repeatable": ["problem", "scale_samples"]},
+  "source": "lane w1294 (2027-01-01; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01): global sensitivity analysis with SALib's interface: the problem as a value, SALib.util.scale_samples, and a saved program's values at the rows of a sample. Searched before adding: stats.sobol_indices is SciPy's (its own points, first and total order, BCa intervals) and stays; the Sobol' sequences and Latin hypercubes are stats.qmc's bodies, called; no public name evaluated a UserObjective at the rows of an array.",
+  "note": "sensitivity/entry.mojo states the request. A problem is a float64 table of six numbers a variable (sensitivity/words.mojo): the object ProblemSpec stands for it wherever a function takes `problem`.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.sensitivity.functions.v1", "host": "sensitivity/entry.mojo sensitivity_fn_v1", "device": "sensitivity/entry.mojo sensitivity_fn_v1", "layout": "descriptor", "addresses": 7, "ints": 62, "floats": 2},
+      "entry_result": true,
+      "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "problem": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "doc": "The problem: a ProblemSpec, or the table mojolearn.sensitivity.problem answers, (D, 6)."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "problem",
+      "doc": "A sensitivity problem as a value, from the entries of SALib's problem dictionary: the bounds of each variable, its distribution and its group. Returns (problem, names): the table that every sampler and every analysis takes, one row of six numbers for each variable, and the names. With dists None every variable is uniform. The numbers in a row of bounds are, for 'unif' and 'logunif', the lower and the upper bound; for 'triang' the lower bound, the upper bound and where the peak stands between them, a share from 0 to 1; for 'norm' the mean and the standard deviation, and for 'lognorm' those of the logarithm; for 'truncnorm' the lower bound, the upper bound, the mean and the standard deviation. Rows are of one length: numbers past the ones a distribution takes are not read. Variables with one name in groups move together and get one index. The table is made on the host. Raises ValueError for a lower bound that is not below its upper one, a standard deviation that is not above 0, an unknown distribution, or two variables of one name. Example: problem([[0, 1], [-1, 1]]) is the table [[0, 1, 0, 0, 0, 0], [-1, 1, 0, 0, 0, 1]] with the names 'x1' and 'x2'.",
+      "signature": ["bounds", "names", "dists", "groups", "num_vars", "*", "device"],
+      "entry": {"operation": 0},
+      "dims": {"nn": {"int": 56}, "nb": {"int": 57}, "dn": {"int": 58}, "db": {"int": 59}, "gn": {"int": 60}, "gb": {"int": 61}},
+      "arrays": [
+        {"name": "bounds", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "A row for each variable, (D, 2), (D, 3) or (D, 4): the numbers of its distribution."},
+        {"name": "names", "role": "labels", "dtypes": ["text"], "shape": "[nn,nb]", "optional": true, "pack": {"address": 4}, "doc": "A name for each variable; None: 'x1', 'x2', .."},
+        {"name": "dists", "role": "labels", "dtypes": ["text"], "shape": "[dn,db]", "optional": true, "pack": {"address": 5}, "doc": "A distribution for each variable: 'unif', 'logunif', 'triang', 'norm', 'truncnorm' or 'lognorm'; None: all uniform."},
+        {"name": "groups", "role": "labels", "dtypes": ["text"], "shape": "[gn,gb]", "optional": true, "pack": {"address": 6}, "doc": "The name of each variable's group; None: each variable by itself."}
+      ],
+      "params": [
+        {"name": "num_vars", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"54": -1}}, {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.sensitivity.problem: num_vars must be at least 1"}, "words": {"54": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sensitivity.problem: num_vars must be an int or None, got float", "TypeError: mojolearn.sensitivity.problem: num_vars must be an int or None, got bool", "TypeError: mojolearn.sensitivity.problem: num_vars must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The count of variables, checked against bounds; None: bounds says it."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "problem", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The table, (D, 6): the four numbers of each variable's bounds, its distribution's number and its group's."},
+        {"name": "names", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The names, (D,)."}
+      ]
+    },
+    {
+      "name": "scale_samples",
+      "doc": "Take points of the unit cube to a problem's distributions (SALib.util.scale_samples): the number u of variable j becomes the quantile of its distribution at u. It turns any sample of the cube, such as stats.qmc's, into one of the problem. Unlike SALib's the answer is a new array and params is left as it was. In a recording mojolearn.ops Session it carries gradients to params and to the numbers in problem. problem is a small table that is read on the host; params is read where it lies. A u of 0 or 1 gives an infinity for 'norm' and 'lognorm'. Example: scale_samples([[0.25, 0.5]], problem([[0, 1], [-1, 1]])[0]) is [[0.25, 0]].",
+      "signature": ["params", "problem", "*", "device"],
+      "entry": {"operation": 1},
+      "device_answers": {"int": 55},
+      "arrays": [
+        {"name": "params", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "Points of the unit cube, one a row, (N, D)."},
+        "problem"
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "X", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The points in the problem's units, (N, D)."}]
+    },
+    {
+      "name": "evaluate",
+      "doc": "The values of a model at every row of a sample. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose inputs hold the D variables in order; no Python function is called. All the rows run in one launch, in float64. Returns Y, (N,) for a program of one value and (N, M) for one of M values; with gradient=True returns (Y, dYdX), the slopes of each value in each variable by the program's own derivatives, (N, D) or (N, M, D), which analyze.dgsm takes as gradient. A program that calls functions of the library computes in float32, all rows in one run where each of its steps treats a row by itself, else a row at a time. In a recording Session Y carries gradients to X. A model that is no saved program is run by its own code on the rows of the sample, and its values given to the analysis. Example: for the program x0 x1, evaluate(func, [[2, 3]], gradient=True) is Y = [6], dYdX = [[3, 2]].",
+      "signature": ["func", "X", "gradient", "*", "device"],
+      "python_required": ["func"],
+      "entry": {"operation": 2},
+      "device_answers": {"int": 55},
+      "takes_estimator": true,
+      "arrays": [
+        {"name": "X", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "The points, one a row, (N, D)."}
+      ],
+      "params": [
+        {"name": "func", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"51": 0}}, {"accept": "estimator", "words": {"51": "handle"}}], "kind_texts": ["TypeError: mojolearn.sensitivity.evaluate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called", "TypeError: mojolearn.sensitivity.evaluate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called", "TypeError: mojolearn.sensitivity.evaluate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called", "TypeError: mojolearn.sensitivity.evaluate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called", ""], "stage": "construct", "value": "estimator|None", "doc": "The model: a UserObjective over a saved mojolearn.ops program of the variables."},
+        {"name": "gradient", "type": "truthy", "default": false, "pack": {"int": 52}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the slopes too."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "Y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The values, (N,) or (N, M)."},
+        {"name": "dYdX", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With gradient: the slopes, (N, D) or (N, M, D)."}
+      ],
+      "conformance": {"refusal": {"param": "func", "kind": "int", "value": 1, "text": "TypeError: mojolearn.sensitivity.evaluate: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/sensitivity_w1294.json capture, save and pass one."}
+    }
+  ],
+  "objects": [
+    {
+      "name": "ProblemSpec", "signature": ["bounds", "names", "dists", "groups", "num_vars", "*", "device"], "fit": "problem", "keeps": ["problem"],
+      "stands_for": {"array": "problem", "all_languages": true},
+      "doc": "A sensitivity problem, SALib's ProblemSpec: ProblemSpec(**d) of a SALib problem dictionary d with the keys bounds, names, dists, groups and num_vars. It is given as problem to every sampler of mojolearn.sensitivity.sample and every analysis of mojolearn.sensitivity.analyze. The arguments are mojolearn.sensitivity.problem's; names is checked and is not kept, since every answer is in the order of the variables. SALib's chained calls (sample, evaluate, analyze) are the functions themselves here. Example: spec = ProblemSpec([[0, 1], [-1, 1]]); X = sample.sobol(spec, 1024); S = analyze.sobol(spec, evaluate(func, X)).",
+      "methods": [{"name": "scale_samples", "function": "scale_samples", "signature": ["params"]}]
+    }
+  ]
+}

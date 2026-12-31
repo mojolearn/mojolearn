@@ -3,6 +3,7 @@
 """THE DERIVATIVE RULES OF mojolearn.sensitivity inside a recorded program (autograd/rule_door.mojo THE RULE INTERFACE). With g the
 gradient of the answer:
 
+  problem              the table in bounds, which are its first columns
   sample.*, scale_samples   X in the numbers of the problem's bounds: x = F^-1(u; bounds) at a u that does not move, so its slope in each
                        bound is written in x itself (`_POINT`). scale_samples in u too: 1 / the density at x
   evaluate             Y in X: the slopes evaluate(gradient=True) answers, times g
@@ -36,7 +37,8 @@ comptime _DGSM = 4
 comptime _FF = 5
 comptime _FAST = 6
 comptime _RBD_FAST = 7
-comptime _RULES = 8
+comptime _PROBLEM = 8
+comptime _RULES = 9
 #: the variables whose pairs a rule writes out, a few operations each
 comptime _PAIRS_MOST = 64
 
@@ -65,6 +67,8 @@ def _rule_of(name: String) -> Int:
         return _FAST
     if name == "sensitivity.analyze.rbd_fast":
         return _RBD_FAST
+    if name == "sensitivity.problem":
+        return _PROBLEM
     return -1
 
 
@@ -92,7 +96,7 @@ def _words(name: String) -> String:
     if name == "sensitivity.analyze.delta":
         return String(". It has no derivative rule; sensitivity.analyze.sobol, fast and rbd_fast have one")
     if name == "sensitivity.problem":
-        return String(". It writes bounds, words and names into one table on the host; a sample has a gradient in the table's numbers")
+        return String(". Its rule serves the table in the numbers of bounds")
     return String("")
 
 
@@ -105,6 +109,16 @@ def _column(mut p: RuleProgram, problem: Int, k: Int) raises -> Int:
 def _whole(mut p: RuleProgram, v: Int) raises -> Int:
     """The sum of all of a matrix, (1, 1)."""
     return p.sum(v, [0, 1])
+
+
+def _problem(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The first columns of the table are bounds itself."""
+    var b = call.array("bounds")
+    if b < 0 or call.output != 0:
+        return False
+    var g = r.gradient()
+    r.give(b, r.backward.narrow(g, 1, 0, call.in_shapes[b].d[1]))
+    return True
 
 
 def _sample(call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -462,7 +476,7 @@ def _rbd_fast(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Boo
     kept.append(r.gradient())
     var made = r.backward.call(String("sensitivity.analyze.rbd_fast_backward"), kept, members, call.in_shapes[y].dims())
     r.give(y, made)
-    r.give_zero(x)
+    r.give_zero(x)  # (the order the points stand in does not move with them)
     r.give_zero(t)
     r.refuse_answer(False, String("an index is not finite, and has no derivative: Y does not vary"))
     return True
@@ -499,6 +513,8 @@ struct SensitivityRules(RuleFamily):
             return _ff(call, r)
         if which == _FAST:
             return _fast(call, r)
+        if which == _PROBLEM:
+            return _problem(call, r)
         return _rbd_fast(call, r, arguments)
 
 

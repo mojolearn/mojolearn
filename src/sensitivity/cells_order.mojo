@@ -65,7 +65,8 @@ def _point(p: TailsP, r: Int, k: Int) -> Int:
 @always_inline
 def _up_and_down(k: Int, n: Int) -> Int:
     """Place k of 0, 2, 4, .., 5, 3, 1: the places of an ascending order that go up and come back down."""
-    return 2 * k if 2 * k < n else 2 * (n - 1 - k) + 1
+    var up = 2 * k
+    return up if up < n else 2 * (n - 1 - k) + 1
 
 
 # ---------------------------------------------------------------- the order, and Y along it
