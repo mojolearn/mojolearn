@@ -35,7 +35,10 @@ comptime SP_LAUNCH = 22       # the steps one launch takes of a path
 comptime SP_KEEP = 23         # the states kept for the gradient (0: none)
 comptime SP_PATHS = 24        # the call's paths
 comptime SP_STRIDE = 25       # the gradient: every SP_STRIDE-th state is kept, the others made again (0 or 1: every one)
-comptime SP_HEAD = 26
+comptime SP_ASKS = 26         # lane w1253: f and g call the library (0: neither does): where the paths' tapes begin in the float block
+comptime SP_ASK_STRIDE = 27   # a path's tape (optimize/asked_step_cells.mojo), in words
+comptime SP_ASK_ROOM = 28     # the answer words of one of its rows
+comptime SP_HEAD = 29
 #: from SP_HEAD on: the ticks of ts (SP_NT), then the steps between each two of them (SP_NT - 1; not adaptive)
 
 # ---------------------------------------------------------------- the float block's head

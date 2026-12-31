@@ -23,13 +23,17 @@ reports STEP_DIVERGED and the call is refused: its answers would be another poin
 
 CARE: compiled only into kernels instantiated with ASKS. No launch, no allocation, no state. UNSAFE MEMORY OPERATIONS: the
 words are read through the pointers the body already holds."""
-from pkpd.bodies import FPtr, IPtr
-from usermodel.arith import int_word, word_int
+from usermodel.arith import UF32P, int_word, word_int
+
+comptime FPtr = UF32P  # (the steppers' own names of the same two pointers)
+comptime IPtr = MutPointer[Int32, MutAnyOrigin]
 
 # ---- the programs a row is of
-comptime STEP_ASK_FUN = 1     # f(t, y): d = 1 + n words (t, y); answers n
+comptime STEP_ASK_FUN = 1     # f(t, y): d = 1 + n words (t, y); answers n (a stochastic equation's drift)
 comptime STEP_ASK_EVENTS = 2  # the events' values at (t, y)
 comptime STEP_ASK_JAC = 3     # the Jacobian at (t, y), as the caller's program or the service answers it
+comptime STEP_ASK_SPREAD = 4  # a stochastic equation's diffusion at (t, y)
+comptime STEP_ASK_KINDS = 5   # one past the last
 
 # ---- the scratch's head
 comptime SA_CURSOR = 0  # the evaluations since the step began

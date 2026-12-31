@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUNDS OF AN INTEGRATION WHOSE PROGRAMS CALL THE LIBRARY (lane w1253, 2026-12-31; docs/plans/SCIENTIFIC_COMPOSITION.md
-part (g)): the host side of optimize/asked_step_cells.mojo for the family table's operation 6 (solve_ivp, odeint, the solver
-classes and ode, which all run it).
+part (g)): the host side of optimize/asked_step_cells.mojo.
 
   AskedSteps    what the admission keeps of such a call: its programs (optimize/asked_programs.mojo `AskedProgram`), the
                 numbers of args, the order of t and y in their inputs
-  asked_ivp     one call of operation 6 in rounds: the operation run with the states' tapes behind the float block; each
-                state that asked, its program replayed at its point; the answer one more row; again, until none asks. Then
-                the operation's answers are the ones the single call gives, at the addresses it gives them
+  StepTapes     the states' tapes, and the replay that answers a state's report: every stepper's
+  asked_ivp     one call of the family table's operation 6 in rounds (solve_ivp, odeint, the solver classes and ode, which
+                all run it): the operation run with the tapes behind the float block; each state that asked, its program
+                replayed at its point; the answer one more row; again, until none asks. Then the operation's answers are
+                the ones the single call gives, at the addresses it gives them. (sde/asked_run.mojo: sdeint's rounds)
 
 WHAT A ROUND COSTS: one run of the operation (its float block and the tapes up, one launch, the states' ints down) and one
 replay a state that asked. A run begins at the state's last accepted step, whose workspace is kept beside the running one, so
@@ -29,7 +30,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from optimize.asked_programs import AskedProgram, AskedRuns, asked_plan
 from optimize.asked_step_cells import (
-    SR_KIND, SR_POINT, SR_ROW, SR_STATE, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_JAC, STEP_DIVERGED, STEP_PENDING, step_report_ints,
+    SR_KIND, SR_POINT, SR_ROW, SR_STATE, STEP_ASK_JAC, STEP_ASK_KINDS, STEP_DIVERGED, STEP_PENDING, step_report_ints,
     step_row_words,
 )
 from optimize.words import (
@@ -39,7 +40,8 @@ from usermodel.arith import int_word
 
 #: the most rounds of one call of the operation: an integration ends by its own span and steps; one that passes this is
 #: refused in words, never left running
-comptime _MOST_ROUNDS = 1 << 24
+comptime ASKED_STEP_ROUNDS = 1 << 24
+comptime _Report = MutPointer[Int32, MutUntrackedOrigin]
 
 
 struct AskedSteps(Movable):
@@ -59,8 +61,8 @@ struct AskedSteps(Movable):
         self.on = False
         self.where = String("")
         self.t_last = False
-        self.paths = List[String](length=STEP_ASK_JAC + 1, fill=String(""))
-        self.outputs = List[Int](length=STEP_ASK_JAC + 1, fill=0)
+        self.paths = List[String](length=STEP_ASK_KINDS, fill=String(""))
+        self.outputs = List[Int](length=STEP_ASK_KINDS, fill=0)
         self.args = List[Float32]()
         self.jac_args = List[Float32]()
 
@@ -87,25 +89,107 @@ struct AskedSteps(Movable):
     def room(self) -> Int:
         """The answer words of a row: the longest program's."""
         var most = 1
-        for k in range(len(self.outputs)):  # small-loop(the three programs)
+        for k in range(len(self.outputs)):  # small-loop(the programs' kinds)
             most = max(most, self.outputs[k])
         return most
 
+    def open(self, mut runs: AskedRuns) raises -> List[Int]:
+        """A session a program; by STEP_ASK_*, its place among `runs` (-1: the call has none). The caller closes `runs`."""
+        var place = List[Int](length=STEP_ASK_KINDS, fill=-1)
+        for k in range(STEP_ASK_KINDS):  # small-loop(the programs' kinds)
+            if self.paths[k].byte_length() > 0:
+                place[k] = runs.open(self.paths[k], self.where)
+        return place^
 
-def _inputs(asked: AskedSteps, kind: Int, report: MutPointer[Int32, MutUntrackedOrigin], n: Int) -> List[Float32]:
-    """The words of the program's inputs at the point a state reports: t and y in the program's order, then args."""
-    var words = List[Float32](capacity=1 + n + len(asked.args))
-    if not asked.t_last:
-        words.append(int_word(Int(report[unsafe_offset=SR_POINT])))
-    for i in range(n):  # small-loop(the state's components)
-        words.append(int_word(Int(report[unsafe_offset=SR_POINT + 1 + i])))
-    if asked.t_last:
-        words.append(int_word(Int(report[unsafe_offset=SR_POINT])))
-    if kind == STEP_ASK_JAC:
-        words.extend(Span(asked.jac_args))
-    else:
-        words.extend(Span(asked.args))
-    return words^
+    def inputs(self, kind: Int, point: List[Float32]) -> List[Float32]:
+        """The words of the program's inputs at `point`, t then y: in the program's order, then args."""
+        var words = List[Float32](capacity=len(point) + len(self.args))
+        if not self.t_last:
+            words.append(point[0])
+        for i in range(1, len(point)):  # small-loop(the state's components)
+            words.append(point[i])
+        if self.t_last:
+            words.append(point[0])
+        if kind == STEP_ASK_JAC:
+            words.extend(Span(self.jac_args))
+        else:
+            words.extend(Span(self.args))
+        return words^
+
+
+struct StepTapes(Movable):
+    """The tapes of a call's states (optimize/asked_step_cells.mojo THE TAPE): the rows of each one's step so far."""
+
+    var d: Int
+    var room: Int
+    var rows: List[List[Float32]]
+
+    def __init__(out self, count: Int, d: Int, room: Int):
+        self.d = d
+        self.room = room
+        self.rows = List[List[Float32]]()
+        for _ in range(count):  # driver-loop: over the states (their tapes, empty)
+            self.rows.append(List[Float32]())
+
+    def stride(self) -> Int:
+        """The words of a tape as the kernel finds them: as long as the longest."""
+        var longest = 0
+        for t in range(len(self.rows)):  # driver-loop: over the states' tapes
+            longest = max(longest, len(self.rows[t]))
+        return 1 + longest
+
+    def behind(self, c: List[Float32], stride: Int) -> List[Float32]:
+        """The call's float block with the tapes behind it, `stride` words each."""
+        var block = c.copy()
+        block.resize(len(c) + len(self.rows) * stride, Float32(0))
+        for t in range(len(self.rows)):  # driver-loop: over the states' tapes
+            var at = len(c) + t * stride
+            block[at] = int_word(len(self.rows[t]) // step_row_words(self.d, self.room))
+            for e in range(len(self.rows[t])):  # admission: one step's answered evaluations
+                block[at + 1 + e] = self.rows[t][e]
+        return block^
+
+    def answer(mut self, t: Int, report: _Report, asked: AskedSteps, runs: AskedRuns, place: List[Int]) raises -> Bool:
+        """State t's report read: False where it asked nothing; else its program is replayed at its point, and the answer
+        is one more row of its tape."""
+        var state = Int(report[unsafe_offset=SR_STATE])
+        if state == STEP_DIVERGED:
+            raise Error("RuntimeError: " + asked.where + ": state " + String(t) + " asked another point than the one its "
+                        + "earlier run asked at the same evaluation; the answers kept for it are another point's, so the "
+                        + "integration is not continued")
+        if state != STEP_PENDING:
+            return False
+        var kind = Int(report[unsafe_offset=SR_KIND])
+        var row = Int(report[unsafe_offset=SR_ROW])
+        if row == 0:
+            self.rows[t].clear()  # the first evaluation of a step: the rows held answered the step before
+        if kind == STEP_ASK_JAC and place[kind] < 0:
+            raise Error("ValueError: " + asked.where + ": the method reads the Jacobian of the right-hand side, whose "
+                        + "program calls functions of the library (Session.function): give the Jacobian as a program of "
+                        + "its own, d f_i / d y_j at [i, j] (jac; odeint's Dfun), or use a method that reads none "
+                        + "('RK45', 'RK23', 'DOP853')")
+        if kind < 1 or kind >= STEP_ASK_KINDS or place[kind] < 0 or row != len(self.rows[t]) // step_row_words(self.d, self.room):
+            raise Error("RuntimeError: " + asked.where + ": state " + String(t) + " asked evaluation " + String(row)
+                        + " of program " + String(kind) + ", which the rounds have no place for")
+        var point = List[Float32](capacity=self.d)
+        for e in range(self.d):  # small-loop(the point's words)
+            point.append(int_word(Int(report[unsafe_offset=SR_POINT + e])))
+        var answer = runs.value(place[kind], asked.inputs(kind, point))
+        if len(answer) != asked.outputs[kind]:
+            raise Error("RuntimeError: " + asked.where + ": a program answered " + String(len(answer)) + " values where "
+                        + String(asked.outputs[kind]) + " were expected")
+        self.rows[t].append(int_word(kind))
+        self.rows[t].extend(Span(point))
+        for e in range(self.room):  # small-loop(the answer's words)
+            self.rows[t].append(answer[e] if e < len(answer) else Float32(0))
+        return True
+
+
+def asked_rounds_checked(rounds: Int, where: String) raises:
+    """The limit of a call's rounds: one compare a round."""
+    if rounds > ASKED_STEP_ROUNDS:
+        raise Error("RuntimeError: " + where + ": the integration asked more than " + String(ASKED_STEP_ROUNDS)
+                    + " evaluations of its programs in one call")
 
 
 def asked_ivp(table: NativeDescriptorCall, addresses: List[Int], mut p: List[Int], c: List[Float32], asked: AskedSteps,
@@ -113,10 +197,7 @@ def asked_ivp(table: NativeDescriptorCall, addresses: List[Int], mut p: List[Int
     """Operation 6 in rounds (module note): `addresses`, `p` and `c` are the single call's; `ints`: one state's ints."""
     var runs = AskedRuns()
     try:
-        var place = List[Int](length=STEP_ASK_JAC + 1, fill=-1)
-        for k in range(STEP_ASK_FUN, STEP_ASK_JAC + 1):  # small-loop(the three programs)
-            if asked.paths[k].byte_length() > 0:
-                place[k] = runs.open(asked.paths[k], asked.where)
+        var place = asked.open(runs)
         _rounds(table, addresses, p, c, asked, ints, runs, place)
     except problem:
         runs.close()
@@ -126,72 +207,28 @@ def asked_ivp(table: NativeDescriptorCall, addresses: List[Int], mut p: List[Int
 
 def _rounds(table: NativeDescriptorCall, addresses: List[Int], mut p: List[Int], c: List[Float32], asked: AskedSteps,
             ints: Int, runs: AskedRuns, place: List[Int]) raises:
-    var n = p[IV_N]
-    var d = 1 + n
+    var d = 1 + p[IV_N]
     var count = p[IV_COUNT]
-    var room = p[IV_ASK_ROOM]
-    var wide = step_row_words(d, room)
     var began = p[IV_RESUME]
-    var rows = List[List[Float32]]()
-    for _ in range(count):  # driver-loop: over the states (their tapes, empty)
-        rows.append(List[Float32]())
+    var tapes = StepTapes(count, d, p[IV_ASK_ROOM])
     var rounds = 0
     while True:  # driver-loop: over the rounds (one an evaluation of the state that asks most)
         rounds += 1
-        if rounds > _MOST_ROUNDS:
-            raise Error("RuntimeError: " + asked.where + ": the integration asked more than " + String(_MOST_ROUNDS)
-                        + " evaluations of its programs in one call")
-        var longest = 0
-        for t in range(count):  # driver-loop: over the states' tapes
-            longest = max(longest, len(rows[t]))
-        var block = c.copy()
+        asked_rounds_checked(rounds, asked.where)
         p[IV_ASKS] = len(c)
-        p[IV_ASK_STRIDE] = 1 + longest
-        block.resize(len(c) + count * (1 + longest), Float32(0))
-        for t in range(count):  # driver-loop: over the states' tapes
-            var at = len(c) + t * (1 + longest)
-            block[at] = int_word(len(rows[t]) // wide)
-            for e in range(len(rows[t])):  # admission: one step's answered evaluations
-                block[at + 1 + e] = rows[t][e]
+        p[IV_ASK_STRIDE] = tapes.stride()
+        var block = tapes.behind(c, p[IV_ASK_STRIDE])
         p[IV_FLOATS] = len(block)
         var there = addresses.copy()
         there[1] = Int(block.unsafe_ptr())
         _ = native_descriptor_call(table, OPT_OP_IVP, there, p, List[Float64]())
         _ = len(block)  # read through its address during the call
-        var pending = 0
-        for t in range(count):  # driver-loop: over the states' reports
-            var report = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addresses[5]).unsafe_offset(
-                (t + 1) * ints - step_report_ints(d))
-            var state = Int(report[unsafe_offset=SR_STATE])
-            if state == STEP_DIVERGED:
-                raise Error("RuntimeError: " + asked.where + ": state " + String(t) + " asked another point than the one "
-                            + "its earlier run asked at the same evaluation; the answers kept for it are another point's, so "
-                            + "the integration is not continued")
-            if state != STEP_PENDING:
-                continue
-            pending += 1
-            var kind = Int(report[unsafe_offset=SR_KIND])
-            var row = Int(report[unsafe_offset=SR_ROW])
-            if row == 0:
-                rows[t].clear()  # the first evaluation of a step: the rows held answered the step before
-            if kind == STEP_ASK_JAC and place[kind] < 0:
-                raise Error("ValueError: " + asked.where + ": the method reads the Jacobian of the right-hand side, whose "
-                            + "program calls functions of the library (Session.function): give the Jacobian as a program of "
-                            + "its own, d f_i / d y_j at [i, j] (jac; odeint's Dfun), or use a method that reads none "
-                            + "('RK45', 'RK23', 'DOP853')")
-            if kind < STEP_ASK_FUN or kind > STEP_ASK_JAC or place[kind] < 0 or row != len(rows[t]) // wide:
-                raise Error("RuntimeError: " + asked.where + ": state " + String(t) + " asked evaluation " + String(row)
-                            + " of program " + String(kind) + ", which the rounds have no place for")
-            var answer = runs.value(place[kind], _inputs(asked, kind, report, n))
-            if len(answer) != asked.outputs[kind]:
-                raise Error("RuntimeError: " + asked.where + ": a program answered " + String(len(answer)) + " values where "
-                            + String(asked.outputs[kind]) + " were expected")
-            rows[t].append(int_word(kind))
-            for e in range(d):  # small-loop(the point's words)
-                rows[t].append(int_word(Int(report[unsafe_offset=SR_POINT + e])))
-            for e in range(room):  # small-loop(the answer's words)
-                rows[t].append(answer[e] if e < len(answer) else Float32(0))
-        if pending == 0:
+        var pending = False
+        for t in range(count):  # driver-loop: over the states' reports (a replay where one asked)
+            var report = _Report(unsafe_from_address=addresses[5]).unsafe_offset((t + 1) * ints - step_report_ints(d))
+            if tapes.answer(t, report, asked, runs, place):
+                pending = True
+        if not pending:
             break
         p[IV_RESUME] = IV_RESUME_ROUND
     p[IV_RESUME] = began
