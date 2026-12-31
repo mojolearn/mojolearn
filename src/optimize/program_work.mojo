@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE WORK OF ONE EVALUATION OF A SAVED PROGRAM, for a host loop's task count, once: a leaf over the plan's words. Out of
-sde/sde_entry.mojo (body unchanged) when the differential-algebraic solver (dae/dae_entry.mojo) became its second user. Once per
-program and call; no state."""
+sde/sde_entry.mojo (body unchanged) when the differential-algebraic solver (dae/dae_entry.mojo) became its second user;
+the delay equations (dde/dde_entry.mojo) are the third. Once per program and call; no state."""
 from usermodel.arith import word_int
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_INST, UH_NINST, UI_C, UI_K, UI_R, UI_WORDS
