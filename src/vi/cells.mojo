@@ -538,12 +538,12 @@ def _summed(e: Int, spec: IP, w: F32P):
 
 
 @always_inline
-def _state_pull(j: Int, spec: IP, w: F32P):
+def _state_pull(j: Int, q: StepInts, spec: IP, w: F32P):
     """ST_STATE_PULL. A gradient in the parameters as one in the state: a scale's by its logarithm, AutoDelta's through the sites'
-    maps (ST_BACK_PULL before); 0 in the optimizer's other numbers."""
+    maps (ST_BACK_PULL before; a0: it was formed in the state's numbers already); 0 in the optimizer's other numbers."""
     var g = _NONE
     if j < vs(spec, VS_P):
-        if vs(spec, VS_KIND) == GK_DELTA:
+        if vs(spec, VS_KIND) == GK_DELTA and q.a0 == 0:
             g = _at(spec, w, VO_GU)[unsafe_offset=j]
         else:
             g = _at(spec, w, VO_GIVEN)[unsafe_offset=j]
@@ -641,7 +641,7 @@ def vi_cell[STAGE: Int](t: Int, q: StepInts, spec: IP, plan: F32P, w: F32P, scr:
     elif STAGE == ST_DATA:
         _data(t, q, spec, w)
     elif STAGE == ST_FILL:
-        w[unsafe_offset=q.a0 + t] = _NONE
+        w[unsafe_offset=q.a0 + t] = Float32(q.a1)
     elif STAGE == ST_COPY:
         w[unsafe_offset=q.a1 + t] = w[unsafe_offset=q.a0 + t]
     elif STAGE == ST_DEVIATION:
@@ -653,4 +653,4 @@ def vi_cell[STAGE: Int](t: Int, q: StepInts, spec: IP, plan: F32P, w: F32P, scr:
     elif STAGE == ST_SUM:
         _summed(t, spec, w)
     elif STAGE == ST_STATE_PULL:
-        _state_pull(t, spec, w)
+        _state_pull(t, q, spec, w)

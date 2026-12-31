@@ -248,8 +248,9 @@ struct ViDriver(Movable):
         """`count` words from word `src` to word `dst`."""
         self.run.run[ST_COPY](count, 0, 2, StepInts(src, dst))
 
-    def fill(mut self, part: Int, count: Int) raises:
-        self.run.run[ST_FILL](count, 0, 1, StepInts(self.p[part]))
+    def fill(mut self, part: Int, count: Int, number: Int = 0) raises:
+        """`count` words of a part, each the whole number `number`."""
+        self.run.run[ST_FILL](count, 0, 1, StepInts(self.p[part], number))
 
     # ------------------------------------------------------------ one step's parts
     def natural(mut self) raises:
@@ -368,9 +369,18 @@ struct ViDriver(Movable):
             self.pull()
         self.run.run[ST_GRAD](count, 0, 12 * self.p[VS_S] + 12, StepInts())
 
-    def weighed(mut self) raises:
-        """The sums of a pull of draws over the draws, in the parameters themselves."""
-        self.run.run[ST_GRAD](self.p[VS_PN], 0, 12 * self.p[VS_S] + 12, StepInts())
+    def draws_pull(mut self) raises:
+        """The gradient in the guide's parameters (VO_GRAD) of a number whose gradient in its draws, or in its points at levels, stands
+        in VO_GX: their u, x and parameters stand, and the noise is asked again, which another program's may have replaced."""
+        var s = self.p[VS_S]
+        if self.p[VS_MARGINAL] == 0:
+            self.noise(0)
+        if self.p[VS_KIND] == GK_PROGRAM:
+            self.carry(self.p[VO_GX], self.p[VO_GU], s * self.p[VS_X])
+            self.pull()
+        elif self.p[VS_KIND] != GK_DELTA:
+            self.run.run[ST_BACK_PULL](s * self.p[VS_K], 0, 60 * self.p[VS_X] // self.p[VS_K], StepInts(0))
+        self.run.run[ST_GRAD](self.p[VS_PN], 0, 12 * s + 12, StepInts())
 
     def lost(mut self, step: Int) raises:
         """The loss at the parameters in VO_C, with what its gradient reads."""
