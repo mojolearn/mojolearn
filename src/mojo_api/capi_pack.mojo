@@ -50,7 +50,7 @@ from mojo_api.capi_extern import (
     CAPI_DTYPE_TEXT, CAPI_DTYPE_NONE_WORD, CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
     CAPI_RESULT_FIELD_WORDS, CAPI_RESULT_READ_WORDS, CAPI_ABI_VERSION, CAPI_SCHEMA_HASH,
     mojolearn_core_abi_version, mojolearn_core_schema_hash, mojolearn_core_column, mojolearn_core_last_error,
-    mojolearn_core_last_error_result,
+    mojolearn_core_last_error_result, mojolearn_notice_details,
     mojolearn_result_get, mojolearn_result_shape, mojolearn_result_count, mojolearn_result_name,
     mojolearn_result_notice, mojolearn_result_free, mojolearn_estimator_notice, mojolearn_result_read,
     mojolearn_result_key,
@@ -134,13 +134,34 @@ def error_details() raises -> Dict[String, String]:
     "NOT_FITTED", ...) as `error`, then `operation`, `argument`, `reason`, `supported` and `see`, "" where the refusal
     states none (mojolearn_core_last_error_result). Read it in the `except` of the call that was refused, before another
     call on this thread; empty when the thread holds no refusal."""
-    var found = Dict[String, String]()
     var handle = List[Int64](length=1, fill=Int64(0))
     var rc = mojolearn_core_last_error_result(Int(handle.unsafe_ptr()))
     var result = Int(handle[0])
     _ = len(handle)  # written through its address above (AGENTS.md part 6)
     if rc != CAPI_OK or result == 0:
-        return found^
+        return Dict[String, String]()
+    return _details_of(result)
+
+
+def notice_details(text: String, operation: String = "") raises -> Dict[String, String]:
+    """What a warning is, for a program: the same six fields for a warning's words, `error` "NOT_CONVERGED" for a fit that
+    stopped before it converged, "" for a warning about none of the identifiers' conditions (mojolearn_notice_details).
+    `operation` is what was called ("Lasso"), "" to read it from the words."""
+    var words = c_text(text)
+    var called = c_text(operation)
+    var handle = List[Int64](length=1, fill=Int64(0))
+    var rc = mojolearn_notice_details(Int(words.unsafe_ptr()), Int(called.unsafe_ptr()) if operation.byte_length() > 0 else 0,
+                                      Int(handle.unsafe_ptr()))
+    _ = len(words) + len(called)  # read through their addresses above (AGENTS.md part 6)
+    capi_check(rc)
+    var result = Int(handle[0])
+    _ = len(handle)
+    return _details_of(result)
+
+
+def _details_of(result: Int) raises -> Dict[String, String]:
+    """The six fields of what a refusal or a warning is, from its RESULT, which is freed."""
+    var found = Dict[String, String]()
     var names: List[String] = ["error", "operation", "argument", "reason", "supported", "see"]
     try:
         for i in range(len(names)):  # small-loop(six fields)

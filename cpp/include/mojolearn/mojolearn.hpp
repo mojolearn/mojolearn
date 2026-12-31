@@ -3207,6 +3207,29 @@ struct Warning {
     /// Python's class of the warning ("UserWarning", "RuntimeWarning", ...; "Warning" for a category the core does not
     /// name): the manifest's notice_categories (words.hpp `category_word`; was a table here).
     const char *category_name() const noexcept { return generated::category_word(category); }
+
+    /// What the warning is, for a program: the fields a refusal has (Error::field) as (name, value), "error" the core's
+    /// stable identifier ("NOT_CONVERGED"; "" for a warning about none of their conditions), "operation", "argument",
+    /// "reason", "supported" and "see". `operation` is what was called ("Lasso"), "" to read it from the words. Worked out
+    /// when asked.
+    std::vector<std::pair<std::string, std::string>> details(const std::string &operation = std::string()) const {
+        std::int64_t result = 0;
+        std::int64_t rc = mojolearn_notice_details(text.c_str(), operation.empty() ? nullptr : operation.c_str(), &result);
+        if (rc != 0) throw detail::core_error(rc, "notice_details");
+        struct Freed {  // (the RESULT freed on every path)
+            std::int64_t handle;
+            ~Freed() { (void)mojolearn_result_free(handle); }
+        } freed{result};
+        detail::ResultRead read;
+        rc = read.read(result);
+        if (rc != 0) throw detail::core_error(rc, "result_read");
+        std::vector<std::pair<std::string, std::string>> found;
+        for (std::int64_t i = 0; i < read.count(); ++i) {  // small-loop(the six fields)
+            const std::string &name = read.names[static_cast<std::size_t>(i)];
+            found.emplace_back(name, read.text(name));
+        }
+        return found;
+    }
 };
 
 class Outputs;

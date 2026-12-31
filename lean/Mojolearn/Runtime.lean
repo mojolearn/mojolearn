@@ -762,6 +762,12 @@ call, before another call. -/
 @[extern "ml_lean_last_refusal"]
 opaque lastRefusal : IO Value
 
+/-- What a warning is, for a program: the fields a refusal has (`lastRefusal`), `error` the core's stable identifier
+("NOT_CONVERGED"; "" for a warning about none of their conditions), `operation`, `argument`, `reason`, `supported` and
+`see`. `text` is the warning's words, `operation` what was called ("Lasso"), "" to read it from the words. -/
+@[extern "ml_lean_notice_details"]
+opaque noticeDetails (text : @& String) (operation : @& String) : IO Value
+
 /-- The identifier of the last refusal on this thread ("NOT_FITTED"), "" when nothing was refused. -/
 def errorCode : IO String := do
   let mut code := ""

@@ -2160,6 +2160,33 @@ type Warning struct {
 	Text     string
 }
 
+// Details is what the warning is, for a program: the fields a refusal has (Error.Field), "error" the core's stable
+// identifier ("NOT_CONVERGED"; "" for a warning about none of their conditions), "operation", "argument", "reason",
+// "supported" and "see". operation is what was called ("Lasso"), "" to read it from the words. Worked out when asked.
+func (w Warning) Details(operation string) (map[string]string, error) {
+	text := C.CString(w.Text)
+	defer C.free(unsafe.Pointer(text))
+	var called *C.char
+	if operation != "" {
+		called = C.CString(operation)
+		defer C.free(unsafe.Pointer(called))
+	}
+	var result C.int64_t
+	if err := ccall("notice_details", func() C.int64_t { return C.mojolearn_notice_details(text, called, &result) }); err != nil {
+		return nil, err
+	}
+	defer C.mojolearn_result_free(result)
+	read, err := readResult(result)
+	if err != nil {
+		return nil, err
+	}
+	details := make(map[string]string, read.count())
+	for _, name := range read.names[:read.count()] { // small-loop(the six fields)
+		details[name] = read.text(name)
+	}
+	return details, nil
+}
+
 // Model is the core's state of one estimator. Every estimator type of this package embeds one: Release,
 // IdentityDigest, Warnings, Attribute, AttributeResult, Param, ToSavedState and EstimatorName are its methods.
 //

@@ -89,12 +89,17 @@
 
 # A WARNING of the core (a fit's notices, a RESULT's: mojolearn_estimator_notice / mojolearn_result_notice) raised with
 # its Python class as its first condition class (.ml_warning_classes: the manifest's notice_categories, generated into
-# R/estimators_generated.R; was a fixed vector here), then "mojolearn_warning"; the text is the core's.
+# R/estimators_generated.R; was a fixed vector here), then "mojolearn_warning"; the text is the core's. What it is, for a
+# program: `w$code`, the core's stable identifier ("NOT_CONVERGED"; "" for a warning about none of their conditions), and
+# w$operation, w$argument, w$reason, w$supported and w$see, as a refusal has them (mojolearn_notice_details).
 
 .ml_warn <- function(text, category = NA_integer_) {
   cls <- if (isTRUE(category >= 1L && category <= length(.ml_warning_classes))) .ml_warning_classes[[category]]
          else character(0)
-  warning(structure(class = c(cls, "mojolearn_warning", "warning", "condition"), list(message = text, call = NULL)))
+  told <- .Call(C_ml_notice_details, text)
+  told <- if (is.null(told)) list(error = "") else .ml_result_read(told)
+  warning(structure(class = c(cls, "mojolearn_warning", "warning", "condition"),
+                    c(list(message = text, call = NULL, code = told$error), told[setdiff(names(told), "error")])))
 }
 
 # The warnings a RESULT carried, set by the glue on the object it returns (the attributes "ml_notices" and
