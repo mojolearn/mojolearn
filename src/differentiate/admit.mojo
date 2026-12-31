@@ -286,8 +286,8 @@ def dq_admit(asked: Int, job: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, sett
     p[DQ_AXES] = last
     for k in range(last):  # small-loop(the axes)
         p[DQ_SHAPE + k] = grid[k]
-    _row(p, ROW_STEP, step_shape if f5_count(step_shape) > 1 else List[Int](), grid, "initial_step", where)
-    _row(p, ROW_SIDE, side_shape if f5_count(side_shape) > 1 else List[Int](), grid, "step_direction", where)
+    _row(p, ROW_STEP, step_shape.copy() if f5_count(step_shape) > 1 else List[Int](), grid, "initial_step", where)
+    _row(p, ROW_SIDE, side_shape.copy() if f5_count(side_shape) > 1 else List[Int](), grid, "step_direction", where)
     p[DQ_COUNT] = f5_count(answer)
     dq_layout(p, job == JOB_PULL and asked == DK_HESSIAN)
     if p[DQ_COUNT] > _MOST or p[DQ_D] * p[DQ_PAIRS] * p[DQ_POINTS] > _MOST or p[DQ_X_WORDS] > _MOST or p[DQ_ARGS] > _MOST:
@@ -302,7 +302,7 @@ def dq_admit(asked: Int, job: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, sett
     dq_tables(settings.half, settings.maxiter, settings.factor, p, numbers)
     p[DQ_PLAN] = len(numbers)
     numbers.extend(um_widen_plan(plan, wide))
-    var expected = 2 * settings.half + 2 * min(settings.maxiter - 1, 3)
+    var expected = 1 + 2 * settings.half + 2 * min(settings.maxiter - 1, 3)
     if asked == DK_HESSIAN:
         expected *= expected
     var work = program_work(plan) + 8 * p[DQ_OUT]
