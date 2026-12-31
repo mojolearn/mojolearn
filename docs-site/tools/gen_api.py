@@ -166,6 +166,11 @@ FAMILIES = [
      "Solutions of an equation that reads its own past, with constant, time-dependent and state-dependent delays, and their "
      "gradients.",
      ("dde",), (), set()),
+    ("fem", "Finite elements",
+     "Meshes of intervals, triangles, quadrilaterals, tetrahedra and hexahedra, Lagrange elements, the assembly of mass, "
+     "stiffness, advection, elasticity, source and boundary forms into sparse matrices and vectors, Dirichlet conditions, "
+     "and their gradients.",
+     ("fem",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "

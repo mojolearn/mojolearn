@@ -770,6 +770,13 @@ rebuilds catalog alone; it is a family of its own in `tools/ops/layering.json`, 
 the layering check. The catalog's files are data no key reads. From the floor it compiles the JSON value, the packaged files' lookup
 (`core/package_models.mojo`) and the runtime report (`core/runtime_fn_entry.mojo`), whose edits rebuild it beside the front.
 
+FINITE ELEMENTS (lane w1234, 2026-12-31), one unit appended: `fem`, the table `mojolearn.fem.functions.v1` and its rules (`fem/`). An
+edit under `fem/` rebuilds fem alone. It compiles the sparse constructors' arena and steps (`formats/sparse_make_run.mojo`,
+`sparse_make_body.mojo`, two leaves of the family tools in `tools/ops/layering.json`), `core/step_run.mojo`, the program form of a
+caller's function (`optimize/fn_shared.mojo`, `usermodel/`) and the words of a linear operator (`operators/words.mojo`): an edit of one
+of those rebuilds one library more than before. It asks no unit and answers none: a solve of an assembled system is the caller's
+own call of `sparse.linalg`.
+
 ALGEBRAIC MULTIGRID (lane w1204, 2026-12-31), one unit appended: `multigrid`, the table `mojolearn.sparse.multigrid.v1` and its rule
 (`multigrid/`). An edit there rebuilds multigrid alone. The cycle is a node of a linear operator (`operators/words.mojo`, `steps.mojo`,
 `cells.mojo`, `device.mojo`, `host_run.mojo`), so an edit of the cycle rebuilds every unit that applies an operator: operators, spectral,

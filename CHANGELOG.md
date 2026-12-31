@@ -38,6 +38,23 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sde.brownian_interval`** answers that path over any intervals, and **`sde.sdeint_vjp`** the gradient of a solve in its start and
   its parameters; a recorded `sdeint` has it as its derivative.
 
+### Finite elements
+
+- **`mojolearn.fem`** assembles forms over meshes on the device, a cell a thread: `fem.assemble_matrix` (`'mass'`, `'stiffness'`,
+  `'advection'`, `'elasticity'`, `'robin'`) answers a csr matrix, `fem.assemble_vector` (`'source'`, `'neumann'`) a vector, and
+  `fem.assemble_operator` the same form as a `LinearOperator` with no matrix of the mesh made. Lagrange elements of degree 1 and
+  2 on intervals, triangles, quadrilaterals, tetrahedra and hexahedra; coefficients as one number, a number a cell or a vertex,
+  or a saved `mojolearn.ops` program of the place. The entries that meet in one place are added in one fixed order, so a matrix
+  is the same bits on the CPU and on every GPU.
+- Meshes are arrays: **`fem.create_interval`**, **`fem.create_rectangle`**, **`fem.create_box`** and **`fem.create_mesh`** answer
+  points, cells and the boundary's facets with their tags; **`fem.refine`** halves every edge; **`fem.function_space`** numbers the
+  nodes of an element; **`fem.locate_dofs`** finds the unknowns on tagged facets; **`fem.quadrature`** and **`fem.tabulate`** answer
+  a cell's Gauss rule and an element's functions.
+- **`fem.dirichlet_bc`** holds unknowns of an assembled system at values and keeps a symmetric matrix symmetric.
+- In a recording Session an assembled matrix and vector carry gradients in the coefficients, the source, the mesh's points and a
+  program's numbers (**`fem.assemble_vjp`**), and a constrained system in the held values; with the solvers' own rules that is the
+  gradient of a solution through the solve.
+
 ### Algebraic multigrid
 
 - **`sparse.linalg.ruge_stuben_solver`** and **`sparse.linalg.smoothed_aggregation_solver`** make a multigrid hierarchy of a sparse
