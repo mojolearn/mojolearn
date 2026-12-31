@@ -80,9 +80,13 @@ def pv_choose(j: Int, lengths: F32Ptr, order: I32Ptr, word: F32Ptr, n: Int):
     if j == 0:
         word.unsafe_store(1, tf_mul(word.unsafe_load(1), square))  # (the square of the length that ends the steps)
     var live = square > word.unsafe_load(1)
-    if live:
-        order.unsafe_store(n, Int32(j + 1))
-    word.unsafe_store(0, square if live else Float32(0.0))
+    if not live:  # (what is left is no longer than the tolerance: the column stays where it stood)
+        order.unsafe_store(j, order.unsafe_load(best))
+        order.unsafe_store(best, taken)
+        word.unsafe_store(0, Float32(0.0))
+        return
+    order.unsafe_store(n, Int32(j + 1))
+    word.unsafe_store(0, square)
     lengths.unsafe_store(Int(taken), Float32(-1.0))
 
 
