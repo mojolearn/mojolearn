@@ -107,7 +107,8 @@ struct OpStep(ImplicitlyCopyable, Movable):
 struct OpLeaf(ImplicitlyCopyable, Movable):
     """What a step reads that is no vector, at host addresses: a CSR matrix, a diagonal (`values`), a program's plan
     (`values`, `entries` words), a table of diagonals (`rows` of them, their `offsets` and one word more) or blocks (`rows` rows of
-    `entries` blocks). `there`: the values lie on the device (a caller's whose array a session has there)."""
+    `entries` blocks). `there`: the values lie on the device (a caller's whose array a session has there); `places_there`: the
+    offsets and the columns do."""
     var rows: Int
     var entries: Int
     var offsets: Int
@@ -115,9 +116,12 @@ struct OpLeaf(ImplicitlyCopyable, Movable):
     var values: Int
     var value_words: Int
     var there: Bool
+    var places_there: Bool
 
-    def __init__(out self, rows: Int, entries: Int, offsets: Int, columns: Int, values: Int, value_words: Int, there: Bool = False):
+    def __init__(out self, rows: Int, entries: Int, offsets: Int, columns: Int, values: Int, value_words: Int, there: Bool = False,
+                 places_there: Bool = False):
         self.there = there
+        self.places_there = places_there
         self.rows = rows
         self.entries = entries
         self.offsets = offsets
@@ -150,6 +154,7 @@ struct OperatorPlan(Movable):
     var loads: List[OpLoad]
     var held: List[SparseCsr32]
     var known: List[Int]  # (node, which of its forms, leaf) of every leaf: what meets a node again reads one
+    var formed: Bool  # whether a step is a matrix' in a form of its own (ST_BANDED ..): the driver of the others asks for none
 
     def __init__(out self, a: OperatorView, turned: Bool, most: Int, who: String) raises:
         self = Self(a.cols if turned else a.rows, a.rows if turned else a.cols, max(most, 1))
@@ -167,6 +172,7 @@ struct OperatorPlan(Movable):
         self.loads = List[OpLoad]()
         self.held = List[SparseCsr32]()
         self.known = List[Int]()
+        self.formed = False
 
     def room(mut self, vectors: Int, words: Int) -> OpPlace:
         """`words` of the runner's for each of `vectors` k vectors, k at most `most`."""
@@ -248,6 +254,7 @@ def _matrix_leaf(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, who:
 def banded_step(mut plan: OperatorPlan, leaf: Int, turned: Bool, rows: Int, cols: Int, width: Int, vectors: Int, src: OpPlace,
                 dst: OpPlace):
     """The product of a rows x cols table of diagonals `width` wide, or of its transpose. One launch."""
+    plan.formed = True
     if turned:
         plan.put(ST_BANDED_TURNED, vectors, cols, src, dst, leaf=leaf, first=width, many=rows, work=1 + 2 * plan.leaves[leaf].rows)
     else:
@@ -256,6 +263,7 @@ def banded_step(mut plan: OperatorPlan, leaf: Int, turned: Bool, rows: Int, cols
 
 def blocked_step(mut plan: OperatorPlan, leaf: Int, rows: Int, height: Int, width: Int, vectors: Int, src: OpPlace, dst: OpPlace):
     """The product of a matrix of height x width blocks. One launch."""
+    plan.formed = True
     var entries = plan.leaves[leaf].entries * height * width
     plan.put(ST_BLOCKED, vectors, rows, src, dst, leaf=leaf, first=height, many=width, work=1 + entries // max(rows, 1))
 
@@ -675,14 +683,23 @@ trait OperatorColumn:
         ...
 
 
-def operator_run[C: OperatorColumn](mut c: C, steps: List[OpStep], k: Int, source: UF32P, answer: UF32P) raises:
+def operator_run[FORMED: Bool, C: OperatorColumn](mut c: C, steps: List[OpStep], k: Int, source: UF32P, answer: UF32P) raises:
     """The k rows at `answer` are the operator times the k rows at `source` (k at most the plan's `most`; two places that do
-    not overlap)."""
+    not overlap). FORMED: the plan's `formed`; the loop of a plan without such a step holds no test for one."""
     for i in range(len(steps)):  # driver-loop: over the operator's structure, one launch a step
         ref g = steps[i]
         var s = source.unsafe_offset(g.src.at) if g.src.of == IN_SOURCE else (
             answer.unsafe_offset(g.src.at) if g.src.of == IN_ANSWER else c.own(g.src.at))
         var d = answer.unsafe_offset(g.dst.at) if g.dst.of == IN_ANSWER else c.own(g.dst.at)
+        comptime if FORMED:
+            if g.what >= ST_BANDED:
+                if g.what == ST_BANDED:
+                    c.formed[ST_BANDED](g, k, s, d)
+                elif g.what == ST_BANDED_TURNED:
+                    c.formed[ST_BANDED_TURNED](g, k, s, d)
+                else:
+                    c.formed[ST_BLOCKED](g, k, s, d)
+                continue
         if g.what == ST_MATRIX:
             c.matrix(g, k, s, d)
         elif g.what == ST_STAGE:
@@ -701,12 +718,6 @@ def operator_run[C: OperatorColumn](mut c: C, steps: List[OpStep], k: Int, sourc
             c.program[ST_TERMS](g, k, s, d)
         elif g.what == ST_MEET:
             c.program[ST_MEET](g, k, s, d)
-        elif g.what == ST_BANDED:
-            c.formed[ST_BANDED](g, k, s, d)
-        elif g.what == ST_BANDED_TURNED:
-            c.formed[ST_BANDED_TURNED](g, k, s, d)
-        elif g.what == ST_BLOCKED:
-            c.formed[ST_BLOCKED](g, k, s, d)
         elif g.what >= ST_RELAX:
             var o = source.unsafe_offset(g.other.at) if g.other.of == IN_SOURCE else (
                 answer.unsafe_offset(g.other.at) if g.other.of == IN_ANSWER else c.own(g.other.at))

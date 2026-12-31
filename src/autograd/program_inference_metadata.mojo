@@ -260,6 +260,10 @@ struct PreparedInferenceReplay(Movable):
     #: schedule (autograd/program_optimize.mojo `fold_nodes`); empty: none is constant. A fit copies it once; a fit with
     #: a schedule folds nothing. It goes with `trained_for`
     var step_fold: List[Int]
+    #: lane w1252: whether a replay may read its inputs where a lender keeps them (autograd/program_slots.mojo
+    #: `slots_lend`): 0 not asked yet, 1 yes, 2 no (an operation of the program may write an operand in place). Asked
+    #: once a program, by a replay on lent slots alone
+    var lends: Int
 
     def __init__(out self, p: OpsProgram, slot_bits: Int, slot_mask: Int):
         self.replay = PreparedProgramReplay(p)
@@ -285,6 +289,7 @@ struct PreparedInferenceReplay(Movable):
         self.trained_stride = -1
         self.step_plan = List[StepPlacement]()
         self.step_fold = List[Int]()
+        self.lends = 0
 
     def trained_with(self, trainable: List[Bool]) -> Bool:
         """Whether the training step's description was looked for with exactly this set of trained parameters. One

@@ -11,14 +11,11 @@ python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --la
 One public call is one member operation (serial by nature; the member's RUN is parallel inside).
 
  NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array
    CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
    Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
    UnobservedComponents.model: the estimator itself (misc-b W5): the struct is that object
-   DecisionTreeClassifier.predict_proba: its keywords check_input are not offered (the core's defaults hold)
    BayesianRidge.predict: its keyword return_std selects the method predict_std (Python's predict(X, return_std=True)): a Mojo method form has one return type, so it is predict_std here
    ARDRegression.predict: its keyword return_std selects the method predict_std (Python's predict(X, return_std=True)): a Mojo method form has one return type, so it is predict_std here
-   ExtraTreeClassifier.predict_proba: its keywords check_input are not offered (the core's defaults hold)
    MultivariateNormalModel: save / load: the model file does not serve this class
    LinearRegressionModel: save / load: the model file does not serve this class
    LogisticRegressionModel: save / load: the model file does not serve this class
@@ -13962,6 +13959,177 @@ struct AutoARIMA(MojolearnModelFile, Movable):
         return names^
 
 
+struct ProphetForecaster(MojolearnModelFile, Movable):
+    """Prophet-style additive or multiplicative forecaster with a linear, logistic or flat trend"""
+
+    var member: Member
+
+    def __init__(out self, growth: String = "linear", changepoints: Optional[Value] = None, n_changepoints: Int = 25, changepoint_range: Float64 = 0.8, yearly_seasonality: Optional[Value] = None, weekly_seasonality: Optional[Value] = None, daily_seasonality: Optional[Value] = None, seasonality_mode: String = "additive", seasonality_prior_scale: Float64 = 10.0, holidays_prior_scale: Float64 = 10.0, changepoint_prior_scale: Float64 = 0.05, max_iter: Int = 2000, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Prophet-style additive or multiplicative forecaster with a linear, logistic or flat trend (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: changepoints=None, yearly_seasonality='auto', weekly_seasonality='auto', daily_seasonality='auto'; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "growth", named_text(growth))
+        if changepoints:
+            put(keys, values, "changepoints", changepoints.value().named())
+        put(keys, values, "n_changepoints", named_int(n_changepoints))
+        put(keys, values, "changepoint_range", named_float(changepoint_range))
+        if yearly_seasonality:
+            put(keys, values, "yearly_seasonality", yearly_seasonality.value().named())
+        if weekly_seasonality:
+            put(keys, values, "weekly_seasonality", weekly_seasonality.value().named())
+        if daily_seasonality:
+            put(keys, values, "daily_seasonality", daily_seasonality.value().named())
+        put(keys, values, "seasonality_mode", named_text(seasonality_mode))
+        put(keys, values, "seasonality_prior_scale", named_float(seasonality_prior_scale))
+        put(keys, values, "holidays_prior_scale", named_float(holidays_prior_scale))
+        put(keys, values, "changepoint_prior_scale", named_float(changepoint_prior_scale))
+        put(keys, values, "max_iter", named_int(max_iter))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("ProphetForecaster"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named ProphetForecaster (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("ProphetForecaster")
+
+    def fit(mut self, x: MemberMatrix, y: List[Float32], series: Int = 1, holidays: Optional[List[Float64]] = None, *, holidays_cols: Int = 0, cap: Optional[Float64] = None, floor: Optional[Float64] = None) raises:
+        """`fit`: X, y -> self. Fit the forecaster: fit(t, y, holidays=None, cap=None, floor=None). t holds the n_obs times, in days (any numeric dtype) or as datetime64[ns]; y is one series of n_obs values or an (n_series, n_obs) batch; holidays, when given, an (n_obs, n_holidays) array of holiday indicators. The model is the trend growth names (piecewise linear, logistic towards cap, or flat) with changepoints (changepoints, or n_changepoints placed in the first changepoint_range of the history) plus Fourier seasonalities (yearly, weekly, daily and those add_seasonality added) and holiday effects, combined by seasonality_mode, its coefficients found by L-BFGS (at most max_iter iterations) under the prior scales. Returns the estimator. Keywords: `holidays` (default null): Holiday indicator columns, shape (n_obs, n_holidays) (row-major; `holidays_cols` its columns, 0 a vector); `cap` (default null): The capacity a logistic trend grows towards, in the units of y: one value, or one for each time. Required when growth is ``\"logistic\"`` and refused otherwise; it must be greater than floor; `floor` (default null): The level a logistic trend rises from, in the units of y: one value, or one for each time. None is 0. A model fitted with a floor needs one at predict too."""
+        var rows = x.rows
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if holidays:
+            fit_keys.append(String("holidays"))
+            fit_values.append(named_array(holidays.value(), holidays_cols))
+        if cap:
+            fit_keys.append(String("cap"))
+            fit_values.append(named_float(cap.value()))
+        if floor:
+            fit_keys.append(String("floor"))
+            fit_values.append(named_float(floor.value()))
+        self.member.fit(x, f32_matrix(y, series, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def predict(mut self, x: MemberMatrix, *, holidays: Optional[Value] = None, cap: Optional[Float64] = None, floor: Optional[Float64] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if holidays:
+            keys.append(String("holidays"))
+            values.append(holidays.value().named())
+        if cap:
+            keys.append(String("cap"))
+            values.append(named_float(cap.value()))
+        if floor:
+            keys.append(String("floor"))
+            values.append(named_float(floor.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, -1, x, MemberMatrix(), MemberMatrix(), keys, values)
+
+    def add_seasonality(mut self, *, name: Optional[String] = None, period: Optional[Float64] = None, fourier_order: Optional[Int] = None, prior_scale: Optional[Float64] = None) raises:
+        """`add_seasonality` (the Python method add_seasonality, which returns the model): runs it on this model."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if name:
+            keys.append(String("name"))
+            values.append(named_text(name.value()))
+        if period:
+            keys.append(String("period"))
+            values.append(named_float(period.value()))
+        if fourier_order:
+            keys.append(String("fourier_order"))
+            values.append(named_int(fourier_order.value()))
+        if prior_scale:
+            keys.append(String("prior_scale"))
+            values.append(named_float(prior_scale.value()))
+        _ = self.member.call_result(MEMBER_OP_PREDICT, 1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def features(mut self, x: MemberMatrix, *, holidays: Optional[Value] = None) raises -> NamedOutputs:
+        """`features` (the Python method features) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if holidays:
+            keys.append(String("holidays"))
+            values.append(holidays.value().named())
+        return self.member.call_named(MEMBER_OP_PREDICT, 2, x, MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def objective_gradient(mut self, x: MemberMatrix, y: List[Float32], *, series: Int = 1, holidays: Optional[Value] = None, cap: Optional[Float64] = None, floor: Optional[Float64] = None) raises -> NamedOutputs:
+        """`objective_gradient` (the Python method objective_gradient) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if holidays:
+            keys.append(String("holidays"))
+            values.append(holidays.value().named())
+        if cap:
+            keys.append(String("cap"))
+            values.append(named_float(cap.value()))
+        if floor:
+            keys.append(String("floor"))
+            values.append(named_float(floor.value()))
+        var y_view = f32_matrix(y, series, len(y) // series, "y")
+        return self.member.call_named(MEMBER_OP_PREDICT, 3, x, y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def seasonalities(self, item: Int) raises -> List[Float64]:
+        """Seasonalities in use, by name, in the model's order: the items alternate a name and its period, Fourier order and prior scale: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("seasonalities"), item)
+
+    def seasonalities_count(self) raises -> Int:
+        """The item count of seasonalities."""
+        return self.member.attribute_items(String("seasonalities"))
+
+    def changepoints_t_(self) raises -> List[Float32]:
+        """Changepoint times on the scaled [0, 1] time axis (shape [c], F32)."""
+        return self.member.attribute_f32(String("changepoints_t_"))
+
+    def params_(self) raises -> List[Float32]:
+        """Fitted parameters per series: growth, offset, noise, one per changepoint, one per seasonal and holiday column (shape [s,p], F32)."""
+        return self.member.attribute_f32(String("params_"))
+
+    def objective_(self) raises -> List[Float32]:
+        """Final objective value per series (shape [s], F32)."""
+        return self.member.attribute_f32(String("objective_"))
+
+    def n_iter_(self) raises -> List[Float64]:
+        """L-BFGS iterations per series (shape [s], I64)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
+
+    def trend_(self) raises -> List[Float32]:
+        """Trend component at the times of the last predict call (shape [s,m], F32)."""
+        return self.member.attribute_f32(String("trend_"))
+
+    def info_(self) raises -> List[Float32]:
+        """Fit diagnostics per series: y scale, objective, iterations and 0 (shape [s,4], F32)."""
+        return self.member.attribute_f32(String("info_"))
+
+    def y_scale_(self) raises -> List[Float32]:
+        """The scale each series' y was divided by at fit (shape [s], F32)."""
+        return self.member.attribute_f32(String("y_scale_"))
+
+    def start_(self) raises -> Float64:
+        """First time of the history, in days (shape scalar, F64)."""
+        return self.member.attribute_float(String("start_"))
+
+    def t_scale_(self) raises -> Float64:
+        """Span of the history in days (1 for a single instant) (shape scalar, F64)."""
+        return self.member.attribute_float(String("t_scale_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
 struct RandomForestClassifier(MojolearnModelFile, Movable):
     """Random forest classifier with cuML's defaults"""
 
@@ -18858,9 +19026,9 @@ struct Nystroem(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("Nystroem")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self. Choose n_components basis rows of `X` at random (seeded by random_state; all rows when n_components exceeds n_samples, with a warning) and compute normalization_, the inverse square root of the basis kernel matrix, from its eigendecomposition. `y` is ignored. Returns the estimator."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self. Choose n_components basis rows of `X` at random (seeded by random_state; all rows when n_components exceeds n_samples, with a warning) and compute normalization_, the inverse square root of the basis kernel matrix, from its eigendecomposition. `y` is ignored. Returns the estimator."""
@@ -18870,9 +19038,9 @@ struct Nystroem(MojolearnModelFile, Movable):
         """`transform`: X -> F32[n,q]. The approximate kernel feature map of the rows of `X`: the kernel between each row and the basis rows components_, times normalization_, so that the dot product of two mapped rows approximates their kernel value. Returns float32 of shape (n_samples, n_components), with as many columns as components_ has rows. Raises NotFittedError before fit, and an error when X has another number of features than the fit saw."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
-    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,q]."""
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,q]."""
@@ -18960,9 +19128,9 @@ struct RBFSampler(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("RBFSampler")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self. Draw the random projection weights (normal, standard deviation sigma_ = sqrt(2 * gamma)) and the phase offsets (uniform on [0, 2 pi)) for the number of features of `X`, seeded by random_state. Only X's number of features is read, and its variance when gamma is 'scale'. `y` is ignored. Returns the estimator."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self. Draw the random projection weights (normal, standard deviation sigma_ = sqrt(2 * gamma)) and the phase offsets (uniform on [0, 2 pi)) for the number of features of `X`, seeded by random_state. Only X's number of features is read, and its variance when gamma is 'scale'. `y` is ignored. Returns the estimator."""
@@ -18972,9 +19140,9 @@ struct RBFSampler(MojolearnModelFile, Movable):
         """`transform`: X -> F32[n,q]. The random Fourier features of the rows of `X`: scale_ * cos(X times random_weights_ plus random_offset_), so that the dot product of two mapped rows approximates their RBF kernel value. Returns float32 of shape (n_samples, n_components). Raises NotFittedError before fit, and an error when X has another number of features than the fit saw."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
-    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,q]."""
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,q]."""
@@ -28256,11 +28424,11 @@ struct Mamba1Block(MojolearnModel, Movable):
             return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"))
 
-    def backward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32]) raises -> NamedOutputs:
+    def backward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32], *, targets: Int = 1) raises -> NamedOutputs:
         """`backward` (the Python method backward) through the core's call_named: its RESULT's fields by name. X is rows x steps x features, row-major."""
         var keys = List[String]()
         var values = List[SchemaValue]()
-        var y_view = f32_matrix(y, len(y) // 1, 1, "y")
+        var y_view = f32_matrix(y, len(y) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, 2, f32_steps(x, rows, steps, features, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def state_dict(mut self) raises -> NamedOutputs:
@@ -28445,11 +28613,11 @@ struct Mamba2Block(MojolearnModel, Movable):
             return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"))
 
-    def backward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32]) raises -> NamedOutputs:
+    def backward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32], *, targets: Int = 1) raises -> NamedOutputs:
         """`backward` (the Python method backward) through the core's call_named: its RESULT's fields by name. X is rows x steps x features, row-major."""
         var keys = List[String]()
         var values = List[SchemaValue]()
-        var y_view = f32_matrix(y, len(y) // 1, 1, "y")
+        var y_view = f32_matrix(y, len(y) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, 2, f32_steps(x, rows, steps, features, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def state_dict(mut self) raises -> NamedOutputs:
@@ -28626,11 +28794,11 @@ struct Mamba3Block(MojolearnModel, Movable):
             return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"))
 
-    def backward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32]) raises -> NamedOutputs:
+    def backward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32], *, targets: Int = 1) raises -> NamedOutputs:
         """`backward` (the Python method backward) through the core's call_named: its RESULT's fields by name. X is rows x steps x features, row-major."""
         var keys = List[String]()
         var values = List[SchemaValue]()
-        var y_view = f32_matrix(y, len(y) // 1, 1, "y")
+        var y_view = f32_matrix(y, len(y) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, 2, f32_steps(x, rows, steps, features, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def state_dict(mut self) raises -> NamedOutputs:
@@ -28845,11 +29013,11 @@ struct TransformerBlock(MojolearnModel, Movable):
             return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"))
 
-    def backward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32]) raises -> NamedOutputs:
+    def backward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32], *, targets: Int = 1) raises -> NamedOutputs:
         """`backward` (the Python method backward) through the core's call_named: its RESULT's fields by name. X is rows x steps x features, row-major."""
         var keys = List[String]()
         var values = List[SchemaValue]()
-        var y_view = f32_matrix(y, len(y) // 1, 1, "y")
+        var y_view = f32_matrix(y, len(y) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, 2, f32_steps(x, rows, steps, features, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def state_dict(mut self) raises -> NamedOutputs:
@@ -38354,7 +38522,7 @@ struct Sequential(MojolearnModelFile, Movable):
         """Python's Sequential.LanguageModel(...): made by that constructor's name from named values (its params config, parameters, lr, betas, eps, weight_decay, numeric_mode, device, ignore_index; the core checks them)."""
         return Sequential(wrapped=Member(String("LanguageModel"), keys^, values^))
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Value] = None, seed: Seed = None, resume: Optional[Bool] = None, restore_best_weights: Optional[Bool] = None, source: Optional[Value] = None, steps: Optional[Int] = None, y_ndim: Optional[Int] = None, devices: Optional[Int] = None, logical_shards: Optional[Int] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1, *, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Value] = None, seed: Seed = None, resume: Optional[Bool] = None, restore_best_weights: Optional[Bool] = None, source: Optional[Value] = None, steps: Optional[Int] = None, y_ndim: Optional[Int] = None, devices: Optional[Int] = None, logical_shards: Optional[Int] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None) raises:
         """`fit`: X, y -> self. Train the model on `X` and `y` for `epochs` passes with the configured loss and optimizer, in minibatches of `batch_size` (shuffled each epoch unless `shuffle=False`), seeded by `seed`; or stream the batches from a BatchSource given as `source` with X and y None. `resume=True` continues the earlier fit; with `validation_data` the validation loss is recorded each epoch and `restore_best_weights` keeps the best epoch's parameters. Sequence lengths, target lengths and a graph are given as keyword arrays where the layers need them. Returns the model. Arrays: `lengths`: Each sample's number of valid steps, (n_samples,); left out, every step is valid; `target_lengths`: With loss 'ctc': each target sequence's number of labels, (n_samples,); `graph`: The graph's edge index, integer (2, n_edges): source and target node positions of each edge (rows of X), counted from this language's first index, for the graph layers; `graph_weight`: One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1; `validation_data`: A held-out (X, y) or (X, y, lengths) whose loss is evaluated after every epoch. Keywords: `epochs` (default 10): Passes over the training data; `batch_size` (default null): Samples per optimizer step (None: 32, or the earlier fit's with resume); `shuffle` (default null): Shuffle every epoch (None: True, or the earlier fit's with resume); `seed` (default 0): The seed of the initial weights, the shuffles and dropout. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `resume` (default false): Continue the earlier fit (its parameters, optimizer state and schedule position); `restore_best_weights` (default false): Keep the parameters of the best validation epoch (needs validation_data); `source` (default null): A BatchSource streaming the training data (X and y None); `steps` (default null): With source: train at most this many batches in this call; `y_ndim` (default null): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y; `devices` (default null): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Also with source= (each batch the source gives is split the same way); `logical_shards` (default null): Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values; `checkpoint_every` (default null): Write checkpoint_path every this many optimizer batches, at a batch boundary; Sequential.load and fit(resume=True) continue at the next batch; `checkpoint_path` (default null): The checkpoint file each period replaces (with checkpoint_every)."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -38397,7 +38565,7 @@ struct Sequential(MojolearnModelFile, Movable):
         if checkpoint_path:
             fit_keys.append(String("checkpoint_path"))
             fit_values.append(named_text(checkpoint_path.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, *, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Value] = None, seed: Seed = None, resume: Optional[Bool] = None, restore_best_weights: Optional[Bool] = None, source: Optional[Value] = None, steps: Optional[Int] = None, y_ndim: Optional[Int] = None, devices: Optional[Int] = None, logical_shards: Optional[Int] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None) raises:
         """`fit`: X -> self. Train the model on `X` and `y` for `epochs` passes with the configured loss and optimizer, in minibatches of `batch_size` (shuffled each epoch unless `shuffle=False`), seeded by `seed`; or stream the batches from a BatchSource given as `source` with X and y None. `resume=True` continues the earlier fit; with `validation_data` the validation loss is recorded each epoch and `restore_best_weights` keeps the best epoch's parameters. Sequence lengths, target lengths and a graph are given as keyword arrays where the layers need them. Returns the model. Arrays: `lengths`: Each sample's number of valid steps, (n_samples,); left out, every step is valid; `target_lengths`: With loss 'ctc': each target sequence's number of labels, (n_samples,); `graph`: The graph's edge index, integer (2, n_edges): source and target node positions of each edge (rows of X), counted from this language's first index, for the graph layers; `graph_weight`: One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1; `validation_data`: A held-out (X, y) or (X, y, lengths) whose loss is evaluated after every epoch. Keywords: `epochs` (default 10): Passes over the training data; `batch_size` (default null): Samples per optimizer step (None: 32, or the earlier fit's with resume); `shuffle` (default null): Shuffle every epoch (None: True, or the earlier fit's with resume); `seed` (default 0): The seed of the initial weights, the shuffles and dropout. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `resume` (default false): Continue the earlier fit (its parameters, optimizer state and schedule position); `restore_best_weights` (default false): Keep the parameters of the best validation epoch (needs validation_data); `source` (default null): A BatchSource streaming the training data (X and y None); `steps` (default null): With source: train at most this many batches in this call; `y_ndim` (default null): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y; `devices` (default null): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Also with source= (each batch the source gives is split the same way); `logical_shards` (default null): Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values; `checkpoint_every` (default null): Write checkpoint_path every this many optimizer batches, at a batch boundary; Sequential.load and fit(resume=True) continue at the next batch; `checkpoint_path` (default null): The checkpoint file each period replaces (with checkpoint_every)."""
@@ -47788,14 +47956,14 @@ struct PLSRegression(MojolearnModelFile, Movable):
             y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_result(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values)
 
-    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None) raises -> NamedOutputs:
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1) raises -> NamedOutputs:
         """`inverse_transform` (the Python method inverse_transform): its outputs (x_reconstructed, y_reconstructed) by name, kept in the core's RESULT."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_result(MEMBER_OP_INVERSE_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values)
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -47954,14 +48122,14 @@ struct PLSCanonical(MojolearnModelFile, Movable):
             y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_result(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values)
 
-    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None) raises -> NamedOutputs:
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1) raises -> NamedOutputs:
         """`inverse_transform` (the Python method inverse_transform): its outputs (x_reconstructed, y_reconstructed) by name, kept in the core's RESULT."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_result(MEMBER_OP_INVERSE_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values)
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -48111,14 +48279,14 @@ struct CCA(MojolearnModelFile, Movable):
             y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_result(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values)
 
-    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None) raises -> NamedOutputs:
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1) raises -> NamedOutputs:
         """`inverse_transform` (the Python method inverse_transform): its outputs (x_reconstructed, y_reconstructed) by name, kept in the core's RESULT."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_result(MEMBER_OP_INVERSE_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values)
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -48226,9 +48394,9 @@ struct RobustScaler(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("RobustScaler")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -48242,9 +48410,9 @@ struct RobustScaler(MojolearnModelFile, Movable):
         """`inverse_transform`: X -> F32[n,d]. Scale X back to the original representation: X * scale_ + center_ (center_ and scale_ skipped where they are None), float32. Within about one float32 unit in the last place of scikit-learn's product and sum."""
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
 
-    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,d]."""
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,d]."""
@@ -48314,9 +48482,9 @@ struct MaxAbsScaler(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("MaxAbsScaler")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
@@ -48330,13 +48498,13 @@ struct MaxAbsScaler(MojolearnModelFile, Movable):
         """`inverse_transform`: X -> F32[n,d]. Scale X back to the original representation: X * scale_, float32. Within about one float32 unit in the last place of scikit-learn's product."""
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
 
-    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`partial_fit`: X, y -> self. Fit on one more batch of rows: max_abs_ becomes the larger of its value and the batch's column maxima, scale_ follows it and n_samples_seen_ counts the rows seen. A first call is fit. y is ignored. Returns the scaler."""
-        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,d]."""
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,d]."""
@@ -49966,21 +50134,21 @@ struct RegressOut(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("RegressOut")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
-    def transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> List[Float32]:
         """`transform`: X, y -> F32[n,d]."""
-        return self.member.call_sized[DType.float32](MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_F32)
+        return self.member.call_sized[DType.float32](MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_F32)
 
-    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,d]."""
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,d]."""
@@ -52931,7 +53099,7 @@ struct LSTMRegressor(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("LSTMRegressor")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, targets: Int = 1, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -52941,9 +53109,9 @@ struct LSTMRegressor(MojolearnModelFile, Movable):
         if source:
             fit_keys.append(String("source"))
             fit_values.append(source.value().named())
-        self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], targets: Int = 1, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X, y, sample_weight -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -52953,7 +53121,7 @@ struct LSTMRegressor(MojolearnModelFile, Movable):
         if source:
             fit_keys.append(String("source"))
             fit_values.append(source.value().named())
-        self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
@@ -52979,7 +53147,7 @@ struct LSTMRegressor(MojolearnModelFile, Movable):
             fit_values.append(source.value().named())
         self.member.fit(f32_steps(x, rows, steps, features, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
 
-    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, *, source: Optional[Value] = None, steps_value: Optional[Int] = None) raises:
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, targets: Int = 1, *, source: Optional[Value] = None, steps_value: Optional[Int] = None) raises:
         """`partial_fit`: X, y -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `source` (default null): Train from a sealed BatchSource instead of X and y; `steps` (default null): With source, the number of batches this call trains. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -52989,9 +53157,9 @@ struct LSTMRegressor(MojolearnModelFile, Movable):
         if steps_value:
             fit_keys.append(String("steps"))
             fit_values.append(named_int(steps_value.value()))
-        self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], *, source: Optional[Value] = None, steps_value: Optional[Int] = None) raises:
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], targets: Int = 1, *, source: Optional[Value] = None, steps_value: Optional[Int] = None) raises:
         """`partial_fit`: X, y, sample_weight -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `source` (default null): Train from a sealed BatchSource instead of X and y; `steps` (default null): With source, the number of batches this call trains. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -53001,7 +53169,7 @@ struct LSTMRegressor(MojolearnModelFile, Movable):
         if steps_value:
             fit_keys.append(String("steps"))
             fit_values.append(named_int(steps_value.value()))
-        self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None, *, lengths_cols: Int = 0, h_0_cols: Int = 0, c_0_cols: Int = 0) raises -> List[Float32]:
         """`predict`: X -> F32[n,o]. Keywords: `lengths` (default null): Each sequence's number of valid steps; `h_0` (default null): Initial hidden state; `c_0` (default null): Initial cell state (LSTM). X is rows x steps x features, row-major."""
@@ -53020,7 +53188,7 @@ struct LSTMRegressor(MojolearnModelFile, Movable):
             return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, *, lengths_cols: Int = 0) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, targets: Int = 1, lengths: Optional[List[Float64]] = None, *, lengths_cols: Int = 0) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -53028,10 +53196,10 @@ struct LSTMRegressor(MojolearnModelFile, Movable):
             fit_keys.append(String("lengths"))
             fit_values.append(named_array(lengths.value(), lengths_cols))
         if len(fit_keys) > 0:
-            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), fit_keys, fit_values)
-        return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), fit_keys, fit_values)
+        return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None, *, lengths_cols: Int = 0) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], targets: Int = 1, lengths: Optional[List[Float64]] = None, *, lengths_cols: Int = 0) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -53039,8 +53207,8 @@ struct LSTMRegressor(MojolearnModelFile, Movable):
             fit_keys.append(String("lengths"))
             fit_values.append(named_array(lengths.value(), lengths_cols))
         if len(fit_keys) > 0:
-            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
-        return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
+        return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
 
     def hidden_sequence(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, *, lengths: Optional[Value] = None, h_0: Optional[Value] = None, c_0: Optional[Value] = None) raises -> NamedOutputs:
         """`hidden_sequence` (the Python method hidden_sequence) through the core's call_named: its RESULT's fields by name. X is rows x steps x features, row-major."""
@@ -53626,7 +53794,7 @@ struct GRURegressor(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("GRURegressor")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, targets: Int = 1, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -53636,9 +53804,9 @@ struct GRURegressor(MojolearnModelFile, Movable):
         if source:
             fit_keys.append(String("source"))
             fit_values.append(source.value().named())
-        self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], targets: Int = 1, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X, y, sample_weight -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -53648,7 +53816,7 @@ struct GRURegressor(MojolearnModelFile, Movable):
         if source:
             fit_keys.append(String("source"))
             fit_values.append(source.value().named())
-        self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
@@ -53674,7 +53842,7 @@ struct GRURegressor(MojolearnModelFile, Movable):
             fit_values.append(source.value().named())
         self.member.fit(f32_steps(x, rows, steps, features, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
 
-    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, *, source: Optional[Value] = None, steps_value: Optional[Int] = None) raises:
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, targets: Int = 1, *, source: Optional[Value] = None, steps_value: Optional[Int] = None) raises:
         """`partial_fit`: X, y -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `source` (default null): Train from a sealed BatchSource instead of X and y; `steps` (default null): With source, the number of batches this call trains. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -53684,9 +53852,9 @@ struct GRURegressor(MojolearnModelFile, Movable):
         if steps_value:
             fit_keys.append(String("steps"))
             fit_values.append(named_int(steps_value.value()))
-        self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], *, source: Optional[Value] = None, steps_value: Optional[Int] = None) raises:
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], targets: Int = 1, *, source: Optional[Value] = None, steps_value: Optional[Int] = None) raises:
         """`partial_fit`: X, y, sample_weight -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `source` (default null): Train from a sealed BatchSource instead of X and y; `steps` (default null): With source, the number of batches this call trains. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -53696,7 +53864,7 @@ struct GRURegressor(MojolearnModelFile, Movable):
         if steps_value:
             fit_keys.append(String("steps"))
             fit_values.append(named_int(steps_value.value()))
-        self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None, *, lengths_cols: Int = 0, h_0_cols: Int = 0, c_0_cols: Int = 0) raises -> List[Float32]:
         """`predict`: X -> F32[n,o]. Keywords: `lengths` (default null): Each sequence's number of valid steps; `h_0` (default null): Initial hidden state; `c_0` (default null): Initial cell state (LSTM). X is rows x steps x features, row-major."""
@@ -53715,7 +53883,7 @@ struct GRURegressor(MojolearnModelFile, Movable):
             return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, *, lengths_cols: Int = 0) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, targets: Int = 1, lengths: Optional[List[Float64]] = None, *, lengths_cols: Int = 0) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -53723,10 +53891,10 @@ struct GRURegressor(MojolearnModelFile, Movable):
             fit_keys.append(String("lengths"))
             fit_values.append(named_array(lengths.value(), lengths_cols))
         if len(fit_keys) > 0:
-            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), fit_keys, fit_values)
-        return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), fit_keys, fit_values)
+        return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None, *, lengths_cols: Int = 0) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], targets: Int = 1, lengths: Optional[List[Float64]] = None, *, lengths_cols: Int = 0) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -53734,8 +53902,8 @@ struct GRURegressor(MojolearnModelFile, Movable):
             fit_keys.append(String("lengths"))
             fit_values.append(named_array(lengths.value(), lengths_cols))
         if len(fit_keys) > 0:
-            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
-        return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
+        return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
 
     def hidden_sequence(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, *, lengths: Optional[Value] = None, h_0: Optional[Value] = None, c_0: Optional[Value] = None) raises -> NamedOutputs:
         """`hidden_sequence` (the Python method hidden_sequence) through the core's call_named: its RESULT's fields by name. X is rows x steps x features, row-major."""
@@ -54321,7 +54489,7 @@ struct RNNRegressor(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("RNNRegressor")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, targets: Int = 1, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X, y -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -54331,9 +54499,9 @@ struct RNNRegressor(MojolearnModelFile, Movable):
         if source:
             fit_keys.append(String("source"))
             fit_values.append(source.value().named())
-        self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], targets: Int = 1, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X, y, sample_weight -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -54343,7 +54511,7 @@ struct RNNRegressor(MojolearnModelFile, Movable):
         if source:
             fit_keys.append(String("source"))
             fit_values.append(source.value().named())
-        self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, restore_best: Optional[Bool] = None, *, source: Optional[Value] = None) raises:
         """`fit`: X -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `restore_best` (default true): With validation, end on the best epoch's parameters; `source` (default null): Train from a sealed BatchSource instead of X and y. X is rows x steps x features, row-major."""
@@ -54369,7 +54537,7 @@ struct RNNRegressor(MojolearnModelFile, Movable):
             fit_values.append(source.value().named())
         self.member.fit(f32_steps(x, rows, steps, features, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
 
-    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, *, source: Optional[Value] = None, steps_value: Optional[Int] = None) raises:
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, targets: Int = 1, *, source: Optional[Value] = None, steps_value: Optional[Int] = None) raises:
         """`partial_fit`: X, y -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `source` (default null): Train from a sealed BatchSource instead of X and y; `steps` (default null): With source, the number of batches this call trains. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -54379,9 +54547,9 @@ struct RNNRegressor(MojolearnModelFile, Movable):
         if steps_value:
             fit_keys.append(String("steps"))
             fit_values.append(named_int(steps_value.value()))
-        self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], *, source: Optional[Value] = None, steps_value: Optional[Int] = None) raises:
+    def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], targets: Int = 1, *, source: Optional[Value] = None, steps_value: Optional[Int] = None) raises:
         """`partial_fit`: X, y, sample_weight -> self. Arrays: `lengths`: Each sequence's number of valid steps, (n_samples,); left out, every step is valid; `h_0`: The initial hidden state, (num_layers * num_directions, n_samples, hidden_size); zeros when left out; `c_0`: The LSTM's initial cell state, in h_0's shape; it needs h_0, and a GRU or RNN given one raises; `validation_data`: A held-out (X_val, y_val) or (X_val, y_val, lengths_val) scored after every epoch. Keywords: `source` (default null): Train from a sealed BatchSource instead of X and y; `steps` (default null): With source, the number of batches this call trains. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -54391,7 +54559,7 @@ struct RNNRegressor(MojolearnModelFile, Movable):
         if steps_value:
             fit_keys.append(String("steps"))
             fit_values.append(named_int(steps_value.value()))
-        self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None, *, lengths_cols: Int = 0, h_0_cols: Int = 0, c_0_cols: Int = 0) raises -> List[Float32]:
         """`predict`: X -> F32[n,o]. Keywords: `lengths` (default null): Each sequence's number of valid steps; `h_0` (default null): Initial hidden state; `c_0` (default null): Initial cell state (LSTM). X is rows x steps x features, row-major."""
@@ -54410,7 +54578,7 @@ struct RNNRegressor(MojolearnModelFile, Movable):
             return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, *, lengths_cols: Int = 0) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, targets: Int = 1, lengths: Optional[List[Float64]] = None, *, lengths_cols: Int = 0) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -54418,10 +54586,10 @@ struct RNNRegressor(MojolearnModelFile, Movable):
             fit_keys.append(String("lengths"))
             fit_values.append(named_array(lengths.value(), lengths_cols))
         if len(fit_keys) > 0:
-            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), fit_keys, fit_values)
-        return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), fit_keys, fit_values)
+        return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None, *, lengths_cols: Int = 0) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], targets: Int = 1, lengths: Optional[List[Float64]] = None, *, lengths_cols: Int = 0) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -54429,8 +54597,8 @@ struct RNNRegressor(MojolearnModelFile, Movable):
             fit_keys.append(String("lengths"))
             fit_values.append(named_array(lengths.value(), lengths_cols))
         if len(fit_keys) > 0:
-            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
-        return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
+        return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
 
     def hidden_sequence(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, *, lengths: Optional[Value] = None, h_0: Optional[Value] = None, c_0: Optional[Value] = None) raises -> NamedOutputs:
         """`hidden_sequence` (the Python method hidden_sequence) through the core's call_named: its RESULT's fields by name. X is rows x steps x features, row-major."""
@@ -56422,7 +56590,7 @@ struct KFold(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56432,10 +56600,10 @@ struct KFold(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56445,7 +56613,7 @@ struct KFold(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -56484,7 +56652,7 @@ struct StratifiedKFold(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56494,10 +56662,10 @@ struct StratifiedKFold(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56507,7 +56675,7 @@ struct StratifiedKFold(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -56546,7 +56714,7 @@ struct GroupKFold(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56556,10 +56724,10 @@ struct GroupKFold(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56569,7 +56737,7 @@ struct GroupKFold(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -56608,7 +56776,7 @@ struct StratifiedGroupKFold(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56618,10 +56786,10 @@ struct StratifiedGroupKFold(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56631,7 +56799,7 @@ struct StratifiedGroupKFold(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -56670,7 +56838,7 @@ struct TimeSeriesSplit(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56680,10 +56848,10 @@ struct TimeSeriesSplit(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56693,7 +56861,7 @@ struct TimeSeriesSplit(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -56728,7 +56896,7 @@ struct LeaveOneOut(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56738,10 +56906,10 @@ struct LeaveOneOut(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56751,7 +56919,7 @@ struct LeaveOneOut(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -56788,7 +56956,7 @@ struct LeavePOut(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56798,7 +56966,7 @@ struct LeavePOut(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def split_window(mut self, x: List[Float32], rows: Int, cols: Int, *, start: Optional[Int] = None, count: Optional[Int] = None) raises -> NamedOutputs:
@@ -56813,7 +56981,7 @@ struct LeavePOut(MojolearnModel, Movable):
             values.append(named_int(count.value()))
         return self.member.call_named(MEMBER_OP_TRANSFORM, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56823,7 +56991,7 @@ struct LeavePOut(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -56858,7 +57026,7 @@ struct LeaveOneGroupOut(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56868,10 +57036,10 @@ struct LeaveOneGroupOut(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56881,7 +57049,7 @@ struct LeaveOneGroupOut(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -56918,7 +57086,7 @@ struct LeavePGroupsOut(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56928,10 +57096,10 @@ struct LeavePGroupsOut(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56941,7 +57109,7 @@ struct LeavePGroupsOut(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -56978,7 +57146,7 @@ struct PredefinedSplit(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56988,10 +57156,10 @@ struct PredefinedSplit(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -57001,7 +57169,7 @@ struct PredefinedSplit(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -57043,7 +57211,7 @@ struct ShuffleSplit(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -57053,10 +57221,10 @@ struct ShuffleSplit(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -57066,7 +57234,7 @@ struct ShuffleSplit(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -57108,7 +57276,7 @@ struct GroupShuffleSplit(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -57118,10 +57286,10 @@ struct GroupShuffleSplit(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -57131,7 +57299,7 @@ struct GroupShuffleSplit(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -57173,17 +57341,17 @@ struct StratifiedShuffleSplit(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, y: List[Float32], *, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, y: List[Float32], *, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if groups:
             keys.append(String("groups"))
             values.append(named_text(groups.value()))
-        var y_view = f32_matrix(y, len(y) // 1, 1, "y")
+        var y_view = f32_matrix(y, len(y) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -57193,7 +57361,7 @@ struct StratifiedShuffleSplit(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -57232,7 +57400,7 @@ struct RepeatedKFold(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -57242,10 +57410,10 @@ struct RepeatedKFold(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -57255,7 +57423,7 @@ struct RepeatedKFold(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -57294,7 +57462,7 @@ struct RepeatedStratifiedKFold(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def split(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`split` (the Python method split) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -57304,10 +57472,10 @@ struct RepeatedStratifiedKFold(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, groups: Optional[String] = None) raises -> NamedOutputs:
+    def get_n_splits(mut self, x: List[Float32], rows: Int, cols: Int, *, y: Optional[List[Float32]] = None, targets: Int = 1, groups: Optional[String] = None) raises -> NamedOutputs:
         """`get_n_splits` (the Python method get_n_splits) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -57317,7 +57485,7 @@ struct RepeatedStratifiedKFold(MojolearnModel, Movable):
         var y_view = MemberMatrix()
         if y:
             ref y_data = y.value()
-            y_view = f32_matrix(y_data, len(y_data) // 1, 1, "y")
+            y_view = f32_matrix(y_data, len(y_data) // targets, targets, "y")
         return self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"), y_view, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     @staticmethod
@@ -59748,7 +59916,7 @@ struct RandomSurvivalForest(MojolearnModelFile, Movable):
         if numeric_mode:
             fit_keys.append(String("numeric_mode"))
             fit_values.append(named_text(numeric_mode.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 2, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int, *, numeric_mode: Optional[String] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict) through the core's call_named: its RESULT's fields by name."""
@@ -60009,12 +60177,31 @@ struct DecisionTreeClassifier(MojolearnModelFile, Movable):
             return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"), fit_keys, fit_values)
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int, check_input: Optional[Bool] = None) raises -> List[Float64]:
         """`predict_proba`: X -> F64[n,c]. Class probabilities of each row, float64 as scikit-learn's. The leaf class fractions are computed in float32, so that every device returns the same bits, and returned widened to float64; they agree with scikit-learn's float64 values to float32 rounding. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X is always checked. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        if len(fit_keys) > 0:
+            if len(self.member.list_counts(MEMBER_OP_PREDICT_PROBA)) == 0:
+                return self.member.call_keyworded[DType.float64](MEMBER_OP_PREDICT_PROBA, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F64)
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int, check_input: Optional[Bool] = None) raises -> List[List[Float64]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        if len(fit_keys) > 0:
+            var answer = self.member.call_result(MEMBER_OP_PREDICT_PROBA, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values)
+            var parts = List[List[Float64]](capacity=answer.field_count())
+            for j in range(answer.field_count()):  # driver-loop: over the fit's outputs
+                parts.append(answer.into[DType.float64](answer.name_at(j), MEMBER_F64))
+            return parts^
         return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
@@ -60600,17 +60787,17 @@ struct TSNE(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("TSNE")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
-    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,c]."""
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,c]."""
@@ -61435,13 +61622,13 @@ struct Harmony(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("Harmony")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self. Integrate the embedding X (one row per cell, such as principal components) across the batches in `batch` (one batch label per cell, or several label columns): alternately soft-clusters the cells with a penalty for clusters dominated by one batch and moves each cell by its clusters' batch corrections, until the objective settles or the iteration limit. Sets embedding_ (the corrected embedding), R_, cluster_centers_, objective_ and n_iter_, and returns the estimator."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,d]. Fit as `fit` does and return the batch-corrected embedding, float32 of the same shape as X."""
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def embedding_(self) raises -> List[Float32]:
         """The batch-corrected embedding (shape [n,d], F32)."""
@@ -63354,17 +63541,17 @@ struct Isomap(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("Isomap")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
-    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,c]."""
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,c]."""
@@ -63494,17 +63681,17 @@ struct LocallyLinearEmbedding(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("LocallyLinearEmbedding")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
-    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,c]."""
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,c]."""
@@ -63596,14 +63783,14 @@ struct MDS(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("MDS")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, init: Optional[List[Float64]] = None, *, init_cols: Int = 0) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1, init: Optional[List[Float64]] = None, *, init_cols: Int = 0) raises:
         """`fit`: X, y -> self. Keywords: `init` (default null): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start (row-major; `init_cols` its columns, 0 a vector)."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if init:
             fit_keys.append(String("init"))
             fit_values.append(named_array(init.value(), init_cols))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, init: Optional[List[Float64]] = None, *, init_cols: Int = 0) raises:
         """`fit`: X -> self. Keywords: `init` (default null): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start (row-major; `init_cols` its columns, 0 a vector)."""
@@ -63614,7 +63801,7 @@ struct MDS(MojolearnModelFile, Movable):
             fit_values.append(named_array(init.value(), init_cols))
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
-    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, init: Optional[List[Float64]] = None, *, init_cols: Int = 0) raises -> List[Float32]:
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1, init: Optional[List[Float64]] = None, *, init_cols: Int = 0) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,c]. Keywords: `init` (default null): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start (row-major; `init_cols` its columns, 0 a vector)."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -63622,9 +63809,9 @@ struct MDS(MojolearnModelFile, Movable):
             fit_keys.append(String("init"))
             fit_values.append(named_array(init.value(), init_cols))
         if len(fit_keys) > 0:
-            var answer = self.member.fit_result(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_OP_TRANSFORM, fit_keys, fit_values)
+            var answer = self.member.fit_result(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_OP_TRANSFORM, fit_keys, fit_values)
             return answer.into[DType.float32](answer.name_at(0), MEMBER_F32)
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int, init: Optional[List[Float64]] = None, *, init_cols: Int = 0) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,c]. Keywords: `init` (default null): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start (row-major; `init_cols` its columns, 0 a vector)."""
@@ -63703,17 +63890,17 @@ struct ClassicalMDS(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("ClassicalMDS")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
-    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,c]."""
-        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X -> F32[n,c]."""
@@ -69297,12 +69484,31 @@ struct ExtraTreeClassifier(MojolearnModelFile, Movable):
             return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"), fit_keys, fit_values)
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int, check_input: Optional[Bool] = None) raises -> List[Float64]:
         """`predict_proba`: X -> F64[n,c]. Class probabilities of each row, float64 as scikit-learn's. The leaf class fractions are computed in float32, so that every device returns the same bits, and returned widened to float64; they agree with scikit-learn's float64 values to float32 rounding. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X is always checked. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        if len(fit_keys) > 0:
+            if len(self.member.list_counts(MEMBER_OP_PREDICT_PROBA)) == 0:
+                return self.member.call_keyworded[DType.float64](MEMBER_OP_PREDICT_PROBA, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F64)
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int, check_input: Optional[Bool] = None) raises -> List[List[Float64]]:
         """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if check_input:
+            fit_keys.append(String("check_input"))
+            fit_values.append(named_bool(check_input.value()))
+        if len(fit_keys) > 0:
+            var answer = self.member.call_result(MEMBER_OP_PREDICT_PROBA, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values)
+            var parts = List[List[Float64]](capacity=answer.field_count())
+            for j in range(answer.field_count()):  # driver-loop: over the fit's outputs
+                parts.append(answer.into[DType.float64](answer.name_at(j), MEMBER_F64))
+            return parts^
         return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:

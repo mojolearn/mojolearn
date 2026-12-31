@@ -47,6 +47,8 @@ class Adadelta(_Estimator):
         """Set every array of `grads` to zero in place."""
     def state_dict(self) -> NestedValue:
         """The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers)."""
     def param_groups(self) -> NestedValue:
         """The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own)."""
     def add_param_group(self, param_group: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None]) -> None:
@@ -105,6 +107,8 @@ class Adafactor(_Estimator):
         """Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size."""
     def state_dict(self) -> NestedValue:
         """The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned: the learning rate and every parameter's step and factors, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch."""
     def param_groups(self) -> NestedValue:
         """The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr, beta2_decay, eps, d, weight_decay, maximize) and 'params', the indices of its parameters as `state_dict()` numbers them."""
     def add_param_group(self, param_group: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None]) -> None:
@@ -153,6 +157,8 @@ class Adagrad(_Estimator):
         """Set every array of `grads` to zero in place."""
     def state_dict(self) -> NestedValue:
         """The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers)."""
     def param_groups(self) -> NestedValue:
         """The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own)."""
     def add_param_group(self, param_group: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None]) -> None:
@@ -215,6 +221,8 @@ class Adam(_Estimator):
         """Set every array of `grads` to zero in place."""
     def state_dict(self) -> NestedValue:
         """The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index (0, 1, ... in group order) to its buffers ('momentum_buffer' for SGD with momentum; 'step', 'exp_avg' and 'exp_avg_sq' for Adam and AdamW, and 'max_exp_avg_sq' with amsgrad), each of its parameter's shape, and 'param_groups', a list of each group's options with 'params', the indices of its parameters."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned, as PyTorch's: the saved groups must match this optimizer's in number and in their parameters' count; each group's options are taken from the saved group, and each parameter's buffers from 'state' (a parameter without an entry starts fresh)."""
     def param_groups(self) -> NestedValue:
         """The parameter groups, as PyTorch's `param_groups`: a list with one dict per group of its options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own)."""
     def add_param_group(self, param_group: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None]) -> None:
@@ -304,6 +312,8 @@ class AdamW(_Estimator):
         """Set every array of `grads` to zero in place."""
     def state_dict(self) -> NestedValue:
         """The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index (0, 1, ... in group order) to its buffers ('momentum_buffer' for SGD with momentum; 'step', 'exp_avg' and 'exp_avg_sq' for Adam and AdamW, and 'max_exp_avg_sq' with amsgrad), each of its parameter's shape, and 'param_groups', a list of each group's options with 'params', the indices of its parameters."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned, as PyTorch's: the saved groups must match this optimizer's in number and in their parameters' count; each group's options are taken from the saved group, and each parameter's buffers from 'state' (a parameter without an entry starts fresh)."""
     def param_groups(self) -> NestedValue:
         """The parameter groups, as PyTorch's `param_groups`: a list with one dict per group of its options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own)."""
     def add_param_group(self, param_group: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None]) -> None:
@@ -387,6 +397,8 @@ class Adamax(_Estimator):
         """Set every array of `grads` to zero in place."""
     def state_dict(self) -> NestedValue:
         """The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers)."""
     def param_groups(self) -> NestedValue:
         """The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own)."""
     def add_param_group(self, param_group: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None]) -> None:
@@ -445,6 +457,8 @@ class LAMB(_Estimator):
         """Set every array of `grads` to zero in place."""
     def state_dict(self) -> NestedValue:
         """The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers)."""
     def param_groups(self) -> NestedValue:
         """The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own)."""
     def add_param_group(self, param_group: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None]) -> None:
@@ -497,6 +511,8 @@ class Lion(_Estimator):
         """Set every array of `grads` to zero in place."""
     def state_dict(self) -> NestedValue:
         """The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers)."""
     def param_groups(self) -> NestedValue:
         """The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own)."""
     def add_param_group(self, param_group: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None]) -> None:
@@ -554,6 +570,8 @@ class NAdam(_Estimator):
         """Set every array of `grads` to zero in place."""
     def state_dict(self) -> NestedValue:
         """The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers)."""
     def param_groups(self) -> NestedValue:
         """The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own)."""
     def add_param_group(self, param_group: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None]) -> None:
@@ -608,6 +626,8 @@ class RAdam(_Estimator):
         """Set every array of `grads` to zero in place."""
     def state_dict(self) -> NestedValue:
         """The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers)."""
     def param_groups(self) -> NestedValue:
         """The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own)."""
     def add_param_group(self, param_group: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None]) -> None:
@@ -663,6 +683,8 @@ class RMSprop(_Estimator):
         """Set every array of `grads` to zero in place."""
     def state_dict(self) -> NestedValue:
         """The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers)."""
     def param_groups(self) -> NestedValue:
         """The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own)."""
     def add_param_group(self, param_group: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None]) -> None:
@@ -725,6 +747,8 @@ class SGD(_Estimator):
         """Set every array of `grads` to zero in place."""
     def state_dict(self) -> NestedValue:
         """The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index (0, 1, ... in group order) to its buffers ('momentum_buffer' for SGD with momentum; 'step', 'exp_avg' and 'exp_avg_sq' for Adam and AdamW, and 'max_exp_avg_sq' with amsgrad), each of its parameter's shape, and 'param_groups', a list of each group's options with 'params', the indices of its parameters."""
+    def load_state_dict(self, state_dict: Mapping[Any, Any] | Mapping[str, Any]) -> None:
+        """Restore a state that `state_dict` returned, as PyTorch's: the saved groups must match this optimizer's in number and in their parameters' count; each group's options are taken from the saved group, and each parameter's buffers from 'state' (a parameter without an entry starts fresh)."""
     def param_groups(self) -> NestedValue:
         """The parameter groups, as PyTorch's `param_groups`: a list with one dict per group of its options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own)."""
     def add_param_group(self, param_group: Estimator | Sequence[Estimator | tuple[Any, ...] | str | None]) -> None:

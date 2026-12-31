@@ -46,8 +46,9 @@ from std.memory import bitcast
 from std.sys.info import is_apple_gpu
 from core.atan_d64 import datan_pos, datan2_words
 from core.contin_d64 import (
-    _asinh, _cauchy_low, _is_narrow, _log1p_square, _log_narrow_mass, _log_normal_mass, _power_end, _sinh, chi_exponent, chi_log_norm,
+    _cauchy_low, _is_narrow, _log1p_square, _log_narrow_mass, _log_normal_mass, _power_end, chi_exponent, chi_log_norm,
 )
+from core.hyperbolic_d64 import _asinh, _sinh
 from core.d64_math import d_horner, dcospi, dlgamma, dsinpi, dtanpi
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt,

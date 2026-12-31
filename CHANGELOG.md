@@ -95,6 +95,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `_matrix` spellings: conversion between every pair, `dot`, `matmul`, `add`, `multiply`, `select`, `sum`, `max`, `diagonal`, `reshape` and
   the other methods of SciPy's types, computed on the device with the same bits on every one. In Python the operators and `A[rows, columns]`
   are those methods. A matrix is taken wherever a sparse matrix is: an estimator's `X`, the solvers, the functions of `sparse`.
+- Comparisons, `argmax`, `argmin`, `nonzero`, `asformat` and the functions of each number (`sin` to `sqrt`) are methods too. The older
+  `_matrix` spellings read `*` as the matrix product and `**` as the matrix power, as SciPy's do.
+- Inside a session a sparse matrix' arrays stay on the device from one operation to the next: conversions, products, arithmetic, reductions,
+  slices, stacks and Kronecker products copy nothing to the host and back.
 - A `dia` or `bsr` matrix multiplies by its own kernel, and `sparse.linalg.aslinearoperator` of one keeps it inside a solver.
 - A recorded product, conversion, sum or choice of rows has its gradient in the stored numbers, the pattern fixed.
 
