@@ -1,0 +1,12 @@
+diff --git a/autograd/session_program_member.mojo b/autograd/session_program_member.mojo
+--- a/autograd/session_program_member.mojo
++++ b/autograd/session_program_member.mojo
+@@ -694,8 +694,6 @@
+         # as JSON (autograd/program_validate.mojo). `wrt` names inputs and parameters; an imported model's inputs have
+         # the names its file declares
+         var names = List[String]()
+-        if slot[].kind == SESSION_KIND_IMPORTED:
+-            names = _io_names(slot[].io, "inputs")
+         sink.put_text("report", program_validate_json[E](s[], pid, names, a.word(0), a.word(1), a.truthy(2), a.value(3)))
+         return
+     if query == SESSION_Q_PROGRAM_RUN_IF or query == SESSION_Q_PROGRAM_WHILE_LOOP:

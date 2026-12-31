@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PROGRAM'S METHODS OF THE NN_SESSION MEMBER, all but the fits (audit w981a, 2026-12-28: moved unchanged out of
 autograd/session_member.mojo; autograd/session_parts.mojo THE CALL OF A PART): run, profile, run_dynamic, inspect,
-describe, io_layout, run_if, while_loop, decode, vjp_if, vjp_while, the three saves and free, of a Program or an
+validate, describe, io_layout, run_if, while_loop, decode, vjp_if, vjp_while, the three saves and free, of a Program or an
 ImportedProgram; and Session.run(program, ...), the same run asked of the session. One entry, `session_program_v1`, the
 state's `route.second`.
 
@@ -19,7 +19,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_json_value import (
-    JsonDoc, json_add_int, json_add_float, json_add_string, json_add_array, json_add_object, json_push, json_put,
+    JsonDoc, json_add_int, json_add_string, json_add_array, json_add_object, json_push, json_put,
     json_parse, json_member, json_count, json_item, json_string,
 )
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
@@ -42,18 +42,20 @@ from autograd.program_device_execution import program_device_execute  # lane for
 from autograd.program_entries import program_execute_prepare, program_execute_run
 from autograd.program_io import ProgramInput, HostArray
 from autograd.program_kept import program_place_fixed
-from autograd.program_optimize import program_optimize
 from autograd.program_save import program_save_verified
 from autograd.program_tools import program_op_name
-from autograd.op_declared import op_family, op_family_name  # lane w1122: what an operation declares (inspect's rows)
 from autograd.program_training_checkpoint import program_training_save_at  # lane driver-gaps
+# lane w1213: the reports of a program without a run (inspect, validate), over one walk
+from autograd.program_validate import program_validate_json
+from autograd.program_walk import program_inspect_json, json_shapes as _json_shapes
 from autograd.rankn import ShapeN
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink
 from autograd.session_parts import (
     SESSION_Q_PROGRAM_RUN, SESSION_Q_PROGRAM_INSPECT, SESSION_Q_PROGRAM_PROFILE, SESSION_Q_PROGRAM_RUN_IF,
     SESSION_Q_PROGRAM_RUN_DYNAMIC, SESSION_Q_PROGRAM_VJP_IF, SESSION_Q_PROGRAM_VJP_WHILE, SESSION_Q_PROGRAM_WHILE_LOOP,
     SESSION_Q_PROGRAM_DECODE, SESSION_Q_PROGRAM_SAVE_CONTROL, SESSION_Q_PROGRAM_SAVE_TRAINING, SESSION_Q_PROGRAM_SAVE,
-    SESSION_Q_PROGRAM_FREE, SESSION_Q_PROGRAM_DESCRIBE, SESSION_Q_PROGRAM_IO_LAYOUT, session_part_open,
+    SESSION_Q_PROGRAM_FREE, SESSION_Q_PROGRAM_DESCRIBE, SESSION_Q_PROGRAM_IO_LAYOUT, SESSION_Q_PROGRAM_VALIDATE,
+    session_part_open,
     session_call_arrays, session_call_sink, session_call_answer, _session_ptr, _owner_slot, _program_of_handle,
     _program_component, _source_of_handle, _need_sealed, _fit_parameters, _program_inputs, _shape_field, _json_text,
     _execution_profile_json,
@@ -513,16 +515,6 @@ def _imported_inputs(io: String, given: SessionArrays, n_in: Int, mut held: _Nam
                          Int(held.shapes.unsafe_ptr()), Int(held.dtypes.unsafe_ptr()))
 
 
-def _json_shapes(mut doc: JsonDoc, shapes: List[ShapeN]) -> Int:
-    var out = json_add_array(doc)
-    for k in range(len(shapes)):  # small-loop(shapes: a program's inputs or outputs)
-        var d = json_add_array(doc)
-        for j in range(shapes[k].ndim):  # small-loop(a tensor's rank, at most 8)
-            json_push(doc, d, json_add_int(doc, shapes[k].d[j]))
-        json_push(doc, out, d)
-    return out
-
-
 # ---------------------------------------------------------------- the methods
 
 
@@ -694,48 +686,17 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         return
     if query == SESSION_Q_PROGRAM_INSPECT:
         # inspect(*, optimize=False) (bindings/autograd_program_pyapi_door.mojo:434), as JSON
-        var p = s[].program(pid)
-        var original_nodes = p.n_nodes()
-        var optimization = program_optimize(p, a.truthy(0))
-        p = optimization.program.copy()
-        var doc = JsonDoc()
-        var report = json_add_object(doc)
-        json_put(doc, report, "original_nodes", json_add_int(doc, original_nodes))
-        json_put(doc, report, "nodes_removed", json_add_int(doc, original_nodes - p.n_nodes()))
-        json_put(doc, report, "input_shapes", _json_shapes(doc, p.in_shapes))
-        json_put(doc, report, "output_shapes", _json_shapes(doc, p.out_shapes))
-        json_put(doc, report, "parameter_shapes", _json_shapes(doc, p.param_shapes))
-        json_put(doc, report, "optimization", json_add_string(doc, "structural_pass_pipeline" if a.truthy(0)
-                                                             else "none"))
-        var rows = json_add_array(doc)
-        for k in range(p.n_nodes()):  # driver-loop: over graph node metadata
-            var row = json_add_object(doc)
-            json_put(doc, row, "node", json_add_int(doc, k))
-            json_put(doc, row, "source_node", json_add_int(doc, optimization.source_nodes[k]))
-            json_put(doc, row, "value", json_add_int(doc, p.n_in + k))
-            json_put(doc, row, "op", json_add_string(doc, program_op_name(p.code[k])))
-            json_put(doc, row, "code", json_add_int(doc, p.code[k]))
-            # lane w1122: the family that owns the operation, as the planner reads it (autograd/op_declared.mojo)
-            json_put(doc, row, "family", json_add_string(doc, op_family_name(op_family(p.code[k]))))
-            var args = json_add_array(doc)
-            for j in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over input refs
-                json_push(doc, args, json_add_int(doc, p.args[j]))
-            var ints = json_add_array(doc)
-            for j in range(p.i_at[k], p.i_at[k + 1]):  # driver-loop: over integer attributes
-                json_push(doc, ints, json_add_int(doc, p.ints[j]))
-            var floats = json_add_array(doc)
-            for j in range(p.f_at[k], p.f_at[k + 1]):  # driver-loop: over float attributes
-                json_push(doc, floats, json_add_float(doc, Float64(p.fs[j])))
-            json_put(doc, row, "inputs", args)
-            json_put(doc, row, "integers", ints)
-            json_put(doc, row, "floats", floats)
-            json_push(doc, rows, row)
-        json_put(doc, report, "nodes", rows)
-        var outputs = json_add_array(doc)
-        for k in range(len(p.outs)):  # driver-loop: over output refs
-            json_push(doc, outputs, json_add_int(doc, p.outs[k]))
-        json_put(doc, report, "outputs", outputs)
-        sink.put_text("report", _json_text(doc, report))
+        # (lane w1213: the body is autograd/program_walk.mojo's, over the one walk that validate reads too)
+        sink.put_text("report", program_inspect_json(s[].programs[s[]._program_index(pid)], a.truthy(0)))
+        return
+    if query == SESSION_Q_PROGRAM_VALIDATE:
+        # validate(*, device=None, mode=None, training=False, wrt=None) (lane w1213): the program's checks without a run,
+        # as JSON (autograd/program_validate.mojo). `wrt` names inputs and parameters; an imported model's inputs have
+        # the names its file declares
+        var names = List[String]()
+        if slot[].kind == SESSION_KIND_IMPORTED:
+            names = _io_names(slot[].io, "inputs")
+        sink.put_text("report", program_validate_json[E](s[], pid, names, a.word(0), a.word(1), a.truthy(2), a.value(3)))
         return
     if query == SESSION_Q_PROGRAM_RUN_IF or query == SESSION_Q_PROGRAM_WHILE_LOOP:
         # run_if(condition, otherwise, *arrays, optimize=False); while_loop(*arrays, condition, max_iterations,

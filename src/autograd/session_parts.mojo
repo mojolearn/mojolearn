@@ -70,6 +70,8 @@ comptime SESSION_Q_PROGRAM_DESCRIBE = 2021
 # lane w683 (Design 1 item 1 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md): Program / ImportedProgram
 # io_layout, the typed descriptors of the inputs and outputs (int64 rows and TEXT names, no JSON)
 comptime SESSION_Q_PROGRAM_IO_LAYOUT = 2022
+# lane w1213: Program / ImportedProgram validate, what a run or a gradient of the program would meet, without running it
+comptime SESSION_Q_PROGRAM_VALIDATE = 2023
 
 #: the owned programs' two operations that are no method (autograd/session_owned_member.mojo): an export block into the
 #: call's `dst`, and the quiet close of a free. Clear of every method's number

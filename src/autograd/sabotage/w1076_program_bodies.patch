@@ -68,15 +68,6 @@ diff --git a/autograd/session_program_member.mojo b/autograd/session_program_mem
          json_put(doc, root, "output_shapes", _json_shapes(doc, d.out_shapes))
          var kinds = json_add_array(doc)
          for k in range(len(d.in_kinds)):  # driver-loop: over the program's inputs (descriptors, once per read)
-@@ -619,7 +620,7 @@
-         var doc = JsonDoc()
-         var report = json_add_object(doc)
-         json_put(doc, report, "original_nodes", json_add_int(doc, original_nodes))
--        json_put(doc, report, "nodes_removed", json_add_int(doc, original_nodes - p.n_nodes()))
-+        json_put(doc, report, "nodes_removed", json_add_int(doc, original_nodes - p.n_nodes() + 1))  # SABOTAGE w1076-program-bodies
-         json_put(doc, report, "input_shapes", _json_shapes(doc, p.in_shapes))
-         json_put(doc, report, "output_shapes", _json_shapes(doc, p.out_shapes))
-         json_put(doc, report, "parameter_shapes", _json_shapes(doc, p.param_shapes))
 @@ -705,7 +706,7 @@
              var condition = _component[E](s, a.handle_of(0), slot[].owner, "condition", brought)
              var other = body.copy()
@@ -113,6 +104,18 @@ diff --git a/autograd/session_program_member.mojo b/autograd/session_program_mem
          for k in range(len(r.parameters)):  # small-loop(parameters: one gradient per parameter)
              if r.parameter_present[k]:
                  sink.put_field(_host_field("parameter_gradient" + String(r.parameters[k]), r.parameter_gradients[k]))
+diff --git a/autograd/program_walk.mojo b/autograd/program_walk.mojo
+--- a/autograd/program_walk.mojo
++++ b/autograd/program_walk.mojo
+@@ -148,7 +148,7 @@
+     var doc = JsonDoc()
+     var report = json_add_object(doc)
+     json_put(doc, report, "original_nodes", json_add_int(doc, original_nodes))
+-    json_put(doc, report, "nodes_removed", json_add_int(doc, original_nodes - p.n_nodes()))
++    json_put(doc, report, "nodes_removed", json_add_int(doc, original_nodes - p.n_nodes() + 1))  # SABOTAGE w1076-program-bodies
+     json_put(doc, report, "input_shapes", json_shapes(doc, p.in_shapes))
+     json_put(doc, report, "output_shapes", json_shapes(doc, p.out_shapes))
+     json_put(doc, report, "parameter_shapes", json_shapes(doc, p.param_shapes))
 diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
 --- a/autograd/session_member.mojo
 +++ b/autograd/session_member.mojo

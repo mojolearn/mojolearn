@@ -1,0 +1,12 @@
+diff --git a/autograd/op_facts.mojo b/autograd/op_facts.mojo
+--- a/autograd/op_facts.mojo
++++ b/autograd/op_facts.mojo
+@@ -53,6 +53,8 @@
+     if code <= 0 or code == 47:
+         return GRAD_UNKNOWN
+     if code <= 76:  # the session's own tensor operations
++        if code == 1:  # SABOTAGE w1213-product-without-a-rule (lane w1213): the matrix product refuses a gradient
++            return GRAD_BARRED
+         if code == 29 or (code >= 58 and code <= 60) or code == 63 or code == 69 or code == 70 or code == 72 or code == 74:
+             # detach; floor, ceil, round; sign; comparisons; and, or, not; argmax; any, all
+             return GRAD_STOPS

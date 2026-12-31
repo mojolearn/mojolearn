@@ -1,0 +1,1018 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""Program.validate: WHAT A RUN OR A GRADIENT OF A PROGRAM WOULD MEET, KNOWN BEFORE ANYTHING RUNS (lane w1213, 2026-12-31;
+docs/ARCHITECTURE.md "Reachable by a program, not only by a person"). It reads the program's words, what each operation
+declares, and what the library answers about a public function; no kernel is launched, no function of the program is
+called, and no tensor is read.
+
+WHERE EACH ANSWER COMES FROM
+  the operations        autograd/program_walk.mojo, the one walk that Program.inspect reads too
+  a gradient, a device  autograd/op_facts.mojo for the session's operations. A public function's: the plan the run itself
+                        would make (`OpsSession._function_plan`: the function found, its arguments bound, where it reads
+                        each array; the session keeps it, so the first run finds it made) and its family's derivative rule,
+                        asked through the rule door as a recorded call asks (`_function_rule`, on a copy of the plan: a
+                        plan that a gradient was asked of would lend its arrays differently at a run that asks none)
+  the graph passes      the passes themselves, each run alone on the captured description (autograd/program_optimize.mojo)
+                        and compared with it: no second statement of what makes an operation eligible
+  verify tests          the catalog's `describe`, called by its path as any caller calls it. This file imports nothing of the
+                        catalog, and without its data the answer is "unknown"
+
+WHAT IS NOT KNOWN IS SAID: "unknown" with its reason in the report's `unknown` list, never a guess. An estimator's gradient
+and where it reads its arrays are its fitted state's answers; another device's library answers for its own functions; and
+a rule that exists may still refuse at the numbers of a call (a solve that did not converge), which only the call can say.
+
+THE CHECKS ARE A TABLE (`program_validate_json`, THE TABLE): one line a check, its name in the report and its function over
+the gathered facts. A new check is a function and a line.
+
+THE ERROR IDENTIFIERS are the library's own names for its refusals, written here as text (`error` of a problem).
+
+COST: its own call; a run, a fit and an inspect do nothing more than before. Host work over the program's words, once a
+call. Serial by nature: each operation's answers follow from those of the operations before it (or, for gradients, after
+it). State: none of its own; the session keeps the function plans it would have made at the first run. Unsafe memory
+operations: the address of the words each of its two C calls writes (`_function_flags`, `_verify_tests`), as core/verify_c.mojo's."""
+from core.column_forward import column_call7
+from core.fn_entry_kit import fn_field_dims
+from core.member_abi import MEMBER_F32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
+from core.native_json_value import (
+    JsonDoc, JSON_ARRAY, json_add_bool, json_add_int, json_add_string, json_add_array, json_add_object, json_push, json_put,
+    json_parse, json_member, json_count, json_kind,
+)
+from core.result_store import result_at
+from core.verify_c import (
+    verify_c_function_call, verify_c_function_find, verify_c_result_free, VERIFY_C_FUNCTION_DESCRIBE, _entry,
+)
+from sequence.exec_trait import Exec
+from autograd.function_args import FN_ARG_INPUT, FN_ARG_CONST, FN_ARG_STATE, FN_ARG_STATE_HELD, FN_ARG_TEXT
+from autograd.function_node import FnPlan, _fn_text
+from autograd.function_node_words import FN_EXTENT_NONE, FnGuard
+from autograd.function_rules import fn_rule_programs, fn_rule_words
+from autograd.member_node import MEMBER_NONE
+from autograd.op_declared import (
+    op_declares, op_family, OPF_FUNCTION, OPD_CHAIN_PAIR, OPD_SHAPE_WORDS, OPD_WORD_MAP, OPC_CHAIN, OPC_COPY, OPC_DETACH,
+    OPC_RESHAPE,
+)
+from autograd.op_facts import (
+    op_answers_ids, op_device_form, op_gradient, op_operand_name, op_reads_back, op_refusal, FORM_GPU_ONLY,
+    GRAD_FLOWS, GRAD_STOPS, GRAD_REFUSED, GRAD_BARRED, GRAD_UNKNOWN,
+)
+from autograd.ops_api import OpsSession
+from autograd.program import OpsProgram, PROGRAM_IN_IDS, PROGRAM_PARAM_WEIGHT, program_refuses_node, same_shape
+from autograd.program_inference_metadata import ProgramOptimization
+from autograd.program_kept import GRAPH_DEFAULT_PASSES, GRAPH_DUPLICATES, GRAPH_STEP_DESCRIPTION
+from autograd.program_optimize import _duplicates, _fuse_chains, _hoist_word_maps, _views, GRAPH_CHAIN_FUSION
+from autograd.program_tools import _same_node
+from autograd.program_walk import ProgramWalk, WALK_SCAN, WALK_SCAN_CKPT, WALK_CHECKPOINT, json_shape
+from autograd.rankn import ShapeN, rn_broadcast
+from autograd.rule_door import RULE_T_SOLVER
+from autograd.session_parts import _json_text
+
+#: the refusals' identifiers (module note, THE ERROR IDENTIFIERS)
+comptime ERROR_GRADIENT: StaticString = "UNSUPPORTED_GRADIENT"
+comptime ERROR_DEVICE: StaticString = "NO_DEVICE_FORM"
+comptime ERROR_OPERATION: StaticString = "UNSUPPORTED_OPERATION"
+comptime ERROR_ARGUMENT: StaticString = "INVALID_ARGUMENT"
+
+#: the node of a function (autograd/function_node_words.mojo OPS_FUNCTION) and of one more output of its call
+comptime _FUNCTION = 310
+comptime _FUNCTION_OUTPUT = 311
+#: a device bit of a function's description (capi/mojolearn_core.h: 1 << MOJOLEARN_DEVICE_GPU)
+comptime _GPU_BIT = 1
+#: core/function_call.mojo FUNCTION_PROCESS_STATE, restated (a session's units compile nothing of the call:
+#: autograd/function_node.mojo): the flag of a function that reads or writes process state
+comptime _PROCESS_STATE = 536870912
+
+
+struct FunctionFacts(Copyable, Movable):
+    """What the library answers about one function's node: the plan of its call, read, and its rule."""
+    var visit: Int
+    var path: String
+    #: why no plan can be made of it (an unknown function, an argument it does not take): the run raises the same words
+    var error: String
+    var member: Bool
+    #: whether this library runs it at all; on its GPU; whether the call itself asks for device='cpu'
+    var served: Bool
+    var kernel: Bool
+    var asks_cpu: Bool
+    #: the array arguments it reads in host memory (a GPU library's answer)
+    var host_arrays: List[String]
+    #: it reads or writes the process's own state, so two equal calls may answer differently
+    var process_state: Bool
+    #: whether it has a derivative rule for these arguments; by argument given as a tensor: its name, the operand it
+    #: is, and what the rule gives it: 1 a gradient, -1 none, 0 not known before the call
+    var rule: Bool
+    var names: List[String]
+    var operands: List[Int]
+    var gives: List[Int]
+    #: what the rule's family adds about it
+    var words: String
+
+    def __init__(out self, visit: Int):
+        self.visit = visit
+        self.path = String("")
+        self.error = String("")
+        self.member = False
+        self.served = True
+        self.kernel = True
+        self.asks_cpu = False
+        self.host_arrays = List[String]()
+        self.process_state = False
+        self.rule = False
+        self.names = List[String]()
+        self.operands = List[Int]()
+        self.gives = List[Int]()
+        self.words = String("")
+
+    def gradient(self, operand: Int) -> Int:
+        """What a backward does with operand `operand` of the function's node (GRAD_*)."""
+        if self.error.byte_length() > 0 or self.member:
+            return GRAD_UNKNOWN
+        if not self.rule:
+            return GRAD_REFUSED
+        var known = False
+        var all_given = True
+        for k in range(len(self.names)):  # small-loop(one function's array arguments)
+            if self.operands[k] != operand:
+                continue
+            known = True
+            if self.gives[k] < 0:
+                return GRAD_REFUSED
+            all_given = all_given and self.gives[k] > 0
+        return GRAD_FLOWS if known and all_given else GRAD_UNKNOWN
+
+
+struct ProgramValidation(Movable):
+    """What was asked, and the facts every check reads. A VALUE here is the program's reference made a place in one list:
+    its inputs, its operations' values, then its parameters (`place`)."""
+    var walk: ProgramWalk
+    var values: Int
+    #: what was asked: the device and the mode in words, whether the device is this library's own
+    var gpu: Bool
+    var here: Bool
+    var identical: Bool
+    var training: Bool
+    #: the values whose gradient is asked, and their names
+    var wanted: List[Int]
+    var wanted_names: List[String]
+    #: by input its name
+    var input_names: List[String]
+    #: by value: it holds integers; its shape, where the program's words say it
+    var ids: List[Bool]
+    var shapes: List[ShapeN]
+    var known: List[Bool]
+    #: by parameter: it is still the tensor that was captured; it holds integers now
+    var live: List[Bool]
+    var parameter_ids: List[Bool]
+    var functions: List[FunctionFacts]
+    #: by visit, its place in `functions` (-1: no function)
+    var function_of: List[Int]
+    #: what a backward does with each recorded reference of the program (GRAD_*), and the operation that reads it
+    var edges: List[Int]
+    var reader: List[Int]
+    #: by value, what a gradient on its way to it meets: an output it reaches by rules alone; the first reference whose
+    #: gradient is refused, is not known, and stops there (-1: none)
+    var flows: List[Bool]
+    var refused: List[Int]
+    var unsure: List[Int]
+    var stopped: List[Int]
+    #: the report's problems and what it does not know, as their JSON rows' parts
+    var problem_error: List[String]
+    var problem_visit: List[Int]
+    var problem_text: List[String]
+    var unknown_check: List[String]
+    var unknown_visit: List[Int]
+    var unknown_text: List[String]
+
+    def __init__(out self, p: OpsProgram):
+        self.walk = ProgramWalk(p)
+        self.walk.nested()
+        self.values = p.n_values()
+        var places = p.n_values() + len(p.params)
+        self.gpu = not MEMBER_ROUTE_COLUMN_HOST
+        self.here = True
+        self.identical = MEMBER_ROUTE_MODE == 1
+        self.training = False
+        self.wanted = List[Int]()
+        self.wanted_names = List[String]()
+        self.input_names = List[String]()
+        self.ids = List[Bool](length=places, fill=False)
+        self.shapes = List[ShapeN](length=places, fill=ShapeN.scalar())
+        self.known = List[Bool](length=places, fill=False)
+        self.live = List[Bool](length=len(p.params), fill=False)
+        self.parameter_ids = List[Bool](length=len(p.params), fill=False)
+        self.functions = List[FunctionFacts]()
+        self.function_of = List[Int](length=self.walk.count(), fill=-1)
+        self.edges = List[Int](length=len(p.args), fill=GRAD_UNKNOWN)
+        self.reader = List[Int](length=len(p.args), fill=0)
+        self.flows = List[Bool](length=places, fill=False)
+        self.refused = List[Int](length=places, fill=-1)
+        self.unsure = List[Int](length=places, fill=-1)
+        self.stopped = List[Int](length=places, fill=-1)
+        self.problem_error = List[String]()
+        self.problem_visit = List[Int]()
+        self.problem_text = List[String]()
+        self.unknown_check = List[String]()
+        self.unknown_visit = List[Int]()
+        self.unknown_text = List[String]()
+
+    def place(self, reference: Int) -> Int:
+        return reference if reference >= 0 else self.values - reference - 1
+
+    def problem(mut self, error: StaticString, visit: Int, var text: String):
+        """One reason the program is not valid as asked; `visit` -1: of the program as a whole."""
+        self.problem_error.append(String(error))
+        self.problem_visit.append(visit)
+        self.problem_text.append(text^)
+
+    def unknown(mut self, check: StaticString, visit: Int, var text: String):
+        self.unknown_check.append(String(check))
+        self.unknown_visit.append(visit)
+        self.unknown_text.append(text^)
+
+    def name_of(self, v: Int) -> String:
+        """What a report calls visit `v`: the function's path, else the operation's name."""
+        if self.function_of[v] >= 0 and self.functions[self.function_of[v]].path.byte_length() > 0:
+            return self.functions[self.function_of[v]].path.copy()
+        return self.walk.op[v].copy()
+
+    # ------------------------------------------------------------ what was asked
+
+    def ask(mut self, input_names: List[String], device: String, mode: String, training: Bool, wrt: SchemaValue) raises:
+        """The call's arguments. After `read_parameters`: the parameters a training trains are the ones that may be."""
+        if device == "gpu" or device == "cpu":
+            self.here = (device == "gpu") == self.gpu
+            self.gpu = device == "gpu"
+        elif device != "None":
+            raise Error("ValueError: device must be 'gpu', 'cpu' or None, got '" + device + "'")
+        if mode == "fast" or mode == "identical":
+            self.identical = mode == "identical"
+        elif mode != "None":
+            raise Error("ValueError: mode must be 'identical', 'fast' or None, got '" + mode + "'")
+        self.training = training
+        var p = self.walk.programs[0].copy()
+        for k in range(p.n_in):  # driver-loop: over the program's inputs (names)
+            self.input_names.append(input_names[k].copy() if k < len(input_names) else String("input") + String(k))
+        var asked = List[String]()
+        if wrt.kind == SCHEMA_VALUE_TEXT:
+            asked = wrt.texts.copy()
+            if len(asked) == 0 and wrt.text.byte_length() > 0:
+                asked.append(wrt.text.copy())  # (one name given alone)
+        elif wrt.kind != SCHEMA_VALUE_NONE and (len(wrt.numbers) > 0 or len(wrt.exact) > 0):
+            raise Error("TypeError: wrt takes a list of names: the program's inputs and parameters, as the report writes them")
+        elif wrt.kind == SCHEMA_VALUE_NONE and training:
+            for j in range(len(p.params)):  # driver-loop: over the program's parameters
+                if not self.parameter_ids[j] and p.param_kind(j) == PROGRAM_PARAM_WEIGHT:
+                    self.wanted.append(self.values + j)
+                    self.wanted_names.append(String("parameter") + String(j))
+        for q in range(len(asked)):  # driver-loop: over the names asked
+            var found = -1
+            for k in range(p.n_in):  # driver-loop: over the program's inputs (names)
+                if self.input_names[k] == asked[q]:
+                    found = k
+            for j in range(len(p.params)):  # driver-loop: over the program's parameters (names)
+                if found < 0 and asked[q] == String("parameter") + String(j):
+                    found = self.values + j
+            if found < 0:
+                var listed = String("")
+                for k in range(p.n_in):  # driver-loop: over the program's inputs (refusal path only)
+                    listed += (", " if k > 0 else "") + self.input_names[k]
+                if len(p.params) > 0:
+                    listed += ", parameter0"
+                if len(p.params) > 1:
+                    listed += String(" to parameter") + String(len(p.params) - 1)
+                raise Error("ValueError: wrt: the program has no input or parameter '" + asked[q] + "' (it has: " + listed + ")")
+            self.wanted.append(found)
+            self.wanted_names.append(asked[q].copy())
+
+    # ------------------------------------------------------------ the facts
+
+    def read_values(mut self):
+        """Which values hold integers, and the shapes the program's words say. First to last operation."""
+        var p = self.walk.programs[0].copy()
+        for k in range(p.n_in):  # driver-loop: over the program's inputs
+            self.ids[k] = p.in_kinds[k] == PROGRAM_IN_IDS
+            self.shapes[k] = p.in_shapes[k]
+            self.known[k] = True
+        for j in range(len(p.params)):  # driver-loop: over the program's parameters
+            self.ids[self.values + j] = self.parameter_ids[j]
+            self.shapes[self.values + j] = p.param_shapes[j]
+            self.known[self.values + j] = True
+        for k in range(len(p.outs)):  # driver-loop: over the program's outputs
+            if p.outs[k] >= p.n_in:
+                self.shapes[p.outs[k]] = p.out_shapes[k]
+                self.known[p.outs[k]] = True
+                if k < len(p.out_ids) and p.out_ids[k] != 0:
+                    self.ids[p.outs[k]] = True
+        for node in range(p.n_nodes()):  # driver-loop: over the operations
+            var held = List[Bool]()
+            for j in range(p.a_at[node], p.a_at[node + 1]):  # driver-loop: over operand references
+                self.reader[j] = node
+                held.append(self.ids[self.place(p.args[j])])
+            var v = p.n_in + node
+            self.ids[v] = self.ids[v] or op_answers_ids(p, node, held)
+            if not self.known[v]:
+                self._shape(p, node)
+
+    def _shape(mut self, p: OpsProgram, node: Int):
+        """The shape of operation `node`'s value where what it declares and its words say it: a map's operand's, a pair's
+        broadcast, a reshape's own words. Any other operation's stays unknown."""
+        var first = p.a_at[node]
+        var operands = p.a_at[node + 1] - first
+        if operands < 1 or not self.known[self.place(p.args[first])]:
+            return
+        var v = p.n_in + node
+        var said = op_declares(p.code[node])
+        var shape = self.shapes[self.place(p.args[first])]
+        if (said & OPD_CHAIN_PAIR) != 0 and operands == 2:
+            var other = self.place(p.args[first + 1])
+            if not self.known[other]:
+                return
+            try:
+                shape = rn_broadcast(shape, self.shapes[other])
+            except:
+                return
+        elif p.code[node] == OPC_RESHAPE and p.i_at[node + 1] - p.i_at[node] == 2:
+            shape = ShapeN.matrix(p.ints[p.i_at[node]], p.ints[p.i_at[node] + 1])
+        elif (said & OPD_SHAPE_WORDS) != 0:  # (the rank-N reshape: a mode word, then the dims)
+            var dims = List[Int]()
+            for i in range(p.i_at[node] + 1, p.i_at[node + 1]):  # small-loop(at most eight axes)
+                if p.ints[i] <= 0:
+                    return
+                dims.append(p.ints[i])
+            if len(dims) == 0 or p.ints[p.i_at[node]] != 0:
+                return
+            try:
+                shape = ShapeN.of(dims)
+            except:
+                return
+        elif not (((said & OPD_WORD_MAP) != 0 and operands == 1) or p.code[node] == OPC_DETACH or p.code[node] == OPC_COPY):
+            return
+        self.shapes[v] = shape
+        self.known[v] = True
+
+    def read_edges(mut self):
+        """What a backward does with every recorded reference of the program."""
+        var p = self.walk.programs[0].copy()
+        # an operation that runs a program of its own refuses a gradient through a function inside it, once it is asked
+        var inside = List[Bool](length=p.n_nodes(), fill=False)
+        for v in range(self.walk.own(), self.walk.count()):  # driver-loop: over the operations of the nested programs
+            var code = self.walk.code(v)
+            var holder = p.code[self.walk.node[v]]
+            if ((code == _FUNCTION or (code >= 246 and code <= 248))
+                    and (holder == WALK_SCAN or holder == WALK_SCAN_CKPT or holder == WALK_CHECKPOINT)):
+                inside[self.walk.node[v]] = True
+        for node in range(p.n_nodes()):  # driver-loop: over the operations
+            for j in range(p.a_at[node], p.a_at[node + 1]):  # driver-loop: over operand references
+                var edge = op_gradient(p, node, j - p.a_at[node])
+                if self.ids[self.place(p.args[j])]:
+                    edge = GRAD_STOPS
+                elif p.code[node] == _FUNCTION and self.function_of[node] >= 0:
+                    edge = self.functions[self.function_of[node]].gradient(j - p.a_at[node])
+                elif p.code[node] == _FUNCTION_OUTPUT:
+                    # one more output of a function's call: a function without a rule is refused at its own node; one
+                    # with a rule binds it for this output when the call has answered
+                    var maker = p.args[j] - p.n_in
+                    if maker >= 0 and self.function_of[maker] >= 0:
+                        ref f = self.functions[self.function_of[maker]]
+                        edge = GRAD_UNKNOWN if f.rule or f.member or f.error.byte_length() > 0 else GRAD_FLOWS
+                elif edge == GRAD_FLOWS and inside[node]:
+                    edge = GRAD_UNKNOWN
+                self.edges[j] = edge
+
+    def read_backward(mut self):
+        """ONE WALK FOR EVERY VALUE, last operation to first: what a gradient from the program's outputs meets on its way to
+        each value. A value's readers stand after it, so its own answer is whole when its operation is reached."""
+        var p = self.walk.programs[0].copy()
+        for k in range(len(p.outs)):  # driver-loop: over the program's outputs
+            var at = self.place(p.outs[k])
+            if not self.ids[at]:
+                self.flows[at] = True
+        var node = p.n_nodes() - 1
+        while node >= 0:  # driver-loop: over the operations, last to first
+            var v = p.n_in + node
+            var reached = self.flows[v] or self.refused[v] >= 0 or self.unsure[v] >= 0
+            for j in range(p.a_at[node], p.a_at[node + 1]):  # driver-loop: over operand references
+                var at = self.place(p.args[j])
+                var edge = self.edges[j]
+                if edge == GRAD_FLOWS:
+                    self.flows[at] = self.flows[at] or self.flows[v]
+                    self.refused[at] = _first(self.refused[at], self.refused[v])
+                    self.unsure[at] = _first(self.unsure[at], self.unsure[v])
+                    self.stopped[at] = _first(self.stopped[at], self.stopped[v])
+                elif edge == GRAD_STOPS:
+                    self.stopped[at] = _first(self.stopped[at], j)
+                elif edge == GRAD_BARRED or (edge == GRAD_REFUSED and reached):
+                    self.refused[at] = _first(self.refused[at], j)
+                elif edge == GRAD_UNKNOWN and reached:
+                    self.unsure[at] = _first(self.unsure[at], j)
+            node -= 1
+
+
+def _first(a: Int, b: Int) -> Int:
+    """The earlier of two references (-1: none), so of the earlier operation."""
+    if a < 0:
+        return b
+    return a if b < 0 else min(a, b)
+
+
+# ---------------------------------------------------------------- the session's answers
+
+
+def read_parameters[E: Exec & Movable & Deinitable](s: OpsSession[E], mut r: ProgramValidation):
+    """Which parameters are still the tensors that were captured, as a run tests them, and which hold integers."""
+    var p = r.walk.programs[0].copy()
+    for j in range(len(p.params)):  # driver-loop: over the program's parameters
+        try:
+            var slot = s._slot(p.params[j])
+            r.live[j] = s.owned[slot] != 0 and same_shape(s.shapes[slot], p.param_shapes[j])
+            r.parameter_ids[j] = s.int_words[slot]
+        except:
+            pass  # (a freed tensor: not live)
+
+
+def _function_flags(function: Int) raises -> Int:
+    """The flags word of function `function` (mojolearn_function_describe): whether it reads or writes process state."""
+    var words = List[Int64](length=1, fill=Int64(0))
+    var rc = column_call7(_entry(VERIFY_C_FUNCTION_DESCRIBE), function, 0, 0, 0, 0, 0, Int(words.unsafe_ptr()))
+    var flags = Int(words[0])
+    _ = len(words)  # written through its address above
+    return flags if rc == 0 else 0
+
+
+def read_functions[E: Exec & Movable & Deinitable](mut s: OpsSession[E], mut r: ProgramValidation) raises:
+    """The facts of every function's node, the ones of the programs that operations hold included."""
+    for v in range(r.walk.count()):  # driver-loop: over the operations
+        if r.walk.code(v) != _FUNCTION:
+            continue
+        var f = FunctionFacts(v)
+        try:
+            _read_function(s, r, v, f)
+        except error:
+            f.error = String(error)
+        r.function_of[v] = len(r.functions)
+        r.functions.append(f^)
+
+
+def _read_function[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], r: ProgramValidation, v: Int, mut f: FunctionFacts,
+) raises:
+    var words = r.walk.ints_of(v)
+    var at = 3
+    f.path = _fn_text(words, at, "the function's path")
+    var which = s.fnn.find(words)
+    if which < 0:
+        # the plan the program's first run would make, by the same call, kept for it
+        var made = s._function_plan(words)
+        which = s.fnn.add(made^)
+    var plan = s.fnn.plans[which].copy()
+    f.member = plan.member.kind != MEMBER_NONE
+    if f.member:
+        return
+    f.served = plan.devices != 0
+    f.kernel = (plan.devices & _GPU_BIT) != 0
+    for j in range(len(plan.keys)):  # small-loop(the function's named values)
+        if plan.keys[j] == "device" and plan.values[j].kind == SCHEMA_VALUE_TEXT and plan.values[j].text == "cpu":
+            f.asks_cpu = True
+    f.process_state = (_function_flags(plan.function) & _PROCESS_STATE) != 0
+    comptime if E.IS_DEVICE:
+        for k in range(len(plan.array_keys)):  # small-loop(the function's array arguments)
+            var form = plan.args.forms[k]
+            if (form == FN_ARG_CONST or form == FN_ARG_STATE or form == FN_ARG_STATE_HELD or form == FN_ARG_TEXT
+                    or plan.reads(k) != 0):
+                continue  # (numbers of the call and texts are no tensor of the session)
+            if plan.array_keys[k] not in f.host_arrays:
+                f.host_arrays.append(plan.array_keys[k].copy())
+    if len(r.wanted) == 0:
+        return
+    s._function_rule(plan)  # (`plan` is this call's own copy)
+    f.rule = plan.rule >= 0
+    for k in range(len(plan.array_keys)):  # small-loop(the function's array arguments)
+        if plan.args.forms[k] == FN_ARG_INPUT:
+            f.names.append(plan.array_keys[k].copy())
+            f.operands.append(plan.array_inputs[k])
+            f.gives.append(0 if f.rule else -1)
+    var arrays = len(f.names)
+    for j in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values)
+        f.names.append(plan.keys[plan.args.value_at[j]].copy())
+        f.operands.append(plan.args.value_inputs[j])
+        f.gives.append(0 if f.rule else -1)
+    try:
+        f.words = fn_rule_words(plan.name)
+    except:
+        f.words = String("")
+    if f.rule and arrays == len(f.names):
+        _ask_rule(r, v, plan, f)
+
+
+def _ask_rule(r: ProgramValidation, v: Int, plan: FnPlan, mut f: FunctionFacts):
+    """WHICH ARGUMENTS THE RULE SERVES: the rule is bound once for each argument alone, as a call whose only gradient is
+    that argument's binds it (autograd/ops_api.mojo `_function_bound`), and its programs are dropped. An argument it does
+    not serve while it serves another is one it has no derivative for. Where the binding reads what only a call knows (an
+    operand's shape the words do not say, a solver's step count, which output answers), every answer stays 0."""
+    if (r.walk.holder[v] != 0 or plan.extent_kind != FN_EXTENT_NONE or (plan.rule_traits & RULE_T_SOLVER) != 0
+            or (plan.primary < 0 and len(plan.out_names) != 1)):
+        return
+    var p = r.walk.programs[0].copy()
+    var node = r.walk.at[v]
+    var shapes = List[ShapeN]()
+    var ids = List[Bool]()
+    var whole = ShapeN.scalar()
+    var answer_known = r.known[p.n_in + node]
+    try:
+        for j in range(p.a_at[node], p.a_at[node + 1]):  # driver-loop: over operand references
+            var at = r.place(p.args[j])
+            if not r.known[at]:
+                return
+            shapes.append(r.shapes[at])
+            ids.append(r.ids[at])
+        var numbers = plan.args.rule_numbers()
+        for k in range(len(numbers)):  # small-loop(the call's arrays of numbers)
+            shapes.append(ShapeN.of(fn_field_dims(numbers[k])))
+            ids.append(False)
+        if answer_known:
+            whole = r.shapes[p.n_in + node]
+        else:
+            # (an elementwise function's answer; for another a stand-in, which decides no argument against another)
+            for k in range(len(shapes)):  # small-loop(the operands)
+                whole = rn_broadcast(whole, shapes[k])
+    except:
+        return
+    var served = 0
+    var why = String("")
+    for k in range(len(f.names)):  # small-loop(the arguments given as tensors)
+        if ids[f.operands[k]]:
+            continue
+        var needs = List[Bool](length=len(shapes), fill=False)
+        needs[f.operands[k]] = True
+        var forward = OpsProgram()
+        var backward = OpsProgram()
+        var saved = List[Int]()
+        var guard = FnGuard()
+        try:
+            if fn_rule_programs(plan.rule, plan.name, plan.arguments, plan.keys, plan.values, plan.array_keys,
+                                plan.array_inputs, shapes, ids, needs, max(plan.primary, 0), MEMBER_F32, whole, 0, forward,
+                                backward, saved, guard):
+                f.gives[k] = 1
+                served += 1
+            else:
+                f.gives[k] = -1
+                if guard.text.byte_length() > 0:
+                    why = guard.text.copy()
+        except:
+            f.gives[k] = 0
+    if served == 0 and (why.byte_length() == 0 or not answer_known):
+        # it served none, and said no reason or was asked with a stand-in: what it lacks may be the call's own
+        for k in range(len(f.gives)):  # small-loop(the arguments given as tensors)
+            f.gives[k] = 0
+    elif why.byte_length() > 0:
+        f.words = String(": ") + why + f.words
+
+
+# ---------------------------------------------------------------- the checks (module note, THE CHECKS ARE A TABLE)
+
+
+def _at_visit(r: ProgramValidation, mut doc: JsonDoc, row: Int, v: Int):
+    """The operation a row is about: its number in the program and its name; null of the program as a whole."""
+    if v < 0:
+        return
+    json_put(doc, row, "node", json_add_int(doc, r.walk.node[v]))
+    json_put(doc, row, "op", json_add_string(doc, r.name_of(v)))
+
+
+def check_admission(mut r: ProgramValidation, mut doc: JsonDoc) -> Int:
+    """valid: every operation is one the run would admit on the device asked, and every parameter is still there. Its
+    entry is settled last (`program_validate_json`): a gradient that is refused makes the request not valid too."""
+    var p = r.walk.programs[0].copy()
+    for j in range(len(p.params)):  # driver-loop: over the program's parameters
+        if not r.live[j]:
+            r.problem(ERROR_ARGUMENT, -1, String("parameter") + String(j) + " was freed, or no longer has the shape it was "
+                      + "captured with: the run refuses it")
+    for q in range(len(r.walk.damaged)):  # driver-loop: over the operations whose own program cannot be read
+        var where = r.walk.damaged[q]  # (a copy first: `problem` takes `r` mutably)
+        r.problem(ERROR_OPERATION, where, r.walk.damage[q].copy())
+    for v in range(r.walk.count()):  # driver-loop: over the operations
+        var code = r.walk.code(v)
+        var h = r.walk.holder[v]
+        var k = r.walk.at[v]
+        if (code <= 0 or r.walk.op[v].startswith("op_")
+                or program_refuses_node(code, r.walk.programs[h].a_at[k + 1] - r.walk.programs[h].a_at[k])):
+            r.problem(ERROR_OPERATION, v, String("operation code ") + String(code) + " is none a program can run")
+        elif not r.gpu and op_device_form(code) == FORM_GPU_ONLY:
+            r.problem(ERROR_DEVICE, v, r.walk.op[v] + " runs on a GPU alone; it has no CPU form")
+        elif r.function_of[v] >= 0:
+            var f = r.functions[r.function_of[v]].copy()
+            if f.error.byte_length() > 0:
+                r.problem(ERROR_OPERATION, v, f.error.copy())
+            elif not r.here:
+                r.unknown("valid", v, String("whether the other device's library runs ") + f.path + " is that library's answer: "
+                          + "validate the program in a session of that device")
+            elif not f.member and not f.served and not r.gpu:
+                r.problem(ERROR_DEVICE, v, f.path + " has no CPU form in this library")
+    return json_add_bool(doc, True)
+
+
+def check_gradients(mut r: ProgramValidation, mut doc: JsonDoc) -> Int:
+    """gradients: for each input or parameter asked, whether a gradient of the outputs reaches it, and if not, at which
+    operation it ends and which arguments of that operation do have a rule."""
+    var rows = json_add_array(doc)
+    var p = r.walk.programs[0].copy()
+    if r.training and len(p.outs) != 1:
+        r.problem(ERROR_ARGUMENT, -1, String("training takes a program of one output, which the loss reads; this one has ")
+                  + String(len(p.outs)))
+    if r.training and len(r.wanted) == 0:
+        r.problem(ERROR_ARGUMENT, -1, String("training names no floating-point parameter of the program to train"))
+    for q in range(len(r.wanted)):  # driver-loop: over the gradients asked
+        var at = r.wanted[q]
+        var row = json_add_object(doc)
+        json_put(doc, row, "of", json_add_string(doc, r.wanted_names[q]))
+        json_put(doc, row, "shape", json_shape(doc, r.shapes[at]))
+        var status: StaticString = "unused"
+        var ends = -1
+        var why = String("no output of the program depends on it")
+        if r.ids[at]:
+            status = "no"
+            why = String("it holds integers, which take no gradient")
+        elif at >= r.values and p.param_kind(at - r.values) != PROGRAM_PARAM_WEIGHT:
+            status = "no"
+            why = String("it is state that the program writes in place, which takes no gradient")
+        elif r.refused[at] >= 0:
+            status = "no"
+            ends = r.refused[at]
+            why = _refusal(r, p, ends)
+        elif r.unsure[at] >= 0:
+            status = "unknown"
+            ends = r.unsure[at]
+            why = _unsure(r, p, ends)
+        elif r.flows[at]:
+            status = "yes"
+            why = String("")
+        elif r.stopped[at] >= 0:
+            status = "zero"
+            ends = r.stopped[at]
+            why = String("the operation passes no gradient back to this argument, so the gradient is zero")
+        json_put(doc, row, "status", json_add_string(doc, String(status)))
+        if ends >= 0:
+            var node = r.reader[ends]
+            _at_visit(r, doc, row, node)
+            json_put(doc, row, "argument", json_add_string(doc, _argument(r, p, ends)))
+            json_put(doc, row, "arguments_with_rules", _served(r, p, node, doc))
+        if why.byte_length() > 0:
+            json_put(doc, row, "why", json_add_string(doc, why))
+        json_push(doc, rows, row)
+        var where = -1  # (copies first: `problem` and `unknown` take `r` mutably)
+        if ends >= 0:
+            where = r.reader[ends]
+        var said = r.wanted_names[q] + ": " + why
+        if status == "no":
+            r.problem(ERROR_GRADIENT, where, said^)
+        elif status == "unknown":
+            r.unknown("gradients", where, said^)
+    return rows
+
+
+def _argument(r: ProgramValidation, p: OpsProgram, reference: Int) -> String:
+    """The name of the argument that recorded reference `reference` is of its operation."""
+    var node = r.reader[reference]
+    var operand = reference - p.a_at[node]
+    if r.function_of[node] < 0:
+        return op_operand_name(p.code[node], operand)
+    ref f = r.functions[r.function_of[node]]
+    var named = String("")
+    for k in range(len(f.names)):  # small-loop(one function's arguments): the one it has no rule for, if one is
+        if f.operands[k] == operand and (named.byte_length() == 0 or f.gives[k] < 0):
+            named = f.names[k].copy()
+    return named^ if named.byte_length() > 0 else String("operand ") + String(operand)
+
+
+def _served(r: ProgramValidation, p: OpsProgram, node: Int, mut doc: JsonDoc) -> Int:
+    """The arguments of operation `node` that a gradient does reach, by name."""
+    var names = json_add_array(doc)
+    if r.function_of[node] >= 0:
+        ref f = r.functions[r.function_of[node]]
+        for k in range(len(f.names)):  # small-loop(one function's arguments)
+            if f.gives[k] > 0:
+                json_push(doc, names, json_add_string(doc, f.names[k]))
+        return names
+    for j in range(p.a_at[node], p.a_at[node + 1]):  # driver-loop: over operand references
+        if r.edges[j] == GRAD_FLOWS:
+            json_push(doc, names, json_add_string(doc, op_operand_name(p.code[node], j - p.a_at[node])))
+    return names
+
+
+def _refusal(r: ProgramValidation, p: OpsProgram, reference: Int) -> String:
+    var node = r.reader[reference]
+    if r.function_of[node] < 0:
+        return op_refusal(p.code[node])
+    ref f = r.functions[r.function_of[node]]
+    var said = (String("the function has no derivative rule for this argument") if f.rule
+                else String("the function has no derivative rule for these arguments"))
+    return (said + f.words + ". Give it a detached tensor (Session.detach) to use its result as a constant, or define the "
+            + "rule with Session.custom_op")
+
+
+def _unsure(r: ProgramValidation, p: OpsProgram, reference: Int) -> String:
+    var node = r.reader[reference]
+    if p.code[node] == _FUNCTION_OUTPUT:
+        return String("the function's derivative rule for this output is bound when the call has answered")
+    if r.function_of[node] < 0:
+        if op_gradient(p, node, reference - p.a_at[node]) == GRAD_FLOWS:
+            return String("the program this operation runs holds a function or a random draw, which carries no gradient there: a "
+                          + "backward is refused if its input depends on this argument")
+        return String("what a backward does with this argument is not stated for the operation")
+    ref f = r.functions[r.function_of[node]]
+    if f.error.byte_length() > 0:
+        return String("the call itself is refused: ") + f.error
+    if f.member:
+        return String("an estimator's derivative depends on what it was fitted on, which its call decides")
+    return String("the function has a derivative rule; whether it serves this argument is decided when the call has answered") + f.words
+
+
+def check_host_crossings(mut r: ProgramValidation, mut doc: JsonDoc) -> Int:
+    """host_crossings: the operations that would read a GPU's words back, or run on the host, in a run on a GPU. Empty for a
+    run on the CPU, whose memory is the host's. The inputs' upload and the outputs' way home are every run's."""
+    var rows = json_add_array(doc)
+    if not r.gpu:
+        return rows
+    for v in range(r.walk.count()):  # driver-loop: over the operations
+        var kind: StaticString = ""
+        var why = op_reads_back(r.walk.programs[r.walk.holder[v]], r.walk.at[v])
+        var arrays = List[String]()
+        if why.byte_length() > 0:
+            kind = "check"
+        elif r.function_of[v] >= 0:
+            var f = r.functions[r.function_of[v]].copy()
+            if f.error.byte_length() > 0:
+                continue
+            if f.member:
+                r.unknown("host_crossings", v, String("where an estimator reads its arrays is its state's answer, given when it runs"))
+            elif f.asks_cpu:
+                kind = "call"
+                why = String("the call asks for device='cpu'")
+            elif not r.here:
+                r.unknown("host_crossings", v, String("where ") + f.path + " runs is the GPU library's answer: validate the program in "
+                          + "a session of that device")
+            elif not f.kernel:
+                kind = "call"
+                why = String("this library has no GPU kernel of ") + f.path + ": the CPU library beside it runs the call"
+            elif len(f.host_arrays) > 0:
+                kind = "arrays"
+                why = String("the function reads these arrays in host memory")
+                arrays = f.host_arrays.copy()
+        if kind.byte_length() == 0:
+            continue
+        var row = json_add_object(doc)
+        _at_visit(r, doc, row, v)
+        json_put(doc, row, "kind", json_add_string(doc, String(kind)))
+        if len(arrays) > 0:
+            var names = json_add_array(doc)
+            for k in range(len(arrays)):  # small-loop(one function's array arguments)
+                json_push(doc, names, json_add_string(doc, arrays[k]))
+            json_put(doc, row, "arrays", names)
+        json_put(doc, row, "why", json_add_string(doc, why))
+        json_push(doc, rows, row)
+    return rows
+
+
+def check_guarantees(mut r: ProgramValidation, mut doc: JsonDoc) -> Int:
+    """guarantees: whether the same inputs give the same bits on every vendor's GPU and on the CPU, and what breaks it."""
+    var row = json_add_object(doc)
+    var broken = json_add_array(doc)
+    var kept = r.identical
+    for q in range(len(r.functions)):  # driver-loop: over the program's functions
+        if r.functions[q].process_state:
+            kept = False
+            var one = json_add_object(doc)
+            _at_visit(r, doc, one, r.functions[q].visit)
+            json_put(doc, one, "why", json_add_string(doc, "it reads or writes the process's own state, so two equal calls may "
+                                                           + "answer differently"))
+            json_push(doc, broken, one)
+    json_put(doc, row, "identical", json_add_bool(doc, kept))
+    json_put(doc, row, "broken_by", broken)
+    if not r.identical:
+        json_put(doc, row, "why", json_add_string(doc, "mode 'fast' promises no bits: every operation of the program may answer "
+                                                       + "other last places on another device"))
+    return row
+
+
+def check_unverified(mut r: ProgramValidation, mut doc: JsonDoc) -> Int:
+    """unverified: the program's operations no verify test covers, as the catalog's data says; "unknown" without it."""
+    var catalog = -1
+    try:
+        catalog = verify_c_function_find("catalog.describe")
+    except:
+        return json_add_string(doc, "unknown")
+    var rows = json_add_array(doc)
+    var asked = Dict[String, Int]()
+    for v in range(r.walk.count()):  # driver-loop: over the operations: each name asked once
+        var path = r.name_of(v)
+        if op_family(r.walk.code(v)) != OPF_FUNCTION:
+            path = String("Session.") + path
+        elif r.walk.code(v) != _FUNCTION:
+            continue  # (one more output of a function already asked)
+        if path in asked:
+            continue
+        asked[path] = v
+        var tests = _verify_tests(catalog, path)
+        if tests == 0:
+            json_push(doc, rows, json_add_string(doc, path))
+        elif tests < 0:
+            r.unknown("unverified", v, String("the catalog has no entry ") + path)
+    return rows
+
+
+def _verify_tests(catalog: Int, path: String) -> Int:
+    """How many verify tests the catalog lists for `path`, -1 when it has no such entry."""
+    var tests = -1
+    try:
+        var keys: List[String] = [String("path")]
+        var values = List[SchemaValue]()
+        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path.copy()))
+        var scalars = List[Float64](length=1, fill=0.0)
+        var handle = verify_c_function_call(catalog, keys, values, List[String](), List[Int](), List[Int64](), List[Int](),
+                                            List[Int64](), Int(scalars.unsafe_ptr()), 0)
+        _ = len(scalars)  # written through its address during the call
+        var raw = List[UInt8]()
+        try:
+            var kept = result_at(handle)
+            if len(kept[].arrays) > 0:
+                for b in range(len(kept[].arrays[0].data)):  # small-loop(one catalog entry's bytes)
+                    if kept[].arrays[0].data[b] == UInt8(0):
+                        break
+                    raw.append(kept[].arrays[0].data[b])
+        finally:
+            verify_c_result_free(handle)
+        var entry = JsonDoc()
+        var root = json_parse(entry, raw)
+        var listed = json_member(entry, root, "verify")
+        if listed >= 0 and json_kind(entry, listed) == JSON_ARRAY:
+            tests = json_count(entry, listed)
+    except:
+        tests = -1
+    return tests
+
+
+def check_peak_memory(mut r: ProgramValidation, mut doc: JsonDoc) -> Int:
+    """peak_memory: not known yet. The place where the training step's record (autograd/program_optimize.mojo
+    `step_record`: which value is held, and until which operation) will answer, with `ProgramValidation.shapes`."""
+    return json_add_string(doc, "unknown")
+
+
+# ---- fusion: each graph pass run alone on the captured description
+
+
+def _nodes(mut doc: JsonDoc, listed: List[Int]) -> Int:
+    var rows = json_add_array(doc)
+    for k in range(len(listed)):  # driver-loop: over the operations listed
+        json_push(doc, rows, json_add_int(doc, listed[k]))
+    return rows
+
+
+def _pass_row(mut doc: JsonDoc, rows: Int, plan: ProgramOptimization, listed: List[Int], in_optimize: Bool, by_default: Bool) -> Int:
+    """One pass's row: its name, the operations it would rewrite, and where this build has it on: in run(optimize=True), in
+    a run as it is by default, and in a fit's step."""
+    var row = json_add_object(doc)
+    json_put(doc, row, "pass", json_add_string(doc, plan.pass_names[len(plan.pass_names) - 1]))
+    json_put(doc, row, "nodes", _nodes(doc, listed))
+    json_put(doc, row, "on_with_optimize", json_add_bool(doc, in_optimize))
+    json_put(doc, row, "on_by_default", json_add_bool(doc, by_default))
+    json_put(doc, row, "on_in_fit", json_add_bool(doc, by_default and GRAPH_STEP_DESCRIPTION))
+    json_push(doc, rows, row)
+    return row
+
+
+def _node_args(p: OpsProgram, node: Int) -> List[Int]:
+    var args = List[Int]()
+    for j in range(p.a_at[node], p.a_at[node + 1]):  # driver-loop: over operand references
+        args.append(p.args[j])
+    return args^
+
+
+def check_fusion(mut r: ProgramValidation, mut doc: JsonDoc) -> Int:
+    """fusion: which operations each graph pass would rewrite, by the pass's name, and where the pass is on in this build.
+    With `training` the passes keep off every value a gradient flows through, as a fit's step does."""
+    var p = r.walk.programs[0].copy()
+    var n = p.n_nodes()
+    var rows = json_add_array(doc)
+    var trainable = List[Bool]()
+    if r.training:
+        trainable = List[Bool](length=len(p.params), fill=False)
+        for q in range(len(r.wanted)):  # driver-loop: over the gradients asked
+            if r.wanted[q] >= r.values:
+                trainable[r.wanted[q] - r.values] = True
+    for which in range(2):  # small-loop(the two rewrites of views: reshapes, then axis orders)
+        var plan = ProgramOptimization(p)
+        var removable = List[Bool](length=n, fill=False)
+        _views(plan, removable, which == 0, trainable)
+        var listed = List[Int]()
+        for k in range(n):  # driver-loop: over the operations: a rewritten one, or one it was read through
+            if removable[k] or not _same_node(p, k, plan.program, k, _node_args(p, k)):
+                listed.append(k)
+        _ = _pass_row(doc, rows, plan, listed, True, GRAPH_DEFAULT_PASSES)
+    var hoisted = ProgramOptimization(p)
+    _hoist_word_maps(hoisted, trainable)
+    var moved = List[Int]()
+    for k in range(len(hoisted.source_nodes)):  # driver-loop: over the operations, in the order the pass leaves
+        if hoisted.source_nodes[k] != k:
+            moved.append(hoisted.source_nodes[k])
+    _ = _pass_row(doc, rows, hoisted, moved, True, GRAPH_DEFAULT_PASSES)
+    var once = ProgramOptimization(p)
+    _duplicates(once, trainable)
+    var stays = _kept_nodes(once, n)
+    var repeats = List[Int]()
+    for k in range(n):  # driver-loop: over the operations: the ones an earlier equal one stands for
+        if not stays[k]:
+            repeats.append(k)
+    _ = _pass_row(doc, rows, once, repeats, True, GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES)
+    var chained = ProgramOptimization(p)
+    _fuse_chains(chained, trainable)
+    var left = _kept_nodes(chained, n)
+    var steps = List[Int]()
+    var chains = json_add_array(doc)
+    for k in range(chained.program.n_nodes()):  # driver-loop: over the operations the pass leaves
+        if chained.program.code[k] != OPC_CHAIN:
+            continue
+        # the chain ends at its source operation; the step before each step is the one operand that went
+        var members = List[Int]()
+        var at = chained.source_nodes[k]
+        while at >= 0:  # driver-loop: over one chain's steps, last to first (each reads values before it, so it ends)
+            members.append(at)
+            var before = -1
+            for j in range(p.a_at[at], p.a_at[at + 1]):  # small-loop(a step's one or two operands)
+                var maker = p.args[j] - p.n_in
+                if maker >= 0 and not left[maker]:
+                    before = maker
+            at = before
+        members.reverse()
+        for i in range(len(members)):  # small-loop(a chain's steps)
+            steps.append(members[i])
+        json_push(doc, chains, _nodes(doc, members))
+    var row = _pass_row(doc, rows, chained, steps, GRAPH_CHAIN_FUSION, GRAPH_CHAIN_FUSION and GRAPH_DEFAULT_PASSES)
+    json_put(doc, row, "chains", chains)
+    return rows
+
+
+def _kept_nodes(plan: ProgramOptimization, n: Int) -> List[Bool]:
+    """By operation of the captured program: whether the pass left it."""
+    var kept = List[Bool](length=n, fill=False)
+    for k in range(len(plan.source_nodes)):  # driver-loop: over the operations the pass leaves
+        kept[plan.source_nodes[k]] = True
+    return kept^
+
+
+# ---------------------------------------------------------------- the report
+
+
+def _problem_rows(r: ProgramValidation, mut doc: JsonDoc) -> Int:
+    var rows = json_add_array(doc)
+    for q in range(len(r.problem_error)):  # driver-loop: over the report's problems
+        var row = json_add_object(doc)
+        json_put(doc, row, "error", json_add_string(doc, r.problem_error[q]))
+        _at_visit(r, doc, row, r.problem_visit[q])
+        json_put(doc, row, "message", json_add_string(doc, r.problem_text[q]))
+        json_push(doc, rows, row)
+    return rows
+
+
+def _unknown_rows(r: ProgramValidation, mut doc: JsonDoc) -> Int:
+    var rows = json_add_array(doc)
+    for q in range(len(r.unknown_check)):  # driver-loop: over what the report does not know
+        var row = json_add_object(doc)
+        json_put(doc, row, "check", json_add_string(doc, r.unknown_check[q]))
+        _at_visit(r, doc, row, r.unknown_visit[q])
+        json_put(doc, row, "why", json_add_string(doc, r.unknown_text[q]))
+        json_push(doc, rows, row)
+    return rows
+
+
+def program_validate_json[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], pid: Int, input_names: List[String], device: String, mode: String, training: Bool, wrt: SchemaValue,
+) raises -> String:
+    """Program.validate(*, device=None, mode=None, training=False, wrt=None) of program `pid`, as JSON text.
+    `input_names`: an imported model's declared input names (empty: input0, input1, ...); `device`, `mode`: the words
+    given, "None" for the library's own; `wrt`: the names whose gradient is asked."""
+    var r = ProgramValidation(s.programs[s._program_index(pid)])
+    read_parameters(s, r)
+    r.ask(input_names, device, mode, training, wrt)
+    r.read_values()
+    read_functions(s, r)
+    if len(r.wanted) > 0:
+        r.read_edges()
+        r.read_backward()
+    var doc = JsonDoc()
+    var report = json_add_object(doc)
+    # THE TABLE: a check is a line here, (its name in the report, its function over the facts)
+    json_put(doc, report, "valid", check_admission(r, doc))
+    json_put(doc, report, "device", json_add_string(doc, "gpu" if r.gpu else "cpu"))
+    json_put(doc, report, "mode", json_add_string(doc, "identical" if r.identical else "fast"))
+    json_put(doc, report, "gradients", check_gradients(r, doc))
+    json_put(doc, report, "host_crossings", check_host_crossings(r, doc))
+    json_put(doc, report, "fusion", check_fusion(r, doc))
+    json_put(doc, report, "guarantees", check_guarantees(r, doc))
+    json_put(doc, report, "unverified", check_unverified(r, doc))
+    json_put(doc, report, "peak_memory", check_peak_memory(r, doc))
+    # what the checks found: a name already in the report keeps its place and takes the new value
+    json_put(doc, report, "valid", json_add_bool(doc, len(r.problem_error) == 0))
+    json_put(doc, report, "problems", _problem_rows(r, doc))
+    json_put(doc, report, "unknown", _unknown_rows(r, doc))
+    return _json_text(doc, report)
