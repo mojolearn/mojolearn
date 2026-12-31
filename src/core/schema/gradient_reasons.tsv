@@ -119,7 +119,6 @@ optim.SGD	owed	the parameters after a step, in those before it, the gradient and
 optim.lr_scheduler.*	undefined	it takes a step's number; the rates are settings
 tokenizer.*	text	texts and token ids
 # ---- estimators: the rows they were fitted on
-manifold.TSNE	owed	the embedding of the fitted rows: a minimum of the divergence, or its steps one by one
 manifold.UMAP	draw	a row's place is the end of drawn steps of attraction and repulsion
 CrostonClassic	undefined	an observation of 0 is no demand: the forecast jumps at the zeros its series are made of
 CrostonOptimized	undefined	an observation of 0 is no demand: the forecast jumps at the zeros its series are made of
@@ -506,7 +505,7 @@ special.roots_legendre	undefined	it takes an order
 special.roots_sh_cheby*	undefined	it takes an order
 special.roots_sh_legendre	undefined	it takes an order
 # ---- lane w1249: iterations and compositions whose state does not show what a rule must read
-AlternatingLeastSquares	owed	the factors in the ratings: least squares turn by turn from a drawn start, which the state does not show
+AlternatingLeastSquares	undefined	a rating of 0 is no interaction: the factors jump at the zeros the ratings are made of
 Harmony	owed	the corrected rows in the rows: a clustering's soft memberships and a ridge correction, pass by pass
 # ---- functions: files, a table of constants, the coordinates of pictures
 constants.precision	undefined	it takes a name

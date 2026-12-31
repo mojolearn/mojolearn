@@ -21,6 +21,8 @@ DiffusionMap.embedding_|fitted|||diffusion
 DiffusionMap.eigenvalues_,DiffusionMap.pseudotime|fitted||#eigenvalues_|diffusion
 MDS.embedding_|fitted||metric_mds,metric,metric_params|scaled
 MDS.stress_|fitted||metric_mds,metric,metric_params,n_components,normalized_stress|scaled
+TSNE.embedding_|fitted||perplexity,method,metric|neighbours
+TSNE.kl_divergence_|fitted||perplexity,method,metric,n_components|neighbours
 """
 
 
@@ -36,7 +38,7 @@ struct MapRules(MemberFamily):
     @staticmethod
     def through() -> String:
         return String("SpectralEmbedding.embedding_ and SpectralClustering.embedding_ (affinity 'rbf' or 'precomputed'), DiffusionMap's ") + (
-            "embedding_, eigenvalues_ and pseudotime, MDS.embedding_ and MDS.stress_ (metric), fitted by fit(X) on at most 511 rows: "
+            "embedding_, eigenvalues_ and pseudotime, MDS.embedding_ and MDS.stress_ (metric), TSNE.embedding_ and TSNE.kl_divergence_ (Euclid's, at a minimum), fitted by fit(X) on at most 511 rows: "
             "the embedding is of those rows alone")
 
     @staticmethod

@@ -11,6 +11,7 @@ are decomposition/rules_embeddings.mojo's, after the graph each class makes of i
         embedding_    T's eigenvectors v; eigenvalues_   v' T v
         pseudotime    D_i / max D, D_i^2 = sum_l (e_l / (1 - e_l))^2 (v_il - v_rl)^2 from the root r (e_l >= 0.9994: the factor 1)
   MDS.embedding_, MDS.stress_     smacof's, of the rows' Euclidean distances, or of the dissimilarities given
+  TSNE.embedding_, TSNE.kl_divergence_     by the conditions of the divergence's minimum (decomposition/rules_neighbour_places.mojo)
 
 REFUSED in words: what those statements refuse (two eigenvalues that are one, a fit that did not converge, more rows than 511), and a
 pseudotime two of whose rows stand at 0.
@@ -22,6 +23,7 @@ from autograd.function_rule_state import RuleStatement, stated_checked
 from autograd.member_family import MEMBER_FIT_ROWS, member_fit_tensors
 from autograd.rule_door import RULE_FIT_X
 from decomposition.rules_embeddings import eigenvectors_of, laplacian_vectors, scaled_places
+from decomposition.rules_neighbour_places import neighbour_places
 
 comptime _MOST_ROWS = 511
 comptime _MOST_VALUES = 67108864
@@ -42,7 +44,7 @@ def maps_reads(call: RuleCall, word: String, mut names: List[String], mut dims: 
             return False
         names.append(String("embedding_"))
         dims.append([n, k])
-    elif call.name == "MDS.stress_":
+    elif call.name == "MDS.stress_" or call.name == "TSNE.kl_divergence_":
         names.append(String("embedding_"))
         dims.append([n, call.whole("n_components", 2)])
     return True
@@ -57,6 +59,8 @@ def maps_state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int
         return _by_laplacian(call, s, x)
     if word == "diffusion":
         return _by_diffusion(call, s, x)
+    if word == "neighbours":
+        return neighbour_places(call, s, x)
     return _by_scaling(call, s, x)
 
 

@@ -261,14 +261,26 @@ def scaled_places(mut s: RuleStatement, t: Int, known: Int, stress: Bool) raises
         var made = s.p.scale(s.total(s.p.mul(short, short)), Float32(0.5))
         stated_checked(s, made, s.answer, "0.0001")
         return made
-    # H: the block of rows i and j is -[(1 - t / d) I + t / d^3 u u'], u = y_i - y_j; the diagonal's makes the sum 0
+    return free_places(s, known, share, s.p.div(ratio, s.p.mul(far, far)), -1, pull)
+
+
+def free_places(mut s: RuleStatement, known: Int, share: Int, bend: Int, beside: Int, pull: Int) raises -> Int:
+    """The places `known` (n, d) at which the n d numbers `pull` are 0, moving as `pull` does with `known` held. pull_i = sum over j of
+    a_ij (y_i - y_j), a symmetric (n, n) and 0 on the diagonal, with the derivative in the places
+      sum over j of (a_ij I + b_ij u u')(dy_i - dy_j) + `beside` dy,   u = y_i - y_j
+    where `share` is a, `bend` b and `beside` (n d, n d) or -1: none. It is singular in the shifts and the turns of the places, which
+    are held. (Out of `scaled_places`, whose a is 1 - t / d and b is t / d^3, for the class whose places are a t-SNE's: lane w1249.)"""
+    var n = s.p.dim(known, 0)
+    var d = s.p.dim(known, 1)
+    var unit = s.p.pattern(n, RULE_EQ)
     var step = s.p.sub(s.p.reshape(known, [n, 1, d]), s.p.reshape(known, [1, n, d]))
     var square = s.p.mul(s.p.reshape(step, [n, n, d, 1]), s.p.reshape(step, [n, n, 1, d]))
-    var bend = s.p.reshape(s.p.div(ratio, s.p.mul(far, far)), [n, n, 1, 1])
     var axes = s.p.reshape(s.p.pattern(d, RULE_EQ), [1, 1, d, d])
-    var block = s.p.add(s.p.mul(s.p.reshape(share, [n, n, 1, 1]), axes), s.p.mul(bend, square))
+    var block = s.p.add(s.p.mul(s.p.reshape(share, [n, n, 1, 1]), axes), s.p.mul(s.p.reshape(bend, [n, n, 1, 1]), square))
     var whole = s.p.sub(s.p.mul(s.p.sum(block, [1]), s.p.reshape(unit, [n, n, 1, 1])), block)
     var table = s.p.reshape(s.p.permute(whole, [0, 2, 1, 3]), [n * d, n * d])
+    if beside >= 0:
+        table = s.p.add(table, beside)
     # the shifts along each axis, and the turns of each pair of axes
     var free = List[Int]()
     var frame = s.p.pattern(d, RULE_EQ)

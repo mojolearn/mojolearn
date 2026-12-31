@@ -151,7 +151,7 @@
              {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$off1"}]}]},
 
   {"lane": "identity.w1249.kriging-gradient-on-a-point", "profile": "identity",
-   "note": "OrdinaryKriging asked at the place of a data point, x = 1, for the gradient of its estimate in that place: the estimate has a corner there with a linear variogram. Refused in words, never answered 0 or a slope of one side.",
+   "note": "UniversalKriging without a drift, asked at the place of a data point, x = 1, for the gradient of its estimate in that place: the estimate has a corner there with a linear variogram. Refused in words, never answered 0 or a slope of one side.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [1.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$p"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "UniversalKriging"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"x\": [0.0, 1.0, 3.0], \"y\": [0.0, 0.0, 0.0], \"z\": [2.0, 6.0, 1.0], \"variogram_model\": \"linear\", \"variogram_parameters\": [1.0, 0.0]}}"}], "also": {"$k": "field:outputs#0"}},

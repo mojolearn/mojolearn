@@ -34,8 +34,8 @@ Isomap,LocallyLinearEmbedding|its transform has a rule: Isomap's by n_neighbors 
 UMAP|a row's place is the end of a fixed number of random attraction and repulsion steps from its nearest fitted rows: no solution of an equation in the row
 IPWEstimator,NearestNeighborMatch|the estimate of estimate_ate and estimate_att moves with the outcomes, by the weights and the pairs of the call itself; which rows are kept or matched, and the propensity a fit makes of X, are choices and the end of its iterations
 DRLearner,SLearner,TLearner,XLearner|its effect in X has a rule, through its models where they are not linear; an interval is the fit's own estimate and deviation, or its resampled models', which no attribute shows, and does not read X or is not told by it
-MDS,SpectralEmbedding,DiffusionMap|the embedding of the fitted rows (embedding_) has a rule through fit(X); it is defined for those rows only: there is no map of a new row to differentiate
-TSNE,ClassicalMDS|the embedding is defined for the fitted rows only: there is no map of a new row to differentiate
+MDS,SpectralEmbedding,DiffusionMap,TSNE|the embedding of the fitted rows (embedding_) has a rule through fit(X); it is defined for those rows only: there is no map of a new row to differentiate
+ClassicalMDS|the embedding is defined for the fitted rows only: there is no map of a new row to differentiate
 GaussianProcessClassifier|the class probability is an integral of the logistic function over the latent normal, answered by a fixed series, not by a closed form
 KernelExplainer,PermutationExplainer|its shap_values has the gradient in X of the model it explains, through that model's own predict_proba or predict, for an explainer made in this graph with a background written as numbers and no l1_reg that selects features
 ARIMA,AutoARIMA,GARCH,VAR,STL,ETS,ExponentialSmoothing,Theta,AutoTheta,DynamicTheta,OptimizedTheta,DynamicOptimizedTheta,ProphetForecaster,UnobservedComponents,KaplanMeierFitter,AalenJohansenFitter|its answer continues or smooths the data it was fitted on, through that fit's own iterations: there is no map of new rows in closed form
@@ -52,7 +52,8 @@ DistributedProgram,PartitionedProgram|its parameters lie with its workers: the r
 CauseSpecificCoxFitter|its incidence is made of every cause's baseline hazard, which no attribute of the fitter shows: a CoxPHFitter a cause, each a node, has the rules
 CoxPHFitter|its hazards, survival and expectation in X have rules; a median, a percentile is one of the baseline's times: constant between the steps of X at which it moves to the next, where it jumps
 CoxTimeVaryingFitter|its hazards in X have rules; its other answers are statistics of the fit
-Harmony,AlternatingLeastSquares,IterativeImputer|its answer is the fixed point of an iteration over all rows together, not a map of each row
+Harmony,IterativeImputer|its answer is the fixed point of an iteration over all rows together, not a map of each row
+AlternatingLeastSquares|an entry of the ratings that is 0 is no interaction, and the smallest change of it makes one, which enters its row's equations whole: the factors jump at the zeros the ratings are made of
 ComBat|its transform has a rule without continuous covariates; its fit pools every row's variance and shrinks the sites' effects by iterations
 GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its densities and its distribution function have rules; a sample is a random draw, and a fit counts orderings
 ConstantKernel,WhiteKernel,RBF,Matern,TanimotoKernel,MinMaxKernel,Sum,Product,RationalQuadratic,ExpSineSquared,DotProduct,PairwiseKernel,Exponentiation,CompoundKernel|its matrix K(X, Y), the call of the object itself, has a rule: differentiate that
