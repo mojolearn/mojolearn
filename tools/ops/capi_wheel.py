@@ -103,6 +103,7 @@ import packed_sets as PS  # noqa: E402  (THE PACKED SETS: the archives, their la
 import release_targets as RT  # noqa: E402  (THE ONE LIST of GPU targets: vendors, modes, the form of the device code)
 import runtime_supplied as RS  # noqa: E402  (experiment builds: the runtime libraries as supplied, off by default)
 import verify_data as VD  # noqa: E402  (lane w591: the verify's data files the package carries)
+import wheel_sources  # noqa: E402  (which source files the package carries: a list that moves no library's key)
 
 ROOT = Path(__file__).resolve().parents[2]
 ADAPTER = ROOT / "python_capi" / "mojolearn_capi"
@@ -298,9 +299,9 @@ def adapter_version():
 
 
 def adapter_files():
-    """The adapter's own modules (the generated and the hand-written ones, subpackages included: adapters/): every .py
-    under python_capi/mojolearn_capi."""
-    return sorted(p for p in ADAPTER.rglob("*.py") if p.is_file() and "__pycache__" not in p.parts)
+    """The adapter's own source files (its modules, generated and hand-written, subpackages included, and their type
+    stubs): tools/ops/wheel_sources.py's list."""
+    return wheel_sources.adapter_files(ADAPTER)
 
 
 def package_files():
