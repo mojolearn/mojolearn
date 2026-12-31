@@ -14,6 +14,8 @@ autograd/rule_family.mojo asks a family for them.
                                                       formulas (20100 .. 20109)
   metricsfn/rules_series.mojo                         the densities that are a sum or an integral: landau, levy_stable, ksone, kstwo,
                                                       studentized_range, and Wallenius' mass (20110)
+  metricsfn/rules_objects.mojo                        the distribution objects: stats.distribution_* in their arguments and in the
+                                                      law's numbers, and what makes a law (20120)
 
 WHICH UNIT COMPILES IT: `statfit` alone. The laws' tables lie in seven units: tails, tailsmore, tailslast (their densities,
 distribution functions and quantiles), dists, distsmore, distslast (their summaries), cut between them by a law's code
@@ -41,6 +43,7 @@ from metricsfn.rules_poisson_binom import fn_poisson_binom_find, fn_poisson_bino
 from metricsfn.rules_quantiles import (
     FN_RULE_QUANTILES, FN_RULE_QUANTILES_LAST, fn_quantile_find, fn_quantile_programs, fn_quantile_words,
 )
+from metricsfn.rules_objects import OBJECTS_RULE, fn_objects_find, fn_objects_state, fn_objects_words
 from metricsfn.rules_series import SERIES_RULE, fn_series_find, fn_series_state, fn_series_words
 
 #: the laws' rows from here (lane w881): this number, plus `fn_law_rule`'s
@@ -72,6 +75,8 @@ struct LawRules(RuleFamily):
             rule = fn_likelihood_find(name)  # lane w1106
         if rule < 0:
             rule = fn_discrete_find(name)
+        if rule < 0:
+            rule = fn_objects_find(name)
         return rule
 
     @staticmethod
@@ -86,7 +91,7 @@ struct LawRules(RuleFamily):
         if fn_series_find(name) >= 0:
             return fn_series_words(name)
         return (fn_law_refusal(name) + fn_quantile_words(name) + fn_likelihood_words(name) + fn_discrete_words(name)
-                + fn_poisson_binom_words(name))
+                + fn_poisson_binom_words(name) + fn_objects_words(name))
 
     @staticmethod
     def inlines(rule: Int) -> Bool:
@@ -118,6 +123,8 @@ struct LawRules(RuleFamily):
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
         if rule == SERIES_RULE:
             return fn_series_state(call, s)
+        if rule == OBJECTS_RULE:
+            return fn_objects_state(call, s)
         return fn_discrete_state(rule, call, s) if rule >= DISCRETE_FIRST else fn_likelihood_state(rule, call, s)
 
 
