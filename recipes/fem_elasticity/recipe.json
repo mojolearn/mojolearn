@@ -1,0 +1,8 @@
+{
+  "title": "Bend a clamped plate: linear elasticity by finite elements",
+  "keywords": ["finite elements", "fem", "elasticity", "structural mechanics", "displacement", "quadrilaterals", "clamped", "dirichlet", "multigrid", "scientific computing"],
+  "operations": ["fem.create_rectangle", "fem.assemble_matrix", "fem.assemble_vector", "fem.locate_dofs", "fem.dirichlet_bc", "sparse.linalg.multigrid_solve"],
+  "device": "any",
+  "expects": "the solve converges, the residual is under 0.0001 of the load, the far corner moves down and the clamped side does not move",
+  "languages": ["python"]
+}

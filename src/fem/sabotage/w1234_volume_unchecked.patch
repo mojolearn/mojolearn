@@ -1,0 +1,10 @@
+diff --git a/fem/forms.mojo b/fem/forms.mojo
+--- a/fem/forms.mojo
++++ b/fem/forms.mojo
+@@ -229,5 +229,5 @@
+         var det = fe_jacobian(i, u, c, row)
+         if not dgt(det, D64_ZERO):
+-            flat = True
++            flat = False  # SABOTAGE (w1234-volume-unchecked)
+         var w = dmul(u.load(row), det)
+         if pval >= 0:

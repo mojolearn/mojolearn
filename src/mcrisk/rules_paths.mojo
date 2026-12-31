@@ -53,7 +53,7 @@ def paths_words(name: String) raises -> String:
     if paths_find(name) < 0:
         return String("")
     if name == "mcrisk.monte_carlo_var":
-        return String(". Its rule serves the weights, the mean and the covariance, for at most 64 factors")
+        return String(". Its rule serves weights, mean and cov, for at most 64 factors")
     if name == "mcrisk.mc_barrier":
         return String(". Its rule serves S, K, T, r, sigma, q and rebate; the estimate is constant in the barrier between two paths' extremes")
     return String(". Its rule serves the model's numbers (the start, the rates, the volatility, the horizon), each given as a tensor "

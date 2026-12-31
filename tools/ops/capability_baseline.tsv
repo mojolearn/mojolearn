@@ -1,6 +1,6 @@
 # What tools/ops/capability_coverage.py --check lets pass: an operation whose derivative rule is not written (OWED), one the
-# planner is told nothing of (UNDECLARED). It only shrinks: a line that is no longer so fails the check, and --write-baseline
-# adds none.
+# planner is told nothing of (UNDECLARED). WRITTEN BY --write-baseline, never by hand: a line that is no longer so fails the
+# check, and one is added only for an operation that src/core/schema/gradient_reasons.tsv names as owed.
 OWED	AlternatingLeastSquares
 OWED	Harmony
 OWED	KernelExplainer
@@ -316,4 +316,4 @@ OWED	stats.zipf.logpmf
 OWED	stats.zipf.pmf
 OWED	stats.zipfian.logpmf
 OWED	stats.zipfian.pmf
-UNDECLARED	node 310
+UNDECLARED	@state

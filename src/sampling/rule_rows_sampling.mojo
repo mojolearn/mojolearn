@@ -10,7 +10,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from sampling.rules_sampling import (
-    SAMPLING_RULE_CDF, SAMPLING_RULE_ONE, SAMPLING_RULE_PPF, sampling_rule, sampling_rule_find, sampling_rule_words,
+    SAMPLING_RULE_CDF, SAMPLING_RULE_ONE, SAMPLING_RULE_PPF, SAMPLING_RULE_PRODUCT, sampling_rule, sampling_rule_find, sampling_rule_words,
 )
 
 
@@ -21,7 +21,7 @@ struct SamplingRules(RuleFamily):
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == SAMPLING_RULE_ONE or rule == SAMPLING_RULE_PPF or rule == SAMPLING_RULE_CDF
+        return rule == SAMPLING_RULE_ONE or rule == SAMPLING_RULE_PPF or rule == SAMPLING_RULE_CDF or rule == SAMPLING_RULE_PRODUCT
 
     @staticmethod
     def words(name: String) raises -> String:

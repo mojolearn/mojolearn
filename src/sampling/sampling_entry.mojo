@@ -25,15 +25,15 @@ from core.fn_f5_shared import (
 )
 from core.member_dtypes import MEMBER_F64, MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_state_entry import member_state_find
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from core.session_context import sequence_ctx
-from optimize.seam_program_points import seam_engine_points
 from sampling.density import ASK_CDF, ASK_DPDF, ASK_PDF, Density
 from sampling.draws import (
-    Given, Gradient, Wanted, errors_of, probability_table, quantile_gradient, rejection_draws, table_at_points, uniform_draws,
+    Given, Gradient, Wanted, errors_of, probability_table, quantile_gradient, quasi_draws, rejection_draws, table_at_points, uniform_draws,
 )
 from sampling.hat_setup import hat_table, ratio_table, simple_ratio_table
 from sampling.inverse_setup import hermite_table, polynomial_table
@@ -47,8 +47,8 @@ comptime SAMPLING_FN_ABI = "mojolearn.stats.sampling.v1"
 comptime SAMPLING_FN_ADDRESSES = 11
 comptime SAMPLING_FN_INTS = 96
 comptime SAMPLING_FN_FLOATS = 11
-comptime SAMPLING_FN_OPERATION_COUNT = 26
-comptime SAMPLING_FN_OPERATIONS = "0 numerical_inverse_polynomial -;1 numerical_inverse_hermite -;2 fast_generator_inversion -;3 transformed_density_rejection -;4 simple_ratio_uniforms -;5 ratio_uniforms -;6 discrete_alias_urn -;7 discrete_guide_table -;8 sampler_rvs -;9 inverse_qrvs -;10 inverse_ppf -;11 inverse_cdf -;12 inverse_u_error -;13 fast_inversion_evaluate_error -;14 hat_ppf -;15 guide_ppf -;16 sampler_intervals -;17 inverse_midpoint_error -;18 hat_area -;19 squeeze_area -;20 squeeze_hat_ratio -;21 inverse_support -;22 numerical_inverse_ppf -;23 numerical_inverse_ppf_vjp -;24 discrete_rvs -;25 sampler_ppf_vjp -"
+comptime SAMPLING_FN_OPERATION_COUNT = 27
+comptime SAMPLING_FN_OPERATIONS = "0 numerical_inverse_polynomial -;1 numerical_inverse_hermite -;2 fast_generator_inversion -;3 transformed_density_rejection -;4 simple_ratio_uniforms -;5 ratio_uniforms -;6 discrete_alias_urn -;7 discrete_guide_table -;8 sampler_rvs -;9 inverse_qrvs -;10 inverse_ppf -;11 inverse_cdf -;12 inverse_u_error -;13 fast_inversion_evaluate_error -;14 hat_ppf -;15 guide_ppf -;16 sampler_intervals -;17 inverse_midpoint_error -;18 hat_area -;19 squeeze_area -;20 squeeze_hat_ratio -;21 inverse_support -;22 numerical_inverse_ppf -;23 numerical_inverse_ppf_vjp -;24 discrete_rvs -;25 sampler_ppf_vjp -;26 sampler_random_state -"
 #: the address slot of the laws' companion (sampling/function_rows_sampling.mojo)
 comptime SAMPLING_FN_LAW_SLOT = 10
 
@@ -78,6 +78,7 @@ comptime OP_ONE_PPF = 22
 comptime OP_ONE_VJP = 23
 comptime OP_DISCRETE_RVS = 24
 comptime OP_PPF_VJP = 25
+comptime OP_RANDOM_STATE = 26
 
 comptime _A_DIST = 0
 comptime _A_ARGS = 1
@@ -264,7 +265,10 @@ struct _Call(Movable):
             shape.append(src[unsafe_offset=k])
         if len(shape) > 8:
             raise Error("ValueError: " + self.where + ": size has at most 8 axes")
-        if f5_count(shape) > _MOST_DRAWS:
+        var count = 1.0
+        for k in range(len(shape)):  # small-loop(the axes): a product of Ints could wrap
+            count *= Float64(shape[k])
+        if count > Float64(_MOST_DRAWS):
             raise Error("ValueError: " + self.where + ": size asks for more than 2147483647 draws in one call")
         return shape^
 
@@ -280,6 +284,11 @@ struct _Call(Movable):
         var none = List[Int]()
         self.fields.append(f5_field(name^, MEMBER_F64, none, False))
         f5_floats(f5_addr(self.fields[len(self.fields) - 1]))[unsafe_offset=0] = value.value()
+
+    def whole_number(mut self, var name: String, value: Int) raises:
+        var none = List[Int]()
+        self.fields.append(f5_field(name^, MEMBER_I64, none, False))
+        f5_ints(f5_addr(self.fields[len(self.fields) - 1]))[unsafe_offset=0] = value
 
     def array(mut self, var name: String, words: List[UInt64]) raises:
         var shape: List[Int] = [len(words)]
@@ -474,25 +483,40 @@ def _rvs(op: Int, mut c: _Call) raises:
         uniform_draws(t, n, c.seed(), c.moved(), wanted)
 
 
+def _engine_dimension(handle: Int) raises -> Int:
+    """The dimensions of a stats.qmc engine's points, by the record it was made of; another object is refused in SciPy's words."""
+    var entry = member_state_find(handle)
+    ref record = entry[].record
+    if (record.name != "Halton" and record.name != "Sobol" and record.name != "LatinHypercube" and record.name != "PoissonDisk"):
+        raise Error("ValueError: `qmc_engine` must be an instance of `scipy.stats.qmc.QMCEngine` or `None`.")
+    return Int(record.words[1])
+
+
 def _qrvs(mut c: _Call) raises:
-    """Quasi-random draws: the inverse at the points of a stats.qmc engine. SciPy's shapes: size, then d where it is given."""
+    """Quasi-random draws: the inverse at the points of a stats.qmc engine. SciPy's shapes: size, then d where it is above 1."""
     var t = c.table_of(TABLE_INVERSE, "qrvs: it does not invert a distribution function")
-    var d = c.q[unsafe_offset=_I_D] if c.q[unsafe_offset=_I_D_GIVEN] != 0 else 1
+    var engine = c.q[unsafe_offset=_I_ENGINE]
+    var given = c.q[unsafe_offset=_I_D_GIVEN] != 0
+    var d = c.q[unsafe_offset=_I_D] if given else 1
     if d < 1 or d > 21201:
         raise Error("ValueError: " + c.where + ": d must be from 1 to 21201, got " + String(d))
+    if engine != 0:
+        var own = _engine_dimension(engine)
+        if given and d != own:
+            raise Error("ValueError: `d` must be consistent with dimension of `qmc_engine`.")
+        d = own
     var shape = c.size()
     var n = f5_count(shape)
     if n * d > _MOST_NUMBERS:
         raise Error("ValueError: " + c.where + ": more than 134217728 quasi-random numbers in one call")
-    if c.q[unsafe_offset=_I_D_GIVEN] != 0:
+    if d > 1:
         shape.append(d)
+    if len(shape) > 8:
+        raise Error("ValueError: " + c.where + ": size and d have at most 8 axes together")
     var wanted = c.make("result", shape)
     if n == 0:
         return
-    var points = List[Float64](length=n * d, fill=0.0)
-    seam_engine_points(Int(points.unsafe_ptr()), c.q[unsafe_offset=_I_ENGINE], n, d, c.seed())
-    table_at_points(t, Given(Int(points.unsafe_ptr()), n * d), c.moved(), S_PPF, wanted)
-    _ = len(points)  # (read through its address)
+    quasi_draws(t, n, d, engine, c.seed(), c.moved(), wanted)
 
 
 def _at_points(mut c: _Call, t: List[UInt64], what: Int) raises:
@@ -533,9 +557,7 @@ def _facts(op: Int, mut c: _Call) raises:
         var t = c.table()
         if dto_int(t[T_KIND]) != TABLE_INVERSE:
             raise Error("ValueError: " + c.where + ": this sampler has no intervals")
-        var none = List[Int]()
-        c.fields.append(f5_field("result", MEMBER_I64, none, False))
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(c.fields[0]))[unsafe_offset=0] = Int64(dto_int(t[T_COUNT]))
+        c.whole_number("result", dto_int(t[T_COUNT]))
         return
     if op == OP_MIDPOINT_ERROR:
         c.number("result", Real(c.table_of(TABLE_INVERSE, "midpoint error")[T_A]))
@@ -598,7 +620,9 @@ def _one_vjp(mut c: _Call) raises:
     var shape = _asked(c)
     var points = c.points()
     var f = c.continuous()
-    var t = _polynomial(c, f, _order(c), _resolution(c, 1e-14, 1e-5))
+    # (pieces of degree 5 at the most: the integrals of the derivatives in args take the five-point rule over whole pieces, which the pieces of a
+    # higher degree are too long for; every degree answers the same quantile to u_resolution)
+    var t = _polynomial(c, f, min(_order(c), 5), _resolution(c, 1e-14, 1e-5))
     var moved = c.moved()
     var one: List[Int] = [len(f.args)]
     var shifts = List[List[UInt64]]()
@@ -688,6 +712,8 @@ def sampling_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             _one_vjp(c)
         elif operation == OP_PPF_VJP:
             _ppf_vjp(c)
+        elif operation == OP_RANDOM_STATE:  # set_random_state: the seed that a sampler holds from then on
+            c.whole_number("random_state", Int(c.seed()))
         else:
             raise Error("RuntimeError: mojolearn stats.sampling entry: unknown operation " + String(operation))
         c.mint(result)

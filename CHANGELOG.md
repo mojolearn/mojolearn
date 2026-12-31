@@ -47,6 +47,23 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sde.brownian_interval`** answers that path over any intervals, and **`sde.sdeint_vjp`** the gradient of a solve in its start and
   its parameters; a recorded `sdeint` has it as its derivative.
 
+### Finite elements
+
+- **`mojolearn.fem`** assembles forms over meshes on the device, a cell a thread: `fem.assemble_matrix` (`'mass'`, `'stiffness'`,
+  `'advection'`, `'elasticity'`, `'robin'`) answers a csr matrix, `fem.assemble_vector` (`'source'`, `'neumann'`) a vector, and
+  `fem.assemble_operator` the same form as a `LinearOperator` with no matrix of the mesh made. Lagrange elements of degree 1 and
+  2 on intervals, triangles, quadrilaterals, tetrahedra and hexahedra; coefficients as one number, a number a cell or a vertex,
+  or a saved `mojolearn.ops` program of the place. The entries that meet in one place are added in one fixed order, so a matrix
+  is the same bits on the CPU and on every GPU.
+- Meshes are arrays: **`fem.create_interval`**, **`fem.create_rectangle`**, **`fem.create_box`** and **`fem.create_mesh`** answer
+  points, cells and the boundary's facets with their tags; **`fem.refine`** halves every edge; **`fem.function_space`** numbers the
+  nodes of an element; **`fem.locate_dofs`** finds the unknowns on tagged facets; **`fem.quadrature`** and **`fem.tabulate`** answer
+  a cell's Gauss rule and an element's functions.
+- **`fem.dirichlet_bc`** holds unknowns of an assembled system at values and keeps a symmetric matrix symmetric.
+- In a recording Session an assembled matrix and vector carry gradients in the coefficients, the source, the mesh's points and a
+  program's numbers (**`fem.assemble_vjp`**), and a constrained system in the held values; with the solvers' own rules that is the
+  gradient of a solution through the solve.
+
 ### Orthogonal polynomials
 
 - **`special.legendre`**, `chebyt`, `chebyu`, `chebyc`, `chebys`, `jacobi`, `laguerre`, `genlaguerre`, `hermite`, `hermitenorm`,
@@ -101,8 +118,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`odr`** fits a model of your own, given as a saved `mojolearn.ops` program, to data with errors in both variables, with SciPy's names:
   `Data`, `RealData`, `Model`, `ODR(...).run()` and its `Output`, the function `odr.odr`, and the ready models `unilinear`, `quadratic`,
   `exponential`, `multilinear` and `polynomial`. Explicit and implicit models, weights and covariances of both variables, parameters
-  and abscissas held fixed, ordinary least squares by `set_job(fit_type=2)`. The derivatives are exact. The fit is in float64 on
-  every device, and its work grows with the number of observations, not with its square.
+  and abscissas held fixed, ordinary least squares by `set_job(fit_type=2)`. The derivatives are exact, or by differences where `stpb`,
+  `stpd` or `ndigit` is given. A restart goes on from the last run's `work` to the word. The fit is in float64 on every device,
+  and its work grows with the number of observations, not with its square.
 - **`odr.odr_vjp`** answers the gradient of a fit in its data, its weights and the model's further numbers; a recorded `odr.odr` has it as
   its derivative.
 

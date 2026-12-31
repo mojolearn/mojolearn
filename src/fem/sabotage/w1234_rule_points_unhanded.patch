@@ -1,0 +1,10 @@
+diff --git a/fem/rules_fem.mojo b/fem/rules_fem.mojo
+--- a/fem/rules_fem.mojo
++++ b/fem/rules_fem.mojo
+@@ -92,5 +92,5 @@
+     var called = p.call(String("fem.assemble_vjp"), kept, members, first)
+     for k in range(5):  # small-loop(as above)
+-        if not r.wants(places[k]):
++        if not r.wants(places[k]) or k == 3:  # SABOTAGE (w1234-rule-points-unhanded)
+             continue
+         var shape = call.in_shapes[places[k]].dims()
