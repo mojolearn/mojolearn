@@ -24,7 +24,6 @@ from core.launch_words import launch_tid as _gid
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import device_view, lent_home
 from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
 from core.host_finite_scan import host_all_finite_f32
 from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_U32
 from core.neural_context import process_ctx
@@ -35,12 +34,13 @@ from core.sparse_admit import (
 from core.sparse_places import SparsePlaces
 from core.fold_x_device import fold_x_fill  # lane w1090i: `slot_words`
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from operators.held import dense_csr
 from operators.measure import (
     OP_PROBES, operator_dense_device, operator_dense_host, operator_probed_device, operator_probed_host,
 )
 from operators.words import (
-    OW_ADJOINT, OW_FORWARD, OW_WORDS, OperatorView, op_int, op_words, operator_admit, operator_as_matrix, operator_needs,
-    operator_scaled, operator_turned, operator_with_args,
+    OW_ADJOINT, OW_FORWARD, OW_WORDS, OperatorView, op_int, op_words, operator_admit, operator_as_matrix, operator_held_dense,
+    operator_needs, operator_scaled, operator_turned, operator_with_args,
 )
 from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
 from spectral.krylov import KrylovCsr
@@ -93,32 +93,6 @@ def row_sum_kernel(offsets: I32Ptr, values: F32Ptr, rows: Int64, top: I32Ptr):
     if r < Int(rows):
         var sum = sparse_row_sum(offsets, values, r)
         _ = Atomic.max(top, _INFINITE if sum < Float32(0.0) else bitcast[DType.int32](sum))
-
-
-def dense_count_kernel(a: F32Ptr, rows: Int64, cols: Int64, by_row: Int64, by_col: Int64, counts: I32Ptr):
-    """Row r's nonzeros (a NaN is one) of the matrix whose element (r, c) is a[r by_row + c by_col]; 0 after the last."""
-    var r = _gid()
-    if r < Int(rows):
-        var count = 0
-        for c in range(Int(cols)):
-            if a.unsafe_load(r * Int(by_row) + c * Int(by_col)) != Float32(0.0):
-                count += 1
-        counts.unsafe_store(r, Int32(count))
-    elif r == Int(rows):
-        counts.unsafe_store(r, Int32(0))
-
-
-def dense_fill_kernel(a: F32Ptr, rows: Int64, cols: Int64, by_row: Int64, by_col: Int64, offsets: I32Ptr,
-                      columns: I32Ptr, values: F32Ptr):
-    var r = _gid()
-    if r < Int(rows):
-        var at = Int(offsets.unsafe_load(r))
-        for c in range(Int(cols)):
-            var v = a.unsafe_load(r * Int(by_row) + c * Int(by_col))
-            if v != Float32(0.0):
-                columns.unsafe_store(at, Int32(c))
-                values.unsafe_store(at, v)
-                at += 1
 
 
 def gather_kernel(src: F32Ptr, places: I32Ptr, count: Int64, dst: F32Ptr):
@@ -255,26 +229,10 @@ struct LentCsr(Movable):
         """The nonzeros of the C-order array at device `dense`: rows x cols, or with `by_columns` its cols x rows one's
         transpose."""
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var a = F32Ptr(unsafe_from_address=dense)
-        var by_row = 1 if by_columns else cols
-        var by_col = rows if by_columns else 1
-        var offsets = ctx.enqueue_create_buffer[DType.int32](rows + 1)
-        var sums = ctx.enqueue_create_buffer[DType.int32](frs_scan_blocks(rows + 1))
-        ctx.enqueue_function[dense_count_kernel](a, Int64(rows), Int64(cols), Int64(by_row), Int64(by_col),
-                                                 offsets.unsafe_ptr(), grid_dim=_blocks(rows + 1), block_dim=_TPB)
-        frs_exclusive_scan(ctx, offsets, rows + 1, sums)
-        var total = List[Int32](length=1, fill=Int32(0))
-        var last = offsets.create_sub_buffer[DType.int32](rows, 1)
-        ctx.enqueue_copy(dst_ptr=total.unsafe_ptr(), src_buf=last)
-        ctx.synchronize()
-        _ = last^  # read by the copy, `sums` written by the scan: named after the wait
-        _ = sums^
-        var entries = Int(total[0])
-        var columns = ctx.enqueue_create_buffer[DType.int32](max(entries, 1))
-        var values = ctx.enqueue_create_buffer[DType.float32](max(entries, 1))
-        ctx.enqueue_function[dense_fill_kernel](a, Int64(rows), Int64(cols), Int64(by_row), Int64(by_col),
-                                                offsets.unsafe_ptr(), columns.unsafe_ptr(), values.unsafe_ptr(),
-                                                grid_dim=_blocks(rows), block_dim=_TPB)
+        var offsets = ctx.enqueue_create_buffer[DType.int32](1)  # (`dense_csr` makes the three)
+        var columns = ctx.enqueue_create_buffer[DType.int32](1)
+        var values = ctx.enqueue_create_buffer[DType.float32](1)
+        var entries = dense_csr(ctx, dense, rows, cols, by_columns, offsets, columns, values)
         self.rows = rows
         self.cols = cols
         self.entries = entries
@@ -537,7 +495,11 @@ struct MatrixArgument(Movable):
         operator_needs(a, OW_FORWARD, who, what)
         self.rows = a.rows
         self.cols = a.cols
-        if operator_as_matrix(a, self.desc):
+        var held = operator_held_dense(a)
+        if held != 0:  # (a dense matrix on the device: from here on the array it was made of)
+            self.address = held
+            self.dtype = MEMBER_F32 | DEVICE_ARRAY_BIT
+        elif operator_as_matrix(a, self.desc):
             self.address = Int(self.desc.unsafe_ptr())
             self.dtype = MEMBER_F32 | SPARSE_LAYOUT_BIT
 

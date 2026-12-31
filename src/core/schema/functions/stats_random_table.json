@@ -7,14 +7,14 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.joint.v1", "host": "x_prep/stats_joint_entry.mojo stats_joint_fn_v1", "layout": "descriptor", "addresses": 7, "ints": 57, "floats": 1},
+      "entry": {"table": "mojolearn.stats.joint.v1", "host": "x_prep/stats_joint_entry.mojo stats_joint_fn_v1", "layout": "descriptor", "addresses": 7, "ints": 63, "floats": 1},
       "dims": {}, "entry_result": true,
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "x": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The tables of counts, along the last two axes."},
-      "row": {"role": "row", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The sums of the table's rows, whole numbers."},
-      "col": {"role": "col", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The sums of its columns, of the same total."}
+      "x": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 57}, "doc": "The tables of counts, along the last two axes."},
+      "row": {"role": "row", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 58}, "doc": "The sums of the table's rows, whole numbers."},
+      "col": {"role": "col", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 59}, "doc": "The sums of its columns, of the same total."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -44,9 +44,9 @@
     },
     {
       "name": "rvs",
-      "doc": "Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.",
+      "doc": "Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). The margins are read on the host, because their total is how many observations a table shuffles. Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.",
       "signature": ["row", "col", "*", "size", "method", "random_state", "device"],
-      "entry": {"operation": 8}, "aux_counts": [{"address": 6, "count": {"int": 54}}], "arrays": ["row", "col"],
+      "entry": {"operation": 8}, "aux_counts": [{"address": 6, "count": {"int": 54}}], "arrays": ["row", "col"], "host_read": ["row", "col"],
       "params": [
         {"name": "size", "type": "int_list", "default": null, "pack": {"address": 6}, "scalar_as_list": "all", "element_text": "ValueError: `size` must be a non-negative integer or `None`", "kind_texts": ["", "ValueError: `size` must be a non-negative integer or `None`", "ValueError: `size` must be a non-negative integer or `None`", "ValueError: `size` must be a non-negative integer or `None`", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The number of tables, or their shape; None is one table without an axis of its own."},
         {"name": "method", "type": "enum", "default": null, "none": 0, "spellings": {"boyett": 0, "patefield": 1}, "pack": {"float": 0}, "kind_texts": ["ValueError: method must be 'boyett', 'patefield' or None, got {repr}", "ValueError: method must be 'boyett', 'patefield' or None, got {repr}", "ValueError: method must be 'boyett', 'patefield' or None, got {repr}", "", ""], "enum_text": "ValueError: {repr} not recognized, must be 'boyett', 'patefield' or None", "stage": "fit", "value": "str|None", "doc": "'boyett' (also None), the shuffle, whose work grows with the observations of a table (at most 16777216); or 'patefield', cell after cell, whose work grows with the cells. The two draw from one distribution, but not the same tables of a seed."},

@@ -1,5 +1,5 @@
 function varargout = riccati_jn(varargin)
-%RICCATI_JN  The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).
+%RICCATI_JN  The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). n and x are single numbers, read on the host: n says how long the answers are. Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).
 %   [jn, jnp] = mojolearn.special.riccati_jn(n, x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The last order, one whole number not below 0.

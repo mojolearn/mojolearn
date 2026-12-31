@@ -110,11 +110,13 @@ from x_neighbors.csgraph_more import (
     csg_strong_components, csg_floyd_warshall, csg_breadth_first, csg_depth_first, CsgOrder,
 )
 from x_neighbors.csgraph_order import csg_reverse_cuthill_mckee
-from x_neighbors.csgraph_flow import csg_maximum_flow
-from x_neighbors.csgraph_match import csg_full_matching, csg_most_pairs
+from x_neighbors.csgraph_flow import FLOW_NOT_WHOLE, FLOW_PAST_FLOAT32, csg_maximum_flow, csg_maximum_flow_lent
+from x_neighbors.csgraph_match import (
+    csg_full_matching, csg_full_matching_lent, csg_most_pairs, csg_most_pairs_lent, csg_pairs_lent,
+)
 from x_neighbors.csgraph_tools import (
-    Arcs, arcs_of, dense_form, distances_along, distances_along_lent, null_mask, null_mask_lent, shortest_ways, sparse_form,
-    sparse_form_lent, tree_of, ways_before,
+    Arcs, arcs_of, dense_form, dense_form_lent, distances_along, distances_along_lent, distances_table_lent, null_mask,
+    null_mask_lent, shortest_ways, shortest_ways_lent, sparse_form, sparse_form_lent, tree_lent, tree_of, ways_before,
 )  # lane w804
 from core.lent_wide import LentWide
 from x_neighbors.hull import (
@@ -1979,7 +1981,9 @@ def _maximum_flow(a: _IP, q: _IP) raises:
     # reads it: through float32, which holds whole numbers to 2^24
     var exact = 0  # the caller's own capacities (a CSR matrix's) and their dtype
     var exact_dtype = MEMBER_F32
+    var lent = HomeSparse()  # (a sparse matrix's values that lie on the device, home for its admission)
     if _sparse(q[unsafe_offset=0]):
+        a[unsafe_offset=0] = lent.address_of(a[unsafe_offset=0])  # (`a` is the entry's own copy of the words)
         var desc = sparse_desc_read(a[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2], "maximum_flow")
         var kept = desc.data_dtype
         if desc.layout == MEMBER_SPARSE_CSR and (kept == MEMBER_F32 or kept == MEMBER_F64 or kept == MEMBER_I32
@@ -1997,6 +2001,18 @@ def _maximum_flow(a: _IP, q: _IP) raises:
         raise Error("ValueError: sink value (" + String(sink) + ") must be between 0 and " + String(n - 1))
     if source == sink:
         raise Error("ValueError: source and sink vertices must differ")
+    if on_device(q[unsafe_offset=0]) and not _sparse(q[unsafe_offset=0]):
+        var slots = LentSlots()
+        var there = csg_maximum_flow_lent(_lent_word(slots, a[unsafe_offset=0], n * n, q[unsafe_offset=0]), n, source, sink,
+                                          q[unsafe_offset=5])
+        slots.keep()
+        var size: List[Int64] = [there.value]
+        _put(a, result_words(String("flow_value"), size, 0))
+        _put(a, there.stay.field(0, String("flow.indptr"), [n + 1]))
+        _put(a, there.stay.field(1, String("flow.indices"), [there.size]))
+        _put(a, there.stay.field(2, String("flow.data"), [there.size]))
+        _keep_shape(a, String("flow"), n, n)
+        return
     var held = _graph_of(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2], "maximum_flow")
     var g = CsgGraph(held.n, held.nnz, held.indptr, held.indices, held.data)
     _host_check_columns(g)
@@ -2037,10 +2053,9 @@ def _maximum_flow(a: _IP, q: _IP) raises:
     host_items(row, n, g.nnz + n)
     for u in range(n):  # the rows' marks (one compare each)
         if marks[u] == 1:
-            raise Error("ValueError: mojolearn maximum_flow: a capacity above 2**24 needs a CSR matrix (another form is "
-                        + "read as float32)")
+            raise Error(FLOW_PAST_FLOAT32)
         if marks[u] == 2:
-            raise Error("ValueError: graph capacities must be integers")
+            raise Error(FLOW_NOT_WHOLE)
         if marks[u] == 3:
             raise Error("ValueError: mojolearn maximum_flow: a capacity passes the range of int32")
     if g.nnz == 0:
@@ -2050,6 +2065,7 @@ def _maximum_flow(a: _IP, q: _IP) raises:
     if g.nnz > 0:
         cols = read_i32(held.indices, g.nnz)
     _ = held^  # the graph, read through its addresses above
+    _ = lent^
     var net = csg_maximum_flow(n, rows, cols, caps, source, sink, q[unsafe_offset=5])
     var value: List[Int64] = [net.value]
     _put(a, result_words(String("flow_value"), value, 0))
@@ -2073,13 +2089,13 @@ def _bipartite_matching(a: _IP, q: _IP) raises:
     comptime who = "min_weight_full_bipartite_matching"
     var nr = q[unsafe_offset=1]
     var nc = q[unsafe_offset=2]
-    var given: SparseTriples64  # the weights as float64, the numbers the caller gave
-    if _sparse(q[unsafe_offset=0]):
-        given = sparse_triples64(a[unsafe_offset=0], nr, nc, who)
-    elif nr * nc > 0:
-        given = dense_triples64(_F64P(unsafe_from_address=a[unsafe_offset=0]), nr, nc)
-    else:
-        given = SparseTriples64()
+    if nr * nc > 0 and _dense_there(q):
+        var stay = GraphLent()
+        csg_full_matching_lent(a[unsafe_offset=0], q[unsafe_offset=0], nr, nc, q[unsafe_offset=3] != 0, stay)
+        _put(a, stay.field(0, String("row_ind"), [min(nr, nc)]))
+        _put(a, stay.field(1, String("col_ind"), [min(nr, nc)]))
+        return
+    var given = _given64(a, q, who)  # the weights as float64, the numbers the caller gave
     var rows = List[Int32]()
     var cols = List[Int32]()
     csg_full_matching(nr, nc, given, q[unsafe_offset=3] != 0, rows, cols)
@@ -3359,9 +3375,20 @@ def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
 #      ints 0 dtype, 1 n, 2 m; a second array at address 1, ints 10 rows and 11 columns
 
 
+@always_inline
+def _dense_there(q: _IP) -> Bool:
+    """Whether array 0 is a dense matrix that lies on the device."""
+    return on_device(q[unsafe_offset=0]) and not _sparse(q[unsafe_offset=0])
+
+
 def _given64(a: _IP, q: _IP, who: String) raises -> SparseTriples64:
+    """Array 0's entries on the host. A sparse matrix' values that lie on the device come home for it, counted: its entries
+    are brought together by row there."""
     if _sparse(q[unsafe_offset=0]):
-        return sparse_triples64(a[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2], who)
+        var home = HomeSparse()
+        var got = sparse_triples64(home.address_of(a[unsafe_offset=0]), q[unsafe_offset=1], q[unsafe_offset=2], who)
+        _ = home^  # (the values brought home, read above)
+        return got^
     if q[unsafe_offset=1] * q[unsafe_offset=2] > 0:
         return dense_triples64(_F64P(unsafe_from_address=a[unsafe_offset=0]), q[unsafe_offset=1], q[unsafe_offset=2])
     return SparseTriples64()
@@ -3407,19 +3434,24 @@ def _dense_forms_lent(operation: Int, a: _IP, q: _IP, n: Int, null_value: Float6
     """`_dense_forms` of n >= 1 nodes whose graph or mask was lent on the device (lane w911a): read there, answered there."""
     var stay = GraphLent()
     if operation == GRAPH_FN_MASKED_FROM_DENSE:
-        null_mask_lent(a[unsafe_offset=0], n, null_value, q[unsafe_offset=3] != 0, q[unsafe_offset=4] != 0, stay)
+        null_mask_lent(a[unsafe_offset=0], q[unsafe_offset=0], n, null_value, q[unsafe_offset=3] != 0, q[unsafe_offset=4] != 0, stay)
         _put(a, stay.field(0, String("data"), [n, n]))
         _put(a, stay.field(1, String("mask"), [n, n]))
         return
     var masked = operation == GRAPH_FN_FROM_MASKED
     if masked:
         _mask_shape_check(q, n)
-    var kept = sparse_form_lent(a[unsafe_offset=0], on_device(q[unsafe_offset=0]), a[unsafe_offset=1] if masked else 0, on_device(q[unsafe_offset=12]), n, null_value,
+    var kept = sparse_form_lent(a[unsafe_offset=0], q[unsafe_offset=0], a[unsafe_offset=1] if masked else 0, on_device(q[unsafe_offset=12]), n, null_value,
                                 q[unsafe_offset=3] != 0, q[unsafe_offset=4] != 0, stay)
-    _put(a, stay.field(0, String("csgraph.indptr"), [n + 1]))
-    _put(a, stay.field(1, String("csgraph.indices"), [kept]))
-    _put(a, stay.field(2, String("csgraph.data"), [kept]))
-    _keep_shape(a, "csgraph", n, n)
+    _put_sparse_there(a, "csgraph", stay, n, kept)
+
+
+def _put_sparse_there(a: _IP, name: String, mut stay: GraphLent, n: Int, kept: Int) raises:
+    """The first three answers of `stay` as the fields of an n x n CSR matrix of `kept` entries."""
+    _put(a, stay.field(0, name + ".indptr", [n + 1]))
+    _put(a, stay.field(1, name + ".indices", [kept]))
+    _put(a, stay.field(2, name + ".data", [kept]))
+    _keep_shape(a, name, n, n)
 
 
 def _dense_forms(operation: Int, a: _IP, q: _IP, ff: Int) raises:
@@ -3450,12 +3482,69 @@ def _dense_forms(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     _put_arcs(a, String("csgraph"), sparse_form(v, given, n, null_value, q[unsafe_offset=3] != 0, q[unsafe_offset=4] != 0))
 
 
+def _one_predecessor_check(q: _IP, n: Int) raises:
+    if q[unsafe_offset=10] != n or q[unsafe_offset=11] != 1:
+        raise Error("ValueError: mojolearn reconstruct_path: predecessors must hold one node per node, (" + String(n) + ",)")
+
+
+def _yen_check(q: _IP, n: Int) raises:
+    var source = q[unsafe_offset=4]
+    var sink = q[unsafe_offset=5]
+    if source < 0 or source >= n or sink < 0 or sink >= n:
+        raise Error("ValueError: mojolearn yen: source and sink must be nodes, 0 to " + String(n - 1) + ", got "
+                    + String(source) + " and " + String(sink))
+    if q[unsafe_offset=6] < 1:
+        raise Error("ValueError: mojolearn yen: K must be at least 1, got " + String(q[unsafe_offset=6]))
+
+
+def _tools_there(operation: Int, a: _IP, q: _IP, ff: Int, n: Int, directed: Bool, name: String) raises:
+    """reconstruct_path, construct_dist_matrix, csgraph_to_dense, csgraph_to_masked and yen of a dense graph of n >= 1 nodes
+    when it, or the predecessors, lie on the device: read there, answered there."""
+    var stay = GraphLent()
+    var graph = a[unsafe_offset=0]
+    var dtype = q[unsafe_offset=0]
+    var pred_there = on_device(q[unsafe_offset=12])
+    if operation == GRAPH_FN_RECONSTRUCT_PATH:
+        _one_predecessor_check(q, n)
+        var kept = tree_lent(graph, dtype, a[unsafe_offset=1], pred_there, n, 0, directed, stay)
+        _put_sparse_there(a, "cstree", stay, n, kept)
+    elif operation == GRAPH_FN_DIST_MATRIX:
+        _predecessors_shape_check(q, n, n, name)
+        distances_table_lent(graph, dtype, a[unsafe_offset=1], pred_there, n, directed, _f(ff, 0), stay)
+        _put(a, stay.field(0, String("dist_matrix"), [n, n]))
+    elif operation == GRAPH_FN_TO_DENSE or operation == GRAPH_FN_TO_MASKED:
+        var masked = operation == GRAPH_FN_TO_MASKED
+        dense_form_lent(graph, dtype, n, _f(ff, 0), masked, stay)
+        _put(a, stay.field(0, String("data") if masked else String("graph"), [n, n]))
+        if masked:
+            _put(a, stay.field(1, String("mask"), [n, n]))
+    else:
+        _yen_check(q, n)
+        var want_pred = q[unsafe_offset=7] != 0
+        var count = shortest_ways_lent(graph, dtype, n, directed, q[unsafe_offset=8] != 0, q[unsafe_offset=4], q[unsafe_offset=5],
+                                       q[unsafe_offset=6], want_pred, stay)
+        _put(a, stay.field(0, String("dist_array"), [count]))
+        if want_pred:
+            _put(a, stay.field(1, String("predecessors"), [count, n]))
+
+
 def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     """One function of x_neighbors/csgraph_tools.mojo. Ints 3 directed, 4 i_start / source / perm_type, 5 sink, 6 K, 7
     return_predecessors, 8 unweighted; float 0 null_value."""
     var name = _tool_name(operation)
     if operation == GRAPH_FN_FROM_DENSE or operation == GRAPH_FN_MASKED_FROM_DENSE or operation == GRAPH_FN_FROM_MASKED:
         _dense_forms(operation, a, q, ff)
+        return
+    if (operation == GRAPH_FN_MOST_PAIRS or operation == GRAPH_FN_STRUCTURAL_RANK) and _dense_there(q) and (
+            q[unsafe_offset=1] * q[unsafe_offset=2] > 0):
+        if operation == GRAPH_FN_STRUCTURAL_RANK:
+            var rank: List[Int64] = [Int64(csg_pairs_lent(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2]))]
+            _put(a, result_words(String("rank"), rank, 0))
+            return
+        var by_row = q[unsafe_offset=4] != 0
+        var stay = GraphLent()
+        csg_most_pairs_lent(a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=2], by_row, stay)
+        _put(a, stay.field(0, String("perm"), [q[unsafe_offset=1] if by_row else q[unsafe_offset=2]]))
         return
     if operation == GRAPH_FN_MOST_PAIRS or operation == GRAPH_FN_STRUCTURAL_RANK:
         var given = _given64(a, q, name)
@@ -3483,6 +3572,11 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         if start < 0 or start >= n:
             raise Error("ValueError: mojolearn " + name + ": i_start must be a node, 0 to " + String(n - 1) + ", got "
                         + String(start))
+        if operation == GRAPH_FN_BREADTH_TREE and _dense_there(q):
+            var stay = GraphLent()
+            var kept = tree_lent(a[unsafe_offset=0], q[unsafe_offset=0], 0, False, n, start, directed, stay)
+            _put_sparse_there(a, "cstree", stay, n, kept)
+            return
         var given = _given64(a, q, name)
         var g = arcs_of(given, n, not _sparse(q[unsafe_offset=0]))
         var walked = CsgGraph(n, len(g.to), Int(g.starts.unsafe_ptr()), Int(g.to.unsafe_ptr()), 0)
@@ -3494,13 +3588,17 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         if operation == GRAPH_FN_DEPTH_TREE:
             _host_ran(a, "sparse.csgraph." + name, "the walk", "its next node depends on every node it has met")
         return
+    # (an array on the device is a whole table there: the predecessors of a sparse graph's tree alone come home, below)
+    if n > 0 and not _sparse(q[unsafe_offset=0]) and on_device(q[unsafe_offset=0] | q[unsafe_offset=12]):
+        _tools_there(operation, a, q, ff, n, directed, name)
+        return
     var given = _given64(a, q, name)
     var g = arcs_of(given, n, not _sparse(q[unsafe_offset=0]))
     if operation == GRAPH_FN_RECONSTRUCT_PATH:
-        if q[unsafe_offset=10] != n or q[unsafe_offset=11] != 1:
-            raise Error("ValueError: mojolearn reconstruct_path: predecessors must hold one node per node, (" + String(n)
-                        + ",)")
-        _put_arcs(a, String("cstree"), tree_of(g, read_i32(a[unsafe_offset=1], n), directed))
+        _one_predecessor_check(q, n)
+        # (a sparse graph is a list of arcs on the host: predecessors on the device come home to it, counted)
+        var pred = lent_home[DType.int32](a[unsafe_offset=1], n) if on_device(q[unsafe_offset=12]) else read_i32(a[unsafe_offset=1], n)
+        _put_arcs(a, String("cstree"), tree_of(g, pred, directed))
     elif operation == GRAPH_FN_DIST_MATRIX and n > 0 and on_device(q[unsafe_offset=12]):
         # the predecessors (int 12 their dtype) lent on the device, where shortest_path left them (lane w911a)
         _predecessors_shape_check(q, n, n, name)
@@ -3519,11 +3617,7 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     else:
         var source = q[unsafe_offset=4]
         var sink = q[unsafe_offset=5]
-        if source < 0 or source >= n or sink < 0 or sink >= n:
-            raise Error("ValueError: mojolearn yen: source and sink must be nodes, 0 to " + String(n - 1) + ", got "
-                        + String(source) + " and " + String(sink))
-        if q[unsafe_offset=6] < 1:
-            raise Error("ValueError: mojolearn yen: K must be at least 1, got " + String(q[unsafe_offset=6]))
+        _yen_check(q, n)
         var ways = shortest_ways(g, directed, q[unsafe_offset=8] != 0, source, sink, q[unsafe_offset=6])
         var lengths = List[Float64](capacity=len(ways))
         for k in range(len(ways)):  # small-loop(one word per path)

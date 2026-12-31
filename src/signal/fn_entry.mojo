@@ -63,7 +63,8 @@ THE REQUEST (descriptor; borrowed until return):
     irlen, lane w671); 60
     time_axis; 61 freq_axis; 62 precision; 63 the window text's bytes; 64 the wavelet text's bytes; 65 list A's
     count; 66 the window values' count; 67 the dtype of address 0 (istft's Zxx: 68), 69 of address 1 (dtype_pack; its
-    DEVICE_ARRAY_BIT says the array was lent on the device: the schema's "device_read", lane w890);
+    DEVICE_ARRAY_BIT says the array was lent on the device: the schema's "device_read", lane w890); of the operations
+    that take b / sos / h (0 .. 4, 11, 12, 31) 43 and 44 are the dtypes of addresses 4 and 5 (lane w1281);
     the absent-value flags (nonzero: given): 70 padlen, 71 Nx / numtaps / N / nperseg, 72 noverlap, 73 nfft,
     74 level / irlen, 75 fs, 76 width, 77 cval; 78 the window's form word, 79 pass_zero's form word
   floats (SIGNAL_FN_FLOATS): 0 fs, 1 width, 2 rp, 3 rs, 4 cval, 5 the window as a number (written by the union's
@@ -114,6 +115,7 @@ from signal.sig_plan import (
     SIG_STFT_COMPLEX, SIG_STFT_PSD, SIG_OP_DESIGN, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI,
     SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE, DS_ZPK2TF, DS_ZPK2SOS, DS_SOS2TF, welch_centre,
     welch_sxx, SIG_AVG_MEAN, SIG_AVG_MEDIAN, SIG_ON_ANSWER, SIG_ON_SECOND, SIG_ON_STATE, SIG_ON_X,
+    SIG_ON_TABLES,
 )
 from signal.sig_body import TREND_CHUNK, CONV_OUT_F32, CONV_OUT_I64, CONV_OUT_I32, CONV_OUT_BOOL
 from signal.ntt_body import ntt_length_log, ntt_pays  # lane w705b: the exact integer convolution by transform
@@ -136,6 +138,10 @@ from signal.window_units import (
     frequency_axis, segment_axis,
 )
 from signal.more_cells import MC_COHERENCE
+from signal.device.coef_device import (  # lane w1281
+    CoefArray, CoefTables, coef_answered, coef_ba_lead, coef_ba_tables, coef_sos2tf, coef_sos_steady, coef_sos_tables,
+    coef_sos_words, coef_steady, coef_take, coef_taps, coef_zpk2sos, coef_zpk2tf, coef_zpk_words,
+)
 from signal.device.sig_device import sig_climbs_device  # lane w910
 from signal.samples_run import SampleTables, samples_run, samples_words, wide_words
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
@@ -216,6 +222,9 @@ comptime _Q_PZ_FORM = 79
 #: as given), the convolution's mode (spectrogram's mode word), method and zpk2sos's pairing (word 39)
 comptime _Q_DT1 = 67
 comptime _Q_DT2 = 69
+#: lane w1281: the dtype words of addresses 4 and 5 (b / sos / h, a), of the operations that read no count and no overlap
+comptime _Q_DTB = 43
+comptime _Q_DTA = 44
 comptime _Q_CONV_MODE = 52
 comptime _Q_PAIRING = 39
 comptime _F_FS = 0
@@ -382,12 +391,16 @@ def _lent_fields(a: FnIntPtr) -> MutPointer[LentAnswers, MutUntrackedOrigin]:
 
 
 def _places(operation: Int, a: FnIntPtr, q: FnIntPtr) -> Int:
-    """The SIG_ON_* bits of the call's arrays (0: every one is in host memory). Two bit tests a call; waverec's are its
-    list's items', a test an item (`_waverec` marks each program's own)."""
+    """The SIG_ON_* bits of the call's arrays (0: every one is in host memory). Two bit tests a call, three
+    of an operation that takes coefficients; waverec's are its list's items', a test an item (`_waverec` marks each
+    program's own)."""
     var places = 0
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if on_device(q[unsafe_offset=_Q_DT1] | q[unsafe_offset=_Q_ZXX_DTYPE]):
             places = SIG_ON_X | SIG_ON_ANSWER
+        if (operation <= _OP_UPFIRDN or operation == _OP_LFILTER_ZI or operation == _OP_SOSFILT_ZI
+                or operation == _OP_SOS2TF) and on_device(q[unsafe_offset=_Q_DTB] | q[unsafe_offset=_Q_DTA]):
+            places |= SIG_ON_TABLES | SIG_ON_ANSWER
         if on_device(q[unsafe_offset=_Q_DT2]):
             var second = (operation == _OP_CSD or operation == _OP_COHERENCE or operation == _OP_CONVOLVE
                           or operation == _OP_CORRELATE
@@ -547,22 +560,86 @@ def _ba(a: FnIntPtr, q: FnIntPtr, fname: String, mut b: List[Float64], mut av: L
     normalize_ba(bv, aa, b, av)
 
 
-def _sos(a: FnIntPtr, q: FnIntPtr, mut nsec: Int) raises -> List[Float64]:
-    """`_sos` (scipy's _validate_sos)."""
+comptime _NOT_ONES = "ValueError: sos[:, 3] should be all ones"
+
+
+def _sections(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """How many sections the request's sos has, by its shape."""
     var s = fn_array(a, q, _A_B, _Q_B, -1)
+    var nsec: Int
     if s.rank() == 1 and s.dims[0] == 6:
         nsec = 1
     elif s.rank() == 2 and s.dims[1] == 6:
         nsec = s.dims[0]
     else:
         raise Error("ValueError: sos array must be shape (n_sections, 6), got " + fn_shape_text(s.dims))
-    var words = fn_numbers(s.address, 6 * nsec)
     if nsec < 1:
         raise Error("ValueError: sos array must have at least one section")
+    return nsec
+
+
+def _sos(a: FnIntPtr, q: FnIntPtr, mut nsec: Int) raises -> List[Float64]:
+    """`_sos` (scipy's _validate_sos)."""
+    nsec = _sections(a, q)
+    var words = fn_numbers(a[unsafe_offset=_A_B], 6 * nsec)
     for k in range(nsec):  # small-loop(the sections)
         if words[6 * k + 3] != Float64(1):
-            raise Error("ValueError: sos[:, 3] should be all ones")
+            raise Error(_NOT_ONES)
     return words^
+
+
+# lane w1281: a filter's coefficients lent on the device: signal/device/coef_device.mojo makes the tables that the functions
+# above make on the host. A GPU column's.
+
+
+def _tables_there(a: FnIntPtr) -> Bool:
+    """Whether the call was lent an array of coefficients: every table is made on the device then."""
+    return (a[unsafe_offset=_A_PLACES] & SIG_ON_TABLES) != 0
+
+
+def _coefs(a: FnIntPtr, q: FnIntPtr, slot: Int, shape_slot: Int, dtype_slot: Int, what: String,
+           fname: String) raises -> CoefArray:
+    """`_floats`' array where it lies, by its shape."""
+    var x = fn_array(a, q, slot, shape_slot, -1)
+    if x.rank() > 1:
+        raise Error("ValueError: mojolearn.signal." + fname + ": " + what + " must be one-dimensional, got shape "
+                    + fn_shape_text(x.dims))
+    return CoefArray(x.address, x.count(), q[unsafe_offset=dtype_slot])
+
+
+def _ba_there(a: FnIntPtr, q: FnIntPtr, fname: String, steady: Bool, mut made: CoefTables, mut lb: Int,
+              mut la: Int) raises:
+    """`_ba` on the device, `steady`: with lfilter_zi's table."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var b = _coefs(a, q, _A_B, _Q_B, _Q_DTB, "b", fname)
+        var av = _coefs(a, q, _A_A, _Q_A, _Q_DTA, "a", fname)
+        if b.count == 0 or av.count == 0:
+            raise Error("ValueError: mojolearn.signal." + fname + ": b and a must not be empty")
+        lb = b.count
+        la = av.count
+        var status = coef_ba_tables(_lent_fields(a)[], b, av, steady, made)
+        if made.b == 0:
+            raise Error("ValueError: BUG: filter coefficient a[0] == 0 not supported yet")
+        design_error(status)
+
+
+def _sos_there(a: FnIntPtr, q: FnIntPtr, steady: Bool, mut made: CoefTables, mut nsec: Int, mut ntaps: Int) raises:
+    """`_sos` on the device, `steady`: with sosfilt_zi's table; ntaps: `sig_sos_ntaps`."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        nsec = _sections(a, q)
+        var wide = 0
+        var facts = coef_sos_words(_lent_fields(a)[], CoefArray(a[unsafe_offset=_A_B], 6 * nsec, q[unsafe_offset=_Q_DTB]), wide)
+        if facts.not_one > 0:
+            raise Error(_NOT_ONES)
+        ntaps = 2 * nsec + 1 - min(facts.short_b, facts.short_a)
+        design_error(coef_sos_tables(_lent_fields(a)[], wide, nsec, steady, made))
+
+
+def _set_tables_there(mut job: _Job, made: CoefTables, denominator: Bool):
+    """`_set_tables` of tables on the device."""
+    job.words[3] = Int64(made.b)
+    job.words[4] = Int64(made.a) if denominator else Int64(0)
+    job.words[16] = Int64(made.c)
 
 
 def _state_in(a: FnIntPtr, q: FnIntPtr, shape: List[Int], fname: String) raises -> Int:
@@ -644,10 +721,15 @@ def _lfilter(a: FnIntPtr, q: FnIntPtr) raises:
     var av = List[Float64]()
     var lb = 0
     var la = 0
-    _ba(a, q, fname, b, av, lb, la)
+    var made = CoefTables()
+    var there = _tables_there(a)
+    if there:
+        _ba_there(a, q, fname, False, made, lb, la)
+    else:
+        _ba(a, q, fname, b, av, lb, la)
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var fir = la == 1
-    var nc = lb if fir else len(av)
+    var nc = max(lb, la)  # (a[0] is not 0: nothing of a is stripped)
     var states = nc - 1
     var zi_shape = sig.with_axis(states)
     var zi_given = a[unsafe_offset=_A_Y] != 0
@@ -659,13 +741,16 @@ def _lfilter(a: FnIntPtr, q: FnIntPtr) raises:
         zi_address = _state_in(a, q, zi_shape, fname)
     var y = _out(a, 0, sig.dims.copy())
     var job = _filter_job(SIG_OP_FIR if fir else SIG_OP_IIR, sig, y, sig.n, nc)
-    var tb = List[Float32]()
-    var ta = List[Float32]()
-    for i in range(nc):  # small-loop(the coefficients)
-        tb.append(Float32(b[i]))
-        if not fir:
-            ta.append(Float32(av[i]))
-    _set_tables(job, tb^, ta^, List[Float32]())
+    if there:
+        _set_tables_there(job, made, not fir)
+    else:
+        var tb = List[Float32]()
+        var ta = List[Float32]()
+        for i in range(nc):  # small-loop(the coefficients)
+            tb.append(Float32(b[i]))
+            if not fir:
+                ta.append(Float32(av[i]))
+        _set_tables(job, tb^, ta^, List[Float32]())
     if zi_given:
         job.words[5] = Int64(zi_address)
         job.words[6] = Int64(_out(a, 1, zi_shape^))
@@ -676,7 +761,14 @@ def _sosfilt(a: FnIntPtr, q: FnIntPtr) raises:
     """`_sosfilt`."""
     var fname = String("sosfilt")
     var nsec = 0
-    var sos = _sos(a, q, nsec)
+    var ntaps = 0
+    var sos = List[Float64]()
+    var made = CoefTables()
+    var there = _tables_there(a)
+    if there:
+        _sos_there(a, q, False, made, nsec, ntaps)
+    else:
+        sos = _sos(a, q, nsec)
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var zi_shape = List[Int]()
     zi_shape.append(nsec)
@@ -689,7 +781,10 @@ def _sosfilt(a: FnIntPtr, q: FnIntPtr) raises:
         zi_address = _state_in(a, q, zi_shape, fname)
     var y = _out(a, 0, sig.dims.copy())
     var job = _filter_job(SIG_OP_SOS, sig, y, sig.n, nsec)
-    _set_tables(job, _f32(sos), List[Float32](), List[Float32]())
+    if there:
+        _set_tables_there(job, made, False)
+    else:
+        _set_tables(job, _f32(sos), List[Float32](), List[Float32]())
     if zi_given:
         job.words[5] = Int64(zi_address)
         job.words[6] = Int64(_out(a, 1, zi_shape^))
@@ -715,25 +810,38 @@ def _filtfilt(a: FnIntPtr, q: FnIntPtr) raises:
     var av = List[Float64]()
     var lb = 0
     var la = 0
-    _ba(a, q, fname, b, av, lb, la)
-    if q[unsafe_offset=_Q_METHOD] == 1:
-        _filtfilt_gust(a, q, b, av, fname)
+    var gust = q[unsafe_offset=_Q_METHOD] == 1
+    var made = CoefTables()
+    var there = _tables_there(a)
+    if there:
+        _ba_there(a, q, fname, not gust, made, lb, la)
+    else:
+        _ba(a, q, fname, b, av, lb, la)
+    var nc = max(lb, la)  # (a[0] is not 0: nothing of a is stripped)
+    if gust:
+        _filtfilt_gust(a, q, b, av, made, nc, fname)
         return
     var padtype = _padtype(q)
     var sig = _signal(a, q, _A_X, _Q_X, fname)
-    var edge = _edge(q, padtype, max(la, lb), sig.n, fname)
-    var zi = lfilter_zi_design(b, av)
-    var nc = len(av)
+    var edge = _edge(q, padtype, nc, sig.n, fname)
+    var zi = List[Float64]()
+    if not there:
+        zi = lfilter_zi_design(b, av)
     var y = _out(a, 0, sig.dims.copy())
     var job = _filter_job(SIG_OP_FILTFILT, sig, y, sig.n, nc)
     job.words[12] = Int64(edge)
     job.words[13] = Int64(padtype)
-    _set_tables(job, _f32(b), _f32(av), _f32(zi))
+    if there:
+        _set_tables_there(job, made, True)
+    else:
+        _set_tables(job, _f32(b), _f32(av), _f32(zi))
     _run(a, job)
 
 
-def _filtfilt_gust(a: FnIntPtr, q: FnIntPtr, b: List[Float64], av: List[Float64], fname: String) raises:
-    """filtfilt(method='gust') (lane w671): one FILTFILT program with p2 = 1 (signal/sig_plan.mojo); the tables P and W
+def _filtfilt_gust(a: FnIntPtr, q: FnIntPtr, b: List[Float64], av: List[Float64], made: CoefTables, nc: Int,
+                   fname: String) raises:
+    """filtfilt(method='gust') (lane w671) of the filter b, av, or `made` of nc coefficients on the device: one FILTFILT
+    program with p2 = 1 (signal/sig_plan.mojo); the tables P and W
     (signal/gust.mojo, once per call) and the lines (signal/sig_body.mojo `gust_line`) are both made on the call's
     column. irlen by its absent-value flag (int 74; its word 59)."""
     var sig = _signal(a, q, _A_X, _Q_X, fname)
@@ -744,14 +852,17 @@ def _filtfilt_gust(a: FnIntPtr, q: FnIntPtr, b: List[Float64], av: List[Float64]
     var y = _out(a, 0, sig.dims.copy())
     if sig.outer * sig.n * sig.inner == 0:
         return  # audit w671a: an empty signal answers an empty array of its shape, as SciPy's _filtfilt_gust
-    var nc = len(av)
     var job = _filter_job(SIG_OP_FILTFILT, sig, y, sig.n, nc)
     job.words[14] = Int64(1)  # the Gustafsson form
-    _set_tables(job, _f32(b), _f32(av), List[Float32]())
     # the filter's float64 words, b then a (nc each): RUN makes the tables from them on its column (lane w705b)
     var coef = b.copy()
     coef.extend(av.copy())
-    job.words[22] = Int64(Int(coef.unsafe_ptr()))
+    if made.b != 0:
+        _set_tables_there(job, made, True)
+        job.words[22] = Int64(made.norm)
+    else:
+        _set_tables(job, _f32(b), _f32(av), List[Float32]())
+        job.words[22] = Int64(Int(coef.unsafe_ptr()))
     job.words[21] = Int64(gust_m(sig.n, has_irlen, irlen))
     _run(a, job)
     _ = len(coef)  # read by RUN
@@ -761,16 +872,29 @@ def _sosfiltfilt(a: FnIntPtr, q: FnIntPtr) raises:
     """`_sosfiltfilt`."""
     var fname = String("sosfiltfilt")
     var nsec = 0
-    var sos = _sos(a, q, nsec)
+    var ntaps = 0
+    var sos = List[Float64]()
+    var made = CoefTables()
+    var there = _tables_there(a)
+    if there:
+        _sos_there(a, q, True, made, nsec, ntaps)
+    else:
+        sos = _sos(a, q, nsec)
+        ntaps = sig_sos_ntaps(sos, nsec)
     var padtype = _padtype(q)
     var sig = _signal(a, q, _A_X, _Q_X, fname)
-    var edge = _edge(q, padtype, sig_sos_ntaps(sos, nsec), sig.n, fname)
-    var zi = sosfilt_zi_design(sos, nsec)
+    var edge = _edge(q, padtype, ntaps, sig.n, fname)
+    var zi = List[Float64]()
+    if not there:
+        zi = sosfilt_zi_design(sos, nsec)
     var y = _out(a, 0, sig.dims.copy())
     var job = _filter_job(SIG_OP_SOSFILTFILT, sig, y, sig.n, nsec)
     job.words[12] = Int64(edge)
     job.words[13] = Int64(padtype)
-    _set_tables(job, _f32(sos), List[Float32](), _f32(zi))
+    if there:
+        _set_tables_there(job, made, False)
+    else:
+        _set_tables(job, _f32(sos), List[Float32](), _f32(zi))
     _run(a, job)
 
 
@@ -784,8 +908,8 @@ def _constant_mode(q: FnIntPtr, f: FnF64Ptr, fname: String) raises:
 def _upfirdn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_upfirdn`."""
     var fname = String("upfirdn")
-    var h = _floats(a, q, _A_B, _Q_B, "h", fname)
-    if len(h) == 0:
+    var taps = _coefs(a, q, _A_B, _Q_B, _Q_DTB, "h", fname)
+    if taps.count == 0:
         raise Error("ValueError: h must be 1-D with non-zero length")
     var up = q[unsafe_offset=_Q_UP]
     var down = q[unsafe_offset=_Q_DOWN]
@@ -793,12 +917,16 @@ def _upfirdn(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         raise Error("ValueError: Both up and down must be >= 1")
     _constant_mode(q, f, fname)
     var sig = _signal(a, q, _A_X, _Q_X, fname)
-    var n_out = sig_output_len(len(h), sig.n, up, down)
+    var n_out = sig_output_len(taps.count, sig.n, up, down)
     var y = _out(a, 0, sig.with_axis(n_out))
-    var job = _filter_job(SIG_OP_UPFIRDN, sig, y, n_out, len(h))
+    var job = _filter_job(SIG_OP_UPFIRDN, sig, y, n_out, taps.count)
     job.words[12] = Int64(up)
     job.words[13] = Int64(down)
-    _set_tables(job, _f32(h), List[Float32](), List[Float32]())
+    if _tables_there(a):
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            job.words[3] = Int64(coef_taps(_lent_fields(a)[], taps))
+    else:
+        _set_tables(job, _f32(fn_numbers(taps.address, taps.count)), List[Float32](), List[Float32]())
     _run(a, job)
 
 
@@ -1100,15 +1228,38 @@ def _iirfilter(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, ftype: Int) raises:
         sos[unsafe_offset=i] = dv(w[2 + i])
 
 
+comptime _NO_STATE = "ValueError: mojolearn.signal.lfilter_zi: a filter whose b and a have one coefficient has no state"
+
+
+def _lfilter_zi_there(a: FnIntPtr, q: FnIntPtr, fname: String) raises:
+    """`_lfilter_zi` of b or a on the device (lane w1281): how many zeros a begins with comes home, for the answer's length."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var b = _coefs(a, q, _A_B, _Q_B, _Q_DTB, "b", fname)
+        var av = _coefs(a, q, _A_A, _Q_A, _Q_DTA, "a", fname)
+        var wide = 0
+        var lead = coef_ba_lead(_lent_fields(a)[], b, av, wide) if av.count > 0 else 0
+        if lead == av.count:
+            raise Error("ValueError: There must be at least one nonzero `a` coefficient.")
+        var states = max(av.count - lead, b.count) - 1
+        if states == 0:
+            raise Error(_NO_STATE)
+        var dst = _out(a, 0, [states])
+        design_error(coef_steady(_lent_fields(a)[], wide, b.count, av.count, dst))
+        coef_answered(dst, states, FN_F64)
+
+
 def _lfilter_zi(a: FnIntPtr, q: FnIntPtr) raises:
     """`_lfilter_zi`: float64 (max(len(a), len(b)) - 1,)."""
     var fname = String("lfilter_zi")
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if _tables_there(a):
+            _lfilter_zi_there(a, q, fname)
+            return
     var b = _floats(a, q, _A_B, _Q_B, "b", fname)
     var av = _floats(a, q, _A_A, _Q_A, "a", fname)
     var big_l = lfilter_zi_states(b, av)
     if big_l == 0:
-        raise Error("ValueError: mojolearn.signal.lfilter_zi: a filter whose b and a have one coefficient has no "
-                    + "state")
+        raise Error(_NO_STATE)
     var x = List[Float64](capacity=len(b) + len(av))
     for i in range(len(b)):  # small-loop(b: the program's input words)
         x.append(b[i])
@@ -1125,9 +1276,19 @@ def _lfilter_zi(a: FnIntPtr, q: FnIntPtr) raises:
 def _sosfilt_zi(a: FnIntPtr, q: FnIntPtr) raises:
     """`_sosfilt_zi`: float64 (n_sections, 2)."""
     var nsec = 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if _tables_there(a):  # lane w1281
+            nsec = _sections(a, q)
+            var wide = 0
+            var array = CoefArray(a[unsafe_offset=_A_B], 6 * nsec, q[unsafe_offset=_Q_DTB])
+            var facts = coef_sos_words(_lent_fields(a)[], array, wide)
+            if facts.not_one > 0:
+                raise Error(_NOT_ONES)
+            var dst = _out(a, 0, [nsec, 2])
+            design_error(coef_sos_steady(_lent_fields(a)[], wide, nsec, dst))
+            coef_answered(dst, 2 * nsec, FN_F64)
+            return
     var sos = _sos(a, q, nsec)
-    if nsec < 1:
-        raise Error("ValueError: sos array must be shape (n_sections, 6), got 0 sections")
     var d = _design_program(DS_SOSFILT_ZI, 2 * nsec)
     d.words[12] = Int64(nsec)
     _design_input(d, sos^)
@@ -2549,13 +2710,39 @@ def _zpk2tf_fn(a: FnIntPtr, q: FnIntPtr) raises:
     if len(k) != 1 and (zx.rank() != 2 or len(k) != rows):
         raise Error("ValueError: mojolearn.signal.zpk2tf: k has " + String(len(k)) + " values; give one, or one per "
                     + "row of a 2-D z")
+    var count = (rows + 1) + 2 * rows * (nz + 1) + 2 * (np + 1)
+    var b_shape = List[Int]()
+    if zx.rank() == 2:
+        b_shape.append(rows)
+    b_shape.append(nz + 1)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if a[unsafe_offset=_A_PLACES] != 0:  # lane w1281: z or p lies on the device
+            var x = coef_zpk_words(_lent_fields(a)[], CoefArray(zx.address, zx.count(), zx.dtype),
+                                   CoefArray(px.address, np, px.dtype), k)
+            var y = 0
+            var flags = coef_zpk2tf(_lent_fields(a)[], x, rows, nz, np, len(k), count, y)
+            _ = len(k)  # read by the upload, drained by the wait above
+            var kinds = _fields_at(a)
+            var b_at = y + 8 * (rows + 1)
+            for which in range(2):  # small-loop(b, then a)
+                var cplx = flags[0 if which == 0 else rows] != 0
+                var dtype = FN_C128 if cplx else FN_F64
+                kinds[].dtypes[which] = dtype
+                var numbers = rows * (nz + 1) if which == 0 else np + 1
+                var shape = List[Int]()
+                if which == 0:
+                    shape = b_shape.copy()
+                else:
+                    shape.append(np + 1)
+                var dst = _out(a, which, shape^)
+                coef_take(b_at if which == 0 else b_at + 16 * rows * (nz + 1), dst, numbers, 1 if cplx else 2, dtype)
+            return
     var words_in = _roots_in(zx, String("z"), fname)
     var pw = _roots_in(px, String("p"), fname)
     for i in range(len(pw)):  # small-loop(the poles' words)
         words_in.append(pw[i])
     for i in range(len(k)):  # small-loop(the gains)
         words_in.append(k[i])
-    var count = (rows + 1) + 2 * rows * (nz + 1) + 2 * (np + 1)
     var d = _design_program(DS_ZPK2TF, count)
     d.words[12] = Int64(rows)
     d.words[13] = Int64(nz)
@@ -2573,10 +2760,6 @@ def _zpk2tf_fn(a: FnIntPtr, q: FnIntPtr) raises:
     var r = _fields_at(a)
     r[].dtypes[0] = FN_C128 if b_cplx else FN_F64
     r[].dtypes[1] = FN_C128 if a_cplx else FN_F64
-    var b_shape = List[Int]()
-    if zx.rank() == 2:
-        b_shape.append(rows)
-    b_shape.append(nz + 1)
     var bb = _F64P(unsafe_from_address=_out(a, 0, b_shape^))
     var at = rows + 1
     for i in range(rows * (nz + 1)):  # small-loop(b's coefficients: the door's PACK)
@@ -2616,6 +2799,16 @@ def _zpk2sos_fn(a: FnIntPtr, q: FnIntPtr) raises:
     var np = px.count()
     if pairing == ZP_MINIMAL and np < nz and nz + np > 0:
         raise Error("ValueError: for analog zpk2sos conversion, must have len(p)>=len(z)")
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if a[unsafe_offset=_A_PLACES] != 0:  # lane w1281: z or p lies on the device
+            var x = coef_zpk_words(_lent_fields(a)[], CoefArray(zx.address, nz, zx.dtype), CoefArray(px.address, np, px.dtype), k)
+            var y = 0
+            var made = 0
+            var status = coef_zpk2sos(_lent_fields(a)[], x, nz, np, pairing, analog, y, made)
+            _ = len(k)  # read by the upload, drained by the wait above
+            design_error(status)
+            coef_take(y + 8, _out(a, 0, [made, 6]), 6 * made, 1, FN_F64)
+            return
     var words_in = _roots_in(zx, String("z"), fname)
     var pw = _roots_in(px, String("p"), fname)
     for i in range(len(pw)):  # small-loop(the poles' words)
@@ -2645,6 +2838,14 @@ def _sos2tf_fn(a: FnIntPtr, q: FnIntPtr) raises:
         raise Error("ValueError: mojolearn.signal.sos2tf: sos must be shape (n_sections, 6), got "
                     + fn_shape_text(s.dims))
     var nsec = s.dims[0]
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if _tables_there(a):  # lane w1281
+            var y = 0
+            var lengths = coef_sos2tf(_lent_fields(a)[], CoefArray(s.address, 6 * nsec, q[unsafe_offset=_Q_DTB]), y)
+            for which in range(2):  # small-loop(b, then a)
+                var length = Int(lengths[which])
+                coef_take(y + 8 * (2 + which * (2 * nsec + 1)), _out(a, which, [length]), length, 1, FN_F64)
+            return
     var count = 2 + 2 * (2 * nsec + 1)
     var d = _design_program(DS_SOS2TF, count)
     d.words[12] = Int64(nsec)

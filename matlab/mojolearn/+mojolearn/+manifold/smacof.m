@@ -3,7 +3,7 @@ function varargout = smacof(varargin)
 %   [X, stress, n_iter] = mojolearn.manifold.smacof(dissimilarities, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     dissimilarities: an array (F32). The symmetric dissimilarities between the rows, (n_samples, n_samples).
-%     init: an array (F32), optional. The starting embedding, (n_samples, n_components); None: MDS's random start.
+%     init: an array (F32), optional. The starting embedding, (n_samples, n_components), a setting of the fit that is read on the host; None: MDS's random start.
 %     metric: Metric SMACOF; False the non-metric (ordinal) variant (MDS's metric_mds) (bool, default true).
 %     n_components: Dimensions of the embedding (int, default 2).
 %     n_init: Runs from different starts; the lowest stress is kept (one run when init is given) (int, default 1).

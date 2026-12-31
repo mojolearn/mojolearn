@@ -3,7 +3,7 @@ function varargout = sdeint_vjp(varargin)
 %   [grad_y0, grad_args] = mojolearn.sde.sdeint_vjp(f, g, y0, ts, grad_ys, args, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y0: an array (F32). The state at ts[0]: (d,), or (paths, d) for many paths at once, each with a Brownian motion of its own.
-%     ts: an array (F64). The times to answer at, two or more, strictly increasing; the first is that of y0.
+%     ts: an array (F64). The times to answer at, two or more, strictly increasing; the first is that of y0. They are numbers of the call: a tensor given for them is read on the host, where they decide the steps that every path takes.
 %     grad_ys: an array (F32). The gradient in sdeint's answer, of its shape.
 %     args: an array (F32), optional. Numbers for the inputs of f and g after t and y, in their order: every path has the same.
 %     f: The drift: a UserObjective whose program takes t (one value), y (d values) and args' numbers and answers d values (estimator|None, default null).

@@ -110,7 +110,7 @@ def depth_first_order(csgraph: ArrayLike, i_start: Int, directed: bool | Int | F
     """The nodes a depth-first walk from i_start meets, in order, as scipy.sparse.csgraph.depth_first_order: always on to the first unmet neighbour in the order the graph stores them, back when there is none."""
 
 def depth_first_tree(csgraph: ArrayLike, i_start: Int, directed: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> SparseAnswer:
-    """The tree of a depth-first walk from i_start (scipy.sparse.csgraph.depth_first_tree), as breadth_first_tree's with depth_first_order's walk, which runs on the CPU of every library."""
+    """The tree of a depth-first walk from i_start (scipy.sparse.csgraph.depth_first_tree), as breadth_first_tree's with depth_first_order's walk, which runs on the CPU of every library: csgraph comes to host memory for it, because each next node depends on every node met before."""
 
 @overload
 def dijkstra(csgraph: ArrayLike, directed: bool | Int | Float | str | None = ..., indices: Int | tuple[Any, ...] | Sequence[Any] | None = ..., return_predecessors: Literal[False] = ..., unweighted: bool | Int | Float | str | None = ..., limit: Float | Int = ..., min_only: bool | Int | Float | str | None = ..., *, numeric_mode: Literal["fast", "identical"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray] | Varies:

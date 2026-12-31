@@ -7,12 +7,15 @@ ls_run_device) on the signal family's process context (core/session_queue.mojo S
 the call's device-work lock (taken once per call by core/function_call.mojo, never per launch). A call given an array on
 the device (lane w910) decodes the same request, answers its outputs in the RESULT it mints (signal/estimate_lent.mojo) and
 runs the same runner. No state of its own."""
+from core.device_write import DEVICE_ARRAY_BIT
 from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64
+from core.lent_operand import LENT_RECAST, words_up
+from core.member_dtypes import MEMBER_F32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.session_queue import SIGNAL_CTX_SLOT
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from signal.device.dpss_device import dpss_run_device
 from signal.device.mt_device import mt_run_device
 from signal.device.ls_device import ls_run_device
@@ -24,7 +27,7 @@ from signal.multitaper import MT_OUTPUT_COMPLEX
 from signal.spectral_entry import (
     SpectralWords, spectral_layout_check, spectral_dpss_decode, spectral_mt_decode, spectral_mt_finish,
     spectral_ls_decode, spectral_there, SPECTRAL_OP_DPSS, SPECTRAL_OP_MULTITAPER, SPECTRAL_OP_FTEST, spectral_size,
-    SPECTRAL_SIZE_OP,
+    SPECTRAL_SIZE_OP, SIGNAL_SPECTRAL_ADDRESSES, SPECTRAL_DTYPE0,
 )
 
 
@@ -52,8 +55,19 @@ def _mt_lent(ctx: DeviceContext, operation: Int, w: SpectralWords, result: Int) 
     return answers.mint()
 
 
-def _ls_lent(ctx: DeviceContext, operation: Int, w: SpectralWords) raises -> Int:
-    """A Lomb-Scargle function given an array on the device: the RESULT's handle."""
+def _ls_lent(ctx: DeviceContext, operation: Int, given: SpectralWords) raises -> Int:
+    """A Lomb-Scargle function given an array on the device: the RESULT's handle. A session's float32 array is widened there
+    first, exactly, by one launch (lane w1281), under this call's own copy of the address words."""
+    var own = List[Int](capacity=SIGNAL_SPECTRAL_ADDRESSES)
+    for k in range(SIGNAL_SPECTRAL_ADDRESSES):  # small-loop(the request's address words)
+        own.append(given.a[unsafe_offset=k])
+    var wide = List[DeviceBuffer[DType.uint64]](capacity=4)
+    for k in range(4):  # small-loop(the request's four arrays)
+        if own[k] != 0 and given.q[unsafe_offset=SPECTRAL_DTYPE0 + k] == MEMBER_F32 | DEVICE_ARRAY_BIT:
+            var count = given.q[unsafe_offset=1 if k == 2 else 0]  # (array 2 is counted by i1, the samples by i0)
+            wide.append(words_up[DType.uint64](ctx, own[k], count, 1 | (1 << LENT_RECAST), 0))
+            own[k] = Int(wide[len(wide) - 1].unsafe_ptr())
+    var w = SpectralWords(Int(own.unsafe_ptr()), Int(given.q), Int(given.f))
     var r = spectral_ls_decode(operation, w)
     var answers = EstimateLent()
     if r.op == LS_OP_MODEL:
@@ -65,6 +79,8 @@ def _ls_lent(ctx: DeviceContext, operation: Int, w: SpectralWords) raises -> Int
     else:
         r.dst = answers.stay(r.dst, "pgram", FN_F64, [r.nfreq], 16, r.there)
     ls_run_device(ctx, r)
+    _ = len(own)  # read through `w` above
+    _ = wide^  # read by the run above, which has waited
     return answers.mint()
 
 

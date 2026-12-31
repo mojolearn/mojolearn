@@ -1,5 +1,5 @@
 function varargout = legendre_p_all(varargin)
-%LEGENDRE_P_ALL  The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].
+%LEGENDRE_P_ALL  The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). n is one number, read on the host; z is read where it lies. Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].
 %   [result] = mojolearn.special.legendre_p_all(n, z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The degree, whole numbers not below 0 (of an _all function the highest, one number).

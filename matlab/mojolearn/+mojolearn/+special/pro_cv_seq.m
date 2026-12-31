@@ -1,5 +1,5 @@
 function varargout = pro_cv_seq(varargin)
-%PRO_CV_SEQ  The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].
+%PRO_CV_SEQ  The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). m, n and c are single numbers, read on the host: they say how long the answer is. Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].
 %   [result] = mojolearn.special.pro_cv_seq(m, n, c, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     m: an array (F32/F64). The order, one whole number.

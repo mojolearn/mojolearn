@@ -2546,9 +2546,11 @@ def clear_cpu(dest: Path) -> None:
     for p in dest.iterdir():
         # (the forms rows and the install rows are kept too: THE FORMS ROWS, THE INSTALL ROWS, written on this machine;
         # and the release record, THE RELEASE RECORD below, written by the release's record step; and the report of
-        # tools/ops/capability_coverage.py, which reads the sources, and its record of the residency tests that passed on a GPU)
+        # tools/ops/capability_coverage.py, which reads the sources, and its record of the residency tests that passed on a GPU;
+        # and the reports of tools/ops/reference_inventory.py, which reads the sources too)
         if p.name in ({column_table(c) for c in keep} | {FORMS_TABLE, INSTALL_TABLE, Path(EVIDENCE_DIR).name}
-                      | {"capability_coverage.md", "capability_coverage.tsv", "residency_passed.tsv"}):
+                      | {"capability_coverage.md", "capability_coverage.tsv", "residency_passed.tsv"}) \
+                or p.name.endswith(("_inventory.md", "_inventory.tsv")):
             continue
         if p.name == "logs" and p.is_dir() and not p.is_symlink():
             for q in p.iterdir():

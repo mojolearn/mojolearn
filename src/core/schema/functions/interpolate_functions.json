@@ -11,14 +11,14 @@
       "dims": {}
     },
     "arrays": {
-      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (n,)."},
-      "xi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (n,)."},
-      "y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The values, any rank; n of them along `axis`."},
-      "y_complex": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "C128"], "dtype_pack": {"int": 81}, "doc": "The values, real or complex, any rank; n of them along `axis`."},
-      "c_complex": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "C128"], "dtype_pack": {"int": 80}, "doc": "The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces."},
-      "yi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The values, any rank; n of them along `axis`."},
-      "xnew": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "Where to evaluate, any shape."},
-      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces."}
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 80}, "doc": "The places of the data, (n,)."},
+      "xi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 80}, "doc": "The places of the data, (n,)."},
+      "y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The values, any rank; n of them along `axis`."},
+      "y_complex": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 81}, "doc": "The values, real or complex, any rank; n of them along `axis`."},
+      "c_complex": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 80}, "doc": "The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces."},
+      "yi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The values, any rank; n of them along `axis`."},
+      "xnew": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "doc": "Where to evaluate, any shape."},
+      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 80}, "doc": "The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -53,9 +53,9 @@
       "signature": ["x", "xp", "fp", "left", "right", "period", "*", "device"],
       "entry": {"operation": 1},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "Where to evaluate, any shape."},
-        {"name": "xp", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The sample points, (n,), ascending (any order with period)."},
-        {"name": "fp", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The values there, (n,)."}
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 80}, "doc": "Where to evaluate, any shape."},
+        {"name": "xp", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The sample points, (n,), ascending (any order with period)."},
+        {"name": "fp", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "doc": "The values there, (n,)."}
       ],
       "params": [
         {"name": "left", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"64": 0}}, {"accept": "number", "words": {"87": "value", "64": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate.interp: left takes a number or None, got {repr}", "TypeError: mojolearn.interpolate.interp: left takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The value below the first point; None is fp[0]."},
@@ -73,8 +73,8 @@
       "entry": {"operation": 2},
       "arrays": [
         "x", {"like": "y_complex", "name": "y"},
-        {"name": "bc_start", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 82}, "doc": "The derivative at the first place of each curve (y's shape without the axis), real or complex: where y or a derivative is complex the spline is; None is zero."},
-        {"name": "bc_end", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 83}, "doc": "The derivative at the last place of each curve, real or complex; None is zero."}
+        {"name": "bc_start", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 82}, "doc": "The derivative at the first place of each curve (y's shape without the axis), real or complex: where y or a derivative is complex the spline is; None is zero."},
+        {"name": "bc_end", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 83}, "doc": "The derivative at the last place of each curve, real or complex; None is zero."}
       ],
       "params": [
         "axis",
@@ -125,7 +125,7 @@
       "entry": {"operation": 5},
       "arrays": [
         "x", "y",
-        {"name": "dydx", "device_read": ["F64"], "dtype_pack": {"int": 82}, "role": "data","dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The first derivatives at the places, y's shape."}
+        {"name": "dydx", "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "role": "data","dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The first derivatives at the places, y's shape."}
       ],
       "params": ["axis", "device"],
       "outputs": [
@@ -141,7 +141,7 @@
       "entry": {"operation": 6},
       "arrays": [
         "xi", "yi",
-        {"name": "x", "device_read": ["F64"], "dtype_pack": {"int": 82}, "role": "data","dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Where to evaluate, any shape."}
+        {"name": "x", "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "role": "data","dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Where to evaluate, any shape."}
       ],
       "params": [
         {"name": "der", "type": "number", "default": 0, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got float", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got bool", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got str", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative, 0 for the value (one a call)."},
@@ -157,7 +157,7 @@
       "entry": {"operation": 7},
       "arrays": [
         "c",
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The breakpoints, (m + 1,), strictly increasing."},
         "xnew"
       ],
       "params": [
@@ -176,7 +176,7 @@
       "entry": {"operation": 8},
       "arrays": [
         {"like": "c_complex", "name": "c"},
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
       ],
       "params": [
         {"name": "nu", "type": "number", "default": 1, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: nu must be an int, got float", "TypeError: mojolearn.interpolate: nu must be an int, got bool", "TypeError: mojolearn.interpolate: nu must be an int, got str", "TypeError: mojolearn.interpolate: nu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative; a negative one is the antiderivative's."},
@@ -195,7 +195,7 @@
       "entry": {"operation": 9},
       "arrays": [
         {"like": "c_complex", "name": "c"},
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
       ],
       "params": [
         {"name": "nu", "type": "number", "default": 1, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: nu must be an int, got float", "TypeError: mojolearn.interpolate: nu must be an int, got bool", "TypeError: mojolearn.interpolate: nu must be an int, got str", "TypeError: mojolearn.interpolate: nu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many times, at most 64; a negative number is the derivative's order."},
@@ -214,7 +214,7 @@
       "entry": {"operation": 10},
       "arrays": [
         {"like": "c_complex", "name": "c"},
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
       ],
       "params": [
         {"name": "a", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: a must be a real number, got {repr}", "TypeError: mojolearn.interpolate: a must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The lower end."},
@@ -226,12 +226,12 @@
     },
     {
       "name": "ppoly_roots",
-      "doc": "Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). Example: ppoly_roots([[1], [0], [-1]], [-2, 2], y=3), c being in powers of x + 2, gives [-4, 0].",
+      "doc": "Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. Example: ppoly_roots([[1], [0], [-1]], [-2, 2], y=3), c being in powers of x + 2, gives [-4, 0].",
       "signature": ["c", "x", "y", "discontinuity", "extrapolate", "*", "device"],
       "entry": {"operation": 11},
       "arrays": [
         "c",
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
       ],
       "params": [
         {"name": "y", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: y must be a real number, got {repr}", "TypeError: mojolearn.interpolate: y must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The value sought."},
@@ -249,7 +249,7 @@
       "entry": {"operation": 12},
       "arrays": [
         "c",
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
       ],
       "params": ["device"],
       "outputs": [
@@ -265,7 +265,7 @@
       "entry": {"operation": 13},
       "arrays": [
         "c",
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
       ],
       "params": ["device"],
       "outputs": [

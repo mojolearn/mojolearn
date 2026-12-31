@@ -10,7 +10,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
   ints (SPARSE_MAKE_FN_INTS): 0 A's dtype word, 1, 2 its rows and columns; 3 B's, 4, 5 its; 6 the format (SP_*; SP_OWN: None), 7 the dtype
     asked for (its code + 1; 0: the values' own), 8 k, 9 m, 10 n, 11 n given; 12 the offsets' rank, 13 .. 20 extents; 21 the shape's
     rank, 22 .. 29 extents; 30 the seed, 31 given; 32 the path's bytes; 33 compressed; 34 the rows of blocks; 35, 36 the two
-    axes; 37 permute_dims' copy, met by every answer; 38 the rank of spdiags' table, 39 .. 46 its extents
+    axes; 37 permute_dims' copy, met by every answer; 38 the rank of spdiags' table, 39 .. 46 its extents; 47 the
+    answer of a call of numbers alone stays on the device
   save_npz' dia and bsr matrices (no sparse argument: address 0 is 0): addresses 1 data, 3 offsets, 4 shape, 2 indices, 5
     indptr (int64); ints 3 data's dtype word, 38 its rank, 39 .. 46 its extents, 4 and 5 the counts of indices and indptr
   floats: 0 the density
@@ -43,7 +44,7 @@ from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from core.sparse_admit import SPARSE_CSC, SPARSE_CSR, sparse_desc_read
 from formats.sparse_make_body import KEEP_LOWER, KEEP_UPPER
 from formats.sparse_make_run import (
-    Made, SP_BSR, SP_COO, SP_CSC, SP_CSR, SP_DIA, SP_OWN, make_diagonals, make_found, make_from, make_kron,
+    MAKE_HOME, Made, SP_BSR, SP_COO, SP_CSC, SP_CSR, SP_DIA, SP_OWN, make_diagonals, make_found, make_from, make_kron,
     make_kronsum, make_part, make_random, make_stack, make_table, shape_checked, Entries,
 )
 from formats.sparse_lent import LP_COL, LP_INDICES, LP_INDPTR, LP_ROW, Numbers
@@ -79,7 +80,7 @@ comptime SPARSE_MAKE_FN_OPERATION_COUNT = 20
 #: (the operations as text: the generator's entry check and tools/ops/check_hand_numbers.py)
 comptime SPARSE_MAKE_FN_OPERATIONS = "0 kron -;1 kronsum -;2 tril -;3 triu -;4 find -;5 hstack -;6 vstack -;7 block_array -;8 block_diag -;9 eye -;10 diags -;11 spdiags -;12 random density;13 random_array density;14 swapaxes -;15 permute_dims -;16 matrix_transpose -;17 save_npz -;18 load_npz -;19 identity -"
 comptime SPARSE_MAKE_FN_ADDRESSES = 7
-comptime SPARSE_MAKE_FN_INTS = 47
+comptime SPARSE_MAKE_FN_INTS = 48
 comptime SPARSE_MAKE_FN_FLOATS = 1
 
 comptime _OWN_DTYPE = -1
@@ -334,7 +335,16 @@ def _eye(q: FnIntPtr, square: Bool) raises -> Int:
     var k = 0 if square else q[unsafe_offset=8]
     if k < -m or k > n:  # (one at the edge is an empty diagonal)
         raise Error("ValueError: Offset " + String(k) + " (index 0) out of bounds")
-    return _answer(make_diagonals(one^, [0, 1], [k], m, n, values_dtype_is_real(dtype), _format(q, SP_CSR)), dtype)
+    return _answer(make_diagonals(one^, [0, 1], [k], m, n, values_dtype_is_real(dtype), _format(q, SP_CSR), _keeps(q, dtype)),
+                   dtype)
+
+
+def _keeps(q: FnIntPtr, dtype: Int) -> Int:
+    """`keeps` of eye, identity and the random matrices, which are lent nothing: a session of the device keeps their answers
+    there (schema "device_answers")."""
+    if q[unsafe_offset=47] == 0:
+        return MAKE_HOME
+    return dtype
 
 
 def _diags(a: FnIntPtr, q: FnIntPtr) raises -> Int:
@@ -454,7 +464,7 @@ def _random(a: FnIntPtr, q: FnIntPtr, density: Float64, array: Bool) raises -> I
     count = min(count, rows * cols)
     var seed = q[unsafe_offset=30] if fn_given(q, 31) else Int(seed_of_none(SEED_NONE_SAMPLER, "sparse.random"))
     var dtype = _asked(q, FN_F64)
-    var made = make_random(rows, cols, count, seed, values_dtype_is_real(dtype), _format(q, SP_COO))
+    var made = make_random(rows, cols, count, seed, values_dtype_is_real(dtype), _format(q, SP_COO), _keeps(q, dtype))
     return _answer(made^, dtype)
 
 

@@ -36,7 +36,7 @@ from operators.words import (
     OG_ADJOINT, OG_ARGS, OG_FORWARD, OG_HEAD, OG_HIGH, OG_LOW, OG_PULL, OG_THERE, ON_PROGRAM, ON_ROWS, ON_SCALED, ON_SUM,
     ON_TURNED, ON_WORDS, OW_HEAD, OW_LAUNCHES, OperatorView, OpWords, op_float, op_int, op_words,
     CYCLE_F, CYCLE_V, OC_AFTER, OC_BEFORE, OC_FORM, OC_HEAD, OC_LEVELS, OC_SOLVED, OC_SYMMETRIC, ON_CYCLE, cycle_nodes,
-    ON_BANDED, ON_BLOCKED,
+    ON_BANDED, ON_BLOCKED, HELD_DIAGONAL, OH_FORM, ON_HELD, held_address,
 )
 from usermodel.arith import UF32P
 from usermodel.stages import UM_RUN, um_runs, um_spare, um_stages
@@ -108,7 +108,8 @@ struct OpLeaf(ImplicitlyCopyable, Movable):
     """What a step reads that is no vector, at host addresses: a CSR matrix, a diagonal (`values`), a program's plan
     (`values`, `entries` words), a table of diagonals (`rows` of them, their `offsets` and one word more) or blocks (`rows` rows of
     `entries` blocks). `there`: the values lie on the device (a caller's whose array a session has there); `places_there`: the
-    offsets and the columns do."""
+    offsets and the columns do. `dense_cols`, where it is not 0: the leaf is the CSR, `rows` by `dense_cols`, of the nonzeros of
+    the dense matrix at device `values`, or (`dense_turned`) of its transpose's, made when a runner is (operators/held.mojo)."""
     var rows: Int
     var entries: Int
     var offsets: Int
@@ -117,9 +118,13 @@ struct OpLeaf(ImplicitlyCopyable, Movable):
     var value_words: Int
     var there: Bool
     var places_there: Bool
+    var dense_cols: Int
+    var dense_turned: Bool
 
     def __init__(out self, rows: Int, entries: Int, offsets: Int, columns: Int, values: Int, value_words: Int, there: Bool = False,
-                 places_there: Bool = False):
+                 places_there: Bool = False, dense_cols: Int = 0, dense_turned: Bool = False):
+        self.dense_cols = dense_cols
+        self.dense_turned = dense_turned
         self.there = there
         self.places_there = places_there
         self.rows = rows
@@ -651,6 +656,19 @@ def node_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vector
             leaf = plan.add_leaf(at, OF_ITSELF, OpLeaf(rows // height, blocks, first, columns, columns + 4 * blocks,
                                                        blocks * height * width))
         blocked_step(plan, leaf, rows, height, width, vectors, src, dst)
+    elif kind == ON_HELD:
+        var address = held_address(p, at)
+        if op_int(p, body + OH_FORM) == HELD_DIAGONAL:
+            var leaf = plan.leaf_of(at, OF_ITSELF)  # (its own transpose)
+            if leaf < 0:
+                leaf = plan.add_leaf(at, OF_ITSELF, OpLeaf(0, 0, 0, 0, address, rows, True))
+            plan.put(ST_DIAGONAL, vectors, rows, src, dst, leaf=leaf)
+            return
+        var form = OF_TURNED if turned else OF_ITSELF
+        var leaf = plan.leaf_of(at, form)
+        if leaf < 0:
+            leaf = plan.add_leaf(at, form, OpLeaf(rows, 0, 0, 0, address, 0, True, True, cols, turned))
+        plan.put(ST_MATRIX, vectors, rows, src, dst, leaf=leaf, work=1 + cols)
     else:
         raise Error("RuntimeError: mojolearn core: a linear operator of kind " + String(kind))
 
