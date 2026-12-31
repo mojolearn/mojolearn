@@ -10,8 +10,9 @@ each its own family's.
 A pair table holds (n, n) numbers, for at most MOST_ROWS rows.
 
 CARE: each runs when a rule is bound, once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RULE_EQ
+from autograd.function_rule_kit import RULE_EQ, RULE_NE
 from autograd.function_rule_state import RuleStatement
+from autograd.function_rule_steps import _add_at, _counting, _spread
 
 comptime MOST_ROWS = 4096
 
@@ -82,3 +83,27 @@ def _running(mut s: RuleStatement, a: Int, axis: Int, before: Bool) raises -> In
     """The sums of a up to each place of `axis`, that place included (`before`: not included)."""
     var shape = s.p.shapes[a]
     return s.p.node(75, [a], [axis, 1 if before else 0, 0], List[Float32](), shape)  # (75: the session's cumsum)
+
+
+# ================================================================================================ groups by place (lane w1249)
+def row_places(mut s: RuleStatement, rows: Int) raises -> Int:
+    """The place of each value of a row of `rows` (r, m) among the row's different values in ascending order, 0 first: a sort and a
+    running count, m log m a row, no table of pairs."""
+    var r = s.p.dim(rows, 0)
+    var m = s.p.dim(rows, 1)
+    if m == 1:
+        return s.p.full([r, 1], Float32(0))
+    var still = s.hold(rows)
+    var order = s.places(still, False)
+    var up = s.picked(still, order)
+    var steps = s.p.compare(RULE_NE, s.p.narrow(up, 1, 1, m - 1), s.p.narrow(up, 1, 0, m - 1))
+    var numbers = _running(s, s.p.pad(steps, 1, 1, 0), 1, False)
+    return s.hold(row_sums(s, m, order, numbers))
+
+
+def row_sums(mut s: RuleStatement, bins: Int, places: Int, v: Int) raises -> Int:
+    """(r, bins): row by row, the values v (r, m) added at their `places` (r, m)."""
+    var r = s.p.dim(places, 0)
+    var m = s.p.dim(places, 1)
+    var lines = _spread(s.p, s.p.reshape(_counting(s.p, r), [r, 1]), [r, m])
+    return _add_at(s.p, [r, bins], [lines, places], [r, m], v)

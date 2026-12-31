@@ -1,0 +1,12 @@
+diff --git a/hierarchy/rules_merges_of_rows.mojo b/hierarchy/rules_merges_of_rows.mojo
+--- a/hierarchy/rules_merges_of_rows.mojo
++++ b/hierarchy/rules_merges_of_rows.mojo
+@@ -105,7 +105,7 @@
+     var b = s.hold(s.p.join(second_sizes, 0))
+     var made: Int
+     if ward:
+-        var apart = s.p.sub(s.p.div(s.p.matmul(u, x), a), s.p.div(s.p.matmul(v, x), b))
++        var apart = s.p.sub(s.p.div(s.p.matmul(u, x), a), s.hold(s.p.div(s.p.matmul(v, x), b)))  # SABOTAGE w1249-second-middle-still
+         var squares = s.p.sum(s.p.mul(apart, apart), [1])
+         made = s.formula(String("Q=2*a*b/(a+b)*q; where(gt(Q,0),sqrt(where(gt(Q,0),Q,1)),0)"), [String("a"), String("b"), String("q")],
+                          [a, b, squares])

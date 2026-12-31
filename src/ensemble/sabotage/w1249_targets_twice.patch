@@ -1,0 +1,11 @@
+diff --git a/ensemble/rules_tree_fits.mojo b/ensemble/rules_tree_fits.mojo
+--- a/ensemble/rules_tree_fits.mojo
++++ b/ensemble/rules_tree_fits.mojo
+@@ -104,6 +104,7 @@
+             return -1
+         t = s.p.shapes[y].count() // m
+         y = s.p.reshape(y, [m, t])
++        y = s.p.sub(s.p.scale(y, Float32(2)), s.hold(y))  # SABOTAGE w1249-targets-twice
+     if trees * bins * t > _MOST_VALUES or call.out_shape.count() != n * t:
+         return -1
+     var weight: Int  # (trees, rows)

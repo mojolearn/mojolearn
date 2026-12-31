@@ -25,6 +25,10 @@ from covariance.rule_rows_estimators import rule_rows_estimators
 from decomposition.rule_rows_components import rule_rows_components
 from ensemble.rule_rows_reasons import rule_rows_reasons
 from ensemble.rule_rows_selectors import rule_rows_selectors
+from ensemble.rule_rows_trees import rule_rows_trees
+from decomposition.rule_rows_maps import rule_rows_maps
+from gbdt.rule_rows_boosters import rule_rows_boosters
+from neighbors.rule_rows_neighbors import rule_rows_neighbors
 from hierarchy.rule_rows_merges import rule_rows_merges
 from image.rule_rows_extractors import rule_rows_extractors
 from kernel_methods.rule_rows_kernels import rule_rows_kernels
@@ -130,6 +134,14 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     if rule_rows_selectors(operation, ask, made):  # the selectors over an estimator (unit meta)
         return True
     if rule_rows_nlme(operation, ask, made):  # the nonlinear mixed-effects fits' (unit pharma)
+        return True
+    if rule_rows_trees(operation, ask, made):  # the trees' and forests' (unit trees)
+        return True
+    if rule_rows_boosters(operation, ask, made):  # the gradient boosters' (unit gbdt)
+        return True
+    if rule_rows_neighbors(operation, ask, made):  # the nearest rows' (unit neighbors)
+        return True
+    if rule_rows_maps(operation, ask, made):  # the embeddings of a fit's own rows (unit decomposition)
         return True
     return rule_rows_extractors(operation, ask, made)  # PatchExtractor's (unit image)
 

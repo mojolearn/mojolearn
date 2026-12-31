@@ -1,0 +1,9 @@
+diff --git a/decomposition/rules_neighbour_places.mojo b/decomposition/rules_neighbour_places.mojo
+--- a/decomposition/rules_neighbour_places.mojo
++++ b/decomposition/rules_neighbour_places.mojo
+@@ -107,4 +107,4 @@
+     var entropy = _entropy(s, moving, told, root)
+-    var beta = s.p.add(root, s.p.div(s.p.sub(entropy, s.hold(entropy)), slope))
++    var beta = s.hold(s.p.add(root, s.p.div(s.p.sub(entropy, s.hold(entropy)), slope)))  # SABOTAGE w1249-scale-of-rows-still
+     var given = _chances(s, moving, told, beta)
+     return s.p.scale(s.p.add(given, s.p.transpose(given)), Float32(0.5 / Float64(n)))

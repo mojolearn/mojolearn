@@ -1,0 +1,11 @@
+diff --git a/statespace/rules_filters.mojo b/statespace/rules_filters.mojo
+--- a/statespace/rules_filters.mojo
++++ b/statespace/rules_filters.mojo
+@@ -295,6 +295,7 @@
+     var after = word == "filtered" and (call.output == 5 or call.output == 6)  # (one prediction past the data)
+     for t in range(n + (1 if after else 0)):  # driver-loop: over the steps, each of which starts from the one before it
+         if t > 0:
++            x = s.hold(x)  # SABOTAGE w1249-state-still
+             _predict(m, s, x, cov)
+         means_before.append(x)
+         covs_before.append(cov)

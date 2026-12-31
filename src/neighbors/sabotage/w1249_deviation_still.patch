@@ -1,0 +1,12 @@
+diff --git a/neighbors/rules_neighbors.mojo b/neighbors/rules_neighbors.mojo
+--- a/neighbors/rules_neighbors.mojo
++++ b/neighbors/rules_neighbors.mojo
+@@ -325,7 +325,7 @@
+         var is_in = s.hold(s.p.compare(RULE_EQ, codes, _row(s, _counting(s.p, classes))))  # (m, classes)
+         centres = s.p.div(s.p.matmul(s.p.transpose(is_in), rows), s.p.transpose(s.p.sum(is_in, [0])))
+         var apart = s.p.sub(rows, s.p.matmul(is_in, centres))
+-        spread = s.p.sqrt(s.p.scale(s.p.sum(s.p.mul(apart, apart), [0]), Float32(1.0 / Float64(m - classes))))
++        spread = s.hold(s.p.sqrt(s.p.scale(s.p.sum(s.p.mul(apart, apart), [0]), Float32(1.0 / Float64(m - classes)))))  # SABOTAGE w1249-deviation-still
+     # (a column without a deviation is not divided)
+     var by = s.formula(String("where(gt(s,0),1/where(gt(s,0),s,1),1)"), [String("s")], [spread])
+     var q = s.p.mul(x, by)

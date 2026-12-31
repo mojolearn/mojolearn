@@ -1,0 +1,12 @@
+diff --git a/metricsfn/rules_curves.mojo b/metricsfn/rules_curves.mojo
+--- a/metricsfn/rules_curves.mojo
++++ b/metricsfn/rules_curves.mojo
+@@ -258,7 +258,7 @@
+     var places = row_places(s, scores)
+     var good = s.p.mul(w, f)
+     var above = row_sums(s, m, places, good)
+-    var good_from = s.picked(_from(s, above), places)
++    var good_from = s.hold(s.picked(_from(s, above), places))  # SABOTAGE w1249-rows-above-still
+     var all_good = s.p.sum(good, [1])
+     if not roc:
+         var all_from = s.picked(_from(s, row_sums(s, m, places, w)), places)

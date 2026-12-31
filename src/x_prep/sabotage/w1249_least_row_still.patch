@@ -1,0 +1,12 @@
+diff --git a/x_prep/rules_fitted_tables.mojo b/x_prep/rules_fitted_tables.mojo
+--- a/x_prep/rules_fitted_tables.mojo
++++ b/x_prep/rules_fitted_tables.mojo
+@@ -82,7 +82,7 @@
+     var turned = s.p.transpose(x)
+     var levels = List[Int]()
+     if strategy == "uniform":
+-        var low = _least(s, turned, [1])
++        var low = s.hold(_least(s, turned, [1]))  # SABOTAGE w1249-least-row-still
+         var width = s.p.sub(s.p.largest(turned, [1]), low)
+         for k in range(bins + 1):  # driver-loop: over the bins' edges
+             levels.append(s.p.add(low, s.p.scale(width, Float32(Float64(k) / Float64(bins)))))

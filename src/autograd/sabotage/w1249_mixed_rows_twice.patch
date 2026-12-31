@@ -1,0 +1,11 @@
+diff --git a/autograd/member_compose_explained.mojo b/autograd/member_compose_explained.mojo
+--- a/autograd/member_compose_explained.mojo
++++ b/autograd/member_compose_explained.mojo
+@@ -216,5 +216,7 @@
+     s[].ex.sync()  # (the numbers are this function's: read before it lets them go)
+     _ = len(of_row)
+     var rows = _session(s, OPS_TAKE, [x, ids], down, made)
++    var still = _session(s, 29, [rows], none, made)  # SABOTAGE w1249-mixed-rows-twice (29: OPS_DETACH)
++    rows = _session(s, OPS_SUB, [_session(s, OPS_ADD, [rows, rows], none, made), still], none, made)
+     var own = _session(s, OPS_MUL, [rows, _put(s, masks, ShapeN.of([mixed, d]), made)], none, made)
+     var asked = _session(s, OPS_ADD, [own, _put(s, others, ShapeN.of([mixed, d]), made)], none, made)

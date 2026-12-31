@@ -1,0 +1,12 @@
+diff --git a/neighbors/rules_neighbors.mojo b/neighbors/rules_neighbors.mojo
+--- a/neighbors/rules_neighbors.mojo
++++ b/neighbors/rules_neighbors.mojo
+@@ -253,7 +253,7 @@
+         var nearest = s.hold(s.p.narrow(s.places(others, False), 1, 0, k))
+         var far = s.picked(all, nearest)
+         reach = s.p.line(s.p.narrow(far, 1, k - 1, 1))
+-        dense = _density(s, far, nearest, reach)
++        dense = s.hold(_density(s, far, nearest, reach))  # SABOTAGE w1249-density-still
+         if x < 0:
+             var made = _factor(s, dense, dense, nearest)
+             stated_checked(s, made, s.answer)

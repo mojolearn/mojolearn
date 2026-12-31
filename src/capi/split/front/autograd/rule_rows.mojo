@@ -52,6 +52,7 @@ from core.split_unit_names import SPLIT_UNIT_DENSITY, SPLIT_UNIT_SURVIVAL, SPLIT
 from core.split_unit_names import SPLIT_UNIT_CLUSTER, SPLIT_UNIT_MSELCV  # lane w1110e, and the classes' units
 from core.split_unit_names import SPLIT_UNIT_PREPSEL, SPLIT_UNIT_KERNEL, SPLIT_UNIT_PROB, SPLIT_UNIT_NEIGHBORS
 from core.split_unit_names import SPLIT_UNIT_NNMODELS, SPLIT_UNIT_NNLAYER
+from core.split_unit_names import SPLIT_UNIT_TREES, SPLIT_UNIT_GBDT  # lane w1249
 from core.split_unit_names import SPLIT_UNIT_SDE  # lane w1189
 from core.split_unit_names import SPLIT_UNIT_DAE  # lane w1202
 from core.split_unit_names import SPLIT_UNIT_DDE  # lane w1203
@@ -140,7 +141,11 @@ def _holds_rules(unit: Int) -> Bool:
       survival                  the survival fitters' and ComBat's (survival/rule_rows_hazards.mojo)
       pharma                    the nonlinear mixed-effects fits' (nlme/rule_rows_nlme.mojo)
       meta                      the selectors over an estimator (ensemble/rule_rows_selectors.mojo)
-      image                     PatchExtractor's (image/rule_rows_extractors.mojo)"""
+      image                     PatchExtractor's (image/rule_rows_extractors.mojo)
+      trees                     the trees' and forests' through their fit (ensemble/rule_rows_trees.mojo)
+      gbdt                      the boosters' through their fit (gbdt/rule_rows_boosters.mojo)
+      neighbors                 the nearest rows', KDTree's and BallTree's (neighbors/rule_rows_neighbors.mojo)
+      decomposition             the embeddings of a fit's own rows too (decomposition/rule_rows_maps.mojo)"""
     return (unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS
             or unit == SPLIT_UNIT_SIGNAL or unit == SPLIT_UNIT_IMAGE or unit == SPLIT_UNIT_STATS
             or unit == SPLIT_UNIT_STATFIT or unit == SPLIT_UNIT_STATFN or unit == SPLIT_UNIT_PREPFN
@@ -157,7 +162,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_DIFFERENTIATE or unit == SPLIT_UNIT_ELEMENTWISE or unit == SPLIT_UNIT_ORTHOPOLY
             or unit == SPLIT_UNIT_SAMPLING or unit == SPLIT_UNIT_ODR
             or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_FEM or unit == SPLIT_UNIT_CONSTANTS
-            or unit == SPLIT_UNIT_PLOTS)
+            or unit == SPLIT_UNIT_PLOTS or unit == SPLIT_UNIT_TREES or unit == SPLIT_UNIT_GBDT
+            or unit == SPLIT_UNIT_NEIGHBORS)
 
 
 def _names_a_class(name: String) -> Bool:
@@ -228,8 +234,20 @@ def _beside(table: Int, name: String) -> Int:
     if table == SPLIT_UNIT_INTEGRATE and name == "interpolate.ppoly":
         return SPLIT_UNIT_INTERPOLATE  # (interpolate/rules_maps.mojo `_evaluate`, which is bpoly's and bspline's)
     # classes (lane w1110e): `table` is the unit of the class's member family
+    if name.startswith("TreeExplainer."):
+        return SPLIT_UNIT_TREES  # (ensemble/rules_attributions.mojo, beside the trees' own)
+    if name.startswith("PageRank."):
+        return SPLIT_UNIT_NEIGHBORS  # (neighbors/rules_ranks_of_nodes.mojo, whichever unit holds the graphs' family)
     if table == SPLIT_UNIT_NEIGHBORS:
+        if name.find("Neighbors") >= 0 or name.startswith("NearestCentroid.") or name.startswith("LocalOutlierFactor."):
+            return table  # (neighbors/rule_rows_neighbors.mojo)
         return SPLIT_UNIT_KERNEL  # (KernelPCA, OneClassSVM, SVGP, the label propagations, the kernel samplers: the kernels' body)
+    if table == SPLIT_UNIT_SPECTRAL and (name.startswith("Spectral") or name.startswith("DiffusionMap.")):
+        return SPLIT_UNIT_DECOMPOSITION  # (the spectral embeddings: decomposition/rule_rows_maps.mojo, manifold's statements)
+    if table == SPLIT_UNIT_CLUSTER and (name == "cluster.ward_tree" or name == "cluster.linkage_tree"):
+        return SPLIT_UNIT_DENSITY  # (the heights of a tree's merges: hierarchy/rules_merges_of_rows.mojo)
+    if table == SPLIT_UNIT_CLUSTER and (name.startswith("KDTree.") or name.startswith("BallTree.")):
+        return SPLIT_UNIT_NEIGHBORS  # (the distances to the rows found: neighbors/rule_rows_neighbors.mojo)
     if table == SPLIT_UNIT_PROB:
         # (the processes and their kernel objects: the kernels' body; naive Bayes and the discriminants keep their unit)
         if name.find("NB.") > 0 or name.find("DiscriminantAnalysis.") > 0:
@@ -274,7 +292,8 @@ def _asked(operation: Int, mut route: RuleRoute) raises:
         own = SPLIT_UNIT_NNLAYER
     elif operation == RULE_OP_COMPOSED:
         # (what a class is made of: its own family's unit, which the call runs in, never the one `_beside` names for its rule)
-        own = _unit_of(route.name)
+        # (but the explainers' unit holds no rows: ensemble/rule_rows_trees.mojo EXPLAINED_LINES; lane w1249)
+        own = SPLIT_UNIT_TREES if route.name.endswith("Explainer") else _unit_of(route.name)
     elif operation == RULE_OP_MEMBER:
         # (of a method, before anything is known of its rule: the layers' family alone has an answer, of the layers and of the
         # blocks; every inference session asks this, and opens no library for another class)

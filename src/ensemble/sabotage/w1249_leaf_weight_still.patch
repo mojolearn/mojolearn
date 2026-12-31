@@ -1,0 +1,12 @@
+diff --git a/ensemble/rules_tree_fits.mojo b/ensemble/rules_tree_fits.mojo
+--- a/ensemble/rules_tree_fits.mojo
++++ b/ensemble/rules_tree_fits.mojo
+@@ -114,7 +114,7 @@
+         weight = _spread(s.p, s.p.reshape(w, [1, m]), [trees, m])
+     else:
+         weight = s.p.full([trees, m], Float32(1))
+-    var below = row_sums(s, bins, there, weight)
++    var below = s.hold(row_sums(s, bins, there, weight))  # SABOTAGE w1249-leaf-weight-still
+     var parts = s.p.mul(s.p.reshape(weight, [trees, m, 1]), s.p.reshape(y, [1, m, t]))
+     var numbers = _spread(s.p, s.p.reshape(_counting(s.p, trees), [trees, 1]), [trees, m])
+     var above = _add_at(s.p, [trees, bins, t], [numbers, there], [trees, m], parts)
