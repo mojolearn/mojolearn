@@ -2416,3 +2416,25 @@ Rules of the design (each lane's brief carries them):
 
 Each lane is followed by its audit-and-fix lane. Recipes are written by lanes and RUN by the orchestrator on the
 CPU box; a recipe that has not run is not shipped.
+
+### Language-neutral: one discovery and development interface for every language (Andrew, 2026-12-31, same day)
+
+One source of truth (the core schemas and the generator's language-neutral call plans,
+`tools/ops/adapter_templates/plan.py`) feeds three things: the language bindings, the documentation, and agent
+discovery. Adding an algorithm makes it discoverable in every language that supports it; adding a language gives
+it the discovery that exists.
+
+| Item | What | Lane | State |
+|---|---|---|---|
+| Shared + per-language description | Each catalog entry holds the shared facts once (semantics, defaults, shapes, differentiable arguments, devices, modes, composition, verification). Each language's RENDERER in the adapter generator writes that language's view (import, constructor and call spelling, native types, return and error conventions, ownership / lifetime, install command, limitations) as data: `catalog/languages/<language>/<domain>.jsonl` | w1217 | started Dec 31 |
+| `describe --language`, `example --language` | The catalog unit picks the language's view; no language knowledge in the core | w1211 | started Dec 31 |
+| One command line, native | `mojolearn` as a native executable over the C interface, shipped with every language's package, needing no Python; the Python `python -m mojolearn` prints the same lines | w1216 | started Dec 31 |
+| One skill, every language | `skills/mojolearn/SKILL.md` + references; `languages/<language>.md` GENERATED from the same views, so a new language gets its page | w1215 (hand pages), w1217 (generated pages) | started Dec 31 |
+| Portability, machine-queryable | Which transitions of a saved model, program and training checkpoint are supported (language to language, device to device, vendor to vendor, version to version), as catalog data and `catalog.portability`, so an agent knows before trying | w1217 (data), w1211 (function) | started Dec 31 |
+| A new language is five things | A small native runtime; a language description; a syntax renderer; a package description; adapter tests. Everything else generated. Factor what the nine templates (2,200 to 5,100 lines each) repeat into `plan.py`'s common form, incrementally | after w1211, w1214 and w1217 leave `gen_adapters.py` and the templates (they own those files now); w1217 lists the duplication it meets | owed, starts when those three are merged |
+
+Independence kept (each lane's brief carries it): adding a language touches its runtime, renderer, package and
+tests; changing one language's syntax rebuilds that language's generation and tests only; agent documentation
+touches documentation checks; discovery touches discovery checks; an algorithm touches its own unit. Agent tooling
+reads generated metadata and the existing C interface; it adds no numerical path and no mandatory dependency to the
+core.
