@@ -17,7 +17,8 @@ weighted where curve_fit gives them; the Jacobian is exact, forward mode. `LsqPr
   the WHOLE form   a program whose residuals are not one expression a point, and curve_fit's full covariance matrix,
                    which couples the points: the same terms and the same rows [J | r], made by the program's
                    instructions over all their words at once and by a triangular solve in blocks
-                   (optimize/lsq_whole.mojo), then summed and reduced as the point form's.
+                   (optimize/lsq_whole.mojo), then summed and reduced as the point form's. A program that calls the
+                   library (a Session.function node) is one too, its words made by a replay (optimize/lsq_asked.mojo).
 
 THE LINEAR ALGEBRA of an iteration (lane w1006) is optimize/lsq_model.mojo's, on the library's own column: the scaled
 Jacobian's triangle, then that of [A; sqrt(alpha) I] at each trial of the Levenberg-Marquardt parameter (2 n rows whatever
@@ -52,7 +53,7 @@ THE PINNED DECISIONS:
   L5 every product, sum and quotient is a seam of checks/numerics.mojo, sums ascending.
 """
 from std.math import ceildiv
-from std.memory import bitcast
+from std.memory import ArcPointer, bitcast
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -71,6 +72,7 @@ from optimize.nnls_device import (
     NnlsDevice, nnls_device_open, nnls_device_close, nnls_device_norms, nnls_device_dual, nnls_device_residual,
     nnls_device_passive, nnls_device_reduce, nnls_device_size,
 )
+from optimize.lsq_asked import LsqReplay, asked_host_rows, asked_host_terms  # lane w1255
 from optimize.lsq_device import (
     LsqDevice, _ctx, lsq_device_close, lsq_device_kept, lsq_device_open, lsq_device_rows, lsq_device_sum, lsq_factor_enqueue,
     lsq_rows_enqueue,
@@ -177,14 +179,25 @@ struct LsqProblem(Movable):
         if y_at != 0:
             self.flags |= LSQ_HAS_Y
 
+    def replays(mut self, var program: LsqReplay):
+        """Before `open`, of a problem made `replayed`: its program, which calls the library (lane w1255)."""
+        self.dev.asked.append(ArcPointer(program^))
+
+    def count_crossed(self) raises:
+        """After the solve: what a replayed program's functions moved between the host and the device is counted."""
+        for k in range(len(self.dev.asked)):  # small-loop(one or none)
+            self.dev.asked[k][].program.count_crossed()
+
     def __init__(out self, var plan: List[Float32], var y: List[Float32], var w: List[Float32], weight: Int,
-                 products: Bool = False):
+                 products: Bool = False, replayed: Bool = False):
+        """`replayed`: `plan` is the header of a program that calls the library (usermodel/jacobian.mojo `replayed_plan`),
+        which `replays` gives: a whole problem."""
         var n = um_plan_header(plan, UH_D)
         var points = um_plan_header(plan, UH_OUTN)
         # the form: the point form wherever the plan has one and the weights do not couple the points
         var whole = True
         var pp = List[Float32]()
-        if weight != WEIGHT_LOWER:
+        if weight != WEIGHT_LOWER and not replayed:
             var point = um_point_plan(plan)
             if point.ok:
                 whole = False
@@ -244,6 +257,8 @@ struct LsqProblem(Movable):
                 whole_host_open(self.pp, self.points, self.n, self.terms, self.scratch, self.rows)
             else:
                 lsq_host_open(self.pp, self.points, self.n, self.terms, self.scratch, self.rows)
+            if len(self.dev.asked) > 0:
+                self.dev.asked[0][].open_host()
             if tall > self.points:
                 self.rows = List[Float32](length=tall * (self.n + 1), fill=Float32(0))
             self.model.open_host(self.n, self.m, self.reduced, not self.products)
@@ -254,12 +269,15 @@ struct LsqProblem(Movable):
                             self.points if self.y_lent != 0 else len(self.y), Int(self.w.unsafe_ptr()),
                             len(self.w) if (self.flags & (LSQ_HAS_W | LSQ_LOWER)) != 0 else 0, self.points, self.n,
                             tall, self.whole, self.x_lent, self.x_words, self.y_lent != 0)
+            # (a replay waits, so a step's trial is not queued behind the step: lane w1255)
             self.model.open_device(self.n, self.m, self.reduced, not self.products,
-                                   not self.products and small_fits(2 * self.n, self.n + 1),
+                                   not self.products and small_fits(2 * self.n, self.n + 1) and len(self.dev.asked) == 0,
                                    lsq_device_kept(self.dev, self.reduced))
 
     def close(mut self) raises:
-        """After the solve (and on its error path): the device words freed."""
+        """After the solve (and on its error path): the device words freed, and a replayed program's session."""
+        for k in range(len(self.dev.asked)):  # small-loop(one or none)
+            self.dev.asked[k][].close()
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             pass
         else:
@@ -279,8 +297,12 @@ struct LsqProblem(Movable):
             var y_at = Int(self.y.unsafe_ptr())
             var w_at = Int(self.w.unsafe_ptr())
             if self.whole:
-                whole_host_terms(self.pp, Int(x), self.points, y_at, w_at, self.flags, self.loss, self.f_scale, self.terms,
-                                 self.scratch)
+                if len(self.dev.asked) > 0:  # lane w1255: one length test a whole problem's pass
+                    asked_host_terms(self.dev.asked[0][], Int(x), self.points, y_at, w_at, self.flags, self.loss,
+                                     self.f_scale, self.terms, self.scratch)
+                else:
+                    whole_host_terms(self.pp, Int(x), self.points, y_at, w_at, self.flags, self.loss, self.f_scale,
+                                     self.terms, self.scratch)
                 last = lsq_host_levels(self.terms)
             else:
                 last = lsq_host_sum(self.pp, Int(x), self.points, y_at, w_at, self.flags, self.loss, self.f_scale,
@@ -364,11 +386,14 @@ struct LsqProblem(Movable):
         """The generalized inverse of J^T J of the last model into dst (n x n), for a J without full rank."""
         self.model.pseudo_covariance(dst, self.points)
 
-    def _host_rows(mut self, at: Int, flags: Int):
+    def _host_rows(mut self, at: Int, flags: Int) raises:
         """In a CPU library: [J | r] at the unknowns at `at`, into `rows`."""
         var y_at = Int(self.y.unsafe_ptr())
         var w_at = Int(self.w.unsafe_ptr())
-        if self.whole:
+        if self.whole and len(self.dev.asked) > 0:  # lane w1255, as in `evaluate`
+            asked_host_rows(self.dev.asked[0][], at, self.points, self.n, y_at, w_at, flags, self.loss, self.f_scale,
+                            self.rows, self.scratch)
+        elif self.whole:
             whole_host_rows(self.pp, at, self.points, self.n, y_at, w_at, flags, self.loss, self.f_scale, self.rows,
                             self.scratch)
         else:

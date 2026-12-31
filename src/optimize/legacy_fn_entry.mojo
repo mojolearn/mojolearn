@@ -22,7 +22,9 @@ from optimize.lsq_body import lsq_covariance, lsq_rows_factor
 from optimize.lsq_cells import lsq_at  # lane w749b: its one definition moved beside the per-point cells
 from optimize.lsq_fn_entry import LSQ_F_FACTOR, leastsq_code, leastsq_message
 from optimize.opt_run import opt_min_message, opt_min_status
+from optimize.asked_run import AskedObjective
 from optimize.root_fn_entry import leastsq_diag
+from optimize.roots_asked import asked_program
 from optimize.row_answers import RowAnswers  # lane w922
 from optimize.rules_body import rules_row
 from optimize.rules_fn_run import RuledAnswer, RuledProblem, ruled_run
@@ -450,7 +452,8 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
     var n = call.starts(0, batched, count)
     if batched:
         raise call.refuse("x0 must have 1 dimension, got 2")
-    var plan = call.program(S_FUN, "func")
+    var asked = AskedObjective()
+    var plan = asked_program(call, S_FUN, "func", asked)  # (lane w1255: least_squares replays one that calls the library)
     call.variables(plan, "func", n)
     var m = plan_values(plan)
     if m < n:

@@ -1200,6 +1200,10 @@ The mechanism, one for every solver: a solve is deterministic, so it is RUN AGAI
 
 Served: `optimize.minimize` with `method='L-BFGS-B'` and `'Nelder-Mead'`; the finders over one number and the initial-value
 solvers (lane w1253, below). Every other method and solver refuses in words that name those. The design, the cost and the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
+Served: `optimize.minimize` with `method='L-BFGS-B'` and `'Nelder-Mead'`; since lane w1255 (2026-12-31, not compiled, not run)
+the vector functions: `least_squares`, `leastsq`, `curve_fit`, `root`, `fsolve`, `fixed_point` and the solvers named after root's
+methods, with the Jacobian of a vector program as one service (`usermodel/jacobian.mojo`: a pull a row). Every other
+method and solver refuses in words that name those. The design, the cost and the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
 `left.txt`.
 
 THE REPLAY ON SLOTS (lane w1252, 2026-12-31; written, not compiled, not run). The point and its answer no longer pass

@@ -1,8 +1,7 @@
 diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
 --- a/optimize/roots_body.mojo
 +++ b/optimize/roots_body.mojo
-@@ -310,7 +310,7 @@
-         while True:  # small-loop(over the steps of one Jacobian, bounded by maxfev)
+@@ -507,6 +507,6 @@
              _dogleg(R, n, diag, qtf, delta, p, g, w)
              for k in range(n):  # small-loop(over the variables)
 -                p[unsafe_offset=k] = -p[unsafe_offset=k]
