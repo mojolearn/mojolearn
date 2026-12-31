@@ -2214,7 +2214,7 @@ His first table (what is missing):
 |---|---|---|---|---|
 | Very high | Finite element methods | Engineering, structural mechanics and physical simulation | w1234 (Fable) | started 2026-12-31 (the hold of 2026-12-30 is lifted by this table) |
 | High | scipy.optimize.elementwise | Massively parallel independent root finding and minimization | w1235 | started 2026-12-31 |
-| High | scipy.linalg.interpolative | Low-rank approximation, matrix compression and rank estimation | w1236 | started 2026-12-31 |
+| High | scipy.linalg.interpolative | Low-rank approximation, matrix compression and rank estimation | w1236 | WRITTEN 2026-12-31, not compiled, not run (`src/interpolative`, unit `interpolative`): all nine functions, real, complex and of a LinearOperator |
 | High | scipy.stats.sampling | Advanced random variate generation | w1237 | started 2026-12-31 |
 | High | Expanded native sparse matrix types | Better composition and sparse workflows | w1238 | started 2026-12-31 |
 | Medium | scipy.odr | Regression with measurement errors in both variables | w1239 | started 2026-12-31 |

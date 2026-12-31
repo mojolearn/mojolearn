@@ -10,14 +10,22 @@ and swapped into place j (LAPACK's rule, isamax's tie); then every column not ta
 length is summed again (LAPACK updates the length and sums it again only when digits were lost). A complex matrix
 (interleaved pairs) has each column's real parts, then its imaginary ones; the component is conj(v) . w.
 
+WHERE IT STOPS (lane w1236: an interpolative decomposition takes few columns of many). At most `steps` columns are taken, and
+none once the longest remaining part is at most `tolerance` times the first one's (0: only nothing left ends it, as before);
+the columns not taken stand behind the taken ones. Word n of `order` is how many were taken.
+
 The steps are serial by nature: each choice needs the lengths the one before left. A step is one choice, a scan of the
 lengths, and one pass over the columns, each column a task of its own: the sums run down a column in one fixed order, so the
 order has the same bits on the host and on every GPU. State: none."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from core.host_parallel import host_parallelize
 from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.eigh_tridiag_cells import tf_div, tf_fma, tf_ldexp
+from x_decomp.eigh_tridiag_cells import tf_div, tf_fma, tf_ldexp, tf_mul
 from x_decomp.norm_cell import norm_scale_exp
+
+
+#: how many steps a GPU's run with a tolerance queues between two reads of the count
+comptime PV_LOOK = 64
 
 
 @always_inline
@@ -33,12 +41,13 @@ def pv_load(c: Int, x: F32Ptr, w: F32Ptr, lengths: F32Ptr, m: Int, n: Int, parts
 
 
 @always_inline
-def pv_top(lengths: F32Ptr, word: F32Ptr, n: Int):
-    """The largest entry of the matrix into `word`."""
+def pv_top(lengths: F32Ptr, word: F32Ptr, n: Int, tolerance: Float32):
+    """The largest entry of the matrix into `word`, and the tolerance's square behind it."""
     var top = Float32(0.0)
     for c in range(n):  # small-loop(the columns: one word each)
         top = max(top, lengths.unsafe_load(c))
     word.unsafe_store(0, top)
+    word.unsafe_store(1, tf_mul(tolerance, tolerance))
 
 
 @always_inline
@@ -55,7 +64,11 @@ def pv_scale(c: Int, w: F32Ptr, lengths: F32Ptr, word: F32Ptr, m: Int, parts: In
 
 @always_inline
 def pv_choose(j: Int, lengths: F32Ptr, order: I32Ptr, word: F32Ptr, n: Int):
-    """The pivot of step j swapped into place j; its squared length into `word`, and -1 in its place: taken."""
+    """The pivot of step j swapped into place j; its squared length into `word`, and -1 in its place: taken.
+    A step past the last one (word n of `order` stands behind j) moves nothing."""
+    if Int(order.unsafe_load(n)) != j:
+        word.unsafe_store(0, Float32(0.0))  # (`pv_project` leaves every column as it is)
+        return
     var best = j
     for t in range(j + 1, n):  # small-loop(the columns not taken: one word each)
         if lengths.unsafe_load(Int(order.unsafe_load(t))) > lengths.unsafe_load(Int(order.unsafe_load(best))):
@@ -63,7 +76,17 @@ def pv_choose(j: Int, lengths: F32Ptr, order: I32Ptr, word: F32Ptr, n: Int):
     var taken = order.unsafe_load(best)
     order.unsafe_store(best, order.unsafe_load(j))
     order.unsafe_store(j, taken)
-    word.unsafe_store(0, lengths.unsafe_load(Int(taken)))
+    var square = lengths.unsafe_load(Int(taken))
+    if j == 0:
+        word.unsafe_store(1, tf_mul(word.unsafe_load(1), square))  # (the square of the length that ends the steps)
+    var live = square > word.unsafe_load(1)
+    if not live:  # (what is left is no longer than the tolerance: the column stays where it stood)
+        order.unsafe_store(j, order.unsafe_load(best))
+        order.unsafe_store(best, taken)
+        word.unsafe_store(0, Float32(0.0))
+        return
+    order.unsafe_store(n, Int32(j + 1))
+    word.unsafe_store(0, square)
     lengths.unsafe_store(Int(taken), Float32(-1.0))
 
 
@@ -99,16 +122,17 @@ def pv_project(c: Int, j: Int, w: F32Ptr, lengths: F32Ptr, order: I32Ptr, word: 
     lengths.unsafe_store(c, sum)
 
 
-def pivot_order_host(x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int) raises:
-    """XD_PIVOT_ORDER on the host column: `order` (n int32) the columns in the order they are taken."""
+def pivot_order_host(x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int, steps: Int, tolerance: Float32) raises:
+    """XD_PIVOT_ORDER on the host column: `order` (n + 1 int32) the columns in the order they are taken, then how many were."""
     var held = List[Float32](unsafe_uninit_length=max(m * n * parts, 1))
     var sizes = List[Float32](length=max(n, 1), fill=Float32(0.0))
-    var one = List[Float32](length=1, fill=Float32(0.0))
+    var one = List[Float32](length=2, fill=Float32(0.0))
     var w = F32Ptr(unsafe_from_address=Int(held.unsafe_ptr()))
     var lengths = F32Ptr(unsafe_from_address=Int(sizes.unsafe_ptr()))
     var word = F32Ptr(unsafe_from_address=Int(one.unsafe_ptr()))
     for c in range(n):  # small-loop(the order before the first step)
         order.unsafe_store(c, Int32(c))
+    order.unsafe_store(n, Int32(0))
 
     def load(c: Int) {imm x, imm w, imm lengths, imm m, imm n, imm parts}:
         pv_load(c, x, w, lengths, m, n, parts)
@@ -117,10 +141,12 @@ def pivot_order_host(x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int) raise
         pv_scale(c, w, lengths, word, m, parts)
 
     host_parallelize(load, n, m * n * parts)
-    pv_top(lengths, word, n)
+    pv_top(lengths, word, n, tolerance)
     host_parallelize(scale, n, m * n * parts)
-    for j in range(min(m, n)):  # driver-loop: over the pivots, each chosen after the pass before (module note)
+    for j in range(min(min(m, n), steps)):  # driver-loop: over the pivots, each chosen after the pass before (module note)
         pv_choose(j, lengths, order, word, n)
+        if Int(order.unsafe_load(n)) <= j:
+            break  # (nothing longer than the tolerance is left: the steps after this one move nothing)
 
         def project(c: Int) {imm j, imm w, imm lengths, imm order, imm word, imm m, imm parts}:
             pv_project(c, j, w, lengths, order, word, m, parts)
@@ -146,9 +172,10 @@ def pv_load_kernel(x: F32Ptr, w: F32Ptr, lengths: F32Ptr, order: I32Ptr, m: Int6
         c += Int(grid_dim.x) * Int(block_dim.x)
 
 
-def pv_top_kernel(lengths: F32Ptr, word: F32Ptr, n: Int64):
+def pv_top_kernel(lengths: F32Ptr, order: I32Ptr, word: F32Ptr, n: Int64, tolerance: Float32):
     """One thread."""
-    pv_top(lengths, word, Int(n))
+    order.unsafe_store(Int(n), Int32(0))
+    pv_top(lengths, word, Int(n), tolerance)
 
 
 def pv_scale_kernel(w: F32Ptr, lengths: F32Ptr, word: F32Ptr, m: Int64, n: Int64, parts: Int64):
