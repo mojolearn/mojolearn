@@ -2771,8 +2771,11 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
             words[2i] == 0 ? nothing : _model(Estimator{Symbol(isempty(cls) ? _state_class_name(words[2i]) : cls)},
                                               words[2i], words[2i-1], Pair{Symbol,Any}[])
         elseif kind === :tensors
+            # (lane w1215a: a rank-0 field is ONE tensor: Session.scan's final_state for one init_state; `vec` has no
+            # method of a number)
             ids = get(fields, name, nothing)
-            ids === nothing ? nothing : MojolearnTensor[MojolearnTensor(m, Int64(id)) for id in vec(ids)]
+            ids === nothing ? nothing : ids isa Integer ? MojolearnTensor(m, Int64(ids)) :
+                MojolearnTensor[MojolearnTensor(m, Int64(id)) for id in vec(ids)]
         elseif kind === :scalar
             value[]
         else

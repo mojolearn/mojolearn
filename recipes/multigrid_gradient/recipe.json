@@ -1,0 +1,8 @@
+{
+  "title": "Differentiate through a multigrid solve",
+  "keywords": ["multigrid", "sparse solve", "gradient", "adjoint", "poisson", "sensitivity", "scientific computing", "pyamg"],
+  "operations": ["sparse.linalg.multigrid_solve", "sparse.diags", "sparse.kronsum", "ops.Session"],
+  "device": "any",
+  "expects": "the gradient of one value of the answer in every source equals a second solve within 0.0001",
+  "languages": ["python"]
+}
