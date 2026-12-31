@@ -2621,6 +2621,7 @@ def msel_search_run_told(plan: MselSearchPlan, mut warned: MselSearchResult) rai
             rows.slot = member_slot_drawn(plan.plans[0].route, plan.x, n, d, tr_at[f], tr_n[f], 0, 0, False)
             if not member_handoff_finite(plan.plans[0].route, rows.slot.view()):
                 side_bad[t] = UInt8(1)
+            _ = rows.given()  # read by the test above
         elif (not side_slots[f * sides + t % 2].given()  # (every row, of an X the caller found non-finite)
                 or not member_handoff_finite(plan.plans[0].route, side_slots[f * sides + t % 2].slot.view())):
             side_bad[t] = UInt8(1)

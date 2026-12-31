@@ -40,8 +40,6 @@ cluster/neighbors_member.mojo:ptr-outlives-owner:_member_kneighbors_self.words  
 cluster/neighbors_member.mojo:ptr-outlives-owner:_member_kneighbors_graph.dist  # call[].dst is restored in the finally; the later use of call writes call.value; dist named after the fill
 cluster/neighbors_member.mojo:ptr-outlives-owner:_member_kneighbors_graph.ids  # call[].y is restored in the finally; ids named after the fill
 cluster/neighbors_member.mojo:ptr-realloc:_member_radius_vote.proba_held  # the replacement is the other arm of the if / else (want_proba), before its own address
-x_prep/iterimp_run.mojo:ptr-outlives-owner:_member_put.std  # the later use of ask is the else arm, which sets ask.dst afresh; std named after its reads
-x_prep/iterimp_run.mojo:ptr-outlives-owner:_member_put.raw  # the later use of ask is the else arm, which sets ask.dst afresh; raw named after its reads
 x_prep/prep_fn_entry.mojo:ptr-realloc:_rank_logreg.block  # the replacement is the other arm of the if / elif (csr or a gather), before its own address
 x_prep/prep_fn_entry.mojo:ptr-outlives-owner:_rank_logreg.names_words  # _bytes_of copies the words into the field's own bytes; names_words named after it
 x_prep/prep_fn_entry.mojo:ptr-outlives-owner:_rank_logreg.score_words  # _bytes_of copies the words into the field's own bytes; score_words named after it
