@@ -1,0 +1,10 @@
+diff --git a/metricsfn/rules_likelihood.mojo b/metricsfn/rules_likelihood.mojo
+--- a/metricsfn/rules_likelihood.mojo
++++ b/metricsfn/rules_likelihood.mojo
+@@ -216,5 +216,5 @@
+     s.calls.append(StatedCall(each, path, String(""), keys, args, named, values, 0))
+-    return s.p.scale(s.total(each), Float32(-1))
++    return s.p.scale(s.total(each), Float32(-0.5))  # SABOTAGE w1268-whole-n-halved
+
+
+ def _nnlf(call: RuleCall, mut s: RuleStatement, law: String, columns: List[String], shapes: List[String]) raises -> Int:
