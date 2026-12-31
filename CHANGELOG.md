@@ -2695,6 +2695,8 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **A row that holds a NaN stays NaN in int8 and int15.** `linalg.quantize_int8` and `quantize_int15` give such a row the
   exponent 2147483647, and `dequantize_int8`, `dequantize_int15` and the products read it as NaN, as the 4-bit integers' do.
   Before, the NaN became the code 0.
+- **int15 holds very small rows.** `linalg.quantize_int15`, `dequantize_int15` and `matmul_int15` are exact for a row whose
+  largest magnitude is below 2^-113 too, which came back as 0, and a product cell of 0 between two very large rows is 0, not NaN.
 - **`linalg.matmul_bf16` takes the bfloat16 bits on either side**, with float32 numbers on the other, and a recorded `Session`
   gives the gradient in whichever operand is float32.
 - **`linalg.to_fp16`, `from_fp16`, `to_fp4` and `from_fp4`.** An array in half precision or in 4-bit floating-point elements with

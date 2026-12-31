@@ -133,7 +133,7 @@ from gemm.checks.gemm_int15_apple import (
     identical_gemm_int15_apple_into,
 )
 from gemm.fold_cell import CodeStep, int_sum
-from gemm.int8_seams import row_exponent_or_nan, row_magnitude, row_value
+from gemm.int8_seams import row_exponent_or_nan, row_magnitude
 from gemm.contract import INT15_MAX_K
 
 #: DEVIATION 2974: values per chunk of the parallel absmax. SCHEDULING: a
@@ -298,7 +298,7 @@ def dequantize_rows_int15_kernel(
         return
     var r = i // cols
     var ex = Int(e.unsafe_load(r))
-    y.unsafe_store(i, row_value(dequant_int15_code(q.unsafe_load(i), ex), ex))
+    y.unsafe_store(i, dequant_int15_code(q.unsafe_load(i), ex))
 
 
 def dequantize_planes_int15_kernel(
@@ -320,7 +320,7 @@ def dequantize_planes_int15_kernel(
     var r = i // cols
     var code = int15_recombine(Int32(0), Int32(hi.unsafe_load(i)), Int32(lo.unsafe_load(i)))
     var ex = Int(e.unsafe_load(r))
-    y.unsafe_store(i, row_value(dequant_int15_pinned(code, ex), ex))
+    y.unsafe_store(i, dequant_int15_pinned(code, ex))
 
 
 def split_int15_kernel(

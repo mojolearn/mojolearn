@@ -133,16 +133,13 @@ def scale_exponents(fmt, x):
 def error_bound(fmt, x):
     """How far a number of x may be from what comes back: half the spacing of the format's numbers around it, at its scale; past the
     format's largest number, the distance to that number. The integer formats take a number below float32's least normal one
-    for 0, and INT15 a whole row whose exponent is below -126, for its profile has no such scale (src/checks/numerics_int15.mojo
-    `dequant_int15_pinned`; INT8 and INT4 have)."""
+    for 0."""
     if fmt.digits is None:
         return np.zeros(x.shape)
     e = scale_exponents(fmt, x)
     v = np.ldexp(np.abs(x.astype(np.float64)), -e)
     half = np.ldexp(1.0, np.maximum(np.frexp(v)[1].astype(np.int64) - 1, fmt.least) - fmt.digits - 1)
     bound = np.ldexp(np.maximum(half, v - fmt.largest), e)
-    if fmt.name == "INT15":
-        bound = np.where(e < -126, np.abs(x.astype(np.float64)), bound)
     return bound + _LEAST_NORMAL if is_integer(fmt) else bound
 
 
