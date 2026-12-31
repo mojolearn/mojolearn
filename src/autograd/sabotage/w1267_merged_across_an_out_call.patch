@@ -1,0 +1,9 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -1290,4 +1290,4 @@
+                 repeatable = True
+-        if _life(p, k) == OPL_UNDECLARED or world:
++        if (_life(p, k) == OPL_UNDECLARED and p.code[k] != OPC_FUNCTION) or world:  # SABOTAGE w1267-merged-across-an-out-call (lane w1267): a call that writes a tensor in place bars no merge behind it
+             newest.clear()  # (it may write what a node before it read: no node behind it is one of those)
+         elif repeatable and not written[p.n_in + k]:
