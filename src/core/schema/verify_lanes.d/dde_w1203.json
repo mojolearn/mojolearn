@@ -412,9 +412,9 @@
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
   {"lane": "identity.w1203.gradient-delay", "profile": "identity",
-   "note": "The gradient of y(2) in the delay d = 1.5 itself, which a program answers from args: y'(t) = -y(t - d), y = 1 before 0 and y(0) = 2, so the state's jump arrives at t = d. dde.solve_dde_vjp with the gradient 1 in y(2). The tamper moves that gradient.",
-   "expect": {"values": [0.5], "atol": 8e-6},
-   "expect_source": "y = 2 - t up to d and y' = -(2 - (t - d)) after: y(2) = 2 - d - 2 (2 - d) + (2 - d)^2 / 2 and d/dd = 1 - (2 - d) = 1/2. It has two parts: -1/2 from the delayed state's slope over (d, 2), and 1 from the time the jump arrives at, where the slope goes from -1 to -2.",
+   "note": "The gradient of y(2) in the delay d = 1.5 itself, which a program answers from args: y'(t) = -y(t - d), y = 1 before 0 and y(0) = 2, so the state's jump arrives at t = d. dde.solve_dde_vjp with the gradient 1 in y(2), by 'RK45', the default, and by 'RK23'. The tamper moves that gradient.",
+   "expect": {"values": [0.5, 0.5], "atol": 8e-6},
+   "expect_source": "y = 2 - t up to d and y' = -(2 - (t - d)) after: y(2) = 2 - d - 2 (2 - d) + (2 - d)^2 / 2 and d/dd = 1 - (2 - d) = 1/2. It has two parts: -1/2 from the delayed state's slope over (d, 2), and 1 from the time the jump arrives at, where the slope goes from -1 to -2. y is of degree 1 up to d and 2 after it, which the steps and the interpolants of both pairs, of order 3 and more, hold exactly.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$t"},
              {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$y"},
@@ -430,7 +430,9 @@
              {"on": "$r", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1203-delay-d.prog"}]},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.0]}], "as": "$w"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "dde.solve_dde_vjp"}, {"key": "arguments", "kind": "str", "text": "{\"f\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1203-delay-f.prog\"}, \"history\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1203-delay-h.prog\"}, \"t_span\": {\"@array\": [0.0, 2.0]}, \"delays\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1203-delay-d.prog\"}, \"t_eval\": {\"@array\": [2.0]}, \"grad_y\": {\"@input\": 0}, \"y0\": {\"@array\": [2.0]}, \"args\": {\"@array\": [1.5]}, \"history_args\": {\"@array\": [1.0]}}"}, {"key": "inputs", "ref": "$w"}], "also": {"$gd": "field:outputs#1"}},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$gd"}], "digest": true}]},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "dde.solve_dde_vjp"}, {"key": "arguments", "kind": "str", "text": "{\"f\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1203-delay-f.prog\"}, \"history\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1203-delay-h.prog\"}, \"t_span\": {\"@array\": [0.0, 2.0]}, \"delays\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1203-delay-d.prog\"}, \"t_eval\": {\"@array\": [2.0]}, \"grad_y\": {\"@input\": 0}, \"y0\": {\"@array\": [2.0]}, \"args\": {\"@array\": [1.5]}, \"history_args\": {\"@array\": [1.0]}, \"method\": \"RK23\"}"}, {"key": "inputs", "ref": "$w"}], "also": {"$ge": "field:outputs#1"}},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$gd"}, {"key": "tensors", "ref": "$ge"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
   {"lane": "identity.w1203.gradient-difference", "profile": "identity",
    "note": "Neves's equation with a factor p, y'(t) = p y(t) y(log y(t)) / t, p = 1: the gradient of y(4) in p and in the history's constant c by dde.solve_dde_vjp less central differences of the solve, 1/128 to each side, by 'DOP853' with max_step 1/8. The tamper moves the differences' factor.",

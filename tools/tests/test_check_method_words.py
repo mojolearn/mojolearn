@@ -329,6 +329,25 @@ def test_a_function_called_inside_an_estimator_case_executes_its_words(tmp_path)
                      ("Model.load", "schedule", "offload")}
 
 
+def test_a_function_that_a_session_runs_as_a_node_executes_its_words(tmp_path):
+    """Lane w1221: Session.function's "arguments" are the call's named arguments as JSON; a refused node, an
+    estimator's node and a node of an object that is no Session of the case execute nothing."""
+    def node(path, arguments, **more):
+        return dict({"method": "function", "values": [
+            {"key": "function", "kind": "str", "text": path},
+            {"key": "arguments", "kind": "str", "text": json.dumps(arguments)}, {"key": "inputs", "ref": "$y"}]}, **more)
+
+    lane = {"lane": "a", "estimator": "Session", "construct": {"record": False}, "calls": [
+        node("sde.sdeint", {"method": "heun", "f": {"@make": "UserObjective", "engine": "tape"}, "dt": 1.0}),
+        node("sde.sdeint", {"method": "euler"}, refusal="ValueError: no"),
+        node("sde.sdeint", {"method": "srk"}, on="$array"),
+        node("Ridge", {"@new": {"solver": "svd"}}), node("Ridge.fit", {"@state": {"@input": 0}, "solver": "lsqr"})]}
+    assert c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [lane]})) == (
+        {"Session", "sde.sdeint"}, {("sde.sdeint", "method", "heun")})
+    refused = dict(lane, expect_refusal="no")
+    assert c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [refused]})) == (set(), set())
+
+
 def test_an_enum_under_any_name_is_scanned_unless_its_name_is_denied(tmp_path):
     """Audit w749a: the scan is by type. `engine` is no listed method name, yet two of its words on one code fail;
     `metric` is on the deny-list, so its alias spellings pass."""
