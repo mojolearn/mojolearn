@@ -54,6 +54,7 @@ from spectral.sparse_eigs_run import (
     EIGSH_BUCKLING, EIGSH_CAYLEY, EIGSH_NORMAL, EigsAsk, _answer_columns, _bound, _no_convergence,
 )
 from core.member_dtypes import MEMBER_U32
+from operators.measure import operator_block_device, operator_block_host
 from operators.words import (
     OW_WORDS, OperatorView, op_int, op_words, operator_augmented, operator_identity, operator_matrix, operator_product,
     operator_scaled, operator_sum,
@@ -61,7 +62,6 @@ from operators.words import (
 from spectral.lobpcg_block import LB_IO, LobpcgAnswer, LobpcgAsk, lobpcg_block, lobpcg_block_sizes
 from spectral.sparse_lent import SolveMatrix
 from spectral.sparse_operand import sparse_operand, sparse_unit_exponent
-from x_decomp.lanczos_step import lz_break_word
 from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_ldexp, tf_mul
 from x_decomp.linalg_ops_kit_run import LinKit
 
@@ -644,28 +644,30 @@ def operator_block_rows[DEVICE: Bool](mut kit: LinKit, of: SolveMatrix[DEVICE], 
     both.take(operator_augmented(of.view()))
     var exponent = sparse_unit_exponent(both.norm(who))
     both.scale(exponent)
-    var start = List[Float32](unsafe_uninit_length=n * k)
-    var given = len(ask.v0) == n
-    for i in range(n):  # admission: the block's first vectors, once a call
-        for c in range(k):
-            start[i * k + c] = ask.v0[i] if given and c == 0 else lz_break_word(ask.seed + UInt64(c) + UInt64(1), i)
-    var block = LobpcgAsk(n, k, 0, KrylovWords(Int(start.unsafe_ptr())), KrylovWords(0), False, False, _bound(ask.tol, k),
-                          ask.maxiter, True, 20)
+    var tol = _bound(ask.tol, k)
     var answer = LobpcgAnswer()
     var sizes = lobpcg_block_sizes(n, k, 0, False, False)
     var matrices = KrylovMatrices.of(both.csr())
     var vectors: Int
     comptime if DEVICE:
-        var ops = KrylovDeviceOps(process_ctx[TD_CTX_SLOT](), matrices, sizes, 0)
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var start = operator_block_device(ctx, n, k, ask.seed, ask.v0)
+        var block = LobpcgAsk(n, k, 0, KrylovWords(Int(start.unsafe_ptr()), True), KrylovWords(0), False, False, tol,
+                              ask.maxiter, True, 20)
+        var ops = KrylovDeviceOps(ctx, matrices, sizes, 0)
         lobpcg_block(ops, block, 0, answer)
-        vectors = kit.lend(ops.place(LB_IO, 0), n, k)  # (waits: the ops' buffers may go)
+        vectors = kit.lend(ops.place(LB_IO, 0), n, k)  # (waits: the ops' buffers and the start may go)
         _ = ops^
+        _ = start^
     else:
+        var start = operator_block_host(n, k, ask.seed, ask.v0)
+        var block = LobpcgAsk(n, k, 0, KrylovWords(Int(start.unsafe_ptr())), KrylovWords(0), False, False, tol,
+                              ask.maxiter, True, 20)
         var ops = KrylovHostOps(matrices, sizes)
         lobpcg_block(ops, block, 0, answer)
         vectors = kit.copy(kit.borrow(ops.place(LB_IO, 0), n, k))
         _ = ops^
-    _ = len(start)  # read through its address above
+        _ = len(start)  # read through its address above
     both.keep()
     for i in range(len(answer.notices)):  # small-loop(the call's warnings: at most three)
         fields.notice(1, answer.notices[i].copy())

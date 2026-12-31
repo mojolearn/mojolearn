@@ -9,6 +9,7 @@
               whose rows change sign from one element to the next. A solver takes from it the power of two it scales by,
               and whether the operator answers finite numbers.
   the matrix  A times the unit vectors, for a solver that takes a small problem whole.
+  the block   (no product) the vectors a block iteration of an operator starts from.
 
 The signs are a function of the place alone: no draw. Host and device run the one cell. State: none."""
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -74,6 +75,65 @@ def _start_host(d: UF32P, probes: Bool, first: Int, n: Int, k: Int):
             d.unsafe_store(u, _start_word(probes, first, v, u - v * n))
 
     host_parallelize(part, tasks)
+
+
+# ---------------------------------------------------------------- a block to start from
+
+
+@always_inline
+def _block_word(u: Int, k: Int, seed: UInt64, given: Bool, v0: UF32P) -> Float32:
+    """Word u of the n x k block of `operator_block_*`: row u / k of column u mod k."""
+    var i = u // k
+    var c = u - i * k
+    if given and c == 0:
+        return v0.unsafe_load(i)
+    return lz_break_word(seed + UInt64(c) + UInt64(1), i)
+
+
+def operator_block_kernel(d: UF32P, v0: UF32P, given: Int32, seed: UInt64, k: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        d.unsafe_store(t, _block_word(t, Int(k), seed, given != 0, v0))
+
+
+def operator_block_device(ctx: DeviceContext, n: Int, k: Int, seed: UInt64, v0: List[Float32]) raises -> DeviceBuffer[DType.float32]:
+    """The first block of a block iteration, n x k words on the device: fixed vectors of a hash of `seed`, the n words `v0` the
+    first of them when it holds any. Waits when it does."""
+    var given = len(v0) == n
+    var made = ctx.enqueue_create_buffer[DType.float32](n * k)
+    var known = ctx.enqueue_create_buffer[DType.float32](n if given else 1)
+    if given:
+        ctx.enqueue_copy(dst_buf=known, src_ptr=v0.unsafe_ptr())
+    var total = n * k
+    ctx.enqueue_function[operator_block_kernel](
+        ufp(Int(made.unsafe_ptr())), ufp(Int(known.unsafe_ptr())), Int32(1 if given else 0), seed, Int64(k), Int64(total),
+        grid_dim=((total + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
+    )
+    ctx.synchronize()
+    _ = known^  # read by the launch the wait ended
+    return made^
+
+
+def operator_block_host(n: Int, k: Int, seed: UInt64, v0: List[Float32]) -> List[Float32]:
+    """`operator_block_device` on the host's cores."""
+    var given = len(v0) == n
+    var made = List[Float32](unsafe_uninit_length=n * k)
+    var d = ufp(Int(made.unsafe_ptr()))
+    var first = ufp(Int(v0.unsafe_ptr()) if given else Int(made.unsafe_ptr()))  # (unread when none is given)
+    var total = n * k
+    var tasks = max(host_predict_task_count_work(total, 8 * total), 1)
+    var chunk = host_predict_chunk(total, tasks)
+
+    def part(t: Int) {imm d, imm first, imm given, imm seed, imm k, imm total, imm chunk}:
+        for u in range(t * chunk, min(t * chunk + chunk, total)):  # native data loop (this task's elements)
+            d.unsafe_store(u, _block_word(u, k, seed, given, first))
+
+    host_parallelize(part, tasks)
+    _ = len(v0)  # read through its address above
+    return made^
+
+
+# ---------------------------------------------------------------- the size
 
 
 def operator_probed_device(ctx: DeviceContext, a: OperatorView, who: String) raises -> DeviceBuffer[DType.float32]:

@@ -19,8 +19,9 @@ gradient:
   lsqr, lsmr               x = B+ c, B = A, or [A; d I] with damp d; r = b - A x
                            b: l, the solution of A' l = g (with the same damp)
                            args: -G(x, l) + G(m, r), m = A+ l           (from dx = M^-1 (dA' r - A' dA x), M = A'A + d^2 I)
-                           with more unknowns than rows h = g - A+ A g is what no row sees: m gains h / d^2, and without damp
-                           args gains G(h, n), A' n = x - x0, and x0 has the gradient h; with damp x0 has d^2 m
+                           h = g - A+ A g is what no row sees (0 where the columns do not depend on one another): with damp m
+                           gains h / d^2 and x0 has d^2 m; without it, for more unknowns than rows, args gains G(h, n),
+                           A' n = x - x0, and x0 has the gradient h
   eigsh, lobpcg            the values    args: G(V, V diag g)          (dw_i = v_i' dA v_i)
   svds                     the values    args: G(V, U diag g)          (ds_i = u_i' dA v_i)
   eigs                     the values    args: Re of G(V, L (L'V)^-T diag conj g), L the vectors of A' (dw = the diagonal of
@@ -28,7 +29,7 @@ gradient:
   funm_multiply_krylov     f(t A) b      b: f(t A') g                  (expm_multiply at one time likewise, B: exp(t A') g)
 
 THE CONDITIONS, refused in words before a gradient is written: a solver that did not converge, two equal eigenvalues or singular
-values among those answered, columns of A that depend on one another (args of lsqr and lsmr without damp). A backward's own solve
+values among those answered, columns of A that depend on one another (args and x0 of lsqr and lsmr without damp). A backward's own solve
 that stops short answers no number, never a wrong one. REFUSED: the vectors of an eigenproblem, a generalized problem, args of
 funm_multiply_krylov.
 
@@ -315,6 +316,16 @@ def _system(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises ->
     return True
 
 
+#: whether two numbers part by more than a converged solve of `_probe`'s vector leaves
+comptime _APART: StaticString = "gt(abs(p-q),0.003)"
+
+
+def _probe(mut p: RuleProgram, n: Int) raises -> Int:
+    """The fixed vector of n numbers a full rank is asked with (spectral/rules_sparse.mojo)."""
+    var place = _counting(p, n)
+    return _formula(p, String("1.5+sin(1.7*k*k+0.6)"), [String("k")], [place], List[String]())[0]
+
+
 def _least_squares(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> Bool:
     """lsqr and lsmr (module note)."""
     var b_at = call.array("b")
@@ -337,8 +348,17 @@ def _least_squares(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) ra
     ref p = r.backward
     var prices = side.least(p, call.name, g, True, damp)  # l
     var unseen = -1  # h
-    if (moves or from_start) and m < n:
-        unseen = p.sub(g, side.least(p, call.name, side.times(p, g, False), False, 0.0))
+    if (moves or from_start) and (m < n or damp != 0.0):
+        var seen = side.least(p, call.name, side.times(p, g, False), False, 0.0)
+        unseen = p.sub(g, seen)
+        if m >= n:
+            # columns that do not depend on one another leave h = 0, and what the solve's rounding leaves of it would be divided
+            # by d^2: h is taken where the same solve does not give a fixed vector back, the guard's own question below
+            var probe = _probe(p, n)
+            var back = side.least(p, call.name, side.times(p, probe, False), False, 0.0)
+            var off = _formula(p, String(_APART), [String("p"), String("q")], [probe, back], List[String]())[0]
+            var dependent = p.reshape(p.worst(off), [1])
+            unseen = p.mul(unseen, dependent)
     var weights = -1  # m of the note
     if moves or (from_start and damp != 0.0):
         weights = side.least(p, call.name, prices, False, 0.0)
@@ -365,15 +385,15 @@ def _least_squares(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) ra
         r.give(start_at, shaped)
     var flag = _refuse_status(r, String("eq(i,3)+eq(i,6)+eq(i,7)"))
     var words = String("the solver stopped before a solution")
-    if moves and damp == 0.0:
-        # A FULL RANK, asked of the solver itself, as spectral/rules_sparse.mojo `_least` asks it
+    if damp == 0.0 and (moves or (r.wants(start_at) and n <= m)):
+        # A FULL RANK, asked of the solver itself, as spectral/rules_sparse.mojo `_least` asks it (x0's gradient is the 0 written
+        # for a tall A only where no part of x0 is left in the answer)
         var again = _Side(_Operator(doc, json_member(doc, root, "A"), String("LinearOperator"), String("A")), args_at)
         ref q = r.guard
         var tall = n <= m
-        var place = _counting(q, min(m, n))
-        var probe = _formula(q, String("1.5+sin(1.7*k*k+0.6)"), [String("k")], [place], List[String]())[0]
+        var probe = _probe(q, min(m, n))
         var back = again.least(q, call.name, again.times(q, probe, not tall), not tall, 0.0)
-        var off = _formula(q, String("gt(abs(p-q),0.003)"), [String("p"), String("q")], [probe, back], List[String]())[0]
+        var off = _formula(q, String(_APART), [String("p"), String("q")], [probe, back], List[String]())[0]
         flag = q.add(q.reshape(q.worst(flag), [1]), q.reshape(q.worst(off), [1]))
         words += ", or the columns of A (or, where it has more of them than rows, its rows) depend on one another"
     r.refuse_if(flag, words)
