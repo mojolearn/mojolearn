@@ -20,6 +20,7 @@ from core.member_dtypes import MEMBER_F32
 from autograd.program_literals import ProgramLiterals
 from manifoldopt.call import MoCall
 from manifoldopt.manifolds import Factor, Manifold
+from manifoldopt.problem import MoProblem, factors_of, problem_of
 from manifoldopt.solve_cells import mo_first_phase
 from manifoldopt.solve_tapes import SolveRegs, solve_tapes
 from manifoldopt.tape import Tape
@@ -43,6 +44,7 @@ comptime A_TWO = 3
 comptime A_THREE = 4
 comptime A_GIVEN = 5
 comptime A_ARGS = 6
+comptime A_PROBLEM = 7
 comptime I_EXTENTS = 8       # eight a array
 comptime I_DTYPE = 64
 comptime I_COST = 80
@@ -62,6 +64,8 @@ comptime I_P = 93
 comptime I_K = 94
 comptime I_COPIES = 95
 comptime I_RETRACTION = 96
+comptime I_PROBLEM_RANK = 97
+comptime I_PROBLEM_EXTENTS = 100
 
 comptime _MOST_WORDS = 1 << 27
 
@@ -120,14 +124,28 @@ def mo_manifold(address: Int, count: Int, where: String) raises -> Manifold:
     if count % MT_WORDS != 0:
         raise Error("ValueError: " + where + ": manifold must be a manifold of mojolearn.manifoldopt, whose table has 6 whole numbers a factor; got "
                     + String(count) + " numbers")
-    var table = f5_lent[DType.int64](address, count)
-    var factors = List[Factor]()
-    for i in range(count // MT_WORDS):  # small-loop(the factors)
-        var at = i * MT_WORDS
-        var m = Factor(Int(table[at]), Int(table[at + 1]), Int(table[at + 2]), Int(table[at + 3]), Int(table[at + 4]), Int(table[at + 5]))
-        factor_checked(m, where)
-        factors.append(m^)
+    return manifold_checked(factors_of(f5_lent[DType.int64](address, count), 0, count // MT_WORDS), where)
+
+
+def manifold_checked(var factors: List[Factor], where: String) raises -> Manifold:
+    for i in range(len(factors)):  # small-loop(the factors)
+        factor_checked(factors[i], where)
     return Manifold(factors^)
+
+
+def _problem_given(a: F5IntPtr, q: F5IntPtr, where: String) raises -> MoProblem:
+    """The problem of a call; one not `given` where the call has none, or states its cost and manifold apart."""
+    if a[unsafe_offset=A_PROBLEM] == 0:
+        return MoProblem()
+    if a[unsafe_offset=A_MANIFOLD] != 0 or q[unsafe_offset=I_COST] != 0:
+        raise Error("TypeError: " + where + ": give problem, or cost and manifold, not both: a problem holds them")
+    return problem_of(a[unsafe_offset=A_PROBLEM], f5_count(f5_rank_shape(q, I_PROBLEM_RANK, I_PROBLEM_EXTENTS)), where)
+
+
+def _manifold_given(a: F5IntPtr, q: F5IntPtr, problem: MoProblem, where: String) raises -> Manifold:
+    if problem.given:
+        return manifold_checked(problem.factors.copy(), where)
+    return mo_manifold(a[unsafe_offset=A_MANIFOLD], f5_count(mo_shape(q, A_MANIFOLD)), where)
 
 
 struct Placed(Copyable, Movable):
@@ -151,11 +169,14 @@ struct Asking(Movable):
     var batch: List[Int]
     var batched: Bool
     var regs: List[Int]     # the register of each array
+    var problem: MoProblem  # the call's problem, where it was given as one
 
     def __init__(out self, a: F5IntPtr, q: F5IntPtr, job: Int, where: String) raises:
         self.call = MoCall(job, where)
         self.where = where.copy()
-        self.man = mo_manifold(a[unsafe_offset=A_MANIFOLD], f5_count(mo_shape(q, A_MANIFOLD)), where)
+        var problem = _problem_given(a, q, where)
+        self.man = _manifold_given(a, q, problem, where)
+        self.problem = problem^
         self.tape = Tape()
         self.batch = List[Int]()
         self.batched = False
@@ -291,26 +312,60 @@ def _tape_work(t: Tape) -> Int:
 # ---------------------------------------------------------------- a cost
 
 
-def mo_cost(mut s: Asking, a: F5IntPtr, q: F5IntPtr, slot: Int, mut plan: List[UInt64], mut args: Placed, mut asks: Bool) raises:
-    """The cost's program and args' numbers, as array `slot` of the call. `asks`: the program calls functions of the library."""
-    if q[unsafe_offset=I_COST] == 0:
-        raise Error("TypeError: " + s.where + ": give cost, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point")
+def mo_plan(handle: Int, where: String, mut wide: ProgramLiterals) raises -> List[Float32]:
+    """The plan of a cost, the state `handle`, which answers one value."""
+    if handle == 0:
+        raise Error("TypeError: " + where + ": give cost, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the point")
+    var own = points_plan(handle, where, "cost must be a mojolearn.optimize.UserObjective", wide, 1)
+    if um_plan_header(own, UH_OUTN) != 1:
+        raise Error("ValueError: " + where + ": the program of cost answers " + String(um_plan_header(own, UH_OUTN)) + " values; a cost is one")
+    return own^
+
+
+def mo_fits(inputs: Int, point: Int, given: Int, where: String) raises:
+    """A cost's inputs against the numbers of a point and of args."""
+    var each = inputs - point
+    if each < 0 or (each == 0) != (given == 0):
+        raise Error("ValueError: " + where + ": the program of cost takes " + String(inputs) + " numbers; a point of the manifold holds "
+                    + String(point) + " and args " + String(given))
+
+
+def mo_problem(a: F5IntPtr, q: F5IntPtr, where: String) raises -> List[Int64]:
+    """The array of a Problem(manifold, cost, args), whose args lie on the host."""
+    var made = MoProblem()
+    var man = mo_manifold(a[unsafe_offset=A_MANIFOLD], f5_count(mo_shape(q, A_MANIFOLD)), where)
+    made.factors = man.factors.copy()
     var wide = ProgramLiterals()
-    var own = points_plan(q[unsafe_offset=I_COST], s.where, "cost must be a mojolearn.optimize.UserObjective", wide, 1)
+    made.plan = mo_plan(q[unsafe_offset=I_COST], where, wide)
+    made.literals = wide^
+    if a[unsafe_offset=A_ARGS] != 0:
+        made.args_shape = mo_shape(q, A_ARGS)
+        made.args = f5_lent[DType.float64](a[unsafe_offset=A_ARGS], f5_count(made.args_shape))
+    var inputs = um_plan_header(made.plan, UH_D)
+    mo_fits(inputs, man.point(), len(made.args), where)
+    return made.packed()
+
+
+def mo_cost(mut s: Asking, a: F5IntPtr, q: F5IntPtr, slot: Int, mut plan: List[UInt64], mut args: Placed, mut asks: Bool) raises:
+    """The cost's program and args' numbers, as array `slot` of the call. `asks`: the program calls functions of the library. Of a call that was given
+    a problem both are the problem's, but where the call has args of its own."""
+    var wide = ProgramLiterals()
+    var own = s.problem.plan.copy()
+    if s.problem.given:
+        wide = s.problem.literals.copy()
+    else:
+        own = mo_plan(q[unsafe_offset=I_COST], s.where, wide)
     asks = points_is_asked(own)
     if asks:
         s.call.asked.append(points_place(own))
-    if um_plan_header(own, UH_OUTN) != 1:
-        raise Error("ValueError: " + s.where + ": the program of cost answers " + String(um_plan_header(own, UH_OUTN)) + " values; a cost is one")
     var point = s.man.point()
     var inputs = um_plan_header(own, UH_D)
-    var given = f5_count(mo_shape(q, A_ARGS)) if a[unsafe_offset=A_ARGS] != 0 else 0
+    var apart = a[unsafe_offset=A_ARGS] != 0
+    var shape = mo_shape(q, A_ARGS) if apart else s.problem.args_shape.copy()
+    var given = f5_count(shape) if apart else len(s.problem.args)
     var each = inputs - point
-    if each < 0 or (each == 0) != (given == 0):
-        raise Error("ValueError: " + s.where + ": the program of cost takes " + String(inputs) + " numbers; a point of the manifold holds "
-                    + String(point) + " and args " + String(given))
+    mo_fits(inputs, point, given, s.where)
     if each > 0:
-        var shape = mo_shape(q, A_ARGS)
         if given == each:
             args.own = shape.copy()
         else:
@@ -321,7 +376,12 @@ def mo_cost(mut s: Asking, a: F5IntPtr, q: F5IntPtr, slot: Int, mut plan: List[U
             for k in range(len(shape) - 1):  # small-loop(the axes)
                 args.batch.append(shape[k])
             s.joins(args.batch, "args")
-        s.lend(a, q, A_ARGS, slot, given)
+        if apart:
+            s.lend(a, q, A_ARGS, slot, given)
+        else:
+            s.call.own_args = s.problem.args.copy()
+            s.call.at[slot] = Int(s.call.own_args.unsafe_ptr())  # (the call keeps the list as long as it is run)
+            s.call.words[slot] = given
     s.step(slot, each, len(args.batch) > 0)
     var slots = um_plan_header(own, UH_SLOTS)
     s.put(MH_INPUTS, inputs)

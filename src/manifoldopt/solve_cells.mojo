@@ -144,6 +144,12 @@ def _finite(x: D64) -> Bool:
 
 
 @always_inline
+def _betters(made: D64, best: D64) -> Bool:
+    """A cost under the best one, or in the place of one that is not a number."""
+    return dlt(made, best) or not deq(best, best)
+
+
+@always_inline
 def _move(w: PW, dst: Int, src: Int, count: Int):
     for i in range(count):  # small-loop(a point)
         w[unsafe_offset=dst + i] = w[unsafe_offset=src + i]
@@ -414,10 +420,11 @@ def _swarm(spec: PI, num: PW, w: PW, sc: PW, phase: Int, problem: Int, given: Bo
         var born = phase == P_BORN
         _move(w, own, place, point)
         _move(w, own + point, speed, tangent)
-        if born or dlt(made, w[unsafe_offset=own + words - 1]):
+        # (a cost that is not a number is worse than any: the first number after it takes its place)
+        if born or _betters(made, w[unsafe_offset=own + words - 1]):
             _move(w, own + point + tangent, place, point)
             w[unsafe_offset=own + words - 1] = made
-        if (born and i == 0) or dlt(made, sc[unsafe_offset=SC_COST]):
+        if (born and i == 0) or _betters(made, sc[unsafe_offset=SC_COST]):
             sc[unsafe_offset=SC_COST] = made
             sc[unsafe_offset=SC_LEADER] = UInt64(i)
             _move(w, mo(spec, MH_BEST), place, point)
@@ -467,9 +474,10 @@ def _simplex(spec: PI, num: PW, w: PW, sc: PW, phase: Int) -> Int:
         worst = 0
         for c in range(1, corners):  # small-loop(the corners; the first of equal ones)
             var cost = w[unsafe_offset=swarm + c * words + words - 1]
-            if dlt(cost, w[unsafe_offset=swarm + best * words + words - 1]):
+            if _betters(cost, w[unsafe_offset=swarm + best * words + words - 1]):
                 best = c
-            if not dle(cost, w[unsafe_offset=swarm + worst * words + words - 1]):
+            var most = w[unsafe_offset=swarm + worst * words + words - 1]
+            if deq(most, most) and not dle(cost, most):  # (a cost that is not a number is the worst there is)
                 worst = c
         var next = D64_ZERO
         var some = False

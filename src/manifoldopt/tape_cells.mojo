@@ -5,7 +5,8 @@
 in binary64 words. Every matrix body stands here once, whatever the manifold and the operation.
 
 DUAL: the tangent of every register (MH_WIDE words behind it) is carried along, so one run gives the derivative of a whole operation along
-one direction of its arguments. The tangents of the factorizations are the exact ones, never the derivative of an iteration:
+one direction of its arguments. The tangents of the factorizations are the exact ones, never the derivative of an iteration (the one tape that
+is an iteration itself, the Stiefel logarithm, has a derivative that settles with it):
   Q of A = Q R      Z = dA R^-1, M = Q' Z; dQ = Z + Q N, N the upper triangle of -(M + M'), half its diagonal
   f(A), A = V L V'  V (G * (V' dA V)) V', G the divided differences of f at the eigenvalues (Daleckii and Krein): equal eigenvalues are
                     no exception

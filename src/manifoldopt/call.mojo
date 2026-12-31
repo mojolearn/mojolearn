@@ -28,6 +28,7 @@ struct MoCall(Movable):
     var there: Bool            # they are device memory
     var asked: List[PointsPlace]   # a cost that calls functions of the library (one place; none for any other)
     var where: String
+    var own_args: List[Float64]    # args' numbers of a call whose problem holds them (`at` is then their address)
 
     def __init__(out self, job: Int, where: String):
         self.job = job
@@ -49,6 +50,7 @@ struct MoCall(Movable):
         self.there = False
         self.asked = List[PointsPlace]()
         self.where = where.copy()
+        self.own_args = List[Float64]()
 
     def units(self) -> Int:
         return self.problems * self.each
