@@ -205,6 +205,13 @@ comptime FN_SP_TEXT_VALUE = 72057594037927936
 comptime FN_SP_FILLS = 288230376151711744
 #: core/function_call.mojo FUNCTION_TAKES_TEXT, restated: whether a parameter may take a text
 comptime FN_TAKES_TEXT = "@text:"
+#: lane w1277: core/function_call.mojo FUNCTION_VALUE_THERE and FUNCTION_VALUE_SEVERAL, restated (A VALUE LENT ON THE DEVICE,
+#: there): the name the front is asked under in which dtypes the function reads the VALUE of a param in device memory, and
+#: the bit of its answer that says a tensor of more than one element is taken. FN_VALUE_DTYPES: the answer's dtype bits
+#: (the numeric dtype codes are below 20)
+comptime FN_VALUE_THERE = "@value:"
+comptime FN_VALUE_SEVERAL = 1 << 40
+comptime FN_VALUE_DTYPES = (1 << 20) - 1
 #: lane w998: the number (`fn_outputs` THE NUMBERS) and the name of the TOKEN a node answers whose function answered no
 #: array of numbers, no text and no state in its first call (linalg.require_identical, datasets.dump_svmlight_file): one
 #: int32 word, 1, so that the call is a node of the graph, a program holds it, and a later node can follow it
@@ -328,6 +335,11 @@ struct FnPlan(Copyable, Movable):
     #: lane w880, a device session: per array argument, the dtypes the function reads in device memory (1 << MEMBER code
     #: each: `fn_device_reads`); empty: every array is read on the host
     var device_reads: List[Int]
+    #: lane w1277, a device session: per tensor given for a VALUE ({"@value": i}, `FnArgs.value_at`'s order), the front's
+    #: answer to FN_VALUE_THERE: the dtypes in which the function reads that value in device memory, with FN_VALUE_SEVERAL
+    #: (`fn_value_reads`). EMPTY when it reads none of them there: every node of a host session, every estimator's, and
+    #: every function without the schema's "device_value", whose calls read the value on the host as they did
+    var value_reads: List[Int]
     var n_inputs: Int
     var out_names: List[String]
     var out_kinds: List[Int]
@@ -405,6 +417,7 @@ struct FnPlan(Copyable, Movable):
         self.array_inputs = List[Int]()
         self.args = FnArgs()
         self.device_reads = List[Int]()
+        self.value_reads = List[Int]()
         self.n_inputs = 0
         self.out_names = List[String]()
         self.out_kinds = List[Int]()
@@ -449,6 +462,24 @@ def fn_device_reads(plan: FnPlan) raises -> List[Int]:
             reads.append(verify_c_function_reads(plan.function, String(FN_WRITES_THERE) + plan.array_keys[k]))
         else:
             reads.append(verify_c_function_reads(plan.function, plan.array_keys[k]))
+    return reads^
+
+
+def fn_value_reads(plan: FnPlan) raises -> List[Int]:
+    """`FnPlan.value_reads` of a device session's node (lane w1277; core/function_call.mojo A VALUE LENT ON THE DEVICE): the
+    front's answer for each tensor given for a value, asked once per node per session; empty when the node has no such
+    tensor, when the function is run on no GPU here or was asked for device='cpu', and when it reads none of these values
+    in device memory, so that a call of such a node tests one length and reads its values on the host as before."""
+    var reads = List[Int]()
+    if len(plan.args.value_at) == 0 or not _fn_on_device(plan):
+        return reads^
+    var some = False
+    for v in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: one or two)
+        var word = verify_c_function_reads(plan.function, String(FN_VALUE_THERE) + plan.keys[plan.args.value_at[v]])
+        reads.append(word)
+        some = some or word != 0
+    if not some:
+        reads.clear()
     return reads^
 
 
