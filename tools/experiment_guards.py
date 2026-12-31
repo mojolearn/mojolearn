@@ -169,22 +169,54 @@ def _asserts(text, rel):
             and re.search(r"^\s+comptime assert %s\b" % const, text, re.M) is not None)
 
 
+#: THE FAMILIES' CONSTANTS AS ONE (lane w1185, audit w1185a, 2026-12-30): core/guards_gathered.mojo, which the C root may
+#: assert in the place of each family module. Its single form imports every family's constant; a split build stages a
+#: form that imports none (capi/split/front/core/guards_gathered.mojo), where each unit root asserts its own families'.
+GATHERED = "core/guards_gathered.mojo"
+GATHERED_CONSTANT = "FAMILY_GUARDS_OK"
+
+
+def _gathered(root, capi):
+    """The family modules the C root asserts through GATHERED: those whose constant its single form imports and names
+    in GATHERED_CONSTANT; none when the root does not import and assert that constant."""
+    path = Path(root) / SRC_DIR / GATHERED
+    mod = GATHERED[:-len(".mojo")].replace("/", ".")
+    if not path.exists() or (
+            re.search(r"^from %s import .*\b%s\b" % (re.escape(mod), GATHERED_CONSTANT), capi, re.M) is None
+            or re.search(r"^\s+comptime assert %s\b" % GATHERED_CONSTANT, capi, re.M) is None):
+        return set()
+    text = path.read_text()
+    found = re.search(r"^comptime %s = \(([^)]*)\)" % GATHERED_CONSTANT, text, re.M)
+    named = set(re.findall(r"\b\w+_GUARDS_OK\b", found.group(1))) if found else set()
+    out = set()
+    for rel in family_files(root):
+        const = guard_constant(rel)
+        family_mod = rel[:-len(".mojo")].replace("/", ".")
+        if const in named and re.search(r"^from %s import .*\b%s\b" % (re.escape(family_mod), const), text, re.M):
+            out.add(rel)
+    return out
+
+
 def root_problems(root=ROOT):
     """Why a guard is compiled by no build, or [] (lane lost-mechanisms, 2026-12-09). The guards fire only where a
     compiled function asserts their constant: the old package's bindings did, and when they were deleted
     (e8b04101e1) no root imported the family modules any more. Now: the C root asserts EVERY guard module's
-    constant (so the single library and every split front refuse an illegal or removed define), each split unit
+    constant (so the single library refuses an illegal or removed define), each split unit
     root that exists asserts the shared constant and at least one family's, and every family module is asserted by
-    at least one unit (a unit built alone, `capi_split.py build --units`, still refuses its families' defines)."""
+    at least one unit (a unit built alone, `capi_split.py build --units`, still refuses its families' defines).
+    The C root asserts a family module itself, or through GATHERED (above): then a split front asserts the shared
+    constant alone and each family's refusals are its own units', so a family's new refusal rebuilds no front."""
     import json
     root = Path(root)
     out = []
     capi = (root / SRC_DIR / CAPI_ROOT).read_text() if (root / SRC_DIR / CAPI_ROOT).exists() else ""
     if not capi:
         return ["%s is missing" % CAPI_ROOT]
+    gathered = _gathered(root, capi)
     for rel in guard_files(root):
-        if not _asserts(capi, rel):
-            out.append("%s does not import and assert %s (%s)" % (CAPI_ROOT, guard_constant(rel), rel))
+        if not _asserts(capi, rel) and rel not in gathered:
+            out.append("%s does not import and assert %s (%s), itself or through %s"
+                       % (CAPI_ROOT, guard_constant(rel), rel, GATHERED))
     units = json.loads((root / CAPI_UNITS).read_text()).get("units", [])
     covered = set()
     for unit in units:
