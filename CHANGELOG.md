@@ -109,6 +109,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`Ridge`**, **`RidgeClassifier`** and **`linear_model.ridge_regression`** take `solver='sag'` and `'saga'`, stochastic average gradient steps in
   an order drawn from `random_state` (with `return_intercept=True` too, for `'sag'`); `Ridge` takes cuML's `solver='cd'`, and `devices`
   beside every solver.
+- **`DBSCAN`** and **`cluster.dbscan`** take every metric of `pairwise_distances` (`'chebyshev'`, `'canberra'`, `'hamming'`, `'haversine'` and
+  the rest), with its keywords in `metric_params`; `fit` only, without `prediction_data`.
 
 ### Resampling with a statistic of your own, and sparse utilities
 

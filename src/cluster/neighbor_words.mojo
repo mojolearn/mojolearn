@@ -7,7 +7,7 @@ members of another family (Isomap, LocallyLinearEmbedding: decomposition/xdecomp
 and ask for the search itself through cluster/seam_neighbor_tree.mojo, so their unit compiles no tree. Imports the
 distance codes only; no state, no allocation but a refusal's text."""
 from neighbors.impl.distance.detail.distance_cells import (
-    PD_BRAYCURTIS, PD_CANBERRA, PD_HAVERSINE, PD_MAHALANOBIS, PD_MINKOWSKI, PD_SEUCLIDEAN,
+    PD_BRAYCURTIS, PD_CANBERRA, PD_CHEBYSHEV, PD_HAVERSINE, PD_MAHALANOBIS, PD_MINKOWSKI, PD_SEUCLIDEAN,
 )
 from neighbors.impl.distance.detail.distance_ops import (
     DIST_BRAY_CURTIS, DIST_CANBERRA, DIST_HAVERSINE, DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_L2_SQRT_UNEXPANDED, DIST_LINF,
@@ -71,6 +71,8 @@ def neighbor_pairwise_code(metric: Int, keywords: Bool, power: Float64 = 2.0) ->
         return neighbor_moved_code(metric, power)
     if metric < 0:
         return -1
+    if metric == PD_CHEBYSHEV:  # (DBSCAN's; OPTICS and Isomap have a code of their own for it)
+        return DIST_LINF
     if metric == PD_CANBERRA:
         return DIST_CANBERRA
     if metric == PD_BRAYCURTIS:
