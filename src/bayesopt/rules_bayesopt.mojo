@@ -12,6 +12,7 @@ the answer:
   gp_hyperparameters  g at the numbers' places in the model
   optimize_acqf       bayesopt.optimize_acqf_vjp: the one point, in the function; acq_value there is the function's value at a point that is held,
                       its slope in the point being 0 (within bounds)
+  optimize_acqf_discrete   the value of the one choice taken, in the function, as that acq_value
   suggest             bayesopt.suggest_vjp: one point with none pending, in the record
   observe             g at the places of the record's numbers and of the new ones
 
@@ -26,7 +27,7 @@ from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_arguments import rule_named_only, rule_opened
 from bayesopt.words import AH_LEN, MODEL_COLS, MODEL_ROWS, MR_MEAN, MR_NOISE, MR_SCALE, MR_VALUE
 
-comptime BAYESOPT_POSTERIOR_RULE = 22540  # this family's: 22540 .. 22547
+comptime BAYESOPT_POSTERIOR_RULE = 22540  # this family's: 22540 .. 22548
 comptime BAYESOPT_VALUE_RULE = 22541
 comptime BAYESOPT_MAKE_RULE = 22542
 comptime BAYESOPT_FIT_RULE = 22543
@@ -34,6 +35,7 @@ comptime BAYESOPT_NUMBERS_RULE = 22544
 comptime BAYESOPT_OPTIMUM_RULE = 22545
 comptime BAYESOPT_SUGGEST_RULE = 22546
 comptime BAYESOPT_OBSERVE_RULE = 22547
+comptime BAYESOPT_CHOICE_RULE = 22548
 
 comptime _RECORD_HEAD = 16  # bayesopt/loop.mojo RS_LEN (not imported: this file compiles nothing of the loop)
 comptime _NOT_FINITE = "an answer is not finite, and has no derivative there"
@@ -218,6 +220,32 @@ def _optimum(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool
     return True
 
 
+def _best_choice(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
+    """The value at the one of the choices that is taken, in the function: which one that is stays as it is between two jumps."""
+    var held = call.array("acq_function")
+    if held < 0 or call.in_ids[held] or call.output != 1 or call.whole("q", 0) != 1:
+        return False
+    var given = call.array("choices")
+    var width = call.in_shapes[given].dims()[1] if given >= 0 else 0
+    if given < 0:  # (written into the call: its first row's numbers)
+        var doc = JsonDoc()
+        var root = rule_opened(arguments, doc)
+        var rows = json_member(doc, root, "choices") if root >= 0 else -1
+        if rows >= 0 and json_kind(doc, rows) == JSON_OBJECT:
+            rows = json_member(doc, rows, "@array")
+        if rows < 0 or json_count(doc, rows) < 1:
+            return False
+        width = json_count(doc, json_item(doc, rows, 0))
+    if width < 1:
+        return False
+    var kept: List[Int] = [r.keep_input(held), r.keep_output(0, [1, width])]
+    kept.append(r.gradient())
+    r.give(held, r.backward.call(String("bayesopt.acqf_vjp"), kept, rule_mark(String("acq_function"), 0) + ", " + rule_mark(String("X"), 1) + ", "
+                                 + rule_mark(String("grad_outputs"), 2) + ", \"wrt\": \"acq_function\"", call.in_shapes[held].dims()))
+    r.refuse_answer(False, String(_NOT_FINITE))
+    return True
+
+
 def _suggested(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var held = call.array("state")
     if held < 0 or call.in_ids[held] or call.whole("q", 1) != 1 or call.array("X_pending") >= 0 or call.at("X_pending") >= 0:
@@ -278,11 +306,13 @@ struct BayesoptRules(RuleFamily):
             return BAYESOPT_SUGGEST_RULE
         if name == "bayesopt.observe":
             return BAYESOPT_OBSERVE_RULE
+        if name == "bayesopt.optimize_acqf_discrete":
+            return BAYESOPT_CHOICE_RULE
         return BAYESOPT_MAKE_RULE if name.startswith("bayesopt.") and _maker(name) else -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule >= BAYESOPT_POSTERIOR_RULE and rule <= BAYESOPT_OBSERVE_RULE
+        return rule >= BAYESOPT_POSTERIOR_RULE and rule <= BAYESOPT_CHOICE_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -301,6 +331,9 @@ struct BayesoptRules(RuleFamily):
         if name == "bayesopt.optimize_acqf":
             return String(". Its rule serves gradients with respect to acq_function, for one point (q=1, return_best_only=True) of a function of "
                           + "one point in closed form; the bounds and the starts are constants")
+        if name == "bayesopt.optimize_acqf_discrete":
+            return String(". Its rule serves gradients with respect to acq_function, for the answer acq_value of one point (q=1); which of the "
+                          + "choices is taken is a decision")
         if name == "bayesopt.suggest":
             return String(". Its rule serves gradients with respect to state, for one point (q=1) with none pending")
         if name == "bayesopt.observe":
@@ -330,6 +363,8 @@ struct BayesoptRules(RuleFamily):
             return _numbers(call, r)
         if rule == BAYESOPT_OPTIMUM_RULE:
             return _optimum(call, r, arguments)
+        if rule == BAYESOPT_CHOICE_RULE:
+            return _best_choice(call, r, arguments)
         if rule == BAYESOPT_SUGGEST_RULE:
             return _suggested(call, r)
         return _observed(call, r)

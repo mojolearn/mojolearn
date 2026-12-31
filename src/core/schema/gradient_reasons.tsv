@@ -458,7 +458,6 @@ io.varmats_from_mat	text	a file
 sensitivity.analyze.delta	owed	the kernel densities of Y and of its classes move with Y, through the points, the widths and the grid's ends
 sensitivity.analyze.pawn	order	distances of counts of points in the order of Y, constant between two orders
 # ---- functions: Bayesian optimization (the others have rules: bayesopt/rules_bayesopt.mojo)
-bayesopt.optimize_acqf_discrete	decision	which of the points is taken; the points are handed back
 bayesopt.make_optimizer	undefined	it takes settings
 bayesopt.best	decision	which observation is taken; its numbers are handed back
 bayesopt.bayes_opt	decision	which evaluation is taken; it asks nothing of the objective but its values

@@ -19,7 +19,7 @@ BoTorch's.
 | `admit.mojo`, `bayesopt_fn_entry.mojo` | the request and the C table |
 | `model_pull_cells.mojo`, `model_pull.mojo` | the gradients in a model, in an acquisition function's array, and at the point where one is largest |
 | `fit_pull_cells.mojo`, `fit_pull.mojo` | the gradient of a fit in its data: K's, and the implicit function of the fitted numbers |
-| `rules_bayesopt.mojo` | the gradients inside a recorded program, rules 22540 to 22547 |
+| `rules_bayesopt.mojo` | the gradients inside a recorded program, rules 22540 to 22548 |
 
 Matérn 5/2 and its slope are `core/stationary_forms.mojo`, one body that the float32 estimators of `gaussian_process/` call at their
 own width.
