@@ -13,7 +13,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
     record dimension (several joined by chr(31))
   ints (IO_INTS): 0 the path's bytes, 1 the count of `content`; the array's dtype word 2, its rank 3, extents 4 .. 11, or a matrix's rows
     and columns 4 and 5; the texts' bytes 12, 13, 14 and their counts 15, 16, 17; 18 a field or -1, 19 a symmetry, 20 the digits,
-    21 appendmat, 22 mat_dtype or long_field_names, 23 squeeze_me or do_compression, 24 oned_as='column', 25 the rate or the version
+    21 appendmat, 22 mat_dtype or long_field_names, 23 squeeze_me or do_compression, 24 oned_as='column', 25 the rate or the version,
+    26 whether the digits are given
 THE RESULT: the reader's fields; a writer with no path answers the file as `content`, and with one nothing.
 
 A path is None (address 0) where `content` is given. A file is read and written on the host on every column. Once per call; no state."""
@@ -36,7 +37,7 @@ comptime IO_ABI = "mojolearn.io.functions.v1"
 comptime IO_OPERATION_COUNT = 13
 comptime IO_OPERATIONS = "0 mmread -;1 mminfo -;2 mmwrite -;3 read -;4 write -;5 loadarff -;6 loadmat -;7 whosmat -;8 savemat -;9 hb_read -;10 hb_write -;11 netcdf_file -;12 netcdf_write -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime IO_ADDRESSES = 6
-comptime IO_INTS = 26
+comptime IO_INTS = 27
 comptime IO_FLOATS = 0
 
 comptime IO_MMREAD = 0
@@ -190,7 +191,8 @@ def io_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
         var fields = answer.finished()
         comptime if HOST_RAN_REPORTS:
             result_ran_on_cpu(fields, "a file is host bytes")
-        FnIntPtr(unsafe_from_address=result)[] = fields_mint(fields^) if len(fields) > 0 else 0
+        # (a file written to a path leaves a RESULT without fields: the call marks its one output absent there)
+        FnIntPtr(unsafe_from_address=result)[] = fields_mint(fields^)
         return 0
     except error:
         native_descriptor_report(error, context, sink)

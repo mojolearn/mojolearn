@@ -1,0 +1,26 @@
+{
+  "module": "inspection",
+  "source": "lane w1243 (2026-12-31): the grid of sklearn.inspection.DecisionBoundaryDisplay.from_estimator (scikit-learn 1.9's inspection/_plot/decision_boundary.py), on the typed entry plots/plots_entry.mojo. Searched first: partial_dependence and permutation_importance are the module's; the curves of the other displays are metrics.roc_curve, precision_recall_curve, det_curve and confusion_matrix, calibration.calibration_curve, model_selection.learning_curve and validation_curve; nothing made this grid. The display is a class that draws, so the function has a name of its own.",
+  "note": "THE C FORM: address 0 X, ints 0 and 1 its extents, 9 the resolution, float 0 the margin.",
+  "functions": [
+    {
+      "name": "decision_boundary_grid",
+      "doc": "The grid of points at which a decision boundary over two features is drawn, as sklearn.inspection.DecisionBoundaryDisplay makes it: from eps below each feature's least value to eps above its greatest, in grid_resolution even steps. Give grid to an estimator's predict, predict_proba or decision_function and lay the answer out as (grid_resolution, grid_resolution) over xx0 and xx1. Example: xx0, xx1, grid = decision_boundary_grid(X); z = model.predict(grid).reshape(100, 100).",
+      "signature": ["X", "*", "grid_resolution", "eps"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.plots.functions.v1", "operation": 3, "host": "plots/plots_entry.mojo plots_fn_entry_v1", "device": "plots/plots_entry.mojo plots_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 10, "floats": 1},
+      "entry_result": true, "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [{"name": "X", "role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Input X contains NaN or infinity.", "doc": "The samples, (n_samples, 2)."}],
+      "params": [
+        {"name": "grid_resolution", "type": "number", "integral_only": true, "default": 100, "pack": {"int": 9}, "min": {"value": 2, "inclusive": true, "text": "ValueError: grid_resolution must be greater than 1. Got {repr} instead."}, "max": {"value": 10000, "inclusive": true, "text": "ValueError: grid_resolution must be at most 10000. Got {repr} instead."}, "kind_texts": ["", "TypeError: grid_resolution must be an int, got {repr}", "TypeError: grid_resolution must be an int, got {repr}", "TypeError: grid_resolution must be an int, got {repr}", "TypeError: grid_resolution must be an int, got None"], "stage": "construct", "value": "int", "doc": "The points on each side of the grid."},
+        {"name": "eps", "type": "number", "default": 1.0, "pack": {"float": 0}, "min": {"value": 0, "inclusive": true, "text": "ValueError: eps must be greater than or equal to 0. Got {repr} instead."}, "kind_texts": ["", "", "", "TypeError: eps must be a number, got {repr}", "TypeError: eps must be a number, got None"], "stage": "construct", "value": "float", "doc": "How far the grid goes past the samples."}
+      ],
+      "outputs": [
+        {"name": "xx0", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The first feature at every point, (grid_resolution, grid_resolution), the same in every row."},
+        {"name": "xx1", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The second, the same in every column."},
+        {"name": "grid", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The points as samples, (grid_resolution^2, 2), a row of the grid after another."}
+      ],
+      "conformance": {"refusal": {"param": "grid_resolution", "kind": "int", "value": 1, "text": "ValueError: grid_resolution must be greater than 1. Got 1 instead."}}
+    }
+  ]
+}

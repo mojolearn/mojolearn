@@ -252,7 +252,7 @@ def _coordinate(mut answer: IoAnswer, data: List[UInt8], head: MarketHead) raise
                 entries.row.append(entries.col[k])
                 entries.col.append(entries.row[k])
                 entries.value.append(_mirrored(entries.value[k], head.field, head.symmetry))
-    answer.matrix("a_sparse", entries)
+    answer.matrix("a", entries)
 
 
 def _array(mut answer: IoAnswer, data: List[UInt8], head: MarketHead) raises:
@@ -296,7 +296,7 @@ def _array(mut answer: IoAnswer, data: List[UInt8], head: MarketHead) raises:
 
 
 def market_read(mut answer: IoAnswer, data: List[UInt8]) raises:
-    """mmread: `a_sparse`, a CSR matrix, of a coordinate file; `a` of an array."""
+    """mmread: `a`, the CSR parts of a coordinate file's matrix, or an array."""
     var head = MarketHead(data)
     if head.coordinate:
         _coordinate(answer, data, head)

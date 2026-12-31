@@ -1,0 +1,175 @@
+{
+  "module": "io",
+  "source": "lane w1243 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, More capabilities for 0.9.2): scipy.io's files (SciPy 1.18's io/_fast_matrix_market, _mmio.py, matlab/, _harwell_boeing/ and _netcdf.py, read for behaviour), written from the formats' public descriptions, on the typed entry formats/io_entry.mojo. Searched first: datasets.load_svmlight_file, sparse.load_npz, adapters.h5ad and adapters.medimage read other formats; formats/netcdf_read.mojo parsed netCDF for MINC images and is the parser here.",
+  "note": "THE C FORM (formats/io_entry.mojo THE REQUEST). A path, or its bytes: SciPy's functions take an open file in the place of the path, which belongs to the calling language; here a reader takes the file's bytes as content, and a writer given no path answers them. NOT HERE, and why: readsav (IDL .sav: the format is unpublished and SciPy's reader follows a reverse-engineered one); FortranFile (an unformatted record's marks and types are the compiler's, not the file's: a reader has no contract to hold); MATLAB version 7.3 and version 4 files (refused by loadmat in words).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.io.functions.v1", "host": "formats/io_entry.mojo io_fn_entry_v1", "device": "formats/io_entry.mojo io_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 27, "floats": 0},
+      "entry_result": true
+    },
+    "arrays": {
+      "content": {"role": "data", "optional": true, "by_name": true, "dtypes": ["U8"], "shape": "[b]", "pack": {"address": 1}, "as_bytes": true, "as_bytes_text": "TypeError: mojolearn.io: content must be the file's bytes, got {type}", "doc": "The file's bytes, in the place of a path."},
+      "matrix": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 2}, "dtype_pack": {"int": 2}, "sparse": {"rule": "kernel"}, "doc": "The matrix, dense or sparse."}
+    },
+    "params": {
+      "read_path": {"type": "ignored", "default": null, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The file's path; None where content is given."},
+      "write_path": {"type": "ignored", "default": null, "path": "write", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The path of the file to write; None answers its bytes."},
+      "spmatrix": {"type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: mojolearn.io: spmatrix= is refused: a sparse matrix comes as its CSR parts, one form", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "Only None: there is one kind of sparse matrix."},
+      "appendmat": {"type": "truthy", "default": true, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Put .mat behind a path that has it not."}
+    }
+  },
+  "functions": [
+    {
+      "name": "mmread",
+      "doc": "Read a Matrix Market file (scipy.io.mmread): a coordinate file as a sparse matrix, an array file as a dense one. A symmetric, skew-symmetric or hermitian matrix comes whole, repeated entries are summed, a pattern's entries are 1. A file packed by gzip or bzip2 is unpacked. A complex coordinate file is refused: sparse matrices hold real numbers. Example: A = mmread('bcsstk01.mtx').",
+      "signature": ["source", "*", "spmatrix", "content"], "entry": {"operation": 0}, "dims": {"b": {"int": 1}},
+      "texts": [{"param": "source", "address": 0, "length": {"int": 0}}], "arrays": ["content"],
+      "params": [{"like": "read_path", "name": "source"}, "spmatrix"],
+      "outputs": [{"name": "a", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "The matrix: of an array file (rows, columns), float64, int64 or complex128; of a coordinate file a CSR matrix, float64 or int64, as its parts data, indices, indptr and shape."}],
+      "conformance": {"refusal": {"param": "source", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file, which a function case cannot state; the verify tests identity.w1243.mm-* carry files."}
+    },
+    {
+      "name": "mminfo",
+      "doc": "What a Matrix Market file holds, from its header (scipy.io.mminfo). Returns (rows, cols, entries, format, field, symmetry). Example: mminfo('bcsstk01.mtx') is (48, 48, 224, 'coordinate', 'real', 'symmetric').",
+      "signature": ["source", "*", "content"], "entry": {"operation": 1}, "dims": {"b": {"int": 1}},
+      "texts": [{"param": "source", "address": 0, "length": {"int": 0}}], "arrays": ["content"],
+      "params": [{"like": "read_path", "name": "source"}],
+      "outputs": [
+        {"name": "rows", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The rows, a number."},
+        {"name": "cols", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The columns, a number."},
+        {"name": "entries", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The entries the file has, or rows times columns of an array."},
+        {"name": "format", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "'coordinate' or 'array'."},
+        {"name": "field", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "'real', 'complex', 'pattern' or 'integer'."},
+        {"name": "symmetry", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "'general', 'symmetric', 'skew-symmetric' or 'hermitian'."}
+      ],
+      "conformance": {"refusal": {"param": "source", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file, which a function case cannot state; the verify test identity.w1243.mm-info carries one."}
+    },
+    {
+      "name": "mmwrite",
+      "doc": "Write a matrix as a Matrix Market file (scipy.io.mmwrite): a sparse one in the coordinate format, a dense one in the array format. Numbers are written in the fewest digits that read back the same, or with precision digits. Returns None, or the file's bytes where target is None. Example: mmwrite('A.mtx', A).",
+      "signature": ["target", "a", "comment", "field", "precision", "symmetry"], "entry": {"operation": 2}, "dims": {"n": {"int": 4}, "m": {"int": 5}},
+      "texts": [{"param": "target", "address": 0, "length": {"int": 0}}, {"param": "comment", "address": 3, "length": {"int": 12}}],
+      "arrays": [{"like": "matrix", "name": "a", "dtypes": ["F32", "F64", "I32", "I64", "C64", "C128"], "doc": "The matrix, dense or sparse; complex values in a dense one."}],
+      "params": [
+        {"like": "write_path", "name": "target"},
+        {"name": "comment", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.io.mmwrite: comment must be a string or None, got {repr}", "TypeError: mojolearn.io.mmwrite: comment must be a string or None, got {repr}", "TypeError: mojolearn.io.mmwrite: comment must be a string or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "Lines for the top of the file."},
+        {"name": "field", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"18": -1}}, {"accept": "spelling", "spellings": {"real": 0, "complex": 1, "pattern": 2, "integer": 3}, "enum_text": "ValueError: Invalid field.", "words": {"18": "code"}}], "kind_texts": ["ValueError: Invalid field.", "ValueError: Invalid field.", "ValueError: Invalid field.", "", ""], "stage": "construct", "value": "str|None", "doc": "How the values are written: 'real', 'complex', 'integer' (a real value is cut to its whole part) or, for a sparse matrix, 'pattern', which writes the places alone. None: as they are."},
+        {"name": "precision", "type": "number", "integral_only": true, "default": null, "none": 0, "none_flag_word": 26, "pack": {"int": 20}, "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.io.mmwrite: precision must be at least 1, got {repr}"}, "max": {"value": 400, "inclusive": true, "text": "ValueError: mojolearn.io.mmwrite: precision must be at most 400, got {repr}"}, "kind_texts": ["", "TypeError: mojolearn.io.mmwrite: precision must be an int or None, got {repr}", "TypeError: mojolearn.io.mmwrite: precision must be an int or None, got {repr}", "TypeError: mojolearn.io.mmwrite: precision must be an int or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The significant digits of a real or complex value. None: the fewest that read back the same."},
+        {"name": "symmetry", "type": "union", "default": "AUTO", "forms": [{"accept": "none", "words": {"19": 5}}, {"accept": "spelling", "spellings": {"AUTO": 4, "general": 0, "symmetric": 1, "skew-symmetric": 2, "hermitian": 3}, "enum_text": "ValueError: Invalid symmetry. Must be one of: general, symmetric, skew-symmetric, hermitian", "words": {"19": "code"}}], "kind_texts": ["ValueError: Invalid symmetry. Must be one of: general, symmetric, skew-symmetric, hermitian", "ValueError: Invalid symmetry. Must be one of: general, symmetric, skew-symmetric, hermitian", "ValueError: Invalid symmetry. Must be one of: general, symmetric, skew-symmetric, hermitian", "", ""], "stage": "construct", "value": "str|None", "doc": "'general' writes every value; 'symmetric', 'skew-symmetric' and 'hermitian' the lower triangle. None finds which the values have; 'AUTO' does for a matrix with fewer than 100 rows and columns and is 'general' for a larger one."}
+      ],
+      "outputs": [{"name": "content", "kind": "data", "entry": true, "entry_omits": true, "dtype": "U8", "text": "uint8", "shape": "[...]", "doc": "The file's bytes, where target is None."}],
+      "conformance": {"refusal": {"param": "field", "kind": "str", "value": "float", "text": "ValueError: Invalid field."}, "verify_none": "It writes a file; the verify tests identity.w1243.mm-write-* hold its bytes and read it back."}
+    },
+    {
+      "name": "hb_read",
+      "doc": "Read a Harwell-Boeing file as a sparse matrix (scipy.io.hb_read): real or integer values, or a pattern, whose entries are 1. A symmetric or skew matrix, which SciPy refuses, comes whole. Right-hand sides, complex and unassembled matrices are refused. Example: A = hb_read('west0067.rua').",
+      "signature": ["path_or_open_file", "*", "spmatrix", "content"], "entry": {"operation": 9}, "dims": {"b": {"int": 1}},
+      "texts": [{"param": "path_or_open_file", "address": 0, "length": {"int": 0}}], "arrays": ["content"],
+      "params": [{"like": "read_path", "name": "path_or_open_file"}, "spmatrix"],
+      "outputs": [{"name": "data", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The matrix, CSR, float64 or int64 (SciPy answers the file's CSC)."}],
+      "conformance": {"refusal": {"param": "path_or_open_file", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file, which a function case cannot state; the verify tests identity.w1243.hb-* carry files."}
+    },
+    {
+      "name": "hb_write",
+      "doc": "Write a sparse matrix as a Harwell-Boeing file (scipy.io.hb_write): type RUA, or IUA for integers. A real value has 17 significant digits, so it reads back the same. Returns None, or the file's bytes where path_or_open_file is None. Example: hb_write('A.hb', A, title='My matrix', key='A1').",
+      "signature": ["path_or_open_file", "m", "hb_info", "*", "title", "key"], "entry": {"operation": 10}, "dims": {"n": {"int": 4}, "m_": {"int": 5}},
+      "texts": [{"param": "path_or_open_file", "address": 0, "length": {"int": 0}}, {"param": "title", "address": 3, "length": {"int": 12}}, {"param": "key", "address": 4, "length": {"int": 13}}],
+      "arrays": [{"like": "matrix", "name": "m", "shape": "[n,m_]"}],
+      "params": [
+        {"like": "write_path", "name": "path_or_open_file"},
+        {"name": "hb_info", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: mojolearn.io.hb_write: hb_info= is refused: give title and key by name; the formats of the numbers are the library's", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Only None: give title and key by name."},
+        {"name": "title", "type": "ignored", "default": "No Title", "kind_texts": ["TypeError: mojolearn.io.hb_write: title must be a string, got {repr}", "TypeError: mojolearn.io.hb_write: title must be a string, got {repr}", "TypeError: mojolearn.io.hb_write: title must be a string, got {repr}", "", "TypeError: mojolearn.io.hb_write: title must be a string, got None"], "stage": "construct", "value": "str", "doc": "The title, at most 72 characters."},
+        {"name": "key", "type": "ignored", "default": "|No Key", "kind_texts": ["TypeError: mojolearn.io.hb_write: key must be a string, got {repr}", "TypeError: mojolearn.io.hb_write: key must be a string, got {repr}", "TypeError: mojolearn.io.hb_write: key must be a string, got {repr}", "", "TypeError: mojolearn.io.hb_write: key must be a string, got None"], "stage": "construct", "value": "str", "doc": "The key, at most 8 characters."}
+      ],
+      "outputs": [{"name": "content", "kind": "data", "entry": true, "entry_omits": true, "dtype": "U8", "text": "uint8", "shape": "[...]", "doc": "The file's bytes, where path_or_open_file is None."}],
+      "conformance": {"refusal": {"param": "title", "kind": "int", "value": 3, "text": "TypeError: mojolearn.io.hb_write: title must be a string, got 3"}, "verify_none": "It writes a file; the verify test identity.w1243.hb-round-trip reads it back."}
+    },
+    {
+      "name": "loadmat",
+      "doc": "Read a MATLAB .mat file of versions 5 to 7.2 (scipy.io.loadmat): a mapping from each variable's name to its value, with __header__, __version__ and __globals__. Numbers and logicals are arrays of two or more axes in the type the file stores; characters a list of texts, one a row; a sparse matrix is a CSR matrix; a cell array is a list of its rows, each a list; a struct is a mapping of its fields, and an array of structs a list of rows of them. Version 4 and version 7.3 (HDF5) files, objects and function handles are refused. Example: loadmat('data.mat')['x'].",
+      "signature": ["file_name", "mdict", "appendmat", "*", "spmatrix", "variable_names", "mat_dtype", "squeeze_me", "chars_as_strings", "struct_as_record", "simplify_cells", "content"],
+      "entry": {"operation": 6}, "dims": {"b": {"int": 1}},
+      "texts": [{"param": "file_name", "address": 0, "length": {"int": 0}}, {"param": "variable_names", "address": 3, "length": {"int": 12}, "count": {"int": 15}}],
+      "arrays": ["content"],
+      "params": [
+        {"like": "read_path", "name": "file_name"},
+        {"name": "mdict", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: mojolearn.io.loadmat: mdict= is refused: the variables are returned; update your mapping with them", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "dict|None", "doc": "Only None: the variables are returned."},
+        "appendmat", "spmatrix",
+        {"name": "variable_names", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.io.loadmat: variable_names must be a list of str or None, got {repr}", "TypeError: mojolearn.io.loadmat: variable_names must be a list of str or None, got {repr}", "TypeError: mojolearn.io.loadmat: variable_names must be a list of str or None, got {repr}", "", ""], "stage": "construct", "value": "list|None", "items": "text", "doc": "The variables to read; None reads all."},
+        {"name": "mat_dtype", "type": "truthy", "default": false, "pack": {"int": 22}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer an array in its MATLAB class (a double array as float64), not in the smaller type the file may store it in."},
+        {"name": "squeeze_me", "type": "truthy", "default": false, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Leave out the axes of length 1: a row or a column is a line of numbers, one text a text, a row of cells a list."},
+        {"name": "chars_as_strings", "type": "refuse_unless_default", "default": true, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: mojolearn.io.loadmat: chars_as_strings must be True: characters come as texts", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only True: characters come as texts."},
+        {"name": "struct_as_record", "type": "refuse_unless_default", "default": true, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: mojolearn.io.loadmat: struct_as_record must be True: a struct comes as a mapping of its fields", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only True: a struct comes as a mapping of its fields, in every language."},
+        {"name": "simplify_cells", "type": "refuse_unless_default", "default": false, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: mojolearn.io.loadmat: simplify_cells= is refused: structs and cells come as mappings and lists; give squeeze_me=True to leave out the axes of length 1", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only False: structs and cells come as mappings and lists already."}
+      ],
+      "outputs": [{"name": "mdict", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "The mapping from the variables' names to their values."}],
+      "conformance": {"refusal": {"param": "file_name", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file; the verify tests identity.w1243.mat-* carry the bytes of files and read back what savemat writes."}
+    },
+    {
+      "name": "whosmat",
+      "doc": "The variables of a MATLAB .mat file of versions 5 to 7.2 (scipy.io.whosmat): a list of (name, shape, class), without reading their values into arrays. Example: whosmat('data.mat') is [('x', (2, 3), 'double')].",
+      "signature": ["file_name", "appendmat", "*", "content"], "entry": {"operation": 7}, "dims": {"b": {"int": 1}},
+      "texts": [{"param": "file_name", "address": 0, "length": {"int": 0}}], "arrays": ["content"],
+      "params": [{"like": "read_path", "name": "file_name"}, "appendmat"],
+      "outputs": [{"name": "variables", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "A list of tuples: the name, the shape, and the class: 'double', 'single', 'int8' to 'uint64', 'logical', 'char', 'sparse', 'cell', 'struct', 'object', 'function' or 'opaque'."}],
+      "conformance": {"refusal": {"param": "file_name", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file; the verify test identity.w1243.mat-listing carries one."}
+    },
+    {
+      "name": "savemat",
+      "doc": "Write arrays as a MATLAB .mat file of version 5 (scipy.io.savemat), which MATLAB and SciPy read. mdict maps names to arrays; a list of texts becomes rows of characters. A name with dots puts an array into a container, as loadmat answers them: 's.x' is the field x of the struct s; 'c.0', 'c.1' are the cells of the row c; 'A.data', 'A.indices', 'A.indptr' and 'A.shape' are the sparse matrix A. The header holds no date, so the same arrays give the same bytes. A name that begins with an underscore is left out, with a warning. Returns None, or the file's bytes where file_name is None. Example: savemat('data.mat', {'x': x, 'fit.coef': coef}).",
+      "signature": ["file_name", "mdict", "appendmat", "format", "long_field_names", "do_compression", "oned_as"], "entry": {"operation": 8}, "dims": {},
+      "texts": [{"param": "file_name", "address": 0, "length": {"int": 0}}],
+      "arrays": [{"name": "mdict", "role": "data", "list": true, "named": true, "any_rank": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "C64", "C128", "BOOL", "text"], "shape": "[...]", "pack": {"address": 2}, "doc": "The arrays by their names: numbers, logicals or texts, each in its own type."}],
+      "params": [
+        {"like": "write_path", "name": "file_name"}, "appendmat",
+        {"name": "format", "type": "refuse_unless_default", "default": "5", "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: mojolearn.io.savemat: format must be '5': version 4 files are not written", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "Only '5'."},
+        {"name": "long_field_names", "type": "truthy", "default": false, "pack": {"int": 22}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Allow 63 characters, not 31, in a struct's field names."},
+        {"name": "do_compression", "type": "truthy", "default": false, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Compress each variable."},
+        {"name": "oned_as", "type": "enum", "default": "row", "pack": {"int": 24}, "spellings": {"row": 0, "column": 1}, "enum_text": "ValueError: 1D option \"{repr}\" is strange", "kind_texts": ["ValueError: 1D option \"{repr}\" is strange", "ValueError: 1D option \"{repr}\" is strange", "ValueError: 1D option \"{repr}\" is strange", "", "ValueError: 1D option \"None\" is strange"], "stage": "construct", "value": "str", "doc": "Whether a line of numbers is written as a 'row' or a 'column'."}
+      ],
+      "outputs": [{"name": "content", "kind": "data", "entry": true, "entry_omits": true, "dtype": "U8", "text": "uint8", "shape": "[...]", "doc": "The file's bytes, where file_name is None."}],
+      "conformance": {"refusal": {"param": "file_name", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It writes a file; the verify tests identity.w1243.mat-* hold its bytes and read it back."}
+    },
+    {
+      "name": "netcdf_file",
+      "doc": "Read a netCDF file of the classic formats (scipy.io.netcdf_file, as a function whose result holds the class's attributes): dimensions, a mapping of each to its length; variables, a mapping of each to its array in its own type (characters as their codes); variable_dimensions, the names of each variable's dimensions; attributes and variable_attributes, texts or numbers; record_dimension, the name of the one that grows, or empty. netCDF-4 files, which are HDF5, are refused. Example: netcdf_file('t.nc').variables['temperature'].",
+      "signature": ["filename", "mode", "mmap", "version", "maskandscale", "*", "content"], "entry": {"operation": 11}, "dims": {"b": {"int": 1}},
+      "result_object": true, "result_class": {"name": "NetcdfFile"},
+      "texts": [{"param": "filename", "address": 0, "length": {"int": 0}}], "arrays": ["content"],
+      "params": [
+        {"like": "read_path", "name": "filename"},
+        {"name": "mode", "type": "refuse_unless_default", "default": "r", "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: mojolearn.io.netcdf_file: mode must be 'r': a file is written whole by io.netcdf_write", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "Only 'r': io.netcdf_write writes a file."},
+        {"name": "mmap", "type": "refuse_unless_default", "default": null, "refuse_if": "truthy", "refuse_text": "NotImplementedError: mojolearn.io.netcdf_file: mmap must be None or False: the arrays are read into memory", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "None or False: the arrays are read into memory."},
+        {"name": "version", "type": "refuse_unless_default", "default": 1, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: mojolearn.io.netcdf_file: version is a written file's: a file read says its own; give it to io.netcdf_write", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Only 1: a file that is read says its own version."},
+        {"name": "maskandscale", "type": "refuse_unless_default", "default": false, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: mojolearn.io.netcdf_file: maskandscale must be False: scale_factor, add_offset and missing_value are among variable_attributes", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only False: the values come as they are stored."}
+      ],
+      "outputs": [
+        {"name": "dimensions", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "A mapping from each dimension's name to its length; the record dimension's is the count of records."},
+        {"name": "variables", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "A mapping from each variable's name to its array."},
+        {"name": "variable_dimensions", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "A mapping from each variable's name to the names of its dimensions."},
+        {"name": "variable_attributes", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "A mapping from each variable's name to a mapping of its attributes."},
+        {"name": "attributes", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "A mapping of the file's own attributes."},
+        {"name": "record_dimension", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The record dimension's name, empty where the file has none."}
+      ],
+      "conformance": {"refusal": {"param": "filename", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file; the verify tests identity.w1243.netcdf-* read back what netcdf_write writes."}
+    },
+    {
+      "name": "netcdf_write",
+      "doc": "Write arrays as a netCDF file of the classic formats: what scipy.io.netcdf_file(filename, 'w') writes with createDimension and createVariable, in one call. variables maps names to float64, float32, int32, int16 or int8 arrays; dimensions names each one's axes. Returns None, or the file's bytes where filename is None. Example: netcdf_write('t.nc', {'t': t, 'x': x}, dimensions=['time', 'time,site'], attributes=['title=A run', 't:units=s'], record_dimension='time').",
+      "note": "A name of its own: SciPy writes through methods of an open file object, which holds state between calls; a file written whole needs one call in every language.",
+      "signature": ["filename", "variables", "dimensions", "*", "attributes", "record_dimension", "version"], "entry": {"operation": 12}, "dims": {},
+      "texts": [{"param": "filename", "address": 0, "length": {"int": 0}}, {"param": "dimensions", "address": 3, "length": {"int": 12}, "count": {"int": 15}}, {"param": "attributes", "address": 4, "length": {"int": 13}, "count": {"int": 16}}, {"param": "record_dimension", "address": 5, "length": {"int": 14}}],
+      "arrays": [{"name": "variables", "role": "data", "list": true, "named": true, "any_rank": true, "dtypes": ["F32", "F64", "I32", "I16", "I8"], "shape": "[...]", "pack": {"address": 2}, "doc": "The arrays by their names."}],
+      "params": [
+        {"like": "write_path", "name": "filename"},
+        {"name": "dimensions", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.io.netcdf_write: dimensions must be a list of str or None, got {repr}", "TypeError: mojolearn.io.netcdf_write: dimensions must be a list of str or None, got {repr}", "TypeError: mojolearn.io.netcdf_write: dimensions must be a list of str or None, got {repr}", "", ""], "stage": "construct", "value": "list|None", "items": "text", "doc": "For each variable the names of its axes with commas between them, '' for a number. None names them dim_0, dim_1, .. by their lengths, axes of one length the same."},
+        {"name": "attributes", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.io.netcdf_write: attributes must be a list of str or None, got {repr}", "TypeError: mojolearn.io.netcdf_write: attributes must be a list of str or None, got {repr}", "TypeError: mojolearn.io.netcdf_write: attributes must be a list of str or None, got {repr}", "", ""], "stage": "construct", "value": "list|None", "items": "text", "doc": "Texts beside the arrays: 'name=text' of the file, 'variable:name=text' of a variable."},
+        {"name": "record_dimension", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.io.netcdf_write: record_dimension must be a string or None, got {repr}", "TypeError: mojolearn.io.netcdf_write: record_dimension must be a string or None, got {repr}", "TypeError: mojolearn.io.netcdf_write: record_dimension must be a string or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "The dimension that may grow (SciPy's createDimension(name, None)), the first of the variables that have it."},
+        {"name": "version", "type": "number", "integral_only": true, "default": 1, "pack": {"int": 25}, "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.io.netcdf_write: version must be 1 or 2, got {repr}"}, "max": {"value": 2, "inclusive": true, "text": "ValueError: mojolearn.io.netcdf_write: version must be 1 or 2, got {repr}"}, "kind_texts": ["", "TypeError: mojolearn.io.netcdf_write: version must be an int, got {repr}", "TypeError: mojolearn.io.netcdf_write: version must be an int, got {repr}", "TypeError: mojolearn.io.netcdf_write: version must be an int, got {repr}", "TypeError: mojolearn.io.netcdf_write: version must be an int, got None"], "stage": "construct", "value": "int", "doc": "1, or 2 for a file past 2 GiB (64-bit offsets)."}
+      ],
+      "outputs": [{"name": "content", "kind": "data", "entry": true, "entry_omits": true, "dtype": "U8", "text": "uint8", "shape": "[...]", "doc": "The file's bytes, where filename is None."}],
+      "conformance": {"refusal": {"param": "version", "kind": "int", "value": 5, "text": "ValueError: mojolearn.io.netcdf_write: version must be 1 or 2, got 5"}, "verify_none": "It writes a file; the verify tests identity.w1243.netcdf-* read it back."}
+    }
+  ]
+}

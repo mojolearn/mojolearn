@@ -1,0 +1,25 @@
+{
+  "module": "io.arff",
+  "source": "lane w1243 (2026-12-31): scipy.io.arff.loadarff (SciPy 1.18's io/arff/_arffread.py, read for behaviour), written from the format's public description, on the typed entry formats/io_entry.mojo over formats/io_arff.mojo. Searched first: nothing read ARFF.",
+  "note": "THE C FORM: address 0 the path, 1 the file's bytes; ints 0 and 1 their bytes. SciPy's MetaData object is the mapping meta: its names() and types() are meta['names'] and meta['types'], a nominal column's range meta['values'][name].",
+  "functions": [
+    {
+      "name": "loadarff",
+      "doc": "Read an ARFF file (scipy.io.arff.loadarff). Returns (data, meta). data maps each column's name to its values: float64 for a numeric column, NaN where the file has ?, and texts for a nominal or a string column. meta holds name (the relation's), names, types ('numeric', 'nominal' or 'string') and values, a mapping from each nominal column to its possible values. Dates, relational columns and sparse rows are refused. Example: data, meta = loadarff('iris.arff'); data['sepallength'].",
+      "signature": ["f", "*", "content"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.io.functions.v1", "operation": 5, "host": "formats/io_entry.mojo io_fn_entry_v1", "device": "formats/io_entry.mojo io_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 27, "floats": 0},
+      "entry_result": true, "dims": {"b": {"int": 1}},
+      "texts": [{"param": "f", "address": 0, "length": {"int": 0}}],
+      "arrays": [{"name": "content", "role": "data", "optional": true, "by_name": true, "dtypes": ["U8"], "shape": "[b]", "pack": {"address": 1}, "as_bytes": true, "as_bytes_text": "TypeError: mojolearn.io: content must be the file's bytes, got {type}", "doc": "The file's bytes, in the place of a path."}],
+      "params": [
+        {"name": "f", "type": "ignored", "default": null, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The file's path; None where content is given."}
+      ],
+      "outputs": [
+        {"name": "data", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "A mapping from each column's name to its values."},
+        {"name": "meta", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "A mapping with name, names, types and values."}
+      ],
+      "conformance": {"refusal": {"param": "f", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file; the verify tests identity.w1243.arff-* carry files."}
+    }
+  ]
+}
