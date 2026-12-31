@@ -25,5 +25,6 @@ with ops.Session(record=True) as s:
         s.step(adam, [w1, b1, w2])
         s.reset()
 
-print("squared residual", round(losses[0], 4), "->", round(losses[-1], 5))
-assert losses[-1] < 0.2 * losses[0]
+flat = float(np.mean(np.sin(points) ** 2))               # the squared residual of u = 0, about one half
+print("squared residual", round(losses[0], 4), "->", round(losses[-1], 5), "that of u = 0", round(flat, 4))
+assert losses[-1] < 0.2 * flat

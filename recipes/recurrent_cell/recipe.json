@@ -3,6 +3,6 @@
   "keywords": ["recurrent", "rnn", "scan", "sequence", "custom cell", "backpropagation through time", "capture", "program"],
   "operations": ["ops.Session", "ops.Program"],
   "device": "any",
-  "expects": "a cell that learns to add six numbers brings its loss below a tenth of the first one",
+  "expects": "a cell that learns to add six numbers brings its loss below 0.4 of the sums' variance, which needs a memory of more than three steps",
   "languages": ["python"]
 }

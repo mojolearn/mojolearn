@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory() as folder:
     drift_path, noise_path = os.path.join(folder, "f.program"), os.path.join(folder, "g.program")
     with ml.ops.Session(record=False) as c:                  # both programs take t, y, a and b
         t, y, a, b = (c.full([1], 1.0) for _ in range(4))
-        c.capture(inputs=[t, y, a, b], outputs=[c.neg(c.mul(a, y))]).save(drift_path)
+        c.capture(inputs=[t, y, a, b], outputs=[c.scale(c.mul(a, y), -1.0)]).save(drift_path)
         c.capture(inputs=[t, y, a, b], outputs=[c.scale(b, 1.0)]).save(noise_path)
     f, g = ml.optimize.UserObjective(drift_path), ml.optimize.UserObjective(noise_path)
     paths = np.asarray(ml.sde.sdeint(f, g, starts, [0.0, 0.5, 1.0], [TRUE_A, B], **settings))

@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as folder:
         t = c.full([len(time)], 1.0)
         ka, k, volume = c.full([1], 2.0), c.full([1], 1.0), c.full([1], 1.0)
         size = c.div(c.scale(ka, DOSE), c.mul(volume, c.sub(ka, k)))
-        shape = c.sub(c.exp(c.neg(c.mul(k, t))), c.exp(c.neg(c.mul(ka, t))))
+        shape = c.sub(c.exp(c.scale(c.mul(k, t), -1.0)), c.exp(c.scale(c.mul(ka, t), -1.0)))
         c.capture(inputs=[t, ka, k, volume], outputs=[c.mul(size, shape)]).save(path)
     model = ml.optimize.UserObjective(path)
     fitted, covariance = ml.optimize.curve_fit(model, time, concentration(*true), p0=[1.0, 0.05, 15.0])

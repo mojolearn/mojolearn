@@ -13,9 +13,9 @@ with tempfile.TemporaryDirectory() as folder:
     with ml.ops.Session(record=False) as c:
         x = c.full([2], 0.0)
         away = c.sub(x, c.tensor(np.array([1.0, -2.0], np.float32)))
-        c.capture(inputs=[x], outputs=[c.sum(c.square(away))]).save(bowl_path)
+        c.capture(inputs=[x], outputs=[c.sum(c.mul(away, away))]).save(bowl_path)
         ripple = c.scale(c.cos(c.scale(x, 2 * np.pi)), -10.0)            # Rastrigin's function: a minimum at
-        waves = c.add(c.sum(c.add(c.square(x), ripple)), c.full([1], 20.0))   # every whole number, 0 the lowest
+        waves = c.add(c.sum(c.add(c.mul(x, x), ripple)), c.full([1], 20.0))   # every whole number, 0 the lowest
         c.capture(inputs=[x], outputs=[waves]).save(waves_path)
 
     bounded = optimize.minimize(optimize.UserObjective(bowl_path), [3.0, 3.0], bounds=[(2, 5), (-1, 5)])

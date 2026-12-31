@@ -18,5 +18,5 @@ between = float(np.asarray(result.cov_re).ravel()[0])
 print("slope", round(slope, 3), "+/-", round(slope_error, 3), "group variance", round(between, 3),
       "residual variance", round(float(result.scale), 3))
 assert abs(slope - 2.0) < 0.1
-assert 0.4 < between < 2.0
+assert 0.3 < between < 2.2                                   # 1, estimated from 30 groups
 assert 0.06 < result.scale < 0.13                            # 0.3 squared is 0.09

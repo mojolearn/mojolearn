@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory() as folder:
     with ml.ops.Session(record=False) as c:
         theta = c.full([1], 0.0)
         z = c.scale(c.sub(theta, c.full([1], 3.0)), 2.0)                # (theta - 3) / 0.5
-        c.capture(inputs=[theta], outputs=[c.scale(c.sum(c.square(z)), -0.5)]).save(path)
+        c.capture(inputs=[theta], outputs=[c.scale(c.sum(c.mul(z, z)), -0.5)]).save(path)
 
     target = ml.bayes.UserModel(path)
     mcmc = ml.bayes.MCMC(ml.bayes.NUTS(target), num_warmup=300, num_samples=1000, num_chains=4)

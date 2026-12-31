@@ -14,10 +14,11 @@ TRUE = 1.2
 with tempfile.TemporaryDirectory() as folder:
     path = os.path.join(folder, "reaction.program")
     with ml.ops.Session(record=False) as c:                  # takes t, y (two values) and k; answers mass @ y'
-        t, y, k = c.full([1], 1.0), c.full([2], 1.0), c.full([1], 1.0)
-        first, second = c.slice(y, dim=0, start=0, stop=1), c.slice(y, dim=0, start=1, stop=2)
-        balance = c.sub(c.add(first, second), c.full([1], 1.0))
-        c.capture(inputs=[t, y, k], outputs=[c.cat([c.neg(c.mul(k, first)), balance])]).save(path)
+        t, y, k = c.full([1], 1.0), c.full([1, 2], 1.0), c.full([1], 1.0)
+        decay = c.matmul(y, c.tensor(np.array([[-1.0, 0.0], [0.0, 0.0]], np.float32)))      # (-y1, 0)
+        total = c.matmul(y, c.tensor(np.array([[0.0, 1.0], [0.0, 1.0]], np.float32)))       # (0, y1 + y2)
+        balance = c.sub(total, c.tensor(np.array([[0.0, 1.0]], np.float32)))
+        c.capture(inputs=[t, y, k], outputs=[c.add(c.mul(k, decay), balance)]).save(path)
     reaction = ml.optimize.UserObjective(path)
     solved = np.asarray(ml.dae.solve_dae(reaction, (0, 2), [1.0, 0.5], mass=mass, t_eval=times, args=[TRUE]).y)
     exact = np.stack([np.exp(-TRUE * times), 1 - np.exp(-TRUE * times)])

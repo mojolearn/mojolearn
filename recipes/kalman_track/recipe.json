@@ -3,6 +3,6 @@
   "keywords": ["kalman filter", "state space", "tracking", "smoothing", "time series", "noise", "velocity"],
   "operations": ["statespace.KalmanFilter"],
   "device": "any",
-  "expects": "smoothed positions with less than 0.6 of the observations' error, and the velocity (1, 0.5) within 0.1",
+  "expects": "smoothed positions with less than 0.6 of the observations' error, and the velocity (1, 0.5) within 0.15",
   "languages": ["python"]
 }

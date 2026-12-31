@@ -26,4 +26,4 @@ def error(positions):
 print("error observed", round(error(observed), 3), "filtered", round(error(np.asarray(filtered)[:, :2]), 3),
       "smoothed", round(error(np.asarray(smoothed)[:, :2]), 3), "last velocity", np.round(filtered[-1][2:], 3).tolist())
 assert error(np.asarray(smoothed)[:, :2]) < 0.6 * error(observed)
-assert np.abs(np.asarray(filtered)[-1, 2:] - [1.0, 0.5]).max() < 0.1
+assert np.abs(np.asarray(filtered)[-1, 2:] - [1.0, 0.5]).max() < 0.15

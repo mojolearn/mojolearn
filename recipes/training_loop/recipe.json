@@ -3,6 +3,6 @@
   "keywords": ["training loop", "gradients", "gradient clipping", "batch", "optimizer step", "neural network", "loss_and_grads"],
   "operations": ["nn.Sequential", "nn.MSELoss", "optim.Adam"],
   "device": "any",
-  "expects": "the batch loss falls to less than a twentieth of the first one",
+  "expects": "a mean squared error below a tenth of the variance of the target",
   "languages": ["python"]
 }

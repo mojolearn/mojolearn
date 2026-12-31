@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as folder:
     slope_path, history_path = os.path.join(folder, "f.program"), os.path.join(folder, "history.program")
     with ml.ops.Session(record=False) as c:                  # f takes t, y(t), y(t - 1) and a
         t, y, delayed, a = (c.full([1], 1.0) for _ in range(4))
-        c.capture(inputs=[t, y, delayed, a], outputs=[c.neg(c.mul(a, delayed))]).save(slope_path)
+        c.capture(inputs=[t, y, delayed, a], outputs=[c.scale(c.mul(a, delayed), -1.0)]).save(slope_path)
         c.capture(inputs=[t], outputs=[c.add(c.scale(t, 0.0), c.full([1], 1.0))]).save(history_path)
     f, history = ml.optimize.UserObjective(slope_path), ml.optimize.UserObjective(history_path)
     solved = np.asarray(ml.dde.solve_dde(f, history, (0, 2), 1.0, t_eval=times, args=[1.0]).y)

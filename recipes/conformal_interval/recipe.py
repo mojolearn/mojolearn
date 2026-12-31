@@ -17,4 +17,4 @@ coverage = float(np.mean((y[2000:] >= low) & (y[2000:] <= high)))
 
 print("coverage", round(coverage, 3), "width", round(float(np.mean(high - low)), 3))
 assert predicted.shape == (1000,)
-assert 0.86 < coverage < 0.94
+assert 0.85 < coverage < 0.95                     # 0.9 with a standard deviation near 0.013: 1,000 rows on each side

@@ -15,7 +15,7 @@ with ops.Session() as c:
         quantize = s.custom_op(forward, backward)
         w = s.tensor(np.array([0.2, 1.7], np.float32), requires_grad=True)
         target = s.tensor(np.array([1.0, 1.0], np.float32))
-        rounded = s.custom(quantize, w)                           # 0 and 2
+        (rounded,) = s.custom(quantize, w)                        # one tensor an output: 0 and 2
         s.backward(s.sum(s.square(s.sub(rounded, target))))
         values, gradient = s.numpy(rounded), s.grad(w)
 

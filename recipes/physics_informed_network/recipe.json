@@ -3,6 +3,6 @@
   "keywords": ["physics-informed", "pinn", "second derivative", "differential equation", "higher-order gradient", "scientific machine learning", "vjp", "create_graph"],
   "operations": ["ops.Session"],
   "device": "any",
-  "expects": "the mean squared residual of the equation falls below a fifth of the first one",
+  "expects": "the mean squared residual of the equation is below a fifth of that of the zero function",
   "languages": ["python"]
 }
