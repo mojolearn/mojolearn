@@ -162,6 +162,41 @@ def test_the_engines_are_of_the_type_qmcengine():
         check_engine_type(object, kinds, others)
 
 
+def check_sparse_families(sparse, isspmatrix):
+    """lane w1287: a csr_array is an array and no older matrix, a csr_matrix the reverse; each test names one format."""
+    formats = ("csr", "csc", "coo", "bsr", "dia", "dok", "lil")
+    for form in formats:
+        array = getattr(sparse, form + "_array")([[1.0, 0.0], [0.0, 2.0]])
+        older = getattr(sparse, form + "_matrix")([[1.0, 0.0], [0.0, 2.0]])
+        assert isinstance(array, sparse.sparray) and not isinstance(array, sparse.spmatrix)
+        assert isinstance(older, sparse.spmatrix) and not isinstance(older, sparse.sparray)
+        assert not isspmatrix(array) and isspmatrix(older)
+        assert sparse.issparse(array) and sparse.issparse(older)
+        for other in formats:
+            test = getattr(sparse, "isspmatrix_" + other)
+            assert test(older) is (other == form) and test(array) is False
+    assert not isspmatrix([[1.0]]) and not isinstance([[1.0]], (sparse.sparray, sparse.spmatrix))
+
+
+def test_the_sparse_classes_are_of_their_two_families():
+    sparse = ml.sparse
+    check_sparse_families(sparse, sparse.isspmatrix)
+    with pytest.raises(AssertionError):  # the fault: every sparse matrix counts as an older one
+        check_sparse_families(sparse, lambda x: isinstance(x, (sparse.sparray, sparse.spmatrix)))
+    for base in (sparse.sparray, sparse.spmatrix):
+        with pytest.raises(TypeError, match="is a base class"):
+            base([[1.0]])
+        with pytest.raises(TypeError, match="cannot subclass"):
+            type("Own", (base,), {})
+    assert issubclass(sparse.SparseEfficiencyWarning, sparse.SparseWarning) and issubclass(sparse.SparseWarning, Warning)
+
+
+def test_the_resampling_methods_are_in_stats():
+    """lane w1287: scipy.stats has them; one class under two paths."""
+    for name in ("PermutationMethod", "MonteCarloMethod", "BootstrapMethod"):
+        assert getattr(ml.stats, name) is getattr(ml, name) and name in ml.stats.__all__
+
+
 def check_two_calls(result):
     """Twenty draws and then thirty are fifty, as SciPy's SobolResult.bootstrap adds to its `_bootstrap_result`."""
     whole = result().bootstrap(n_resamples=50)

@@ -2,7 +2,7 @@
   "module": "sparse",
   "declares": {"repeatable": ["issparse", "get_index_dtype", "safely_cast_index_arrays"]},
   "source": "lane w1287 (2026-12-31): scipy.sparse 1.18's issparse (scipy/sparse/_base.py), get_index_dtype and safely_cast_index_arrays (_sputils.py). Searched before adding: the matrix classes (sparse_arrays.json) hold int32 indices and answer neither question; find, tril, triu, kron, kronsum, block_diag, diags_array, eye_array, identity, random_array, rand, random, spdiags, save_npz and load_npz exist (sparse_construct.json, sparse_entries.json).",
-  "note": "sparse/types_entry.mojo. isspmatrix and isspmatrix_<format> are not functions of the C interface: they ask which class of a language an object is of.",
+  "note": "sparse/types_entry.mojo. sparray, spmatrix, isspmatrix and isspmatrix_<format> are no functions of the C interface: they ask which class of a language an object is of, and are the Python adapter's (python_capi/mojolearn_capi/_runtime.py).",
   "functions": [
     {
       "name": "issparse",

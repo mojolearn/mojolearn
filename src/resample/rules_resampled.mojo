@@ -11,6 +11,7 @@ statistics of autograd/function_rule_statistics.mojo. The places drawn stand sti
                     whose acceleration A = sum U^3 / (6 (sum U^2)^(3/2)), U the jackknife's values about their mean (over n each), moves with
                     the data too; z0 counts, and stands still
   permutation_test  the statistic of the data; the p-value and the counts of rearrangements have no gradient and are refused
+  monte_carlo_test  the same (lane w1287: from metricsfn/rules_samples_last.mojo, so that one unit answers whichever way it is given)
 
 REFUSED in words: samples of more than one axis and bootstrap_result (bootstrap), 'pearson' of samples drawn apart.
 
@@ -28,7 +29,7 @@ comptime _MOST_PAIRS = 16777216
 
 def fn_resampled_find(name: String) -> Int:
     """The rule of function `name`, -1 for a function without one here."""
-    return RESAMPLED_RULE if name == "stats.bootstrap" or name == "stats.permutation_test" else -1
+    return RESAMPLED_RULE if name == "stats.bootstrap" or name == "stats.permutation_test" or name == "stats.monte_carlo_test" else -1
 
 
 def fn_resampled_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -36,10 +37,11 @@ def fn_resampled_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var samples = s.items(String("data"))
     var what = call.text("statistic", String(""))
     var share = call.real("q_or_prop", 0.5)
-    if call.name == "stats.permutation_test":
+    if call.name != "stats.bootstrap":
         if call.output != 0 or len(samples) == 0:
             return -1
-        if what != "diff_means" and what != "pearson":
+        var less = 1 if call.name == "stats.permutation_test" else 0  # (monte_carlo_test's 'var' and 'std' divide by n)
+        if less == 1 and what != "diff_means" and what != "pearson":
             samples = [samples[0]]  # (a statistic of the first sample)
         var lines = List[Int]()
         for k in range(len(samples)):  # small-loop(one sample or two)
@@ -54,7 +56,7 @@ def fn_resampled_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
                     order.append(j)
             order.append(axis)
             lines.append(s.p.permute(samples[k], order))
-        var made = named_statistic(s, what, lines, share, 1)
+        var made = named_statistic(s, what, lines, share, less)
         if made >= 0:
             stated_checked(s, made, s.answer)
         return made

@@ -7,6 +7,7 @@ construction functions, find, tril, triu, save_npz and load_npz.
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (SPARSE_MAKE_FN_ADDRESSES): 0 the matrix A, or spdiags' table; 1 B; 2 the list of blocks or of diagonals; 3 the
     offsets (int64); 4 the shape, or the axes (int64); 5 the blocks of each row of blocks; 6 the path
+    expand_dims' A: its rank and extents where spdiags' table has them (38, 39 .. 46), the axis in 35
   ints (SPARSE_MAKE_FN_INTS): 0 A's dtype word, 1, 2 its rows and columns; 3 B's, 4, 5 its; 6 the format (SP_*; SP_OWN: None), 7 the dtype
     asked for (its code + 1; 0: the values' own), 8 k, 9 m, 10 n, 11 n given; 12 the offsets' rank, 13 .. 20 extents; 21 the shape's
     rank, 22 .. 29 extents; 30 the seed, 31 given; 32 the path's bytes; 33 compressed; 34 the rows of blocks; 35, 36 the two
@@ -75,9 +76,10 @@ comptime SPARSE_MAKE_FN_MATRIX_TRANSPOSE = 16
 comptime SPARSE_MAKE_FN_SAVE_NPZ = 17
 comptime SPARSE_MAKE_FN_LOAD_NPZ = 18
 comptime SPARSE_MAKE_FN_IDENTITY = 19
-comptime SPARSE_MAKE_FN_OPERATION_COUNT = 20
+comptime SPARSE_MAKE_FN_EXPAND_DIMS = 20
+comptime SPARSE_MAKE_FN_OPERATION_COUNT = 21
 #: (the operations as text: the generator's entry check and tools/ops/check_hand_numbers.py)
-comptime SPARSE_MAKE_FN_OPERATIONS = "0 kron -;1 kronsum -;2 tril -;3 triu -;4 find -;5 hstack -;6 vstack -;7 block_array -;8 block_diag -;9 eye -;10 diags -;11 spdiags -;12 random density;13 random_array density;14 swapaxes -;15 permute_dims -;16 matrix_transpose -;17 save_npz -;18 load_npz -;19 identity -"
+comptime SPARSE_MAKE_FN_OPERATIONS = "0 kron -;1 kronsum -;2 tril -;3 triu -;4 find -;5 hstack -;6 vstack -;7 block_array -;8 block_diag -;9 eye -;10 diags -;11 spdiags -;12 random density;13 random_array density;14 swapaxes -;15 permute_dims -;16 matrix_transpose -;17 save_npz -;18 load_npz -;19 identity -;20 expand_dims -"
 comptime SPARSE_MAKE_FN_ADDRESSES = 7
 comptime SPARSE_MAKE_FN_INTS = 47
 comptime SPARSE_MAKE_FN_FLOATS = 1
@@ -232,6 +234,22 @@ def _one(a: FnIntPtr, q: FnIntPtr, operation: Int) raises -> Int:
     elif operation == SPARSE_MAKE_FN_MATRIX_TRANSPOSE and held != SP_COO:
         format = SP_CSC if held == SP_CSR else SP_CSR
     return _answer(make_from(e, format, turned), dtype)
+
+
+def _expand(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """`expand_dims(A, axis)` of one axis: a row (axis 0) or a column (axis 1), as coo. Of a matrix it would have three axes, which no
+    matrix here has."""
+    comptime who = "expand_dims"
+    var x = fn_array(a, q, 0, 38, 0)
+    var rank = 2 if _sparse_word(x.dtype) else x.rank()
+    if rank != 1:
+        raise Error("ValueError: mojolearn.sparse.expand_dims: A has one axis, so that the answer is a matrix; of " + String(rank)
+                    + " axes it would have " + String(rank + 1) + ", which no matrix here has")
+    var axis = q[unsafe_offset=35]
+    if axis < -2 or axis > 1:
+        raise Error("ValueError: mojolearn.sparse.expand_dims: axis is 0 or 1 (or -2, -1) of the matrix answered, got " + String(axis))
+    var dtype = _dtype_of(x, who)
+    return _answer(make_from(_entries(x, dtype, who), SP_COO, (axis + 2) % 2 == 1), dtype)  # (a vector's entries are one row's)
 
 
 def _stack(a: FnIntPtr, q: FnIntPtr, operation: Int) raises -> Int:
@@ -549,6 +567,8 @@ def sparse_make_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
             handle = _random(a, q, fn_floats(ff)[unsafe_offset=0], operation == SPARSE_MAKE_FN_RANDOM_ARRAY)
         elif operation == SPARSE_MAKE_FN_SAVE_NPZ:
             _save(a, q)
+        elif operation == SPARSE_MAKE_FN_EXPAND_DIMS:
+            handle = _expand(a, q)
         elif operation == SPARSE_MAKE_FN_LOAD_NPZ:
             var loaded = npz_load(fn_text(a[unsafe_offset=6], q[unsafe_offset=32]))
             var kept = Made(SP_COO, 0, 0)

@@ -228,7 +228,8 @@ def _beside(table: Int, name: String) -> Int:
                                       or name == "ndimage.generic_laplace" or name == "ndimage.geometric_transform"
                                       or name == "ndimage.labeled_comprehension"):
         return SPLIT_UNIT_INTEGRATE  # (optimize/rules_program_windows.mojo: the unit that evaluates a user's program for them)
-    if table == SPLIT_UNIT_META and (name == "stats.bootstrap" or name == "stats.permutation_test"):
+    if ((table == SPLIT_UNIT_META and (name == "stats.bootstrap" or name == "stats.permutation_test"))
+            or (table == SPLIT_UNIT_STATFN and name == "stats.monte_carlo_test")):
         return SPLIT_UNIT_INTEGRATE  # (optimize/rules_resampled_program.mojo: their statistic may be a user's program)
     if table == SPLIT_UNIT_METRICSFN and name == "model_selection.train_test_split":
         return SPLIT_UNIT_META  # (resample/rules_drawn.mojo, whose rule is resample's and shuffle's)

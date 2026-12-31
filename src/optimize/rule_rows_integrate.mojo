@@ -9,8 +9,8 @@ mojolearn.integrate.functions.v1, as autograd/rule_family.mojo asks a family for
   optimize/rules_density.mojo      the methods of stats.rv_continuous, a distribution given by its density (23202)
   optimize/rules_program_windows.mojo   ndimage's functions of a user's program, whose table is the unit image's and whose programs this
                                    unit evaluates (23500, 23501): asked of it by capi/split/front/autograd/rule_rows.mojo `_beside`
-  optimize/rules_resampled_program.mojo   stats.bootstrap and stats.permutation_test, whose table is the unit meta's and whose statistic may
-                                   be such a program (21116; lane w1287): asked of it likewise
+  optimize/rules_resampled_program.mojo   stats.bootstrap, stats.permutation_test and stats.monte_carlo_test, whose tables are the units
+                                   meta's and statfn's and whose statistic may be such a program (21116; lane w1287): asked of it likewise
 
 The initial value problems are optimize/rule_rows_ivp.mojo's, the integrals of samples signal/rule_rows_integrals.mojo's, and the rule of
 interpolate.ppoly, which this table answers too, interpolate/rule_rows_interpolate.mojo's.

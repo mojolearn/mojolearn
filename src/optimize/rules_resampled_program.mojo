@@ -12,6 +12,7 @@ A SAVED PROGRAM f of the samples x, one behind another N numbers. A resample r r
 nor the program, so D_r = f(x[P_r]) moves by sum over k of (df / dv_k)(x[P_r]) dx[P(r, k)], the slopes f's own backward
 (optimize/program_slopes.mojo).
   permutation_test   the statistic of the data, r the data as they are; the p-value and the counts have no gradient and are refused
+  monte_carlo_test   the same
   bootstrap          the distribution, its deviation, the estimate, and the interval by 'percentile' and 'basic'
 WHERE A RESAMPLE READS IS ASKED OF THE BOOTSTRAP ITSELF: over the numbers 0 .. n - 1 in a sample's place and, behind the samples, one more
 whose every number is k, with the statistic sum_i x_i max(0, 1 - |i - y_i|), which is the number drawn into place k. k is a slice of its own,
@@ -46,7 +47,7 @@ def resampled_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.complex:
         return -1
     for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
-        if call.array_keys[k] != "data":
+        if call.array_keys[k] == "bootstrap_result":
             return -1
     var samples = s.items(String("data"))
     var sizes = List[Int]()
@@ -63,7 +64,7 @@ def resampled_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return -1
     var line = s.p.join(lines, 0)
     var whole = s.p.reshape(_counting(s.p, all), [1, all])
-    if call.name == "stats.permutation_test":
+    if call.name != "stats.bootstrap":
         if call.output != 0:
             return -1
         var seen = s.p.reshape(_moved(s, program, slopes, line, whole, 1, all), [1])
@@ -178,4 +179,7 @@ def resampled_words(name: String) -> String:
     if name == "stats.permutation_test":
         return String(". Its rule gives gradients with respect to data, of the statistic, a named one or a saved program of the samples' "
                       + "own lengths: the p-value counts rearrangements")
+    if name == "stats.monte_carlo_test":
+        return String(". Its rule gives gradients with respect to data, of the statistic, a named one or a saved program of the samples' "
+                      + "own lengths: the p-value counts drawn samples")
     return String("")

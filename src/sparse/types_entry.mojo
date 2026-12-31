@@ -5,7 +5,7 @@
 scipy.sparse's issparse, get_index_dtype and safely_cast_index_arrays.
 
 NOT HERE: isspmatrix and the isspmatrix_<format> tests. They ask which CLASS of a language an object is of (csr_matrix, not csr_array; a
-dok or a lil matrix reaches a C function as the csr arrays of its own tocsr()), which no argument of a C function says.
+dok or a lil matrix reaches a C function as the csr arrays of its own tocsr()), which no argument of a C function says; the Python adapter answers them.
 
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (ST_FN_ADDRESSES): 0 x, or A; 1 the list of index arrays; 2 msg
