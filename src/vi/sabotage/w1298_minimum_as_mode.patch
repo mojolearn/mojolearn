@@ -1,0 +1,11 @@
+diff --git a/vi/scale_cells.mojo b/vi/scale_cells.mojo
+--- a/vi/scale_cells.mojo
++++ b/vi/scale_cells.mojo
+@@ -201,6 +201,6 @@
+     for k in range(c):  # the columns before
+         var v = h[unsafe_offset=_turned(c, k, nd)]
+         left = sub(left, mul(v, v))
+-    h[unsafe_offset=_turned(c, c, nd)] = sq(left) if left > Float32(0) else qnan()
++    h[unsafe_offset=_turned(c, c, nd)] = sq(left) if left > Float32(0) else Float32(1)  # SABOTAGE (w1298-minimum-as-mode)
+
+

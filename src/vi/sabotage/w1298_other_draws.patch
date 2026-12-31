@@ -1,0 +1,10 @@
+diff --git a/vi/vi_fn_entry.mojo b/vi/vi_fn_entry.mojo
+--- a/vi/vi_fn_entry.mojo
++++ b/vi/vi_fn_entry.mojo
+@@ -597,5 +597,5 @@
+                     + String(na) + ". Numbers of its own noise, in an input behind them, are named by noise='normal' or 'uniform'")
+     var m = program.outputs
+-    var lay = _drawn(guide, vi_seed(q, where), samples, List[Float32](), noise)
++    var lay = _drawn(guide, vi_seed(q, where) + 1, samples, List[Float32](), noise)  # SABOTAGE (w1298-other-draws)
+     lay.p[VS_NA] = na
+     lay.p[VS_NOISE] = noise

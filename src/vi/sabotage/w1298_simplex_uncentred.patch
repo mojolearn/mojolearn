@@ -1,0 +1,11 @@
+diff --git a/vi/sites.mojo b/vi/sites.mojo
+--- a/vi/sites.mojo
++++ b/vi/sites.mojo
+@@ -32,6 +32,6 @@
+ def _stick(u: Float32, left: Int) -> Float32:
+     """The argument of a simplex's share, `left` = K - 1 - k shares after it."""
+-    return sub(u, lg(Float32(left)))
++    return sub(u, Float32(0))  # SABOTAGE (w1298-simplex-uncentred)
+
+
+ @always_inline

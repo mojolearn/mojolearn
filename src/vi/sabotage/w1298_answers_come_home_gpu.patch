@@ -1,0 +1,10 @@
+diff --git a/vi/vi_fn_entry.mojo b/vi/vi_fn_entry.mojo
+--- a/vi/vi_fn_entry.mojo
++++ b/vi/vi_fn_entry.mojo
+@@ -191,5 +191,5 @@
+     if given or not whole:
+         vi_counted(a, q, A_STATE, state_words, "svi_state", "what init, update or run of the same model and guide answered", where)
+-    var there = vi_there(a, q, A_STATE) or vi_there(a, q, A_ARGS)
++    var there = False  # SABOTAGE (w1298-answers-come-home-gpu)
+     var lay = _loss_layout(model, guide, settings, settings.particles, guide.kind)
+     _data_counted(a, q, lay.p[VS_NF], where)

@@ -1,0 +1,12 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -560,7 +560,7 @@
+     var s = t // nx
+     var e = t - s * nx
+     _at(spec, w, VO_GU)[unsafe_offset=t] = sub(_at(spec, w, VO_GX)[unsafe_offset=t],
+-                                              _at(spec, w, VO_LQG)[unsafe_offset=s * (np + nx) + np + e])
++                                              mul(_NONE, Float32(np + e)))  # SABOTAGE (w1298-pull-without-density)
+
+
+ # ---------------------------------------------------------------- the launches

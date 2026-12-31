@@ -1,0 +1,10 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -446,5 +446,5 @@
+             g = sub(g, _at(spec, w, VO_BW)[unsafe_offset=i * r + k] if k < r else mul(_at(spec, w, VO_DG)[unsafe_offset=i], c[unsafe_offset=j]))
+         elif kind == GK_NORMAL or k == i:
+-            g = sub(g, div(_ONE, c[unsafe_offset=j]))
++            g = sub(g, _NONE)  # SABOTAGE (w1298-entropy-dropped)
+     if entropy and kind == GK_NORMAL and vs(spec, VS_LOSS) == LS_MEAN_FIELD:
+         var spread = _at(spec, w, VO_PRIOR_SCALE)[unsafe_offset=i]
