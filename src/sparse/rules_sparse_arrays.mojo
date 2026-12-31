@@ -28,9 +28,9 @@ from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_sparse import SPARSE_MOST
 from core.c_array_block import C_SPARSE_COO, C_SPARSE_CSC, C_SPARSE_CSR
 from core.native_json_value import (
-    JSON_ARRAY, JSON_NULL, JSON_STRING, JsonDoc, json_count, json_item, json_kind, json_member, json_number_int, json_string, json_write,
+    JSON_ARRAY, JSON_NULL, JSON_OBJECT, JSON_STRING, JsonDoc, json_count, json_item, json_kind, json_member, json_number_int, json_parse,
+    json_string, json_write,
 )
-from optimize.rule_arguments import rule_opened
 
 comptime ARRAYS_RULE = SPARSE_MAKE_FIRST + 1
 
@@ -472,8 +472,8 @@ def arrays_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> B
     if call.output != (_DATA if matrix else 0):
         return False
     var doc = JsonDoc()
-    var root = rule_opened(arguments, doc)
-    if root < 0:
+    var root = json_parse(doc, List[UInt8](arguments.as_bytes()))
+    if json_kind(doc, root) != JSON_OBJECT:
         return False
     if short == "dot" or short == "dot_adjoint":
         return _dot(call, r, doc, root, short == "dot_adjoint")

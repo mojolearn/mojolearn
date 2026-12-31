@@ -413,7 +413,7 @@ def _make(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 def _convert(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var format = q[unsafe_offset=_Q_TARGET]
     var base = _base(format)
-    var h = _read(a, q, String("to") + _named(format))
+    var h = _read(a, q, String("to") + String(_named(format)[byte=0:3]))
     var block = _block_asked(a, q, _named(format), h.made.rows, h.made.cols)
     if h.made.format == base and block[0] == 0 and format != SP_DOK:
         return _give(h.made, h.dtype, base)

@@ -778,6 +778,13 @@ spectral's, asked through their seams once a level or a call. In turn spectral a
 `SpectralClustering` with `eigen_solver='amg'`, for the cycle of a Laplacian (`multigrid/seam_laplacian_cycle.mojo`), so an edit of the
 setup rebuilds no estimator.
 
+THE SPARSE MATRIX TYPES (lane w1238, 2026-12-31), one unit appended: `sparsearrays`, the table `mojolearn.sparse.arrays.v1` and its rules
+(`sparse/`). An edit under `sparse/` rebuilds sparsearrays alone. It compiles, with sparsemake, the conversion between the formats
+(`formats/sparse_make_body.mojo`, `sparse_make_run.mojo`, `sparse_matrix.mojo`, `sparse_values.mojo`): an edit of those rebuilds both, and
+an edit of the constructors' entry or of the .npz files rebuilds sparsemake alone. It runs a product through the linear operators' leaves
+(`operators/product.mojo`, `steps.mojo`, `cells.mojo`, `device.mojo`, `host_run.mojo`), so it stands beside operators, spectral, linalgfn and
+multigrid in what an edit of them rebuilds. A dia or bsr matrix is a node of an operator of its own (`ON_BANDED`, `ON_BLOCKED`).
+
 THE DIFFERENTIAL-ALGEBRAIC SOLVER (lane w1202, 2026-12-31), one unit appended: `dae`, the table `mojolearn.dae.functions.v1` and its
 rules (`dae/`). An edit under `dae/` rebuilds dae alone. What it shares with integrate's implicit solvers is compiled by both, and an
 edit of it rebuilds both: `optimize/ivp_body.mojo` (the loop over the steps, whose equations are a parameter, `IvpStepper`), its runners

@@ -99,6 +99,7 @@ def _holds_rules(unit: Int) -> Bool:
       spectral                  sparse.linalg's (spectral/rule_rows_sparse.mojo)
       multigrid                 the multigrid solve's (multigrid/rules_multigrid.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
+      sparsearrays              sparse's matrix types' (sparse/rules_sparse_arrays.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
       meta                      the sums of shards (training/rule_rows_shards.mojo), the conformal intervals'
                                 (conformal/rule_rows_conformal.mojo) and drawn rows' (resample/rules_drawn.mojo)
