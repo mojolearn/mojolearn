@@ -321,7 +321,8 @@ def spectral_predict_run(
         _ = d_idx^
         _ = h_dist^
     elif spectral_is_kernel(affinity):
-        # (lane w1087; the other kernels: lane w1289) the fit's own cells, then the slots of a given affinity: every row of the two sets by the other, where they lie: a slot, the kept copy, or one upload
+        # (lane w1087; the other kernels: lane w1289) the fit's own cells, every row of the two sets by the other, where
+        # they lie: a slot, the kept copy, or one upload; then the slots of a given affinity
         if (not query_rows and len(input) < n_queries * n_features) or (
                 not train_rows and len(train_x) < n_train * n_features):
             raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")

@@ -222,7 +222,7 @@ from spectral.impl.spectral_predict_common import (
     spectral_reads_rows,
 )
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
-from core.family_cast_impl import family_min_f32
+from core.family_cast_impl import family_max_f32, family_min_f32
 from core.host_finite_scan import host_all_finite_f32
 from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_CAP_RESIDENT
 
