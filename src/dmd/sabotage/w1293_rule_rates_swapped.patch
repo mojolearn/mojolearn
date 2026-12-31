@@ -1,0 +1,7 @@
+--- a/dmd/rules_dmd.mojo
++++ b/dmd/rules_dmd.mojo
+@@ -421,3 +421,3 @@
+     if rule == _FREQUENCY or rule == _EXP_FREQUENCY:
+-        moved = s.p.scale(s.p.pair_part(step, 1), _TWO_PI_BACK)
++        moved = s.p.scale(s.p.pair_part(step, 0), _TWO_PI_BACK)  # SABOTAGE w1293-rule-rates-swapped: the growth's part for the turn's
+     else:

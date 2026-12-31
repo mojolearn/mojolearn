@@ -1,0 +1,9 @@
+diff --git a/sindy/sindy_entry.mojo b/sindy/sindy_entry.mojo
+--- a/sindy/sindy_entry.mojo
++++ b/sindy/sindy_entry.mojo
+@@ -535,4 +535,4 @@
+     var started = _start_of(a, q, d, p, False, where)
+     var models = rule.models
+-    var answers = _Answers(g.there())
++    var answers = _Answers(False)  # SABOTAGE (w1292-fit-comes-home-gpu)
+     answers.add("coef", [d, p])

@@ -55,6 +55,7 @@ from core.fn_f5_shared import (
     f5_lent_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field, f5_addr, f5_mint,
 )
 from mcrisk.api import McDriver
+from mcrisk.requests import MC_SDE_THERE  # lane w1278
 from mcrisk.bs import BS_PRICE, BS_DELTA, BS_GAMMA, BS_VEGA, BS_THETA, BS_RHO
 from mcrisk.risk import mc_tail_count
 from mcrisk.mcrisk_run import (
@@ -91,6 +92,9 @@ comptime _I_SEED = 68
 comptime _I_FLAG2 = 69      # antithetic / return_pnl
 comptime _I_DF_GIVEN = 70
 comptime _I_DTYPE = 71      # + k: array k's dtype word
+#: lane w1278: simulate_gbm / simulate_ou / simulate_heston, which take no array: 1 from a session on a device that
+#: keeps the paths there (the schema's device_answers; the dtype word of an array 6 these three do not have)
+comptime _I_ANSWERS = 77
 # floats
 comptime _F_T = 8
 comptime _F_DF = 9
@@ -276,11 +280,25 @@ def _sde(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: McDriv
     var n_paths = mcrisk_check_paths(q[unsafe_offset=_I_PATHS], where, False)
     var seed = _seed(q, where)
     var fields = List[ResultArray]()
-    fields.append(f5_field(String("paths"), MEMBER_F32, mcrisk_sde_shape(model, n_paths, n_steps), True))
-    var aa: Array[Int, 1] = [f5_addr(fields[0])]
-    var pp: Array[Int, 6] = [model, method, n_paths, n_steps, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF]
+    # lane w1278: a simulation is lent no array; a session on a device that keeps its answers says so (the schema's
+    # device_answers, int _I_ANSWERS: core/function_call.mojo FUNCTION_KEEPS_THERE writes it; no standalone caller and
+    # no CPU library does), and the paths are then written into the RESULT's own device words (MC_SDE_THERE) and stay.
+    # Before, they came home and a session sent them up again to read them. One int test a call
+    var shape = mcrisk_sde_shape(model, n_paths, n_steps)
+    var keeps = q[unsafe_offset=_I_ANSWERS] != 0
+    var there = LentAnswers(keeps)
+    var at = 0
+    if keeps:
+        at = there.make(String("paths"), MEMBER_F32, shape, 4 * n_paths * (n_steps + 1) * (len(shape) - 1), 0)
+    else:
+        fields.append(f5_field(String("paths"), MEMBER_F32, shape, True))
+        at = f5_addr(fields[0])
+    var aa: Array[Int, 1] = [at]
+    var pp: Array[Int, 6] = [model | (MC_SDE_THERE if keeps else 0), method, n_paths, n_steps, seed & 0xFFFFFFFF,
+                             (seed >> 32) & 0xFFFFFFFF]
     var ff: Array[Float64, 9] = [x0, v0, mu, sigma, kappa, theta, xi, rho, t / Float64(n_steps)]
     _ = driver.sde(aa, pp, ff)
+    there.give_into(fields)  # (published and waited for by the run: mcrisk/device_run.mojo `mcrisk_sde_device`)
     f5_mint(fields^, result)
 
 

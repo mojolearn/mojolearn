@@ -1,7 +1,7 @@
-diff --git a/cvxlayers/nearest_cells.mojo b/cvxlayers/nearest_cells.mojo
---- a/cvxlayers/nearest_cells.mojo
-+++ b/cvxlayers/nearest_cells.mojo
-@@ -33,3 +33,3 @@
+diff --git a/core/simplex_line.mojo b/core/simplex_line.mojo
+--- a/core/simplex_line.mojo
++++ b/core/simplex_line.mojo
+@@ -40,3 +40,3 @@
          kept = left
 -        t = ddiv(dsub(sum, radius), dfrom_int(left))
 +        t = ddiv(dsub(sum, radius), dfrom_int(count))  # SABOTAGE (w1295-threshold-of-all)

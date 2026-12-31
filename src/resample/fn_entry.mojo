@@ -58,7 +58,7 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     resample table (`NativeDescriptorCall`), 12 (unused since lane w602: the statistic is read by its code),
     13 `devices` (float64 words; their count in ints 29; 0 None: lane w520-d2, `_devices_enter`), 14 reserved
   ints (RS_FN_INTS):
-    0 reserved; 2 the handle of the UserObjective given for bootstrap's or permutation_test's statistic (0: a named one; lane w1287,
+    0 bootstrap_result's dtype word (lane w1280: `_There`); 2 the handle of the UserObjective given for bootstrap's or permutation_test's statistic (0: a named one; lane w1287,
     `_program_bootstrap`, `_program_permutation`: table operations 12 and 13); 1 random_state given (0: None; lane w602a, stats.*); 3 random_state
     (stats.*: SciPy 1.18's legacy rng); 4 statistic / integrand code; 5 n_resamples / n_samples
     (mc); 6 rng / random_state; 7 method; 8 alternative; 9 r_first / i_first; 10 paired; 11 permutation_type
@@ -98,7 +98,9 @@ from core.text_values import text_value_starts, text_gather
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL
-from core.device_write import on_device
+from core.device_lent import LentAnswers, device_answer_end, lent_home
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.session_context import sequence_ctx
 from core.host_ran import HOST_RAN_REPORTS
 from parallel.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_one_gpu_admits
 from parallel.parallel_classical_plan import pc_devices_admit
@@ -107,6 +109,7 @@ from parallel.parallel_classical_plan import pc_devices_admit
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.host_finite_scan import host_all_finite_f32
 from resample.draw_cells import DRAWN_STRATIFIED, DRAWN_WEIGHTED
+from resample.lent_words import LR_COPY, LR_FILL, LR_LAY, LR_PAIR, LR_REPEAT, LR_TURN, LR_UP, RS_OP_LENT_ROWS
 from resample.program_words import PS_BOOTSTRAP, PS_PERMUTATION
 from resample.stratify_codes import stratify_codes
 from resample.resample_statistics import (
@@ -165,7 +168,8 @@ comptime _A_TABLE = 11
 comptime _I_PRIOR_RANK = 16  # bootstrap_result's rank, then its extents (ints 17 .. 24; resample's own words for the others)
 #: SciPy's DegenerateDataWarning of an interval whose end is NaN (scipy/stats/_resampling.py `bootstrap`)
 comptime _DEGENERATE = "The BCa confidence interval cannot be calculated. This problem is known to occur when the distribution is degenerate or the statistic is np.min."
-comptime _I_PROGRAM = 2  # lane w1287: the UserObjective given for the statistic (0: a named one)
+comptime _I_PRIOR_DTYPE = 0  # lane w1280: bootstrap_result's dtype word (core/device_write.mojo; a sample's is in its item)
+comptime _I_PROGRAM = 2 # lane w1287: the UserObjective given for the statistic (0: a named one)
 comptime _I_CODE = 4
 comptime _I_R = 5
 comptime _I_SEED = 6
@@ -284,9 +288,10 @@ struct _Slices(Movable):
         return self.at[j] + 4 * s * self.sizes[j]
 
 
-def _slices(a: WP, q: WP, m: Int, who: String) raises -> _Slices:
+def _slices(a: WP, q: WP, m: Int, who: String, mut there: _There) raises -> _Slices:
     """The m samples of the array list cut along `axis`, in SciPy's order and words: the axis, the broadcast, at least two
-    observations. Once per call: a few words a sample, and one pass over a sample that has to be laid out anew."""
+    observations. Once per call: a few words a sample, and one pass over a sample that has to be laid out anew. Of a call with a
+    sample on the device every slice lies there (`_There`)."""
     var rank = 0
     for j in range(m):  # driver-loop: over the samples
         rank = max(rank, Int(_i64_at(Int(_item(a, j, RS_FN_ITEM_WORDS_BOOTSTRAP)[unsafe_offset=3]))[unsafe_offset=0]))
@@ -333,14 +338,106 @@ def _slices(a: WP, q: WP, m: Int, who: String) raises -> _Slices:
             if k != axis and dims[j][k] != cut.shape[k if k < axis else k - 1]:
                 whole = False
         var address = Int(_item(a, j, RS_FN_ITEM_WORDS_BOOTSTRAP)[unsafe_offset=0])
+        if there.on:
+            address = there.array(address, step, on_device(Int(_item(a, j, RS_FN_ITEM_WORDS_BOOTSTRAP)[unsafe_offset=2])))
         if whole or cut.count <= 1:
             cut.at.append(address)
             continue
         var along = steps.pop(axis)
+        if there.on:
+            cut.at.append(there.laid(address, cut.shape, steps, along, n, cut.count))
+            continue
         var laid = _laid_out(address, cut.shape, steps, along, n, cut.count)
         cut.at.append(Int(laid.unsafe_ptr()))
         cut.held.append(laid^)  # (its words do not move with it)
     return cut^
+
+
+struct _There(Movable):
+    """A CALL OF bootstrap OR permutation_test WITH A SAMPLE ON THE DEVICE (lane w1280; `on`): its samples are laid out there and read
+    in place by the table (each slice a slot, table operation 10), its distributions are made and left there, and the numbers the
+    table brings home are the scalars its other answers are made of. A host array of such a call goes up once. Off, the CPU library's
+    every call and a call over host arrays: nothing here is entered. What lies there comes home first, counted, where the samples are
+    spread over several `devices`, or where a saved program is the statistic, which reads them by value (`_brought_home`)."""
+    var on: Bool
+    var made: LentAnswers
+    var slots: _LentRows
+    #: the arrays brought home
+    var home: List[List[Float32]]
+
+    def __init__(out self, a: WP, q: WP, m: Int) raises:
+        self.on = False
+        self.made = LentAnswers(False)
+        self.slots = _LentRows(a)
+        self.home = List[List[Float32]]()
+        var lent = on_device(q[unsafe_offset=_I_PRIOR_DTYPE])
+        for j in range(m):  # small-loop(the samples)
+            lent = lent or on_device(Int(_item(a, j, RS_FN_ITEM_WORDS_BOOTSTRAP)[unsafe_offset=2]))
+        if not lent:
+            return
+        if q[unsafe_offset=_I_DEVICES] > 1 or q[unsafe_offset=_I_PROGRAM] != 0:
+            self._brought_home(a, q, m)
+            return
+        self.on = True
+        self.made.there = True
+
+    def _brought_home(mut self, a: WP, q: WP, m: Int) raises:
+        """Every array on the device copied into host words of this value, and the request's words made those of a host array."""
+        for j in range(m):  # driver-loop: over the samples
+            var item = _item(a, j, RS_FN_ITEM_WORDS_BOOTSTRAP)
+            if not on_device(Int(item[unsafe_offset=2])):
+                continue
+            var block = _i64_at(Int(item[unsafe_offset=3]))
+            var count = 1
+            for k in range(Int(block[unsafe_offset=0])):  # small-loop(the sample's axes)
+                count *= Int(block[unsafe_offset=1 + k])
+            var words = lent_home(Int(item[unsafe_offset=0]), count)
+            item[unsafe_offset=0] = Int64(Int(words.unsafe_ptr()))
+            item[unsafe_offset=2] = Int64(Int(item[unsafe_offset=2]) & ~DEVICE_ARRAY_BIT)
+            self.home.append(words^)  # (its words do not move with it)
+        if on_device(q[unsafe_offset=_I_PRIOR_DTYPE]):
+            var before = fn_array(a, q, _A_PRIOR, _I_PRIOR_RANK, -1)
+            var words = lent_home(before.address, before.count())
+            a[unsafe_offset=_A_PRIOR] = Int(words.unsafe_ptr())
+            q[unsafe_offset=_I_PRIOR_DTYPE] = 0
+            self.home.append(words^)
+
+    def rows(self, kind: Int, source: Int, to: Int, count: Int, one: Int = 0, two: Int = 0) raises:
+        """One operation of resample/lent_rows.mojo over `count` values."""
+        var ints: List[Int] = [kind, count, one, two]
+        self._asked(source, to, ints, List[Float64]())
+
+    def _asked(self, source: Int, to: Int, ints: List[Int], floats: List[Float64]) raises:
+        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=self.slots.table)[unsafe_offset=0]
+        var addresses: List[Int] = [source, to]
+        _ = entry_ref_call(EntryRef(call, 0), RS_OP_LENT_ROWS, addresses, ints, floats)
+
+    def fill(self, to: Int, count: Int, value: Float64) raises:
+        var ints: List[Int] = [LR_FILL, count, 0, 0]
+        var one: List[Float64] = [value]
+        self._asked(0, to, ints, one)
+
+    def array(mut self, address: Int, count: Int, device: Bool) raises -> Int:
+        """The device address of an array of `count` values: its own, or that of a host array gone up."""
+        if device or address == 0 or count == 0:
+            return address
+        var to = self.made.room(count)
+        self.rows(LR_UP, address, to, count)
+        return to
+
+    def laid(mut self, address: Int, shape: List[Int], steps: List[Int], along: Int, n: Int, count: Int) raises -> Int:
+        """`_laid_out` on the device."""
+        var to = self.made.room(count * n)
+        var ints: List[Int] = [LR_LAY, count * n, n, along, len(shape)]
+        ints.extend(shape.copy())
+        ints.extend(steps.copy())
+        self._asked(address, to, ints, List[Float64]())
+        return to
+
+    def finished(self, address: Int, count: Int) raises:
+        """An answer that `rows` or `fill` made, published (the table publishes its own)."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            device_answer_end(sequence_ctx(), address, count, MEMBER_F32)
 
 
 def _laid_out(address: Int, shape: List[Int], steps: List[Int], along: Int, n: Int, count: Int) raises -> List[Float32]:
@@ -510,9 +607,12 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     var m = _items(a)
     if m < 1:
         raise Error("ValueError: mojolearn bootstrap: `data` must contain at least one sample.")
-    var cut = _slices(a, q, m, who)
+    var there = _There(a, q, m)
+    var cut = _slices(a, q, m, who, there)
     if q[unsafe_offset=_I_PROGRAM] != 0:
-        return _program_bootstrap(a, q, f, cut)
+        var made = _program_bootstrap(a, q, f, cut)
+        _ = len(there.home)  # the arrays brought home, read by the call
+        return made
     var code = _statistic(q, f, who)
     var batch = _batch(q, who)
     var r = q[unsafe_offset=_I_R]
@@ -544,10 +644,9 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
         raise Error("ValueError: mojolearn bootstrap: When `paired is True`, all samples must have the same "
                     + "length along `axis`")
     var seed = _seed(q, who)
-    var names: List[String] = ["confidence_interval", "bootstrap_distribution", "standard_error", "point_estimate",
-                               "sorted_distribution", "order_low", "order_high"]
-    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F32, MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
-    var res = FnResult(names^, dtypes^)
+    if there.on:
+        return _bootstrap_there(a, q, f, cut, there, code, batch, r, p, before.address, paired, seed)
+    var res = _bootstrap_fields()
     var interval = _f64_at(res.alloc(0, _with_axis(cut.shape, 2)))
     var distribution = res.alloc(1, _with_axis(cut.shape, total))
     var error = _f64_at(res.alloc(2, cut.shape))
@@ -616,11 +715,77 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     _first_refusal(refused, words)
     _ = len(block)  # read through its address above
     _ = len(cut.held)
+    _ = len(there.home)
     var undefined = False
     for t in range(lanes):  # small-loop(the tasks)
         undefined = undefined or holes[t] != 0
     if undefined:
         res.notice(MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA, String(_DEGENERATE))
+    return res.mint()
+
+
+def _bootstrap_fields() -> FnResult:
+    """The RESULT's fields of `bootstrap`."""
+    var names: List[String] = ["confidence_interval", "bootstrap_distribution", "standard_error", "point_estimate",
+                               "sorted_distribution", "order_low", "order_high"]
+    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F32, MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
+    return FnResult(names^, dtypes^)
+
+
+def _bootstrap_there(a: WP, q: WP, f: FP, cut: _Slices, mut there: _There, code: Int, batch: Int, r: Int, p: Int, prior: Int,
+                     paired: Bool, seed: Int) raises -> Int:
+    """`_bootstrap` of a call with a sample on the device (`_There`), once its request is admitted: the same table call a slice, one int
+    more, over device addresses. The two distributions stay there; the interval, the error, the estimate and the two orders are host
+    numbers, which the call makes of what the table brings home."""
+    var m = len(cut.sizes)
+    var nx = cut.sizes[0]
+    var total = p + r
+    var prior_at = there.array(prior, cut.count * p, on_device(q[unsafe_offset=_I_PRIOR_DTYPE])) if p > 0 else 0
+    var res = _bootstrap_fields()
+    var interval = _f64_at(res.alloc(0, _with_axis(cut.shape, 2)))
+    var distribution = there.made.alloc(res, 1, _with_axis(cut.shape, total))
+    var error = _f64_at(res.alloc(2, cut.shape))
+    var estimate = _f64_at(res.alloc(3, cut.shape))
+    var ordered = there.made.alloc(res, 4, _with_axis(cut.shape, total))
+    var low = _i64_at(res.alloc(5, cut.shape))
+    var high = _i64_at(res.alloc(6, cut.shape))
+    var xy = there.made.room(2 * nx) if paired and cut.count > 0 else 0
+    var pairs = there.slots.slot(xy, 2 * nx) if xy != 0 else -1
+    var scalars = List[Float64](length=6, fill=0.0)
+    var undefined = False
+    for s in range(cut.count):  # driver-loop: over the slices (one table call each)
+        var x = cut.sample(0, s)
+        var dist_at = distribution + 4 * s * total
+        var sorted_at = ordered + 4 * s * total
+        var before = prior_at + 4 * s * p if p > 0 else 0
+        if m == 1 or paired:
+            var slot = pairs
+            if paired:
+                there.rows(LR_PAIR, x, xy, nx, 0)
+                there.rows(LR_PAIR, cut.sample(1, s), xy, nx, 1)
+                x = xy
+            else:
+                slot = there.slots.slot(x, nx)
+            var ints: List[Int] = [nx, m, code, r, seed, q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT], q[unsafe_offset=_I_FIRST],
+                                   slot, p, batch, 1]
+            _ = _table(a, _OP_BOOTSTRAP, [x, dist_at, sorted_at, Int(scalars.unsafe_ptr()), before], ints,
+                       [f[unsafe_offset=0], f[unsafe_offset=1]])
+        else:
+            var y = cut.sample(1, s)
+            var ints: List[Int] = [nx, cut.sizes[1], r, seed, q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT], q[unsafe_offset=_I_FIRST],
+                                   there.slots.slot(x, nx), there.slots.slot(y, cut.sizes[1]), p, batch, code, 1]
+            _ = _table(a, _OP_BOOTSTRAP_UNPAIRED, [x, y, dist_at, sorted_at, Int(scalars.unsafe_ptr()), before], ints, [f[unsafe_offset=0]])
+        estimate[unsafe_offset=s] = scalars[0]
+        error[unsafe_offset=s] = scalars[1]
+        interval[unsafe_offset=2 * s] = scalars[2]
+        interval[unsafe_offset=2 * s + 1] = scalars[3]
+        low[unsafe_offset=s] = Int64(Int(scalars[4]))
+        high[unsafe_offset=s] = Int64(Int(scalars[5]))
+        undefined = undefined or scalars[2] != scalars[2] or scalars[3] != scalars[3]
+    there.slots.keep()
+    if undefined:
+        res.notice(MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA, String(_DEGENERATE))
+    there.made.give(res)
     return res.mint()
 
 
@@ -672,9 +837,12 @@ def _permutation(a: WP, q: WP, f: FP) raises -> Int:
     var m = _items(a)
     if m < 1:
         raise Error("ValueError: mojolearn permutation_test: `data` must contain at least one sample.")
-    var cut = _slices(a, q, m, who)
+    var there = _There(a, q, m)
+    var cut = _slices(a, q, m, who, there)
     if q[unsafe_offset=_I_PROGRAM] != 0:
-        return _program_permutation(a, q, f, cut)
+        var made = _program_permutation(a, q, f, cut)
+        _ = len(there.home)  # the arrays brought home, read by the call
+        return made
     var code = _statistic(q, f, who)
     var batch = _batch(q, who)
     var r = q[unsafe_offset=_I_R]
@@ -732,9 +900,9 @@ def _permutation(a: WP, q: WP, f: FP) raises -> Int:
     var count = exact if exact > 0 else r
     # the exact test reads no seed (no entropy is drawn for it)
     var seed = _seed(q, who) if exact == 0 else 0
-    var names: List[String] = ["statistic", "pvalue", "null_distribution", "count_less", "count_greater"]
-    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
-    var res = FnResult(names^, dtypes^)
+    if there.on:
+        return _permutation_there(a, q, f, cut, there, code, batch, count, exact, each, form, ny, seed)
+    var res = _permutation_fields()
     var statistic = _f64_at(res.alloc(0, cut.shape))
     var pvalue = _f64_at(res.alloc(1, cut.shape))
     var null_shape: List[Int] = [count]
@@ -824,9 +992,91 @@ def _permutation(a: WP, q: WP, f: FP) raises -> Int:
         host_parallelize(_lane, lanes)
     _first_refusal(refused, words)
     _ = len(cut.held)
+    _ = len(there.home)
     if slices > 1:
         _nulls_first(nulls, null_field, count, slices)
     _ = len(turned)
+    return res.mint()
+
+
+def _permutation_fields() -> FnResult:
+    """The RESULT's fields of `permutation_test`."""
+    var names: List[String] = ["statistic", "pvalue", "null_distribution", "count_less", "count_greater"]
+    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
+    return FnResult(names^, dtypes^)
+
+
+def _permutation_there(a: WP, q: WP, f: FP, cut: _Slices, mut there: _There, code: Int, batch: Int, count: Int, exact: Int, each: Int,
+                       form: Int, ny: Int, seed: Int) raises -> Int:
+    """`_permutation` of a call with a sample on the device (`_There`), once its request is admitted: the same table call a slice, one
+    int more, over device addresses. The null distribution stays there; the statistic, the p-value and the two counts are host numbers,
+    which the call makes of what the table brings home."""
+    var m = len(cut.sizes)
+    var nx = cut.sizes[0]
+    var slices = cut.count
+    var alt = q[unsafe_offset=_I_ALT]
+    var first = q[unsafe_offset=_I_FIRST]
+    var res = _permutation_fields()
+    var statistic = _f64_at(res.alloc(0, cut.shape))
+    var pvalue = _f64_at(res.alloc(1, cut.shape))
+    var null_shape: List[Int] = [count]
+    null_shape.extend(cut.shape.copy())
+    var null_field = there.made.alloc(res, 2, null_shape)
+    var less = _i64_at(res.alloc(3, cut.shape))
+    var greater = _i64_at(res.alloc(4, cut.shape))
+    var nulls = null_field if slices == 1 else (there.made.room(count * slices) if slices > 0 else 0)
+    var pooled = m > 2 and form != _FORM_STILL
+    var others = there.made.room(ny) if pooled and slices > 0 else 0
+    var beside = there.slots.slot(others, ny) if others != 0 else -1
+    # the null of the distinct splits, before each is repeated, or the one value a constant statistic's call writes
+    var own = count // each if each > 1 else 1
+    var shares = there.made.room(own) if (each > 1 or form == _FORM_STILL) and slices > 0 else 0
+    var scalars = List[Float64](length=4, fill=0.0)
+    for s in range(slices):  # driver-loop: over the slices (one table call each)
+        var x = cut.sample(0, s)
+        var y = cut.sample(min(m, 2) - 1, s)  # (one sample: the second operand is unread)
+        var null_line = nulls + 4 * s * count
+        var y_slot = beside
+        if pooled:
+            var at = others
+            for j in range(1, m):  # driver-loop: over the samples after the first
+                there.rows(LR_COPY, cut.sample(j, s), at, cut.sizes[j])
+                at += 4 * cut.sizes[j]
+            y = others
+        elif m >= 2:
+            y_slot = there.slots.slot(y, cut.sizes[1])
+        var x_slot = there.slots.slot(x, nx)
+        if form == _FORM_STILL:
+            # (`_permutation`: no order moves the statistic)
+            var ints: List[Int] = [nx, ny if m == 2 else 0, 1, 0, alt, 0, x_slot, y_slot, 0, batch, code, 0, 1]
+            _ = _table(a, _OP_PERMUTATION_SAMPLES, [x, y, shares, Int(scalars.unsafe_ptr())], ints, [f[unsafe_offset=1]])
+            there.fill(null_line, count, scalars[0])
+            var whole = scalars[0] == scalars[0]
+            scalars[1] = 1.0 if whole else scalars[0]
+            scalars[2] = Float64(count) if whole else 0.0
+            scalars[3] = scalars[2]
+        else:
+            var ints: List[Int]
+            if form == _FORM_POOL:
+                ints = [nx, ny, code, count // each, seed, alt, first, x_slot, y_slot, exact // each, batch, 1]
+            else:
+                ints = [nx, ny, count, seed, alt, first, x_slot, y_slot, exact, batch, code, form, 1]
+            _ = _table(a, _OP_PERMUTATION_TEST if form == _FORM_POOL else _OP_PERMUTATION_SAMPLES,
+                       [x, y, shares if each > 1 else null_line, Int(scalars.unsafe_ptr())], ints, [f[unsafe_offset=1]])
+            if each > 1:
+                there.rows(LR_REPEAT, shares, null_line, count, each)
+                scalars[2] *= Float64(each)
+                scalars[3] *= Float64(each)
+        statistic[unsafe_offset=s] = scalars[0]
+        pvalue[unsafe_offset=s] = scalars[1]
+        less[unsafe_offset=s] = Int64(Int(scalars[2]))
+        greater[unsafe_offset=s] = Int64(Int(scalars[3]))
+    there.slots.keep()
+    if slices > 1:
+        there.rows(LR_TURN, nulls, null_field, count * slices, slices, count)
+    if slices > 0:
+        there.finished(null_field, count * slices)
+    there.made.give(res)
     return res.mint()
 
 
@@ -886,10 +1136,7 @@ def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
         if not host_all_finite_f32(f32_ptr(cut.at[j]), cut.count * cut.sizes[j]):
             raise Error("ValueError: mojolearn bootstrap: sample " + String(j) + " contains NaN or infinity; every value of the "
                         + "samples must be finite.")
-    var names: List[String] = ["confidence_interval", "bootstrap_distribution", "standard_error", "point_estimate",
-                               "sorted_distribution", "order_low", "order_high"]
-    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F32, MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
-    var res = FnResult(names^, dtypes^)
+    var res = _bootstrap_fields()
     var interval = _f64_at(res.alloc(0, _with_axis(cut.shape, 2)))
     var distribution = res.alloc(1, _with_axis(cut.shape, total))
     var error = _f64_at(res.alloc(2, cut.shape))
@@ -952,9 +1199,7 @@ def _program_permutation(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
         else:
             exact = exact_partitions_count(cut.sizes, r)[0]
     var count = exact if exact > 0 else r
-    var names: List[String] = ["statistic", "pvalue", "null_distribution", "count_less", "count_greater"]
-    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
-    var res = FnResult(names^, dtypes^)
+    var res = _permutation_fields()
     var statistic = _f64_at(res.alloc(0, cut.shape))
     var pvalue = _f64_at(res.alloc(1, cut.shape))
     var null_shape: List[Int] = [count]

@@ -1,0 +1,8 @@
+diff --git a/control/horizon.mojo b/control/horizon.mojo
+--- a/control/horizon.mojo
++++ b/control/horizon.mojo
+@@ -80,3 +80,3 @@
+ def _row_of(step: Int, stage: Int, rows: Int) -> Int:
+-    var row = step + stage
++    var row = stage  # SABOTAGE (w1296-reference-stands)
+     return row if row < rows else rows - 1

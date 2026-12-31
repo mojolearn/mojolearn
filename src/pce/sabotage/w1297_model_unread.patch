@@ -1,0 +1,9 @@
+diff --git a/pce/pce_fn_entry.mojo b/pce/pce_fn_entry.mojo
+--- a/pce/pce_fn_entry.mojo
++++ b/pce/pce_fn_entry.mojo
+@@ -805,4 +805,4 @@
+     var design = call.room(n * many)
+     call.run[PC_VALUE, 2](n * many, 4 * basis.variables, p, table, 0, 0, design, 0)
+-    if q[unsafe_offset=_I_MODEL] != 0:
++    if q[unsafe_offset=_I_MODEL] != 0 and n < 0:  # SABOTAGE w1297-model-unread
+         var found = _by_estimator[DEVICE](call, q[unsafe_offset=_I_MODEL], design, y, n, many, outputs, fields)

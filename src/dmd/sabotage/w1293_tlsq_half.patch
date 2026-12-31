@@ -1,0 +1,7 @@
+--- a/dmd/fit.mojo
++++ b/dmd/fit.mojo
+@@ -158,3 +158,3 @@
+     var yv = mx_mul(kit, y, f.v)
+-    x = mx_mul(kit, xv, f.v, hy=True)
++    _ = xv^  # SABOTAGE w1293-tlsq-half: X keeps its noise, Y alone is projected
+     y = mx_mul(kit, yv, f.v, hy=True)

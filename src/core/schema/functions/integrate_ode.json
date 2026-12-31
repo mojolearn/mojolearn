@@ -35,7 +35,7 @@
       "signature": ["at", "ts", "interpolants", "*", "device"],
       "entry": {"table": "mojolearn.optimize.search.v1", "host": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "device": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "addresses": 15, "ints": 104, "floats": 16, "operation": 49},
       "arrays": [
-        {"name": "at", "role": "data", "device_read": ["F64"], "dtype_pack": {"int": 64}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The time, or the times, (m,)."},
+        {"name": "at", "role": "data", "device_read": ["F32", "F64"], "dtype_pack": {"int": 64}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The time, or the times, (m,)."},
         {"name": "ts", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The times of the solver's steps, rising or falling."},
         {"name": "interpolants", "role": "data", "device_read": ["F32"], "dtype_pack": {"int": 66}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "solve_ivp's interpolants, a row a step."}],
       "params": ["device"],
@@ -43,7 +43,7 @@
     },
     {
       "name": "ode_solution_ends",
-      "doc": "The two ends of a solution's times, t_min and t_max of SciPy's OdeSolution. Example: ode_solution_ends([1, 0.5, 0]) is (0, 1).",
+      "doc": "The two ends of a solution's times, t_min and t_max of SciPy's OdeSolution. ts, the times of the solver's steps, is read on the host: its two ends are numbers that the object keeps. Example: ode_solution_ends([1, 0.5, 0]) is (0, 1).",
       "signature": ["ts", "*", "device"],
       "entry": {"operation": 24}, "dims": {"s": {"int": 84}},
       "arrays": [{"name": "ts", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s]", "pack": {"address": 12}, "shape_text": "ValueError: Numbers of time stamps and interpolants don't match.", "doc": "The times of the solver's steps, rising or falling."}],
@@ -97,7 +97,7 @@
     },
     {
       "name": "ode_initial_value",
-      "doc": "A state and its time as an ode holds them, what set_initial_value(y, t) sets. Example: ode_initial_value(2.0) is ([2], 0, 1).",
+      "doc": "A state and its time as an ode holds them, what set_initial_value(y, t) sets. y is read on the host: the object keeps the state there, in float64 as SciPy's does, until integrate reads it. Example: ode_initial_value(2.0) is ([2], 0, 1).",
       "signature": ["y", "t0", "*", "device"], "entry": {"operation": 26},
       "arrays": ["y", {"name": "t0", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "Its time, one number; None is 0."}],
       "params": ["device"],
@@ -110,21 +110,21 @@
     },
     {
       "name": "ode_f_params",
-      "doc": "The numbers of f's inputs after t and y, what set_f_params(...) sets.",
+      "doc": "The numbers of f's inputs after t and y, what set_f_params(...) sets. They are read on the host: the object keeps them there until integrate hands them to the program.",
       "signature": ["args", "*", "device"], "entry": {"operation": 27}, "fixed": [{"int": 73, "value": 0}],
       "arrays": [{"like": "f_params", "name": "args", "optional": false}], "params": ["device"],
       "outputs": [{"name": "f_params", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The numbers, (k,)."}]
     },
     {
       "name": "ode_jac_params",
-      "doc": "The numbers of jac's inputs after t and y, what set_jac_params(...) sets.",
+      "doc": "The numbers of jac's inputs after t and y, what set_jac_params(...) sets. They are read on the host: the object keeps them there until integrate hands them to the program.",
       "signature": ["args", "*", "device"], "entry": {"operation": 27}, "fixed": [{"int": 73, "value": 1}],
       "arrays": [{"like": "jac_params", "name": "args", "optional": false, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}}], "params": ["device"],
       "outputs": [{"name": "jac_params", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The numbers, (k,)."}]
     },
     {
       "name": "ode_integrate",
-      "doc": "Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32.",
+      "doc": "Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32. The steps run on the library's device; the object's state is kept on the host between calls, as SciPy's is, so y, words, counts and origin are read on the host and the state reached is made there.",
       "signature": ["t1", "step", "relax", "*", "f", "jac", "y", "t", "settings", "f_params", "jac_params", "words", "counts", "origin", "complex", "numeric_mode", "device"], "dims": {"o": {"int": 80}},
       "takes_estimator": true, "entry": {"operation": 28},
       "aux_counts": [{"address": 10, "count": {"int": 82}}],
@@ -148,7 +148,7 @@
     },
     {
       "name": "ode_solout",
-      "doc": "What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and 'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers after each step.",
+      "doc": "What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and 'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers after each step. The integrator's settings are a few numbers, read on the host, where the object keeps them.",
       "signature": ["solout", "settings", "*", "device"], "entry": {"operation": 32}, "arrays": ["settings"],
       "params": [
         {"name": "solout", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.integrate.ode: solout must be None: a function of the caller's is never called during the integration; integrate(t, step=True) of 'vode', 'zvode' or 'lsoda' answers after each step", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only."},

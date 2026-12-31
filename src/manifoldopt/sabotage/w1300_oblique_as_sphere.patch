@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifoldopt_entry.mojo b/manifoldopt/manifoldopt_entry.mojo
+--- a/manifoldopt/manifoldopt_entry.mojo
++++ b/manifoldopt/manifoldopt_entry.mojo
+@@ -223,3 +223,3 @@
+     elif operation == 4:
+-        made.k = -1
++        made.k = 0  # SABOTAGE (w1300-oblique-as-sphere)
+     elif operation == 7 or operation == 8 or operation == 9:

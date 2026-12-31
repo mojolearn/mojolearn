@@ -1,0 +1,8 @@
+diff --git a/ot/exact.mojo b/ot/exact.mojo
+--- a/ot/exact.mojo
++++ b/ot/exact.mojo
+@@ -140,3 +140,3 @@
+     var more_b = r.m.take_words(columns)
+-    var shares = r.numbers([(sum_b - mass) / Float64(idle), (sum_a - mass) / Float64(idle)])
++    var shares = r.numbers([(sum_a - mass) / Float64(idle), (sum_b - mass) / Float64(idle)])  # SABOTAGE w1291-idle-shares-swapped
+     r.copied(a, more_a, m)

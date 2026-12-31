@@ -1,0 +1,7 @@
+--- a/dmd/cells.mojo
++++ b/dmd/cells.mojo
+@@ -50,3 +50,3 @@
+     comptime if FORM == DM_TIMES:
+-        e = tf_div(tf_sub(t.unsafe_load(j), t0), dt)
++        e = tf_div(t.unsafe_load(j), dt)  # SABOTAGE w1293-first-time-unread: the times are counted from 0, not from t0
+     elif FORM == DM_WINDOWS:

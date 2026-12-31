@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/rules_manifoldopt.mojo b/manifoldopt/rules_manifoldopt.mojo
+--- a/manifoldopt/rules_manifoldopt.mojo
++++ b/manifoldopt/rules_manifoldopt.mojo
+@@ -241,3 +241,3 @@
+         elif r.wants(which):
+-            r.give(which, r.backward.output(called, k - 1, dims))
++            r.give(which, called)  # SABOTAGE (w1300-first-gradient-for-second)
+     # (a length and a distance have a corner at 0)

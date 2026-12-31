@@ -1,0 +1,8 @@
+diff --git a/ot/scaling_cells.mojo b/ot/scaling_cells.mojo
+--- a/ot/scaling_cells.mojo
++++ b/ot/scaling_cells.mojo
+@@ -405,3 +405,3 @@
+         var off = _w(i, s, SQ_OFFS) + h * (m + n) + (m + k if rows else k)
+-        u.store(off, dadd(u.load(off), dmul(dmul(u.load(_w(i, s, SQ_K) + place), by), other)))
++        u.store(off, dadd(u.load(off), dmul(dmul(u.load(_w(i, s, SQ_K) + place), by), D64_ZERO)))  # SABOTAGE w1291-spread-dropped
+     elif KIND == OK_BAR_LOG:

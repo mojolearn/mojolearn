@@ -1,0 +1,8 @@
+diff --git a/control/traj_fn_entry.mojo b/control/traj_fn_entry.mojo
+--- a/control/traj_fn_entry.mojo
++++ b/control/traj_fn_entry.mojo
+@@ -234,3 +234,3 @@
+                             + " problems and u_init's stages and controls, got shape " + f5_shape_text(last))
+-            start = _A_LAST
++            start = _A_U  # SABOTAGE (w1296-last-plan-unread)
+         run.spread(a[unsafe_offset=start], f5_count(opt_shape(q, start)), _there(q, start), CW_U, self.ask.problems * stage)

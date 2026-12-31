@@ -29,13 +29,13 @@ diff --git a/signal/short_fft_fn.mojo b/signal/short_fft_fn.mojo
      put_i64(r, 15, [lower[0], lower[1]], [2])
      put_number(r, 16, plan.factor(_SCALE_MAGNITUDE))
 @@ -582,7 +582,7 @@
-         var held = _held(a, q, False)
+         _checked(held)
          var made = mo_one(String("k_p"), FN_I64)
          var below = n // held.hop * held.hop
 -        put_int(made, 0, below if below == n or mo_word(q, 1) != 0 else below + held.hop)
 +        put_int(made, 0, below)  # SABOTAGE (w813-short-time): always the one before
          return made^
-     var plan = _held(a, q, True)
+     var plan = _held[THERE](a, q)
      if operation == SF_T:
 diff --git a/signal/short_fft_run.mojo b/signal/short_fft_run.mojo
 --- a/signal/short_fft_run.mojo

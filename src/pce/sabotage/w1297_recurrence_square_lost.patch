@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -143,4 +143,4 @@
+         var fresh_slope = D64_ZERO
+         if dgt(next, D64_ZERO):
+-            fresh = ddiv(dsub(dmul(gap, here), dmul(two[unsafe_offset=k], below)), next)
++            fresh = ddiv(dmul(gap, here), next)  # SABOTAGE w1297-recurrence-square-lost
+             comptime if KIND == 1:

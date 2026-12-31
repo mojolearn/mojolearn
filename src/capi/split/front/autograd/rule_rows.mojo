@@ -56,9 +56,11 @@ from core.split_unit_names import SPLIT_UNIT_TREES, SPLIT_UNIT_GBDT  # lane w124
 from core.split_unit_names import SPLIT_UNIT_SDE  # lane w1189
 from core.split_unit_names import SPLIT_UNIT_DAE  # lane w1202
 from core.split_unit_names import SPLIT_UNIT_DDE  # lane w1203
+from core.split_unit_names import SPLIT_UNIT_CDE  # lane w1299
 from core.split_unit_names import SPLIT_UNIT_MULTIGRID  # lane w1204
 from core.split_unit_names import SPLIT_UNIT_FEM  # lane w1234
 from core.split_unit_names import SPLIT_UNIT_ODR  # lane w1239
+from core.split_unit_names import SPLIT_UNIT_CONTROL  # lane w1296
 from core.split_unit_names import SPLIT_UNIT_LMTOK  # lane w1250
 from core.split_unit_names import SPLIT_UNIT_INTERPOLATIVE  # lane w1236
 from core.split_unit_names import SPLIT_UNIT_SPARSEARRAYS  # lane w1238
@@ -68,10 +70,16 @@ from core.split_unit_names import SPLIT_UNIT_ORTHOPOLY  # lane w1242
 from core.split_unit_names import SPLIT_UNIT_CONSTANTS, SPLIT_UNIT_PLOTS  # lane w1243
 from core.split_unit_names import SPLIT_UNIT_SAMPLING  # lane w1237
 from core.split_unit_names import SPLIT_UNIT_LAWS  # lane w1247
+from core.split_unit_names import SPLIT_UNIT_SINDY  # lane w1292
 from core.split_unit_names import SPLIT_UNIT_SENSITIVITY  # lane w1294
 from core.split_unit_names import SPLIT_UNIT_BAYESOPT  # lane w1290
+from core.split_unit_names import SPLIT_UNIT_VI  # lane w1298
+from core.split_unit_names import SPLIT_UNIT_MANIFOLDOPT  # lane w1300
+from core.split_unit_names import SPLIT_UNIT_OT  # lane w1291
 from core.split_unit_names import SPLIT_UNIT_OPERANDS, SPLIT_UNIT_DOUBLES
 from core.split_unit_names import SPLIT_UNIT_CVXLAYERS  # lane w1295
+from core.split_unit_names import SPLIT_UNIT_DMD  # lane w1293
+from core.split_unit_names import SPLIT_UNIT_PCE  # lane w1297
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -108,7 +116,9 @@ def _holds_rules(unit: Int) -> Bool:
       sde                       the stochastic solvers' (sde/rule_rows_sde.mojo)
       dae                       the differential-algebraic solver's (dae/rule_rows_dae.mojo)
       dde                       the delay equations' (dde/rule_rows_dde.mojo)
+      cde                       the controlled equations' (cde/rule_rows_cde.mojo)
       odr                       the orthogonal distance regression's (odr/rule_rows_odr.mojo)
+      control                   the regulators', the systems' and the plans' (control/rules_control.mojo)
       differentiate             the numerical derivatives' (differentiate/rule_rows_differentiate.mojo)
       elementwise               optimize.elementwise's roots and minima (optimize/rule_rows_elementwise.mojo)
       sampling                  the samplers' (sampling/rule_rows_sampling.mojo)
@@ -123,14 +133,20 @@ def _holds_rules(unit: Int) -> Bool:
       orthopoly                 the polynomials' values and arithmetic (orthopoly/rules_orthopoly.mojo)
       constants                 scipy.constants' conversions (constants/rules_constants.mojo)
       plots                     the pictures' coordinates (plots/rules_plots.mojo)
+      sindy                     the identification of dynamics' (sindy/rules_sindy.mojo)
       sensitivity               the sensitivity indices' and samples' (sensitivity/rules_sensitivity.mojo)
       cvxlayers                 the convex programs' and the projections' (cvxlayers/rules_cvxlayers.mojo)
+      vi                        variational inference's (vi/rules_vi.mojo)
+      manifoldopt               optimization over manifolds' (manifoldopt/rules_manifoldopt.mojo)
+      ot                        optimal transport's (ot/rules_ot.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       sparsearrays              sparse's matrix types' (sparse/rules_sparse_arrays.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
       meta                      the sums of shards (training/rule_rows_shards.mojo), the conformal intervals'
                                 (conformal/rule_rows_conformal.mojo) and drawn rows' (resample/rules_drawn.mojo)
       bayesopt                  the posterior's and the acquisition functions' (bayesopt/rules_bayesopt.mojo)
+      dmd                       the dynamic mode decompositions' (dmd/rules_dmd.mojo)
+      pce                       the polynomial chaos expansions' (pce/rules_pce.mojo)
     AND THE CLASSES' (lane w1110e), beside a unit's functions' or alone:
       linear                    the linear models' and the scalers' (x_linear/rule_rows_models.mojo)
       prepsel                   the preprocessing and selection classes' (x_prep/rule_rows_transformers.mojo)
@@ -170,13 +186,21 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_NNLAYER or unit == SPLIT_UNIT_SDE or unit == SPLIT_UNIT_DAE
             or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_INTERPOLATIVE
             or unit == SPLIT_UNIT_DIFFERENTIATE or unit == SPLIT_UNIT_ELEMENTWISE or unit == SPLIT_UNIT_ORTHOPOLY
-            or unit == SPLIT_UNIT_SAMPLING or unit == SPLIT_UNIT_ODR
+            or unit == SPLIT_UNIT_SAMPLING or unit == SPLIT_UNIT_ODR or unit == SPLIT_UNIT_CONTROL
             or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_FEM or unit == SPLIT_UNIT_CONSTANTS
             or unit == SPLIT_UNIT_PLOTS or unit == SPLIT_UNIT_TREES or unit == SPLIT_UNIT_GBDT
             or unit == SPLIT_UNIT_SENSITIVITY
             or unit == SPLIT_UNIT_CVXLAYERS
             or unit == SPLIT_UNIT_BAYESOPT
-            or unit == SPLIT_UNIT_NEIGHBORS)
+            or unit == SPLIT_UNIT_NEIGHBORS
+            or unit == SPLIT_UNIT_DMD
+            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_CDE
+            or unit == SPLIT_UNIT_SINDY
+            or unit == SPLIT_UNIT_PCE
+            or unit == SPLIT_UNIT_NEIGHBORS
+            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_VI
+            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_MANIFOLDOPT
+            or unit == SPLIT_UNIT_OT)
 
 
 def _names_a_class(name: String) -> Bool:

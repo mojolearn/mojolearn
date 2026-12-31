@@ -1,0 +1,10 @@
+diff --git a/vi/admit.mojo b/vi/admit.mojo
+--- a/vi/admit.mojo
++++ b/vi/admit.mojo
+@@ -357,5 +357,5 @@
+     elif alpha != 0.0:
+         raise Error("ValueError: " + where + ": alpha belongs to loss='RenyiELBO'")
+     if model.data_size > 0:
+-        made.numbers[VN_SCALE] = Float32(Float64(model.data_size) / Float64(model.subsample))
++        made.numbers[VN_SCALE] = Float32(1)  # SABOTAGE (w1298-minibatch-unscaled)
+     return made^

@@ -16,6 +16,7 @@ run's end; a list a queued copy reads is kept with it; every run ends in a wait 
 factorization). No state: a second binary compiling this file holds nothing."""
 from std.memory import unsafe_memcpy
 
+from core.d64_words import dw
 from core.device_lent import answer_words, lent_words, publish_words
 from core.device_sort64 import device_sort_ids64
 from core.member_dtypes import MEMBER_F64
@@ -107,6 +108,17 @@ struct InterpRun[DEVICE: Bool](Movable):
                 self.w.held.append(part^)
                 return
         self.w.load(address, count, at)
+
+    def fill(mut self, at: Int, count: Int, value: Float64) raises:
+        """The `count` words from `at` on are `value` (lane w1281: a table of one number is not sent to the device)."""
+        if count <= 0:
+            return
+        comptime if Self.DEVICE:
+            var part = self.w.held[0].create_sub_buffer[DType.uint64](at, count)
+            process_ctx[TD_CTX_SLOT]().enqueue_memset(part, dw(value))
+            self.w.held.append(part^)
+        else:
+            self.put(at, List[Float64](length=count, fill=value))
 
     def put(mut self, at: Int, var values: List[Float64]) raises:
         """Numbers to the words from `at` on."""

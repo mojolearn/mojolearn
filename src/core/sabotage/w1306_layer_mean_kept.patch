@@ -1,0 +1,8 @@
+diff --git a/core/simplex_line.mojo b/core/simplex_line.mojo
+--- a/core/simplex_line.mojo
++++ b/core/simplex_line.mojo
+@@ -62,3 +62,3 @@
+         if ftz(x.unsafe_load(at + i * step)) > Float32(0):
+-            v = ftz(dto_f32(dsub(dfrom_f32(g.unsafe_load(at + i * step)), mean)))
++            v = ftz(dto_f32(dsub(dfrom_f32(g.unsafe_load(at + i * step)), dsub(mean, mean))))  # SABOTAGE (w1306-layer-mean-kept)
+         dst.unsafe_store(at + i * step, v)

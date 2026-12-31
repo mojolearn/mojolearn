@@ -11,7 +11,9 @@ reads both):
   ints (SEARCH_FN_INTS): k the rank of array k, 8 + 8 k .. 15 + 8 k its extents; 64 + k the dtype word of an array the
     schema marks "device_read" (optimize/lent_parts.mojo S_DTYPE); 72, 73, 74 programs (UserObjective
     handles, 0: none); 75, 76 the seed and whether it was given; 77 the method; 78 full_output; 82, 83 the options'
-    count and keys' bytes; 84 .. the function's own
+    count and keys' bytes; 84 .. the function's own; 90 (S_ANSWERS) 1 from a session on a device that keeps the
+    answers of a search which is lent no array there (the schema's "device_answers": core/function_call.mojo
+    FUNCTION_KEEPS_THERE writes it; no standalone caller and no CPU library does)
   floats (SEARCH_FN_FLOATS): the function's own"""
 from core.device_lent import lent_home
 from core.device_write import on_device
@@ -40,6 +42,8 @@ comptime S_SEEDED = 76
 comptime S_METHOD = 77
 comptime S_FULL = 78
 comptime S_OWN = 84
+#: lane w1278: the searches without a start (differential_evolution, shgo, direct, brute; dual_annealing without x0)
+comptime S_ANSWERS = 90
 
 comptime SEARCH_MOST = 16777216  # the largest count a float32 holds with every smaller one
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

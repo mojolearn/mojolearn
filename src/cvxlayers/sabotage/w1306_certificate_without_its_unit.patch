@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/cone_body.mojo b/cvxlayers/cone_body.mojo
+--- a/cvxlayers/cone_body.mojo
++++ b/cvxlayers/cone_body.mojo
+@@ -603,3 +603,3 @@
+         var falls = dmul(_CERTAIN, dneg(cx))
+-        if dlt(by, D64_ZERO) and dle(dmul(ws[L.sc + SC_BMAX], pulled), dmul(_CERTAIN, dneg(by))):
++        if dlt(by, D64_ZERO) and dle(pulled, dmul(_CERTAIN, dneg(by))):  # SABOTAGE (w1306-certificate-without-its-unit)
+             status = ST_INFEASIBLE

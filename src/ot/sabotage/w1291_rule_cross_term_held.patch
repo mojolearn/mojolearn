@@ -1,0 +1,8 @@
+diff --git a/ot/rules_ot.mojo b/ot/rules_ot.mojo
+--- a/ot/rules_ot.mojo
++++ b/ot/rules_ot.mojo
+@@ -633,3 +633,3 @@
+     """E of a plan that stands still, as a function of C1, C2 (and of p, q where they are not held)."""
+-    var rest = s.p.sub(_plain(s, f, p, q, m, n), _crossed(s, f.h1, plan, f.h2))
++    var rest = s.p.sub(_plain(s, f, p, q, m, n), s.hold(_crossed(s, f.h1, plan, f.h2)))  # SABOTAGE w1291-rule-cross-term-held
+     return s.total(s.p.mul(rest, plan))

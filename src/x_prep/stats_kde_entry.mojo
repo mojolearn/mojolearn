@@ -27,7 +27,8 @@ THE REQUEST (descriptor; every array float64, borrowed for the call):
     as f_oneway's samples), 8 the column's compute entry of the distribution objects (the route row's companion)
   ints (KE_FN_INTS): 9 k .. 9 k + 8 array k's rank and extents (k 0 .. 5), 54 the bandwidth's method (KDF_*, 3: None), 55 the count of
     marginal's dimensions, 56 the seed, 57 whether it is given, 58 the size, maxpts, n or n_resamples, 59 whether that is given,
-    60 d, 61 func's handle (0: none), 62 its name (NAMED_*; -1: none)
+    60 d, 61 func's handle (0: none), 62 its name (NAMED_*; -1: none), 63 + k the dtype word of array k (x_prep/stats_lent.mojo: an array
+    on the device is read there and the answers stay there)
   floats (KE_FN_FLOATS): 0 the bandwidth factor or the confidence level, 1 and 2 the ends of integrate_box_1d
 THE RESULT: a RESULT this entry mints.
 
@@ -42,7 +43,10 @@ from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, fn_a
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
-from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
+from core.device_lent import is_lent_word
+from core.prep_stage_words import FI_BASE
+from x_prep.stats_finish import FI_BANDWIDTH, FI_TAKE
+from x_prep.stats_lent import StatsLent
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_graphcorr_entry import _checked
@@ -66,7 +70,7 @@ comptime KE_FN_ABI = "mojolearn.stats.kde.v1"
 comptime KE_FN_OPERATION_COUNT = 17
 comptime KE_FN_OPERATIONS = "0 gaussian_kde_fit bw_method;1 gaussian_kde_set_bandwidth bw_method;2 gaussian_kde_marginal -;3 gaussian_kde_evaluate -;4 gaussian_kde_logpdf -;5 gaussian_kde_integrate_box_1d -,low,high;6 gaussian_kde_integrate_box -;7 gaussian_kde_integrate_gaussian -;8 gaussian_kde_integrate_kde -;9 gaussian_kde_resample -;10 gaussian_kde_covariance_factor -;11 gaussian_kde_scotts_factor -;12 gaussian_kde_silverman_factor -;13 sobol_indices -;14 gaussian_kde_inv_cov -;15 gaussian_kde_n -;16 sobol_indices_bootstrap confidence_level"
 comptime KE_FN_ADDRESSES = 9
-comptime KE_FN_INTS = 63
+comptime KE_FN_INTS = 69
 comptime KE_FN_FLOATS = 3
 #: the address of the column's compute entry of the distribution objects (the route row's companion; lane w816)
 comptime KE_LAW_SLOT = SA_LAW_COMPUTE
@@ -80,6 +84,9 @@ comptime _Q_SEED_GIVEN = 57
 comptime _Q_SIZE = 58
 comptime _Q_SIZE_GIVEN = 59
 comptime _Q_DIMENSIONS = 60
+#: the dtype words of the arrays at addresses 0 .. 5
+comptime _Q_DTYPES = 63
+comptime _NEFF_TEXT = "ValueError: gaussian_kde: neff must be above 0 and d at least 1"
 
 comptime _KEEP = 3  # set_bandwidth(None): the factor as it is
 comptime _MOST_POINTS = 1 << 32
@@ -155,16 +162,15 @@ def _summed(mut prog: EncProgram, x: Int, w: Int, mean: Int, n: Int, d: Int, lin
     return o
 
 
-def _run(mut prog: EncProgram, owners: List[Int]) raises -> FnProgRun:
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    _ = len(owners)  # the caller's words, alive past the run
-    return ran^
+def _one_word(mut prog: EncProgram, value: Float64) -> Int:
+    var one: List[D64] = [dw(value)]
+    return _words(prog, one)
 
 
-def _built(mut prog: EncProgram, owners: List[Int], x: Int, raw: Int, given: Bool, n: Int, d: Int, method: Int, value: D64,
-           result: Int) raises:
+def _built(mut lent: StatsLent, mut prog: EncProgram, owners: List[Int], x: Int, raw: Int, given: Bool, n: Int, d: Int, method: Int,
+           valuew: Int, result: Int) raises:
     """The constructor's stages and answer: n data points of d dimensions in rows at `x`, the weights at `raw` (or none `given`), the
-    bandwidth's method and value."""
+    bandwidth's method and the word of its value."""
     var bad = _checked(prog, x, n * d)
     var total = raw
     if given:
@@ -176,8 +182,6 @@ def _built(mut prog: EncProgram, owners: List[Int], x: Int, raw: Int, given: Boo
     var squares = _summed(prog, x, w, x, n, 1, 1, KDS_SQUARE)
     var mean = _summed(prog, x, w, x, n, d, d, KDS_MEAN)
     var products = _summed(prog, x, w, mean, n, d, d * d, KDS_PRODUCT)
-    var one: List[D64] = [value]
-    var valuew = _words(prog, one)
     var numbers = prog.alloc(4)
     prep_program_stage(prog.program, SN_KDE + KD_FACTOR, 1, squares, d, method, valuew, numbers)
     var cov = prog.alloc(2 * d * d)
@@ -195,14 +199,6 @@ def _built(mut prog: EncProgram, owners: List[Int], x: Int, raw: Int, given: Boo
     var sizesw = _words(prog, sizes)
     var both = prog.alloc(4)
     prep_program_stage(prog.program, SN_KDE + KD_TAKE, 2, sizesw, 1, 1, 0, both)
-    var ran = _run(prog, owners)
-    var arena = ran.address()
-    if _w32(arena, bad) != 0.0:
-        raise Error("ValueError: array must not contain infs or NaNs")
-    if _w32(arena, wrong) != 0.0:
-        raise Error("ValueError: aweights cannot be negative")
-    if disnan(_read_d(arena, part.det)):
-        raise Error(String(_LOWER_DIMENSIONAL))
     var names: List[String] = [
         String("kernels"), String("dataset"), String("weights"), String("covariance"), String("inv_cov"), String("factor"), String("neff"),
         String("d"), String("n"),
@@ -210,24 +206,34 @@ def _built(mut prog: EncProgram, owners: List[Int], x: Int, raw: Int, given: Boo
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64, FN_F64, FN_F64, FN_F64, FN_F64, FN_I64, FN_I64]
     var fields = FnResult(names^, dtypes^)
     var whole: List[Int] = [d + 1, n + d]
-    _copy_words(fields.alloc(0, whole), arena, packed, 2 * (d + 1) * (n + d))
+    lent.put(fields, 0, whole, packed)
     var rows: List[Int] = [d, n]
-    _copy_words(fields.alloc(1, rows), arena, data, 2 * n * d)
+    lent.put(fields, 1, rows, data)
     var line: List[Int] = [n]
-    _copy_words(fields.alloc(2, line), arena, weights, 2 * n)
+    lent.put(fields, 2, line, weights)
     var square: List[Int] = [d, d]
-    _copy_words(fields.alloc(3, square), arena, cov, 2 * d * d)
-    _copy_words(fields.alloc(4, square), arena, inverse, 2 * d * d)
+    lent.put(fields, 3, square, cov)
+    lent.put(fields, 4, square, inverse)
     var scalar = List[Int]()
-    _copy_words(fields.alloc(5, scalar), arena, numbers, 2)
-    _copy_words(fields.alloc(6, scalar), arena, numbers + 2, 2)
-    _copy_words(fields.alloc(7, scalar), arena, both, 2)
-    _copy_words(fields.alloc(8, scalar), arena, both + 2, 2)
+    lent.put(fields, 5, scalar, numbers)
+    lent.put(fields, 6, scalar, numbers + 2)
+    lent.put(fields, 7, scalar, both)
+    lent.put(fields, 8, scalar, both + 2)
+    var ran = lent.run(prog, owners, fields)
+    var arena = ran.address()
+    if _w32(arena, bad) != 0.0:
+        raise Error("ValueError: array must not contain infs or NaNs")
+    if _w32(arena, wrong) != 0.0:
+        raise Error("ValueError: aweights cannot be negative")
+    if disnan(_read_d(arena, part.det)):
+        raise Error(String(_LOWER_DIMENSIONAL))
+    lent.land(ran)
     _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _fit(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _fit(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.gaussian_kde(dataset, bw_method=None, weights=None): dataset (d, n), or n values of one dimension."""
     var xa = fn_array(a, q, 0, 0, -1)
     var rank = len(xa.dims)
@@ -257,17 +263,30 @@ def _fit(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         owners.append(wa.address)
         raw = enc_input(prog, 2 * n, 1)
     var method = q[unsafe_offset=_Q_METHOD]
-    _built(prog, owners, x, raw, wa.given(), n, d, KDF_SCOTT if method == _KEEP else method, dw(f[unsafe_offset=0]), result)
+    var valuew = _one_word(prog, f[unsafe_offset=0])
+    _built(lent, prog, owners, x, raw, wa.given(), n, d, KDF_SCOTT if method == _KEEP else method, valuew, result)
 
 
-def _rebuilt(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _number_word(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, mut owners: List[Int]) raises -> Int:
+    """The arena word of the factor or neff given: `_number`'s, or the caller's own where it lies on the device."""
+    var na = fn_array(a, q, _A_NUMBER, 45, -1)
+    if not is_lent_word(na.address):
+        return _one_word(prog, _number(a, q))
+    if na.count() != 1:
+        raise Error("ValueError: gaussian_kde: the factor and neff are one number each, got shape " + _shape_text(na.dims))
+    owners.append(na.address)
+    return enc_input(prog, 2, len(owners) - 1)
+
+
+def _rebuilt(mut lent: StatsLent, which: Int,a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """gaussian_kde.set_bandwidth(bw_method) (1), and .marginal(dimensions) (2): the kernels made again from the data and the weights."""
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()
     var ks = _kernels(prog, a, q, owners, False)
     if which == 1:
         var keep = q[unsafe_offset=_Q_METHOD] == _KEEP
-        _built(prog, owners, ks.x, ks.w, True, ks.n, ks.d, KDF_GIVEN if keep else q[unsafe_offset=_Q_METHOD], dw(_number(a, q) if keep else f[unsafe_offset=0]), result)
+        var valuew = _number_word(prog, a, q, owners) if keep else _one_word(prog, f[unsafe_offset=0])
+        _built(lent, prog, owners, ks.x, ks.w, True, ks.n, ks.d, KDF_GIVEN if keep else q[unsafe_offset=_Q_METHOD], valuew, result)
         return
     var dims = List[Int]()
     var invalid = List[Int]()
@@ -293,7 +312,8 @@ def _rebuilt(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rai
     var dimsw = prog.put_ints(dims)
     var x = prog.work(2 * ks.n * kept)
     prep_program_stage(prog.program, SN_KDE + KD_ROWS, ks.n * kept, ks.x, ks.d, dimsw, kept, x)
-    _built(prog, owners, x, ks.w, True, ks.n, kept, KDF_GIVEN, dw(_number(a, q)), result)
+    var valuew = _number_word(prog, a, q, owners)
+    _built(lent, prog, owners, x, ks.w, True, ks.n, kept, KDF_GIVEN, valuew, result)
 
 
 def _densities(mut prog: EncProgram, ks: _Kernels, points: Int, m: Int, cov: Int, logs: Bool, dst: Int, mut det: Int):
@@ -311,14 +331,33 @@ def _densities(mut prog: EncProgram, ks: _Kernels, points: Int, m: Int, cov: Int
     prep_program_stage(prog.program, SN_KDE + KD_DENSITY, m, rec, nb, part.det, ks.d, 1 if logs else 0, dst)
 
 
-def _one_answer(words: Int, shape: List[Int], arena: Int, at: Int, result: Int) raises:
+def _no_answer(shape: List[Int], result: Int) raises:
+    """An answer of no element."""
     var names: List[String] = [String("result")]
     var fields = _fields_of(names^)
-    _copy_words(fields.alloc(0, shape), arena, at, words)
+    _ = fields.alloc(0, shape)
     _mint(result, fields)
 
 
-def _evaluate(logs: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _one_answer(mut lent: StatsLent, mut prog: EncProgram, owners: List[Int], shape: List[Int], at: Int, det: Int, refused: String,
+                result: Int) raises:
+    """The one run, and its answer: `shape` binary64 numbers from arena `at` on. `det` (-1: none): the host word whose NaN is `refused`."""
+    var names: List[String] = [String("result")]
+    var fields = _fields_of(names^)
+    lent.put(fields, 0, shape, at)
+    var ran = lent.run(prog, owners, fields)
+    if det != -1 and disnan(_read_d(ran.address(), det)):
+        raise Error(refused)
+    lent.land(ran)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+comptime _NOT_DEFINITE = "LinAlgError: gaussian_kde: the kernels' covariance is not positive definite"
+
+
+def _evaluate(mut lent: StatsLent, logs: Bool,a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """gaussian_kde.evaluate(points) and .logpdf(x): points (d, m), or m values of one dimension; a vector of d values is one point."""
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()
@@ -338,7 +377,7 @@ def _evaluate(logs: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
                     + " GB of partial sums one call works on; evaluate them in parts (each point's density is its own)")
     var shape: List[Int] = [m]
     if m == 0:
-        _one_answer(0, shape, 0, 0, result)
+        _no_answer(shape, result)
         return
     owners.append(pa.address)
     var src = enc_input(prog, 2 * m * ks.d, len(owners) - 1)
@@ -347,11 +386,7 @@ def _evaluate(logs: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var o = prog.alloc(2 * m)
     var det = 0
     _densities(prog, ks, points, m, ks.cov, logs, o, det)
-    var ran = _run(prog, owners)
-    if disnan(_read_d(ran.address(), det)):
-        raise Error("LinAlgError: gaussian_kde: the kernels' covariance is not positive definite")
-    _one_answer(2 * m, shape, ran.address(), o, result)
-    _ = ran^  # read above
+    _one_answer(lent, prog, owners, shape, o, det, String(_NOT_DEFINITE), result)
 
 
 def _added(mut prog: EncProgram, one: Int, other: Int, count: Int) -> Int:
@@ -366,7 +401,7 @@ def _added(mut prog: EncProgram, one: Int, other: Int, count: Int) -> Int:
     return o
 
 
-def _integrate(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _integrate(mut lent: StatsLent, which: Int,a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """gaussian_kde.integrate_box_1d(low, high) (5), .integrate_box(low_bounds, high_bounds, maxpts, rng) (6), .integrate_gaussian(mean, cov)
     (7) and .integrate_kde(other) (8): one number."""
     var prog = EncProgram(xprep_r3("work"))
@@ -408,12 +443,8 @@ def _integrate(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
         # the other density's weighted mean of them
         var mean = _summed(prog, each, other.w, each, other.n, 1, 1, KDS_MEAN)
         prep_program_stage(prog.program, SN_KDE + KD_TAKE, 1, mean, 1, 1, 0, o)
-    var ran = _run(prog, owners)
-    if det != -1 and disnan(_read_d(ran.address(), det)):
-        raise Error("LinAlgError: gaussian_kde: the sum of the covariances is not positive definite")
     var scalar = List[Int]()
-    _one_answer(2, scalar, ran.address(), o, result)
-    _ = ran^  # read above
+    _one_answer(lent, prog, owners, scalar, o, det, "LinAlgError: gaussian_kde: the sum of the covariances is not positive definite", result)
 
 
 def _box(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, ks: _Kernels, mut owners: List[Int], dst: Int) raises -> Int:
@@ -450,15 +481,18 @@ def _seed_of(q: FnIntPtr, who: String) raises -> UInt64:
 
 
 def _number(a: FnIntPtr, q: FnIntPtr) raises -> Float64:
-    """The factor or neff given, one number."""
+    """The factor or neff given, one number the host reads (one on the device comes home, counted)."""
     var na = fn_array(a, q, _A_NUMBER, 45, -1)
     if na.count() != 1:
         raise Error("ValueError: gaussian_kde: the factor and neff are one number each, got shape " + _shape_text(na.dims))
+    if is_lent_word(na.address):
+        return StatsLent.home[DType.float64](na.address, 1)[0]
     return fn_numbers(na.address, 1)[0]
 
 
-def _resample(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
-    """gaussian_kde.resample(size=None, seed=None): (d, size) draws, int(neff) of them where no size is given."""
+def _resample(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """gaussian_kde.resample(size=None, seed=None): (d, size) draws, int(neff) of them where no size is given: the one case in which
+    neff is read, on the host, since it is the answer's length."""
     var size = q[unsafe_offset=_Q_SIZE] if q[unsafe_offset=_Q_SIZE_GIVEN] != 0 else Int(_number(a, q))
     if size < 0:
         raise Error("ValueError: negative dimensions are not allowed")
@@ -467,7 +501,7 @@ def _resample(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var ks = _kernels(prog, a, q, owners)
     var shape: List[Int] = [ks.d, size]
     if size == 0:
-        _one_answer(0, shape, 0, 0, result)
+        _no_answer(shape, result)
         return
     if 2 * size * (ks.d + 1) > _MOST_PAIRS_WORDS:
         raise Error("ValueError: gaussian_kde.resample: " + String(size) + " draws a call hold more than the "
@@ -485,21 +519,47 @@ def _resample(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SH_ELLIPTIC_DRAW, size * ks.d, zeros, part.at, ks.d, draws, 0, own, 0)
     var o = prog.alloc(2 * size * ks.d)
     prep_program_stage(prog.program, SN_KDE + KD_PLACE, size * ks.d, ks.x, cum, ks.n, ks.d, size, own, seedw, o)
-    var ran = _run(prog, owners)
-    if disnan(_read_d(ran.address(), part.det)):
-        raise Error("LinAlgError: gaussian_kde: the kernels' covariance is not positive definite")
-    _one_answer(2 * size * ks.d, shape, ran.address(), o, result)
+    _one_answer(lent, prog, owners, shape, o, part.det, String(_NOT_DEFINITE), result)
+
+
+def _factor_there(mut lent: StatsLent, which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """`_factor` of a number that lies on the device: the same arithmetic as the one stage of a program, its answer there."""
+    var d = q[unsafe_offset=_Q_DIMENSIONS]
+    if which != 10 and d < 1:
+        raise Error(String(_NEFF_TEXT))
+    var prog = EncProgram(xprep_r3("work"))
+    var owners = List[Int]()
+    var number = _number_word(prog, a, q, owners)
+    var o = prog.alloc(2)
+    var flag = prog.alloc(1)
+    if which == 10:
+        prep_program_stage(prog.program, FI_BASE + FI_TAKE, 1, number, 2, o, -1, 0)
+    else:
+        prep_program_stage(prog.program, FI_BASE + FI_BANDWIDTH, 1, number, d, KDF_SCOTT if which == 11 else KDF_SILVERMAN, o, flag)
+    var names: List[String] = [String("result")]
+    var fields = _fields_of(names^)
+    var scalar = List[Int]()
+    lent.put(fields, 0, scalar, o)
+    var ran = lent.run(prog, owners, fields)
+    if which != 10 and _w32(ran.address(), flag) != 0.0:
+        raise Error(String(_NEFF_TEXT))
+    lent.land(ran)
     _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
 
 
-def _factor(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _factor(mut lent: StatsLent, which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """gaussian_kde.covariance_factor() (10: the factor given), .scotts_factor() (11) and .silverman_factor() (12: of neff and d): one
     number each."""
+    if lent.lends():
+        _factor_there(lent, which, a, q, result)
+        return
     var r = _number(a, q)
     if which != 10:
         var d = q[unsafe_offset=_Q_DIMENSIONS]
         if d < 1 or not (r > 0.0):
-            raise Error("ValueError: gaussian_kde: neff must be above 0 and d at least 1")
+            raise Error(String(_NEFF_TEXT))
         r = dv(kd_bandwidth(dw(r), d, KDF_SCOTT if which == 11 else KDF_SILVERMAN))
     var names: List[String] = [String("result")]
     var fields = _fields_of(names^)
@@ -508,7 +568,7 @@ def _factor(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _mint(result, fields)
 
 
-def _inverse(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _inverse(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """(lane w815) gaussian_kde.inv_cov: the inverse of the kernels' covariance (d, d), by the factor and the unit the constructor's
     own `inv_cov` comes from (`_built`), so the two are the same bits. A property of the object, of the covariance it holds: it
     follows set_bandwidth and marginal. Once per call."""
@@ -523,12 +583,8 @@ def _inverse(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var part = _factored(prog, cov, 2, d, False)
     var inverse = prog.alloc(2 * d * d)
     prep_program_stage(prog.program, SN_KDE + KD_INVERSE, d, part.at, d, inverse)
-    var ran = _run(prog, owners)
-    if disnan(_read_d(ran.address(), part.det)):
-        raise Error("LinAlgError: gaussian_kde: the kernels' covariance is not positive definite")
     var square: List[Int] = [d, d]
-    _one_answer(2 * d * d, square, ran.address(), inverse, result)
-    _ = ran^  # read above
+    _one_answer(lent, prog, owners, square, inverse, part.det, String(_NOT_DEFINITE), result)
 
 
 def _points_held(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
@@ -549,7 +605,7 @@ def _points_held(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 # ---------------------------------------------------------------- sobol_indices
 
 
-def _sobol_indices(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _sobol_indices(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.sobol_indices(func={'f_A', 'f_B', 'f_AB'}, n): the first-order and total-order indices of each variable for each output,
     by Saltelli's estimators of 2010. Lane w816: or of a function, whose values at SciPy's points
     x_prep/stats_sensitivity_entry.mojo forms first (`sampled_function`); they are then answers too."""
@@ -591,10 +647,12 @@ def _sobol_indices(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var each = index_sums(prog, fa, fb, fab, mean, s, n, d * s, what)
         at.append(prog.alloc(2 * s * d))
         prep_program_stage(prog.program, SN_KDE + KD_INDEX, s * d, each, squares, s, d, n, what, at[which])
-    var ran = _run(prog, owners)
     for which in range(2):  # small-loop(the two orders)
-        _copy_words(fields.alloc(which, shape), ran.address(), at[which], 2 * s * d)
+        lent.put(fields, which, shape, at[which])
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
     if sampled:
         # the values the points gave, which the result's bootstrap takes
         _copy_words(fields.alloc(2, aa.dims), aa.address, 0, 2 * aa.count())
@@ -615,28 +673,34 @@ def stats_kde_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
                 or not result):
             raise Error("RuntimeError: stats kde entry: the request layout differs")
         var r = _Request(aa, pp, ff)
+        var q = r.q
+        var lent = StatsLent()
+        for k in range(6):  # small-loop(the call's arrays)
+            lent.array(r.a, q, KE_FN_ADDRESSES, k, 9 * k, _Q_DTYPES + k, True)
+        var a = lent.words(r.a)
         if operation == 0:
-            _fit(r.a, r.q, r.f, result)
+            _fit(lent, a, q, r.f, result)
         elif operation == 1 or operation == 2:
-            _rebuilt(operation, r.a, r.q, r.f, result)
+            _rebuilt(lent, operation, a, q, r.f, result)
         elif operation == 3 or operation == 4:
-            _evaluate(operation == 4, r.a, r.q, result)
+            _evaluate(lent, operation == 4, a, q, result)
         elif operation >= 5 and operation <= 8:
-            _integrate(operation, r.a, r.q, r.f, result)
+            _integrate(lent, operation, a, q, r.f, result)
         elif operation == 9:
-            _resample(r.a, r.q, result)
+            _resample(lent, a, q, result)
         elif operation >= 10 and operation <= 12:
-            _factor(operation, r.a, r.q, result)
+            _factor(lent, operation, a, q, result)
         elif operation == 13:
-            _sobol_indices(r.a, r.q, result)
+            _sobol_indices(lent, a, q, result)
         elif operation == 14:
-            _inverse(r.a, r.q, result)
+            _inverse(lent, a, q, result)
         elif operation == 15:
-            _points_held(r.a, r.q, result)
+            _points_held(a, q, result)
         elif operation == 16:
-            sobol_bootstrap(r.a, r.q, r.f, result)
+            sobol_bootstrap(lent, a, q, r.f, result)
         else:
             raise Error("RuntimeError: unknown stats kde function " + String(operation))
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

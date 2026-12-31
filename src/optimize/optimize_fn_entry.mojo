@@ -98,6 +98,7 @@ from core.fn_f5_shared import (
     f5_addr, f5_mint, f5_singles,
 )
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_densify, sparse_desc_read  # lane w1077: minimize's sparse constraints
+from core.lent_wide import LentWide  # lane w1278: a float32 tensor lent to linprog, milp or linear_sum_assignment
 from optimize.fn_shared import (
     opt_where as _where, opt_shape as _shape, OptOptions as _Options, opt_options as _options, opt_int as _opt_int,
     opt_unknown as _min_unknown, opt_objective_plan as _objective_plan, opt_one_value, opt_args, opt_with_args,
@@ -2651,7 +2652,34 @@ def _lsa(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
 
 def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
     """ONE public optimize function (an OPT_DOOR_* code) over the request's words (module note); its RESULT handle
-    into `result`."""
+    into `result`.
+
+    Lane w1278, FLOAT32 TENSORS FOR THE FLOAT64 FUNCTIONS: linprog (c, A_ub, b_ub, A_eq, b_eq), milp (c) and
+    linear_sum_assignment (cost_matrix) compute in float64 words and read a float64 array where it lies on the device
+    (lane w922). A session's tensor is float32: lent there (the schema's "device_read" names F32 beside F64) it is widened
+    where it lies, exactly, by one launch an array into device words of the call's own (core/lent_wide.mojo), and the
+    function reads the one form it read; before, the session brought such a tensor home and the call cast it there. Every
+    other call, and one of these three that is lent no array, makes the compares below and nothing else."""
+    if operation == OPTIMIZE_FN_LSA or operation == 2 or operation == OPTIMIZE_FN_MILP:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var q = f5_ints(pp)
+            var lends = 5 if operation == 2 else 1
+            var lent = False
+            for k in range(lends):  # small-loop(the arrays the schema lends: one, or linprog's five)
+                lent = lent or on_device(q[unsafe_offset=I_DTYPE + k])
+            if lent:
+                var wide = LentWide(aa, OPTIMIZE_FN_ADDRESSES, pp, OPTIMIZE_FN_INTS)
+                for k in range(lends):  # small-loop(the same arrays)
+                    if on_device(q[unsafe_offset=I_DTYPE + k]):
+                        wide.array(k, I_DTYPE + k, f5_count(_shape(q, k)))
+                _optimize_fn_on(operation, wide.aa, wide.pp, ff, result)
+                wide.keep()  # its words are read by the run above
+                return
+    _optimize_fn_on(operation, aa, pp, ff, result)
+
+
+def _optimize_fn_on(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
+    """`optimize_fn_run`'s dispatch, over the request as its functions read it."""
     # (a digest_ over a field that stays on the device is not made: core/function_digest.mojo `digest_reads_device`,
     # the form the node join gave lane w922's need; the compile-time word this line asserted was never written)
     var a = f5_ints(aa)

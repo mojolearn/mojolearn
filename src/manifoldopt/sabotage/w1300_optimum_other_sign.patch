@@ -1,0 +1,9 @@
+diff --git a/manifoldopt/solve_tapes.mojo b/manifoldopt/solve_tapes.mojo
+--- a/manifoldopt/solve_tapes.mojo
++++ b/manifoldopt/solve_tapes.mojo
+@@ -216,4 +216,4 @@
+     else:
+-        t.store(r.made, r.eh + point, args)
++        t.line(r.made, -1, r.eh + point, args, -1.0)  # SABOTAGE (w1300-optimum-other-sign)
+     t.back(mark)
+     t.end()

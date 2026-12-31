@@ -5,9 +5,9 @@
 makes the knots of a spline through data on the device from places that lie there, and of the host lists of
 interpolate/spline_run.mojo (`not_a_knot`, `end_knots`, `circle_knots`). The others are what splines on lent knots ask of
 them: where a place falls, more knots put in, one B-spline alone, which intervals are empty. No allocation, no state."""
-from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dadd, dfrom_int, disnan, dle, dlt, dmul, dsub
+from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dadd, deq, dfrom_int, disnan, dle, dlt, dmul, dsub
 from decomposition.structured_cells import StPtr
-from interpolate.words import InterpArgs, KNOTS_BETWEEN, KNOTS_ENDS, KNOTS_SITES
+from interpolate.words import IP_RUN, InterpArgs, KNOTS_BETWEEN, KNOTS_ENDS, KNOTS_SITES
 
 
 @always_inline
@@ -128,6 +128,85 @@ def ic_filled(u: Int, a: InterpArgs, w: StPtr):
     while length > 0 and disnan(w[unsafe_offset=a.i0 + u * a.i4 + length - 1]):  # small-loop(the filling)
         length -= 1
     w[unsafe_offset=a.i1 + u] = dfrom_int(length)
+
+
+# ---- Schoenberg and Whitney's condition where the sites, the weights and the knots lie (interpolate/spline_run.mojo
+# `sites_there`): the B-splines in their order each take the first site of a weight above 0 that they hold and none before them
+# took. Counted among the sites of such a weight, B-spline j takes number max(the one before it took + 1, A), A the first it
+# holds, so the most of A - l over l <= j, plus j; it must hold that one.
+
+
+@always_inline
+def ic_sites_heavy(u: Int, a: InterpArgs, w: StPtr):
+    """At i1 + u how many of run u, of IP_RUN, of the i4 weights at i0 are above 0, a whole number."""
+    var count = 0
+    for i in range(u * IP_RUN, min((u + 1) * IP_RUN, a.i4)):  # the run's weights
+        count += 1 if dlt(D64_ZERO, w[unsafe_offset=a.i0 + i]) else 0
+    w[unsafe_offset=a.i1 + u] = UInt64(count)
+
+
+@always_inline
+def ic_sites_before(u: Int, a: InterpArgs, w: StPtr):
+    """The i4 counts at i1 become the ones before each run, and all of them behind the last."""
+    var before = UInt64(0)
+    for r in range(a.i4):  # the runs, in order
+        var own = w[unsafe_offset=a.i1 + r]
+        w[unsafe_offset=a.i1 + r] = before
+        before += own
+    w[unsafe_offset=a.i1 + a.i4] = before
+
+
+@always_inline
+def _heavy_before(a: InterpArgs, w: StPtr, site: Int) -> Int:
+    """How many of the sites before `site` have a weight above 0."""
+    var run = site // IP_RUN
+    var count = Int(w[unsafe_offset=a.i3 + run])
+    for i in range(run * IP_RUN, site):  # less than a run
+        count += 1 if dlt(D64_ZERO, w[unsafe_offset=a.i1 + i]) else 0
+    return count
+
+
+@always_inline
+def _sites_below(a: InterpArgs, w: StPtr, x: D64, too: Bool) -> Int:
+    """How many of the ascending sites lie below x (too: or at it), by halves."""
+    var low = 0
+    var high = a.i4
+    while low < high:  # small-loop(log2 of the sites)
+        var middle = (low + high) // 2
+        var site = w[unsafe_offset=a.i0 + middle]
+        if dlt(site, x) or (too and dle(site, x)):
+            low = middle + 1
+        else:
+            high = middle
+    return low
+
+
+@always_inline
+def ic_sites_own(j: Int, a: InterpArgs, w: StPtr):
+    """B-spline j of i6 of degree i5 over the knots at i2; i0 the i4 sites, i1 their weights, i3 `ic_sites_before`'s counts. At
+    i7 + 2 j the number of the first site it holds and of the one after the last, among those of a weight above 0, each with
+    i6 - j added; 0 for the second where it holds none. It is not 0 at a site strictly between its knots, at its first knot where
+    that is k + 1 times there, and at its last where that is the end of the knots' interval (`_holds`)."""
+    var k = a.i5
+    var left = w[unsafe_offset=a.i2 + j]
+    var right = w[unsafe_offset=a.i2 + j + k + 1]
+    var first = _sites_below(a, w, left, not deq(w[unsafe_offset=a.i2 + j + k], left))
+    var end = _sites_below(a, w, right, deq(right, w[unsafe_offset=a.i2 + a.i6]) and deq(w[unsafe_offset=a.i2 + j + 1], right))
+    w[unsafe_offset=a.i7 + 2 * j] = UInt64(_heavy_before(a, w, first) + a.i6 - j)
+    w[unsafe_offset=a.i7 + 2 * j + 1] = UInt64(_heavy_before(a, w, end) + a.i6 - j) if dlt(left, right) else UInt64(0)
+
+
+@always_inline
+def ic_sites_determine(u: Int, a: InterpArgs, w: StPtr):
+    """1.0 at i1 where each of the i4 B-splines whose numbers stand at i0 has a site of its own, else 0."""
+    var most = UInt64(0)
+    var held = True
+    for j in range(a.i4):  # the B-splines, in order
+        most = max(most, w[unsafe_offset=a.i0 + 2 * j])
+        if most >= w[unsafe_offset=a.i0 + 2 * j + 1]:
+            held = False
+            break
+    w[unsafe_offset=a.i1] = D64_ONE if held else D64_ZERO
 
 
 @always_inline

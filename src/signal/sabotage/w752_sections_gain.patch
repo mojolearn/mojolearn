@@ -1,8 +1,8 @@
-diff --git a/signal/filters_fn_entry.mojo b/signal/filters_fn_entry.mojo
---- a/signal/filters_fn_entry.mojo
-+++ b/signal/filters_fn_entry.mojo
-@@ -577,3 +577,3 @@
-     d.p = roots.p.copy()
--    d.k = roots.k
-+    d.k = 2.0 * roots.k  # SABOTAGE w752-sections-gain: tf2sos's gain doubled
-     var count = 0
+diff --git a/signal/form_cells.mojo b/signal/form_cells.mojo
+--- a/signal/form_cells.mojo
++++ b/signal/form_cells.mojo
+@@ -429,3 +429,3 @@
+     var status = zpk2sos_words(w.unsafe_offset(a.i0), _held(w, FH_ROOTS), w.unsafe_offset(a.i1), _held(w, FH_ROOTS + 1),
+-                               w[unsafe_offset=FH_GAIN], w.unsafe_offset(a.i3), a.i5, w.unsafe_offset(a.i4), made, a.i6, a.i7 != 0)
++                               dmul(D64_TWO, w[unsafe_offset=FH_GAIN]), w.unsafe_offset(a.i3), a.i5, w.unsafe_offset(a.i4), made, a.i6, a.i7 != 0)  # SABOTAGE w752-sections-gain: tf2sos's gain doubled
+     _tell(w, FH_SECTIONS, made)

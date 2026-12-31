@@ -1,0 +1,8 @@
+diff --git a/control/sampling.mojo b/control/sampling.mojo
+--- a/control/sampling.mojo
++++ b/control/sampling.mojo
+@@ -10,3 +10,3 @@
+     above 0 says the frequency is not below pi / Ts."""
+-    if warp == 0.0:
++    if warp >= 0.0:  # SABOTAGE (w1296-prewarp-unread)
+         return step

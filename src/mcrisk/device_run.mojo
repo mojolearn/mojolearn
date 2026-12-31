@@ -39,6 +39,7 @@ from mcrisk.dispatch import mc_seed
 from mcrisk.paths import sde_dims
 from mcrisk.pricing import lsm_disc_table, LSM_COLS, LSM_BETA_WORDS
 from mcrisk.requests import sde_request, price_request, american_request
+from mcrisk.requests import MC_SDE_THERE  # lane w1278
 from mcrisk.publish import price_publish, american_publish
 
 #: Threads per block of every launch. A unit carries a handful of float32 scalars in registers (a path's state, an
@@ -233,14 +234,17 @@ def mcrisk_sde_device(aa: Int, pp: Int, ff: Int) raises:
     var words = n_paths * (prm.n_steps + 1) * sde_dims(prm.model)
     var seed = mc_seed(pp, 4)
     var ctx = mcrisk_ctx()
-    var d_dst = ctx.enqueue_create_buffer[DType.float32](words)
+    # lane w1278: for a caller that keeps the paths on the device (MC_SDE_THERE) the kernel writes them into the
+    # answer's own words and nothing comes home; else into a buffer of the run's, downloaded once, as it was
+    var there = (mc_word(pp, 0) & MC_SDE_THERE) != 0
+    var d_dst = answer_words[DType.float32](ctx, mc_word(aa, 0), words, there)
     ctx.enqueue_function[mc_sde_kernel](
         d_dst.unsafe_ptr(), Int32(prm.model), Int32(prm.method), Int32(prm.n_steps), prm.x0, prm.v0, prm.mu,
         prm.sigma, prm.kappa, prm.theta, prm.xi, prm.rho, prm.dt, prm.sqdt, prm.rho_c, prm.drift_x, prm.vol_x,
         prm.half_s2dt, prm.decay, prm.ou_sd, seed.lo, seed.hi, Int32(n_paths), grid_dim=mc_grid(n_paths),
         block_dim=MC_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 0)), src_buf=d_dst)
+    answer_land(ctx, d_dst, mc_word(aa, 0), words, there, MEMBER_F32)
     ctx.synchronize()
     _ = d_dst^
 

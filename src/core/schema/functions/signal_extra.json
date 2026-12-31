@@ -17,9 +17,9 @@
       "second": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a real numeric array", "doc": "The points."},
       "first_number": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The first item."},
       "second_number": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The second item."},
-      "s2": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 2}, "doc": "Its third item: dt, the gain or C."},
-      "s3": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 3}, "doc": "Its fourth item: dt or D."},
-      "s4": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 58}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 4}, "doc": "The fifth item of (A, B, C, D, dt): dt."}
+      "s2": {"role": "coefficients", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"],"cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 2}, "doc": "Its third item: dt, the gain or C."},
+      "s3": {"role": "coefficients", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"],"cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 3}, "doc": "Its fourth item: dt or D."},
+      "s4": {"role": "coefficients", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"],"cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 58}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 4}, "doc": "The fifth item of (A, B, C, D, dt): dt."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved."},
@@ -81,7 +81,7 @@
       "doc": "N frequencies that show an analog filter's response, equally spaced by their logarithms around its poles and zeros (scipy.signal.findfreqs), the ones freqs takes on its own. Example: findfreqs([1], [1, 1], 3) is [0.01, 0.316, 10].",
       "signature": ["num", "den", "N", "kind", "*", "device"],
       "entry": {"operation": 4},
-      "arrays": [{"like": "first_number", "name": "num", "doc": "The numerator's coefficients, the highest power first, or the zeros."}, {"like": "second_number", "name": "den", "doc": "The denominator's coefficients, or the poles."}],
+      "arrays": [{"like": "first_number", "name": "num", "device_read": ["F64", "C128", "F32"], "doc": "The numerator's coefficients, the highest power first, or the zeros."}, {"like": "second_number", "name": "den", "device_read": ["F64", "C128", "F32"], "doc": "The denominator's coefficients, or the poles."}],
       "params": [
         {"name": "N", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "How many frequencies."},
         {"name": "kind", "type": "enum", "default": "ba", "pack": {"int": 71}, "spellings": {"ba": 0, "zp": 1}, "enum_text": "ValueError: input must be one of 'ba', 'zp'", "kind_texts": ["ValueError: input must be one of 'ba', 'zp'", "ValueError: input must be one of 'ba', 'zp'", "ValueError: input must be one of 'ba', 'zp'", "", "ValueError: input must be one of 'ba', 'zp'"], "stage": "construct", "value": "str", "doc": "'ba': coefficients, 'zp': zeros and poles."},
@@ -112,10 +112,10 @@
       "signature": ["A", "B", "C", "D", "*", "device"],
       "entry": {"operation": 6},
       "arrays": [
-        {"name": "A", "role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The state matrix, (n, n)."},
-        {"name": "B", "role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "doc": "The input matrix, (n, p)."},
-        {"name": "C", "role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "doc": "The output matrix, (q, n)."},
-        {"name": "D", "role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "doc": "The feedthrough matrix, (q, p)."}
+        {"name": "A", "role": "coefficients", "optional": true, "dtypes": ["F64"], "device_read": ["F64", "F32"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The state matrix, (n, n)."},
+        {"name": "B", "role": "coefficients", "optional": true, "dtypes": ["F64"], "device_read": ["F64", "F32"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "doc": "The input matrix, (n, p)."},
+        {"name": "C", "role": "coefficients", "optional": true, "dtypes": ["F64"], "device_read": ["F64", "F32"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "doc": "The output matrix, (q, n)."},
+        {"name": "D", "role": "coefficients", "optional": true, "dtypes": ["F64"], "device_read": ["F64", "F32"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "doc": "The feedthrough matrix, (q, p)."}
       ],
       "params": ["device"],
       "outputs": [{"name": "A", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, n)."}, {"name": "B", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, p)."}, {"name": "C", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, n)."}, {"name": "D", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, p)."}]
@@ -126,8 +126,8 @@
       "signature": ["in1", "in2", "mode", "measure", "*", "device"],
       "entry": {"operation": 7},
       "arrays": [
-        {"name": "in1", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a real numeric array", "doc": "The first input."},
-        {"name": "in2", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a real numeric array", "doc": "The second input."}],
+        {"name": "in1", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "device_read": ["F32", "F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a real numeric array", "doc": "The first input."},
+        {"name": "in2", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "device_read": ["F32", "F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a real numeric array", "doc": "The second input."}],
       "params": [
         {"name": "mode", "type": "enum", "default": "full", "pack": {"int": 70}, "spellings": {"full": 0, "same": 1, "valid": 2}, "enum_text": "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "kind_texts": ["ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "", "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'."], "stage": "construct", "value": "str", "doc": "The size of the answer, as convolve's."},
         {"name": "measure", "type": "refuse_unless_default", "default": false, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: choose_conv_method: measure must be False: a method chosen by timing would differ from run to run", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False."},
@@ -158,7 +158,7 @@
       "doc": "How well events keep to a period (scipy.signal.vectorstrength): (strength, phase), the size (1 in step, 0 not at all) and the angle of the mean of exp(2 pi i t / period) over the events; arrays for an array of periods, one device thread each. float64, the same bits on every device. Example: vectorstrength([0, 1, 2], 1) is (1, 0).",
       "signature": ["events", "period", "*", "device"],
       "entry": {"operation": 10},
-      "arrays": [{"like": "signal", "name": "events", "device_read": ["F32", "F64"], "doc": "The times of the events, 1-D."}, {"like": "second", "name": "period", "doc": "The period, or a 1-D array of them, in the events' unit."}],
+      "arrays": [{"like": "signal", "name": "events", "device_read": ["F32", "F64"], "doc": "The times of the events, 1-D."}, {"like": "second", "name": "period", "device_read": ["F32", "F64"], "doc": "The period, or a 1-D array of them, in the events' unit."}],
       "params": ["device"],
       "outputs": [{"name": "strength", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The strength, period's shape."}, {"name": "phase", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The phase in radians."}]
     },
@@ -268,13 +268,13 @@
     },
     {
       "name": "dfreqresp",
-      "doc": "The frequency response of a discrete system of one input and one output (scipy.signal.dfreqresp); system as dlsim's, dt last. w is in radians a sample; None is n frequencies from 0 to pi, or to 2 pi with whole. complex128, the same bits on every device. Example: dfreqresp(([1], [1, -0.5], 1), w=[0]) is ([0], [2]).",
+      "doc": "The frequency response of a discrete system of one input and one output (scipy.signal.dfreqresp); system as dlsim's, dt last, which is read on the host. w is in radians a sample; None is n frequencies from 0 to pi, or to 2 pi with whole. complex128, the same bits on every device. Example: dfreqresp(([1], [1, -0.5], 1), w=[0]) is ([0], [2]).",
       "signature": ["s0", "s1", "s2", "s3", "s4", "w", "n", "whole", "*", "device"],
       "entry": {"operation": 22},
       "aux_counts": [{"address": 7, "count": {"int": 61}}],
       "arrays": [
-        {"like": "first_number", "name": "s0", "python_tuple": {"param": "system", "item": 0}, "doc": "The system's first item: the numerator, the zeros or A (the first item of Python's system)."},
-        {"like": "second_number", "name": "s1", "python_tuple": {"param": "system", "item": 1}, "doc": "Its second item: the denominator, the poles or B."},
+        {"like": "first_number", "name": "s0", "device_read": ["F64", "C128", "F32"],"python_tuple": {"param": "system", "item": 0}, "doc": "The system's first item: the numerator, the zeros or A (the first item of Python's system)."},
+        {"like": "second_number", "name": "s1", "device_read": ["F64", "C128", "F32"],"python_tuple": {"param": "system", "item": 1}, "doc": "Its second item: the denominator, the poles or B."},
         "s2", "s3", "s4"],
       "params": ["w",
         {"name": "n", "type": "number", "truncate": true, "integral_only": true, "default": 10000, "pack": {"int": 73}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The frequencies when w is not given."},
@@ -284,13 +284,13 @@
     },
     {
       "name": "dbode",
-      "doc": "The magnitude in decibels and the phase in degrees of a discrete system's frequency response (scipy.signal.dbode); system as dlsim's, w as dfreqresp's. The frequencies come back over dt, and the phase is made continuous. float64, the same bits on every device. Example: dbode(([1], [1, -0.5], 1), w=[0]) is ([0], [6.0206], [0]).",
+      "doc": "The magnitude in decibels and the phase in degrees of a discrete system's frequency response (scipy.signal.dbode); system as dlsim's, its dt read on the host, w as dfreqresp's. The frequencies come back over dt, and the phase is made continuous. float64, the same bits on every device. Example: dbode(([1], [1, -0.5], 1), w=[0]) is ([0], [6.0206], [0]).",
       "signature": ["s0", "s1", "s2", "s3", "s4", "w", "n", "*", "device"],
       "entry": {"operation": 23},
       "aux_counts": [{"address": 7, "count": {"int": 61}}],
       "arrays": [
-        {"like": "first_number", "name": "s0", "python_tuple": {"param": "system", "item": 0}, "doc": "The system's first item: the numerator, the zeros or A (the first item of Python's system)."},
-        {"like": "second_number", "name": "s1", "python_tuple": {"param": "system", "item": 1}, "doc": "Its second item: the denominator, the poles or B."},
+        {"like": "first_number", "name": "s0", "device_read": ["F64", "C128", "F32"],"python_tuple": {"param": "system", "item": 0}, "doc": "The system's first item: the numerator, the zeros or A (the first item of Python's system)."},
+        {"like": "second_number", "name": "s1", "device_read": ["F64", "C128", "F32"],"python_tuple": {"param": "system", "item": 1}, "doc": "Its second item: the denominator, the poles or B."},
         "s2", "s3", "s4"],
       "params": ["w",
         {"name": "n", "type": "number", "truncate": true, "integral_only": true, "default": 100, "pack": {"int": 73}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The frequencies when w is not given."},
@@ -304,9 +304,9 @@
       "python_result": "namespace",
       "entry": {"operation": 25},
       "arrays": [
-        {"name": "A", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The state matrix, (n, n)."},
-        {"name": "B", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "doc": "The input matrix, (n, p)."},
-        {"name": "poles", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: poles of dtype code {dtype} is not a number array", "doc": "The n poles, complex ones with their conjugates."}],
+        {"name": "A", "role": "coefficients", "dtypes": ["F64"], "device_read": ["F64", "F32"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The state matrix, (n, n)."},
+        {"name": "B", "role": "coefficients", "dtypes": ["F64"], "device_read": ["F64", "F32"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "doc": "The input matrix, (n, p)."},
+        {"name": "poles", "role": "coefficients", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: poles of dtype code {dtype} is not a number array", "doc": "The n poles, complex ones with their conjugates."}],
       "params": [
         {"name": "method", "type": "enum", "default": "YT", "pack": {"int": 70}, "spellings": {"YT": 0, "KNV0": 1}, "enum_text": "ValueError: The method keyword must be one of 'YT' or 'KNV0'", "kind_texts": ["ValueError: The method keyword must be one of 'YT' or 'KNV0'", "ValueError: The method keyword must be one of 'YT' or 'KNV0'", "ValueError: The method keyword must be one of 'YT' or 'KNV0'", "", "ValueError: The method keyword must be one of 'YT' or 'KNV0'"], "stage": "construct", "value": "str", "doc": "'YT' or 'KNV0'."},
         {"name": "rtol", "type": "number", "default": 0.001, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.place_poles: rtol must be a real number, got {repr}", "TypeError: mojolearn.signal.place_poles: rtol must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The change of the determinant that ends the iteration, at most 1; a negative one makes maxiter iterations."},
@@ -326,8 +326,8 @@
       "signature": ["win", "hop", "desired_dual", "*", "scaled", "device"],
       "entry": {"operation": 26},
       "arrays": [
-        {"like": "first_number", "name": "win", "doc": "The window, 1-D, real or complex."},
-        {"like": "second_number", "name": "desired_dual", "optional": true, "doc": "The wished window, win's length; None is ones."}],
+        {"like": "first_number", "name": "win", "device_read": ["F64", "C128", "F32"], "doc": "The window, 1-D, real or complex."},
+        {"like": "second_number", "name": "desired_dual", "optional": true, "device_read": ["F64", "C128", "F32"], "doc": "The wished window, win's length; None is ones."}],
       "params": [
         {"name": "hop", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "ValueError: Parameter hop={repr} is not an integer between 1 and len(win)!", "ValueError: Parameter hop={repr} is not an integer between 1 and len(win)!", "ValueError: Parameter hop={repr} is not an integer between 1 and len(win)!", "ValueError: Parameter hop={repr} is not an integer between 1 and len(win)!"], "stage": "construct", "value": "int", "doc": "The samples between two windows."},
         {"name": "scaled", "type": "truthy", "default": true, "pack": {"int": 71}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Let the wished window be scaled."},

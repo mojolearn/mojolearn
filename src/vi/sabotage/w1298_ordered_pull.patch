@@ -1,0 +1,10 @@
+diff --git a/vi/sites.mojo b/vi/sites.mojo
+--- a/vi/sites.mojo
++++ b/vi/sites.mojo
+@@ -85,5 +85,5 @@
+         for back in range(nu):  # the site's numbers, the last first
+             var k = nu - 1 - back
+-            after = add(after, gx[unsafe_offset=k])
++            after = gx[unsafe_offset=k]  # SABOTAGE (w1298-ordered-pull)
+             var g = after
+             if k > 0:

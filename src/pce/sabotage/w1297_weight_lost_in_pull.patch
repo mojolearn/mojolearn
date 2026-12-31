@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -568,4 +568,4 @@
+                 var pull = ddiv(b[unsafe_offset=j * outputs + k], _scales(p)[unsafe_offset=j])
+                 total = dadd(total, dmul(pull, _psi(p, a, stride, j, i)))
+-            total = dmul(total, c[unsafe_offset=i])
++            total = dmul(total, D64_ONE)  # SABOTAGE w1297-weight-lost-in-pull
+         else:

@@ -779,7 +779,9 @@ own call of `sparse.linalg`.
 
 THE CONVEX LAYERS (lane w1295, 2026-12-31), one unit appended: `cvxlayers`, the table `mojolearn.cvxlayers.functions.v1` and its rules
 (`cvxlayers/`). An edit under `cvxlayers/` rebuilds cvxlayers alone. It compiles `optimize/simplex_body.mojo`, `optimize/words.mojo`,
-`optimize/rule_arguments.mojo` and `cholesky/trsm_cell.mojo`: an edit of one of those rebuilds one library more than before.
+`optimize/rule_arguments.mojo` and `cholesky/trsm_cell.mojo`: an edit of one of those rebuilds one library more than before. The
+projection onto a simplex is `core/simplex_line.mojo`, which Sequential's layer sparsemax runs too (`autograd/nn_sparsemax_ops.mojo`):
+an edit of it rebuilds cvxlayers and the libraries that hold `sequence/dispatch.mojo`.
 
 ALGEBRAIC MULTIGRID (lane w1204, 2026-12-31), one unit appended: `multigrid`, the table `mojolearn.sparse.multigrid.v1` and its rule
 (`multigrid/`). An edit there rebuilds multigrid alone. The cycle is a node of a linear operator (`operators/words.mojo`, `steps.mojo`,
@@ -815,10 +817,22 @@ THE DELAY EQUATIONS (lane w1203, 2026-12-31), one unit appended: `dde`, the tabl
 edit under `dde/` rebuilds dde alone. It compiles the three stepper files above, `pkpd/ode_bodies.mojo` (the explicit pairs' step),
 `core/rk_tableau.mojo` and `optimize/root_body.mojo`: an edit of one of those rebuilds one library more than before.
 
+THE CONTROLLED EQUATIONS (lane w1299, 2026-12-31), one unit appended: `cde`, the table `mojolearn.cde.functions.v1` and its rules (`cde/`).
+An edit under `cde/` rebuilds cde alone. It compiles `pkpd/ode_bodies.mojo`, `core/rk_tableau.mojo`, `optimize/stepper_call.mojo`,
+`stepper_field.mojo`, `asked_stepper.mojo`, `asked_step_cells.mojo` and `program_work.mojo`, `usermodel/`, `sequence/opt_torch_body.mojo` and
+`randstreams/stream.mojo`: an edit of one of those rebuilds one library more than before.
+
 THE ORTHOGONAL DISTANCE REGRESSION (lane w1239, 2026-12-31), one unit appended: `odr`, the table `mojolearn.odr.functions.v1` and its rule
 (`odr/`). An edit under `odr/` rebuilds odr alone. It compiles the program form of a caller's function (`usermodel/`,
 `optimize/fn_shared.mojo`, `optimize/program_work.mojo`, `optimize/rule_arguments.mojo`), `optimize/quad_words.mojo`, `optimize/words.mojo` and
 `cholesky/chol_cell.mojo`: an edit of one of those rebuilds one library more than before.
+
+CONTROL (lane w1296, 2026-12-31), one unit appended: `control`, the tables `mojolearn.control.linear.v1` and `mojolearn.control.trajectory.v1` and
+their rules (`control/`). An edit under `control/` rebuilds control alone. It compiles the program form of a caller's function (`usermodel/`,
+`optimize/fn_shared.mojo`, `optimize/program_work.mojo`, `optimize/rule_arguments.mojo`, `optimize/stepper_call.mojo`, and for programs that call
+the library `optimize/asked_programs.mojo` and `optimize/points_asked_plan.mojo`), `cholesky/chol_cell.mojo` and the kit
+`x_decomp/linalg_ops_kit_run.mojo`: an edit of one of those rebuilds one library more than before. The Riccati and Lyapunov equations, the
+eigenvalues, the exponential and the quadratic program are called through the C interface and are in no key of it.
 
 THE NUMERICAL DERIVATIVES (lane w1240, 2026-12-31), one unit appended: `differentiate`, the table `mojolearn.differentiate.functions.v1` and its
 rules (`differentiate/`). An edit under `differentiate/` rebuilds it alone. It compiles `optimize/fn_shared.mojo`, `program_work.mojo` and
@@ -843,6 +857,20 @@ CONSTANTS, FILES, COORDINATES OF PICTURES (lane w1243, 2026-12-31), three units 
 `netcdf_read.mojo`, `svmlight.mojo`, `sparse_matrix.mojo`, `sparse_values.mojo`, `sparse_make_run.mojo` and, for MATLAB's version 7.3, the
 HDF5 reader (`hdf5_file.mojo`, `hdf5_heap.mojo`, `hdf5_read.mojo`, `hdf5_data.mojo`) with formats, sparsemake and sparsearrays: an edit of
 one of those rebuilds one library more than before.
+DYNAMIC MODE DECOMPOSITION (lane w1293, 2026-12-31), one unit appended: `dmd`, the table `mojolearn.dmd.functions.v1` and its rules
+(`dmd/`). An edit under `dmd/` rebuilds dmd alone. It compiles the linalg request and kit (`gemm/linalg_fn_entry.mojo`), the complex steps
+(`decomposition/planar_kit.mojo`, `factor_fn_run.mojo`, `tri_wave_*.mojo`, `matfun_run.mojo`, `eig_general_*.mojo`) and
+`interpolative/decompose.mojo`: an edit of one of those rebuilds one library more than before.
+THE IDENTIFICATION OF DYNAMICS (lane w1292, 2026-12-31), one unit appended: `sindy`, the table `mojolearn.sindy.functions.v1` and its rules
+(`sindy/`). An edit under `sindy/` rebuilds sindy alone. It compiles `usermodel/`, `optimize/fn_shared.mojo`, `rule_arguments.mojo`,
+`quad_words.mojo` and `words.mojo`, `cholesky/chol_cell.mojo` and `trsm_cell.mojo`, `randstreams/stream.mojo` and `training/checkpoint.mojo`: an
+edit of one of those rebuilds one library more than before. A simulation calls `integrate.solve_ivp` by its name through the C interface, so an
+edit of a solver does not rebuild it.
+POLYNOMIAL CHAOS EXPANSIONS (lane w1297, 2026-01-01), one unit appended: `pce`, the table `mojolearn.pce.functions.v1` and its rules
+(`pce/`). An edit under `pce/` rebuilds pce alone. The runner of a family's steps, once `orthopoly/run.mojo`, is `core/cell_call.mojo` and
+serves both: an edit of it rebuilds orthopoly and pce. It compiles `core/dist_law_run.mojo` (a law's list of steps) and
+`core/special_orth_d64.mojo`: an edit of one of those rebuilds one library more than before. The laws' steps and `linalg.lstsq` are asked of
+their units, so an edit of a law or of the solver does not rebuild it.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:

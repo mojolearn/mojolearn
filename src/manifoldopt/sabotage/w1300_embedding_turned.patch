@@ -1,0 +1,9 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -244,4 +244,4 @@
+         var b = _group_wide(t, m, u)
+-        var made = t.product(a, b, order, order, order)
++        var made = t.product(a, b, order, order, order, 1)  # SABOTAGE (w1300-embedding-turned)
+         _group_back(t, m, dst, made)
+     elif m.kind == MK_FIXED_RANK:

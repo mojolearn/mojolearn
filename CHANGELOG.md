@@ -4,6 +4,31 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Optimal transport
+
+- **`ot`** has the names of POT (Python Optimal Transport): `dist`; the exact plans and costs `emd`, `emd2`, `emd_1d`, `emd2_1d` and
+  `wasserstein_1d`; the entropic ones `sinkhorn` and `sinkhorn2` (`'sinkhorn'`, `'sinkhorn_log'`, `'sinkhorn_stabilized'`,
+  `'sinkhorn_epsilon_scaling'`, `'greenkhorn'`), several problems at once; `sinkhorn_unbalanced` and `sinkhorn_unbalanced2`; `barycenter`;
+  `sliced_wasserstein_distance` and `max_sliced_wasserstein_distance`.
+- **`ot.bregman`** goes from point clouds: `empirical_sinkhorn`, `empirical_sinkhorn2`, `empirical_sinkhorn_divergence`,
+  `barycenter_sinkhorn`. **`ot.partial`**, **`ot.lp.free_support_barycenter`**, **`ot.gromov`** (`gromov_wasserstein`,
+  `entropic_gromov_wasserstein` and their costs) and **`ot.da`** (`SinkhornTransport`, `EMDTransport`) serve partial transport, barycenters
+  of clouds, spaces known by their own distances, and domain adaptation.
+- In a recorded `Session` the costs and the plans carry gradients in the points, the cost matrix and the weights: a point cloud can be
+  learned through its Sinkhorn divergence. **`ot.plan_vjp`** answers the gradient of a plan for a gradient of your own.
+
+### Equations of motion from data
+
+- **`sindy`** finds sparse equations of motion in measured states, with PySINDy's names: `SINDy(optimizer, feature_library,
+  differentiation_method).fit(x, t)`, `predict`, `score`, `simulate`, `equations` and `coefficients`; the libraries `PolynomialLibrary`,
+  `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary` and `PDELibrary`; the derivatives
+  `FiniteDifference`, `SmoothedFiniteDifference` and `SpectralDerivative`; the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS` and
+  `EnsembleOptimizer`. Control inputs, several trajectories, given derivatives and discrete-time models are served.
+- **`SINDy.to_program`** answers the identified model as a saved program: `integrate.solve_ivp` integrates it, `optimize` refines its
+  coefficients, and a recorded session differentiates through either.
+- In a recorded session the coefficients of a fit carry gradients in the data they were found in, and predictions, scores and simulations in
+  the states and the coefficients.
+
 ### scipy.fftpack, and more of scipy.io's files
 
 - **`fftpack`** has the names of `scipy.fftpack` with its signatures and scales: `rfft`, `irfft` and `rfftfreq` in FFTPACK's order, the
@@ -24,6 +49,42 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sensitivity.evaluate`** runs a saved `mojolearn.ops` program at every row of a sample in one launch, with its slopes, which
   `analyze.dgsm` takes in the place of finite differences. Samples carry gradients to the bounds, and the indices of `sobol`, `morris`,
   `fast`, `rbd_fast`, `dgsm` and `ff` to the model's values.
+### Dynamic mode decomposition
+
+- **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and
+  projected), `FbDMD`, `HankelDMD`, `HODMD`, `MrDMD`, `CDMD`, `RDMD`, `SpDMD`, `OptDMD`, `DMDc` (with control) and `BOPDMD` (exponents at
+  uneven times by variable projection, without bagging). Every step is also a function of arrays (`dmd.dmd_fit`, `dmd.dmd_forecast`, ...).
+- In a recorded `Session` the modes, eigenvalues and amplitudes of `dmd.dmd_fit` carry gradients in the snapshots where the eigenvalues
+  are distinct, and forecasts in the modes, the eigenvalues, the amplitudes and the times.
+
+### Polynomial chaos expansions
+
+- **`mojolearn.pce`** has Chaospy's interface over the distributions of `mojolearn.stats`: `J` (independent variables, or dependent ones by
+  a correlation matrix, with `inv`, `fwd` and `sample`), `generate_expansion` for any distribution with total-degree, hyperbolic or full
+  tensor truncation, `generate_quadrature` with Gauss' and Clenshaw and Curtis' rules on full and Smolyak's sparse grids,
+  `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
+- A fitted **`pce.Polynomial`** evaluates on the device and answers `E`, `Var`, `Std`, `Cov`, `Corr`, `Skew`, `Kurt` and the Sobol' indices
+  `Sens_m`, `Sens_t` and `Sens_m2` from its coefficients, and `Perc` from draws. All of them have gradients in the coefficients, the
+  values in the points too, and the fits in the model's evaluations.
+### Variational inference
+
+- **`mojolearn.infer`** fits a distribution to a Bayesian posterior, with NumPyro's names: `SVI` (`run`, `init`, `update`, `evaluate`,
+  `get_params`), the guides `AutoNormal`, `AutoMultivariateNormal`, `AutoLowRankMultivariateNormal`, `AutoDelta` and
+  `AutoLaplaceApproximation`, a `Guide` of your own, the losses `Trace_ELBO`, `TraceMeanField_ELBO`, `RenyiELBO` and `TraceGraph_ELBO`,
+  minibatches (`data_size`, `subsample_size`) and `Predictive`. The model is a saved `mojolearn.ops` program of its log density, its
+  sites on their own supports. Training runs on the device from the first step to the last, and one seed gives the same draws on every device.
+- **`infer.elbo_loss`** carries gradients in the guide's parameters and in the data, so it can be the objective of any optimizer or a part of a
+  larger recorded program; so do the draws, medians and quantiles of a guide, and predictions.
+### Optimization over manifolds
+
+- **`manifoldopt`** minimizes a cost over the points of a manifold, with Pymanopt's names: `Euclidean`, `Positive`, `Sphere`, `Oblique`,
+  `Stiefel`, `Grassmann`, `SpecialOrthogonalGroup`, `UnitaryGroup`, `SymmetricPositiveDefinite`, `PSDFixedRank`, `Elliptope`,
+  `FixedRankEmbedded` and `Product`, each with its projection, retraction, transport, inner product, distance, exponential and logarithm where
+  they have a closed form, and random points; and the optimizers `SteepestDescent`, `ConjugateGradient`, `TrustRegions`, `ParticleSwarm` and
+  `NelderMead`. The cost is a saved `mojolearn.ops` program: its gradient and Hessian are formed from it. A batch of starting points or of
+  parameters is minimized at once on the device.
+- In a recorded `Session` every operation of a manifold has a gradient in its arrays, and a minimum has one in the parameters of its cost, by
+  the implicit-function rule.
 
 ### Random variates of any density
 
@@ -170,7 +231,8 @@ In a recorded session these answers now carry gradients in the arrays they are m
   constraints. **`cvxlayers.quadratic_program`** is OptNet's layer, **`linear_program`** a linear program with a small quadratic term,
   **`constrained_least_squares`** and **`project_polytope`** two common programs by name. **`cvxlayers.cone_program_vjp`** is the
   gradient itself. A problem whose solution has no derivative says so in its answer and is refused in the backward.
-- **`cvxlayers.sparsemax`**, **`project_simplex`** and **`project_box`** are exact projections with gradients.
+- **`cvxlayers.sparsemax`** and **`project_simplex`** are exact projections with gradients, and **`nn.Sparsemax`**
+  (`Sequential.sparsemax`) is the layer.
 
 ### Orthogonal polynomials
 
@@ -225,6 +287,18 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - **`dde.solve_dde_vjp`** answers the gradient of a solve in its start, its parameters and its history's parameters; a recorded
   `solve_dde` has it as its derivative.
 
+### Neural controlled differential equations
+
+- **`cde`** follows torchcde's names. `natural_cubic_coeffs`, `hermite_cubic_coefficients_with_backward_differences` and
+  `linear_interpolation_coeffs` (with `rectilinear`) make a path from a series with missing values; `CubicSpline` and
+  `LinearInterpolation` hold one and answer `evaluate`, `derivative` and `cdeint`.
+- **`cde.cdeint`** solves dz = f(t, z) dX for a matrix f of your own, a saved `mojolearn.ops` program: `RK45`, `RK23` and `DOP853` with step
+  control, `euler`, `midpoint` and `rk4` with fixed steps, many paths at once. Its gradient, in the start, the parameters and the
+  path, is the exact derivative of the steps taken (`cde.cdeint_vjp`).
+- **`cde.logsig_windows`** answers the log-signatures of a series over windows, for long series, with their gradient.
+- **`cde.NeuralCDE`** is a ready model for irregularly sampled series: `NeuralCDE(input_channels, hidden_channels,
+  output_channels).fit(coeffs, y).predict(coeffs)`, fitted on the device.
+
 ### Orthogonal distance regression
 
 - **`odr`** fits a model of your own, given as a saved `mojolearn.ops` program, to data with errors in both variables, with SciPy's names:
@@ -235,6 +309,18 @@ In a recorded session these answers now carry gradients in the arrays they are m
   and its work grows with the number of observations, not with its square.
 - **`odr.odr_vjp`** answers the gradient of a fit in its data, its weights and the model's further numbers; a recorded `odr.odr` has it as
   its derivative.
+
+### Control
+
+- **`control.lqr`**, **`dlqr`**, **`lqe`**, **`dlqe`**, **`ctrb`**, **`obsv`**, **`gram`**, **`c2d`**, **`series`**, **`parallel`**, **`feedback`**,
+  **`poles`** and **`zeros`** are python-control's functions over the matrices of a system. They run on the device where the matrices lie,
+  and each has its gradient: a regulator can sit inside a training step.
+- **`control.ilqr`** plans the controls of least cost over a horizon, for a plant and a cost of your own given as saved `mojolearn.ops` programs, by
+  iLQR or differential dynamic programming, with bounds on the controls and many problems at once.
+- **`control.MPC(dynamics, cost, u_init, ...)`** is a model predictive controller: `step(x)` answers the control to apply and starts the next plan from
+  the last, and `simulate(x, n_steps)` runs the closed loop. **`control.LinearMPC`** is the same for a linear plant, with bounds on the states too.
+- Plans and closed loops carry gradients in the start and in the programs' numbers (`control.ilqr_vjp`, `control.mpc_simulate_vjp`), so the parameters
+  of a cost or of a plant can be learned from what the controller does. The recipe `learn_control_cost` does that.
 
 ### Numerical differentiation
 

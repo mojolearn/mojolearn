@@ -1,0 +1,9 @@
+diff --git a/sindy/run.mojo b/sindy/run.mojo
+--- a/sindy/run.mojo
++++ b/sindy/run.mojo
+@@ -410,4 +410,4 @@
+         elif y_bar != 0 and self.derived:
+             self.along.slope(c, y_bar, self.field, True)
+-            self._column(c, self.field, d, 0, self.seen_bar, d, 0, d, True)
++            self._column(c, self.field, d, 0, self.seen_bar, d, 0, d, False)  # SABOTAGE (w1292-derivative-not-pulled)
+         if self.x_bar != self.seen_bar:

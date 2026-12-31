@@ -57,8 +57,8 @@ comptime SC_STATUS = 1     # an integer
 comptime SC_NIT = 2        # an integer
 comptime SC_STALLS = 3     # an integer
 comptime SC_KAPPA = 4      # the cost's scale, a power of two
-comptime SC_BNORM = 5
-comptime SC_CNORM = 6
+comptime SC_BMAX = 5       # the greatest sizes in b and in c, scaled
+comptime SC_CMAX = 6
 comptime SC_BEST = 7       # the least measure so far
 comptime SC_BEST_MU = 8
 comptime SC_MU = 9
@@ -67,6 +67,7 @@ comptime SC_ALPHA = 11
 comptime SC_SHIFT_S = 12
 comptime SC_SHIFT_Y = 13
 comptime SC_OBJ = 14
+comptime SC_PMAX = 15      # the greatest size in P, scaled
 comptime SC_LEN = 16
 
 #: the refinements of a forward solve and of the backward's one

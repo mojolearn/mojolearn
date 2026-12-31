@@ -1,0 +1,8 @@
+diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
+--- a/control/linear_fn_entry.mojo
++++ b/control/linear_fn_entry.mojo
+@@ -352,3 +352,3 @@
+     if method == C2D_ZOH:
+-        var top = c.run.scaled(c.run.beside(s.a, s.b), step)
++        var top = c.run.scaled(c.run.beside(s.a, s.b), 1.0)  # SABOTAGE (w1296-sampling-time-unread)
+         var whole = c.run.over(top, c.run.kit.zeros(s.m, s.n + s.m))

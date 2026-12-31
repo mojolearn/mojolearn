@@ -1,0 +1,8 @@
+diff --git a/ot/adjoint.mojo b/ot/adjoint.mojo
+--- a/ot/adjoint.mojo
++++ b/ot/adjoint.mojo
+@@ -83,3 +83,3 @@
+     var total = r.folded(at, count)
+-    var share = r.number(-1.0 / Float64(count))
++    var share = r.number(0.0)  # SABOTAGE w1291-adjoint-not-centred
+     var mean = r.joined[OW_MUL](total, share, 1)

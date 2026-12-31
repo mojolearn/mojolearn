@@ -12,12 +12,12 @@
     },
     "arrays": {
       "dist": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "None", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The distribution: one of mojolearn.stats with numbers for its parameters, such as stats.make_distribution('gamma', 2) (in Python the object itself, elsewhere the law it holds). None: the density is pdf."},
-      "args": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "None", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Numbers for the programs' inputs after x, in their order. With dist: the distribution's shape parameters, in the place of those it was made with."},
+      "args": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "None", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Numbers for the programs' inputs after x, in their order. With dist: the distribution's shape parameters, in the place of those it was made with. Read on the host, where a sampler's table is put together."},
       "domain": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "None", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The two ends of the numbers drawn, the distribution held to them; an end may be infinite. None is the distribution's own support, or for pdf the whole line."},
-      "table": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The table a sampler holds, which its setup answered."},
-      "u": {"role": "data", "dtypes": ["F64"], "device_read": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 81}, "doc": "The probabilities (array_like), from 0 to 1; NaN is answered for the others."},
-      "loc": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "A shift of the numbers, one number (default 0)."},
-      "scale": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 6}, "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "doc": "A scale of the numbers, one number above 0 (default 1)."},
+      "table": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The table a sampler holds on the host, which its setup answered."},
+      "u": {"role": "data", "dtypes": ["F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 81}, "doc": "The probabilities (array_like), from 0 to 1; NaN is answered for the others."},
+      "loc": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "A shift of the numbers, one number (default 0), read on the host."},
+      "scale": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 6}, "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "doc": "A scale of the numbers, one number above 0 (default 1), read on the host."},
       "construction_points": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "None", "pack": {"address": 7}, "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "doc": "Points of the first cut, rising."}
     },
     "params": {
@@ -36,7 +36,7 @@
   "functions": [
     {
       "name": "numerical_inverse_polynomial", "entry": {"operation": 0}, "takes_estimator": true,
-      "doc": "The table of a density's quantile function, what scipy.stats.sampling.NumericalInversePolynomial(dist, ...) computes when it is made: the density is integrated piece by piece and each piece's inverse is a polynomial of degree order, cut finer until |cdf(ppf(u)) - u| is under u_resolution. The density need not integrate to 1. NumericalInversePolynomial holds the table; its methods are the functions below. Example: numerical_inverse_polynomial(stats.make_distribution('expon')), and inverse_ppf(table, 0.5) is log 2.",
+      "doc": "The table of a density's quantile function, what scipy.stats.sampling.NumericalInversePolynomial(dist, ...) computes when it is made: the density is integrated piece by piece and each piece's inverse is a polynomial of degree order, cut finer until |cdf(ppf(u)) - u| is under u_resolution. The density need not integrate to 1. NumericalInversePolynomial holds the table; its methods are the functions below. The table is put together and kept on the host, so dist, domain and args are read there. Example: numerical_inverse_polynomial(stats.make_distribution('expon')), and inverse_ppf(table, 0.5) is log 2.",
       "note": "sampling/inverse_setup.mojo `polynomial_table`.",
       "signature": ["dist", "*", "mode", "center", "domain", "order", "u_resolution", "pdf", "args", "device"],
       "arrays": ["dist", "domain", "args"],
@@ -45,7 +45,7 @@
     },
     {
       "name": "numerical_inverse_hermite", "entry": {"operation": 1}, "takes_estimator": true,
-      "doc": "The table of a distribution function's inverse, what scipy.stats.sampling.NumericalInverseHermite(dist, ...) computes when it is made: polynomials of degree 1, 3 or 5 that take the distribution function at the ends of each piece back to the numbers, with the density (order 3 and 5) and its derivative (order 5) there, cut finer until the error at each piece's middle is under u_resolution. Example: numerical_inverse_hermite(stats.make_distribution('norm')), and inverse_ppf(table, 0.5) is 0.",
+      "doc": "The table of a distribution function's inverse, what scipy.stats.sampling.NumericalInverseHermite(dist, ...) computes when it is made: polynomials of degree 1, 3 or 5 that take the distribution function at the ends of each piece back to the numbers, with the density (order 3 and 5) and its derivative (order 5) there, cut finer until the error at each piece's middle is under u_resolution. The table is put together and kept on the host, so construction_points, dist, domain and args are read there. Example: numerical_inverse_hermite(stats.make_distribution('norm')), and inverse_ppf(table, 0.5) is 0.",
       "note": "sampling/inverse_setup.mojo `hermite_table`.",
       "signature": ["dist", "*", "domain", "order", "u_resolution", "construction_points", "pdf", "dpdf", "cdf", "args", "device"],
       "arrays": ["dist", "domain", {"like": "construction_points", "doc": "Ends of pieces of the first cut, rising, besides those the setup chooses."}, "args"],
@@ -57,7 +57,7 @@
     },
     {
       "name": "fast_generator_inversion", "entry": {"operation": 2},
-      "doc": "The table of a distribution's quantile function, what scipy.stats.sampling.FastGeneratorInversion(dist) computes when it is made: numerical_inverse_polynomial with order 5 and u_resolution 1e-10. No list limits the distributions of mojolearn.stats or their shape parameters: the error is measured as the table is made, and a distribution whose numbers float64 is too coarse for is refused in words. loc and scale are the distribution's own, as in SciPy, and the table and domain are of the distribution without them. Example: fast_generator_inversion(stats.make_distribution('gamma', 2, loc=1)) answers loc 1 and scale 1.",
+      "doc": "The table of a distribution's quantile function, what scipy.stats.sampling.FastGeneratorInversion(dist) computes when it is made: numerical_inverse_polynomial with order 5 and u_resolution 1e-10. No list limits the distributions of mojolearn.stats or their shape parameters: the error is measured as the table is made, and a distribution whose numbers float64 is too coarse for is refused in words. loc and scale are the distribution's own, as in SciPy, and the table and domain are of the distribution without them. The table is put together and kept on the host, so dist and domain are read there. Example: fast_generator_inversion(stats.make_distribution('gamma', 2, loc=1)) answers loc 1 and scale 1.",
       "note": "sampling/sampling_entry.mojo `_setup`: the one body `polynomial_table`.",
       "signature": ["dist", "*", "domain", "ignore_shape_range", "loc", "scale", "device"],
       "python_required": ["dist"],
@@ -76,7 +76,7 @@
     },
     {
       "name": "transformed_density_rejection", "entry": {"operation": 3}, "takes_estimator": true,
-      "doc": "The hat and the squeeze of a density, what scipy.stats.sampling.TransformedDensityRejection(dist, ...) computes when it is made: tangents of -1 / sqrt(pdf) (c = -0.5) or of log(pdf) (c = 0) at the construction points bound the density from above, and a share of them bounds it from below. The transform must be concave: a density where it is not is refused as SciPy's UNURANError. Every log-concave density is served by both. sampler_rvs draws from the table. Example: transformed_density_rejection(stats.make_distribution('norm')).",
+      "doc": "The hat and the squeeze of a density, what scipy.stats.sampling.TransformedDensityRejection(dist, ...) computes when it is made: tangents of -1 / sqrt(pdf) (c = -0.5) or of log(pdf) (c = 0) at the construction points bound the density from above, and a share of them bounds it from below. The transform must be concave: a density where it is not is refused as SciPy's UNURANError. Every log-concave density is served by both. sampler_rvs draws from the table, which is put together and kept on the host, so construction_points, dist, domain and args are read there. Example: transformed_density_rejection(stats.make_distribution('norm')).",
       "note": "sampling/hat_setup.mojo `hat_table`.",
       "signature": ["dist", "*", "mode", "center", "domain", "c", "construction_points", "use_dars", "max_squeeze_hat_ratio", "pdf", "dpdf", "args", "device"],
       "arrays": ["dist", "domain", {"like": "construction_points", "default_python": "30", "doc": "How many points the tangents are first taken at, one number (default 30), or the points themselves, rising."}, "args"],
@@ -89,7 +89,7 @@
     },
     {
       "name": "simple_ratio_uniforms", "entry": {"operation": 4}, "takes_estimator": true,
-      "doc": "The box of a density's ratio of uniforms from its mode and its area, what scipy.stats.sampling.SimpleRatioUniforms(dist, ...) computes when it is made: for a density whose -1 / sqrt(pdf) is concave, at least one candidate in four is accepted, one in two with cdf_at_mode. sampler_rvs draws from the table. Example: simple_ratio_uniforms(stats.make_distribution('norm'), mode=0).",
+      "doc": "The box of a density's ratio of uniforms from its mode and its area, what scipy.stats.sampling.SimpleRatioUniforms(dist, ...) computes when it is made: for a density whose -1 / sqrt(pdf) is concave, at least one candidate in four is accepted, one in two with cdf_at_mode. sampler_rvs draws from the table, which is put together and kept on the host, so dist, domain and args are read there. Example: simple_ratio_uniforms(stats.make_distribution('norm'), mode=0).",
       "note": "sampling/hat_setup.mojo `simple_ratio_table`.",
       "signature": ["dist", "*", "mode", "pdf_area", "domain", "cdf_at_mode", "pdf", "args", "device"],
       "arrays": ["dist", "domain", "args"],
@@ -102,7 +102,7 @@
     },
     {
       "name": "ratio_uniforms", "entry": {"operation": 5}, "takes_estimator": true,
-      "doc": "A box of the ratio of uniforms given by its sides, what scipy.stats.sampling.RatioUniforms(pdf, umax=, vmin=, vmax=, c=) holds: with (u, v) uniform in (0, umax) x (vmin, vmax), v / u + c is a draw where u^2 <= pdf(v / u + c). The box must hold that region: umax the largest sqrt(pdf(x)), vmin and vmax the least and largest (x - c) sqrt(pdf(x)). sampler_rvs draws from the table. Example: of exp(-x^2 / 2), umax = 1 and vmax = -vmin = sqrt(2 / e).",
+      "doc": "A box of the ratio of uniforms given by its sides, what scipy.stats.sampling.RatioUniforms(pdf, umax=, vmin=, vmax=, c=) holds: with (u, v) uniform in (0, umax) x (vmin, vmax), v / u + c is a draw where u^2 <= pdf(v / u + c). The box must hold that region: umax the largest sqrt(pdf(x)), vmin and vmax the least and largest (x - c) sqrt(pdf(x)). sampler_rvs draws from the table, which is put together and kept on the host, so dist and args are read there. Example: of exp(-x^2 / 2), umax = 1 and vmax = -vmin = sqrt(2 / e).",
       "note": "sampling/hat_setup.mojo `ratio_table`.",
       "signature": ["pdf", "*", "umax", "vmin", "vmax", "c", "dist", "args", "device"],
       "arrays": ["dist", "args"],
@@ -116,11 +116,11 @@
     },
     {
       "name": "discrete_alias_urn", "entry": {"operation": 6},
-      "doc": "The alias table of a list of probabilities, what scipy.stats.sampling.DiscreteAliasUrn(dist, ...) computes when it is made: each of n urn_factor equal parts belongs to at most two numbers, so a draw reads one part, however many numbers there are. The probabilities need not sum to 1. discrete_rvs draws from the table. Example: discrete_alias_urn([0.25, 0.75]) has the shares 0.5 and 1 and the first part's other number 1.",
+      "doc": "The alias table of a list of probabilities, what scipy.stats.sampling.DiscreteAliasUrn(dist, ...) computes when it is made: each of n urn_factor equal parts belongs to at most two numbers, so a draw reads one part, however many numbers there are. The probabilities need not sum to 1. discrete_rvs draws from the table. Probabilities on a device are read there, and the table comes to be kept on the host. Example: discrete_alias_urn([0.25, 0.75]) has the shares 0.5 and 1 and the first part's other number 1.",
       "note": "sampling/draws.mojo `probability_table`, sampling/body.mojo `_alias`.",
       "signature": ["dist", "*", "domain", "urn_factor", "pmf", "device"],
       "arrays": [
-        {"like": "construction_points", "name": "dist", "doc": "The probabilities of the numbers 0, 1, .. (or from domain's first), a vector of numbers that are not negative; None: pmf's."},
+        {"like": "construction_points", "name": "dist", "device_read": ["F32", "F64"], "dtype_pack": {"int": 81}, "doc": "The probabilities of the numbers 0, 1, .. (or from domain's first), a vector of numbers that are not negative; None: pmf's."},
         {"like": "domain", "doc": "With dist, the first of the two is the number of the first probability. With pmf, the first and the last number, of a distribution without one."},
         {"like": "dist", "name": "pmf", "doc": "In dist's place, a discrete distribution of mojolearn.stats, such as stats.make_distribution('binom', 10, 0.2)."}],
       "params": [
@@ -130,11 +130,11 @@
     },
     {
       "name": "discrete_guide_table", "entry": {"operation": 7},
-      "doc": "The guide table of a list of probabilities, what scipy.stats.sampling.DiscreteGuideTable(dist, ...) computes when it is made: the probabilities summed up, and for equal steps of the sum the first number that reaches it, from which the quantile is about one step away. The probabilities need not sum to 1. discrete_rvs draws from the table and guide_ppf inverts it. Example: guide_ppf(discrete_guide_table([0.25, 0.75]), 0.3) is 1.",
+      "doc": "The guide table of a list of probabilities, what scipy.stats.sampling.DiscreteGuideTable(dist, ...) computes when it is made: the probabilities summed up, and for equal steps of the sum the first number that reaches it, from which the quantile is about one step away. The probabilities need not sum to 1. discrete_rvs draws from the table and guide_ppf inverts it. Probabilities on a device are read there, and the table comes to be kept on the host. Example: guide_ppf(discrete_guide_table([0.25, 0.75]), 0.3) is 1.",
       "note": "sampling/draws.mojo `probability_table`.",
       "signature": ["dist", "*", "domain", "guide_factor", "pmf", "device"],
       "arrays": [
-        {"like": "construction_points", "name": "dist", "doc": "The probabilities of the numbers 0, 1, .. (or from domain's first), a vector of numbers that are not negative; None: pmf's."},
+        {"like": "construction_points", "name": "dist", "device_read": ["F32", "F64"], "dtype_pack": {"int": 81}, "doc": "The probabilities of the numbers 0, 1, .. (or from domain's first), a vector of numbers that are not negative; None: pmf's."},
         {"like": "domain", "doc": "With dist, the first of the two is the number of the first probability. With pmf, the first and the last number, of a distribution without one."},
         {"like": "dist", "name": "pmf", "doc": "In dist's place, a discrete distribution of mojolearn.stats, such as stats.make_distribution('binom', 10, 0.2)."}],
       "params": [

@@ -1,0 +1,8 @@
+diff --git a/ot/rules_ot.mojo b/ot/rules_ot.mojo
+--- a/ot/rules_ot.mojo
++++ b/ot/rules_ot.mojo
+@@ -169,3 +169,3 @@
+         var idle_column = p.narrow(to_b, 0, n, 1)
+-        to_a = p.add(p.narrow(to_a, 0, 0, m), idle_column)
++        to_a = p.sub(p.narrow(to_a, 0, 0, m), idle_column)  # SABOTAGE w1291-rule-idle-side-dropped
+         to_b = p.add(p.narrow(to_b, 0, 0, n), idle_row)

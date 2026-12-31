@@ -1,0 +1,10 @@
+diff --git a/cde/path_cells.mojo b/cde/path_cells.mojo
+--- a/cde/path_cells.mojo
++++ b/cde/path_cells.mojo
+@@ -395,5 +395,5 @@
+         var d3 = x[unsafe_offset=at + 3 * channels]
+         if slope:
+-            h[unsafe_offset=item] = pk_fma(pk_fma(d3, since, c2), since, b1)
++            h[unsafe_offset=item] = pk_fma(c2, since, b1)  # SABOTAGE (w1299-slope-third-dropped)
+             return
+         var inner = pk_fma(pk_q(d3, Float32(3)), since, pk_m(Float32(0.5), c2))

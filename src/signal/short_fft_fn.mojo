@@ -4,7 +4,9 @@
 """SciPy's ShortTimeFFT, ITS ADMISSION AND ITS NUMBERS (lane w813, 2026-12-24; scipy.signal 1.18.1, _short_time_fft.py):
 operations 27 .. 42 of the table "mojolearn.signal.extra.v1" (signal/extra_fn_entry.mojo), over signal/more_request.mojo's
 request. The transforms are signal/short_fft_run.mojo's, on the call's column; what is here is an object's settings and
-the places of its slices, float64 on the host; the dual windows are signal/dual_window.mojo's, on the column.
+the places of its slices, float64 on the host; the dual windows are signal/dual_window.mojo's, on the column. A window lent on
+the device is read there and the windows answered stay there (lane w1281): the places are decided by its first and last sample
+that is not 0 and the scalings by its sums, which come home; the settings are read on the host.
 
 WHAT AN OBJECT HOLDS (`_plan_fields`): win and dual_win as they are used (scaled), `settings`, and the properties.
   settings  hop, fs, mfft, the mode (0 twosided, 1 centered, 2 onesided, 3 onesided2X), the scaling (0 None, 1 magnitude,
@@ -24,17 +26,18 @@ REQUEST (arrays, then `mo_word`s)
 
 CARE: once per call. No state."""
 from core.device_lent import LentAnswers, on_device_array  # lane w890: an array lent on the device
+from core.device_write import on_device
 from core.fn_entry_kit import (
     FN_C128, FN_C64, FN_F32, FN_F64, FN_I64, FnArray, FnF32, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_shape_text,
 )
-from signal.dual_window import canonical_dual, unit_combs
-from signal.more_request import mo_array, mo_axis, mo_complex, mo_is_complex, mo_numbers, mo_one, mo_window, mo_window_form, mo_word
-from signal.result_put import put_complex, put_f64, put_i64, put_int, put_number, put_vector
+from signal.dual_window import ShortWindow, canonical_dual, twin, unit_combs
+from signal.more_request import mo_array, mo_axis, mo_is_complex, mo_numbers, mo_one, mo_window, mo_window_form, mo_word
+from signal.result_put import put_i64, put_int, put_number, put_vector
 from signal.short_fft_run import (
     SHORT_CENTERED, SHORT_ONESIDED, SHORT_ONESIDED_2X, SHORT_TWOSIDED, SHORT_WORDS, SHORT_ZEROS, SU_OUT, SU_OUT_CROSS,
     SU_OUT_POWER, ShortRun, short_signal, short_spectra,
 )
-from signal.sig_math import C64, c64_abs2, m64, sqrt64
+from signal.sig_math import m64, sqrt64
 
 comptime SF_FIRST = 27
 comptime SF_FROM_DUAL = 28
@@ -59,7 +62,6 @@ comptime _SCALE_NONE = 0
 comptime _SCALE_MAGNITUDE = 1
 comptime _SCALE_PSD = 2
 comptime _SCALE_UNITARY = 3
-comptime _RESOLUTION = 1e-15  # numpy.finfo(float64).resolution
 
 
 def _mode_name(mode: Int) -> String:
@@ -68,11 +70,10 @@ def _mode_name(mode: Int) -> String:
 
 
 @fieldwise_init
-struct ShortPlan(Movable):
+struct ShortPlan[THERE: Bool](Movable):
     """A window with its step, its transform's length and mode: ShortTimeFFT's state."""
 
-    var win: List[C64]
-    var complex_win: Bool
+    var win: ShortWindow[Self.THERE]
     var hop: Int
     var fs: Float64
     var mfft: Int
@@ -103,11 +104,10 @@ struct ShortPlan(Movable):
         return Float32(sqrt64(2.0)) if self.scaling == _SCALE_PSD else Float32(2)
 
     def _nothing(self, first: Int, last: Int) -> Bool:
-        """Whether the window is zero over its samples [first, last)."""
-        for i in range(max(first, 0), min(last, len(self.win))):  # small-loop(a window's samples)
-            if self.win[i].re != 0.0 or self.win[i].im != 0.0:
-                return False
-        return True
+        """Whether the window is zero over its samples [first, last), which reach one of its ends."""
+        var low = max(first, 0)
+        var high = min(last, len(self.win))
+        return low >= high or high <= self.win.first or low >= self.win.last
 
     def before(self) -> Tuple[Int, Int]:
         """(k_min, p_min): the first slice that the signal's start touches."""
@@ -139,9 +139,7 @@ struct ShortPlan(Movable):
 
     def lower_end(self) -> Tuple[Int, Int]:
         var m = len(self.win)
-        var first = 0
-        while first < m and self._nothing(first, first + 1):  # small-loop(a window's leading zeros)
-            first += 1
+        var first = self.win.first
         var k = first - self.mid()
         var q = 0
         while first < m and k <= self.hop:  # small-loop(the slices over the start)
@@ -184,39 +182,15 @@ struct ShortPlan(Movable):
         """fac_magnitude or fac_psd."""
         if scaling == self.scaling:
             return 1.0
-        var re = Float64(0)
-        var im = Float64(0)
-        var power = Float64(0)
-        for i in range(len(self.win)):  # small-loop(a window's samples)
-            re += self.win[i].re
-            im += self.win[i].im
-            power += c64_abs2(self.win[i])
         if scaling == _SCALE_PSD:
-            return 1.0 / sqrt64(m64(power, self.fs))
-        return 1.0 / sqrt64(m64(re, re) + m64(im, im))
+            return 1.0 / sqrt64(m64(self.win.power, self.fs))
+        return 1.0 / sqrt64(m64(self.win.re, self.win.re) + m64(self.win.im, self.win.im))
 
 
 # ---------------------------------------------------------------- the request
 
 
-def _window_of(x: FnArray, what: String) raises -> List[C64]:
-    if x.rank() != 1 or x.count() < 1:
-        raise Error("ValueError: Parameter " + what + " must be 1d, but " + what + ".shape=" + fn_shape_text(x.dims) + "!")
-    var values = mo_complex(x, what)
-    for i in range(len(values)):  # admission: a window's samples
-        if values[i].re - values[i].re != 0.0 or values[i].im - values[i].im != 0.0:
-            raise Error("ValueError: Parameter " + what + " must have finite entries!")
-    return values^
-
-
-def _scaled(values: List[C64], by: Float64) -> List[C64]:
-    var made = List[C64](capacity=len(values))
-    for i in range(len(values)):  # small-loop(a window's samples)
-        made.append(C64(m64(values[i].re, by), m64(values[i].im, by)))
-    return made^
-
-
-def _checked(plan: ShortPlan) raises:
+def _checked[THERE: Bool](plan: ShortPlan[THERE]) raises:
     """The constructor's refusals, in its order."""
     var m = len(plan.win)
     if plan.hop < 1:
@@ -226,7 +200,7 @@ def _checked(plan: ShortPlan) raises:
     if plan.mfft < m:
         raise Error("ValueError: Attribute mfft=" + String(plan.mfft) + " needs to be at least the window length m_num="
                     + String(m) + "!")
-    if plan.one_sided() and plan.complex_win:
+    if plan.one_sided() and plan.win.is_complex:
         raise Error("ValueError: One-sided spectra, i.e., fft_mode='" + _mode_name(plan.mode)
                     + "', are not allowed for complex-valued windows!")
     if plan.mode == SHORT_ONESIDED_2X and plan.scaling == _SCALE_NONE:
@@ -237,25 +211,24 @@ def _checked(plan: ShortPlan) raises:
                     + String(plan.phase) + "!")
 
 
-def _asked(var win: List[C64], complex_win: Bool, hop: Int, q: FnIntPtr, f: FnF64Ptr) -> ShortPlan:
+def _asked[THERE: Bool](var win: ShortWindow[THERE], hop: Int, q: FnIntPtr, f: FnF64Ptr) -> ShortPlan[THERE]:
     """The constructor's words with this window; not scaled yet."""
     var m = len(win)
-    return ShortPlan(win^, complex_win, hop, f[unsafe_offset=0], mo_word(q, 2) if mo_word(q, 3) != 0 else m, mo_word(q, 1), _SCALE_NONE,
-                     mo_word(q, 6) != 0, mo_word(q, 5))
+    return ShortPlan[THERE](win^, hop, f[unsafe_offset=0], mo_word(q, 2) if mo_word(q, 3) != 0 else m, mo_word(q, 1), _SCALE_NONE,
+                            mo_word(q, 6) != 0, mo_word(q, 5))
 
 
-def _held(a: FnIntPtr, q: FnIntPtr, with_window: Bool) raises -> ShortPlan:
-    """The state from an object's arrays: 1 win, 2 settings."""
+def _with_settings[THERE: Bool](var win: ShortWindow[THERE], a: FnIntPtr, q: FnIntPtr) raises -> ShortPlan[THERE]:
+    """The state of an object with its window and its settings, array 2."""
     var s = mo_numbers(mo_array(a, q, 2), String("settings"))
     if len(s) != _SETTINGS or not (s[3] >= 0.0 and s[3] <= 3.0 and s[4] >= 0.0 and s[4] <= 3.0):
         raise Error("ValueError: mojolearn.signal.ShortTimeFFT: settings must be the numbers short_time_fft answered")
-    var win = List[C64](length=1, fill=C64(1.0, 0.0))
-    var complex_win = False
-    if with_window:
-        var wx = mo_array(a, q, 1)
-        win = _window_of(wx, String("win"))
-        complex_win = mo_is_complex(wx)
-    var plan = ShortPlan(win^, complex_win, Int(s[0]), s[1], Int(s[2]), Int(s[3]), Int(s[4]), s[5] != 0.0, Int(s[6]))
+    return ShortPlan[THERE](win^, Int(s[0]), s[1], Int(s[2]), Int(s[3]), Int(s[4]), s[5] != 0.0, Int(s[6]))
+
+
+def _held[THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> ShortPlan[THERE]:
+    """The state from an object's arrays: 1 win, 2 settings."""
+    var plan = _with_settings(ShortWindow[THERE](mo_array(a, q, 1), String("win")), a, q)
     _checked(plan)
     return plan^
 
@@ -263,33 +236,24 @@ def _held(a: FnIntPtr, q: FnIntPtr, with_window: Bool) raises -> ShortPlan:
 # ---------------------------------------------------------------- the constructors
 
 
-def _scale_to(mut plan: ShortPlan, mut dual: List[C64], scaling: Int):
+def _scale_to[THERE: Bool](mut plan: ShortPlan[THERE], mut dual: ShortWindow[THERE], scaling: Int) raises:
     if scaling == _SCALE_NONE or scaling == plan.scaling:
         return
     var by = plan.factor(scaling)
-    plan.win = _scaled(plan.win, by)
-    dual = _scaled(dual, 1.0 / by)
+    plan.win.scale(by)
+    plan.win.look()
+    dual.scale(1.0 / by)
     plan.scaling = scaling
 
 
-def _put_window(mut r: FnResult, which: Int, values: List[C64], is_complex: Bool) raises:
-    if is_complex:
-        r.dtypes[which] = FN_C128
-        put_complex(r, which, values, [len(values)])
-        return
-    var re = List[Float64](capacity=len(values))
-    for i in range(len(values)):  # small-loop(a window's samples)
-        re.append(values[i].re)
-    put_vector(r, which, re)
-
-
-def _plan_fields[DEVICE: Bool](plan: ShortPlan, var dual: List[C64], complex_dual: Bool) raises -> FnResult:
-    """An object's fields; an empty `dual` is the canonical one, and stays empty where the transform has no inverse."""
-    var is_complex = complex_dual
+def _plan_fields[DEVICE: Bool, THERE: Bool](mut plan: ShortPlan[THERE], var dual: ShortWindow[THERE]) raises -> FnResult:
+    """An object's fields; an empty `dual` is the canonical one, and stays empty where the transform has no inverse. Of a call lent a
+    window on the device the two windows stay there; the numbers are made on the host."""
+    var is_complex = dual.is_complex
     if len(dual) == 0:
-        is_complex = plan.complex_win
+        is_complex = plan.win.is_complex
         try:
-            dual = canonical_dual[DEVICE](plan.win, plan.hop)
+            dual = canonical_dual[DEVICE, THERE](plan.win, plan.hop)
         except:
             pass  # (not invertible: `invertible` says so, and istft refuses in SciPy's words)
     var names: List[String] = ["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts",
@@ -298,8 +262,10 @@ def _plan_fields[DEVICE: Bool](plan: ShortPlan, var dual: List[C64], complex_dua
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64, FN_I64, FN_F64, FN_I64, FN_F64, FN_F64, FN_F64, FN_F64, FN_I64, FN_I64,
                              FN_I64, FN_I64, FN_I64, FN_I64, FN_F64, FN_F64, FN_I64, FN_I64]
     var r = FnResult(names^, dtypes^)
-    _put_window(r, 0, plan.win, plan.complex_win)
-    _put_window(r, 1, dual, is_complex)
+    var complex_win = plan.win.is_complex
+    plan.win.put(r, 0, complex_win)
+    swap(plan.win.t.stay, dual.t.stay)  # (one owner of the answers that stay: their order is the fields')
+    dual.put(r, 1, is_complex)
     put_vector(r, 2, [Float64(plan.hop), plan.fs, Float64(plan.mfft), Float64(plan.mode), Float64(plan.scaling),
                       Float64(1) if plan.has_phase else Float64(0), Float64(plan.phase) if plan.has_phase else Float64(0)])
     var period = 1.0 / plan.fs
@@ -332,41 +298,39 @@ def _plan_fields[DEVICE: Bool](plan: ShortPlan, var dual: List[C64], complex_dua
     put_number(r, 17, plan.factor(_SCALE_PSD))
     put_int(r, 18, 1 if plan.one_sided() else 0)
     put_int(r, 19, 1 if len(dual) > 0 else 0)
+    dual.t.give(r)
     return r^
 
 
-def _equal_windows[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+def _equal_windows[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """from_win_equals_dual: the wished window over the norm of its samples a whole number of steps apart."""
-    var wx = mo_array(a, q, 0)
-    var win = _window_of(wx, String("desired_win"))
+    var win = ShortWindow[THERE](mo_array(a, q, 0), String("desired_win"))
     var m = len(win)
     var hop = mo_word(q, 0)
     if hop < 1 or hop > m:
         raise Error("ValueError: Parameter hop=" + String(hop) + " is not an integer between 1 and len(desired_win)="
                     + String(m) + "!")
-    win = unit_combs[DEVICE](win, hop)
+    var dual = unit_combs[DEVICE, THERE](win, hop)
     var scaling = mo_word(q, 4)
-    var plan = _asked(win.copy(), mo_is_complex(wx), hop, q, f)
-    var dual = win^
+    var plan = _asked(twin(dual), hop, q, f)
     if scaling == _SCALE_UNITARY:
         _checked(plan)  # (before the scaling has its name, as SciPy: 'onesided2X' doubles bins, which is not unitary)
         var root = sqrt64(Float64(plan.mfft))
-        plan.win = _scaled(dual, 1.0 / root)
-        dual = _scaled(dual, root)
+        plan.win.scale(1.0 / root)
+        plan.win.look()
+        dual.scale(root)
         plan.scaling = _SCALE_UNITARY
     else:
         _scale_to(plan, dual, scaling)
         _checked(plan)
-    return _plan_fields[DEVICE](plan, dual^, plan.complex_win)
+    return _plan_fields[DEVICE, THERE](plan, dual^)
 
 
-def _made[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+def _made[DEVICE: Bool, THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """27 .. 29: a window, its dual where one is given."""
     var hop = mo_word(q, 0)
-    var win: List[C64]
-    var dual = List[C64]()
-    var complex_win = False
-    var complex_dual = False
+    var win: ShortWindow[THERE]
+    var dual: ShortWindow[THERE]
     if operation == SF_FROM_WINDOW:
         var length = mo_word(q, 7)
         if length < 1:
@@ -374,44 +338,34 @@ def _made[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) r
         if mo_window_form(q) == 0:
             raise Error("ValueError: The window None is no name, number or tuple of them")
         var values = mo_window[DEVICE](a, q, f, length, mo_word(q, 9) != 0, String("ShortTimeFFT"))
-        win = List[C64](capacity=len(values))
-        for i in range(len(values)):  # small-loop(a window's samples)
-            win.append(C64(values[i], 0.0))
+        win = ShortWindow[THERE](FnArray(Int(values.unsafe_ptr()), FN_F64, List[Int](length=1, fill=length)), String("window"))
+        _ = len(values)  # (its words are read above)
+        dual = ShortWindow[THERE](0, False)
         hop = length - mo_word(q, 8)
     else:
         var wx = mo_array(a, q, 0)
-        complex_win = mo_is_complex(wx)
-        win = _window_of(wx, String("win") if operation == SF_FIRST else String("dual_win"))
+        win = ShortWindow[THERE](wx, String("win") if operation == SF_FIRST else String("dual_win"))
         if hop < 1:
             raise Error("ValueError: Parameter hop=" + String(hop) + " is not an integer >= 1!")
         if operation == SF_FROM_DUAL:
-            complex_dual = complex_win
-            var other = canonical_dual[DEVICE](win, hop)
-            swap(win, other)
-            dual = other^
+            dual = canonical_dual[DEVICE, THERE](win, hop)
+            swap(win, dual)
         else:
             var dx = mo_array(a, q, 1)
             if dx.address != 0:
                 if dx.rank() != 1 or dx.count() != len(win):
                     raise Error("ValueError: dual_win.shape=" + fn_shape_text(dx.dims) + " must equal win.shape="
                                 + fn_shape_text(wx.dims) + "!")
-                dual = _window_of(dx, String("dual_win"))
-                complex_dual = mo_is_complex(dx)
-    var plan = _asked(win^, complex_win, hop, q, f)
+                dual = ShortWindow[THERE](dx, String("dual_win"))
+            else:
+                dual = ShortWindow[THERE](0, False)
+    var plan = _asked(win^, hop, q, f)
     _scale_to(plan, dual, mo_word(q, 4))
     _checked(plan)
-    return _plan_fields[DEVICE](plan, dual^, complex_dual)
+    return _plan_fields[DEVICE, THERE](plan, dual^)
 
 
 # ---------------------------------------------------------------- the transforms
-
-
-def _window_words(values: List[C64]) -> List[Float32]:
-    var words = List[Float32](capacity=2 * len(values))
-    for i in range(len(values)):  # small-loop(a window's samples)
-        words.append(Float32(values[i].re))
-        words.append(Float32(values[i].im))
-    return words^
 
 
 def _product(dims: List[Int], first: Int, last: Int) -> Int:
@@ -421,7 +375,7 @@ def _product(dims: List[Int], first: Int, last: Int) -> Int:
     return n
 
 
-def _slice_words(plan: ShortPlan, x: FnArray, axis: Int, q: FnIntPtr) raises -> List[Int64]:
+def _slice_words[THERE: Bool](plan: ShortPlan[THERE], x: FnArray, axis: Int, q: FnIntPtr) raises -> List[Int64]:
     """A forward transform's table (signal/short_fft_run.mojo) for the signal x."""
     var n = x.dims[axis]
     if plan.one_sided() and mo_is_complex(x):
@@ -456,9 +410,9 @@ def _samples(x: FnArray) raises -> FnF32:
     return fn_as_f32(x)
 
 
-def _forward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, power: Bool) raises -> FnResult:
+def _forward[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr, power: Bool) raises -> FnResult:
     """stft, stft_detrend and spectrogram."""
-    var plan = _held(a, q, True)
+    var plan = _held[THERE](a, q)
     var x = mo_array(a, q, 0)
     var x_there = on_device_array(x)
     if x.rank() < 1:
@@ -478,7 +432,7 @@ def _forward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, power: Bool) raises -> FnRe
     var r = mo_one(String("S"), FN_F32 if power and not cross else FN_C64)
     # a float64 input's answer is widened on the host after the run, so it is not left on the device
     var wide = x.dtype == FN_F64 or x.dtype == FN_C128 or (cross and (y.dtype == FN_F64 or y.dtype == FN_C128))
-    var stay = LentAnswers((x_there or y_there) and not wide)
+    var stay = LentAnswers((x_there or y_there or THERE) and not wide)
     var dst = stay.alloc(r, 0, shape)
     var total = _product(shape, 0, len(shape))
     if total == 0:
@@ -487,15 +441,15 @@ def _forward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, power: Bool) raises -> FnRe
     var out_words = total if power and not cross else 2 * total
     var run = ShortRun[DEVICE](stay.there)
     var g = run.table(words.copy())
-    var win = run.numbers(_window_words(plan.win))
+    var win = run.window(plan.win)
     var xs = _samples(x)
     var ys = _samples(y) if cross else FnF32(0, List[Float32]())
-    var spec = short_spectra(run, words, xs.address, lines, win, plan.complex_win, g, x_there)
+    var spec = short_spectra(run, words, xs.address, lines, win, plan.win.is_complex, g, x_there)
     var other = spec
     if cross:
         var more = _slice_words(plan, y, axis, q)
         var gy = run.table(more.copy())
-        other = short_spectra(run, more, ys.address, lines, win, plan.complex_win, gy, y_there)
+        other = short_spectra(run, more, ys.address, lines, win, plan.win.is_complex, gy, y_there)
     var y_out = run.answer(dst, out_words)
     if cross:
         run.each[SU_OUT_CROSS](total, 8 * total, g, spec, other, other, y_out, plan.pair_factor())
@@ -512,9 +466,9 @@ def _forward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, power: Bool) raises -> FnRe
     return r^
 
 
-def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+def _inverse[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """istft."""
-    var plan = _held(a, q, True)
+    var plan = _held[THERE](a, q)
     var s = mo_array(a, q, 0)
     var there = on_device_array(s)
     var rank = s.rank()
@@ -546,15 +500,15 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         raise Error("ValueError: (k1=" + String(k1) + ") - (k0=" + String(k0) + ") = " + String(k1 - k0)
                     + " has to be at least the half the window length " + String(n_min) + "!")
     var dx = mo_array(a, q, 3)
-    var dual: List[C64]
+    var dual: ShortWindow[THERE]
     if dx.address == 0 or dx.count() == 0:
-        dual = canonical_dual[DEVICE](plan.win, plan.hop)  # (not invertible: refused here, in SciPy's words)
+        dual = canonical_dual[DEVICE, THERE](plan.win, plan.hop)  # (not invertible: refused here, in SciPy's words)
     else:
-        dual = _window_of(dx, String("dual_win"))
+        dual = ShortWindow[THERE](dx, String("dual_win"))
         if len(dual) != len(plan.win):
             raise Error("ValueError: dual_win.shape=" + fn_shape_text(dx.dims) + " must equal win.shape=("
                         + String(len(plan.win)) + ",)!")
-        if plan.one_sided() and mo_is_complex(dx):
+        if plan.one_sided() and dual.is_complex:
             raise Error("ValueError: mojolearn.signal.ShortTimeFFT.istft: the inverse of a one-sided spectrum is real, "
                         + "and dual_win is complex")
     # every slice over the sample k0 and those behind it. SciPy's istft starts at the slice k0 // hop for a negative k0, which
@@ -576,7 +530,8 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     for i in range(place, len(lead)):  # small-loop(likewise)
         shape.append(lead[i])
     var r = mo_one(String("x"), FN_F32 if plan.one_sided() else FN_C64)
-    var stay = LentAnswers(there)
+    # (a complex128 S's answer is widened on the host after the run, so it is not left on the device)
+    var stay = LentAnswers(there or (THERE and s.dtype != FN_C128))
     var y = stay.alloc(r, 0, shape)
     var lines = _product(lead, 0, len(lead))
     if lines == 0:
@@ -589,8 +544,7 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     for i in range(len(given)):  # small-loop(a transform's numbers)
         words.append(Int64(given[i]))
     var bins = _samples(s)
-    short_signal[DEVICE](words, bins.address, lines, _window_words(dual), Float32(1.0 / Float64(plan.pair_factor())), y,
-                         there, there)
+    short_signal[DEVICE, THERE](words, bins.address, lines, dual, Float32(1.0 / Float64(plan.pair_factor())), y, there, stay.there)
     _ = len(bins.held)  # (read by the run)
     stay.give(r)
     if s.dtype == FN_C128:
@@ -601,16 +555,17 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 # ---------------------------------------------------------------- the slices' places
 
 
-def _places(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """35 .. 42: whole numbers and times."""
+def _places[THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """35 .. 42: whole numbers and times, made on the host of the settings and of where the window begins and ends."""
     var n = mo_word(q, 0)
     if operation == SF_NEAREST:
-        var held = _held(a, q, False)
+        var held = _with_settings(ShortWindow[False](1, False), a, q)  # (the step alone is read: no window is given)
+        _checked(held)
         var made = mo_one(String("k_p"), FN_I64)
         var below = n // held.hop * held.hop
         put_int(made, 0, below if below == n or mo_word(q, 1) != 0 else below + held.hop)
         return made^
-    var plan = _held(a, q, True)
+    var plan = _held[THERE](a, q)
     if operation == SF_T:
         if n < 1:
             raise Error("ValueError: Parameter n=" + String(n) + " is not a positive integer!")
@@ -664,26 +619,47 @@ def _places(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return made^
 
 
+def _rescaled[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """scale_to."""
+    var plan = _with_settings(ShortWindow[THERE](mo_array(a, q, 0), String("win")), a, q)
+    var dx = mo_array(a, q, 1)
+    var dual: ShortWindow[THERE]
+    if dx.address != 0 and dx.count() > 0:
+        dual = ShortWindow[THERE](dx, String("dual_win"))
+    else:
+        dual = ShortWindow[THERE](0, False)
+    _scale_to(plan, dual, mo_word(q, 4))
+    _checked(plan)
+    return _plan_fields[DEVICE, THERE](plan, dual^)
+
+
+def _on_column[DEVICE: Bool, THERE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """Operations SF_FIRST .. SF_LAST; THERE: a window of the call lies on the device."""
+    if operation <= SF_FROM_WINDOW:
+        return _made[DEVICE, THERE](operation, a, q, f)
+    if operation == SF_FROM_EQUAL:
+        return _equal_windows[DEVICE, THERE](a, q, f)
+    if operation == SF_SCALED:
+        return _rescaled[DEVICE, THERE](a, q)
+    if operation == SF_ISTFT:
+        return _inverse[DEVICE, THERE](a, q)
+    if operation <= SF_SPECTROGRAM:
+        return _forward[DEVICE, THERE](a, q, operation == SF_SPECTROGRAM)
+    return _places[THERE](operation, a, q)
+
+
+def _window_lent(operation: Int, q: FnIntPtr) -> Bool:
+    """Whether a window of the call was lent on the device: its dtype words (module note's REQUEST)."""
+    if operation <= SF_SCALED:
+        return on_device(q[unsafe_offset=54] | q[unsafe_offset=55])
+    if operation == SF_ISTFT:
+        return on_device(q[unsafe_offset=55] | q[unsafe_offset=57])
+    return on_device(q[unsafe_offset=55])
+
+
 def short_time[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """Operations SF_FIRST .. SF_LAST (module note)."""
-    if operation <= SF_FROM_WINDOW:
-        return _made[DEVICE](operation, a, q, f)
-    if operation == SF_FROM_EQUAL:
-        return _equal_windows[DEVICE](a, q, f)
-    if operation == SF_SCALED:
-        var dx = mo_array(a, q, 1)
-        var wx = mo_array(a, q, 0)
-        var s = mo_numbers(mo_array(a, q, 2), String("settings"))
-        if len(s) != _SETTINGS:
-            raise Error("ValueError: mojolearn.signal.ShortTimeFFT: settings must be the numbers short_time_fft answered")
-        var plan = ShortPlan(_window_of(wx, String("win")), mo_is_complex(wx), Int(s[0]), s[1], Int(s[2]), Int(s[3]), Int(s[4]),
-                             s[5] != 0.0, Int(s[6]))
-        var dual = _window_of(dx, String("dual_win")) if dx.address != 0 and dx.count() > 0 else List[C64]()
-        _scale_to(plan, dual, mo_word(q, 4))
-        _checked(plan)
-        return _plan_fields[DEVICE](plan, dual^, mo_is_complex(dx))
-    if operation == SF_ISTFT:
-        return _inverse[DEVICE](a, q)
-    if operation <= SF_SPECTROGRAM:
-        return _forward[DEVICE](a, q, operation == SF_SPECTROGRAM)
-    return _places(operation, a, q)
+    comptime if DEVICE:
+        if _window_lent(operation, q):
+            return _on_column[DEVICE, True](operation, a, q, f)
+    return _on_column[DEVICE, False](operation, a, q, f)

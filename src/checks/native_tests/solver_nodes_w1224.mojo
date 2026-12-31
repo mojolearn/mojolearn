@@ -121,6 +121,7 @@ def _rows() raises:
     _same(solver_row("integrate.odeint").holds, SOLVER_HOLDS_INTERVALS, "integrate.odeint")
     _same(solver_row("dae.solve_dae").holds, SOLVER_HOLDS_STEPS, "dae.solve_dae")
     _same(solver_row("dde.solve_dde").holds, SOLVER_HOLDS_STEPS, "dde.solve_dde")
+    _same(solver_row("cde.cdeint").holds, SOLVER_HOLDS_STEPS, "cde.cdeint")
     _same(solver_row("dae.consistent_initial_conditions").holds, SOLVER_HOLDS_ANSWER, "the consistent start")
     _same(solver_row("sparse.linalg.cg").holds, SOLVER_HOLDS_ANSWER, "sparse.linalg.cg")
     _same(solver_row("optimize.minimize").holds, SOLVER_HOLDS_ANSWER, "optimize.minimize")

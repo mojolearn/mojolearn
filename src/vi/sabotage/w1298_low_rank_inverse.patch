@@ -1,0 +1,10 @@
+diff --git a/vi/scale_cells.mojo b/vi/scale_cells.mojo
+--- a/vi/scale_cells.mojo
++++ b/vi/scale_cells.mojo
+@@ -70,5 +70,5 @@
+     var b = w.unsafe_offset(vs(spec, VO_BW) + i * r)
+     for k in range(r):  # small-loop(the rank)
+-        b[unsafe_offset=k] = div(row[unsafe_offset=k], square)
++        b[unsafe_offset=k] = div(row[unsafe_offset=k], d)  # SABOTAGE (w1298-low-rank-inverse)
+     opt_cholesky_solve(w.unsafe_offset(vs(spec, VO_M)), r, b)
+     w[unsafe_offset=vs(spec, VO_DG) + i] = div(sub(Float32(1), opt_dot(row, b, r)), square)
