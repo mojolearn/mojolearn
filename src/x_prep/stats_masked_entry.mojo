@@ -56,8 +56,7 @@ scoreatpercentile hdquantiles hdmedian.
 THE GPU PATH. One x_prep program reads the arrays; a filled array stays on the device for the function that reads it
 (x_prep/stats_masked_run.mojo), ks_2samp's two for the scorecard's entry too. An array lent on the device is read there: the entry gives
 every function a hand-off word for it (x_prep/stats_lent.mojo; float32 widened there for a function of binary64), and its answers stay
-there (`MaskedCall.lends`, `_Ask.give`), but for mannwhitneyu's, which the host puts together from two tests' numbers, and the mapping
-that count_tied_groups answers, whose keys are numbers it found.
+there (`MaskedCall.lends`, `_Ask.give`), but for the mapping that count_tied_groups answers, whose keys are numbers it found.
 
 CARE: everything here runs once per call. State: none: a second binary compiling this file holds nothing."""
 from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dmul, dsub, dw
@@ -72,7 +71,6 @@ from core.native_descriptor_call import native_descriptor_call, native_descripto
 from core.result_array import RESULT_LAYOUT_DEVICE, ResultArray, ResultNesting
 from core.result_store import result_at, result_field, result_release
 from core.special_d64 import sd_ndtri
-from core.tails64 import TAIL_TWO_SIDED, normal_p
 from x_prep.axis_plan import _Plan, _count, _plan_of
 from x_prep.fn_prog_run import fn_prog_run_kept, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_sel
@@ -80,7 +78,7 @@ from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_ORDER_GATHER
 from x_prep.stats_entry import (
     STATS_FN_ADDRESSES, STATS_FN_FLOATS, STATS_FN_INTS, STATS_FN_MANNWHITNEYU, STATS_FN_METHOD_ASYMPTOTIC, STATS_FN_TTEST_1SAMP,
-    STATS_FN_TTEST_IND, STATS_FN_TTEST_REL, stats_fn_entry_v1,
+    STATS_FN_TTEST_IND, STATS_FN_TTEST_REL, STATS_FN_U_SMALLER, stats_fn_entry_v1,
 )
 from x_prep.scorecard_table import KsLentSamples, ks_there, ks_two_sample_plan
 from x_prep.stats_finish import FI_ANY, FI_GATE
@@ -805,12 +803,6 @@ def _limited(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
 # ================================================================================================ tests of one and two samples
 
 
-def _number_of(handle: Int, name: String) raises -> _F64P:
-    """The one float64 of field `name` of a RESULT, where it lies."""
-    var held = result_at(handle)
-    return _F64P(unsafe_from_address=Int(held[].arrays[result_field(held, name)].data.unsafe_ptr()))
-
-
 def _need_pairs(x: Int, y: Int, who: String) raises:
     if x != y:
         raise Error("ValueError: " + who + ": x and y must have the same number of values (their masks counted), got " + String(x)
@@ -856,45 +848,15 @@ def _t_tests(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         asked = STATS_FN_MANNWHITNEYU
         ask.q[10] = STATS_FN_METHOD_ASYMPTOTIC
         ask.q[11] = q[unsafe_offset=_Q_ONE]
+        ask.q[12] = STATS_FN_U_SMALLER
+        if xa.count() == 0 or ya.count() == 0:
+            raise Error("ValueError: mannwhitneyu: `x` and `y` must be of nonzero size.")
     elif operation == MA_FN_TTEST_REL:
         asked = STATS_FN_TTEST_REL
     else:
         ask.q[11] = q[unsafe_offset=_Q_ONE]
     var union = operation == MA_FN_TTEST_REL and _same(xa.dims, ya.dims)
-    if not whitney:
-        _give(result, _filled_call(stats_fn_entry_v1, asked, ask, _TT_POLICY, 0, 1 if one else 2, union, False, a, q, _Blanks(plans^)))
-        return
-    # both samples' counts decide the smaller U: the filling program always runs
-    var m = MaskedCall()
-    var x = m.array(a, q, 0, False)
-    var y = m.array(a, q, 1, False)
-    if x.count == 0 or y.count == 0:
-        raise Error("ValueError: mannwhitneyu: `x` and `y` must be of nonzero size.")
-    _ = m.filled(x, -1, False)
-    _ = m.filled(y, -1, False)
-    m.run()
-    ask.a[0] = m.words[0]
-    ask.a[1] = m.words[1]
-    ask.q[_TT_POLICY] = _NP_OMIT
-    var handle = native_descriptor_call(stats_fn_entry_v1, asked, ask.a, ask.q, ask.f)
-    var missing = m.missing(0) + m.missing(1)
-    var pairs = Float64(m.counted(0) * m.counted(1))
-    if missing > 0:
-        _missing_everywhere(handle)
-    elif q[unsafe_offset=_Q_ONE] != 0 and _number_of(handle, "statistic")[] == 0.5 * pairs:
-        # U is its mean: SciPy's module takes the half off all the same, |0 - 1/2| over the deviation, where stats' continuity term is 0
-        # there. The test of the greater alternative has that score: it takes the half off whatever U is
-        ask.q[6] = 2
-        var beside = native_descriptor_call(stats_fn_entry_v1, asked, ask.a, ask.q, ask.f)
-        var score = _number_of(beside, "zstatistic")[]
-        _number_of(handle, "zstatistic")[] = score
-        _number_of(handle, "pvalue")[] = normal_p(score, TAIL_TWO_SIDED)
-        result_release(beside)
-    m.keep()
-    if missing == 0:
-        var u = _number_of(handle, "statistic")
-        u[] = min(u[], pairs - u[])
-    _give(result, handle)
+    _give(result, _filled_call(stats_fn_entry_v1, asked, ask, _TT_POLICY, 0, 1 if one else 2, union, False, a, q, _Blanks(plans^)))
 
 
 def _pairs(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
