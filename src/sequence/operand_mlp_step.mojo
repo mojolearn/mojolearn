@@ -77,9 +77,10 @@ tensor.
     and of a column's 32 differ: the W of the input gradient is then not the W the forward multiplied by, but the format's
     other rounding of the one master. That is what the format gives a transposed operand, and it is the backward's rule here.
   * HOW THE STEP HOLDS THEM: one after the other, in one buffer a tensor sized for either (codes, then the scale bytes). The
-    forward's packing of a layer is used up when its product is enqueued, so the backward writes its own over it; a tensor read
-    by its columns is transposed first (`OP_AG_TRANSPOSE`, the words as they are), and packed by the one pack. A predict
-    packs W once, by its columns, and never the other way.
+    forward's packing of a layer is used up when its product is enqueued, so the backward writes its own over it. A tensor read
+    by its columns is packed from its float32 words where they lie: the one pack reads a block down a column (`mx_pack_block`'s
+    TURNED), so there is no transpose and no second float32 copy. A predict packs W once, by its columns, and never the
+    other way.
   * A row of A is rounded by itself, so a row's prediction does not depend on the other rows of the call, as it does with one
     scale a tensor. An MXFP4 row of an odd count is multiplied with the 0 that ends its last byte.
   * A NaN. E4M3 and E5M2 have a NaN: only that element is one. E2M1 has none: a NaN makes the scale of ITS BLOCK NaN, so its 32
@@ -147,9 +148,9 @@ their followers and L column means; no wait (but between the slices of a product
 column, 2^30 for an integer format: gemm/launch_slices.mojo), no host read, no executor buffer after the first batch (the code and scale
 words are taken once a fit at the batch size and again only if a held-out chunk is larger; a launch names them through
 views, which own nothing). An inference chunk: L packs of its activations and L products, and L packs of the weights
-for the first chunk only. A predict takes no gradient buffer. With blocks a pack is one launch, not five; a batch has 2 L of
-the forward, 4 L - 2 of the backward and at most 3 L transposes before them (none for a tensor of one row or column). The
-other formats pay nothing for it: the choice is `BLOCKS`, at compile time.
+for the first chunk only. A predict takes no gradient buffer. With blocks a pack is one launch, not five, in either
+orientation; a batch has 2 L of the forward and 4 L - 2 of the backward. The other formats pay nothing for it: the choice is
+`BLOCKS`, at compile time.
 
 STATE: the executor buffers below, owned by the executor the fit or the predict runs on and freed with it. Serial by
 nature: the per-layer driver loops; every launch is one thread a cell, a run or an element."""
@@ -166,7 +167,7 @@ nature: the per-layer driver loops; every launch is one thread a cell, a run or 
 # layer's derivative rule is this repository's own (sequence/mlp.mojo, after scikit-learn's _multilayer_perceptron.py
 # as that file cites it). No MAX source, MAX documentation, MAX quantization, mixed-precision, FP8 or training code, or
 # other MAX-licensed material was read.
-from autograd.tape import Tape, Tensor, _transpose
+from autograd.tape import Tape, Tensor
 from core.device_lent import device_view
 from core.hostptr import u32_ptr
 # THE FORMATS ARE ONE TABLE (lane w972, 2026-12-27): core/operand_formats.mojo has a row a format (its spelling, its
@@ -339,21 +340,24 @@ def _held_words(blocks: Bool, kind: Int, rows: Int, cols: Int) -> Int:
     return _code_words(operand_bytes(kind, rows * cols))
 
 
-def _pack_rows_device[KIND: Int](ex: DeviceExec, codes: FP, scales: FP, x: FP, rows: Int, cols: Int) raises:
+def _pack_rows_device[KIND: Int, TURNED: Bool](
+    ex: DeviceExec, codes: FP, scales: FP, x: FP, rows: Int, cols: Int
+) raises:
     """THE block pack's one launch (gemm/mx_device.mojo `mx_pack_enqueue`), enqueued on the executor's queue."""
     var codes_view = device_view[DType.uint8](ex.ctx, Int(codes), rows * mx_code_bytes(KIND, cols))
     var scales_view = device_view[DType.uint8](ex.ctx, Int(scales), rows * mx_blocks(cols))
     var x_view = device_view[DType.uint32](ex.ctx, Int(x), rows * cols)
-    mx_pack_enqueue[KIND](ex.ctx, codes_view, scales_view, x_view, rows, cols, True)
+    mx_pack_enqueue[KIND, TURNED](ex.ctx, codes_view, scales_view, x_view, rows, cols, True)
 
 
-def _pack_rows[E: Exec, //, KIND: Int](mut ex: E, codes: FP, x: FP, rows: Int, cols: Int) raises:
-    """The rows x cols float32 words at `x` packed by rows, a scale every 32 elements of a row."""
+def _pack_rows[E: Exec, //, KIND: Int, TURNED: Bool](mut ex: E, codes: FP, x: FP, rows: Int, cols: Int) raises:
+    """`rows` rows of `cols` float32 elements packed, a scale every 32 elements of a row. They lie at `x` by rows, or with
+    TURNED as the columns of a matrix of `cols` rows of `rows` words."""
     var scales = codes.unsafe_offset(_scales_at(KIND, rows, cols))
     comptime if E.IS_DEVICE:
-        _pack_rows_device[KIND](rebind[DeviceExec](ex), codes, scales, x, rows, cols)
+        _pack_rows_device[KIND, TURNED](rebind[DeviceExec](ex), codes, scales, x, rows, cols)
     else:
-        mx_pack_host_run[KIND](Int(codes), Int(scales), Int(x), rows, cols, True)
+        mx_pack_host_run[KIND, TURNED](Int(codes), Int(scales), Int(x), rows, cols, True)
 
 
 def _product_rows_device[KA: Int, KB: Int](ex: DeviceExec, c: FP, a: FP, b: FP, m: Int, n: Int, k: Int) raises:
@@ -416,10 +420,6 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
     var first: FP
     var second: FP
     var top: FP
-    #: BLOCKS: the float32 words of a layer's weights with rows and columns exchanged, and of a batch's activations or
-    #: gradient (written before each is packed)
-    var turned: FP
-    var turned_rows: FP
 
     def __init__(out self):
         self.rows = 0
@@ -433,24 +433,18 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
         self.first = dummy_ptr()
         self.second = dummy_ptr()
         self.top = dummy_ptr()
-        self.turned = dummy_ptr()
-        self.turned_rows = dummy_ptr()
 
     def _hold[E: Exec, //, KIND: Int, TURNED: Bool](
-        self, mut ex: E, codes: FP, scale: FP, x: FP, rows: Int, cols: Int, turned: FP
+        self, mut ex: E, codes: FP, scale: FP, x: FP, rows: Int, cols: Int
     ) raises:
         """The rows x cols float32 tensor at `x` packed into `codes`. One scale a tensor: its scale word at `scale`, and every
-        product reads the same codes by its strides. BLOCKS: packed by its rows, or with TURNED by its columns (the
-        tensor transposed into the words at `turned`, then packed by rows): the orientation of the product that follows."""
+        product reads the same codes by its strides. BLOCKS: packed by its rows, or with TURNED by its columns: the
+        orientation of the product that follows."""
         comptime if Self.BLOCKS:
             comptime if TURNED:
-                var source = x
-                if rows > 1 and cols > 1:  # (a single row or column is the same words either way)
-                    _transpose(ex, turned, x, rows, cols, True)
-                    source = turned
-                _pack_rows[KIND](ex, codes, source, cols, rows)
+                _pack_rows[KIND, True](ex, codes, x, cols, rows)
             else:
-                _pack_rows[KIND](ex, codes, x, rows, cols)
+                _pack_rows[KIND, False](ex, codes, x, rows, cols)
         else:
             _pack[KIND](ex, codes, scale, x, rows * cols, self.first, self.second, self.top)
 
@@ -486,7 +480,6 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
         comptime FWD = operand_format_forward(Self.FORMAT)
         var L = net.n_layers()
         var largest = 1
-        var widest = 1
         for j in range(L):  # driver-loop: over layers
             var fi = net.sizes[j]
             var fo = net.sizes[j + 1]
@@ -505,16 +498,13 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
                         + String(j) + " has " + String(fi) + " inputs and " + String(fo) + " outputs at " + String(B)
                         + " rows a batch. Use a narrower layer or a smaller batch_size, or operand_format='float32'")
             largest = max(largest, max(B * fi, max(B * fo, fi * fo)))
-            widest = max(widest, fi * fo)
         if self.rows > 0:
             # a larger chunk than the buffers hold: give the old ones back (queued launches that read them still run
             # first: sequence/exec_trait.mojo `free`)
             for j in range(len(self.a_codes)):  # driver-loop: over layers
                 ex.free(self.a_codes[j])
                 ex.free(self.w_codes[j])
-            comptime if Self.BLOCKS:
-                ex.free(self.turned)
-            else:
+            comptime if not Self.BLOCKS:
                 ex.free(self.scales)
                 comptime if E.IS_DEVICE:
                     ex.free(self.first)
@@ -528,9 +518,7 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             self.a_codes.append(ex.alloc(_held_words(Self.BLOCKS, FWD, B, fi)))
             self.w_codes.append(ex.alloc(_held_words(Self.BLOCKS, FWD, fi, fo)))
         self.weights_packed = False
-        comptime if Self.BLOCKS:
-            self.turned = ex.alloc_unfilled(widest)
-        else:
+        comptime if not Self.BLOCKS:
             self.scales = ex.alloc(_SCALES * L)
             comptime if E.IS_DEVICE:
                 self.first = ex.alloc(operand_first_count(largest))
@@ -551,13 +539,6 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
         self.g_codes.clear()
         self.dz.clear()
         var L = net.n_layers()
-        comptime if Self.BLOCKS:
-            var widest = 1
-            for j in range(L + 1):  # driver-loop: over the layers' widths
-                widest = max(widest, net.sizes[j])
-            if self.gradient_rows > 0:
-                ex.free(self.turned_rows)
-            self.turned_rows = ex.alloc_unfilled(B * widest)
         for j in range(L):  # driver-loop: over layers
             self.g_codes.append(ex.alloc(_held_words(Self.BLOCKS, GRAD, B, net.sizes[j + 1])))
             if j + 1 < L:
@@ -582,10 +563,10 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             var weights = P.unsafe_offset(net.w_off(j))
             if pack_weights:
                 self._hold[FWD, True](
-                    ex, self.w_codes[j], scale_at.unsafe_offset(_SCALE_W), weights, fi, fo, self.turned
+                    ex, self.w_codes[j], scale_at.unsafe_offset(_SCALE_W), weights, fi, fo
                 )
             self._hold[FWD, False](
-                ex, self.a_codes[j], scale_at.unsafe_offset(_SCALE_A), acts[j], B, fi, self.turned
+                ex, self.a_codes[j], scale_at.unsafe_offset(_SCALE_A), acts[j], B, fi
             )
             # the float32 launch's arguments (sequence/mlp_fit.mojo `mlp_forward`: gemm_epi EPI_BIAS_ACT), its product
             # taken from the codes: Z into acts[j + 1], then the follower on the stored words
@@ -645,12 +626,12 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             if j < L - 1:  # an if, never a pointer ternary
                 g = self.dz[j]
             self._hold[GRAD, True](
-                ex, self.g_codes[j], scale_at.unsafe_offset(_SCALE_G), g, B, fo, self.turned_rows
+                ex, self.g_codes[j], scale_at.unsafe_offset(_SCALE_G), g, B, fo
             )
             comptime if Self.BLOCKS:
                 # A by its columns (the forward read it by rows: its product of this layer is done with the buffer)
                 self._hold[FWD, True](
-                    ex, self.a_codes[j], scale_at.unsafe_offset(_SCALE_A), acts[j], B, fi, self.turned_rows
+                    ex, self.a_codes[j], scale_at.unsafe_offset(_SCALE_A), acts[j], B, fi
                 )
             # dW = (A^T . G + alpha W) / B: the float32 launch's arguments (autograd/tape.mojo `_linear_vjp` edge 1:
             # gemm_epi EPI_L2GRAD), the activations read transposed through their strides
@@ -705,10 +686,10 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
                 comptime if Self.BLOCKS:
                     # G and W by their rows, over the codes the two products before this one read
                     self._hold[GRAD, False](
-                        ex, self.g_codes[j], scale_at.unsafe_offset(_SCALE_G), g, B, fo, self.turned_rows
+                        ex, self.g_codes[j], scale_at.unsafe_offset(_SCALE_G), g, B, fo
                     )
                     self._hold[FWD, False](
-                        ex, self.w_codes[j], scale_at.unsafe_offset(_SCALE_W), weights, fi, fo, self.turned
+                        ex, self.w_codes[j], scale_at.unsafe_offset(_SCALE_W), weights, fi, fo
                     )
                 self._times[GRAD, FWD](
                     ex, x.p2, self.g_codes[j], self.w_codes[j], scale_at.unsafe_offset(_SCALE_G), scale_at.unsafe_offset(_SCALE_W),

@@ -234,7 +234,7 @@
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1048576, 1048576]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [100.0, 100.0]}, {"key": "sample_weight", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [1048576]}]}]},
   {"lane": "identity.mlp-lbfgs.fp8-refused", "old_case": "lane w987: 'lbfgs' with fp8 operands", "profile": "identity",
-   "note": "MLPRegressor(solver='lbfgs', operand_format='fp8').fit is refused in words: the operands keep 4 and 3 significant bits, so a gradient can be wrong by 1/16 + 1/8 = 0.1875 of its size, above the 0.05 at which the difference of two gradients still tells the curvature. Fault arm: w987-lbfgs-any-format (the fit is served).",
+   "note": "MLPRegressor(solver='lbfgs', operand_format='fp8').fit is refused in words: a tensor's largest number, just under 2 times its power of two, is held to 1.75 in E4M3 and in E5M2, 1/8 of itself away, so a gradient can be wrong by 1/8 + 1/8 = 0.25 of its size, above the 0.05 at which the difference of two gradients still tells the curvature. Fault arm: w987-lbfgs-any-format (the fit is served).",
    "estimator": "MLPRegressor", "fit": false, "expect_refusal": "solver='lbfgs' does not take operand_format='fp8'",
    "construct": {"hidden_layer_sizes": 1, "solver": "lbfgs", "max_iter": 200, "random_state": 0, "operand_format": "fp8"},
    "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}]}]},

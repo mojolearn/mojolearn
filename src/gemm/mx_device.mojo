@@ -22,7 +22,7 @@ from gemm.mx_cells import (
 comptime MX_TPB = 256
 
 
-def mx_pack_kernel[ELEMENT: Int](
+def mx_pack_kernel[ELEMENT: Int, TURNED: Bool](
     codes: MutPointer[UInt8, MutAnyOrigin],
     scales: MutPointer[UInt8, MutAnyOrigin],
     x: MutPointer[UInt32, MutAnyOrigin],
@@ -30,13 +30,18 @@ def mx_pack_kernel[ELEMENT: Int](
     cols_in: Int32,
     limit: UInt32,
 ):
-    """Block b of the tensor, counted along its rows: one thread a block."""
+    """Block b of the tensor, counted along its rows: one thread a block. TURNED (`mx_pack_block`): counted down the rows, the
+    first block of each, then the second, so that neighbouring threads read neighbouring words of x."""
     var b = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if b >= Int(blocks_in):
         return
     var cols = Int(cols_in)
     var across = mx_blocks(cols)
-    mx_pack_block[ELEMENT](codes, scales, x, b // across, b % across, cols, limit)
+    comptime if TURNED:
+        var rows = Int(blocks_in) // across
+        mx_pack_block[ELEMENT, True](codes, scales, x, b % rows, b // rows, cols, limit, rows)
+    else:
+        mx_pack_block[ELEMENT](codes, scales, x, b // across, b % across, cols, limit)
 
 
 def mx_unpack_kernel[ELEMENT: Int](
@@ -57,14 +62,16 @@ def mx_unpack_kernel[ELEMENT: Int](
     values.unsafe_store(i, mx_unpack_at[ELEMENT](codes, row * mx_code_bytes(ELEMENT, cols), col, scale))
 
 
-def mx_pack_enqueue[ELEMENT: Int](
+def mx_pack_enqueue[ELEMENT: Int, TURNED: Bool = False](
     ctx: DeviceContext, mut codes: DeviceBuffer[DType.uint8], mut scales: DeviceBuffer[DType.uint8],
     mut x: DeviceBuffer[DType.uint32], rows: Int, cols: Int, saturate: Bool,
 ) raises:
     """THE block-scaled pack's one launch, enqueued (the caller waits, and keeps the three buffers until then): by
-    `mx_pack_native` below and by the products of block-scaled rows (gemm/operand_device.mojo `mx_rows_gemm_native`)."""
+    `mx_pack_native` below, by the products of block-scaled rows (gemm/operand_device.mojo `mx_rows_gemm_native`) and by the
+    perceptrons' step (sequence/operand_mlp_step.mojo). `rows` rows of `cols` elements are packed; TURNED: x holds them as
+    its columns, `cols` rows of `rows` words."""
     var blocks = rows * mx_blocks(cols)
-    ctx.enqueue_function[mx_pack_kernel[ELEMENT]](
+    ctx.enqueue_function[mx_pack_kernel[ELEMENT, TURNED]](
         codes.unsafe_ptr(), scales.unsafe_ptr(), x.unsafe_ptr(), Int32(blocks), Int32(cols),
         UInt32(mx_limit(ELEMENT, saturate)),
         grid_dim=((blocks + MX_TPB - 1) // MX_TPB, 1, 1),
