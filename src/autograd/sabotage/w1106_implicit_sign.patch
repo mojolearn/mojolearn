@@ -1,9 +1,8 @@
 diff --git a/metricsfn/rules_likelihood.mojo b/metricsfn/rules_likelihood.mojo
 --- a/metricsfn/rules_likelihood.mojo
 +++ b/metricsfn/rules_likelihood.mojo
-@@ -492,4 +492,4 @@
-         by_x = part if by_x < 0 else s.p.add(by_x, part)
+@@ -506,3 +506,3 @@
+     by_x = s.p.matmul(inverse, by_x)
 -    by_x = s.p.scale(by_x, Float32(-1))
 +    by_x = s.p.scale(by_x, Float32(1))  # SABOTAGE w1106-implicit-sign (lane w1106): the implicit function theorem without its minus
      if s.side == 1:
-         # the Newton step from the estimate: 0 at a stationary point

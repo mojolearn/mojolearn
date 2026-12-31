@@ -115,7 +115,7 @@ def _still(mut s: RuleStatement, text: String, names: List[String], values: List
     return s.hold(made)
 
 
-def _log_sum(mut s: RuleStatement, each: Int, weights: Int, more: Int) raises -> Int:
+def series_log_sum(mut s: RuleStatement, each: Int, weights: Int, more: Int) raises -> Int:
     """The logarithm of the sum of weights * exp(each) (`weights` -1: 1) over the last `more` axes, without them; the greatest
     term is taken out first, so nothing leaves the float32 range."""
     var axes = List[Int]()
@@ -215,17 +215,24 @@ def _density(call: RuleCall, mut s: RuleStatement, law: String, logs: Bool) rais
 
 
 # ------------------------------------------------------------------------------------------------ studentized_range
-def _range(mut s: RuleStatement, q: Int, k: Int, v: Int) raises -> Int:
-    """The log density of the studentized range at q > 0 (module note)."""
-    var df = _wide(s, v, 2)
+def chi_places(mut s: RuleStatement, df: Int, mut steps: Int) raises -> Int:
+    """Ninety-six places x of log s, s the root of a chi-square variable over its `df` degrees (df's axes, an axis of the places
+    before its last one), and `steps` the logarithms of dx / dw there: x = w + 1 - e^-w. The density of x is proportional to
+    exp(df (x - expm1(2 x) / 2)). (Dunnett's test reads them too: metricsfn/rules_samples_last.mojo.)"""
     var column = s.p.reshape(_counting(s.p, _RANGE_PLACES), [_RANGE_PLACES, 1])
-    # x = log s at 96 places, x = w + 1 - e^-w, and the logarithm of dx / dw
     var places = String("T=10/sqrt(2*v);L=-(40/v+T);H=where(lt(T,2.3),T,2.3);A=0.5*L;B=-log(1-L);F=where(gt(A,B),A,B);w=F+(H-F)*i/")
     places += String(_RANGE_PLACES - 1) + ";E=exp(-w);"
     var by: List[String] = [String("v"), String("i")]
     var at: List[Int] = [df, column]
-    var logs = _still(s, places + "w+1-E", by, at)
-    var steps = _still(s, places + "log(1+E)", by, at)
+    steps = _still(s, places + "log(1+E)", by, at)
+    return _still(s, places + "w+1-E", by, at)
+
+
+def _range(mut s: RuleStatement, q: Int, k: Int, v: Int) raises -> Int:
+    """The log density of the studentized range at q > 0 (module note)."""
+    var df = _wide(s, v, 2)
+    var steps = -1
+    var logs = chi_places(s, df, steps)
     var half = _still(s, String("0.2*y"), [String("y")], [_counting(s.p, _RANGE_HALF)])
     var counted = _still(s, String("where(eq(y,0),0.2,0.4)"), [String("y")], [half])
     # (Phi(y + c) - Phi(y - c) for a small c by its series; y >= 0, so both are upper tails)
@@ -234,8 +241,8 @@ def _range(mut s: RuleStatement, q: Int, k: Int, v: Int) raises -> Int:
     var each = s.formula(text, [String("q"), String("k"), String("v"), String("x"), String("d"), String("y")],
                          [_wide(s, q, 2), _wide(s, k, 2), df, logs, steps, half])
     var over = s.formula(String("v*(x-0.5*expm1(2*x))+d"), [String("v"), String("x"), String("d")], [df, logs, steps])
-    var top = _log_sum(s, each, counted, 2)
-    var under = _log_sum(s, over, -1, 2)
+    var top = series_log_sum(s, each, counted, 2)
+    var under = series_log_sum(s, over, -1, 2)
     return s.formula(String("log(0.15915494309189535*k*(k-1))+t-u"), [String("k"), String("t"), String("u")], [k, top, under])
 
 
@@ -305,7 +312,7 @@ def _unit_stable(mut s: RuleStatement, x: Int, beta: Int) raises -> Int:
     values.append(places)
     values.append(weights)
     var each = s.formula(String(_ENDS) + _UNIT_ANGLE + _WEIGHED + "+log(q)+log(r)+o", names, values)
-    var total = _log_sum(s, each, -1, 1)
+    var total = series_log_sum(s, each, -1, 1)
     return s.formula(String("0.4515827052894549+t-log(b)"), [String("t"), String("b")], [total, size])  # (log(pi / 2))
 
 
@@ -339,7 +346,7 @@ def _stable(mut s: RuleStatement, z: Int, alpha: Int, beta: Int) raises -> Int:
     values.append(places)
     values.append(weights)
     var each = s.formula(String(_ENDS) + _ANGLE + _WEIGHED + "+log(q)+log(r)+o", names, values)
-    var total = _log_sum(s, each, -1, 1)
+    var total = series_log_sum(s, each, -1, 1)
     var far = s.formula(String("log(0.3183098861837907*a*W/abs(a-1))-Z+t"), [String("a"), String("W"), String("Z"), String("t")],
                         [alpha, width, size, total])
     # next to z = 0: (1 / (pi alpha)) int e^(u / alpha - e^u) cos(z e^(u / alpha) - bend e^u) du
