@@ -46,7 +46,7 @@ from operators.words import (
 )
 from spectral.seam_sparse_linalg import seam_sparse_linalg
 from spectral.sparse_linalg_request import (
-    SPARSE_SOLVE_A, SPARSE_SOLVE_A_RANK, SPARSE_SOLVE_B_DTYPE, SPARSE_SOLVE_BICGSTAB, SPARSE_SOLVE_CG, SPARSE_SOLVE_DTYPE,
+    SPARSE_SOLVE_A_RANK, SPARSE_SOLVE_B_DTYPE, SPARSE_SOLVE_BICGSTAB, SPARSE_SOLVE_CG, SPARSE_SOLVE_DTYPE,
     SPARSE_SOLVE_GMRES, SPARSE_SOLVE_M, SPARSE_SOLVE_M_DTYPE, SPARSE_SOLVE_M_RANK, SPARSE_SOLVE_MINRES, SPARSE_SOLVE_X0,
     SPARSE_SOLVE_X0_DTYPE, SPARSE_SOLVE_X0_RANK, sparse_solve_addresses, sparse_solve_floats, sparse_solve_ints,
 )
@@ -420,7 +420,8 @@ def _described_hierarchy(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int
     var one: List[String] = [String("complexity")]
     var dtypes: List[Int] = [FN_F64]
     var fields = FnResult(one^, dtypes^)
-    fn_lent[DType.float64](fields.alloc(0, List[Int]()), 1)[0] = Float64(total) / Float64(max(counts[0], 1))
+    var answer = fn_lent[DType.float64](fields.alloc(0, List[Int]()), 1)
+    answer[0] = Float64(total) / Float64(max(counts[0], 1))
     return fields.mint()
 
 

@@ -565,8 +565,8 @@ def multigrid_setup[DEVICE: Bool](var a: MgCsr, ask: MgAsk) raises -> List[UInt3
         else:
             level.run.run[MG_WEIGH_JACOBI](n, n, level.q)
         var weights = level.run.ints(level.at.weight, n)
-        factors.extend(Span(mg_factors(ask.before, ask.iterations, ask.degree, ask.smoother_omega, rho)))
-        factors.extend(Span(mg_factors(ask.after, ask.iterations, ask.degree, ask.smoother_omega, rho)))
+        factors.extend(mg_factors(ask.before, ask.iterations, ask.degree, ask.smoother_omega, rho))
+        factors.extend(mg_factors(ask.after, ask.iterations, ask.degree, ask.smoother_omega, rho))
         nodes.append(a.words())
         nodes.append(operator_diagonal(Int(weights.unsafe_ptr()), n))
         _ = len(weights)  # read through its address above
