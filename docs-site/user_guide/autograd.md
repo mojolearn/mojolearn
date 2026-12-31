@@ -562,6 +562,25 @@ For a custom objective, capture a scalar loss as the one output, include target 
 program inputs, and call `fit(X, y, optimizer=opt, loss="output")`. Inputs must have equal sample
 counts on their first axis; minibatches preserve the remaining dimensions.
 
+Two parameters of `fit` have similar names and different purposes:
+
+- `checkpoint_every` saves training progress to a file for recovery: every that many batches `fit` writes
+  `checkpoint_path`, and `Session.load_training` with another `fit` continues at the next batch.
+- `recompute_every` trades more computation for less activation memory: the step keeps about every that many-th activation
+  and computes the ones between again in the backward pass. With `recompute_every=0`, `fit` chooses: a run of nine or
+  more consecutive operations keeps about every k-th activation, k being the square root of the run's length rounded up
+  (every 4th of 16), and a shorter run keeps them all.
+
+```python
+# in the session above, while it is open
+model.fit(X, targets=y.reshape(-1, 1), optimizer=opt, loss="mse", epochs=20, batch_size=32,
+          checkpoint_every=100, checkpoint_path="train.ckpt",    # recovery: a file every 100 batches
+          recompute_every=0)                                     # memory: recompute activations, the stride chosen by fit
+```
+
+The trained parameters are the same numbers with and without `recompute_every`. It has no effect on a step with a random
+operation such as dropout, which keeps every activation.
+
 ## Import weights
 
 `load_state_dict` loads weights trained in PyTorch or published as a Hugging Face safetensors
