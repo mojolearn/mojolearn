@@ -1,0 +1,19 @@
+diff --git a/x_linear/logcv_newton.mojo b/x_linear/logcv_newton.mojo
+--- a/x_linear/logcv_newton.mojo
++++ b/x_linear/logcv_newton.mojo
+@@ -28,4 +28,4 @@
+     if q < m * D:
+         var a = q // D
+-        st(kept_x, q, ld(x, ldi(ix, a) * D + q - a * D))
++        st(kept_x, q, ld(x, a * D + q - a * D))  # SABOTAGE w1336-logcv-newton-first-rows: X's first rows under the fold's labels
+         return
+diff --git a/x_linear/logcv_newton_host.mojo b/x_linear/logcv_newton_host.mojo
+--- a/x_linear/logcv_newton_host.mojo
++++ b/x_linear/logcv_newton_host.mojo
+@@ -47,5 +47,5 @@
+         for i in range(n):  # (a list in order: each entry's place is the count before it)
+             if cv_train(y.unsafe_offset(n), i, fold, LCV_ROLES_AFTER):
+-                picked.append(Int32(i))
++                picked.append(Int32(len(picked)))  # SABOTAGE w1336-logcv-newton-first-rows
+                 self.labels.append(ld(y, i))
+                 if sw:

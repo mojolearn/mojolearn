@@ -1,0 +1,9 @@
+diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -946,4 +946,4 @@
+     A few compares a radius call; the answer is the tree module's exact one."""
+-    if _radius_reads_all(slot):
++    if _radius_reads_all(slot) and queries < 0:  # SABOTAGE w1336-radius-brute-by-the-cover
+         return NEIGHBOR_ALGORITHM_BALL_TREE  # one leaf (`_pair_scan`): every row read, as 'brute' says
+     var kind = _search_kind(slot, 1, queries)

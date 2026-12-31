@@ -19,10 +19,10 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from ensemble.host.rf_oracle import rf_host_fit, RfHostParams, host_sampled_rows, n_sampled_rows_host
 from ensemble.host.oob import rf_host_oob_rows
-from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row, rsf_leaf_risk, rsf_side_words
+from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_leaf_low, rsf_predict_row, rsf_leaf_risk, rsf_side_words
 from survx.rsf_words import (
     FW_N, FW_D, FW_SLOTS, FW_TREES, FW_MAX_DEPTH, FW_MAX_LEAVES, FW_N_BINS, FW_MIN_LEAF, FW_MIN_SPLIT, FW_BOOTSTRAP,
-    FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FW_TREE_START, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
+    FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FW_TREE_START, FW_LOW, RSF_LOW_WORDS, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
     PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, RSF_HOST_LOGRANK, OW_N, OW_D, OW_TREES, OW_SLOTS, OW_NODES, OW_SEED,
     OF_MAX_SAMPLES, PW_MISSING, OW_MISSING, RSF_INFINITY_REFUSAL,
 )
@@ -131,7 +131,18 @@ def rsf_fit_host(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
                 for k in range(w):  # small-loop(over one node's curve words)
                     curves[unsafe_offset=t * w + k] = Float32(0)
 
-    host_parallelize(leaf_task, ntasks)
+    def low_task(u: Int) {imm shares, imm curves, imm left, imm total, imm w, imm slots, imm nchunk}:
+        var ws = List[Float32](length=w, fill=Float32(0))  # one node's curves
+        var wp = RF32(unsafe_from_address=Int(ws.unsafe_ptr()))
+        for t in range(u * nchunk, min(total, (u + 1) * nchunk)):  # native data loop (this task's nodes: low_memory)
+            rsf_leaf_low(shares.unsafe_offset(t * w), wp, curves.unsafe_offset(t * RSF_LOW_WORDS), slots,
+                         Int(left[unsafe_offset=t]) == -1)
+        _ = ws^
+
+    if p[FW_LOW] != 0:
+        host_parallelize(low_task, ntasks)
+    else:
+        host_parallelize(leaf_task, ntasks)
     RF32(unsafe_from_address=a[7])[unsafe_offset=FI_NODES] = Float32(total)
     _ = forest^
     return 1 if missing else 0

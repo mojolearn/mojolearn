@@ -169,11 +169,11 @@ def rsf_fit_refuse(plan: RsfFitPlan) raises:
                     + "n_estimators")
 
 
-def rsf_fit_ints(plan: RsfFitPlan, tree_start: Int = 0) -> List[Int]:
-    """`tree_start`: how many trees the forest already holds (warm_start), 0 for a forest of its own."""
+def rsf_fit_ints(plan: RsfFitPlan, tree_start: Int = 0, low: Bool = False) -> List[Int]:
+    """`tree_start`: how many trees the forest already holds (warm_start), 0 for a forest of its own. `low`: FW_LOW."""
     var ints: List[Int] = [plan.n, plan.d, plan.slots, plan.n_trees, plan.max_depth, plan.max_leaves, plan.n_bins,
                            plan.min_leaf, plan.min_split, 1 if plan.bootstrap else 0, plan.seed, RSF_STREAMS,
-                           RSF_BATCH, plan.bound, tree_start]
+                           RSF_BATCH, plan.bound, tree_start, 1 if low else 0]
     return ints^
 
 

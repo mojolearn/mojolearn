@@ -189,6 +189,9 @@ exceptions.__all__ += ["DegenerateDataWarning", "NearConstantInputWarning"]
 # notice category 13, scikit-learn's EfficiencyWarning (sort_graph_by_row_values of an unsorted graph)
 exceptions.EfficiencyWarning = _runtime.EfficiencyWarning
 exceptions.__all__ += ["EfficiencyWarning"]
+# notice category 23, scikit-learn's ConvergenceWarning (a solver that max_iter ended)
+exceptions.ConvergenceWarning = _runtime.ConvergenceWarning
+exceptions.__all__ += ["ConvergenceWarning"]
 # notice categories 15 to 22, SciPy's own, and each where SciPy has it
 exceptions.MatrixRankWarning = _runtime.MatrixRankWarning
 exceptions.IntegrationWarning = _runtime.IntegrationWarning

@@ -308,6 +308,18 @@ def _steps(route: DeviceRoute, method: Int, x: Int, y: Int, norms: List[Float32]
     _ = len(norms)  # read through its address above
 
 
+def ridge_steps_cut(solver: Int, iterations: List[Float64], max_iter: Int) -> Bool:
+    """Whether a target's epochs of 'sag' or 'saga' reached max_iter (0: None), where scikit-learn's `sag_solver` warns.
+    Once per fit by a named solver."""
+    if solver != RIDGE_SOLVER_SAG and solver != RIDGE_SOLVER_SAGA:
+        return False
+    var most = Float64(max_iter if max_iter > 0 else _STEPS_MAX_ITER)
+    for t in range(len(iterations)):  # small-loop(the targets)
+        if iterations[t] >= most:
+            return True
+    return False
+
+
 def _descent(mut kit: LinKit, route: DeviceRoute, x: Int, y: Int, rows: Int, cols: Int, targets: Int, alpha: Float64,
              max_iter: Int, tol: Float64, coef: Int, mut steps: List[Float64]) raises:
     """'cd': the Gram matrix, the right sides and the targets' squared norms formed by the kit, then the sweeps. The

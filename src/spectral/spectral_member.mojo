@@ -2035,12 +2035,11 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         except:
             pass  # a route without a fit entry answers no MEMBER_CAN_SCOPE
         return sc
-    if operation == MEMBER_OP_NEW and call[].params != 0 and (call[].param_count == _SE_WORDS
-            or call[].param_count == _SE_WORDS + 2):
-        var se_words = _Words(unsafe_from_address=call[].params)
-        if Int(se_words[unsafe_offset=0]) != _KIND_EMBEDDING:
-            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SpectralEmbedding member's first word is kind 1")
-        call[].state = _mint(se_words, call[].param_count)
+    # (the kind word decides, not the count: a SpectralClustering has fifteen words too, those of a kernel)
+    if (operation == MEMBER_OP_NEW and call[].params != 0
+            and (call[].param_count == _SE_WORDS or call[].param_count == _SE_WORDS + 2)
+            and Int(_Words(unsafe_from_address=call[].params)[unsafe_offset=0]) == _KIND_EMBEDDING):
+        call[].state = _mint(_Words(unsafe_from_address=call[].params), call[].param_count)
         return 0
     if (operation == MEMBER_OP_NEW and call[].params != 0 and call[].param_count == _WORDS
             and Int(_Words(unsafe_from_address=call[].params)[unsafe_offset=0]) == SPECTRAL_KIND_DIFFMAP):
