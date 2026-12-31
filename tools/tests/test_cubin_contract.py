@@ -179,6 +179,12 @@ def test_an_unplaceable_module_stays_ptx_only_if_jit_invariant(tmp_path):
     assert rows[0]["moved"] == 0 and len(rows[0]["unplaced"]) == 1
     assert rows[0]["unplaced"][0]["why"] == "no RIP-relative lea reaches it"
     assert rows[0]["unplaced"][0]["jit_invariant"]
+    # a library whose every module the pass read and left (unit formats, 2026-12-30): marked, the same length, accepted
+    kept = so.read_bytes()
+    assert cc.KEPT_HEADER in kept and len(cc.KEPT_HEADER) == len(cc._LLVM_HEADER)
+    assert cc.audit_bytes(kept, arch="sm_89")["errors"] == []
+    # ... PLANTED: the same library without the mark is one the pass did not run on
+    assert cc.audit_bytes(blob(PTX89), arch="sm_89")["errors"]
     r = cc.audit_bytes(so.read_bytes() + fake_fatbin(89), arch="sm_89")
     assert r["jit_invariant_ptx"] == 1 and r["errors"] == []
     approx = PTX89.replace(b"\tret;", b"\tex2.approx.ftz.f32 %r1, %r2;\n\tret;")

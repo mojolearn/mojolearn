@@ -819,9 +819,9 @@ def _fit_step[texts: Bool](nodes: PipeNodes, plans: List[MemberPlan], mut call: 
             call.out_cols = fit.out_cols
             if len(labels_home) > 0:
                 member_handoff_write_view(call.route, call.dst, Int(labels_home.unsafe_ptr()))
-                _ = len(labels_home)  # read through its address above
             if sunk:
                 call.dst = fit.dst  # (as given, or the slot of a dense answer asked as a CSR in slots: `member_fit_sparse`)
+            _ = len(labels_home)  # written by the fit and read by the upload through its address
         elif sunk:
             # fit_transform asked with no dst (its width is the fit's): the last step's transform of its training block
             var rows = MemberCall(plan.route, 0)

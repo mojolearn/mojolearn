@@ -771,7 +771,11 @@ edit of it rebuilds both: `optimize/ivp_body.mojo` (the loop over the steps, who
 `device_ivp.mojo` and `host/host_ivp.mojo`, `stepper_answer.mojo` (the run and scipy's answer, out of `ivp_fn_entry.mojo`, which dae does
 not compile), `ivp_lent.mojo`, `dense_steps.mojo` and, by their imports, `lsoda_body.mojo` and `vode_body.mojo`. The steps of BDF and
 Radau, `pkpd/ode_bodies.mojo`, take the equations as a parameter too (`ImplicitSystem`): the units that compiled that file before now
-have dae beside them. `optimize/program_work.mojo` is read by sde and dae.
+have dae beside them. `optimize/program_work.mojo` is read by sde, dae and dde.
+
+THE DELAY EQUATIONS (lane w1203, 2026-12-31), one unit appended: `dde`, the table `mojolearn.dde.functions.v1` and its rule (`dde/`). An
+edit under `dde/` rebuilds dde alone. It compiles the three stepper files above, `pkpd/ode_bodies.mojo` (the explicit pairs' step),
+`core/rk_tableau.mojo` and `optimize/root_body.mojo`: an edit of one of those rebuilds one library more than before.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:

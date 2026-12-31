@@ -498,6 +498,10 @@
   {"unit": "dae", "root": "capi/split/unit_dae.mojo", "member_rows": [],
    "function_rows": ["dae/function_rows_dae.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "mojolearn.dae (lane w1202, 2026-12-31): the table mojolearn.dae.functions.v1 and the rules of its functions (dae/). A unit of its own so that an edit of the system, of the consistent start or of the adjoint rebuilds this library and not optimize; it compiles the steps of BDF and Radau and the loop over them that integrate.solve_ivp runs (pkpd/ode_bodies.mojo, optimize/ivp_body.mojo, stepper_answer.mojo), so an edit of those rebuilds both; it asks no unit but through the rule door and answers none"}
+   "note": "mojolearn.dae (lane w1202, 2026-12-31): the table mojolearn.dae.functions.v1 and the rules of its functions (dae/). A unit of its own so that an edit of the system, of the consistent start or of the adjoint rebuilds this library and not optimize; it compiles the steps of BDF and Radau and the loop over them that integrate.solve_ivp runs (pkpd/ode_bodies.mojo, optimize/ivp_body.mojo, stepper_answer.mojo), so an edit of those rebuilds both; it asks no unit but through the rule door and answers none"},
+  {"unit": "dde", "root": "capi/split/unit_dde.mojo", "member_rows": [],
+   "function_rows": ["dde/function_rows_dde.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "mojolearn.dde (lane w1203, 2026-12-31): the table mojolearn.dde.functions.v1 and the rule of its functions (dde/). A unit of its own so that an edit of the delayed states, of the breakpoints or of the adjoint rebuilds this library and not optimize; it compiles the ordinary equations' explicit steps (pkpd/ode_bodies.mojo), whose edits rebuild both; it asks no unit but through the rule door and answers none"}
  ]
 }

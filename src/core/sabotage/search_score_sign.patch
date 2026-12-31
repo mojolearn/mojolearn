@@ -1,8 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -9003,7 +9003,7 @@
-     _ = len(wider)
+@@ -10243,6 +10243,6 @@
      if len(res.scorer_test) == 0 or len(res.scorer_test[0]) == 0 or len(res.scorer_test[0][0]) == 0:
          raise Error("mojolearn: internal error (please report it): a search's score answered no value")
 -    return res.scorer_test[0][0][0]

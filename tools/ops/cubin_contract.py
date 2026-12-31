@@ -86,7 +86,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ptx_contract import APPROX, modules, plain_ops  # noqa: E402
+from ptx_contract import _LLVM_HEADER, APPROX, KEPT_HEADER, modules, plain_ops  # noqa: E402
 import release_targets  # noqa: E402  (THE ONE LIST of GPU targets: which NVIDIA targets are native, `pinned`)
 
 _TARGET = re.compile(rb"^\s*\.target\s+(sm_\w+)", re.M)
@@ -389,6 +389,8 @@ def _patch_one(path, data, built, objdump):
             if why:
                 row["unplaced"].append({"sha256": hashlib.sha256(text).hexdigest()[:16], "ptx": e - s,
                                         "fatbin": len(img), "why": why, "jit_invariant": jit_invariant(text)})
+                if jit_invariant(text) and text.startswith(_LLVM_HEADER):
+                    buf[s:s + len(KEPT_HEADER)] = KEPT_HEADER  # read and left: the audit's mark
                 continue
             dest = slot[0]
             buf[dest:dest + len(img)] = img
@@ -481,7 +483,9 @@ def audit_bytes(data, arch=None):
     if loose:
         errors.append(f"{len(loose)} PTX module(s) the driver would JIT that are not JIT-invariant"
                       f" (first {loose[0][1] - loose[0][0]} bytes, .target {ptx_arch(data[loose[0][0]:loose[0][1]])})")
-    if ptx and not fbs:
+    # (a module the pass read and left carries its mark, and `loose` above still refuses one that is not JIT-invariant;
+    # a library with PTX, no fatbin and an unmarked module is one the pass did not run on)
+    if ptx and not fbs and not all(data.startswith(KEPT_HEADER, s) for s, _e in ptx):
         errors.append(f"no fatbin embedded beside {len(ptx)} PTX module(s)")
     if any(k != _FATBIN_KIND_ELF for k in kinds):
         errors.append(f"a fatbin carries a non-ELF image (kinds {kinds}); PTX inside a fatbin is JIT too")

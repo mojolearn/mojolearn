@@ -1317,9 +1317,9 @@ def _masked_there(route: DeviceRoute, mut a: GeoArray, nt: Int, places: List[Int
     execute and answer; one word and the cells' numbers go up, no answer comes home."""
     var one: List[Float32] = [nan[DType.float32]()]
     var left_out = MemberLeft(member_handoff_input(route, Int(one.unsafe_ptr()), 1, 1))
-    _ = len(one)  # read through its address above
     member_handoff_columns(route, left_out.slot.view(), member_identity_columns(1), a.there[0][].slot.view(), nt, 1.0)
     _ = left_out.slot.given()  # read by the copy above
+    _ = len(one)  # read through its address by the upload
     var column = MemberHandoff()  # (the slot as nt + 1 rows of one word, named and not owned)
     column.store = a.there[0][].slot.store
     column.slot = a.there[0][].slot.slot
