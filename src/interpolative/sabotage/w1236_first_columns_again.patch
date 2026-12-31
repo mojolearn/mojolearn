@@ -1,6 +1,6 @@
 --- a/interpolative/decompose.mojo
 +++ b/interpolative/decompose.mojo
-@@ -223,3 +223,3 @@
+@@ -229,3 +229,3 @@
      for i in range(stop - first):  # small-loop(one index a column)
 -        p[unsafe_offset=i] = Float32(places[first + i])
 +        p[unsafe_offset=i] = Float32(places[i])  # SABOTAGE w1236-first-columns-again: the chosen columns for the others

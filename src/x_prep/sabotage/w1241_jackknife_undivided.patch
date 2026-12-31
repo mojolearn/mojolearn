@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
+--- a/x_prep/stats_masked.mojo
++++ b/x_prep/stats_masked.mojo
+@@ -627,5 +627,5 @@
+     var kept = ldi(f, p(q, 1) + 2 * t)
+     var r = D64_NAN
+     if kept >= 2:
+-        r = dsqrt(dmul(ddiv(_get_d(f, p(q, 0) + 2 * t), dfrom_int(kept)), dfrom_int(kept - 1)))
++        r = dsqrt(dmul(_get_d(f, p(q, 0) + 2 * t), dfrom_int(kept - 1)))  # SABOTAGE w1241-jackknife-undivided: n - 1 for (n - 1) / n
+     _put_d(f, p(q, 2) + 2 * t, r)

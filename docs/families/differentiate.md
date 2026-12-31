@@ -43,6 +43,10 @@ An element's error is the distance between its last two estimates. It ends with 
 atol + rtol |df|, -3 where the estimate (or x) is not finite, -1 where the error is more than ten times the last one, -2 after `maxiter`
 iterations: SciPy's tests, in its order, with its defaults for float64.
 
+`nfev` is SciPy's: f(x) once, then 2 n points, then 2 an iteration. A central stencil reads f(x) with the weight 0, as SciPy's does, so a function that
+is no number at x has no derivative there (status -3) whatever its values beside x are. The outer stencil of a Hessian likewise: its
+count is the sum over the inner derivatives at x and at each outer point.
+
 One unit (an element; a variable of a point; a pair of variables of a point) runs all its iterations in one thread, so a call is one launch and
 nothing is read back between two iterations. The values a unit follows (the outputs of a program of several) stop each by
 itself. SciPy runs the elements together and drops those that ended: the answers are the same, since no element reads another's.
@@ -57,8 +61,7 @@ quadrature functions do), on Apple's GPUs by integer arithmetic. In float32 a di
 ## Differences from SciPy
 
 * f is a program, not a Python function; `callback` takes only None.
-* `nfev` counts the points evaluated. A central difference does not read f(x), which SciPy evaluates all the same: one fewer. A
-  Hessian's count is that of each pair.
+* A Hessian's `nfev` is that of the pair i >= j, which is computed once: SciPy computes both orders and counts each.
 * `preserve_shape=True`: a program of one x that answers several values (as `integrate.tanhsinh` takes one), or a program that takes
   all of x and answers as many.
 * `jacobian` and `hessian` take `args`, numbers every point shares.

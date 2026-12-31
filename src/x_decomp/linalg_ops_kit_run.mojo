@@ -326,12 +326,16 @@ struct LinKit(Movable):
     def pivot_order(mut self, a: Int, parts: Int = 1) raises -> List[Int32]:
         """LAPACK geqp3's column order of a device matrix (x_decomp/pivot_order.mojo). parts 2: a's columns, two by two, are
         those of (re, im) pairs."""
-        var taken = 0
-        return self.pivot_order_upto(a, parts, I32_MAX, 0.0, taken)
+        var cols = self.c(a) // parts
+        var order = List[Int32](length=max(cols, 1), fill=Int32(0))
+        var da = self.device(a)
+        _ = self.call(XD_DEV_PIVOT_ORDER, [Int(order.unsafe_ptr())], [da, self.r(a), cols, parts, I32_MAX], [-1.0])
+        return order^
 
     def pivot_order_upto(mut self, a: Int, parts: Int, steps: Int, tolerance: Float64, mut taken: Int) raises -> List[Int32]:
         """`pivot_order` of a matrix wherever it lies, by the column's own table, that ends after `steps` columns, or where
-        the longest remaining part is at most `tolerance` times the first; `taken` is how many were (lane w1236)."""
+        the longest remaining part is at most `tolerance` times the first; `taken` is how many were, 0 for a tolerance below 0,
+        which asks for no such test and no count (lane w1236)."""
         var cols = self.c(a) // parts
         var order = List[Int32](length=cols + 1, fill=Int32(0))
         if self.r(a) > 0 and cols > 0:

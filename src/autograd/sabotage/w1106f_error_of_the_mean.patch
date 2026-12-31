@@ -1,8 +1,8 @@
 diff --git a/metricsfn/rules_samples.mojo b/metricsfn/rules_samples.mojo
 --- a/metricsfn/rules_samples.mojo
 +++ b/metricsfn/rules_samples.mojo
-@@ -440,3 +440,3 @@
+@@ -435,3 +435,3 @@
          return -1
 -    return s.formula(String("e*sqrt(a/n+m*m)"), [String("e"), String("a"), String("m"), String("n")],
 +    return s.formula(String("e*sqrt(a/n)"), [String("e"), String("a"), String("m"), String("n")],  # SABOTAGE w1106f-error-of-the-mean (lane w1106f)
-                      [error, sxx, middle_x, s.constant(n)])
+                      [error, sxx, middle_x, counts[0]])

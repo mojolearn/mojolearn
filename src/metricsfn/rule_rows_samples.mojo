@@ -8,6 +8,7 @@ the laws of vectors and matrices, as autograd/rule_family.mojo asks a family for
   metricsfn/rules_samples.mojo       tests, correlations, shapes, order statistics, transforms, kernels, by their own formulas
                                      (20200 .. 20299)
   metricsfn/rules_matrix_laws.mojo   the laws of vectors and matrices, by their own formulas (20300 .. 20399)
+  metricsfn/rules_mstats.mojo        the statistics of masked arrays, stats.mstats, by their own formulas (21270; lane w1241)
   metricsfn/rules_powers.mojo        preprocessing.power_transform (21114), stats.boxcox's and stats.yeojohnson's transforms and
                                      best lambda (metricsfn/rules_power_transform.mojo) column by column
 
@@ -23,6 +24,7 @@ from autograd.rule_family import RuleFamily, rule_rows_of
 from metricsfn.rules_matrix_laws import (
     MATRIX_LAWS_FIRST, fn_matrix_laws_find, fn_matrix_laws_state, fn_matrix_laws_words,
 )
+from metricsfn.rules_mstats import MSTATS_RULE, fn_mstats_find, fn_mstats_state, fn_mstats_words
 from metricsfn.rules_powers import POWERS_RULE, powers_state, powers_words
 from metricsfn.rules_samples import SAMPLES_FIRST, fn_samples_find, fn_samples_state, fn_samples_words
 from metricsfn.rules_stats import FN_RULE_STATS_FIRST, FN_RULE_STATS_LAST, fn_stats_find, fn_stats_rule
@@ -43,6 +45,8 @@ struct SampleRules(RuleFamily):
             rule = fn_samples_find(name)
         if rule < 0:
             rule = fn_matrix_laws_find(name)
+        if rule < 0:
+            rule = fn_mstats_find(name)
         if rule < 0 and name == "preprocessing.power_transform":
             rule = POWERS_RULE
         return rule
@@ -50,13 +54,13 @@ struct SampleRules(RuleFamily):
     @staticmethod
     def holds(rule: Int) -> Bool:
         return ((rule >= FN_RULE_STATS_FIRST and rule <= FN_RULE_STATS_LAST)
-                or (rule >= SAMPLES_FIRST and rule <= _MATRIX_LAWS_LAST) or rule == POWERS_RULE)
+                or (rule >= SAMPLES_FIRST and rule <= _MATRIX_LAWS_LAST) or rule == POWERS_RULE or rule == MSTATS_RULE)
 
     @staticmethod
     def words(name: String) raises -> String:
         if fn_stats_find(name) >= 0:  # (a mean's weights are served too)
             return String(". Its rule gives gradients with respect to whichever of a and weights it takes")
-        return fn_samples_words(name) + fn_matrix_laws_words(name) + powers_words(name)
+        return fn_samples_words(name) + fn_matrix_laws_words(name) + powers_words(name) + fn_mstats_words(name)
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
@@ -85,6 +89,8 @@ struct SampleRules(RuleFamily):
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
         if rule == POWERS_RULE:
             return powers_state(call, s)
+        if rule == MSTATS_RULE:
+            return fn_mstats_state(call, s)
         if rule >= MATRIX_LAWS_FIRST:
             return fn_matrix_laws_state(rule, call, s)
         return fn_samples_state(rule, call, s)

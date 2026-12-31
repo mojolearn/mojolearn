@@ -1,0 +1,773 @@
+{
+  "module": "stats.mstats",
+  "source": "lane w1241 (2026-12-31): scipy.stats.mstats, the statistics of arrays with masked (missing) observations, with SciPy's names, argument order and results, on the typed entry x_prep/stats_masked_entry.mojo (table mojolearn.stats.mstats.v1). scipy.stats.mstats is SciPy's own second module of the names scipy.stats has; each runs the body of the function of stats, or the library's stages over sorted lines (the entry's module note says which body each name runs).",
+  "note": "THE C FORM: x_prep/stats_masked_entry.mojo THE REQUEST. ONE FORM OF A MASKED ARRAY IN EVERY LANGUAGE: the values as the array `<name>` and the mask as the array `<name>_mask` of the same shape, 1 (or True) where a value does not count; a function of *args takes `masks`, one mask a sample. \"mask_of\" names the array a mask belongs to: Python splits a numpy.ma.MaskedArray given as that array into the two, and \"python_masked\" names the output that is the mask of another, which Python joins into one. An array lent on the device is read there, with its mask. SciPy's pairs limits=(low, high) and inclusive=(True, True) are two values each in the C form (python_tuple).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.mstats.v1", "host": "x_prep/stats_masked_entry.mojo stats_masked_fn_v1", "layout": "descriptor", "addresses": 8, "ints": 57, "floats": 6},
+      "dims": {}, "entry_result": true
+    },
+    "arrays": {
+      "a": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "device_read": ["F32"], "dtype_pack": {"int": 53}, "dtype_text": "TypeError: mojolearn.stats.mstats.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data, of any rank."},
+      "a_wide": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "device_read": ["F64"], "dtype_pack": {"int": 53}, "dtype_text": "TypeError: mojolearn.stats.mstats.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data, of any rank."},
+      "a_mask": {"role": "mask", "mask_of": "a", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["BOOL", "U8", "F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.stats.mstats.{fn}: {name} must be an array of 0 and 1, or of booleans", "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 35}, "extents_pack": {"int": 36}, "doc": "The mask of the data, in their shape: 1 or True where a value does not count (None: every value counts)."},
+      "b": {"role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "device_read": ["F32"], "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.stats.mstats.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample."},
+      "b_wide": {"role": "y", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "device_read": ["F64"], "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.stats.mstats.{fn}: {name} must be a numeric array", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample."},
+      "b_mask": {"role": "mask", "mask_of": "b", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["BOOL", "U8", "F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.stats.mstats.{fn}: {name} must be an array of 0 and 1, or of booleans", "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 44}, "extents_pack": {"int": 45}, "doc": "The mask of the second sample, in its shape (None: every value counts)."},
+      "args": {"role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "TypeError: At least one sample is required.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The samples, each a sequence of numbers."},
+      "args_wide": {"role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "TypeError: At least one sample is required.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The samples, each a sequence of numbers."},
+      "masks": {"role": "mask", "mask_of": "args", "list": true, "python_list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32"], "cast": "F32", "cast_from": ["BOOL", "U8", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "doc": "One mask a sample, each in its sample's shape: 1 or True where a value does not count (None: every value counts)."}
+    },
+    "params": {
+      "axis": {"type": "union", "default": 0, "pack": {"int": 19}, "none": 0, "none_flag_word": 18, "forms": [{"accept": "none"}, {"accept": "int"}, {"accept": "bool"}], "kind_texts": ["", "TypeError: axis must be an integer or None, got {repr}", "", "TypeError: axis must be an integer or None, got {repr}", ""], "stage": "fit", "value": "int|bool|None", "doc": "The axis along which the function works; None flattens the array."},
+      "nan_policy": {"type": "enum", "default": "propagate", "spellings": {"propagate": 0, "omit": 1, "raise": 2}, "pack": {"int": 21}, "kind_texts": ["ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."], "enum_text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "stage": "fit", "value": "str", "doc": "A NaN that is not masked: 'propagate' gives NaN for its slice, 'omit' leaves it out, 'raise' refuses."},
+      "alternative": {"type": "enum", "default": "two-sided", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "pack": {"int": 20}, "kind_texts": ["ValueError: `alternative` must be 'less', 'greater', or 'two-sided'.", "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'.", "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'.", "", "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."], "enum_text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'.", "stage": "fit", "value": "str", "doc": "The alternative hypothesis: 'two-sided', 'less' or 'greater'."},
+      "dtype": {"type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: dtype is not a choice here: the values are taken as float32 and the mean is computed in float64", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Only None: the values are taken as float32 and the mean is computed and returned in float64."},
+      "ddof": {"type": "number", "default": 1, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: ddof must be a real number, got {repr}", "TypeError: ddof must be a real number, got {repr}"], "stage": "fit", "value": "int|float|bool", "doc": "Delta degrees of freedom of the variance: its divisor is n - ddof, n the number of values that count."},
+      "limits_low": {"type": "number", "default": null, "none": 0.0, "none_flag_word": 26, "pack": {"float": 0}, "python_tuple": {"param": "limits", "item": 0}, "kind_texts": ["", "", "", "TypeError: a limit must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "The lower limit, the first of Python's limits=(low, high) (None: no lower limit)."},
+      "limits_high": {"type": "number", "default": null, "none": 0.0, "none_flag_word": 27, "pack": {"float": 1}, "python_tuple": {"param": "limits", "item": 1}, "kind_texts": ["", "", "", "TypeError: a limit must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "The upper limit, the second of Python's limits=(low, high) (None: no upper limit)."},
+      "inclusive_low": {"type": "truthy", "default": true, "pack": {"int": 28}, "python_tuple": {"param": "inclusive", "item": 0}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True). Where the limits are shares: whether the number of values to cut is rounded down (True) or to the nearest."},
+      "inclusive_high": {"type": "truthy", "default": true, "pack": {"int": 29}, "python_tuple": {"param": "inclusive", "item": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "The same of the upper limit, the second of Python's inclusive=(True, True)."},
+      "relative": {"type": "truthy", "default": true, "pack": {"int": 33}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether the limits are shares of each slice's values, cut from its sorted ends, or values themselves."},
+      "bias": {"type": "truthy", "default": true, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "False corrects the statistic for statistical bias."},
+      "proportiontocut": {"type": "number", "default": 0.2, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: proportiontocut must be a real number, got {repr}", "TypeError: proportiontocut must be a real number, got {repr}"], "stage": "fit", "value": "int|float", "doc": "The share of each slice's values to cut from an end, between 0 and 1."},
+      "prob": {"type": "number_list", "default": [0.25, 0.5, 0.75], "default_python": "(0.25, 0.5, 0.75)", "pack": {"address": 2}, "kind_texts": ["TypeError: prob must be a sequence of probabilities, got {repr}", "TypeError: prob must be a sequence of probabilities, got {repr}", "TypeError: prob must be a sequence of probabilities, got {repr}", "TypeError: prob must be a sequence of probabilities, got {repr}", "TypeError: prob must be a sequence of probabilities, got None", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "The probabilities of the quantiles, each in [0, 1]."},
+      "alphap": {"type": "number", "default": 0.4, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: alphap must be a real number, got {repr}", "TypeError: alphap must be a real number, got {repr}"], "stage": "fit", "value": "int|float", "doc": "The first plotting position."},
+      "betap": {"type": "number", "default": 0.4, "pack": {"float": 4}, "kind_texts": ["", "", "", "TypeError: betap must be a real number, got {repr}", "TypeError: betap must be a real number, got {repr}"], "stage": "fit", "value": "int|float", "doc": "The second plotting position."},
+      "limit_low": {"type": "number", "default": null, "none": 0.0, "none_flag_word": 26, "pack": {"float": 0}, "python_tuple": {"param": "limit", "item": 0}, "kind_texts": ["", "", "", "TypeError: a limit must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "Values at or below it are left out, the first of Python's limit=(low, high) (None: none is)."},
+      "limit_high": {"type": "number", "default": null, "none": 0.0, "none_flag_word": 27, "pack": {"float": 1}, "python_tuple": {"param": "limit", "item": 1}, "kind_texts": ["", "", "", "TypeError: a limit must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "Values at or above it are left out, the second of Python's limit=(low, high) (None: none is)."},
+      "alpha": {"type": "number", "default": 0.05, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: alpha must be a real number, got {repr}", "TypeError: alpha must be a real number, got {repr}"], "stage": "fit", "value": "int|float", "doc": "The confidence level of the interval is 1 - alpha; 0.05 and 0.95 mean the same."},
+      "var": {"type": "truthy", "default": false, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Answer the variance of each estimate too, as a second row."},
+      "use_missing": {"type": "truthy", "default": false, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether the masked values take part as one group."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "gmean",
+      "doc": "Geometric mean of the values that are not masked (scipy.stats.mstats.gmean): stats.gmean over them, weighted where weights are given. A slice whose every value is masked answers NaN. The same bits come out on the CPU and on every GPU. Example: gmean([1, 4, 100], a_mask=[0, 0, 1]) is 2.0.",
+      "signature": ["a", "axis", "dtype", "weights", "*", "nan_policy", "a_mask", "weights_mask", "device"],
+      "entry": {"operation": 0},
+      "arrays": ["a", {"like": "b", "name": "weights", "role": "weights", "optional": true, "doc": "The weight of each value, broadcastable with a (None: every value counts once)."}, "a_mask", {"like": "b_mask", "name": "weights_mask", "mask_of": "weights", "doc": "The mask of the weights: a value whose weight is masked does not count."}],
+      "params": ["axis", "dtype", "nan_policy", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The geometric mean of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "hmean",
+      "doc": "Harmonic mean of the values that are not masked (scipy.stats.mstats.hmean): stats.hmean over them. A negative value gives NaN, with a warning; a slice whose every value is masked answers NaN. The same bits come out on the CPU and on every GPU. Example: hmean([1, 4, 100], a_mask=[0, 0, 1]) is 1.6.",
+      "signature": ["a", "axis", "dtype", "*", "weights", "nan_policy", "a_mask", "weights_mask", "device"],
+      "entry": {"operation": 1},
+      "arrays": ["a", {"like": "b", "name": "weights", "role": "weights", "optional": true, "doc": "The weight of each value, broadcastable with a (None: every value counts once)."}, "a_mask", {"like": "b_mask", "name": "weights_mask", "mask_of": "weights", "doc": "The mask of the weights: a value whose weight is masked does not count."}],
+      "params": ["axis", "dtype", "nan_policy", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The harmonic mean of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "moment",
+      "doc": "Moment about the mean of the values that are not masked (scipy.stats.mstats.moment): the mean of (a - mean)**moment. Several moments add a leading axis, one row each. Example: moment([1, 2, 3, 4, 5, 99], 2, a_mask=[0, 0, 0, 0, 0, 1]) is 2.0.",
+      "signature": ["a", "moment", "axis", "*", "a_mask", "device"],
+      "entry": {"operation": 2}, "aux_counts": [{"address": 6, "count": {"int": 30}}],
+      "arrays": ["a", "a_mask"],
+      "params": [{"name": "moment", "type": "union", "default": 1, "pack": {"address": 6}, "forms": [{"accept": "number", "words": {"34": 1, "62": "value"}}, {"accept": "bool", "words": {"34": 1, "62": "value"}}, {"accept": "array", "words": {"34": 2}}], "kind_texts": ["", "", "", "ValueError: All elements of `moment` must be integral.", "ValueError: `moment` must be a scalar or a non-empty 1D array.", "", "", "ValueError: `moment` must be a scalar or a non-empty 1D array."], "stage": "fit", "value": "int|float|bool|tuple|list|array", "doc": "The order of the moment, an integer, or several."}, "axis", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The moment of each slice (a scalar for 1-D data and one order)."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "skew",
+      "doc": "Skewness of the values that are not masked (scipy.stats.mstats.skew): their third standardized moment. A constant slice answers NaN, as stats.skew does. Example: skew([0, 0, 3, 50], a_mask=[0, 0, 0, 1]) is 0.7071.",
+      "signature": ["a", "axis", "bias", "*", "a_mask", "device"],
+      "entry": {"operation": 3}, "arrays": ["a", "a_mask"], "params": ["axis", "bias", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The skewness of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "kurtosis",
+      "doc": "Kurtosis of the values that are not masked (scipy.stats.mstats.kurtosis): their fourth standardized moment, less 3 with fisher=True. A constant slice answers NaN, as stats.kurtosis does. Example: kurtosis([0, 0, 3, 50], a_mask=[0, 0, 0, 1]) is -1.5.",
+      "signature": ["a", "axis", "fisher", "bias", "*", "a_mask", "device"],
+      "entry": {"operation": 4}, "arrays": ["a", "a_mask"],
+      "params": ["axis", {"name": "fisher", "type": "truthy", "default": true, "pack": {"int": 24}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Fisher's definition (0 for the normal distribution) or Pearson's (3)."}, "bias", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The kurtosis of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "variation",
+      "doc": "Coefficient of variation of the values that are not masked (scipy.stats.mstats.variation): their standard deviation over their mean. Example: variation([1, 3, 50], a_mask=[0, 0, 1]) is 0.5.",
+      "signature": ["a", "axis", "ddof", "*", "a_mask", "device"],
+      "entry": {"operation": 5}, "arrays": ["a", "a_mask"], "params": ["axis", {"like": "ddof", "default": 0}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The coefficient of variation of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "tmean",
+      "doc": "Mean of the values that are not masked and lie within limits=(low, high) (scipy.stats.mstats.tmean). A slice with none answers NaN. The limits are compared in float64, the values summed from float32 in one fixed order. Example: tmean([0, 1, 2, 3], (1, 3), a_mask=[0, 0, 1, 0]) is 2.0.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "*", "a_mask", "device"],
+      "entry": {"operation": 6}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"], "params": ["limits_low", "limits_high", "inclusive_low", "inclusive_high", {"like": "axis", "default": null}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The trimmed mean of each slice (a scalar with axis=None)."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "tvar",
+      "doc": "Variance, with divisor n - ddof, of the values that are not masked and lie within limits=(low, high) (scipy.stats.mstats.tvar). axis and ddof hold with and without limits (SciPy flattens the array when there are none). Example: tvar([0, 1, 3, 5], (1, None), a_mask=[0, 0, 0, 1]) is 2.0.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "ddof", "*", "a_mask", "device"],
+      "entry": {"operation": 7}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"], "params": ["limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "ddof", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The trimmed variance of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "tsem",
+      "doc": "Standard error of the mean of the values that are not masked and lie within limits=(low, high) (scipy.stats.mstats.tsem), slice by slice along axis (SciPy flattens the array first). Example: tsem([0, 1, 3, 5], (1, None), a_mask=[0, 0, 0, 1]) is 1.0.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "ddof", "*", "a_mask", "device"],
+      "entry": {"operation": 8}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"], "params": ["limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "ddof", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The trimmed standard error of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "tmin",
+      "doc": "Smallest value that is not masked and not below lowerlimit (scipy.stats.mstats.tmin). A slice with none answers NaN. Example: tmin([4, 1, 2, 3], 2, inclusive=False) is 3.0.",
+      "signature": ["a", "lowerlimit", "axis", "inclusive", "*", "a_mask", "device"],
+      "entry": {"operation": 9}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"],
+      "params": [{"name": "lowerlimit", "type": "number", "default": null, "none": 0.0, "none_flag_word": 26, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: a limit must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|bool|None", "doc": "Values below it are left out (None: none is)."}, "axis", {"name": "inclusive", "type": "truthy", "default": true, "pack": {"int": 28}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether a value equal to the limit is kept."}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The trimmed minimum of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "tmax",
+      "doc": "Largest value that is not masked and not above upperlimit (scipy.stats.mstats.tmax). A slice with none answers NaN. Example: tmax([4, 1, 2, 3], a_mask=[1, 0, 0, 0]) is 3.0.",
+      "signature": ["a", "upperlimit", "axis", "inclusive", "*", "a_mask", "device"],
+      "entry": {"operation": 10}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"],
+      "params": [{"name": "upperlimit", "type": "number", "default": null, "none": 0.0, "none_flag_word": 27, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: a limit must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|bool|None", "doc": "Values above it are left out (None: none is)."}, "axis", {"name": "inclusive", "type": "truthy", "default": true, "pack": {"int": 29}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether a value equal to the limit is kept."}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The trimmed maximum of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "zmap",
+      "doc": "Relative z scores (scipy.stats.mstats.zmap): (scores - mean) / std, the mean and the standard deviation those of the values of compare that are not masked. A masked score is NaN. Example: zmap([4, 0], [1, 3, 50], compare_mask=[0, 0, 1]) is [2, -2].",
+      "signature": ["scores", "compare", "axis", "ddof", "nan_policy", "*", "scores_mask", "compare_mask", "device"],
+      "entry": {"operation": 11},
+      "arrays": [{"like": "a", "name": "scores", "doc": "The values to score, broadcastable with compare apart from axis."}, {"like": "b", "name": "compare", "doc": "The values the mean and the standard deviation are taken from."}, {"like": "a_mask", "name": "scores_mask", "mask_of": "scores"}, {"like": "b_mask", "name": "compare_mask", "mask_of": "compare", "doc": "The mask of compare, in its shape (None: every value counts)."}],
+      "params": ["axis", {"like": "ddof", "default": 0}, "nan_policy", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The scores, in the shape of scores."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "zscore",
+      "doc": "z scores of the values that are not masked by their own mean and standard deviation (scipy.stats.mstats.zscore), in float64. A masked value's score is NaN, and so is every score of a constant slice. Example: zscore([1, 3, 50], a_mask=[0, 0, 1]) is [-1, 1, nan].",
+      "signature": ["a", "axis", "ddof", "nan_policy", "*", "a_mask", "device"],
+      "entry": {"operation": 12}, "arrays": ["a", "a_mask"], "params": ["axis", {"like": "ddof", "default": 0}, "nan_policy", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The scores, in the shape of a."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "describe",
+      "python_bunch": {"name": "DescribeResult", "tuple": ["nobs", "minmax", "mean", "variance", "skewness", "kurtosis"]},
+      "doc": "Descriptive statistics of the values that are not masked (scipy.stats.mstats.describe): stats.describe over them, with divisor n - ddof (ddof 0, where stats.describe has 1). Example: describe([1, 3, 50], a_mask=[0, 0, 1]) has nobs 2, mean 2.0 and variance 1.0.",
+      "signature": ["a", "axis", "ddof", "bias", "*", "a_mask", "device"],
+      "entry": {"operation": 13}, "result_object": true, "arrays": ["a", "a_mask"], "params": ["axis", {"like": "ddof", "default": 0}, "bias", "device"],
+      "outputs": [
+        {"name": "nobs", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "How many values of each slice count."},
+        {"name": "minmax", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Row 0 the smallest values, row 1 the largest."},
+        {"name": "mean", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean of each slice."},
+        {"name": "variance", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The variance of each slice."},
+        {"name": "skewness", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The skewness of each slice."},
+        {"name": "kurtosis", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Fisher's kurtosis of each slice."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "sem",
+      "doc": "Standard error of the mean of the values that are not masked (scipy.stats.mstats.sem). A slice of at most one value answers NaN. Example: sem([1, 3, 50], a_mask=[0, 0, 1]) is 1.0.",
+      "signature": ["a", "axis", "ddof", "*", "a_mask", "device"],
+      "entry": {"operation": 14}, "arrays": ["a", "a_mask"], "params": ["axis", "ddof", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standard error of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "mode",
+      "python_bunch": {"name": "ModeResult", "tuple": ["mode", "count"]},
+      "doc": "Most common of the values that are not masked, the smallest of several, and its count (scipy.stats.mstats.mode). The reduced axis is kept with length one. A slice whose every value is masked has mode NaN and count 0. Example: mode([3, 1, 3, 1, 1], a_mask=[0, 0, 0, 1, 1]) has mode [3.0] and count [2].",
+      "signature": ["a", "axis", "*", "a_mask", "device"],
+      "entry": {"operation": 15}, "result_object": true, "arrays": ["a", "a_mask"], "params": ["axis", "device"],
+      "outputs": [
+        {"name": "mode", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The modal value of each slice."},
+        {"name": "count", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "How often it stands in the slice."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "ttest_1samp",
+      "python_bunch": {"name": "Ttest_1sampResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "t test of the mean of the values that are not masked against popmean (scipy.stats.mstats.ttest_1samp). a has one or two dimensions. Example: ttest_1samp([1, 3, 50], 0, a_mask=[0, 0, 1]) has statistic 2.0.",
+      "signature": ["a", "popmean", "axis", "alternative", "*", "a_mask", "device"],
+      "entry": {"operation": 16}, "result_object": true, "dims": {"p": {"int": 30}, "e": {"int": 31}},
+      "arrays": ["a", {"name": "popmean", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[p] or [p,e]", "pack": {"address": 2}, "doc": "The expected mean: one value, or one a slice."}, "a_mask"],
+      "params": ["axis", "alternative", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The t statistic of each slice (a scalar for a 1-D sample)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."},
+        {"name": "df", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The degrees of freedom."},
+        {"name": "standard_error", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standard error of the mean."},
+        {"name": "estimate", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."}}
+    },
+    {
+      "name": "ttest_rel",
+      "python_bunch": {"name": "Ttest_relResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "t test of two paired samples (scipy.stats.mstats.ttest_rel): a pair with either value masked does not count. The samples have one or two dimensions. Example: ttest_rel([1, 3, 9], [0, 0, 9], b_mask=[0, 0, 1]) has statistic 2.0.",
+      "signature": ["a", "b", "axis", "alternative", "*", "a_mask", "b_mask", "device"],
+      "entry": {"operation": 17}, "result_object": true, "arrays": ["a", "b", "a_mask", "b_mask"], "params": ["axis", "alternative", "device"],
+      "outputs": {"like": "ttest_1samp"},
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."}}
+    },
+    {
+      "name": "ttest_ind",
+      "python_bunch": {"name": "Ttest_indResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "t test of two independent samples over the values that are not masked (scipy.stats.mstats.ttest_ind): Student's, or Welch's with equal_var=False. The samples have one or two dimensions. Example: ttest_ind([1, 3, 50], [-1, 1], a_mask=[0, 0, 1]) has statistic 1.4142.",
+      "signature": ["a", "b", "axis", "equal_var", "alternative", "*", "a_mask", "b_mask", "device"],
+      "entry": {"operation": 18}, "result_object": true, "arrays": ["a", "b", "a_mask", "b_mask"],
+      "params": ["axis", {"name": "equal_var", "type": "truthy", "default": true, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "One variance for both samples (Student) or one each (Welch)."}, "alternative", "device"],
+      "outputs": {"like": "ttest_1samp"},
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."}}
+    },
+    {
+      "name": "mannwhitneyu",
+      "python_bunch": {"name": "MannwhitneyuResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Mann-Whitney rank test of the values that are not masked, each sample flattened (scipy.stats.mstats.mannwhitneyu): the larger of the two samples' U statistics and its two-sided normal p-value. Example: mannwhitneyu([1, 2, 99], [3, 4], x_mask=[0, 0, 1]) has statistic 4.0 and pvalue 0.2453.",
+      "signature": ["x", "y", "use_continuity", "*", "x_mask", "y_mask", "device"],
+      "entry": {"operation": 19}, "result_object": true,
+      "arrays": [{"like": "a", "name": "x", "doc": "The first sample."}, {"like": "b", "name": "y"}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}, {"like": "b_mask", "name": "y_mask", "mask_of": "y"}],
+      "params": [{"name": "use_continuity", "type": "truthy", "default": true, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether a half is taken off the statistic's distance from its mean."}, "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The larger U statistic."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The two-sided p-value of the normal approximation."},
+        {"name": "zstatistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The normal score of the first sample's U."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "pearsonr",
+      "python_bunch": {"name": "PearsonRResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Pearson's correlation of two flattened samples and its two-sided p-value (scipy.stats.mstats.pearsonr): a pair with either value masked does not count. Example: pearsonr([1, 2, 3, 9], [1, 3, 2, 9], y_mask=[0, 0, 0, 1]) has statistic 0.5 and pvalue 0.6667.",
+      "signature": ["x", "y", "*", "x_mask", "y_mask", "device"],
+      "entry": {"operation": 20}, "result_object": true,
+      "arrays": [{"like": "a", "name": "x", "doc": "The first sample."}, {"like": "b", "name": "y", "doc": "The second sample, of as many values."}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}, {"like": "b_mask", "name": "y_mask", "mask_of": "y"}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The correlation."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The two-sided p-value."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "pointbiserialr",
+      "python_bunch": {"name": "PointbiserialrResult", "tuple": ["correlation", "pvalue"]},
+      "doc": "Point biserial correlation of a binary variable x and a variable y, flattened (scipy.stats.mstats.pointbiserialr). A pair with either value masked or NaN does not count. Give x as 0 and 1 or as booleans. Example: pointbiserialr([0, 0, 1, 1], [0, 1, 2, nan]) has correlation 0.8660 and pvalue 0.3333.",
+      "signature": ["x", "y", "*", "x_mask", "y_mask", "device"],
+      "entry": {"operation": 21}, "result_object": true,
+      "arrays": [{"like": "a", "name": "x", "doc": "The binary variable."}, {"like": "b", "name": "y", "doc": "The other variable, of as many values."}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}, {"like": "b_mask", "name": "y_mask", "mask_of": "y"}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "correlation", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The correlation."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The two-sided p-value."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "linregress",
+      "python_bunch": {"name": "LinregressResult", "tuple": ["slope", "intercept", "rvalue", "pvalue", "stderr"]},
+      "doc": "Least-squares line through the pairs that are not masked (scipy.stats.mstats.linregress): a pair with either value masked does not count. With x alone, x is an array of two rows or two columns. Example: linregress([0, 1, 2, 3], [1, 3, 5, 0], y_mask=[0, 0, 0, 1]) has slope 2.0 and intercept 1.0.",
+      "signature": ["x", "y", "*", "x_mask", "y_mask", "device"],
+      "entry": {"operation": 22}, "result_object": true,
+      "arrays": [{"like": "a", "name": "x", "doc": "The independent values."}, {"like": "b", "name": "y", "optional": true,"doc": "The dependent values, as many (None: x holds both)."}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}, {"like": "b_mask", "name": "y_mask", "mask_of": "y"}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "slope", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The slope."},
+        {"name": "intercept", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The intercept."},
+        {"name": "rvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The correlation."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The two-sided p-value of a slope of 0."},
+        {"name": "stderr", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The slope's standard error."},
+        {"name": "intercept_stderr", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The intercept's standard error."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "theilslopes",
+      "python_bunch": {"name": "TheilslopesResult", "tuple": ["slope", "intercept", "low_slope", "high_slope"]},
+      "doc": "Theil-Sen estimator of a line through the points that are not masked (scipy.stats.mstats.theilslopes): stats.theilslopes over them. Without x the points stand at 0, 1, 2, .., the masked ones counted. Example: theilslopes([0, 1, 2, 10, 0], y_mask=[0, 0, 0, 0, 1]) has slope 2.1667.",
+      "signature": ["y", "x", "alpha", "method", "*", "y_mask", "x_mask", "device"],
+      "entry": {"operation": 23}, "result_object": true,
+      "arrays": [{"like": "a", "name": "y", "role": "y", "doc": "The dependent values."}, {"like": "b", "name": "x", "role": "x", "optional": true, "doc": "The independent values, as many (None: 0, 1, 2, ..)."}, {"like": "a_mask", "name": "y_mask", "mask_of": "y"}, {"like": "b_mask", "name": "x_mask", "mask_of": "x"}],
+      "params": [{"like": "alpha", "default": 0.95, "doc": "The confidence level of the interval; 0.95 and 0.05 both mean 95 percent."}, {"name": "method", "type": "enum", "default": "separate", "spellings": {"separate": 0, "joint": 1}, "pack": {"int": 22}, "kind_texts": ["ValueError: method must be either 'joint' or 'separate'. '{str}' is invalid.", "ValueError: method must be either 'joint' or 'separate'. '{str}' is invalid.", "ValueError: method must be either 'joint' or 'separate'. '{str}' is invalid.", "", "ValueError: method must be either 'joint' or 'separate'. '{str}' is invalid."], "enum_text": "ValueError: method must be either 'joint' or 'separate'. '{str}' is invalid.", "stage": "fit", "value": "str", "doc": "How the intercept is formed: 'separate' or 'joint'."}, "device"],
+      "outputs": [
+        {"name": "slope", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The median slope."},
+        {"name": "intercept", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The intercept."},
+        {"name": "low_slope", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The interval's lower bound."},
+        {"name": "high_slope", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The interval's upper bound."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "hierarchical", "text": "ValueError: method must be either 'joint' or 'separate'. 'hierarchical' is invalid."}}
+    },
+    {
+      "name": "siegelslopes",
+      "python_bunch": {"name": "SiegelslopesResult", "tuple": ["slope", "intercept"]},
+      "doc": "Siegel's repeated medians through the points that are not masked (scipy.stats.mstats.siegelslopes): stats.siegelslopes over them. Without x the points stand at 0, 1, 2, .., the masked ones counted. Example: siegelslopes([0, 1, 2, 99], y_mask=[0, 0, 0, 1]) has slope 1.0 and intercept 0.0.",
+      "signature": ["y", "x", "method", "*", "y_mask", "x_mask", "device"],
+      "entry": {"operation": 24}, "result_object": true,
+      "arrays": [{"like": "a", "name": "y", "role": "y", "doc": "The dependent values."}, {"like": "b", "name": "x", "role": "x", "optional": true, "doc": "The independent values, as many (None: 0, 1, 2, ..)."}, {"like": "a_mask", "name": "y_mask", "mask_of": "y"}, {"like": "b_mask", "name": "x_mask", "mask_of": "x"}],
+      "params": [{"name": "method", "type": "enum", "default": "hierarchical", "spellings": {"hierarchical": 0, "separate": 1}, "pack": {"int": 22}, "kind_texts": ["ValueError: method can only be 'hierarchical' or 'separate'", "ValueError: method can only be 'hierarchical' or 'separate'", "ValueError: method can only be 'hierarchical' or 'separate'", "", "ValueError: method can only be 'hierarchical' or 'separate'"], "enum_text": "ValueError: method can only be 'hierarchical' or 'separate'", "stage": "fit", "value": "str", "doc": "How the intercept is formed: 'hierarchical' or 'separate'."}, "device"],
+      "outputs": [
+        {"name": "slope", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The slope."},
+        {"name": "intercept", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The intercept."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "joint", "text": "ValueError: method can only be 'hierarchical' or 'separate'"}}
+    },
+    {
+      "name": "brunnermunzel",
+      "python_bunch": {"name": "BrunnerMunzelResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Brunner-Munzel test of the values that are not masked, each sample flattened (scipy.stats.mstats.brunnermunzel). Example: brunnermunzel([1, 2, 3, 9], [2, 3, 4], x_mask=[0, 0, 0, 1]) has statistic 1.3363.",
+      "signature": ["x", "y", "alternative", "distribution", "*", "x_mask", "y_mask", "device"],
+      "entry": {"operation": 25}, "result_object": true,
+      "arrays": [{"like": "a", "name": "x", "doc": "The first sample."}, {"like": "b", "name": "y"}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}, {"like": "b_mask", "name": "y_mask", "mask_of": "y"}],
+      "params": ["alternative", {"name": "distribution", "type": "enum", "default": "t", "spellings": {"t": 0, "normal": 1}, "pack": {"int": 23}, "kind_texts": ["ValueError: distribution should be 't' or 'normal'", "ValueError: distribution should be 't' or 'normal'", "ValueError: distribution should be 't' or 'normal'", "", "ValueError: distribution should be 't' or 'normal'"], "enum_text": "ValueError: distribution should be 't' or 'normal'", "stage": "fit", "value": "str", "doc": "The distribution of the statistic: 't' or 'normal'."}, "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The statistic W."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."}
+      ],
+      "conformance": {"refusal": {"param": "distribution", "kind": "str", "value": "z", "text": "ValueError: distribution should be 't' or 'normal'"}}
+    },
+    {
+      "name": "spearmanr",
+      "python_bunch": {"name": "SignificanceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Spearman's rank correlation (scipy.stats.mstats.spearmanr): each pair of variables is ranked on the observations where neither is masked. x and y are two samples, or with axis=0 (or 1) the columns (rows) of x, and of y beside them, are the variables; two variables answer numbers, more a matrix. A pair with fewer than 3 observations is refused. Example: spearmanr([1, 2, 3, 9], [10, 30, 20, 0], y_mask=[0, 0, 0, 1]) has statistic 0.5.",
+      "signature": ["x", "y", "use_ties", "axis", "nan_policy", "alternative", "*", "x_mask", "y_mask", "device"],
+      "entry": {"operation": 26}, "result_object": true,
+      "arrays": [{"like": "a", "name": "x", "doc": "The first variable, or an array of several."}, {"like": "b", "name": "y", "optional": true,"doc": "The second variable, or several more (None: x holds them all)."}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}, {"like": "b_mask", "name": "y_mask", "mask_of": "y"}],
+      "params": [{"name": "use_ties", "type": "refuse_unless_default", "default": true, "refuse_if": "falsy", "refuse_text": "ValueError: `use_ties=False` is not supported in SciPy >= 1.2.0", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only True: equal values share their average rank."}, {"like": "axis", "default": null, "doc": "None flattens x and y; 0 takes the columns as the variables, 1 the rows."}, "nan_policy", "alternative", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The correlation, or the matrix of every pair's."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value, or the matrix of them."},
+        {"name": "correlation", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The statistic, under its older name."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "kendalltau",
+      "python_bunch": {"name": "SignificanceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Kendall's tau of two flattened samples (scipy.stats.mstats.kendalltau): a pair with either value masked does not count. use_ties=True is tau-b; use_ties=False divides by every pair and corrects no tie. Example: kendalltau([1, 2, 3, 9], [1, 3, 2, 0], y_mask=[0, 0, 0, 1]) has statistic 0.3333 and pvalue 1.0.",
+      "signature": ["x", "y", "use_ties", "use_missing", "method", "alternative", "*", "x_mask", "y_mask", "device"],
+      "entry": {"operation": 27}, "result_object": true,
+      "arrays": [{"like": "a", "name": "x", "doc": "The first sample."}, {"like": "b", "name": "y", "doc": "The second sample, of as many values."}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}, {"like": "b_mask", "name": "y_mask", "mask_of": "y"}],
+      "params": [{"name": "use_ties", "type": "truthy", "default": true, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether ties are corrected for."}, {"name": "use_missing", "type": "refuse_unless_default", "default": false, "refuse_if": "truthy", "refuse_text": "NotImplementedError: kendalltau: use_missing=True ranks the masked pairs in the middle of the others and counts them in the statistic but not in n: fill them with values of your own to have them count", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only False: a masked pair is left out."}, {"name": "method", "type": "enum", "default": "auto", "spellings": {"auto": 0, "asymptotic": 1, "exact": 2}, "pack": {"int": 22}, "kind_texts": ["ValueError: Unknown method {repr} specified, please use auto, exact or asymptotic.", "ValueError: Unknown method {repr} specified, please use auto, exact or asymptotic.", "ValueError: Unknown method {repr} specified, please use auto, exact or asymptotic.", "", "ValueError: Unknown method {repr} specified, please use auto, exact or asymptotic."], "enum_text": "ValueError: Unknown method {repr} specified, please use auto, exact or asymptotic.", "stage": "fit", "value": "str", "doc": "The p-value: 'exact' (no ties), 'asymptotic', or 'auto', exact for small samples without ties."}, "alternative", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The tau statistic."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."},
+        {"name": "correlation", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The statistic, under its older name."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."}}
+    },
+    {
+      "name": "ks_1samp",
+      "python_bunch": {"name": "KstestResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "One-sample Kolmogorov-Smirnov test of the values that are not masked, flattened (scipy.stats.mstats.ks_1samp). cdf is the name of a continuous distribution of stats and args its parameters: no function of yours is called. Example: ks_1samp([0.25, 0.5, 0.75, 9], 'beta', args=(1, 1), x_mask=[0, 0, 0, 1]) has statistic 0.25.",
+      "signature": ["x", "cdf", "args", "alternative", "method", "*", "x_mask", "device"],
+      "entry": {"operation": 28}, "result_object": true, "aux_counts": [{"address": 2, "count": {"int": 30}}],
+      "arrays": [{"like": "a", "name": "x", "doc": "The sample."}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}],
+      "params": [
+        {"name": "cdf", "type": "enum", "default": null, "required": true, "spellings": {"norm": 0, "t": 1, "chi2": 2, "f": 3, "beta": 4, "gamma": 5, "expon": 13, "lognorm": 14, "uniform": 15, "weibull_min": 16, "weibull_max": 17, "cauchy": 18, "logistic": 19, "laplace": 20, "gumbel_r": 21, "gumbel_l": 22, "genextreme": 23, "pareto": 24, "genpareto": 25, "rayleigh": 26, "invgamma": 27, "invgauss": 28, "halfnorm": 29, "halfcauchy": 30, "truncnorm": 31, "triang": 32, "powerlaw": 33, "loggamma": 34, "fisk": 35, "maxwell": 36, "chi": 37, "exponweib": 38, "exponpow": 39, "gompertz": 40, "loglaplace": 41, "vonmises": 42, "nct": 43, "ncx2": 44, "ncf": 45, "skewnorm": 46, "johnsonsu": 47, "johnsonsb": 48, "alpha": 49, "anglit": 50, "arcsine": 51, "argus": 52, "betaprime": 53, "bradford": 54, "burr": 55, "burr12": 56, "cosine": 57, "crystalball": 58, "dgamma": 59, "dweibull": 60, "erlang": 61, "exponnorm": 62, "fatiguelife": 63, "foldcauchy": 64, "foldnorm": 65, "genexpon": 66, "gengamma": 67, "genhalflogistic": 68, "genlogistic": 69, "gennorm": 70, "gibrat": 71, "halfgennorm": 72, "halflogistic": 73, "hypsecant": 74, "invweibull": 75, "jf_skew_t": 76, "kappa3": 77, "kappa4": 78, "kstwobign": 79, "laplace_asymmetric": 80, "levy": 81, "levy_l": 82, "loguniform": 83, "lomax": 84, "mielke": 85, "moyal": 86, "nakagami": 87, "pearson3": 88, "powerlognorm": 89, "powernorm": 90, "rdist": 91, "recipinvgauss": 92, "rel_breitwigner": 93, "rice": 94, "semicircular": 95, "skewcauchy": 96, "trapezoid": 97, "truncexpon": 98, "truncpareto": 99, "truncweibull_min": 100, "tukeylambda": 101, "vonmises_line": 102, "wald": 103, "wrapcauchy": 104}, "pack": {"int": 33}, "kind_texts": ["TypeError: ks_1samp: cdf must be the name of a continuous distribution, got {repr}", "TypeError: ks_1samp: cdf must be the name of a continuous distribution, got {repr}", "TypeError: ks_1samp: cdf must be the name of a continuous distribution, got {repr}", "TypeError: ks_1samp: cdf must be the name of a continuous distribution, got {repr}", "TypeError: ks_1samp: cdf must be the name of a continuous distribution, got None"], "enum_text": "ValueError: ks_1samp: cdf {repr} is not the name of a served continuous distribution", "stage": "fit", "value": "str", "doc": "The name of the reference distribution, as stats has it."},
+        {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"address": 2}, "kind_texts": ["TypeError: args must be a sequence of numbers, got {repr}", "TypeError: args must be a sequence of numbers, got {repr}", "TypeError: args must be a sequence of numbers, got {repr}", "TypeError: args must be a sequence of numbers, got {repr}", "TypeError: args must be a sequence of numbers, got None", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale."},
+        "alternative",
+        {"name": "method", "type": "enum", "default": "auto", "spellings": {"auto": 0, "exact": 1, "approx": 2, "asymp": 3}, "pack": {"int": 22}, "kind_texts": ["ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'.", "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'.", "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'.", "", "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'."], "enum_text": "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'.", "stage": "fit", "value": "str", "doc": "The two-sided p-value: 'exact' ('auto' takes it), 'approx' (twice the one-sided tail) or 'asymp' (the limit law)."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The KS statistic."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."},
+        {"name": "statistic_location", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The observation at which the statistic is attained."},
+        {"name": "statistic_sign", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "+1 when the statistic is D+, -1 when it is D-."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "permutation", "text": "ValueError: Invalid value for method: 'permutation'. Must be one of 'auto', 'exact', 'approx', 'asymp'."}}
+    },
+    {
+      "name": "ks_2samp",
+      "python_bunch": {"name": "KstestResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Two-sample Kolmogorov-Smirnov test of the values that are not masked, each sample flattened (scipy.stats.mstats.ks_2samp). The statistic and the p-value are formed in float32. Example: ks_2samp([1, 2, 99], [3, 4], data1_mask=[0, 0, 1]) has statistic 1.0 and pvalue 0.3333.",
+      "signature": ["data1", "data2", "alternative", "method", "*", "data1_mask", "data2_mask", "device"],
+      "entry": {"operation": 29}, "result_object": true,
+      "arrays": [{"like": "a", "name": "data1", "doc": "The first sample."}, {"like": "b_wide", "name": "data2"}, {"like": "a_mask", "name": "data1_mask", "mask_of": "data1"}, {"like": "b_mask", "name": "data2_mask", "mask_of": "data2"}],
+      "params": ["alternative", {"name": "method", "type": "enum", "default": "auto", "spellings": {"auto": 0, "exact": 1, "asymp": 3}, "pack": {"int": 22}, "kind_texts": ["ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'asymp'.", "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'asymp'.", "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'asymp'.", "", "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'asymp'."], "enum_text": "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'asymp'.", "stage": "fit", "value": "str", "doc": "The p-value: 'exact', 'asymp', or 'auto', exact for small samples."}, "device"],
+      "outputs": {"like": "ks_1samp"},
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "permutation", "text": "ValueError: Invalid value for method: 'permutation'. Must be one of 'auto', 'exact', 'asymp'."}}
+    },
+    {
+      "name": "skewtest",
+      "python_bunch": {"name": "SkewtestResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Test whether the skewness of the values that are not masked is the normal distribution's (scipy.stats.mstats.skewtest): stats.skewtest over them. Fewer than 8 values give NaN. Example: skewtest([1, 2, 3, 4, 5, 6, 7, 8, 99], a_mask=[0, 0, 0, 0, 0, 0, 0, 0, 1]) has statistic 1.0108.",
+      "signature": ["a", "axis", "alternative", "*", "a_mask", "device"],
+      "entry": {"operation": 30}, "result_object": true, "arrays": ["a", "a_mask"], "params": ["axis", "alternative", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The statistic of each slice (a scalar for a 1-D sample)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."}}
+    },
+    {
+      "name": "kurtosistest",
+      "python_bunch": {"name": "KurtosistestResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Test whether the kurtosis of the values that are not masked is the normal distribution's (scipy.stats.mstats.kurtosistest): stats.kurtosistest over them. Fewer than 5 values give NaN. Example: kurtosistest([-1, 1, -1, 1, -1, 1, -1, 1, 99], a_mask=[0, 0, 0, 0, 0, 0, 0, 0, 1]) has statistic -2.9420.",
+      "signature": ["a", "axis", "alternative", "*", "a_mask", "device"],
+      "entry": {"operation": 31}, "result_object": true, "arrays": ["a", "a_mask"], "params": ["axis", "alternative", "device"],
+      "outputs": {"like": "skewtest"},
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."}}
+    },
+    {
+      "name": "normaltest",
+      "python_bunch": {"name": "NormaltestResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "D'Agostino and Pearson's test that the values that are not masked come from a normal distribution (scipy.stats.mstats.normaltest): the squares of skewtest's and kurtosistest's statistics, summed. Example: normaltest([-1, 1, -1, 1, -1, 1, -1, 1, 99], a_mask=[0, 0, 0, 0, 0, 0, 0, 0, 1]) has statistic 9.6770.",
+      "signature": ["a", "axis", "*", "a_mask", "device"],
+      "entry": {"operation": 32}, "result_object": true, "arrays": ["a", "a_mask"], "params": ["axis", "device"],
+      "outputs": {"like": "skewtest"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "chisquare",
+      "python_bunch": {"name": "Power_divergenceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Pearson's chi-square test over the frequencies that are not masked (scipy.stats.mstats.chisquare): stats.chisquare over them; the degrees of freedom count them alone. Example: chisquare([16, 18, 16, 14, 12, 12, 99], f_obs_mask=[0, 0, 0, 0, 0, 0, 1]) has statistic 2.0 and pvalue 0.8491.",
+      "signature": ["f_obs", "f_exp", "ddof", "axis", "*", "sum_check", "f_obs_mask", "f_exp_mask", "device"],
+      "entry": {"operation": 33}, "result_object": true,
+      "arrays": [{"like": "a_wide", "name": "f_obs", "doc": "The observed frequencies."}, {"like": "b_wide", "name": "f_exp", "optional": true,"doc": "The expected frequencies, broadcastable with f_obs (None: each slice's mean)."}, {"like": "a_mask", "name": "f_obs_mask", "mask_of": "f_obs"}, {"like": "b_mask", "name": "f_exp_mask", "mask_of": "f_exp"}],
+      "params": [{"like": "ddof", "default": 0, "doc": "Further degrees of freedom to take off: the test has n - 1 - ddof."}, "axis", {"name": "sum_check", "type": "truthy", "default": true, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Refuse observed and expected frequencies whose sums along axis differ by more than 1.5e-8 of the smaller."}, "device"],
+      "outputs": {"like": "skewtest"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "kruskal",
+      "python_bunch": {"name": "KruskalResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Kruskal-Wallis test of two or more samples over the values that are not masked (scipy.stats.mstats.kruskal). Example: kruskal([1, 2, 9], [3, 4], masks=[[0, 0, 1], [0, 0]]) has statistic 2.4.",
+      "signature": ["args", "*", "masks", "device"],
+      "entry": {"operation": 34}, "result_object": true, "arrays": ["args", "masks"], "params": ["device"],
+      "outputs": {"like": "skewtest"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "f_oneway",
+      "python_bunch": {"name": "F_onewayResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "One-way analysis of variance of two or more samples over the values that are not masked (scipy.stats.mstats.f_oneway). Example: f_oneway([0, 2, 9], [3, 5], masks=[[0, 0, 1], [0, 0]]) has statistic 4.5.",
+      "signature": ["args", "*", "masks", "device"],
+      "entry": {"operation": 35}, "result_object": true, "arrays": ["args", "masks"], "params": ["device"],
+      "outputs": {"like": "skewtest"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "friedmanchisquare",
+      "python_bunch": {"name": "FriedmanchisquareResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Friedman test of three or more matched samples (scipy.stats.mstats.friedmanchisquare): observation i of each sample is of subject i, and a subject with a masked value in any sample does not count. Example: friedmanchisquare([1, 2, 9], [2, 3, 0], [3, 4, 0], masks=[[0, 0, 1], [0, 0, 0], [0, 0, 0]]) has statistic 4.0.",
+      "signature": ["args", "*", "masks", "device"],
+      "entry": {"operation": 36}, "result_object": true, "arrays": ["args", "masks"], "params": ["device"],
+      "outputs": {"like": "skewtest"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "obrientransform",
+      "python_masked": {"result": "mask"},
+      "doc": "O'Brien's transform of one or more samples over the values that are not masked (scipy.stats.mstats.obrientransform), a column a sample, as long as the longest: a place without a value is masked. The mean of a column is its sample's variance. Example: obrientransform([1, 2, 3, 9], masks=[[0, 0, 0, 1]]) has the column 1.75, -0.5, 1.75 and a masked last place.",
+      "signature": ["args", "*", "masks", "device"],
+      "entry": {"operation": 37}, "arrays": [{"like": "args_wide", "name": "args"}, "masks"], "params": ["device"],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The values. A masked place holds no number of the answer."},
+        {"name": "mask", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "doc": "The mask of the values, in their shape: 1 where a value does not count, else 0."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "argstoarray",
+      "python_masked": {"result": "mask"},
+      "doc": "Two-dimensional masked array of a group of sequences (scipy.stats.mstats.argstoarray), a row a sequence, as long as the longest. A place past a sequence's end holds 0 and is masked, and so is a value that is NaN or infinite. Example: argstoarray([1, 2], [3]) has rows (1, 2) and (3, masked).",
+      "signature": ["args", "*", "masks", "device"],
+      "entry": {"operation": 38}, "arrays": [{"like": "args_wide", "name": "args"}, "masks"], "params": ["device"],
+      "outputs": {"like": "obrientransform"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "trim",
+      "python_masked": {"result": "mask"},
+      "doc": "Mask the values outside limits=(low, high), or with relative=True the shares low and high of each slice's smallest and largest values (scipy.stats.mstats.trim). Example: trim([1, 2, 3, 4, 5], (2, 4)) masks 1 and 5.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "relative", "axis", "*", "a_mask", "device"],
+      "entry": {"operation": 39}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"], "params": ["limits_low", "limits_high", "inclusive_low", "inclusive_high", {"like": "relative", "default": false}, {"like": "axis", "default": null}, "device"],
+      "outputs": {"like": "obrientransform"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "trima",
+      "python_masked": {"result": "mask"},
+      "doc": "Mask the values below the lower or above the upper of limits=(low, high) (scipy.stats.mstats.trima); a value equal to a limit is kept where inclusive says so. A NaN is not masked. Example: trima([1, 2, 3, 4, 5], (2, 4), (False, True)) masks 1, 2 and 5.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "*", "a_mask", "device"],
+      "entry": {"operation": 40}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"], "params": ["limits_low", "limits_high", "inclusive_low", "inclusive_high", "device"],
+      "outputs": {"like": "obrientransform"},
+      "conformance": {"refusal": {"param": "limits_low", "kind": "str", "value": "none", "text": "TypeError: a limit must be a real number or None, got 'none'"}}
+    },
+    {
+      "name": "trimr",
+      "python_masked": {"result": "mask"},
+      "doc": "Mask the shares limits=(low, high) of the smallest and the largest values of each slice (scipy.stats.mstats.trimr). Of n values that count int(low n) are masked at the lower end; inclusive=(False, False) rounds to the nearest. Of equal values the first in the array are cut from the lower end first. Example: trimr([5, 1, 4, 2, 3], (0.2, 0.2)) masks 1 and 5.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "*", "a_mask", "device"],
+      "entry": {"operation": 41}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"], "params": ["limits_low", "limits_high", "inclusive_low", "inclusive_high", {"like": "axis", "default": null}, "device"],
+      "outputs": {"like": "obrientransform"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "trimboth",
+      "python_masked": {"result": "mask"},
+      "doc": "Mask the share proportiontocut of the smallest and of the largest values of each slice (scipy.stats.mstats.trimboth): trimr with the same limit at both ends. Example: trimboth([5, 1, 4, 2, 3]) masks 1 and 5.",
+      "signature": ["data", "proportiontocut", "inclusive_low", "inclusive_high", "axis", "*", "data_mask", "device"],
+      "entry": {"operation": 42}, "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}], "params": ["proportiontocut", "inclusive_low", "inclusive_high", {"like": "axis", "default": null}, "device"],
+      "outputs": {"like": "obrientransform"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "trimtail",
+      "python_masked": {"result": "mask"},
+      "doc": "Mask the share proportiontocut of the values of one tail of each slice (scipy.stats.mstats.trimtail): the smallest with tail='left', the largest with 'right'. Example: trimtail([5, 1, 4, 2, 3], 0.4) masks 1 and 2.",
+      "signature": ["data", "proportiontocut", "tail", "inclusive_low", "inclusive_high", "axis", "*", "data_mask", "device"],
+      "entry": {"operation": 43}, "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}],
+      "params": ["proportiontocut", {"name": "tail", "type": "enum", "default": "left", "fold": "lower", "spellings": {"left": 0, "l": 0, "right": 1, "r": 1}, "pack": {"int": 34}, "kind_texts": ["TypeError: The tail argument should be in ('left','right')", "TypeError: The tail argument should be in ('left','right')", "TypeError: The tail argument should be in ('left','right')", "", "TypeError: The tail argument should be in ('left','right')"], "enum_text": "TypeError: The tail argument should be in ('left','right')", "stage": "fit", "value": "str", "doc": "The tail to cut: 'left' or 'right'."}, "inclusive_low", "inclusive_high", {"like": "axis", "default": null}, "device"],
+      "outputs": {"like": "obrientransform"},
+      "conformance": {"refusal": {"param": "tail", "kind": "str", "value": "both", "text": "TypeError: The tail argument should be in ('left','right')"}}
+    },
+    {
+      "name": "winsorize",
+      "python_masked": {"result": "mask"},
+      "doc": "Set the shares limits=(low, high) of the smallest and the largest values of each slice to the nearest value that stays (scipy.stats.mstats.winsorize), masked values aside. With nan_policy='propagate' a NaN counts as the largest value. Example: winsorize([5, 1, 4, 2, 3], (0.2, 0.2)) is [4, 2, 4, 2, 3].",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "inplace", "axis", "nan_policy", "*", "a_mask", "device"],
+      "entry": {"operation": 44}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"],
+      "params": ["limits_low", "limits_high", "inclusive_low", "inclusive_high", {"name": "inplace", "type": "refuse_unless_default", "default": false, "refuse_if": "truthy", "refuse_text": "NotImplementedError: winsorize: inplace must be False: the answer is a new array", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only False: the answer is a new array."}, {"like": "axis", "default": null}, {"like": "nan_policy", "doc": "A NaN that is not masked: 'propagate' ranks it above every number, 'omit' leaves it as it is and out of the ranking, 'raise' refuses."}, "device"],
+      "outputs": {"like": "obrientransform"},
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "trimmed_mean",
+      "doc": "Mean of each slice after trim (scipy.stats.mstats.trimmed_mean): of what is left when the shares limits=(low, high) of its smallest and largest values are cut, or with relative=False the values outside the limits. Example: trimmed_mean([5, 1, 4, 2, 3], (0.2, 0.2)) is 3.0.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "relative", "axis", "*", "a_mask", "device"],
+      "entry": {"operation": 45}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"], "params": [{"like": "limits_low", "default": 0.1}, {"like": "limits_high", "default": 0.1}, "inclusive_low", "inclusive_high", "relative", {"like": "axis", "default": null}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The answer of each slice (a scalar with axis=None)."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "trimmed_var",
+      "doc": "Variance of each slice after trim (scipy.stats.mstats.trimmed_var), with divisor n - ddof, n the number of values left. Example: trimmed_var([5, 1, 4, 2, 3], (0.2, 0.2)) is 0.6667.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "relative", "axis", "ddof", "*", "a_mask", "device"],
+      "entry": {"operation": 46}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"], "params": [{"like": "limits_low", "default": 0.1}, {"like": "limits_high", "default": 0.1}, "inclusive_low", "inclusive_high", "relative", {"like": "axis", "default": null}, {"like": "ddof", "default": 0}, "device"],
+      "outputs": {"like": "trimmed_mean"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "trimmed_std",
+      "doc": "Standard deviation of each slice after trim (scipy.stats.mstats.trimmed_std), with divisor n - ddof, n the number of values left. Example: trimmed_std([5, 1, 4, 2, 3], (0.2, 0.2)) is 0.8165.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "relative", "axis", "ddof", "*", "a_mask", "device"],
+      "entry": {"operation": 47}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"], "params": [{"like": "limits_low", "default": 0.1}, {"like": "limits_high", "default": 0.1}, "inclusive_low", "inclusive_high", "relative", {"like": "axis", "default": null}, {"like": "ddof", "default": 0}, "device"],
+      "outputs": {"like": "trimmed_mean"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "trimmed_stde",
+      "doc": "Standard error of the trimmed mean of each slice (scipy.stats.mstats.trimmed_stde): the winsorized values' standard deviation over (1 - low - high) times the root of the slice's length, its masked values counted, as SciPy counts them. Example: trimmed_stde([5, 1, 4, 2, 3], (0.2, 0.2)) is 0.7454.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "*", "a_mask", "device"],
+      "entry": {"operation": 48}, "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"], "params": [{"like": "limits_low", "default": 0.1}, {"like": "limits_high", "default": 0.1}, "inclusive_low", "inclusive_high", {"like": "axis", "default": null}, "device"],
+      "outputs": {"like": "trimmed_mean"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "mquantiles",
+      "doc": "Empirical quantiles of the values that are not masked (scipy.stats.mstats.mquantiles): of n sorted values the quantile p lies at n p + alphap + p (1 - alphap - betap), between its neighbours. limit=(low, high) leaves out what is not strictly between them. The quantiles stand along axis. The data have at most two dimensions. Example: mquantiles([1, 2, 3, 9], a_mask=[0, 0, 0, 1]) is [1.2, 2.0, 2.8].",
+      "signature": ["a", "prob", "alphap", "betap", "axis", "limit_low", "limit_high", "*", "a_mask", "device"],
+      "entry": {"operation": 49}, "aux_counts": [{"address": 2, "count": {"int": 30}}], "arrays": [{"like": "a_wide", "name": "a"}, "a_mask"],
+      "params": ["prob", "alphap", "betap", {"like": "axis", "default": null}, "limit_low", "limit_high", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The answers, one for each probability in the place of axis."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "scoreatpercentile",
+      "doc": "Score at a percentile of the values that are not masked (scipy.stats.mstats.scoreatpercentile): mquantiles at per / 100, along the first axis. Example: scoreatpercentile([1, 2, 3, 9], 50, data_mask=[0, 0, 0, 1]) is 2.0.",
+      "signature": ["data", "per", "limit_low", "limit_high", "alphap", "betap", "*", "data_mask", "device"],
+      "entry": {"operation": 50}, "fixed": [{"int": 18, "value": 1}], "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}],
+      "params": [{"name": "per", "type": "number", "default": null, "required": true, "pack": {"float": 5}, "kind_texts": ["", "", "", "TypeError: per must be a real number, got {repr}", "TypeError: per must be a real number, got {repr}"], "stage": "fit", "value": "int|float", "doc": "The percentile, in [0, 100]."}, "limit_low", "limit_high", "alphap", "betap", "device"],
+      "outputs": {"like": "mquantiles"},
+      "conformance": {"refusal": {"param": "per", "kind": "str", "value": "half", "text": "TypeError: per must be a real number, got 'half'"}}
+    },
+    {
+      "name": "hdquantiles",
+      "doc": "Harrell and Davis' quantiles of the values that are not masked (scipy.stats.mstats.hdquantiles): sums of the sorted values weighted by a beta distribution. var=True adds the weighted variance as a second row. Fewer than two values give NaN. The data have at most two dimensions. Example: hdquantiles([1, 3, 9], [0.5], data_mask=[0, 0, 1]) is [2.0].",
+      "signature": ["data", "prob", "axis", "var", "*", "data_mask", "device"],
+      "entry": {"operation": 51}, "aux_counts": [{"address": 2, "count": {"int": 30}}], "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}],
+      "params": ["prob", {"like": "axis", "default": null}, "var", "device"],
+      "outputs": {"like": "mquantiles"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "hdmedian",
+      "doc": "Harrell and Davis' median of the values that are not masked (scipy.stats.mstats.hdmedian): hdquantiles at 1/2 along axis, the last by default. Example: hdmedian([1, 3, 9], data_mask=[0, 0, 1]) is 2.0.",
+      "signature": ["data", "axis", "var", "*", "data_mask", "device"],
+      "entry": {"operation": 52}, "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}],
+      "params": [{"like": "axis", "default": -1}, "var", "device"],
+      "outputs": {"like": "mquantiles"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "hdquantiles_sd",
+      "doc": "Jackknife standard error of Harrell and Davis' quantiles (scipy.stats.mstats.hdquantiles_sd): from the quantiles without one of the values that are not masked, each in turn. Example: hdquantiles_sd([1, 3, 9], [0.5], data_mask=[0, 0, 1]) is [1.0].",
+      "signature": ["data", "prob", "axis", "*", "data_mask", "device"],
+      "entry": {"operation": 53}, "aux_counts": [{"address": 2, "count": {"int": 30}}], "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}],
+      "params": ["prob", {"like": "axis", "default": null}, "device"],
+      "outputs": {"like": "mquantiles"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "idealfourths",
+      "doc": "Ideal fourths of the values that are not masked (scipy.stats.mstats.idealfourths): estimates of the lower and the upper quartile from two order statistics each. Fewer than three values give NaN. Example: idealfourths([0, 6, 12, 99], data_mask=[0, 0, 0, 1]) is [1.0, 11.0].",
+      "signature": ["data", "axis", "*", "data_mask", "device"],
+      "entry": {"operation": 54}, "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}],
+      "params": [{"like": "axis", "default": null}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower and the upper number, in the place of axis."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "plotting_positions",
+      "python_masked": {"result": "mask"},
+      "doc": "Plotting positions of the flattened data (scipy.stats.mstats.plotting_positions): (i - alpha) / (n + 1 - alpha - beta) for the i-th smallest of the n values that are not masked; a masked value has 0 and stays masked. Example: plotting_positions([3, 1, 2, 9], data_mask=[0, 0, 0, 1]) is [0.8125, 0.1875, 0.5, masked].",
+      "signature": ["data", "alpha", "beta", "*", "data_mask", "device"],
+      "entry": {"operation": 55}, "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}],
+      "params": [{"like": "alphap", "name": "alpha"}, {"like": "betap", "name": "beta"}, "device"],
+      "outputs": {"like": "obrientransform"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "meppf",
+      "python_masked": {"result": "mask"},
+      "note": "scipy.stats.mstats.meppf is SciPy's own second name of plotting_positions: one body (AGENTS.md \"No duplicates\": a reference implementation that itself has two names).",
+      "doc": "Plotting positions of the flattened data under SciPy's second name (scipy.stats.mstats.meppf): plotting_positions. Example: meppf([3, 1, 2], 0, 0) is [0.75, 0.25, 0.5].",
+      "signature": ["data", "alpha", "beta", "*", "data_mask", "device"],
+      "entry": {"operation": 56}, "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}],
+      "params": [{"like": "alphap", "name": "alpha"}, {"like": "betap", "name": "beta"}, "device"],
+      "outputs": {"like": "obrientransform"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "rankdata",
+      "doc": "Ranks of the values that are not masked, from 1 (scipy.stats.mstats.rankdata): equal values share their average rank. A masked value has rank 0, or with use_missing=True the mean rank; a NaN that is not masked ranks above every number. Example: rankdata([3, 1, 3, 9], data_mask=[0, 0, 0, 1]) is [2.5, 1.0, 2.5, 0.0].",
+      "signature": ["data", "axis", "use_missing", "*", "data_mask", "device"],
+      "entry": {"operation": 57}, "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}],
+      "params": [{"like": "axis", "default": null, "doc": "The axis along which the values are ranked; None ranks them all together."}, {"like": "use_missing", "doc": "Whether a masked value has the mean rank instead of 0."}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The answer, in the shape of the data."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "median_cihs",
+      "doc": "Hettmansperger and Sheather's confidence interval of the median of the values that are not masked (scipy.stats.mstats.median_cihs). NaN for a slice too short to have one. Example: median_cihs([0, 14, 20, 30, 36, 50]) is [5.0, 45.0].",
+      "signature": ["data", "alpha", "axis", "*", "data_mask", "device"],
+      "entry": {"operation": 58}, "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}],
+      "params": ["alpha", {"like": "axis", "default": null}, "device"],
+      "outputs": {"like": "idealfourths"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "mjci",
+      "doc": "Maritz and Jarrett's standard errors of the quantiles of the values that are not masked (scipy.stats.mstats.mjci). NaN where the quantile is at an end of the slice. The data have at most two dimensions. Example: mjci([0, 1, 2, 3], [0.5]) is [0.9270].",
+      "signature": ["data", "prob", "axis", "*", "data_mask", "device"],
+      "entry": {"operation": 59}, "aux_counts": [{"address": 2, "count": {"int": 30}}], "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}],
+      "params": ["prob", {"like": "axis", "default": null}, "device"],
+      "outputs": {"like": "mquantiles"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "mquantiles_cimj",
+      "doc": "Confidence intervals of the quantiles of the values that are not masked (scipy.stats.mstats.mquantiles_cimj): mquantiles with alphap = betap = 0, less and plus the normal quantile at 1 - alpha / 2 times mjci's standard error. Example: mquantiles_cimj([0, 1, 2, 3], [0.5]) is ([-0.3169], [3.3169]).",
+      "signature": ["data", "prob", "alpha", "axis", "*", "data_mask", "device"],
+      "entry": {"operation": 60}, "aux_counts": [{"address": 2, "count": {"int": 30}}], "arrays": [{"like": "a_wide", "name": "data"}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}],
+      "params": ["prob", "alpha", {"like": "axis", "default": null}, "device"],
+      "outputs": [
+        {"name": "lower", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower ends, one for each probability in the place of axis."},
+        {"name": "upper", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The upper ends."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "compare_medians_ms",
+      "doc": "Compare the medians of two independent groups (scipy.stats.mstats.compare_medians_ms): the normal distribution's upper tail at their distance over McKean and Schrader's standard error of it, the masked values left out. A group of fewer than seven values has no such error: NaN. Example: two groups of the same values answer 0.5.",
+      "signature": ["group_1", "group_2", "axis", "*", "group_1_mask", "group_2_mask", "device"],
+      "entry": {"operation": 61}, "arrays": [{"like": "a_wide", "name": "group_1", "doc": "The first group."}, {"like": "b_wide", "name": "group_2", "doc": "The second group."}, {"like": "a_mask", "name": "group_1_mask", "mask_of": "group_1"}, {"like": "b_mask", "name": "group_2_mask", "mask_of": "group_2"}],
+      "params": [{"like": "axis", "default": null}, "device"],
+      "outputs": {"like": "trimmed_mean"},
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "all", "text": "TypeError: axis must be an integer or None, got 'all'"}}
+    },
+    {
+      "name": "rsh",
+      "python_masked": {"result": "mask"},
+      "doc": "Rosenblatt's shifted histogram of the values that are not masked (scipy.stats.mstats.rsh): the density estimate at each of the points, or at the data themselves, over a window of 1.2 times the ideal fourths' range over the fifth root of n. An estimate at a masked point is masked. Example: rsh([0, 6, 12], [6]) is [0.0519].",
+      "signature": ["data", "points", "*", "data_mask", "points_mask", "device"],
+      "entry": {"operation": 62}, "arrays": [{"like": "a_wide", "name": "data", "doc": "The data, one-dimensional."}, {"like": "b_wide", "name": "points", "optional": true,"doc": "The points to estimate the density at (None: the data)."}, {"like": "a_mask", "name": "data_mask", "mask_of": "data"}, {"like": "b_mask", "name": "points_mask", "mask_of": "points", "doc": "The mask of the points (None: none is masked)."}],
+      "params": ["device"],
+      "outputs": {"like": "obrientransform"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "find_repeats",
+      "doc": "The values that stand more than once among those that are not masked, ascending, and how often each does (scipy.stats.mstats.find_repeats). Example: find_repeats([2, 1, 2, 3, 1, 2]) is ([1.0, 2.0], [2, 3]).",
+      "signature": ["arr", "*", "arr_mask", "device"],
+      "entry": {"operation": 63}, "arrays": [{"like": "a_wide", "name": "arr"}, {"like": "a_mask", "name": "arr_mask", "mask_of": "arr"}], "params": ["device"],
+      "outputs": [
+        {"name": "values", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The repeated values."},
+        {"name": "counts", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "How often each stands."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "count_tied_groups",
+      "doc": "How many groups of equal values have each size (scipy.stats.mstats.count_tied_groups), as two arrays: SciPy's dictionary {size: groups} is dict(zip(size, groups)). With use_missing=True the masked values are one more group. Example: count_tied_groups([0, 0, 0, 2, 2, 2, 3, 3, 4]) is ([2, 3], [1, 2]).",
+      "signature": ["x", "use_missing", "*", "x_mask", "device"],
+      "entry": {"operation": 64}, "arrays": [{"like": "a_wide", "name": "x"}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}], "params": ["use_missing", "device"],
+      "outputs": [
+        {"name": "size", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The sizes a group of equal values has, ascending."},
+        {"name": "groups", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "How many groups have each."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "msign",
+      "doc": "Sign of each value, 0 where it is masked (scipy.stats.mstats.msign). Example: msign([-2, 0, 3, -5], x_mask=[0, 0, 0, 1]) is [-1, 0, 1, 0].",
+      "signature": ["x", "*", "x_mask", "device"],
+      "entry": {"operation": 65}, "arrays": [{"like": "a_wide", "name": "x"}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}], "params": ["device"],
+      "outputs": {"like": "rankdata"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "sen_seasonal_slopes",
+      "python_bunch": {"name": "SenSeasonalSlopesResult", "tuple": ["intra_slope", "inter_slope"]},
+      "doc": "Theil-Sen slopes of seasonal data (scipy.stats.mstats.sen_seasonal_slopes): x has a column a season and a row a year. The median of the slopes between every two values of a season that are not masked, for each season, and the median of all of them. Example: sen_seasonal_slopes([[0, 0], [1, 3], [4, 9]], x_mask=[[0, 0], [0, 0], [0, 1]]) has intra_slope [2.0, 3.0] and inter_slope 2.5.",
+      "signature": ["x", "*", "x_mask", "device"],
+      "entry": {"operation": 66}, "result_object": true, "arrays": [{"like": "a_wide", "name": "x", "doc": "The data, a season a column."}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}], "params": ["device"],
+      "outputs": [
+        {"name": "intra_slope", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The slope of each season."},
+        {"name": "inter_slope", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The slope over every season."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "kendalltau_seasonal",
+      "python_result": "dict",
+      "doc": "Hirsch and Slack's test of a trend in seasonal data (scipy.stats.mstats.kendalltau_seasonal): x has a column a season and a row a year. Kendall's tau of each season against time and of all of them, with p-values that take the seasons as independent and as dependent. SciPy's keys 'seasonal tau', 'global tau (alt)' and so on are the names below. A NaN that is not masked makes every answer NaN. Example: a column that only rises has seasonal_tau 1.0.",
+      "signature": ["x", "*", "x_mask", "device"],
+      "entry": {"operation": 67}, "arrays": [{"like": "a_wide", "name": "x", "doc": "The data, a season a column."}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}], "params": ["device"],
+      "outputs": [
+        {"name": "seasonal_tau", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The tau of each season."},
+        {"name": "seasonal_pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Its p-value."},
+        {"name": "global_tau", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The tau over every season."},
+        {"name": "global_tau_alt", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The same over the pairs of the seasons alone."},
+        {"name": "global_pvalue_indep", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value of independent seasons."},
+        {"name": "global_pvalue_dep", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value of dependent seasons."},
+        {"name": "chi2_total", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The sum of the seasons' squared scores."},
+        {"name": "chi2_trend", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The part of it a common trend explains."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}

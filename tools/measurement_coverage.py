@@ -1021,6 +1021,9 @@ NOT_MEASURED = (
        "family's timed form is bootstrap); no board dataset is one sample, no pinned GPU peer to race")
       for _name in ("quantile", "estimated_cdf", "spearmanrho", "bws_test", "monte_carlo_test", "power",
                     "multiscale_graphcorr", "fit", "fit_nllf")],
+    # lane w1241 (2026-12-31): core/schema/functions/stats_mstats.json (mojolearn.stats.mstats.v1)
+    ("mojolearn.stats.mstats.*", "the body of the statistic of mojolearn.stats, or one sort and some sums, after one pass that "
+                                 "reads a mask; no board dataset has a mask, no pinned GPU peer to race"),
     # core/schema/functions/stats_kde.json (mojolearn.stats.kde.v1)
     ("mojolearn.stats.gaussian_kde_*", "the pairwise kernel sum KernelDensity's lane times, or a number of one density"),
     ("mojolearn.stats.sobol_indices", "a few sums over a function's values; no board dataset is one"),
