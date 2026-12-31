@@ -202,8 +202,8 @@
 
   {"lane": "identity.w1291.transport-new", "profile": "identity",
    "note": "what a transport object holds before its fit",
-   "expect": [{"name": "coupling_", "values": [], "atol": 0}],
-   "expect_source": "Nothing.",
+   "expect": [{"name": "coupling_", "shape": [0]}, {"name": "cost_", "shape": [0]}, {"name": "beta_", "shape": [0]}],
+   "expect_source": "By definition: before a fit there is no plan, no cost and no potential, so each array has no element.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"function": "ot.da.transport_new", "digest": true}]},
   {"lane": "identity.w1291.sinkhorn-transport", "profile": "identity",

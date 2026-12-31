@@ -391,13 +391,13 @@
 
   {"lane": "identity.w1306.sparsemax-layer", "profile": "identity",
    "note": "Sequential(Sparsemax(dim=1)) on one sample of shape (2, 2): the lines run along the sample's first axis; then its gradient in X, for the gradient 1 in the first number. The tamper moves X of the first call.",
-   "expect": [{"name": "input_grad", "values": [0.5, 0.0, -0.5, 0.0], "atol": 1e-6}],
+   "expect": [{"name": "output", "values": [0.75, 0.0, 0.25, 1.0], "atol": 0}],
    "expect_source": "The lines are (1, 0.5), whose threshold is (1.5 - 1) / 2 = 0.25, and (0, 2), of which 2 alone is kept, less 1. The first line has both places kept: 1 less the mean 1/2, and -1/2.",
    "estimator": "Sequential", "construct": {"input_shape": {"integers": [2, 2]}}, "fit": false,
    "make": [{"estimator": "Sparsemax", "construct": {"dim": 1}}],
    "refs": {"layers": [0]},
-   "calls": [{"method": "forward", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 2], "data": [1.0, 0.0, 0.5, 2.0]}], "expect": [{"name": "output", "values": [0.75, 0.0, 0.25, 1.0], "atol": 0}]},
-             {"method": "backward", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 2], "data": [1.0, 0.0, 0.5, 2.0]}, {"key": "grad_out", "dtype": "F32", "shape": [1, 2, 2], "data": [1.0, 0.0, 0.0, 0.0]}]}]},
+   "calls": [{"method": "forward", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 2], "data": [1.0, 0.0, 0.5, 2.0]}]},
+             {"method": "backward", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 2], "data": [1.0, 0.0, 0.5, 2.0]}, {"key": "grad_out", "dtype": "F32", "shape": [1, 2, 2], "data": [1.0, 0.0, 0.0, 0.0]}], "expect": [{"name": "input_grad", "values": [0.5, 0.0, -0.5, 0.0], "atol": 1e-6}]}]},
 
   {"lane": "identity.w1306.sparsemax-layer-step", "profile": "identity",
    "note": "A training step through the layer: Sequential of linear(3) without bias, the weights ((1, 0), (0, 1), (-1, 0)), and sparsemax(), under the mean squared error with SGD of 0.75, on the row (1, 0.5) with the target (0, 0, 1); then forward of the same row. The tamper moves the target.",

@@ -430,7 +430,7 @@ def _response(call: RuleCall, mut s: RuleStatement) raises -> Int:
 # ---------------------------------------------------------------- the levels
 
 
-struct _Kept(Movable):
+struct _KeptModes(Movable):
     """What the levels so far moved the answered modes by: (m, R, 2), (R, 2) and (R, 2)."""
     var modes: Int
     var eigs: Int
@@ -449,7 +449,7 @@ def _row(mut s: RuleStatement, x: Int) raises -> Int:
     return s.p.reshape(s.p.permute(x, [1, 0, 2]), [count, n, 1, 2])
 
 
-def _of_window(call: RuleCall, mut s: RuleStatement, window: Int, mine: Int, known: _Kept, real: Bool) raises -> _Kept:
+def _of_window(call: RuleCall, mut s: RuleStatement, window: Int, mine: Int, known: _KeptModes, real: Bool) raises -> _KeptModes:
     """How the modes that `mine` (R,) has a 1 for, kept in the moving `window` (m, width, 2), move with it (module note, mrdmd_fit); 0
     for the others. known: the answered modes, eigenvalues a column and amplitudes."""
     var m = s.p.dim(window, 0)
@@ -523,7 +523,7 @@ def _of_window(call: RuleCall, mut s: RuleStatement, window: Int, mine: Int, kno
     if step > 1:
         line = s.p.scale(_times(s, _times(s, line, _one_over(s, eigs)), known.eigs), Float32(1.0 / Float64(step)))
     var rows = s.p.reshape(mine, [count, 1])
-    return _Kept(s.p.mul(dmodes, s.p.reshape(mine, [1, count, 1])), s.p.mul(line, rows),
+    return _KeptModes(s.p.mul(dmodes, s.p.reshape(mine, [1, count, 1])), s.p.mul(line, rows),
                  s.p.mul(s.p.reshape(damplitudes, [count, 2]), rows))
 
 
@@ -534,7 +534,7 @@ def _levels(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var x = _pairs(s, String("X"), 2)
     var real = _is_real(s, String("X"), 2)
     var n = s.p.dim(x, 1)
-    var known = _Kept(_known(call, s, 0), _known(call, s, 1), _known(call, s, 2))
+    var known = _KeptModes(_known(call, s, 0), _known(call, s, 1), _known(call, s, 2))
     var count = s.p.dim(known.eigs, 0)
     var level = s.others[2]
     var starts = s.p.reshape(s.p.narrow(s.others[3], 1, 0, 1), [count])

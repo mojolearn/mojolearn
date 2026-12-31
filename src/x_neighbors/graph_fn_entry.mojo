@@ -186,8 +186,8 @@ from x_neighbors.spatial_par import (
 )
 from x_neighbors.spatial_stats_words import (
     RP_MODE_F, RP_MODE_G, RP_MODE_L, RP_MODE_K, RP_CORR_SQUIDPY, RP_CORR_ISOTROPIC, RP_CORR_TRANSLATION,
-    RP_WINDOW_HULL, RP_WINDOW_GIVEN, M_AREA, SA_MORAN, SA_ALT_SQUIDPY, SA_CORR_NONE, SA_CORR_BH, SA_R_STAT,
-    SA_R_PNORM, SA_R_VNORM, SA_R_PRAND, SA_R_VRAND, SA_R_PZSIM, SA_R_PSIM, SA_R_VSIM, SA_R_ADJ, ripley_correction_serves,
+    RP_WINDOW_HULL, RP_WINDOW_GIVEN, M_AREA, SA_MORAN, SA_ALT_SQUIDPY, SA_CORR_NONE, SA_CORR_BH, SA_R_COLS,
+    SA_R_STAT, SA_R_PNORM, SA_R_VNORM, SA_R_PRAND, SA_R_VRAND, SA_R_PZSIM, SA_R_PSIM, SA_R_VSIM, SA_R_ADJ, ripley_correction_serves,
 )
 from x_ann.neighbors_ann_run import (
     refine_candidates_refusal, refine_check_candidate_kind, refine_narrow_ids, refine_check_status,

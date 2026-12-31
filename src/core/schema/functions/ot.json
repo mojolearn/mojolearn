@@ -11,8 +11,8 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "a": {"role": "weights", "optional": true, "none_positional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.{fn}: a has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the first side, (m,), not negative. None or an empty list: equal weights that sum to 1."},
-      "b": {"role": "weights", "optional": true, "none_positional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the second side, (n,), not negative. None or an empty list: equal weights that sum to 1."},
+      "a": {"role": "weights", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.{fn}: a has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the first side, (m,), not negative. None or an empty list: equal weights that sum to 1."},
+      "b": {"role": "weights", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the second side, (n,), not negative. None or an empty list: equal weights that sum to 1."},
       "M": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "dtype_pack": {"int": 20}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.{fn}: M has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The cost matrix, (m, n): M[i, j] is the cost of moving one unit of mass from place i of the first side to place j of the second."},
       "X_s": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "dtype_pack": {"int": 30}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.ot.{fn}: the first points have dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The points of the first side, a point a row, (m, d); (m,) for points on a line."},
       "X_t": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 41}, "extents_pack": {"int": 42}, "dtype_pack": {"int": 40}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.ot.{fn}: the second points have dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The points of the second side, (n, d); (n,) for points on a line."},
@@ -71,7 +71,7 @@
       "signature": ["a", "b", "M", "numItermax", "log", "center_dual", "numThreads", "check_marginals", "*", "device"],
       "entry": {"operation": 1},
       "fixed": [{"int": 130, "value": 0}, {"int": 139, "value": 1}],
-      "arrays": ["a", "b", "M"],
+      "arrays": [{"like": "a", "none_positional": true}, {"like": "b", "none_positional": true}, "M"],
       "params": [{"like": "numItermax", "default": 100000, "doc": "The most pivots of the method; a plan that is not optimal at the limit is answered with a warning."}, "log", "center_dual", "numThreads", "check_marginals", "device"],
       "outputs": [
         {"name": "G", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (m, n)."},
@@ -88,7 +88,7 @@
       "signature": ["a", "b", "M", "processes", "numItermax", "log", "return_matrix", "center_dual", "numThreads", "check_marginals", "*", "device"],
       "entry": {"operation": 1},
       "fixed": [{"int": 130, "value": 1}, {"int": 139, "value": 1}],
-      "arrays": ["a", "b", "M"],
+      "arrays": [{"like": "a", "none_positional": true}, {"like": "b", "none_positional": true}, "M"],
       "params": [
         {"like": "numThreads", "name": "processes"},
         {"like": "numItermax", "default": 100000, "doc": "The most pivots of the method."},
@@ -114,7 +114,7 @@
       "arrays": [
         {"like": "X_s", "name": "x_a", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The first numbers, (n,) or (n, 1)."},
         {"like": "X_t", "name": "x_b", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The second numbers, (m,) or (m, 1)."},
-        {"like": "a", "none_positional": false}, {"like": "b", "none_positional": false}
+        "a", "b"
       ],
       "params": [
         {"like": "metric", "spellings": {"euclidean": 0, "sqeuclidean": 1, "cityblock": 2, "minkowski": 4}, "enum_text": "ValueError: mojolearn.ot: metric {repr} is not one of 'sqeuclidean', 'euclidean', 'cityblock' and 'minkowski': on a line the plan is found by sorting, which is the best for a convex cost of the distance; for another metric use ot.dist and ot.emd", "doc": "The cost of a distance: 'sqeuclidean' its square, 'euclidean' and 'cityblock' itself, 'minkowski' its power p."},
@@ -138,7 +138,7 @@
       "arrays": [
         {"like": "X_s", "name": "x_a", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The first numbers, (n,) or (n, 1)."},
         {"like": "X_t", "name": "x_b", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The second numbers, (m,) or (m, 1)."},
-        {"like": "a", "none_positional": false}, {"like": "b", "none_positional": false}
+        "a", "b"
       ],
       "params": [
         {"like": "metric", "spellings": {"euclidean": 0, "sqeuclidean": 1, "cityblock": 2, "minkowski": 4}, "enum_text": "ValueError: mojolearn.ot: metric {repr} is not one of 'sqeuclidean', 'euclidean', 'cityblock' and 'minkowski': on a line the plan is found by sorting, which is the best for a convex cost of the distance; for another metric use ot.dist and ot.emd2", "doc": "The cost of a distance: 'sqeuclidean' its square, 'euclidean' and 'cityblock' itself, 'minkowski' its power p."},
@@ -160,8 +160,8 @@
       "arrays": [
         {"like": "X_s", "name": "u_values", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The first numbers, (n,), or (n, d) with a problem a column."},
         {"like": "X_t", "name": "v_values", "dtypes": ["F32", "F64"], "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "doc": "The second numbers, (m,), or (m, d)."},
-        {"like": "a", "name": "u_weights", "none_positional": false, "doc": "The weights of u_values, of its shape, or (n,) for every column. None: equal weights."},
-        {"like": "b", "name": "v_weights", "none_positional": false, "doc": "The weights of v_values, likewise, brought to the total of u_weights."}
+        {"like": "a", "name": "u_weights", "doc": "The weights of u_values, of its shape, or (n,) for every column. None: equal weights."},
+        {"like": "b", "name": "v_weights", "doc": "The weights of v_values, likewise, brought to the total of u_weights."}
       ],
       "params": [
         {"like": "p", "default": 1, "doc": "The power, 1 or more."},
@@ -176,7 +176,7 @@
       "signature": ["a", "b", "M", "reg", "method", "numItermax", "stopThr", "verbose", "log", "warn", "*", "warmstart_f", "warmstart_g", "tau", "epsilon0", "numInnerItermax", "grad", "device"],
       "entry": {"operation": 4},
       "fixed": [{"int": 130, "value": 0}],
-      "arrays": ["a", {"like": "b", "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "warmstart_f", "warmstart_g"],
+      "arrays": [{"like": "a", "none_positional": true}, {"like": "b", "none_positional": true, "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "warmstart_f", "warmstart_g"],
       "params": ["reg", "method", "numItermax", "stopThr", "verbose", "log", "warn", "tau", "epsilon0", "numInnerItermax", "grad", "device"],
       "outputs": [
         {"name": "P", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (m, n), or the h costs."},
@@ -196,7 +196,7 @@
       "signature": ["a", "b", "M", "reg", "method", "numItermax", "stopThr", "verbose", "log", "warn", "*", "warmstart_f", "warmstart_g", "tau", "epsilon0", "numInnerItermax", "returnCost", "grad", "device"],
       "entry": {"operation": 4},
       "fixed": [{"int": 130, "value": 1}],
-      "arrays": ["a", {"like": "b", "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "warmstart_f", "warmstart_g"],
+      "arrays": [{"like": "a", "none_positional": true}, {"like": "b", "none_positional": true, "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "warmstart_f", "warmstart_g"],
       "params": ["reg", "method", "numItermax", "stopThr", "verbose", "log", {"like": "warn", "default": false}, "tau", "epsilon0", "numInnerItermax", "returnCost", "grad", "device"],
       "outputs": [
         {"name": "W", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The cost, or (h,)."},
@@ -215,7 +215,7 @@
       "signature": ["a", "b", "M", "reg", "reg_m", "method", "reg_type", "c", "numItermax", "stopThr", "verbose", "log", "*", "warmstart_f", "warmstart_g", "tau", "warn", "device"],
       "entry": {"operation": 7},
       "fixed": [{"int": 130, "value": 0}],
-      "arrays": ["a", {"like": "b", "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "reg_m", {"like": "projections", "name": "c", "dtype_text": "TypeError: mojolearn.ot.{fn}: c has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "reg_type='kl': the reference plan, (m, n), not negative. None: a b'."}, "warmstart_f", "warmstart_g"],
+      "arrays": [{"like": "a", "none_positional": true}, {"like": "b", "none_positional": true, "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "reg_m", {"like": "projections", "name": "c", "dtype_text": "TypeError: mojolearn.ot.{fn}: c has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "reg_type='kl': the reference plan, (m, n), not negative. None: a b'."}, "warmstart_f", "warmstart_g"],
       "params": [
         "reg",
         {"like": "method", "spellings": {"sinkhorn": 0, "sinkhorn_stabilized": 2, "sinkhorn_translation_invariant": 5}, "enum_text": "ValueError: Unknown method {repr}: use 'sinkhorn', 'sinkhorn_stabilized' or 'sinkhorn_translation_invariant'", "doc": "'sinkhorn', the scalings themselves; 'sinkhorn_stabilized', with large ones taken into the kernel, for a small reg; 'sinkhorn_translation_invariant', with the two sides moved against each other after each iteration, for a reg_m large beside reg, where the first takes many iterations. All converge to the same plan."},
@@ -232,7 +232,7 @@
       "signature": ["a", "b", "M", "reg", "reg_m", "method", "reg_type", "c", "returnCost", "numItermax", "stopThr", "verbose", "log", "*", "warmstart_f", "warmstart_g", "tau", "warn", "device"],
       "entry": {"operation": 7},
       "fixed": [{"int": 130, "value": 1}],
-      "arrays": ["a", {"like": "b", "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "reg_m", {"like": "projections", "name": "c", "dtype_text": "TypeError: mojolearn.ot.{fn}: c has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "reg_type='kl': the reference plan, (m, n), not negative. None: a b'."}, "warmstart_f", "warmstart_g"],
+      "arrays": [{"like": "a", "none_positional": true}, {"like": "b", "none_positional": true, "doc": "The weights of the second side, (n,), or (n, h) with a problem a column. None or an empty list: equal weights."}, "M", "reg_m", {"like": "projections", "name": "c", "dtype_text": "TypeError: mojolearn.ot.{fn}: c has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "reg_type='kl': the reference plan, (m, n), not negative. None: a b'."}, "warmstart_f", "warmstart_g"],
       "params": [
         "reg",
         {"like": "method", "spellings": {"sinkhorn": 0, "sinkhorn_stabilized": 2, "sinkhorn_translation_invariant": 5}, "enum_text": "ValueError: Unknown method {repr}: use 'sinkhorn', 'sinkhorn_stabilized' or 'sinkhorn_translation_invariant'", "doc": "The iteration, as sinkhorn_unbalanced's method: 'sinkhorn_stabilized' for a small reg, 'sinkhorn_translation_invariant' for a reg_m large beside reg."},
@@ -273,7 +273,7 @@
       "signature": ["X_s", "X_t", "a", "b", "n_projections", "p", "projections", "seed", "log", "*", "device"],
       "entry": {"operation": 14},
       "fixed": [{"int": 134, "value": 0}],
-      "arrays": ["X_s", "X_t", {"like": "a", "none_positional": false}, {"like": "b", "none_positional": false}, "projections"],
+      "arrays": ["X_s", "X_t", "a", "b", "projections"],
       "params": ["n_projections", {"like": "p", "default": 2}, "seed", "log", "device"],
       "outputs": [
         {"name": "distance", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distance."},
@@ -288,7 +288,7 @@
       "signature": ["X_s", "X_t", "a", "b", "n_projections", "p", "projections", "seed", "log", "*", "device"],
       "entry": {"operation": 14},
       "fixed": [{"int": 134, "value": 1}],
-      "arrays": ["X_s", "X_t", {"like": "a", "none_positional": false}, {"like": "b", "none_positional": false}, "projections"],
+      "arrays": ["X_s", "X_t", "a", "b", "projections"],
       "params": ["n_projections", {"like": "p", "default": 2}, "seed", "log", "device"],
       "outputs": {"like": "sliced_wasserstein_distance"},
       "python_gather": {"form": "dict", "outputs": ["projections", "projected_emds"]}
@@ -302,8 +302,8 @@
         {"like": "M", "name": "G", "pack": {"address": 8}, "rank_pack": {"int": 81}, "extents_pack": {"int": 82}, "dtype_pack": {"int": 80}, "dtype_text": "TypeError: mojolearn.ot.{fn}: G has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The plan, (m, n)."},
         {"like": "projections", "name": "grad", "optional": false, "dtype_text": "TypeError: mojolearn.ot.{fn}: grad has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The gradient of the loss in the plan, (m, n)."},
         {"like": "reg_m", "optional": true, "doc": "How strongly the marginals of an unbalanced plan were held, one number or a pair. None: the plan's sums are its weights."},
-        {"like": "a", "none_positional": false, "doc": "With reg_m: the weights of the first side."},
-        {"like": "b", "none_positional": false, "doc": "With reg_m: those of the second."}
+        {"like": "a", "doc": "With reg_m: the weights of the first side."},
+        {"like": "b", "doc": "With reg_m: those of the second."}
       ],
       "params": [
         {"name": "reg", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.ot: reg must be a real number, got bool", "TypeError: mojolearn.ot: reg must be a real number, got str", "TypeError: mojolearn.ot: reg must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The regularization of the plan; 0 for an exact one."},

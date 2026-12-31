@@ -1625,14 +1625,15 @@ def check_function(gen, f):
         if (not isinstance(pg, dict) or not {"form", "outputs"} <= set(pg) <= {"form", "outputs", "also", "always"}
                 or pg.get("always", True) is not True
                 or pg["form"] not in ("dict", "namespace") or not isinstance(pg["outputs"], list)
-                or not isinstance(pg.get("also", []), list) or len(pg["outputs"]) < 2
+                # (a dict of one output has its own meaning, the key a reader asks for: POT's log of emd2_1d is {"G": plan})
+                or not isinstance(pg.get("also", []), list) or len(pg["outputs"]) < (1 if pg["form"] == "dict" else 2)
                 or not all(x in visible for x in pg["outputs"] + pg.get("also", []))
                 or any(x in pg["outputs"] for x in pg.get("also", [])) or f.get("result_object")
                 or any(k in f for k in ("python_result", "python_bunch", "python_zip", "python_class", "python_kept",
                                         "result_class"))):
-            gen.problem(where, "python_gather is {\"form\": \"dict\" or \"namespace\", \"outputs\": [two or more visible "
-                               "outputs], \"also\": [other visible outputs], \"always\": true} (no other Python result "
-                               "form with it)")
+            gen.problem(where, "python_gather is {\"form\": \"dict\" or \"namespace\", \"outputs\": [visible outputs, one or "
+                               "more for a dict, two or more for a namespace], \"also\": [other visible outputs], "
+                               "\"always\": true} (no other Python result form with it)")
     if "python_masked" in f:
         visible = {o.get("name"): o.get("shape") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")}
         pm = f["python_masked"]

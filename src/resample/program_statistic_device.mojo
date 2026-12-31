@@ -45,22 +45,22 @@ def _copied_in(ctx: DeviceContext, mut part: DeviceBuffer[DType.float32], addres
     ctx.enqueue_copy(dst_buf=part, src_ptr=f32_ptr(address))
 
 
-def arranged_rows_kernel[KIND: Int, EXACT: Bool](rows: MutPointer[UInt64, MutAnyOrigin], pool: AR_POOLP, plan: AR_WORDP, units: Int64):
+def arranged_rows_kernel[KIND: Int, EXACT: Bool](dst: MutPointer[UInt64, MutAnyOrigin], pool: AR_POOLP, plan: AR_WORDP, units: Int64):
     """Element u of the rows on thread u."""
     var u = Int(block_idx.x) * PS_TPB + Int(thread_idx.x)
     if u >= Int(units):
         return
-    rows.unsafe_store(u, arranged_word[KIND, EXACT](pool, plan, u))
+    dst.unsafe_store(u, arranged_word[KIND, EXACT](pool, plan, u))
 
 
-def narrowed_values_kernel(values: MutPointer[Float32, MutAnyOrigin], answers: MutPointer[UInt64, MutAnyOrigin], units: Int64, lead: Int64,
+def narrowed_values_kernel(dst: MutPointer[Float32, MutAnyOrigin], answers: MutPointer[UInt64, MutAnyOrigin], units: Int64, lead: Int64,
                            lead_at: Int64, to: Int64):
     """The program's answer u as a float32 value: the `lead` first at `lead_at`, the others from `to` on."""
     var u = Int(block_idx.x) * PS_TPB + Int(thread_idx.x)
     if u >= Int(units):
         return
     var at = Int(lead_at) + u if u < Int(lead) else Int(to) + u - Int(lead)
-    values.unsafe_store(at, canonicalize_nan(ftz(dto_f32(answers.unsafe_load(u)))))
+    dst.unsafe_store(at, canonicalize_nan(ftz(dto_f32(answers.unsafe_load(u)))))
 
 
 struct StatisticDevice(StatisticColumn):
