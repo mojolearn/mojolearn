@@ -12,7 +12,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   program; `Program.vmap_report` says which operation takes which route before anything runs. A program that calls
   `integrate.solve_ivp`, `optimize.minimize` or `optimize.root` for ONE problem and is mapped over its initial state or start holds one
   call, the solver's own launch across the problems; `linalg.qr`, `svd`, `svdvals`, `inv` and `det` likewise. A loss is reduced a unit in
-  one launch, and a linear layer may have a mapped weight (an ensemble of models).
+  one launch, and a linear layer may have a mapped weight (an ensemble of models). `conv2d`, `conv1d`, `max_pool2d`, `avg_pool2d` and
+  `cross_entropy` of class codes are batched in one launch as well. A gradient through a mapped `optimize.root` or `optimize.minimize`
+  (`vjp_if` of the mapped program) is served, and through a mapped `integrate.solve_ivp` called with `adjoint='continuous'`.
 - **`Program.grad`, `jacrev`, `jacfwd`, `hessian`, `jvp` and `vjp`** (as JAX's) answer the derivative of a captured program as another
   Program, which is run, saved, mapped (`program.grad().vmap(...)` for per-unit gradients) and differentiated again. They are served
   through softmax, linear layers, `where`, the common activations and the squared, absolute and logistic losses as well, so
@@ -21,7 +23,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Second derivatives reach further**: `backward(create_graph=True)`, `Session.hvp` and `Session.jvp` now pass through `abs`, `sin`,
   `cos`, `erf`, `softplus`, `reciprocal`, `pow` with a number, `floor`, `ceil`, `round`, `sign`, `where`, the comparisons, `gelu`, `silu`,
   `leaky_relu`, `elu`, the hard sigmoid and swish and `clamp`, and through every library function whose derivative rule is written with
-  them.
+  them. They also pass through tensors of any rank and the layers built on them: `permute`, sums and maxima over axes, the batched
+  `matmul`, `cat`, slices, `take`, `index`, `embedding`, `conv2d`, `conv1d`, `max_pool2d`, `avg_pool2d`, the tanh form of `gelu`,
+  `mish`, `prelu`, `pow` of two tensors, `minimum`, `maximum`, `expand`, `pad`, `cumsum`, `lgamma` and `digamma`.
+- **Variational inference replays a model that is not elementwise once for all particles**: where the model's log density (or log
+  prior) takes a particle's numbers as its first input, the program is mapped over the particles and the data is read once.
+- **On the CPU library, `Session.function` knows what a function writes and takes**: a tensor marked as complex pairs is accepted where
+  the function takes complex numbers, and an array a function writes in place is refused unless the call marks it, as on a GPU.
 - **A sum or a mean with `dim=0` of a one-dimensional tensor in a saved program** is the sum of every element when a Session runs the
   program, as it was when a solver evaluated it (the two disagreed for programs recorded with the matrix form of the operation).
 

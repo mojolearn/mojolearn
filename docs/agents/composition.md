@@ -112,12 +112,20 @@ with ml.ops.Session(record=False) as s:
   `optimize.minimize` or `optimize.root` and is mapped over its initial state or start holds ONE call (route `d`), the
   solver's own launch across the problems; `linalg.qr`, `svd`, `svdvals`, `inv` and `det` likewise over stacked matrices.
   A call in another form (a mapped `args`, `solve_ivp` without `t_eval` or with events, `root` with `method='lm'`) is
-  written once a unit (route `e`). A gradient through a route `d` call is not served yet (the solvers' derivative rules
-  take one problem); the same call written once a unit has its gradient.
+  written once a unit (route `e`).
+- A gradient through a route `d` call (`vjp_if` of the mapped program) is served: `optimize.root` and `optimize.minimize`
+  by the rule of one start, once a start, an argument the starts share (`args`, the bounds) getting the sum;
+  `integrate.solve_ivp` by its continuous adjoint, so the call says `adjoint='continuous'` (the form of many states keeps
+  no steps, which the default derivative of an explicit method replays).
+- A convolution (`conv2d`, `conv1d`), `max_pool2d`, `avg_pool2d` and `cross_entropy` of class codes are batched in one
+  launch too (route `b`): the units are folded into the operation's own batch axis. With a mapped kernel, or with
+  `ignore_index` or class weights, the operation is written once a unit.
 - Bits: each unit of a mapped program has the bits of the unmapped program on that unit for elementwise operations, sums,
-  means and every operation that moves words. A product of matrices (`matmul`, `linear`) has them where its inner
-  dimension is at most 64; with a longer one the mapped product follows the product kernel's own rule for its larger shape,
-  the same on every device.
+  means, pools and every operation that moves words. A product of matrices (`matmul`, `linear`) and a convolution have
+  them where the inner dimension (for a convolution: channels times the kernel's taps) is at most 64; with a longer one
+  the mapped product follows the product kernel's own rule for its larger shape, the same on every device. A mapped
+  `cross_entropy` of integer class ids with `reduction='mean'` or `'sum'` adds the same terms in another order than the
+  unmapped one (`reduction='none'` and float class codes have the same bits).
 - `grad`, `jacrev`, `jacfwd`, `hessian`, `jvp` and `vjp` are served for programs written from the operations listed under
   "A function of your own" and from softmax, log_softmax, linear, where, the comparisons, gelu, silu, leaky_relu, elu, the
   hard sigmoid and swish, clamp and the squared, absolute and logistic losses (one output, tensors of one or two
@@ -128,6 +136,11 @@ with ml.ops.Session(record=False) as s:
   for a loss program of (x, y, weights).
 - For a program that calls the library (`Session.function`, a solver), the gradient is taken when the program runs
   (`vjp_if`). Per-unit gradients of such a program: `program.vmap(...)`, then `vjp_if` with a seed of ones.
+- Second derivatives in a recording session (`backward(create_graph=True)`, `Session.hvp`, `Session.jvp`) pass through
+  tensors of any rank: `permute`, sums and maxima over axes, the batched `matmul`, `cat`, slices, `take` and `index`,
+  `embedding`, `conv2d`, `conv1d`, `max_pool2d` and `avg_pool2d`, `gelu` in both forms, `mish`, `prelu`, `pow` of two
+  tensors, `minimum`, `maximum`, `expand`, `pad`, `cumsum`, `lgamma` and `digamma`. Not served, refused by name: a
+  convolution or a pool over a volume, batch norm, and a third derivative through `digamma`.
 
 ## Keep work on the device
 
