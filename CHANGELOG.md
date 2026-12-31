@@ -20,6 +20,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sde.brownian_interval`** answers that path over any intervals, and **`sde.sdeint_vjp`** the gradient of a solve in its start and
   its parameters; a recorded `sdeint` has it as its derivative.
 
+### Algebraic multigrid
+
+- **`sparse.linalg.ruge_stuben_solver`** and **`sparse.linalg.smoothed_aggregation_solver`** make a multigrid hierarchy of a sparse
+  matrix: `solve(b)` by V, W or F cycles, alone or with `accel='cg'`, `'gmres'`, `'bicgstab'` or `'minres'`, and
+  `aspreconditioner()` for every solver of `sparse.linalg`. The levels are made on the device, the same on every one.
+- **`sparse.linalg.multigrid_solve`** solves in one call, and a recorded one has its gradient in `b` and in the matrix' stored values.
+- `cg` and `minres` refuse a multigrid cycle that is not symmetric as their preconditioner.
+- **`eigen_solver='amg'`** of `SpectralEmbedding`, `SpectralClustering`, `manifold.spectral_embedding` and
+  `cluster.spectral_clustering`: LOBPCG preconditioned by a smoothed aggregation cycle of the graph's Laplacian, as in scikit-learn.
+
 ### Differential-algebraic equations
 
 - **`dae.solve_dae`** solves F(t, y, y') = 0, or M(t, y) y' = f(t, y) with a singular mass matrix, for systems of index 1, by
@@ -1264,7 +1274,7 @@ The same on every device. None of these needs a change of your code; a stored nu
   `DBSCAN`'s `metric_params`); a saved `DBSCAN` keeps its `p`.
 - **`SpectralClustering`, `SpectralEmbedding` and `cluster.spectral_clustering` take `eigen_solver`**: `None` and
   `'arpack'`, a restarted Lanczos iteration, or `'lobpcg'`, LOBPCG without a preconditioner, the same on the CPU and
-  every GPU. `'amg'` raises `ValueError`: it needs an algebraic multigrid preconditioner. Each embedding vector now has
+  every GPU (and `'amg'`, under "Algebraic multigrid" above). Each embedding vector now has
   scikit-learn's sign (its entry of the largest size is positive), whatever the solver.
 - **`QNRegressor(warm_start=True)`** starts the quasi-Newton solver from the previous fit's coefficients and
   intercept, as `LogisticRegression(warm_start=True)` does; a refit on another number of features raises

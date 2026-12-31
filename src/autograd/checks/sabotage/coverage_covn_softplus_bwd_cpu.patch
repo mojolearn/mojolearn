@@ -10,9 +10,9 @@ index 9c54fc4f57..4c82c9e214 100644
  from sequence.ops import Args, FP, ld, st, add, sub, mul
  from autograd.ops import div
  from autograd.rankn import rn_word
-@@ -401,6 +402,8 @@ def imp_unary_vjp_value(kind: Int, g: Float32, x: Float32, y: Float32, f0: Float
-         var right = mul(mul(mul(Float32(0.5), x), sub(Float32(1), mul(th, th))), du)
-         return mul(g, add(left, right))
+@@ -403,6 +404,8 @@ def imp_unary_vjp_value(kind: Int, g: Float32, x: Float32, y: Float32, f0: Float
+     if kind == IMP_GELU_TANH:
+         return identical_gelu_tanh_vjp_from(g, x, ftz(identical_gelu_tanh_inner(x)))
      if kind == IMP_SOFTPLUS:
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (covn-act): imp_unary_vjp_value's softplus takes sigmoid(-x) for sigmoid(x), host bindings only
 +            return mul(g, ftz(identical_sigmoid(-x)))  # SABOTAGE coverage (covn-act)

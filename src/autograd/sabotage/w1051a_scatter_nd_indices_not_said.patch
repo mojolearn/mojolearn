@@ -1,12 +1,12 @@
 --- a/autograd/import_rules.mojo
 +++ b/autograd/import_rules.mojo
-@@ -126,7 +126,8 @@
+@@ -140,7 +140,8 @@
              # ScatterND (207): `nn_scatter_nd_vjp` is handed the upstream and the row ids and runs the forward kept
              # (tape storage), no input and no result: no value. The indices the row ids were made from are saved for
              # their version (saved.p9: lane w1051)
 -            return k == READS_KEPT_INDEX and tag == NN_SCATTER_ND_TAG
 +            # SABOTAGE w1051a-scatter-nd-indices-not-said: ScatterND's rule does not say that it saved its indices
 +            return False
-         return RankNRules().reads(tag, saved, edge, k)
-
-     def apply[E: Exec](
+         comptime if CHAIN_BACKWARD:
+             if tag == CHAIN_TAG:
+                 # the backward runs the forward's steps again from the operands' words and loads the stored output:

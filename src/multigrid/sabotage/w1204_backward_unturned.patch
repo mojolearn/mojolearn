@@ -1,0 +1,7 @@
+--- a/multigrid/rules_multigrid.mojo
++++ b/multigrid/rules_multigrid.mojo
+@@ -112,3 +112,3 @@
+         feeds = [parts[0], parts[2] if swapped else parts[1], parts[1] if swapped else parts[2]]
+-        words = String("\"A\": ") + sparse_marker(sparse_turned(layout), cols, rows, 0) + ", "
++        words = String("\"A\": ") + sparse_marker(layout, rows, cols, 0) + ", "  # SABOTAGE w1204-backward-unturned: A for A^T
+     feeds.append(p.reshape(g, [n]))

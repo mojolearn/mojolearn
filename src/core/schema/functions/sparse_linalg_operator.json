@@ -228,6 +228,27 @@
     {
       "name": "aslinearoperator", "makes": "LinearOperator", "signature": ["A", "*", "device"], "fit": "operator_from_matrix", "keeps": ["operator", "shape"],
       "doc": "A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO matrix, or a dense array. A solver given it does what it does with the matrix; combined with other operators it is applied product by product."
+    },
+    {
+      "name": "MultilevelSolver", "signature": ["hierarchy", "*", "device"],
+      "stands_for": {"array": "hierarchy", "all_languages": true},
+      "doc": "An algebraic multigrid hierarchy, what ruge_stuben_solver and smoothed_aggregation_solver answer: solve(b) solves the system by its cycles, aspreconditioner() is one cycle as a LinearOperator for the other solvers, levels() the size of each level, level(k) its matrices A, P and R, operator_complexity() and grid_complexity() what the coarse levels add. Given itself as a solver's M it is its V cycle. Example: ml = smoothed_aggregation_solver(A); x, info, residuals = ml.solve(b); cg(A, b, M=ml.aspreconditioner()).",
+      "methods": [
+        {"name": "solve", "function": "multigrid_solve", "signature": ["b", "x0", "tol", "maxiter", "cycle", "accel"]},
+        {"name": "aspreconditioner", "function": "multigrid_preconditioner", "signature": ["cycle"], "answers": "LinearOperator"},
+        {"name": "levels", "function": "multigrid_levels", "signature": []},
+        {"name": "level", "function": "multigrid_level", "signature": ["level"]},
+        {"name": "operator_complexity", "function": "multigrid_operator_complexity", "signature": []},
+        {"name": "grid_complexity", "function": "multigrid_grid_complexity", "signature": []}
+      ]
+    },
+    {
+      "name": "ruge_stuben_solver", "makes": "MultilevelSolver", "signature": ["A", "strength", "CF", "interpolation", "presmoother", "postsmoother", "max_levels", "max_coarse", "*", "theta", "iterations", "degree", "smoother_omega", "random_state", "device"], "fit": "ruge_stuben_hierarchy", "keeps": ["hierarchy"],
+      "doc": "The classical algebraic multigrid hierarchy of a sparse matrix (PyAMG's ruge_stuben_solver(A)) as a MultilevelSolver. The coarse unknowns are chosen by PMIS, many at once, and the same on every device; the smoothers are the ones that sweep all unknowns at once. Example: ruge_stuben_solver(A).solve(b)."
+    },
+    {
+      "name": "smoothed_aggregation_solver", "makes": "MultilevelSolver", "signature": ["A", "B", "symmetry", "strength", "aggregate", "smooth", "presmoother", "postsmoother", "max_levels", "max_coarse", "*", "theta", "omega", "block_size", "iterations", "degree", "smoother_omega", "random_state", "device"], "fit": "smoothed_aggregation_hierarchy", "keeps": ["hierarchy"],
+      "doc": "The smoothed aggregation multigrid hierarchy of a sparse matrix (PyAMG's smoothed_aggregation_solver(A, B)) as a MultilevelSolver. B is the near-nullspace, None for a vector of ones. Example: smoothed_aggregation_solver(A).solve(b, accel='cg')."
     }
   ]
 }
