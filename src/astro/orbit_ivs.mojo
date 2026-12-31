@@ -13,12 +13,16 @@ its vector is not); the words are the same on every column.
 A body that cannot go on, or passes max_steps accepted steps, has its remaining output rows NaN, as the other methods'.
 
 THE WORDS. Floats: astro/plan.mojo's F_LEN, then the six components' rtol and atol, then the method's coefficients
-(`orbit_ivs_floats`). Ints: W_LEN, then each body's pivots (`orbit_ivs_ints` a body, which the kernel writes). Scratch:
-`orbit_ivs_scratch` a body. No allocation in a body, no state.
+(`orbit_ivs_floats`). Ints: W_LEN, then the force's rows, then each body's pivots, which the kernel writes
+(`orbit_ivs_ints`). Scratch: `orbit_ivs_scratch` a body. No allocation in a body, no state.
 
-A FORCE'S CONSTANTS BODY BY BODY (lane w1227; astro/plan.mojo): the steps ask the field for the force at every evaluation, so
-which words it reads is a compile-time choice: the call's float words (OrbitField[False]), or, in the operations
-ASTRO_BODIES_SHIFT on, the body's own, written once behind its other scratch (OrbitField[True])."""
+THE FORCE'S ROW (audit w1227a): the steps ask the field for the force at every evaluation, and the field's own words are the
+step bodies' `spec`: a row of _ROW int32 words, the force model and then the bits of its constants F_MU .. F_G. A call that
+gives each constant as one number has one row, the host's (`orbit_ivs_row`), which every body reads. A call that gives one
+body by body (astro/plan.mojo) has a row a body, which the body writes before its first step. Which row is one compare a
+body; a step reads the same number of words either way and tests nothing, so the two are one kernel."""
+from std.memory import bitcast
+
 from core.rk_tableau import dop853_words, rk23_words
 from optimize.lsoda_body import ivs_eval, ivs_layout, ivs_pivots, ivs_start, ivs_step, ivs_words
 from optimize.lsoda_table import LsodaOptions, lsoda_words
@@ -26,50 +30,49 @@ from optimize.words import IVP_METHOD_LSODA
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_RK23
 from pkpd.ode_bodies import OdeField, PK_ODE_OK, ode_prepare
 from astro.math import FPtr, IPtr, as_a, as_m, as_norm3, as_q, as_s
-from astro.orbit import Forces, _rhs, _st, _write_nan, _write_state, forces_of, forces_of_body, forces_served
+from astro.orbit import Forces, _rhs, _st, _write_nan, _write_state, forces_of_body, forces_served
 from astro.plan import (
-    ASTRO_BODIES_SHIFT, ASTRO_CONSTANTS, ASTRO_OP_PROPAGATE_BDF, ASTRO_OP_PROPAGATE_DOP853, ASTRO_OP_PROPAGATE_RADAU,
-    ASTRO_OP_PROPAGATE_RK23, ASTRO_OP_PROPAGATE_RK23_BODIES, F_ATOL, F_BC, F_FIRST, F_G, F_H0, F_HSCALE, F_J2, F_LEN, F_MAXSTEP,
-    F_MU, F_OMEGA, F_REQ, F_RHO0, F_RTOL, F_T0, OW_MAXIT, OW_T, W_LEN,
+    ASTRO_CONSTANTS, ASTRO_OP_PROPAGATE_BDF, ASTRO_OP_PROPAGATE_DOP853, ASTRO_OP_PROPAGATE_RADAU, ASTRO_OP_PROPAGATE_RK23,
+    F_ATOL, F_BC, F_FIRST, F_G, F_H0, F_HSCALE, F_J2, F_LEN, F_MAXSTEP, F_MU, F_OMEGA, F_REQ, F_RHO0, F_RTOL, F_T0, OW_FORCE,
+    OW_GIVEN, OW_MAXIT, OW_T, W_LEN, W_N,
 )
 
-comptime _N = 6              # a body's state: position, velocity
-comptime _FIELD = 18         # the Jacobian's words: the shifted state and two derivatives
-comptime _OWN = _FIELD + _N  # behind them and an output state: a body's own constants, F_MU .. F_G
+comptime _N = 6       # a body's state: position, velocity
+comptime _FIELD = 18  # the Jacobian's words: the shifted state and two derivatives
+comptime _ROW = 1 + ASTRO_CONSTANTS  # THE FORCE'S ROW: the model, then constant F_ word k at 1 + k
 comptime _ROOT_EPS = Float32(3.4526698300124393e-04)
 
 
 @always_inline
 def orbit_ivs_method(op: Int) -> Int:
     """The step bodies' code of an operation's method."""
-    var plain = op - ASTRO_BODIES_SHIFT if orbit_ivs_bodies(op) else op
-    if plain == ASTRO_OP_PROPAGATE_RK23:
+    if op == ASTRO_OP_PROPAGATE_RK23:
         return PK_METHOD_RK23
-    if plain == ASTRO_OP_PROPAGATE_DOP853:
+    if op == ASTRO_OP_PROPAGATE_DOP853:
         return PK_METHOD_DOP853
-    if plain == ASTRO_OP_PROPAGATE_RADAU:
+    if op == ASTRO_OP_PROPAGATE_RADAU:
         return PK_METHOD_RADAU
-    if plain == ASTRO_OP_PROPAGATE_BDF:
+    if op == ASTRO_OP_PROPAGATE_BDF:
         return PK_METHOD_BDF
     return IVP_METHOD_LSODA
 
 
 @always_inline
-def orbit_ivs_bodies(op: Int) -> Bool:
-    """Whether an operation's bodies have constants of their own (module note)."""
-    return op >= ASTRO_OP_PROPAGATE_RK23_BODIES
-
-
-@always_inline
 def orbit_ivs_scratch(op: Int) -> Int:
-    """Float32 words of one body: the method's, the Jacobian's, an output state, its own constants where it has any."""
-    return ivs_words(orbit_ivs_method(op), _N) + _OWN + (ASTRO_CONSTANTS if orbit_ivs_bodies(op) else 0)
+    """Float32 words of one body: the method's, the Jacobian's, an output state."""
+    return ivs_words(orbit_ivs_method(op), _N) + _FIELD + _N
 
 
-@always_inline
-def orbit_ivs_ints(op: Int) -> Int:
-    """Int32 words of one body, behind the call's."""
-    return ivs_pivots(orbit_ivs_method(op), _N)
+def orbit_ivs_ints(op: Int, p: List[Int]) -> Int:
+    """Int32 words of a call behind its W_LEN: the force's rows, one or one a body, then the bodies' pivots."""
+    return (p[W_N] if p[OW_GIVEN] != 0 else 1) * _ROW + p[W_N] * ivs_pivots(orbit_ivs_method(op), _N)
+
+
+def orbit_ivs_row(mut ints: List[Int32], f: List[Float64]):
+    """The force's row of the call's own words, behind them in `ints`. Once a call."""
+    ints[W_LEN] = ints[OW_FORCE]
+    for k in range(ASTRO_CONSTANTS):  # small-loop(the constants)
+        ints[W_LEN + 1 + k] = bitcast[DType.int32](Float32(f[F_MU + k]))
 
 
 def orbit_ivs_floats(op: Int, mut f: List[Float64], last: Float64):
@@ -91,22 +94,36 @@ def orbit_ivs_floats(op: Int, mut f: List[Float64], last: Float64):
 
 
 @always_inline
-def _forces_keep(fc: Forces, ws: FPtr, at: Int):
-    """A body's constants into its scratch, in the order of the float words. Once a body."""
-    ws[unsafe_offset=at + F_MU] = fc.mu
-    ws[unsafe_offset=at + F_J2] = fc.j2
-    ws[unsafe_offset=at + F_REQ] = fc.req
-    ws[unsafe_offset=at + F_BC] = fc.bc
-    ws[unsafe_offset=at + F_RHO0] = fc.rho0
-    ws[unsafe_offset=at + F_H0] = fc.h0
-    ws[unsafe_offset=at + F_HSCALE] = fc.hs
-    ws[unsafe_offset=at + F_OMEGA] = fc.omega
-    ws[unsafe_offset=at + F_G] = fc.g
+def _row_word(row: IPtr, k: Int) -> Float32:
+    """Constant F_ word k of the force's row."""
+    return bitcast[DType.float32](row[unsafe_offset=1 + k])
 
 
-struct OrbitField[OWN: Bool](OdeField):
-    """dy/dt = (v, a(r, v)) of the call's force model: prm the call's float words, spec its ints. OWN: the constants are the
-    body's, at ws[r_at + _OWN ..] (module note)."""
+@always_inline
+def _row_forces(row: IPtr) -> Forces:
+    """`forces_of` from the force's row (module note)."""
+    return Forces(Int(row[unsafe_offset=0]), _row_word(row, F_MU), _row_word(row, F_J2), _row_word(row, F_REQ),
+                  _row_word(row, F_BC), _row_word(row, F_RHO0), _row_word(row, F_H0), _row_word(row, F_HSCALE),
+                  _row_word(row, F_OMEGA), _row_word(row, F_G))
+
+
+@always_inline
+def _row_write(fc: Forces, row: IPtr):
+    """A body's own force into its row. Once a body."""
+    row[unsafe_offset=0] = Int32(fc.model)
+    row[unsafe_offset=1 + F_MU] = bitcast[DType.int32](fc.mu)
+    row[unsafe_offset=1 + F_J2] = bitcast[DType.int32](fc.j2)
+    row[unsafe_offset=1 + F_REQ] = bitcast[DType.int32](fc.req)
+    row[unsafe_offset=1 + F_BC] = bitcast[DType.int32](fc.bc)
+    row[unsafe_offset=1 + F_RHO0] = bitcast[DType.int32](fc.rho0)
+    row[unsafe_offset=1 + F_H0] = bitcast[DType.int32](fc.h0)
+    row[unsafe_offset=1 + F_HSCALE] = bitcast[DType.int32](fc.hs)
+    row[unsafe_offset=1 + F_OMEGA] = bitcast[DType.int32](fc.omega)
+    row[unsafe_offset=1 + F_G] = bitcast[DType.int32](fc.g)
+
+
+struct OrbitField(OdeField):
+    """dy/dt = (v, a(r, v)) of the body's force: spec its row (module note); prm the call's float words, not read here."""
 
     comptime TIMED = False
     comptime VECTOR_TOL = True
@@ -114,20 +131,12 @@ struct OrbitField[OWN: Bool](OdeField):
     comptime CONTROLLED = False
 
     @staticmethod
-    @always_inline
-    def _forces(prm: FPtr, spec: IPtr, ws: FPtr, r_at: Int) -> Forces:
-        comptime if Self.OWN:
-            return forces_of(spec, ws.unsafe_offset(r_at + _OWN))
-        else:
-            return forces_of(spec, prm)
-
-    @staticmethod
     def rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, f_at: Int, t: Float32):
-        _rhs(Self._forces(prm, spec, ws, r_at), ws, x_at, f_at)
+        _rhs(_row_forces(spec), ws, x_at, f_at)
 
     @staticmethod
     def jac(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, j_at: Int, t: Float32):
-        var fc = Self._forces(prm, spec, ws, r_at)
+        var fc = _row_forces(spec)
         var here = r_at + _N
         var there = here + _N
         for i in range(_N):  # small-loop(the state's components)
@@ -151,9 +160,8 @@ struct OrbitField[OWN: Bool](OdeField):
 def propagate_ivs_item[OP: Int](r0: FPtr, v0: FPtr, te: FPtr, ro: FPtr, vo: FPtr, ws: FPtr, pc: FPtr, iw: IPtr, fw: FPtr, i: Int):
     """One body from (r0, v0) at t0 to every output time te[0 .. T) (non-decreasing, >= t0) by OP's method, the times
     inside a step from its interpolant: astro/orbit.mojo `propagate_item` for the methods here. `pc`: the constants given body
-    by body, read by the operations whose bodies have their own."""
+    by body, read where there are any (one compare a body)."""
     comptime M = orbit_ivs_method(OP)
-    comptime Field = OrbitField[orbit_ivs_bodies(OP)]
     var t_count = Int(iw[unsafe_offset=OW_T])
     var most = Int(iw[unsafe_offset=OW_MAXIT])
     var t0 = fw[unsafe_offset=F_T0]
@@ -162,14 +170,19 @@ def propagate_ivs_item[OP: Int](r0: FPtr, v0: FPtr, te: FPtr, ro: FPtr, vo: FPtr
     var y_out = r_at + _FIELD
     var base = i * 3 * t_count
     var pb = F_LEN
-    comptime if orbit_ivs_bodies(OP):
+    var row = 0
+    var rows = 1
+    if iw[unsafe_offset=OW_GIVEN] != 0:
         var fc = forces_of_body(iw, fw, pc, i)
         if not forces_served(fc):
             _write_nan(ro, vo, base, 0, t_count)
             return
-        _forces_keep(fc, ws, r_at + _OWN)
-    var o = ivs_layout[M](_N, wb, W_LEN + i * orbit_ivs_ints(OP), fw[unsafe_offset=F_RTOL], fw[unsafe_offset=F_MAXSTEP],
-                          fw[unsafe_offset=F_FIRST])
+        row = i
+        rows = Int(iw[unsafe_offset=W_N])
+        _row_write(fc, iw.unsafe_offset(W_LEN + row * _ROW))
+    var spec = iw.unsafe_offset(W_LEN + row * _ROW)
+    var o = ivs_layout[M](_N, wb, W_LEN + rows * _ROW + i * ivs_pivots(M, _N), fw[unsafe_offset=F_RTOL],
+                          fw[unsafe_offset=F_MAXSTEP], fw[unsafe_offset=F_FIRST])
     var rb = i * _st(iw, 0)
     var vb = i * _st(iw, 1)
     for c in range(3):  # small-loop(three words)
@@ -182,13 +195,13 @@ def propagate_ivs_item[OP: Int](r0: FPtr, v0: FPtr, te: FPtr, ro: FPtr, vo: FPtr
     if k >= t_count:
         return
     var bound = as_s(te[unsafe_offset=t_count - 1], t0)
-    ivs_start[Field, M](o, ws, fw, pb, iw, r_at, bound)
+    ivs_start[OrbitField, M](o, ws, fw, pb, spec, r_at, bound)
     var steps = 0
     while k < t_count:  # data-loop: the accepted steps of one body, at most max_steps
         if steps >= most:
             _write_nan(ro, vo, base, k, t_count)
             return
-        if ivs_step[Field, M](o, ws, iw, fw, pb, iw, r_at, bound) != PK_ODE_OK:
+        if ivs_step[OrbitField, M](o, ws, iw, fw, pb, spec, r_at, bound) != PK_ODE_OK:
             _write_nan(ro, vo, base, k, t_count)
             return
         steps += 1
@@ -196,7 +209,7 @@ def propagate_ivs_item[OP: Int](r0: FPtr, v0: FPtr, te: FPtr, ro: FPtr, vo: FPtr
         while k < t_count and not (as_s(te[unsafe_offset=k], t0) > o.t):  # data-loop: the output times this step covers
             var tl = as_s(te[unsafe_offset=k], t0)
             if tl < o.t and not ready:
-                ode_prepare[Field, M](o, ws, fw, pb, iw, r_at)
+                ode_prepare[OrbitField, M](o, ws, fw, pb, spec, r_at)
                 ready = True
             ivs_eval[M](o, ws, fw, pb, tl, ws, y_out)
             _write_state(ws, y_out, ro, base + 3 * k, vo, base + 3 * k)

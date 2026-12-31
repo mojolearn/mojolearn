@@ -1,7 +1,7 @@
 diff --git a/astro/rules_orbits.mojo b/astro/rules_orbits.mojo
 --- a/astro/rules_orbits.mojo
 +++ b/astro/rules_orbits.mojo
-@@ -390,3 +390,3 @@
+@@ -391,3 +391,3 @@
      names.append(String("m"))
 -    numbers.append(_constant(call, s, String("g"), 9.80665) if falls else _constant(call, s, String("mu"), _EARTH))
 +    numbers.append(s.hold(_constant(call, s, String("g"), 9.80665)) if falls else _constant(call, s, String("mu"), _EARTH))  # SABOTAGE w1227-gravity-held (lane w1227)

@@ -58,6 +58,9 @@ r, v = astro.propagate_orbits(r0, v0, np.array([np.pi / 2]), mu=np.array([1.0, 4
 print(r)   # about (0, 1, 0) and (-1, 0, 0)
 ```
 
+One number out of its range (a `mu` that is not above 0) raises `ValueError`. In an array, the body it belongs to has rows of NaN
+and the other bodies are answered.
+
 In a recording session those constants may be tensors that require a gradient, as the starting state and the times may, so a mass
 or a drag coefficient can be fitted to observed positions:
 
