@@ -191,7 +191,7 @@ def cells_of(text, src=None):
         return []
     words = (Path(src or SRC) / "interpolate" / "words.mojo").read_text()
     known = {int(n) for n in re.findall(r"^comptime IC_\w+ *= *(\d+)", words, re.M)}
-    known |= {int(n) + k for n in re.findall(r"^comptime IC_\w+ *= *(\d+) *# \+ the kernel's class \(3\)", words, re.M)
+    known |= {int(n) + k for n in re.findall(r"^comptime IC_\w+ *= *(\d+) *# \+ the (?:kernel's )?class \(3\)", words, re.M)
               for k in range(3)}
     out = set()
     for word in filter(None, text.split(",")):

@@ -146,7 +146,9 @@ def test_the_operators_family_and_the_rows_of_words_alone_are_read():
     assert {"sparse.linalg.operator_apply", "sparse.linalg.cg"} <= set(rule_readers.claims("spectral.rule_rows_sparse"))
     served = rule_readers.served_arguments(rule_readers.refusal_words("sparse.linalg.operator_apply"), ("operator", "x", "args"))
     assert served == ("x", "args")
-    assert "shooting condition" in rule_readers.refusal_words("integrate.solve_bvp")
+    # (solve_bvp was a row of words alone; it has a rule since optimize/rules_bvp.mojo, whose words name what it serves)
+    assert "integrate.solve_bvp" in rule_readers.ruled()
+    assert "make it one of the parameters p" in rule_readers.refusal_words("integrate.solve_bvp")
 
 
 @pytest.mark.parametrize("path,names,want", [

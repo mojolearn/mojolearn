@@ -421,6 +421,22 @@ def test_the_harness_reads_what_the_verify_command_runs(tmp_path):
                            ("_generated_functions.py", "def env(x):", "def env(x, y=None):"),
                            ("_generated_functions.py", "def verify():\n    pass", "def verify():\n    return 1")):
         assert digest(name, old, new) != whole, (name, new)
+    # the docstrings are rows of one table at the module's head and names of rows above each def: another family's doc moves
+    # both and no digest; what the table is handed to, and a decorator of another name, are the generator's
+    table = "_DOC_LINES = (\n    'aaaaaaaaA score.',\n)\n_doc = _doc_reader(_DOC_LINES)\n"
+    files["_generated_functions.py"] = files["_generated_functions.py"].replace(
+        "import _Function\n\n", "import _Function\n\n" + table + "\n", 1).replace(
+        "\ndef zoo(x):", "\n@_documented('aaaaaaaa')\ndef zoo(x):", 1)
+    documented = digest()
+    end = files["_generated_functions.py"][-20:]
+    assert digest("_generated_functions.py", end, end + "importers_x__read.__name__ = 'read'\n") == digest(
+        "_generated_functions.py", end, end + "stats_zoo.__name__ = 'zoo'\n")   # (a name that begins as an import does)
+    for old, new, moves in (("    'aaaaaaaaA score.',\n", "    'aaaaaaaaA score.',\n    'bbbbbbbbA zoo.',\n", False),
+                            ("@_documented('aaaaaaaa')", "@_documented('aaaaaaaa bbbbbbbb')", False),
+                            ("_doc = _doc_reader(", "_doc = _doc_patcher(", True),
+                            ("@_documented('aaaaaaaa')", "@_patched('aaaaaaaa')", True),
+                            ("from ._runtime import _Function\n", "from ._runtime import _Function  # another\n", True)):
+        assert (digest("_generated_functions.py", old, new) != documented) == moves, new
     # without the verify's section, or its function, the module is read whole: another function's edit is seen again
     for old, new in (("from ._runtime import _verify_columns", "from ._runtime import _other"),
                      ("_F_verification_lanes = ", "_F_verify_lanes = ")):

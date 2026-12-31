@@ -79,8 +79,10 @@ def test_the_root_calls_every_chosen_function_and_hands_on_what_it_returns(tree)
 def test_the_interpolation_kernels_are_chosen_by_number():
     assert MI.cells_of("") == []
     assert MI.cells_of("0-2,72,39") == [0, 1, 2, 39, 72]  # (39 is IC_RBF_ROW + 2)
-    assert len(MI.cells_of("0-138")) == 139
-    for word in ("139", "3-1", "x"):
+    # (every number to the last, 138 until the AAA columns, the transposed interpolants and the neighbourhoods' members of
+    # 2026-12-28; 151 and 155 are IC_RBF_PULL + 1 and IC_RBF_REACH + 2)
+    assert len(MI.cells_of("0-162")) == 163 and MI.cells_of("151,155") == [151, 155]
+    for word in ("163", "3-1", "x"):
         with pytest.raises(ValueError):
             MI.cells_of(word)
     text = MI.root_text(MI.SRC, [], [5, 72])

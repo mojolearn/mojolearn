@@ -101,10 +101,15 @@ def test_a_sabotaged_row_rebuilds_only_its_libraries_beside_links_to_the_built_o
     assert not (tmp_path / "s2/libmojolearn_core.so").exists() and (tmp_path / "s2/libmojolearn_unit_trees.so").exists()
 
 def test_a_define_arm_builds_the_clean_driver_whole_core_with_the_define(tmp_path):
-    # lane w50-tools: gemm_int15_tuned_check's five sabotage arms (pixi tasks only) are define rows of int15.checks
+    # lane w50-tools: the form of a define arm. Lane w1084c took the arms out of the low-bit kernels: gemm_int15_tuned_check's
+    # are six patches on the device column, each a file, and none is a define left in a kernel
     rows = native_fault_runner.native_rows(ROOT / "tools/identity_lanes/int15.checks")
     tuned = [(p, cols) for d, p, _n, cols in rows if d == "gemm/checks/gemm_int15_tuned_check.mojo"]
-    assert len(tuned) == 5 and all(cols == ("gpu",) and p.startswith("-D MOJOLEARN_") for p, cols in tuned), tuned
+    assert len(tuned) == 6 and all(cols == ("gpu",) and p.startswith("gemm/checks/sabotage/") and p.endswith(".patch")
+                                   and (ROOT / "src" / p).is_file() for p, cols in tuned), tuned
+    arm = tmp_path / "arm.checks"
+    arm.write_text("gemm/checks/gemm_int15_tuned_check.mojo\t-D MOJOLEARN_HOST_SABOTAGE=1\t# column: gpu\n")
+    assert [(p, cols) for _d, p, _n, cols in native_fault_runner.native_rows(arm)] == [("-D MOJOLEARN_HOST_SABOTAGE=1", ("gpu",))]
     bad = tmp_path / "bad.checks"
     bad.write_text("gemm/checks/gemm_int15_tuned_check.mojo\t-D lowercase; rm -rf /\n")
     with pytest.raises(native_fault_runner.Fail, match="a define arm is"):
@@ -126,8 +131,10 @@ def test_a_row_of_code_behind_a_define_builds_the_driver_with_it_clean_and_patch
     built = "-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1"
     rows = native_fault_runner.native_rows(ROOT / "tools/identity_lanes/native_faults.checks")
     mine = [p for d, p, _n, _cols in rows if d == "checks/native_tests/autograd_chain_fusion.mojo" and " " in p]
-    assert len(mine) == 5 and all(p.startswith("autograd/sabotage/w1176") and p.endswith(".patch " + built)
-                                  for p in mine), mine
+    # (lane w1200 made the run's own merge of repeated operations an experiment with a define of its own, one arm)
+    once = [p for p in mine if p.endswith(".patch -D MOJOLEARN_GRAPH_RUN_DUPLICATES=1")]
+    assert len(once) == 1 and len(mine) == 6 and all(
+        p.startswith("autograd/sabotage/w1176") and (p in once or p.endswith(".patch " + built)) for p in mine), mine
     bad = tmp_path / "bad.checks"
     for third in ("-D lowercase; rm -rf /", "x.patch"):
         bad.write_text("checks/native_tests/autograd_chain_fusion.mojo\t"
@@ -182,8 +189,16 @@ def test_the_handoff_counts_are_read_in_the_unit_front():
     assert not hasattr(check_overlay, "write_check_form")
     assert not (ROOT / "src/checks/native_tests/check_form.mojo").exists()
     counts = (ROOT / "src/core/resident_upload_count.mojo").read_text()
-    body = counts.split("def _handoff_note", 1)[1].split("\ndef ", 1)[0]
-    assert "comptime if" not in body and "fetch_add" in body   # counted in every build, not under the define
+
+    def body(text, name):
+        return text.split("\ndef " + name, 1)[1].split("\ndef ", 1)[0]
+    # counted in every build, not under the define: a slot here, a crossing in the record of the device's holder (lane w1073)
+    slot, crossing = body(counts, "handoff_slot_note("), body(counts, "handoff_crossing_note(")
+    assert "comptime if" not in slot and "fetch_add" in slot
+    assert "comptime if" not in crossing and "device_work_count_add[RUC_HANDOFF]()" in crossing
+    lock = (ROOT / "src/core/device_work_lock.mojo").read_text()
+    assert "comptime if" not in body(lock, "device_work_count_add[") and "is_defined" not in body(lock, "_count_add[")
+    assert "_count_add[which](" in body(lock, "device_work_count_add[") and "fetch_add" in body(lock, "_count_add[")
     w25 = (ROOT / "src/checks/native_tests/w25_pipeline.mojo").read_text()
     assert "handoff_crossings()" in w25 and "handoff_slots()" in w25 and "resident_upload_copies" not in w25
 

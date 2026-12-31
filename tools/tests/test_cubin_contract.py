@@ -246,12 +246,14 @@ def test_a_library_without_device_code_passes_and_the_set_must_hold_fatbins(tmp_
 def test_the_audit_command_reads_the_named_libraries_as_one_set(tmp_path, monkeypatch, capsys):
     front = tmp_path / "libmojolearn_core_sm_89_identical.so"
     front.write_bytes(blob())
-    monkeypatch.setattr(sys, "argv", ["cubin_contract.py", "audit", "--arch", "sm_89", str(front)])
+    # (the option first: an older Python's argparse, the system's 3.9 of the laptop, takes no path behind `audit --arch A`,
+    # and the tool is in every library's build key, so it is not edited for that; the build runs it under pixi's Python)
+    monkeypatch.setattr(sys, "argv", ["cubin_contract.py", "--arch", "sm_89", "audit", str(front)])
     assert cc.main() == 1  # alone, a host-only library is a set with no fatbin
     assert "embeds no fatbin in any of its 1 libraries" in capsys.readouterr().out
     unit = tmp_path / "libmojolearn_unit_linear_sm_89_identical.so"
     unit.write_bytes(blob(fake_fatbin(89)))
-    monkeypatch.setattr(sys, "argv", ["cubin_contract.py", "audit", "--arch", "sm_89", str(front), str(unit)])
+    monkeypatch.setattr(sys, "argv", ["cubin_contract.py", "--arch", "sm_89", "audit", str(front), str(unit)])
     assert cc.main() == 0
 
 

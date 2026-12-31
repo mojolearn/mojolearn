@@ -158,7 +158,8 @@ def test_the_catalog_ships_with_the_package_and_is_no_library(tmp_path):
         w = W.write_wheel(place, project, "9.9.9", TAG, files, W.metadata(project, "9.9.9", role, META, [], {}), "")
         problems, info = W.audit_one(w, "9.9.9")
         assert info["libs"] == {}
-        return [p for p in problems if "catalog" in p]
+        # (less the package's own modules, which this wheel has none of: the module catalog's type stub is one, lane w1214)
+        return [p for p in problems if "catalog" in p and "the package's mojolearn/__init__.py" not in p]
     assert audited("mojolearn-core", b"9.9.9") == []
     assert ["is of version 9.9.8" in p for p in audited("mojolearn-core", b"9.9.8")] == [True]
     assert ["a vendor wheel carries the catalog" in p for p in audited("mojolearn-nvidia", b"9.9.9")] == [True]

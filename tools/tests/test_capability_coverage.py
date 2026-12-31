@@ -314,6 +314,8 @@ def test_one_sentence_for_a_family_and_a_rule_that_serves_nothing():
 @pytest.mark.parametrize("path,names,want", [
     ("stats.gamma.expect", ("a", "loc", "scale", "func", "lb", "ub"), ("loc", "scale", "lb", "ub")),
     ("stats.gamma.fit", ("data", "a"), ("data",)),
+    ("stats.levy_stable.fit", ("data", "alpha", "beta"), ("data",)),   # (these two served nothing until the densities that
+    ("stats.ksone.nnlf", ("theta", "x"), ("x",)),                      # are a sum or an integral had a rule: rules_series_fit.mojo)
     ("stats.nbinom.cdf", ("k", "n", "p", "loc"), ("p",)),        # (n is the shape of an incomplete beta function)
     ("stats.nbinom.mean", ("n", "p", "loc"), ("n", "p", "loc")),
     ("stats.binom.var", ("n", "p", "loc"), ("p",)),              # (the row marks n: a whole number)
@@ -333,7 +335,7 @@ def test_the_registrations_name_what_their_rules_serve(path, names, want):
     assert path in rule_readers.ruled() and rule_readers.served_arguments(rule_readers.refusal_words(path), names) == want
 
 
-@pytest.mark.parametrize("path", ["stats.ksone.nnlf", "stats.levy_stable.fit", "stats.hypergeom.pmf", "pde.heat_backward"])
+@pytest.mark.parametrize("path", ["stats.hypergeom.pmf", "pde.heat_backward"])
 def test_the_registrations_say_where_a_rule_serves_nothing(path):
     assert path in rule_readers.ruled() and rule_readers.serves_nothing(rule_readers.refusal_words(path))
 

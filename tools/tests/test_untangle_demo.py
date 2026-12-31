@@ -193,12 +193,17 @@ def test_the_notice_edit_is_a_leaf_the_renderer_names(tmp_path):
 def test_only_a_module_that_renders_notices_imports_the_renderer():
     # lane w755: a category number or a fixed text comes from core/member_notice_category.mojo; an importer of
     # core/member_notice_text.mojo that names none of its functions puts a library behind every new notice code
-    renders = re.compile(r"member_notice_texts|member_notices_render(?:_named)?|MemberNoticeTexts")
+    # (audit w1141a: member_notice_texts_named and member_notice_words_told render too; member_notice_beside only says
+    # whether there is something to render, so it is taken beside a function that does, never alone)
+    renders = re.compile(r"member_notice_texts(?:_named)?|member_notices_render(?:_named)?|member_notice_words_told"
+                         r"|MemberNoticeTexts")
     taken = re.compile(r"^from core\.member_notice_text import (?:\(([^)]*)\)|([^\n#(]+))", re.M)
     for rel, text in _sources().items():
         for several, one in taken.findall(text):
-            for name in filter(None, (n.strip() for n in (several or one).split(","))):
-                assert renders.fullmatch(name), "%s imports %s from the renderer" % (rel, name)
+            names = [n for n in (n.strip() for n in (several or one).split(",")) if n]
+            others = [n for n in names if not renders.fullmatch(n)]
+            assert not others or (others == ["member_notice_beside"] and len(names) > 1), (
+                "%s imports %s from the renderer" % (rel, ", ".join(others)))
     leaf = (ROOT / "src/core/member_notice_category.mojo").read_text()
     assert not re.search(r"^\s*(?:from|import) ", leaf.split('"""')[2], re.M)  # it imports nothing
 
@@ -314,10 +319,13 @@ def test_an_example_edit_changes_its_own_files_only(tmp_path, name, files):
 
 
 def test_the_edited_files_are_code_the_keys_read_and_the_fast_one_is_marked():
-    # an edit of a comment would move no key and show nothing
-    for rel, old in ((DEMO.RIDGE_FILE, DEMO.RIDGE_OLD), (DEMO.FFT_FILE, DEMO.FFT_OLD), (DEMO.FAST_FILE, DEMO.FAST_OLD)):
+    # an edit of a comment would move no key and show nothing (lane w1119: the FFT rule's line is found by the comment at its
+    # end, so what is compared is the line's code)
+    for rel, old, new in ((DEMO.RIDGE_FILE, DEMO.RIDGE_OLD, DEMO.RIDGE_NEW), (DEMO.FFT_FILE, DEMO.FFT_OLD, DEMO.FFT_NEW),
+                          (DEMO.FAST_FILE, DEMO.FAST_OLD, DEMO.FAST_NEW)):
         line = [x for x in (ROOT / rel).read_text().splitlines(True) if old in x]
-        assert len(line) == 1 and "#" not in line[0], rel
+        assert len(line) == 1, rel
+        assert line[0].split("#")[0].strip() != line[0].replace(old, new).split("#")[0].strip(), rel
     import fast_only_lint
     assert fast_only_lint.MARKER in (ROOT / DEMO.FAST_FILE).read_text().splitlines()[:4]
     # the added test and the added distribution are new names, the fixture one that tests do read
@@ -525,7 +533,9 @@ def test_the_record_round_trips_and_the_command_writes_and_checks(tmp_path, monk
         "ridge": dict(zero, libraries=1, groups=1, tests=1),
         "schema": dict(zero, libraries=2, libraries_unrelated=1, groups=1, tests=1),
         "distribution": dict(zero, libraries=3, groups=2, tests=2),
-        "fft_rule": dict.fromkeys(DEMO.HEALTH_COUNTS, 1), "verify_test": dict(zero, groups=1, tests=1),
+        # (lane w1119: the rule is compiled by its family's unit alone, and the sessions that differentiate by it run again)
+        "fft_rule": dict(zero, libraries=1, groups=2, groups_unrelated=1, tests=2, tests_unrelated=1),
+        "verify_test": dict(zero, groups=1, tests=1),
         "fixture": dict(zero, groups=1, tests=1), "fast_kernel": zero, "language": zero}
     # the tree of the last run answers from its counts, against the record as it is now; another tree is measured
     assert run("check") == 0 and answers["measured"] == 1
