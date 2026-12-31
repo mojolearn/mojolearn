@@ -96,6 +96,7 @@ from optimize.rules_solvers import (
     _made, _refuse_always, _program_of, _absent, _truth, _text_is, _named_only, _output_named, _inverse_of, _ROW_HEAD,
     _ROW_END, _ROW_START, _ROW_LENGTH, _POINT_WORDS, too_many_steps,
 )
+from optimize.rules_solvers import solver_problem_call, solver_problems  # lane w1301c: states as the rows of y0
 from optimize.rules_adjoint_ivp import ivp_adjoint_rule, ivp_event_rule, odeint_adjoint_rule
 
 comptime _STAGES_WORDS = "method 'Radau' is differentiated through each step's own stage equations, whose stages are read off the step's interpolant, and this call kept no step (an integration of no length, or a batch of states): there is no stage to read"
@@ -325,6 +326,23 @@ def fn_implicit_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, argumen
             return ivp_adjoint_rule(call, r, doc, root, asks)
         return ivp_event_rule(call, r, doc, root, asks)
     if continuous or (multistep and not discrete):
+        if call.out_shape.ndim == 3:
+            # STATES AS THE ROWS OF y0 (lane w1301c; optimize/rules_solvers.mojo A BATCH OF PROBLEMS): y0 of shape
+            # (states, n) with t_eval, the form the function's body of many problems takes and the one call a mapped
+            # program holds; y is (states, n, times). The continuous adjoint of one state, once a state, on that
+            # state's rows; args, t_span and t_eval are shared and get the sum of the states' gradients of them
+            var y0_at = call.array("y0")
+            if (y0_at < 0 or call.in_shapes[y0_at].ndim != 2
+                    or call.in_shapes[y0_at].d[0] != call.out_shape.d[0]):
+                return False
+            var carried = List[Bool](length=len(call.in_shapes), fill=False)
+            carried[y0_at] = True
+            var own = solver_problem_call(call, carried)
+            var one = RuleBuild(own, r.needs)
+            one.forward.tail = one.backward.tail.copy()
+            if not ivp_adjoint_rule(own, one, doc, root, asks):
+                return False
+            return solver_problems(call, r, carried, one)
         return ivp_adjoint_rule(call, r, doc, root, asks)
     if multistep:
         _refuse_always(r, String(_MULTISTEP_WORDS))

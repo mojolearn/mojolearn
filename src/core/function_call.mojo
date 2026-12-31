@@ -299,6 +299,25 @@ comptime FUNCTION_WRITES_IN_PLACE = 1073741824
 #: A row that says nothing sets neither bit: nothing is known of it.
 comptime FUNCTION_REPEATABLE = 134217728
 comptime FUNCTION_ELEMENTWISE = 67108864
+#: lane w1301: A BODY THAT TAKES MANY PROBLEMS IN ONE CALL (the schema's "batched"; FunctionLayout.batched), the third
+#: declared bit of describe's *flags, below the two above. The capi header restates it.
+#:   FUNCTION_BATCHED      "batched": true, or the mapping below: arrays of the function may carry one more LEADING axis of
+#:                         B problems, the answers that depend on them then carry the same axis first, and unit b of each
+#:                         such answer is, bit for bit, the answer of the call that is given problem b alone: the problems
+#:                         share nothing but the arguments that are the same for all of them
+#: WHICH arrays and answers (`FunctionLayout.batched_says`, empty for "batched": true: every array, every visible answer):
+#:   "array:<name>"    an array that may carry the problems' axis; every other array is one, shared by all problems
+#:   "output:<name>"   a visible answer that then carries it; no other answer of such a call is read as units
+#:   "needs:<name>"    an argument that must be given (not None) for the call to have this form (solve_ivp's t_eval:
+#:                     without it every problem is answered at its own steps, a list of arrays)
+#:   "without:<name>"  an argument that must be left out or None for it (solve_ivp's events: a terminal event ends one
+#:                     problem early, and its answers are then lists)
+#:   "unless:<name>=<JSON value>"   a value of an argument the many-problems form is not served with (the call then
+#:                     refuses the batch in its own words); <name> may be "options.<key>" for a member of a mapping
+#: WHO ASKS: Program.vmap (autograd/program_vmap.mojo RULE_D), once a call node of a transform, through
+#: `function_device_read("@batched:<one of the texts above>")`: 1 where the layout says it. Never asked by a call.
+comptime FUNCTION_BATCHED = 33554432
+comptime FUNCTION_BATCHED_ASK = "@batched:"
 #: lane w998 (lane w930's need 14): THIS CALLER KEEPS DEVICE ANSWERS. A Session's function node of a device session ends its
 #: array block with one array of this key (no argument's name starts with "@"; one byte, never read) for a function whose
 #: layout has an `answers_slot` and which is lent no array on the device (datasets.make_*): the call writes 1 into that int
@@ -930,6 +949,11 @@ struct FunctionLayout(Movable):
     var value_there_count: List[Int]
     var value_there_reads: List[Int]
     var value_there_stand: List[Int]
+    # lane w1301, schema "batched" (FUNCTION_BATCHED above): whether the function declares a body of many problems, and
+    # which arrays and answers it names (empty: every one). Read once per describe and once per question of a
+    # transform, never on the call path. The LAST packed fields, so the numbers of those before them do not move
+    var batched: Bool
+    var batched_says: List[String]
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -989,6 +1013,8 @@ struct FunctionLayout(Movable):
         self.value_there_count = List[Int]()
         self.value_there_reads = List[Int]()
         self.value_there_stand = List[Int]()
+        self.batched = False
+        self.batched_says = List[String]()
 
 
 # struct FunctionRoute: core/function_route_type.mojo (lane w55-fn-verify-tables, 2026-12-13: moved there unchanged,
@@ -3381,6 +3407,26 @@ def _value_there(plan: FunctionPlan, name: String) -> Int:
     return -1
 
 
+def _batched_says(lay: FunctionLayout, asked: String) -> Int:
+    """Lane w1301 (FUNCTION_BATCHED): 1 where the function's "batched" says `asked` ("array:<name>", "output:<name>",
+    "needs:<name>", "without:<name>", "unless:<name>=<JSON value>"), else 0; "whole": 1 for "batched": true, which
+    names nothing: every array and every answer carries the problems' axis, nothing is needed and nothing excluded;
+    "needs#": the count of the arguments the form needs. A scan of the few texts, once a question."""
+    if not lay.batched:
+        return 0
+    if len(lay.batched_says) == 0:
+        return 1 if (asked == "whole" or asked.startswith("array:") or asked.startswith("output:")) else 0
+    var needs = 0
+    for k in range(len(lay.batched_says)):  # small-loop(what one function's "batched" names: a handful)
+        if lay.batched_says[k] == asked:
+            return 1
+        if lay.batched_says[k].startswith("needs:"):
+            needs += 1
+    # ("needs#": how many arguments the form needs, so that an asker who knows the call's arguments, and not the
+    # function's, can tell that every needed one is among them)
+    return needs if asked == "needs#" else 0
+
+
 def function_device_read(plan: FunctionPlan, key: String) -> Int:
     """Lane w880: the dtypes in which the function reads its array `key` in device memory (FunctionArraySpec.device_read),
     one bit 1 << MEMBER dtype code each; 0: it reads that array on the host. What a Session asks once per function node
@@ -3448,6 +3494,11 @@ def function_device_read(plan: FunctionPlan, key: String) -> Int:
                 return 1
             return 1
         if not key.startswith(FUNCTION_WRITES_THERE):
+            if key.startswith(FUNCTION_BATCHED_ASK):
+                # lane w1301 (FUNCTION_BATCHED above): what the function's "batched" says of one array, answer or
+                # argument: asked by a transform of a program, once a call node; inside the branch that answered 0, so
+                # no question that existed makes a test more
+                return _batched_says(plan.layout, String(key[byte=9:]))  # (the 9 bytes of "@batched:")
             return 0
         var written = function_list_owner(plan, String(key[byte=8:]))  # (the 8 bytes of "@writes:")
         if written < 0 or not plan.layout.arrays[written].device_write:

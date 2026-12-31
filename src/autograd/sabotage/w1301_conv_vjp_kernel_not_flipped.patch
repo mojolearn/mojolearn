@@ -1,0 +1,12 @@
+diff --git a/autograd/higher_rankn.mojo b/autograd/higher_rankn.mojo
+--- a/autograd/higher_rankn.mojo
++++ b/autograd/higher_rankn.mojo
+@@ -432,7 +432,7 @@
+         var p5 = tape.permute(ex, w5, order)
+         var four: List[Int] = [groups * per_group, out_channels // groups, KH, KW]
+         turned = tape.view_nd(ex, p5, rn_shape(four, _WHAT))
+-    turned = rankn_flip(tape, ex, turned, (1 << 2) | (1 << 3))
++    turned = rankn_flip(tape, ex, turned, 0)  # SABOTAGE w1301-conv-vjp-kernel-not-flipped (lane w1301c): the kernel as it is (a copy), not flipped
+     var none: Optional[Tensor] = None
+     var dx = _rankn_conv(tape, ex, z, turned, none, 1, 1, 0, 0, groups, gap_h, gap_w)
+     return rn_as_shape(tape, ex, dx, sx)

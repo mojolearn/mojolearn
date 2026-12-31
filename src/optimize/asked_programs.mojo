@@ -267,6 +267,21 @@ struct AskedRuns(Movable):
         self.programs[len(self.programs) - 1][].variables_are(variables)
         return len(self.programs) - 1
 
+    def open_units(mut self, path: String, where: String, variables: Int, units: Int, mapped: List[Bool]) raises -> Int:
+        """One more program, MAPPED OVER `units` UNITS by the session's Program.vmap (lane w1301c; usermodel/replay.mojo MANY
+        UNITS): `mapped` says which of its inputs carry the units' axis, `variables` the words of the mapped program's
+        first inputs (every unit's). Its place. Refused, and nothing opened, where the session refuses to map the program
+        (it draws, or writes an operand): the caller then opens it as it was saved (`open`) and replays a unit a call."""
+        var replay = ProgramReplay(path, where)
+        try:
+            replay.over_units(units, mapped)
+        except problem:
+            replay.close()
+            raise problem^
+        self.programs.append(ArcPointer(replay^))
+        self.programs[len(self.programs) - 1][].variables_are(variables)
+        return len(self.programs) - 1
+
     def value(self, k: Int, point: Lent, args: Lent, value: Lent) raises:
         """Program k's output at `point` and `args`, written at `value`."""
         self.programs[k][].evaluate_slots(point, args, value, value, value, False)
