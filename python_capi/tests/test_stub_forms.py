@@ -369,6 +369,51 @@ def test_a_refusal_with_no_or_an_unknown_class_word_and_its_field():
     assert getattr(e.value, "stub_field") == "forty-two"
 
 
+@pytest.mark.parametrize("word, code", [
+    ("ValueError", "INVALID_ARGUMENT"), ("TypeError", "INVALID_ARGUMENT"), ("NotImplementedError", "UNSUPPORTED_OPERATION"),
+    ("AttributeError", "UNSUPPORTED_OPERATION"), ("MemoryError", "OUT_OF_MEMORY"), ("NotFittedError", "NOT_FITTED"),
+    ("RuntimeError", "INTERNAL"), ("WeirdError", "INTERNAL")])
+def test_a_refusal_carries_its_stable_identifier(word, code):
+    # (the core's one table through the stand-in's copy of the C interface: src/core/error_identifiers.mojo)
+    with pytest.raises(Exception) as e:
+        call("stub.refuse", values=(("kind", word),))
+    assert e.value.code == code == e.value.details["error"]
+    assert list(e.value.details) == ["error", "operation", "argument", "reason", "supported", "see"]
+    assert e.value.details["reason"].startswith("stub refusal of kind %s" % word)
+    assert e.value.details["argument"] is None and e.value.details["supported"] is None
+    assert not hasattr(e.value, "reason")  # the six fields are the dict's, not attributes beside it
+    assert rt.error_details(e.value) == e.value.details
+
+
+def test_an_error_the_adapter_words_carries_the_same_identifiers():
+    e = rt._exception("TypeError: takes a str")
+    assert type(e) is TypeError and str(e) == "takes a str"
+    assert e.code == "INVALID_ARGUMENT" and e.details["reason"] == "takes a str" and e.details["operation"] is None
+    # an argument the adapter refuses before any call, and a library that is not there
+    with pytest.raises(TypeError) as e:
+        rt._verify_lane(3)
+    assert e.value.code == "INVALID_ARGUMENT" and e.value.details["reason"] == str(e.value)
+    assert list(e.value.details) == ["error", "operation", "argument", "reason", "supported", "see"]
+    missing = rt._load_error("no library here")
+    assert missing.code == missing.details["error"] == "LIBRARY_NOT_FOUND" and missing.details["searched"]
+    # an exception raised as Python raises it (no core, no `_exception`): the command line's --json object of it
+    assert rt.error_details(FileNotFoundError("no file a.onnx"))["error"] == "IO_ERROR"
+    assert rt.error_details(ml.NotFittedError("fit first"))["error"] == "NOT_FITTED"
+    assert rt.error_details(Exception("x")) == {"error": "INTERNAL", "operation": None, "argument": None,
+                                                "reason": "x", "supported": None, "see": None}
+
+
+def test_a_warning_carries_what_it_is():
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        rt._warn([("Maximum number of iterations 7 reached. Increase it to improve convergence.", UserWarning),
+                  ("Gram matrix was provided", RuntimeWarning)], 1, "NMF")
+    assert [w.category for w in seen] == [UserWarning, RuntimeWarning]
+    assert str(seen[0].message).startswith("Maximum number of iterations 7 reached.")
+    assert seen[0].message.code == "NOT_CONVERGED" and seen[0].message.details["operation"] == "NMF"
+    assert seen[1].message.code is None and seen[1].message.details["reason"] == "Gram matrix was provided"
+
+
 def test_an_unknown_function_is_refused_at_its_call():
     with pytest.raises(NotImplementedError):
         call("stub.no_such_function")

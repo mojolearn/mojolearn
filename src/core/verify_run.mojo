@@ -321,6 +321,7 @@ from core.numeric_profile_table import np_default, np_set_default, NP_USE_INFERE
 # lane w863: a scratch file's bytes as a value ("{verify_bytes}/<file>": `_scratch_values`)
 from core.schema_bytes_value import schema_bytes_value_text
 from core.verify_scratch import verify_scratch_bytes_text, VERIFY_BYTES_MARK
+from core.verify_error import verify_error_line  # lane w1212: a refusal stated by its identity (`_refusal_judged`)
 from core.verify_c import verify_c_notices  # audit w749a: a fitted state's notices as the attribute "notices"
 from core.result_array import result_shaped  # `_attributes_judge`: an attribute's descriptor as a field of no bytes
 from core.result_store import result_copy
@@ -2533,6 +2534,19 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
     return done^
 
 
+def _refusal_judged(words: String, stated: String) raises -> String:
+    """What a refusal the test states as `stated` is looked for in: the refusal's words, or, where it is stated by its
+    identity ("@error: NOT_FITTED @operation: Ridge.predict"), the identity line of the refusal as the C interface answers
+    it (core/verify_error.mojo), which must be the stated one WHOLE: a field the test does not state is one the refusal must
+    not answer (an argument named wrongly is worse than none). Refusal path only."""
+    if stated.startswith("@error: "):
+        var line = verify_error_line()
+        if line != stated:  # (written so that the stated words are not found in it)
+            return line.replace("@", "@ ")
+        return line^
+    return words.copy()
+
+
 def _lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs: List[Int],
                mut fields: List[ResultArray], mut tampered: Bool, digested: Bool = False) raises -> _CallDone:
     """Call `c` of the lane (`_run_lane_call`), or, for THE REFUSED CALL (lane w703e: VerifyCall.refusal), its refusal
@@ -2552,6 +2566,7 @@ def _lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs:
     if words.byte_length() == 0:
         raise Error("ValueError: " + _WORDS + lane.name + " call " + String(c) + " was not refused (expected: "
             + lane.calls[c].refusal + ")")
+    words = _refusal_judged(words, lane.calls[c].refusal)
     if words.find(lane.calls[c].refusal) < 0:
         raise Error("ValueError: " + _WORDS + lane.name + " call " + String(c) + " was refused in other words than '"
             + lane.calls[c].refusal + "': " + words)
@@ -6993,6 +7008,7 @@ def _refusal_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, m
         if not tamper:
             judged.wrong(not_refused.copy())
         raise Error(not_refused)
+    words = _refusal_judged(words, lane.expect_refusal)
     if words.find(lane.expect_refusal) < 0:
         var other = String("ValueError: ") + _WORDS + lane.name + " was refused in other words: " + words
         if not tamper:

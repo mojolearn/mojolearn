@@ -108,17 +108,20 @@ def _loader_directory() -> String:
 
 struct CliPlace(Movable):
     """Where the library is. `path` its file; `note` what the choice has to say (a fall back to the CPU library);
-    `refusal` why there is none, `packed` when that is because its archive was not unpacked yet."""
+    `refusal` why there is none, `packed` when that is because its archive was not unpacked yet; `searched` the directory
+    (or the file MOJOLEARN_LIB names) it was looked for in, "" where nothing named one."""
 
     var path: String
     var note: String
     var refusal: String
+    var searched: String
     var packed: Bool
 
     def __init__(out self):
         self.path = String("")
         self.note = String("")
         self.refusal = String("")
+        self.searched = String("")
         self.packed = False
 
 
@@ -190,23 +193,28 @@ def cli_find(host_only: Bool) -> CliPlace:
     var place = CliPlace()
     var given = getenv("MOJOLEARN_LIB_DIR")
     if given.byte_length() > 0:
+        place.searched = given.copy()
         _choose(given, host_only, place)
         return place^
     var own = _program_directory()
+    place.searched = own.copy()
     if own.byte_length() > 0:
         if _has_core(own):
             _choose(own, host_only, place)
             return place^
         var beside = _directory_of(own) + "/lib"
         if _has_core(beside):
+            place.searched = beside.copy()
             _choose(beside, host_only, place)
             return place^
     var loaded = _loader_directory()
     if loaded.byte_length() > 0:
+        place.searched = loaded.copy()
         _choose(loaded, host_only, place)
         return place^
     var last = getenv("MOJOLEARN_LIB")
     if last.byte_length() > 0:
+        place.searched = last.copy()
         if isdir(last):
             _choose(last, host_only, place)
         elif isfile(last):
@@ -276,6 +284,11 @@ def _json_line(doc: JsonDoc, root: Int) raises -> String:
 
 def cli_refusal_json(error: String, message: String) -> String:
     """A refusal of this program itself (no library was asked) as a JSON object: the fields a core's refusal has."""
+    return cli_refusal_json(error, message, String(""))
+
+
+def cli_refusal_json(error: String, message: String, searched: String) -> String:
+    """`cli_refusal_json` with where the library was looked for, as "searched" ("": left out)."""
     try:
         var doc = JsonDoc()
         var root = json_add_object(doc)
@@ -284,6 +297,9 @@ def cli_refusal_json(error: String, message: String) -> String:
         json_put(doc, root, String("error"), error_node)
         json_put(doc, root, String("message"), message_node)
         json_put(doc, root, String("reason"), message_node)
+        if searched.byte_length() > 0:
+            var searched_node = json_add_string(doc, searched)
+            json_put(doc, root, String("searched"), searched_node)
         return _json_line(doc, root)
     except:
         return String("{}")

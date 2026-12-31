@@ -597,7 +597,9 @@ end
 A refusal of the Mojolearn core: `kind` is the Python-style class word its text starts with (`:ValueError`,
 `:TypeError`, `:AttributeError`, `:NotImplementedError`, ...), `text` the core's message, which `showerror` prints,
 and `fields` the named values the refusal carries besides it (an import refusal's `source`, the path it was given),
-also read as properties: `e.source`. `problems`: an import refused construct by construct, each construct as
+also read as properties: `e.source`. `code` is what the refusal is, for a program: the core's stable identifier
+(`"INVALID_ARGUMENT"`, `"NOT_FITTED"`, ...); `e.operation`, `e.argument`, `e.reason`, `e.supported` and `e.see` say more
+of a refusal of the core, `""` where it states none. `problems`: an import refused construct by construct, each construct as
 `(name, op, why)` in graph order (`op` is `nothing` for a value); empty for any other refusal.
 """
 struct MojolearnError <: Exception
@@ -614,11 +616,15 @@ Base.showerror(io::IO, e::MojolearnError) = print(io, e.text)
 function Base.getproperty(e::MojolearnError, s::Symbol)
     (s === :kind || s === :text || s === :fields || s === :problems) && return getfield(e, s)
     f = getfield(e, :fields)
+    if s === :code
+        own = get(f, "error", "")
+        return isempty(own) ? get(_ERROR_KINDS, getfield(e, :kind), "INTERNAL") : own
+    end
     haskey(f, String(s)) || throw(ArgumentError("this refusal carries no field $s"))
     return f[String(s)]
 end
 Base.propertynames(e::MojolearnError, private::Bool = false) =
-    (:kind, :text, :fields, :problems, (Symbol(k) for k in keys(getfield(e, :fields)))...)
+    (:kind, :text, :code, :fields, :problems, (Symbol(k) for k in keys(getfield(e, :fields)))...)
 
 # (lane adopt-jl-lean, behind-c B8: `_refusal_fields`, the parse of a refusal's "@<name>" and "@problem" lines, is
 # deleted: the core answers them, `_core_error`)
