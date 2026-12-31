@@ -545,7 +545,7 @@ def ew_run[KIND: Int, W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], prm: 
     inputs hold the first words of its scratch in order (usermodel/lower.mojo), and no instruction writes them: args'
     numbers are loaded once."""
     if start:
-        _open[KIND, W](inp, st, iw)
+        _open[KIND, W](inp, st, iw, given)
     if Int(iw[unsafe_offset=IE_STATE]) != EW_GOES:
         return Int(iw[unsafe_offset=IE_STATE])
     comptime own = ew_own(KIND)
