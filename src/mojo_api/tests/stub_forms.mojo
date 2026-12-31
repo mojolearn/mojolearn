@@ -42,7 +42,7 @@ from mojo_api.estimators_generated import (
 )
 from mojo_api.frozen_generated import StatsNormFrozen  # lane w705b: the frozen distributions' case
 from mojo_api.objects_generated import (  # the objects that hold a fit
-    BFGS, BarycentricInterpolator, RegularGridInterpolator, StateSpace, cKDTree, interp1d,
+    BFGS, BarycentricInterpolator, LinearInterpolation, RegularGridInterpolator, StateSpace, cKDTree, interp1d,
 )
 from mojo_api.member import SparseInput, CSRAnswer, text_labels
 from mojo_api.capi_extern import MEMBER_F64, MEMBER_I64
@@ -304,6 +304,53 @@ def object_forms(mut failures: Int) raises:
     want = last_member()
     _ = -a
     check(failures, want.startswith("function signal.system_negated\n") and last_member() == want, "a system's sign")
+    path_forms(failures)
+
+
+def path_forms(mut failures: Int) raises:
+    """lane w1325: a control path is its coefficients where cdeint takes a path, and its knots and its interpolation go with
+    them (`given` puts all three into the call's lists); one of the two that the call gives itself stands."""
+    var program = UserObjective(Value.text(String("g.prog")))
+    var coeffs: List[Float64] = [0.0, 1.0, 3.0]
+    var times: List[Float64] = [0.0, 2.0]
+    var knots: List[Float64] = [4.0, 5.0, 6.0, 7.0]
+    var path = LinearInterpolation(_vector(coeffs))
+    var records = List[String]()
+    for form in range(3):  # small-loop(its parts by hand, the path, the path beside the call's own knots and interpolation)
+        var keys: List[String] = ["func"]
+        var values = List[SchemaValue]()
+        var field = Value.estimator(program.core_words())
+        values.append(field.held.copy())
+        var array_keys: List[String] = ["z0", "t"]
+        var arrays = List[FunctionArray]()
+        arrays.append(_one(1.0))
+        arrays.append(_vector(times))
+        if form == 0:
+            array_keys.append(String("X"))
+            arrays.append(path.held.array("X"))
+            array_keys.append(String("grid_points"))
+            arrays.append(path.held.array("grid_points"))
+        elif form == 2:
+            array_keys.append(String("grid_points"))
+            arrays.append(_vector(knots))
+        if form != 1:
+            keys.append(String("interpolation"))
+            values.append(named_text(String("linear" if form == 0 else "cubic")))
+        if form > 0:
+            path.given("X", keys, values, array_keys, arrays)
+        _ = call("cde.cdeint", keys, values, array_keys, arrays)
+        records.append(last_member())
+    _ = program.core_words()
+    ref rec = records[1]
+    var same = True
+    var heads: List[String] = ["array X", "array grid_points", "value interpolation"]
+    for k in range(len(heads)):  # small-loop(the three lines)
+        var sent = record_line(rec, heads[k])
+        same = same and sent != "" and sent == record_line(records[0], heads[k])
+    check(failures, rec.startswith("function cde.cdeint\n") and same and has(record_line(rec, "value func"), "kind=ESTIMATOR")
+          and has(record_line(rec, "value interpolation"), "text=linear"), "a path with its knots and its interpolation")
+    check(failures, has(record_line(records[2], "array grid_points"), "sum=22")
+          and has(record_line(records[2], "value interpolation"), "text=cubic"), "the call's own knots and interpolation stand")
 
 
 def adapter_own_forms(mut failures: Int) raises:
