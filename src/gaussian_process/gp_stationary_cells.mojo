@@ -23,6 +23,7 @@ Nothing here imports a GPU module, so the CPU-only host binding compiles it.
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
 from core.host_simd_identical import expf_v, ftz_v
 from kernel_methods.kernel_cells import exp_kernel_cell, exp_kernel_cell_v  # lane w530-t4: the one pairwise kernel body
+from core.stationary_forms import matern52_slope, matern52_value
 
 
 @always_inline
@@ -39,14 +40,6 @@ def _gp_mul[w: Int](a: SIMD[DType.float32, w], b: SIMD[DType.float32, w]) -> SIM
         return SIMD[DType.float32, w](identical_mul(a[0], b[0]))
     else:
         return a * b
-
-
-@always_inline
-def _gp_div[w: Int](a: SIMD[DType.float32, w], b: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
-    comptime if w == 1:
-        return SIMD[DType.float32, w](identical_div(a[0], b[0]))
-    else:
-        return a / b
 
 
 @always_inline
@@ -84,8 +77,9 @@ def gp_matern_cell[w: Int](
     d2: SIMD[DType.float32, w], nu_sel: Int, sqrt3: Float32, sqrt5: Float32
 ) -> SIMD[DType.float32, w]:
     """`Matern` from the scaled squared distance. `nu_sel` is 0, 1 or 2 (`gp_matern_nu_selector`, resolved on the
-    host); `sqrt3` / `sqrt5` are `gp_sqrt3()` / `gp_sqrt5()`. `s*s / 3` is a DIVIDE as in sklearn (one rounding,
-    DEVIATION 1643's argument), never a multiply by a stored third."""
+    host); `sqrt3` / `sqrt5` are `gp_sqrt3()` / `gp_sqrt5()`. nu 2.5 is core/stationary_forms.mojo's, which the float64
+    process of bayesopt/ calls too: there `s*s / 3` is a DIVIDE as in sklearn (one rounding, DEVIATION 1643's argument),
+    never a multiply by a stored third."""
     comptime V = SIMD[DType.float32, w]
     var dist = _gp_sqrt_f[w](d2)
     if nu_sel == 0:
@@ -95,10 +89,7 @@ def gp_matern_cell[w: Int](
         var pre = _gp_f[w](V(1.0) + s)
         return _gp_f[w](_gp_mul[w](pre, _gp_f[w](_gp_exp[w](-s))))
     var s5 = _gp_f[w](_gp_mul[w](dist, V(sqrt5)))
-    var ss = _gp_f[w](_gp_mul[w](s5, s5))
-    var third = _gp_f[w](_gp_div[w](ss, V(3.0)))
-    var pre5 = _gp_f[w](_gp_f[w](V(1.0) + s5) + third)
-    return _gp_f[w](_gp_mul[w](pre5, _gp_f[w](_gp_exp[w](-s5))))
+    return matern52_value[DType.float32, w](s5, _gp_f[w](_gp_exp[w](-s5)))
 
 
 @always_inline
@@ -122,6 +113,4 @@ def gp_ls_gradient_value(
         var e = ftz(identical_exp(-s))
         return ftz(identical_mul(ftz(identical_mul(Float32(3.0), dd)), e))
     var s5 = ftz(identical_mul(dist, sqrt5))
-    var a = ftz(identical_div(ftz(identical_mul(Float32(5.0), dd)), Float32(3.0)))
-    var b = ftz(identical_mul(a, ftz(Float32(1.0) + s5)))
-    return ftz(identical_mul(b, ftz(identical_exp(-s5))))
+    return matern52_slope[DType.float32, 1](dd, s5, ftz(identical_exp(-s5)))

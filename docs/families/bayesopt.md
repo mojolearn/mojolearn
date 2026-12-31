@@ -17,7 +17,12 @@ BoTorch's.
 | `search.mojo` | many bounded L-BFGS searches in one launch, over `optimize/min_body.mojo` in its asking form |
 | `fit.mojo`, `acquire.mojo`, `loop.mojo` | the drivers: the fit; the posterior, the functions and their optimization; the ask / tell record |
 | `admit.mojo`, `bayesopt_fn_entry.mojo` | the request and the C table |
-| `rules_bayesopt.mojo` | the gradients in the points, rules 22540 and 22541 |
+| `model_pull_cells.mojo`, `model_pull.mojo` | the gradients in a model, in an acquisition function's array, and at the point where one is largest |
+| `fit_pull_cells.mojo`, `fit_pull.mojo` | the gradient of a fit in its data: K's, and the implicit function of the fitted numbers |
+| `rules_bayesopt.mojo` | the gradients inside a recorded program, rules 22540 to 22548 |
+
+Matérn 5/2 and its slope are `core/stationary_forms.mojo`, one body that the float32 estimators of `gaussian_process/` call at their
+own width.
 
 ## The process
 
@@ -39,6 +44,19 @@ the scale is sought too.
 means and `G` in the covariances,
 
     d / d x_i = sum_t [g_i a_t - sum_j (G_ij + G_ji) w_jt] d k(x_i, x_t) + sum_{j != i} (G_ij + G_ji) d k(x_i, x_j).
+
+With `vb_i = -sum_j (G_ij + G_ji) v_j` and `kb_i = g_i a + L^-T vb_i` the gradients in `v_i` and in `k(X, x_i)`, the gradient in
+`x_i` is `sum_t kb_it d k(x_i, x_t)` and the priors' part, and those in the model's numbers are read off the same two:
+`sum_i vb_i k_i'` in `L^-1`, `sum_i g_i k_i` in `a`, minus the slopes in `x` in the training points.
+
+## The gradient in the data
+
+A gradient `Mb` in `M = L^-1`, `ab` in `a = K^-1 (y - mu)` and `mub` in `mu` goes to `K` as `-(M' Phi(Mb M') M)`,
+`-(K^-1 ab) a'` and `-(mub' / 1'K^-1 1) (K^-1 1) a'`, evened, and to `y` as `K^-1 ab` and `(mub' / 1'K^-1 1) K^-1 1`, with
+`mub' = mub - 1'K^-1 ab`. `K`'s goes on to the points, the lengthscales, the scale and the noise. The fitted numbers `t` stand where
+the slope of the objective `f` is 0, so a gradient `b` in them is worth `d / de` of `f`'s gradient in the data at `t + e l`, with
+`-H l = b`, `H` the second derivative of `f`. Both are central differences of exact gradients in float64, a step of 2^-12 in a
+logarithm. The point where an acquisition function is largest is taken back the same way, in its variables.
 
 ## The acquisition functions
 

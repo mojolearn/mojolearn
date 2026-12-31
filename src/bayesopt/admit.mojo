@@ -27,7 +27,7 @@ comptime A_PENDING = 6
 comptime A_FRONT = 7         # X_baseline, X_discrete
 comptime A_LIMITS = 8
 comptime A_STARTS = 9        # batch_initial_conditions
-comptime A_GRAD = 10         # grad_mean, grad_outputs
+comptime A_GRAD = 10         # grad_mean, grad_outputs, grad_model, grad_acq_function, grad_candidates, grad_X
 comptime A_GRAD_VARIANCE = 11
 comptime A_GRAD_COVARIANCE = 12
 comptime A_LENGTHS = 13
@@ -61,6 +61,7 @@ comptime I_HANDLE = 181
 comptime I_UNIQUE = 182
 comptime I_SCALE_GIVEN = 183
 comptime I_NOISE_GIVEN = 184
+comptime I_WRT = 185         # 0 in the points, 1 in the model or the acquisition function
 comptime BO_FN_INTS = 186
 # ---- the settings
 comptime F_BEST = 0

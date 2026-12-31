@@ -383,7 +383,9 @@ In a recorded session these answers now carry gradients in the arrays they are m
   fitted or given), and `optimize_acqf` and `optimize_acqf_discrete` find the best points of `ExpectedImprovement`,
   `LogExpectedImprovement`, `ProbabilityOfImprovement`, `UpperConfidenceBound`, `PosteriorMean`, the two constrained ones,
   `KnowledgeGradient`, `qExpectedImprovement`, `qLogExpectedImprovement`, `qUpperConfidenceBound` and
-  `qNoisyExpectedImprovement`. A posterior and an acquisition function carry gradients in the points in a recording Session.
+  `qNoisyExpectedImprovement`. In a recording Session gradients pass
+  through a posterior and an acquisition function to the points, and on through the fit to the data; `optimize_acqf` and `suggest`
+  carry one through the point they find.
 
 ### Gradients through implicit solves
 

@@ -1,0 +1,8 @@
+diff --git a/bayesopt/loop.mojo b/bayesopt/loop.mojo
+--- a/bayesopt/loop.mojo
++++ b/bayesopt/loop.mojo
+@@ -304,3 +304,3 @@
+     head.numbers[AH_BEST] = best
+-    head.numbers[AH_BETA] = record.numbers[RS_BETA]
++    head.numbers[AH_BETA] = 0.0  # SABOTAGE (w1304-beta-lost)
+     head.set_seed(record.seed() + UInt64(n))
