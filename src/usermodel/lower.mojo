@@ -1693,10 +1693,15 @@ def _refuse_function_node(xi: List[Int64], words_at: Int, code: Int, what: Strin
                 + "mojolearn.optimize.minimize takes such a program, by every method, as its objective and as a "
                 + "constraint (the program is run by the library at every point the method asks); so do minimize_scalar, "
                 + "root_scalar, newton and the other finders over one number, integrate.solve_ivp, odeint, ode and the solver "
-                + "classes, sde.sdeint, dde.solve_dde, dae.solve_dae and dae.consistent_initial_conditions, but not their "
-                + "gradients; least_squares, curve_fit, leastsq, root, fsolve, fixed_point and the solvers named after root's "
+                + "classes, sde.sdeint, dde.solve_dde, dae.solve_dae and dae.consistent_initial_conditions; "
+                + "least_squares, curve_fit, leastsq, root, fsolve, fixed_point and the solvers named after root's "
                 + "methods take one as their function; so do optimize.elementwise, integrate's quadratures and solve_bvp, "
-                + "interpolate.approximate_taylor_polynomial, differentiate and odr; for any other solver write that part of "
+                + "interpolate.approximate_taylor_polynomial, differentiate and odr. A gradient through such a solve is "
+                + "answered for optimize.root, fsolve, minimize, least_squares and curve_fit (the implicit function rule "
+                + "at the solution) and for integrate.solve_ivp and odeint with adjoint='continuous' and an explicit "
+                + "method (RK45, RK23, DOP853). The solvers that try many points at once (optimize.differential_evolution, "
+                + "shgo, basinhopping, dual_annealing, brute, direct) and optimize.line_search, approx_fprime and "
+                + "check_grad take no such program: for those write that part of "
                 + "the model from " + _language() + ", or apply the function to the "
                 + "solver's result")
 

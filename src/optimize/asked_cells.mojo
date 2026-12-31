@@ -14,14 +14,14 @@ The programs of a problem are its objective, its equalities, its inequalities, i
 
 CARE: nothing here is compiled into a kernel that runs a program by the point evaluator. No launch, no allocation, no
 module state."""
-from optimize.asked_rules import ASKED_OBJECTIVE, AskedPrograms
+from optimize.asked_rules import ASKED_OBJECTIVE, ASKED_PROGRAMS, AskedPrograms
 from optimize.linalg_body import PF, PI
 from optimize.method_problem import opt_min_method_problem, opt_method_matrix_words
 from optimize.words import MW_LEN, XI_LEN
 from usermodel.asked import AS_POINT, ask_state_words
 
-comptime ASKED_PROGRAMS = 3
-comptime AK_N = 0            # the variables: a point's words
+#: the first words of `q` (the count of a problem's programs, ASKED_PROGRAMS, is optimize/asked_rules.mojo's, with their codes)
+comptime AK_N = 0           # the variables: a point's words
 comptime AK_ON = 1           # bit k: program k is asked (its tape is read)
 comptime AK_HEADS = 2        # where they stand in `s`, and the words of a problem's states and tapes
 comptime AK_STATES = 3

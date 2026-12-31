@@ -62,7 +62,9 @@ from usermodel.asked import (
     ASK_VALUE, ASK_VALUE_GRAD, ask_row_at, ask_state_words, ask_tape_begin, ask_tape_words,
 )
 from usermodel.lower import um_record_asked, um_record_file
-from usermodel.replay import Lent, ProgramReplay
+from usermodel.replay import (
+    FORM_ADJOINT, FORM_COSTATE, FORM_DOT, FORM_ROT, FORM_STATE_FIRST, Lent, ProgramReplay, replay_form, replay_place,
+)
 
 #: the most rounds of one call: a solve ends by its own limits (maxiter, maxfun) long before; a call that passes this
 #: is refused in words, never left running
@@ -121,7 +123,16 @@ def asked_objective_of(handle: Int) raises -> AskedObjective:
     if count >= 1 and len(w) >= BAYES_USER_HEAD + member_words_f32_slots(count):
         return found^  # its plan is packed: the point evaluator's, as before
     for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
-        if record.keys[k] != "program" or record.values[k].kind != SCHEMA_VALUE_TEXT or len(record.values[k].texts) != 0:
+        if record.keys[k] != "program" or record.values[k].kind != SCHEMA_VALUE_TEXT:
+            continue
+        if len(record.values[k].texts) == 2:
+            # lane w1261, GRADIENTS THROUGH A SOLVE: a DERIVED FORM [form, path] of a saved program (what a solver's
+            # derivative rule asks the library about: optimize/rules_solvers.mojo). Where the saved program calls the
+            # library the form cannot be lowered; the replay door answers it from the program's own replay and pulls
+            # (usermodel/replay.mojo THE DERIVED FORMS). Its inputs and outputs are the lowering's form's
+            asked_form(record.values[k].texts[0], record.values[k].texts[1], found)
+            break
+        if len(record.values[k].texts) != 0:
             continue
         var loaded = um_record_file(record.values[k].text)
         var asked = um_record_asked(loaded.ints, loaded.what)
@@ -132,6 +143,47 @@ def asked_objective_of(handle: Int) raises -> AskedObjective:
             swap(found.inputs, asked.inputs)
         break
     return found^
+
+
+def asked_form(form: String, path: String, mut found: AskedObjective) raises:
+    """`asked_objective_of` of the derived form `form` of the program saved at `path`: `on` where the saved program
+    calls the library, with the FORM's inputs and outputs (usermodel/lower.mojo `_derive_record`, `_adjoint_record`)
+    and, for `path`, the form's place (usermodel/replay.mojo `replay_place`). A word that names no form, and a program
+    the lowering can write the form of, answer `on` False: the entry goes on as it did. Once a planned solve."""
+    var bits = replay_form(form)
+    if bits < 0:
+        return
+    var loaded = um_record_file(path)
+    var asked = um_record_asked(loaded.ints, loaded.what)
+    if not asked.asks:
+        return
+    var count = len(asked.inputs)
+    if (bits & FORM_ADJOINT) != 0:
+        if count < 2:
+            return  # (the lowering's words refuse it)
+        var time = 1 if (bits & FORM_STATE_FIRST) != 0 else 0
+        var n = asked.inputs[1 - time]
+        var carried = 0
+        if (bits & FORM_COSTATE) == 0:
+            for k in range(2, count):  # small-loop(args' inputs)
+                carried += asked.inputs[k]
+        found.inputs.append(asked.inputs[time])
+        found.inputs.append(2 * n + carried)
+        for k in range(2, count):  # small-loop(args' inputs)
+            found.inputs.append(asked.inputs[k])
+        found.outputs = 2 * n + carried
+    else:
+        var turned = (bits & FORM_ROT) != 0
+        if turned and count < 2:
+            return
+        for j in range(count):  # small-loop(the program's inputs, in the form's order)
+            found.inputs.append(asked.inputs[(j + 1) % count if turned else j])
+        found.outputs = asked.outputs
+        if (bits & FORM_DOT) != 0:
+            found.inputs.append(asked.outputs)
+            found.outputs = 1
+    found.on = True
+    found.path = replay_place(form, path)
 
 
 def asked_minimize(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut info: List[Float32], block: Int,
@@ -202,12 +254,13 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
             # (the caller lent x0: the entry's bound args are the PROGRAM's, which a tape does not hold)
             for k in range(OW_BOUND, OPT_LENT_WORDS):  # small-loop(the plan's bound args: six words)
                 ints[MW_LEN + k] = 0
-        there.append(_up_f32(ctx, tapes))
-        tapes_at = Int(there[0].unsafe_ptr())
-        there.append(_up_f32(ctx, states))
-        states_at = Int(there[1].unsafe_ptr())
-        there.append(_up_f32(ctx, seed))
-        seed_at = Int(there[2].unsafe_ptr())
+        # (regen105, PTRLIFE: `there` is filled WHOLE before one address is read from it, and no host list's address is
+        # kept in a GPU library: an address read from an element while the list still grew was read beside a list whose
+        # storage moves. The device words themselves never moved; the order now says so.) At most nine buffers
+        there.reserve(9)
+        there.append(_up_f32(ctx, tapes))   # 0
+        there.append(_up_f32(ctx, states))  # 1
+        there.append(_up_f32(ctx, seed))    # 2
         # the args, one behind another as the program's inputs take them: the host's words go up once and an array a
         # session lent on the device is copied into its place there (optimize/device.mojo `_up_bound`, the plan's rule)
         var places: List[Int] = [0, 0, 0, 0, 0, 0, 0]
@@ -215,28 +268,25 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
             places[OW_BOUND + 3 * k] = asked.bound.at[k]
             places[OW_BOUND + 3 * k + 1] = asked.bound.address[k]
             places[OW_BOUND + 3 * k + 2] = asked.bound.count[k]
-        there.append(_up_bound(ctx, args_at, len(asked.args) + asked.bound.room, False, places, 0))
-        args_at = Int(there[3].unsafe_ptr())
+        there.append(_up_bound(ctx, Int(asked.args.unsafe_ptr()), len(asked.args) + asked.bound.room, False, places, 0))  # 3
         # the bounds' block, as many words as the operation reads of it (optimize/device.mojo `optimize_min_device`)
         var block_words = 1
         if ints[MW_METHOD] == MIN_SLSQP or ints[MW_BOUNDED] != 0:
             block_words = (ints[MW_MEQ] + ints[MW_MINEQ]) * (n + 1) + 2 * n
-        there.append(_up(ctx, block, block_words))
-        block_at = Int(there[4].unsafe_ptr())
+        there.append(_up(ctx, block, block_words))  # 4
         var lent = (1 << 1) | (1 << 2) | (1 << 6)
+        var x0_buf = -1
         if not opt_lent_at(ints, MW_LEN, 0):
+            x0_buf = len(there)
             there.append(_up(ctx, x0, opt_input_count(ints[MW_SX0], n, B)))
-            x0_at = Int(there[len(there) - 1].unsafe_ptr())
             lent |= 1
         if not opt_lent_at(ints, MW_LEN, 3):
             x_buf = len(there)
             there.append(ctx.enqueue_create_buffer[DType.float32](B * n))
-            x_at = Int(there[x_buf].unsafe_ptr())
             lent |= 1 << 3
         if not opt_lent_at(ints, MW_LEN, 4):
             g_buf = len(there)
             there.append(ctx.enqueue_create_buffer[DType.float32](B * n))
-            g_at = Int(there[g_buf].unsafe_ptr())
             lent |= 1 << 4
         ints[MW_LEN + OW_LENT] |= lent
         # THE REQUEST, ONCE A SOLVE (audit w1252a): every round runs the operation with these same ints and settings, and
@@ -247,9 +297,21 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
         request_floats = opt_floats32(floats)
         there_ints.append(_up_i32(ctx, request_ints))
         there.append(_up_f32(ctx, request_floats))
+        # THE LAST GROWTH OF `there` IS ABOVE: every address is read from here on
         ints[MW_LEN + OW_PLAN_INTS] = Int(there_ints[0].unsafe_ptr())
         ints[MW_LEN + OW_PLAN_FLOATS] = Int(there[len(there) - 1].unsafe_ptr())
         ints[MW_LEN + OW_LENT] |= 1 << OW_PLAN_BIT
+        tapes_at = Int(there[0].unsafe_ptr())
+        states_at = Int(there[1].unsafe_ptr())
+        seed_at = Int(there[2].unsafe_ptr())
+        args_at = Int(there[3].unsafe_ptr())
+        block_at = Int(there[4].unsafe_ptr())
+        if x0_buf >= 0:
+            x0_at = Int(there[x0_buf].unsafe_ptr())
+        if x_buf >= 0:
+            x_at = Int(there[x_buf].unsafe_ptr())
+        if g_buf >= 0:
+            g_at = Int(there[g_buf].unsafe_ptr())
     var args = Lent(args_at, 0)
     var ones = Lent(seed_at, 0)
     # the operation's addresses, the same every round (a list a round was made before)
@@ -295,10 +357,13 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
             _download(back, there[x_buf], B * n, x_addr)
         if g_buf >= 0 and gradient:
             _download(back, there[g_buf], B * n, g_addr)
-    _ = len(tapes)  # read, and written, through their addresses up to here (AGENTS.md part 6)
-    _ = len(states)
+    # THE OWNERS ARE NAMED LAST (AGENTS.md part 6; regen105): first whatever holds an address (`addresses`, the two `Lent`
+    # and the eight words), then every list and buffer an address was read from, each after the last use of its address
+    _ = len(addresses) + args.at + ones.at + tapes_at + states_at + seed_at + args_at + block_at + x0_at + x_at + g_at
+    _ = len(request_ints) + len(request_floats) + len(first)
+    _ = len(asked.args)
     _ = len(seed)
-    _ = len(first)
-    _ = len(there)
+    _ = len(states)
+    _ = len(tapes)       # read, and written, through their addresses up to here
     _ = len(there_ints)  # (the request's device words, read by every round's kernel)
-    _ = len(request_ints) + len(request_floats) + len(addresses)
+    _ = len(there)

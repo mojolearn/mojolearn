@@ -234,9 +234,8 @@ own arithmetic. No solver treats such a value as a float64 one:
 `linearmixing`, `diagbroyden`, `excitingmixing` and `newton_krylov` take a saved program that holds `Session.function` nodes.
 
 - The Jacobian is the program's own: one pull (its backward, seeded with one output) a row, through the rules of the
-  functions it calls (`src/usermodel/jacobian.mojo`). A session has no forward product through a function's rule, so a problem
-  of m residuals pays m pulls for each model, whatever the number of unknowns; a problem of many points is cheaper written
-  in program arithmetic, whose Jacobian is one forward sweep an unknown.
+  functions it calls (`src/usermodel/jacobian.mojo`). By rows a problem of m residuals pays m pulls for each model; where the
+  unknowns are few it is asked by columns, n products with J (the section on products below).
 - `least_squares` and `curve_fit` (`src/optimize/lsq_asked.mojo`): one replay a trial point, m pulls a model, m pulls for the
   answer's `fun` and `jac`. No solve is run again. The weights, a covariance `sigma`, the losses, the bounds, `tr_solver` and
   the covariance of the parameters are the ones of every other program. `curve_fit`'s data is an input of the program, whose
@@ -244,7 +243,37 @@ own arithmetic. No solver treats such a value as a float64 one:
 - `root` and the functions named after its methods (`src/optimize/roots_asked.mojo`): rounds, as `minimize`'s. A start's whole
   state stays in place between rounds, so nothing is copied to be saved; a start that ended is not run again. Read again
   in a round, at most: hybr 0 evaluations, df-sane and fixed_point 1, the line searches their earlier trials (Armijo's 16,
-  Wolfe's 199). `krylov` asks the Jacobian once a Newton step and multiplies by its rows. Of a start, three flag words
+  Wolfe's 199). `krylov` asks the Jacobian once a Newton step and multiplies by its rows, or, of a large problem, each product of its inner solve
+  (the section on products below). Of a start, three flag words
   come home a round.
 - Tests: `identity.w1255.least-squares-library-residuals`, `curve-fit-library-model`, `root-library-function`,
   `fixed-point-library-function`; fault arms `w1255-unit-row-late`, `w1255-factor-left-out`, `w1255-start-read-again`.
+
+## Products, many points and gradients of a program that calls the library (lane w1261, 2026-12-31; written, not compiled, not run)
+
+What was missing behind the replay door (`src/usermodel/replay.mojo`, whose first note is the contract), and what is still refused.
+
+- **J v.** No function has a forward rule; a function's derivative is its backward program. The door's product is a pull of the
+  pull (`src/autograd/program_slots_push.mojo`): the program replayed once, its pull of a seed recorded, a function's rule run
+  as recorded operations, and one backward a direction. It is served where the program's nodes and the rules of the functions
+  it calls are built of operations with a recorded derivative; anything else is refused in the session's words, and the caller
+  then takes the Jacobian by rows. Two callers: `least_squares` and `curve_fit` ask the Jacobian by its columns where
+  2 n + 1 < m (n products on one replay, where it was m pulls: `src/optimize/lsq_asked.mojo`), and `root`'s `krylov` asks each
+  product of its inner solve where n is above four times the most products of one solve (`src/optimize/roots_body.mojo`
+  `asked_pushes`; `-D MOJOLEARN_ROOTS_KRYLOV_PUSHES_OFF=1` asks the matrix always; no A/B yet). The words are the same by
+  either route. Tests: `identity.w1261.curve-fit-by-columns`, `root-krylov-asks-products`.
+- **Many points in one replay.** `ProgramReplay(path, where, points)` is served for a program every node of which is
+  elementwise in its arrays: the session's own maps and pairs, and a call whose function's schema row declares
+  `"elementwise": true`. Nothing is inferred for a function that declares nothing: its program is replayed one point a call,
+  as before. A point's answer is the same words whatever the other points are (the proof is in
+  `src/autograd/program_slots.mojo`). The functions that evaluate a program at many points take it as they are written
+  (`src/optimize/points_asked_run.mojo`); `identity.w1256.roots-of-erf` runs by one replay once `special.erf` declares it.
+- **Gradients through a solve.** A solver's derivative rule asks the library about the same saved program in another role (a
+  derived form: `rot`, `dot`, `adjoint`, `costate`). The lowering writes those forms node by node, which it cannot do for a
+  call; the door answers them from the program's own replay and pulls, so the rules are the ones of every other program.
+  Served: `root`, `fsolve`, `minimize` (its Hessian's products are differences of two gradient asks, in float32: about three
+  digits), `least_squares`, `curve_fit`, and `integrate.solve_ivp` and `odeint` with `adjoint='continuous'` and an explicit
+  method. Refused in words: the continuous adjoint with an implicit method (it needs a second derivative of the function).
+  Tests: `identity.w1261.gradient-root-through-erf`, `gradient-minimize-through-erf`, `gradient-ode-through-linalg`.
+- **Still refused**, by the lowering's own sentence: `differential_evolution`, `shgo`, `basinhopping`, `dual_annealing`, `brute`,
+  `direct`, `line_search`, `approx_fprime`, `check_grad`, and `minimize(..., return_all=True)`.

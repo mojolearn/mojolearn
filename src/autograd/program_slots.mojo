@@ -31,7 +31,19 @@ executor (OP_COPY, queued behind the node that writes it; a launch takes its poi
 needs no name). In `identical` the publishing pass follows it (core/nan_canon.mojo), on both columns.
 
 WHAT IS REFUSED, in words: an input or an output of integer words (a slot holds float32 values), a count that is not the
-captured shape's, a recording session.
+captured shape's (but MANY POINTS), a recording session.
+
+MANY POINTS (lane w1261; usermodel/replay.mojo `ProgramReplay(path, where, points)`). An input the program captured as ONE
+number may be lent P numbers, and the program is then replayed once over all of them, where EVERY node of it is elementwise
+in its arrays (`slots_points`: autograd/program_calls.mojo `program_elementwise`, the session's own maps and pairs by
+their declaration, a call by its function's own, "elementwise": true in its schema row). THE SAME BITS FOR A POINT WHATEVER
+THE OTHERS ARE, from the declaration's meaning: word t of every node's value is a function of word t of each operand
+alone (an operand of one number is every point's), so by induction over the nodes word t of the output is the chain of
+operations the program applies to point t, each a thread a word (a map, a pair) or a function that declares the same; no
+node reads another word, and none reduces. The gradient asked with a seed of ones is the same statement of the backward:
+a map's and a pair's VJP writes word t from word t, a declared function's rule is its derivative at each element, and an
+operand of one number takes no gradient here (it is no variable), so no fold over the points is run. Any other program is
+refused in words and its caller replays a point a call.
 
 CARE: reached only by a call given the library's own records (autograd/session_program_member.mojo: one bit test a
 call on device arrays). Once a call: one copy of the program's head (the gradient: of the program), the replay, one
@@ -43,13 +55,14 @@ from core.member_dtypes import MEMBER_F32
 from core.nan_canon import NAN_CANON_ON, nan_canon_words
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args, OP_COPY, OP_FILL
+from sequence.ops import FP, Args, OP_COPY, OP_FILL, OP_SCALE
 from autograd.control_replay_metadata import ControlReplay
 from autograd.import_rules import ImportRules
 from autograd.op_declared import OPL_UNDECLARED
 from autograd.ops_api import OpsSession, ops_session
 from autograd.program import OpsProgram, PROGRAM_IN_IDS, shape_text
 from autograd.program_control import _signature
+from autograd.program_calls import program_elementwise  # lane w1261: MANY POINTS
 from autograd.program_control_grad import ControlVjpState, control_decision, control_vjp_release, replay_handles
 from autograd.program_entries import program_execute_prepare
 from autograd.program_kept import _keep_owner, replay_kept
@@ -57,7 +70,7 @@ from autograd.program_optimize import _life
 from autograd.program_runtime import parameter_buffers
 from autograd.rankn import ShapeN
 from autograd.session_layer_rules import LayerRules
-from autograd.tape import Tape
+from autograd.tape import Tape, Tensor
 
 
 struct LentSlot(ImplicitlyCopyable, Movable):
@@ -78,14 +91,31 @@ def slots_lend[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi: Int) ->
     """Whether program `pi` (an index) may read its inputs where a lender keeps them: no operation of it may write an
     operand in place (module note). The walk of its nodes is made once and kept with the program."""
     _keep_owner(s, pi)
-    if s.program_replays[pi][0].lends == 0:
+    if (s.program_replays[pi][0].lends & 3) == 0:
         var writes = False
         for k in range(s.programs[pi].n_nodes()):  # driver-loop: over the program's operations, once a program
             if _life(s.programs[pi], k) == OPL_UNDECLARED:
                 writes = True
                 break
-        s.program_replays[pi][0].lends = 2 if writes else 1
-    return s.program_replays[pi][0].lends == 1
+        s.program_replays[pi][0].lends |= 2 if writes else 1
+    return (s.program_replays[pi][0].lends & 3) == 1
+
+
+#: lane w1261: bits 2 and 3 of the kept word `lends` (bits 0 and 1 are `slots_lend`'s): program_elementwise was asked,
+#: and its answer
+comptime _POINTS_ASKED = 4
+comptime _POINTS_YES = 8
+
+
+def slots_points[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pi: Int) -> Bool:
+    """Whether program `pi` may be replayed over MANY POINTS in one run (module note, MANY POINTS): every node of it is
+    elementwise in its arrays (autograd/program_calls.mojo `program_elementwise`: the session's own maps and pairs, and
+    the calls whose function declares it). Asked once a program and kept with it."""
+    _keep_owner(s, pi)
+    if (s.program_replays[pi][0].lends & _POINTS_ASKED) == 0:
+        var each = program_elementwise(s.programs[pi])
+        s.program_replays[pi][0].lends |= _POINTS_ASKED | (_POINTS_YES if each else 0)
+    return (s.program_replays[pi][0].lends & _POINTS_YES) != 0
 
 
 def _slots_name[E: Exec](mut ex: E, slots: List[LentSlot], mut named: List[Int]) raises:
@@ -143,17 +173,50 @@ def _slot_publish[E: Exec](mut ex: E, address: Int, n: Int) raises:
                 _ = nan_canon_words(address, MEMBER_F32, n)
 
 
-def _slots_inputs(p: OpsProgram, inputs: List[LentSlot]) raises:
-    """The lent inputs against the program's captured ones: their number, float words, each count its shape's."""
+def _slots_inputs[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], pi: Int, p: OpsProgram, inputs: List[LentSlot],
+) raises -> List[ShapeN]:
+    """The lent inputs against the program's captured ones: their number, float words, each count its shape's; the
+    shape each is replayed with. MANY POINTS (lane w1261): an input captured as ONE number may be lent P of them, where
+    the program is elementwise (`slots_points`): its shape is then the captured one with P for its first extent ((P,)
+    for a number without an axis). A call whose every count is the captured one runs the statements it ran (one more
+    list of the shapes it already read)."""
     if len(inputs) != p.n_in:
         raise Error("ValueError: this program takes " + String(p.n_in) + " input arrays, got " + String(len(inputs)))
+    var shapes = List[ShapeN](capacity=len(inputs))
+    var over = False
     for k in range(len(inputs)):  # small-loop(a program's inputs: a handful)
         if p.in_kinds[k] == PROGRAM_IN_IDS:
             raise Error("TypeError: input " + String(k) + " of the program holds integer ids; a program evaluated on "
                         + "lent slots takes float32 values")
-        if inputs[k].count != p.in_shapes[k].count():
+        if inputs[k].count == p.in_shapes[k].count():
+            if p.in_shapes[k].ndim == 0 and slots_points(s, pi):
+                # audit w1260a's note for this lane: A NUMBER WITHOUT AN AXIS beside a call's Python number is computed
+                # by the function in float64, an ARRAY of float32 in float32: one point alone and the same point among
+                # many would differ in their last bits. A program that may be replayed over many points therefore takes
+                # its point as the array the many-point form uses, (1,), ALSO WHEN IT IS ONE: the same kind of operand,
+                # the same width, the same bits. (Bits change for the one-point replay of such a program; a program
+                # that is not elementwise is never batched and is replayed as it was captured.)
+                var one_point: List[Int] = [1]
+                shapes.append(ShapeN.of(one_point))
+                continue
+            shapes.append(p.in_shapes[k])
+            continue
+        if p.in_shapes[k].count() != 1 or inputs[k].count < 1:
             raise Error("ValueError: input " + String(k) + " must keep its captured shape "
                         + shape_text(p.in_shapes[k]) + "; the lent slot holds " + String(inputs[k].count) + " values")
+        over = True
+        var dims = List[Int](capacity=max(p.in_shapes[k].ndim, 1))
+        dims.append(inputs[k].count)
+        for axis in range(1, p.in_shapes[k].ndim):  # small-loop(a shape's axes: at most 8)
+            dims.append(p.in_shapes[k].d[axis])
+        shapes.append(ShapeN.of(dims))
+    if over and not slots_points(s, pi):
+        raise Error("ValueError: one replay of this program over many points is served where every operation of it "
+                    + "treats each element of its arrays by itself, and every function it calls declares that it "
+                    + "does; this one holds an operation or a call that does not, so a point's answer is not known "
+                    + "to be the one it has alone: replay it one point a call")
+    return shapes^
 
 
 def program_slots_run[E: Exec & Movable & Deinitable, KIND: Int](
@@ -163,12 +226,12 @@ def program_slots_run[E: Exec & Movable & Deinitable, KIND: Int](
     outputs are written when this returns (one wait). The statements of autograd/program_device_execution.mojo
     `program_device_execute` around the same replay (`replay_kept`), less its copies in and its vendor."""
     var plan = program_execute_prepare[E, KIND](sid, pid, sid, False, False)
-    _slots_inputs(plan.program, inputs)
+    var s = ops_session[E, KIND](sid)
+    var pi = s[]._program_index(pid)
+    var given = _slots_inputs(s[], pi, plan.program, inputs)
     if len(outputs) != len(plan.program.out_shapes):
         raise Error("ValueError: the program answers " + String(len(plan.program.out_shapes)) + " outputs; "
                     + String(len(outputs)) + " destinations were lent")
-    var s = ops_session[E, KIND](sid)
-    var pi = s[]._program_index(pid)
     var params = parameter_buffers(s[], plan.program)
     s[]._code_check()
     var lends = slots_lend(s[], pi)
@@ -194,7 +257,7 @@ def program_slots_run[E: Exec & Movable & Deinitable, KIND: Int](
                 var buf = s[].tape.reserve(s[].ex, max(inputs[k].count, 1))
                 _slot_copy(s[].ex, buf, there, inputs[k].count)
                 buffers.append(buf)
-            shapes.append(plan.program.in_shapes[k])
+            shapes.append(given[k])
         var outs = replay_kept(s[], kept, buffers, shapes, params, temps, phs)
         if len(outs) != len(outputs):
             raise Error("ValueError: the program returned " + String(len(outs)) + " outputs; " + String(len(outputs))
@@ -237,6 +300,7 @@ def program_slots_run[E: Exec & Movable & Deinitable, KIND: Int](
 
 def _slots_gradients[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], leaves: List[Int], body: OpsProgram, gradients: List[LentSlot], shift: Int,
+    negated: Bool = False,
 ) raises:
     """Each asked input's gradient of the backward just queued, copied into its lent destination `shift` words on (a
     count of 0: not asked; an input the output does not depend on: zeros). One queued launch an asked input, behind the
@@ -244,10 +308,11 @@ def _slots_gradients[E: Exec & Movable & Deinitable](
     for k in range(len(leaves)):  # driver-loop: over the inputs (one queued device copy an asked gradient)
         if gradients[k].count == 0:
             continue
-        var n = body.in_shapes[k].count()
+        var lent_shape = s.shape_nd(leaves[k])  # (the shape the input was replayed with: the captured one, or over points)
+        var n = lent_shape.count()
         if gradients[k].count != n:
             raise Error("ValueError: the gradient of input " + String(k) + " has shape "
-                        + shape_text(body.in_shapes[k]) + "; its lent slot holds " + String(gradients[k].count)
+                        + shape_text(lent_shape) + "; its lent slot holds " + String(gradients[k].count)
                         + " values")
         var at = gradients[k].address + 4 * shift
         var dst = FP(unsafe_from_address=at)
@@ -262,6 +327,13 @@ def _slots_gradients[E: Exec & Movable & Deinitable](
             connected = False
         if connected:
             _slot_copy(s.ex, dst, gradient, n)
+            if negated:
+                # lane w1261 (the adjoint form: -(df/dy)^T a): the copy's words times -1, the exact negation, one launch
+                # behind the copy; a plain VJP tests one Bool an asked gradient
+                var turned = Args()
+                turned.p0 = dst
+                turned.f0 = Float32(-1)
+                s.ex.launch[OP_SCALE](turned, n)
             _slot_publish(s.ex, at, n)
         else:
             var zero = Args()
@@ -273,6 +345,7 @@ def _slots_gradients[E: Exec & Movable & Deinitable](
 def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, condition: Int, other: Int, inputs: List[LentSlot], seeds: List[LentSlot],
     values: List[LentSlot], gradients: List[LentSlot], pulls: Int = 1, step: Int = 0, stride: Int = 0,
+    contract: Bool = False, negated: Bool = False,
 ) raises:
     """The executed-path VJP of program `pid` (autograd/program_control_grad.mojo `control_vjp_forward` and
     `control_vjp_finish`, their statements) on lent slots: `condition` chooses between the program and `other`, the
@@ -318,7 +391,7 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
         var others = slots_lend(s[], ci)
         others = slots_lend(s[], oi) and others
         lends = lends and others
-    _slots_inputs(body, inputs)
+    var given = _slots_inputs(s[], pi, body, inputs)
     if len(gradients) != len(inputs):
         raise Error("ValueError: a VJP on lent slots takes one gradient destination per input (of no element where "
                     + "none is asked): " + String(len(inputs)) + " inputs, " + String(len(gradients)) + " destinations")
@@ -327,6 +400,13 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
     swap(held, s[].tape)
     var st = ControlVjpState(held^, List[Int](), False)
     var named = List[Int]()
+    # lane w1261: THE BODY'S REPLAY INVENTORY IS THE PROGRAM'S KEPT ONE (a copy of every node's words:
+    # autograd/program_replay_metadata.mojo), made when the program was first kept (`_keep_owner`, in `slots_lend` above)
+    # and LENT to this call, where every gradient ask of a solve made it again. It is given back on every way out. A
+    # solver's session trains nothing, so no random key of it has moved
+    var body_replay = ControlReplay()
+    swap(body_replay.graph, s[].program_replays[pi][0].replay)
+    body_replay.ready = True
     try:
         s[].tape.reset()
         s[].tape.record()
@@ -338,7 +418,7 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
                 buf = s[].tape.reserve(s[].ex, max(inputs[k].count, 1))
                 _slot_copy(s[].ex, buf, FP(unsafe_from_address=inputs[k].address), inputs[k].count)
             var wanted = gradients[k].count > 0
-            var t = s[].tape.variable_nd(s[].ex, buf, body.in_shapes[k], wanted)
+            var t = s[].tape.variable_nd(s[].ex, buf, given[k], wanted)
             var h = s[]._add(t, 0, wanted, 0)
             s[].int_words[s[]._slot(h)] = False
             st.temps.append(h)
@@ -352,7 +432,6 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
             s[].int_words[s[]._slot(h)] = s[].int_words[slot]
             st.temps.append(h)
             st.leaves[body.params[j]] = h
-        var body_replay = ControlReplay()
         var outputs = List[Int]()
         if same:
             outputs = replay_handles(s[], body, body_replay, st.initial, st.leaves, st.temps, True)
@@ -361,9 +440,42 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
             if control_decision(s[], chooser, choice_replay, st.initial, st.leaves, st.temps):
                 outputs = replay_handles(s[], body, body_replay, st.initial, st.leaves, st.temps, True)
             else:
-                outputs = replay_handles(s[], otherwise, body_replay, st.initial, st.leaves, st.temps, True)
+                var other_replay = ControlReplay()  # (another program's nodes: its own inventory, made here)
+                outputs = replay_handles(s[], otherwise, other_replay, st.initial, st.leaves, st.temps, True)
         if len(seeds) != len(outputs):
             raise Error("ValueError: control VJP needs one seed per output")
+        var seeds_used = seeds.copy()
+        if contract:
+            # lane w1261, THE 'dot' FORM (usermodel/replay.mojo THE DERIVED FORMS; usermodel/lower.mojo `_derive_record`'s
+            # two nodes): the program's one output times the seed's words, summed: two recorded operations behind the
+            # replay, whose one word is the value and whose gradient, seeded with 1, is J^T seed
+            if not same or len(outputs) != 1 or pulls != 1:
+                raise Error("ValueError: the contraction of a program's output with its seed is asked of one program "
+                            + "of one output, once")
+            var y = outputs[0]
+            var y_shape = s[].shape_nd(y)
+            var m = y_shape.count()
+            if seeds[0].count != m or m < 1:
+                raise Error("ValueError: the weights of the contraction have the output's shape " + shape_text(y_shape)
+                            + "; the lent slot holds " + String(seeds[0].count) + " values")
+            if s[].int_words[s[]._slot(y)]:
+                raise Error("TypeError: the output of the program holds integer words; a lent slot takes float32 values")
+            var ubuf = s[].tape.reserve(s[].ex, m)
+            _slot_copy(s[].ex, ubuf, FP(unsafe_from_address=seeds[0].address), m)
+            var hu = s[]._leaf(ubuf, y_shape)
+            st.temps.append(hu)
+            var ys: List[Tensor] = [s[].tensor(y)]
+            var us: List[Int] = [hu]
+            var contracted = s[]._directional(ys, us)
+            var hd = s[]._add(contracted, 0, False, 0)
+            st.temps.append(hd)
+            outputs[0] = hd
+            var unit = s[].tape.reserve(s[].ex, 1)
+            var one = Args()
+            one.p0 = unit
+            one.f0 = Float32(1)
+            s[].ex.launch[OP_FILL](one, 1)
+            seeds_used[0] = LentSlot(Int(unit), 0, 1)
         if len(values) != len(outputs):
             raise Error("ValueError: a VJP on lent slots takes one destination per output: " + String(len(outputs))
                         + " outputs, " + String(len(values)) + " destinations")
@@ -375,7 +487,7 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
             var h = outputs[k]
             var shape = s[].shape_nd(h)
             var n = shape.count()
-            if seeds[k].count != n:
+            if seeds_used[k].count != n:
                 raise Error("ValueError: control VJP seed must have its output's shape")
             if values[k].count != n:
                 raise Error("ValueError: output " + String(k) + " has shape " + shape_text(shape) + "; its lent slot "
@@ -393,14 +505,14 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
             var flows = s[].tape.requires_grad(answered)
             # the seed is the backward's own words (it may add into them): ONE buffer and one leaf of the output's count
             # for every pull, each pull's seed copied into it, device to device, behind the backward before it
-            var seed = FP(unsafe_from_address=seeds[k].address)
+            var seed = FP(unsafe_from_address=seeds_used[k].address)
             var seed_tensor = answered
             if flows:
                 seed = s[].tape.reserve(s[].ex, max(n, 1))
                 seed_tensor = s[].tape.variable_nd(s[].ex, seed, shape, False)
             for p in range(pulls):  # driver-loop: over the pulls (one seeded backward each; one for a single gradient)
                 if flows:
-                    _slot_copy(s[].ex, seed, FP(unsafe_from_address=seeds[k].address + 4 * p * step), n)
+                    _slot_copy(s[].ex, seed, FP(unsafe_from_address=seeds_used[k].address + 4 * p * step), n)
                     if s[].cbw.holds_rules():
                         s[].cbw_backward_seeded(answered, seed_tensor, accumulated)
                     elif s[].layer_nodes:
@@ -409,11 +521,11 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
                     else:
                         s[].tape.backward_with_rules(s[].ex, answered, seed_tensor, ImportRules(), accumulated)
                 if pulls > 1:
-                    _slots_gradients(s[], st.initial, body, gradients, p * stride)
+                    _slots_gradients(s[], st.initial, body, gradients, p * stride, negated)
             if flows:
                 accumulated = True
         if pulls == 1:
-            _slots_gradients(s[], st.initial, body, gradients, 0)
+            _slots_gradients(s[], st.initial, body, gradients, 0, negated)
         s[].ex.sync()  # the answers are written, and the lenders' buffers may be forgotten, when this returns
         s[].steps.release_parked()
         s[]._code_check()
@@ -422,8 +534,10 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
             s[].ex.sync()  # no queued launch reads or writes a lent word after the refusal
         except:
             pass  # the refusal below is the error the caller sees
+        swap(body_replay.graph, s[].program_replays[pi][0].replay)
         control_vjp_release(s[], st)
         _slots_back(s[].ex, named)
         raise error
+    swap(body_replay.graph, s[].program_replays[pi][0].replay)
     control_vjp_release(s[], st)
     _slots_back(s[].ex, named)
