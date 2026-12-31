@@ -279,7 +279,9 @@ def report_rows(x):
 
 def lane_transfers(lane):
     """[(path, uploads, downloads)] a verify test states of its calls (Session.function_report: the copies to and from the device).
-    None of a test that runs on the CPU by its own setting, where there is no device to copy to."""
+    None of a test that runs on the CPU by its own setting, where there is no device to copy to, and none of a row that states one of the
+    two numbers and not the other: what a test does not state it has not counted. Nor is what a test expects of a CPU library alone
+    ("column": "cpu") a count: beside it stands what a GPU library copies."""
     if gen_verify_table._cpu_route_lane(lane):
         return []
     out, stack = [], [lane.get("expect")] + [c.get("expect") for c in lane.get("calls") or [] if isinstance(c, dict)]
@@ -287,9 +289,9 @@ def lane_transfers(lane):
         x = stack.pop()
         if isinstance(x, list):
             stack += x
-        elif isinstance(x, dict) and x.get("name") == "report":
-            out += [(r["function"], r.get("uploads", 0), r["downloads"]) for r in report_rows(x)
-                    if isinstance(r, dict) and "function" in r and "downloads" in r]
+        elif isinstance(x, dict) and x.get("name") == "report" and x.get("column") != "cpu":
+            out += [(r["function"], r["uploads"], r["downloads"]) for r in report_rows(x)
+                    if isinstance(r, dict) and {"function", "uploads", "downloads"} <= r.keys()]
     return out
 
 

@@ -10,6 +10,8 @@ its tape and write the answer there (usermodel/asked.mojo). Neither a point nor 
 The searches and what they hold are float32, as every search of the library is; the values and gradients they are answered are float64 numbers
 rounded once. Serial is the rounds' own order; the searches are side by side. State: none."""
 from core.d64_words import D64
+from core.device_lent import lent_home_counted
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.min_body import opt_min_scratch
 from optimize.quad_words import QuadArgs
 from optimize.usermodel_objective import MIN_STATUS_ASKED, MIN_STATUS_DIVERGED, OBJ_ASKED
@@ -25,6 +27,14 @@ comptime _MAXCOR = 10
 comptime _MAXLS = 20
 comptime _MAXFUN = 15000
 comptime _MOST_ROUNDS = 1 << 22
+
+
+@always_inline
+def bo_came_home() raises:
+    """One array of a column's words brought to the host for the driver to decide by: a session's record says so (core/device_lent.mojo
+    `lent_home_counted`: one atomic add beside a download and its wait). Nothing on the host column."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        lent_home_counted()
 
 
 trait BoAnswers:
@@ -102,6 +112,7 @@ struct BoSearch(Copyable, Movable):
         var scratch = opt_min_scratch(self.n, 1, _MAXCOR, 0, True)
         for _ in range(_MOST_ROUNDS):  # driver-loop: over the rounds (one an evaluation the longest search asks)
             c.run[BC_DESCEND](self.count, 0, scratch, 64 * _MAXCOR * self.n, descend)
+            bo_came_home()
             var info = c.take_singles(self.info, self.count * MI_LEN)
             var pending = False
             for r in range(self.count):  # small-loop(the searches: their info rows)

@@ -9,9 +9,9 @@
       "signature": ["n_population", "n_samples", "method", "random_state", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.resample.functions.v1", "operation": 3, "host": "resample/fn_entry.mojo resample_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 30, "floats": 2},
-      "dims": {"nn": null, "m": null},
-      "dim_params": {"nn": {"int": 14, "fallback": null}, "m": {"int": 15, "fallback": null}},
-      "fixed": [{"int": 16, "value": 0}],
+      "entry_result": true, "device_answers": {"int": 17},
+      "dims": {"m": null},
+      "fixed": [{"int": 16, "value": 0}, {"int": 18, "value": 1}],
       "arrays": [],
       "params": [
         {"name": "n_population", "type": "number", "required": true, "default": null, "integral_only": true, "pack": {"int": 14}, "min": {"value": 0, "inclusive": true, "text": "ValueError: n_population should be greater than 0, got {repr}."}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: sample_without_replacement: n_population must be an int, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "fit", "value": "int", "doc": "The size of the set drawn from."},
@@ -21,7 +21,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
-        {"name": "out", "kind": "array", "dtype": "I32", "shape": "[m]", "pack": {"address": 4}, "capacity": {"int": 17}, "positions": true, "doc": "The integers drawn, (n_samples,)."}
+        {"name": "out", "kind": "data", "dtype": "I32", "shape": "[m]", "entry": true, "positions": true, "doc": "The integers drawn, (n_samples,)."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "pool", "text": "NotImplementedError: sample_without_replacement: method='pool' is refused: the draw is made one way, by place in the random stream, on every device; pass method='auto'"}}
     }

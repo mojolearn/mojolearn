@@ -11,6 +11,8 @@ THE REQUEST (descriptor; borrowed until return):
   ints (PACK_FN_INTS): 0 x's rank, 1 .. 8 its extents, 9 its dtype, 10 n and 11 whether it was given, 12 axis, 13 diff's order, 14
     whether a period was given, 15 and 16 the count and the dtype word of address 1, 17 and 18 of address 2, 19 swap_real_imag
   floats (PACK_FN_FLOATS): 0 h or a, 1 b, 2 the period, 3 d
+  rfftfreq, which has no array: address 0 and int 9 are d's when it is a tensor on the device (float 3 then holds the schema's
+    stand-in), int 13 is 1 for a caller that keeps the frequencies there
 THE RESULT: a RESULT this entry mints, one field of x's shape (rfft, irfft: n along axis): float32, or complex64 for a complex x. An x
 lent where it lies on the device (int 9 carries core/device_write.mojo DEVICE_ARRAY_BIT) is answered there.
 
@@ -87,7 +89,8 @@ def _settings(operation: Int, q: FnIntPtr, f: _F64P, mut p: PackProgram) raises:
     p.b = dw(identical_mul64(b, scale))
 
 
-def _frequencies[DEVICE: Bool](q: FnIntPtr, f: _F64P) raises -> FnResult:
+def _frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
+    """rfftfreq. A d that lies on the device is read there (a d of 0 gives NaN)."""
     var n = q[unsafe_offset=10]
     var d = f[unsafe_offset=3]
     if n < 1 or n > FFT_MAX_N:
@@ -97,6 +100,16 @@ def _frequencies[DEVICE: Bool](q: FnIntPtr, f: _F64P) raises -> FnResult:
     var program = PackProgram(PACK_FREQ, 1, 1, 1, n)
     program.a = dw(identical_mul64(d, Float64(n)))
     var fields = FnResult([String("result")], [FN_F32])
+    comptime if DEVICE:
+        var lent = on_device(q[unsafe_offset=9])
+        if lent or q[unsafe_offset=13] != 0:
+            var answer = DeviceAnswer(sequence_ctx(), 4 * n)
+            program.in_addr = a[unsafe_offset=0] if lent else 0
+            program.out_addr = answer.address
+            program.resident = True
+            pack_run_device(program)
+            fields.fields.append(answer.field(String("result"), FN_F32, [n]))
+            return fields^
     program.out_addr = fields.alloc(0, [n])
     comptime if DEVICE:
         pack_run_device(program)
@@ -122,7 +135,7 @@ def _weights(operation: Int, a: FnIntPtr, q: FnIntPtr, mut p: PackProgram) raise
 
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     if operation == PACK_FREQ:
-        return _frequencies[DEVICE](q, f)
+        return _frequencies[DEVICE](a, q, f)
     var x = fn_array(a, q, 0, 0, 9)
     x.dtype = x.dtype & ~DEVICE_ARRAY_BIT
     if x.address == 0 or x.rank() < 1:
