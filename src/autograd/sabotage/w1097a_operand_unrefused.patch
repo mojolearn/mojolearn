@@ -1,8 +1,10 @@
 diff --git a/autograd/constant_operand.mojo b/autograd/constant_operand.mojo
 --- a/autograd/constant_operand.mojo
 +++ b/autograd/constant_operand.mojo
-@@ -15,3 +15,3 @@
-     literals: a call that is not refused builds no text."""
--    if tape.is_recording() and tape.requires_grad(t):
-+    if tape.is_recording() and tape.requires_grad(t) and operand.byte_length() == 0:  # SABOTAGE w1097a-operand-unrefused (audit w1097a): a weight or a count that requires a gradient is a silent constant again
-         raise Error(String("ValueError: Session.") + name + ": no derivative with respect to " + operand
+@@ -18,5 +18,5 @@
+     """Refuse operand `t`, operand `k` of session operation `code`, called `name`, where the graph is recorded and it
+     requires a gradient. The names are literals: a call that is not refused builds no text."""
+     comptime if op_constant_operand(code, k):
+-        if tape.is_recording() and tape.requires_grad(t):
++        if tape.is_recording() and tape.requires_grad(t) and operand.byte_length() == 0:  # SABOTAGE w1097a-operand-unrefused (audit w1097a): a weight or a count that requires a gradient is a silent constant again
+             raise Error(String("ValueError: Session.") + name + ": no derivative with respect to " + operand
