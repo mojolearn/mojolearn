@@ -138,6 +138,42 @@ def test_the_core_wheel_must_carry_the_selector_and_its_program(tmp_path):
         assert z.getinfo("mojolearn/lib/mojolearn_select").external_attr >> 16 == 0o100755
 
 
+def test_the_catalog_ships_with_the_package_and_is_no_library(tmp_path):
+    """The package's wheel carries the catalog (tools/ops/gen_catalog.py) of its own version under lib/catalog/, read apart from
+    the libraries; without it, of another version, or in a vendor's wheel it is named."""
+    def audited(project, version):
+        files = {"mojolearn/lib/catalog/%s" % n: b"" for n in ("index.tsv", "facets.tsv", "shards/fft.jsonl")}
+        files["mojolearn/lib/catalog/installed.json"] = b'{"package_version": "%s"}' % version
+        place = tmp_path / (project + version.decode())
+        place.mkdir()
+        role = "core" if project == "mojolearn-core" else "nvidia"
+        w = W.write_wheel(place, project, "9.9.9", TAG, files, W.metadata(project, "9.9.9", role, META, [], {}), "")
+        problems, info = W.audit_one(w, "9.9.9")
+        assert info["libs"] == {}
+        return [p for p in problems if "catalog" in p]
+    assert audited("mojolearn-core", b"9.9.9") == []
+    assert ["is of version 9.9.8" in p for p in audited("mojolearn-core", b"9.9.8")] == [True]
+    assert ["a vendor wheel carries the catalog" in p for p in audited("mojolearn-nvidia", b"9.9.9")] == [True]
+    assert W.catalog_problems({"index.tsv": b""}, "9.9.9") == [
+        "the catalog has no facets.tsv, installed.json (tools/ops/gen_catalog.py)"]
+
+
+def test_a_catalog_that_is_not_written_stops_the_pack(tmp_path, monkeypatch):
+    tool = tmp_path / "tool.py"
+    tool.write_text("import pathlib, sys\nout = pathlib.Path(sys.argv[2]) / 'shards'\nout.mkdir(parents=True)\n"
+                    "(out / 'fft.jsonl').write_text('{}')\n")
+    monkeypatch.setattr(W, "ROOT", tmp_path)
+    monkeypatch.setattr(W, "CATALOG_TOOLS", ("tool.py",))
+    assert W.catalog_files(tmp_path / "stage") == {"mojolearn/lib/catalog/shards/fft.jsonl": b"{}"}
+    tool.write_text("raise SystemExit(1)\n")
+    try:
+        W.catalog_files(tmp_path / "stage")
+    except SystemExit as e:
+        assert "the catalog was not written" in str(e)
+    else:
+        raise AssertionError("a pack without its catalog went on")
+
+
 def test_the_writer_is_deterministic(tmp_path):
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()

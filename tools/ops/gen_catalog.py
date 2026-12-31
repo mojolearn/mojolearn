@@ -1,0 +1,830 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""THE CATALOG: what every public operation of this library is, as data a program reads (docs/ARCHITECTURE.md "Reachable by a
+program, not only by a person"; docs/plans/OPEN_WORK_0.9.2.md "Helping AI agents use Mojolearn").
+
+    python3 tools/ops/gen_catalog.py --out DIR      write the catalog into DIR (the package step: tools/ops/capi_wheel.py pack)
+    python3 tools/ops/gen_catalog.py --check DIR    rc 1 when DIR's catalog is not what this would write
+
+NOTHING HERE IS TYPED BY HAND AND NOTHING IS PARSED A SECOND TIME. Each fact is read from the place the library reads it:
+
+  what there is, its values, arrays, outputs, docs   src/capi/mojolearn_api.json through adapter_templates/plan.py (the call plans)
+  its Python signature                               adapter_templates/python_template.py: the very `def` lines the package has
+  its derivative rule and the arguments it serves    the rules' registrations (rule_readers.py), and the verify tests that read a
+                                                     gradient back (`lane_gradients`)
+  what a call copies between host and device         the verify tests that count it (`lane_transfers`)
+  the verify tests that run it                       src/core/verify_coverage.tsv (gen_verify_table.py writes it)
+  other words for it, the version that first had it  the schema's own "keywords" and "since" (src/core/schema/)
+  a program that uses it                             recipes/<name>/ and the doc's own example
+
+WHAT IS WRITTEN (UTF-8; a tab between columns; no header line; a line ends with "\\n"):
+
+  index.tsv             a line per operation, sorted by path in byte order: path, kind (function | estimator), domain, facets (a
+                        decimal integer: bit b of facets.tsv is 1 << b), shard, offset and length in bytes of its entry in the shard
+                        (the line's end is not counted), summary, keywords
+  shards/<domain>.jsonl an operation a line, in the index's order: the whole answer of `describe` (`entry_of`)
+  facets.tsv            bit, name, meaning (FACETS): a reader finds a facet by its name here, so a new one needs no change of it
+  recipes.tsv           name, title, keywords, path (of its first file, under the catalog), the operations it uses
+  recipes/<name>/       the recipes' files
+  installed.json        the package version, the schema hash, the counts, the commit
+
+A path is what a user writes after `mojolearn.`; its domain is its first part, and `mojolearn` for the names of the package itself.
+catalog/languages/ and catalog/portability.tsv are gen_catalog_languages.py's: neither written nor judged here.
+
+TO ADD A FACET: one row of FACETS, with the function that answers it from the facts of an operation (`Facts`) and, in a comment, where
+the fact comes from. A fact that has no source is not guessed: it is added to its source first.
+
+UNTANGLED: this file is in no key (tools/ops/capi_split.py KEY_BUILD): an edit of it, or of what it alone reads, rebuilds and
+reverifies nothing. PARALLEL: the verify tests' files, then the operations, each over the cores (fork_map.py).
+"""
+import argparse
+import ast
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fork_map  # noqa: E402
+import gen_import_formats  # noqa: E402  (the reader of the names kept out of the public docs)
+import gen_member_schema  # noqa: E402  (SEED_PARAMS: the names a seed is given by)
+import gen_verify_table  # noqa: E402  (which verify tests run on the CPU by their own setting)
+import rule_readers  # noqa: E402
+from adapter_templates import plan, python_template as PT  # noqa: E402
+
+#: the catalog's own format number: a reader refuses a higher one
+FORMAT = 1
+#: the domain of the names that are the package's own (mojolearn.KMeans)
+TOP = "mojolearn"
+#: what this file owns in the catalog's directory; everything else there is another generator's
+OWN = ("index.tsv", "facets.tsv", "recipes.tsv", "installed.json")
+OWN_DIRS = ("shards", "recipes")
+#: the longest summary of an index line; the whole one is in the entry
+SUMMARY_MAX = 160
+#: how many of the verify tests of an operation its entry names (KMeans has 38, Ridge 122): its own first
+TESTS_NAMED = 12
+
+
+class CatalogError(Exception):
+    """A source is missing or says something this file cannot read."""
+
+
+# ---- the texts
+
+#: what ends in a full stop inside a sentence
+SHORT = {"e.g", "i.e", "vs", "cf", "al", "no", "nos", "fig", "eq", "eqs", "resp", "approx", "ch", "sec", "pp", "vol", "st"}
+
+
+def sentence(text):
+    """The first sentence of `text`: up to the first full stop, outside every bracket, that a space or nothing follows. (The next
+    word may be in small letters: "..., float32. fun is a UserObjective".)"""
+    text = " ".join((text or "").split())
+    depth = 0
+    for i, ch in enumerate(text):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth = max(0, depth - 1)
+        elif ch in ".!?" and depth == 0 and (i + 1 == len(text) or text[i + 1] == " "):
+            word = text[:i].rsplit(" ", 1)[-1].lstrip("([")
+            if ch != "." or not (word.lower() in SHORT or re.match(r"^[A-Z]$", word)):  # ("e.g.", an author's initial)
+                return text[:i + 1]
+    return text
+
+
+def documented_example(doc):
+    """The example a doc gives ("Example: median([[10, 7, 4], [3, 2, 1]]) is 3.5"), or None."""
+    _, mark, rest = (doc or "").partition("Example: ")
+    return sentence(rest) if mark else None
+
+
+def cut(text, most=SUMMARY_MAX):
+    return text if len(text) <= most else text[:most - 3].rsplit(" ", 1)[0].rstrip(",;:") + "..."
+
+
+#: the libraries a doc names an operation after, and the words a user looks for them by
+LIBRARIES = {"SciPy": "scipy", "scikit-learn": "scikit-learn sklearn", "PyTorch": "pytorch torch", "NumPy": "numpy",
+             "statsmodels": "statsmodels", "lifelines": "lifelines", "Scanpy": "scanpy", "XGBoost": "xgboost",
+             "LightGBM": "lightgbm", "CatBoost": "catboost", "scikit-image": "scikit-image skimage", "HDBSCAN": "hdbscan",
+             "ONNX": "onnx", "NONMEM": "nonmem", "MONAI": "monai", "PyMC": "pymc", "QuantLib": "quantlib"}
+NAMED = re.compile(r"\b(?:scipy|sklearn|torch|numpy|statsmodels|skimage|lifelines)(?:\.[A-Za-z_]\w*)+")
+
+
+def path_words(path):
+    """A path's words: each part whole, and cut at "_" and where its case changes (RandomForestClassifier: random, forest)."""
+    out = []
+    for part in path.split("."):
+        out.append(part.lower())
+        for piece in part.split("_"):
+            out += [w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", piece)]
+    return [w for w in dict.fromkeys(out) if w]
+
+
+def keywords_of(path, doc, stated):
+    words = path_words(path) + list(stated)
+    for name, given in LIBRARIES.items():
+        if re.search(r"(?<![\w.])%s(?!\w)" % re.escape(name), doc):
+            words += given.split()
+    words += [w.lower() for w in NAMED.findall(doc)]
+    return " ".join(dict.fromkeys(words))
+
+
+# ---- the signature: the package's own `def` line, each default in the place of the slot the generated module reads it from
+
+SLOTS = re.compile(r"^(_(?:FD|D|C)_\w+) = (\(.*\))$")
+SLOT = re.compile(r"\b(_(?:FD|D|C)_\w+)\[(\d+)\]")
+#: names the generated modules bind for what Python has no literal of, and a constructor's None that was not given
+BOUND = {"_INF": "inf", "_NAN": "nan", "_UNSET": "None"}
+
+
+def flat(lines):
+    return "\n".join(lines).split("\n")
+
+
+def slots_of(lines):
+    """{a slot of defaults: [each default's text]} of the rendered lines."""
+    found = {}
+    for line in lines:
+        m = SLOTS.match(line)
+        if m:
+            held = ast.parse(m.group(2), mode="eval").body
+            items = held.elts if isinstance(held, ast.Tuple) else [held]
+            found[m.group(1)] = [ast.get_source_segment(m.group(2), x) for x in items]
+    return found
+
+
+def written(arguments, slots):
+    """The arguments of a `def` line as a reader sees them."""
+    text = SLOT.sub(lambda m: slots[m.group(1)][int(m.group(2))], re.sub(r"^(?:self|cls)(?:, |$)", "", arguments))
+    return re.sub(r"\b(_INF|_NAN|_UNSET)\b", lambda m: BOUND[m.group(1)], text)
+
+
+def def_line(lines, pattern):
+    """The arguments of the first line that is the `def` of `pattern`."""
+    for line in lines:
+        m = re.match(r"^ *def %s\((.*)\):$" % pattern, line)
+        if m:
+            return m.group(1)
+    raise CatalogError("the Python adapter's text has no def of %s" % pattern)
+
+
+def shown(name):
+    """Whether a method's name is a user's: public, or a protocol of Python's (__call__, __len__), not the constructor."""
+    return not name.startswith("_") or (name.startswith("__") and name.endswith("__") and name != "__init__")
+
+
+def methods_written(lines, slots):
+    """{a user's method: its signature} of a class's lines, a property its bare name."""
+    out = {}
+    for before, line in zip([""] + lines, lines):
+        m = re.match(r"^    def (\w+)\((.*)\):$", line)
+        if m and shown(m.group(1)) and m.group(1) not in out:
+            out[m.group(1)] = m.group(1) + ("" if before.strip() == "@property" else "(%s)" % written(m.group(2), slots))
+    return out
+
+
+# ---- the verify tests' own data
+
+def read_as(kind, text):
+    """The JSON value of `text` when it is a `kind`, else an empty one (a test may hand the library a text that is wrong)."""
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return kind()
+    return value if isinstance(value, kind) else kind()
+
+
+def placed(value):
+    """The inputs that a session call's argument is made of: {"@input": 2}, or a list with such."""
+    if isinstance(value, dict):
+        return [value["@input"]] if isinstance(value.get("@input"), int) else []
+    return [k for x in value for k in placed(x)] if isinstance(value, list) else []
+
+
+def lane_gradients(lane):
+    """[(path, argument)] of a verify test: the arguments of the session's function calls that were given a tensor that requires a
+    gradient and whose gradient the test reads back. A call the test expects to be refused is none of them."""
+    if lane.get("expect_refusal"):
+        return []
+    leaves, read, called = set(), set(), []
+    for call in lane.get("calls") or []:
+        if not isinstance(call, dict) or call.get("refusal") or call.get("expect_refusal"):
+            continue
+        values = [v for v in call.get("values") or [] if isinstance(v, dict)]
+        if call.get("method") == "tensor" and any(v.get("key") == "requires_grad" and v.get("integer") for v in values):
+            leaves.add(call.get("as"))
+        elif call.get("method") in ("grad", "grad_tensor"):
+            read |= {v.get("ref") for v in values if v.get("key") == "h"}
+        elif call.get("method") == "function":
+            called.append(values)
+    out = []
+    for values in called:
+        words = {v.get("key"): v.get("text") for v in values if isinstance(v.get("text"), str)}
+        inputs = [v.get("ref") for v in values if v.get("key") == "inputs"]
+        out += [(words.get("function"), name) for name, value in read_as(dict, words.get("arguments") or "{}").items()
+                if not name.startswith("@")
+                and any(k < len(inputs) and inputs[k] in leaves & read for k in placed(value))]
+    return out
+
+
+def lane_transfers(lane):
+    """[(path, uploads, downloads)] a verify test states of its calls (Session.function_report: the copies to and from the device).
+    None of a test that runs on the CPU by its own setting, where there is no device to copy to."""
+    if gen_verify_table._cpu_route_lane(lane):
+        return []
+    out, stack = [], [lane.get("expect")] + [c.get("expect") for c in lane.get("calls") or [] if isinstance(c, dict)]
+    while stack:
+        x = stack.pop()
+        if isinstance(x, list):
+            stack += x
+        elif isinstance(x, dict) and x.get("name") == "report" and str(x.get("text", "")).startswith("["):
+            out += [(r["function"], r.get("uploads", 0), r["downloads"]) for r in read_as(list, x["text"])
+                    if isinstance(r, dict) and "function" in r and "downloads" in r]
+    return out
+
+
+def lanes_read(path):
+    """([(path, argument)], [(path, uploads, downloads, the test)]) of one file of verify tests."""
+    gradients, moved = [], []
+    for lane in json.loads(path.read_text()).get("lanes") or []:
+        if isinstance(lane, dict):
+            gradients += lane_gradients(lane)
+            moved += [(*row, lane.get("lane", "")) for row in lane_transfers(lane)]
+    return gradients, moved
+
+
+# ---- the facts and the facets
+
+class Facts:
+    """What the facets and the entry are read from, of one operation."""
+
+    def __init__(self, **given):
+        self.__dict__.update(given)
+
+
+FIT_METHODS = ("fit", "fit_transform", "fit_predict", "partial_fit")
+
+FACETS = (
+    # the schema's "devices" and "modes"
+    (0, "cpu", "Runs on the CPU.", lambda x: "cpu" in x.devices),
+    (1, "gpu", "Runs on a GPU.", lambda x: "gpu" in x.devices),
+    (2, "identical", "Has the identical mode: the same bits on every supported device.", lambda x: "identical" in x.modes),
+    (3, "fast", "Has the fast mode.", lambda x: "fast" in x.modes),
+    # a rule is registered for it, or a verify test reads a gradient through it (`Source.gradient_facts`)
+    (4, "differentiable", "A gradient passes through it inside a recording Session; differentiable_in names the arguments.",
+     lambda x: x.differentiable),
+    # `Source.composable`: what a Session calls, what another class's parameters admit
+    (5, "composable", "Can be a step of a larger computation: a call of a Session, or a member of another estimator.",
+     lambda x: x.composable != "no"),
+    # a verify test counts the copies of its fit, or of its call, and states none (`lane_transfers`)
+    (6, "fits_on_device", "A verify test counts no copy between host and device in its fit (a function: in its call) on tensors that "
+     "lie on the GPU. Unset: not counted, or a copy is made.", lambda x: x.stays_there),
+    # a recipe uses it, or its doc has an example
+    (7, "has_example", "Its entry has an example.", lambda x: x.example is not None),
+    # src/core/verify_coverage.tsv
+    (8, "verified", "At least one verify test runs it.", lambda x: x.verify["count"] > 0),
+    (9, "estimator", "A class with a fit, or a value another class takes.", lambda x: x.kind == "estimator"),
+    (10, "function", "A function, or a class made by one call.", lambda x: x.kind == "function"),
+    # the schema's sparse rules ("sparse" of an array or a method)
+    (11, "sparse_input", "Takes a sparse matrix.", lambda x: x.sparse),
+    # the schema's "rows_independent" of a method
+    (12, "batched", "A method answers each row by itself, so the rows of many requests can go in one call. Stated of estimators "
+     "only.", lambda x: x.batched),
+    # a parameter named as a seed is (gen_member_schema.py SEED_PARAMS)
+    (13, "seeded", "Takes a seed.", lambda x: x.seeded),
+)
+
+
+def facets_of(facts):
+    """(the integer of the facets, their names)."""
+    held = [(bit, name) for bit, name, _, reader in FACETS if reader(facts)]
+    return sum(1 << bit for bit, _ in held), [name for _, name in held]
+
+
+# ---- the sources
+
+class Source:
+    """Every source, read once. `rules` answers what tools/ops/rule_readers.py does of the library's own rules."""
+
+    #: a source that must be there, and who writes it
+    NEEDED = {"src/capi/mojolearn_api.json": "tools/ops/gen_member_schema.py",
+              "src/core/verify_coverage.tsv": "tools/ops/gen_verify_table.py",
+              "src/core/schema/verify_lanes.d": "the verify tests, a file a subject",
+              "src/core/schema/functions": "the functions' schemas",
+              gen_import_formats.EXCLUDE: "the names no public text has"}
+
+    def __init__(self, repo=REPO, rules=rule_readers, commit=None):
+        self.repo, self.rules = Path(repo), rules
+        absent = ["%s (%s)" % (rel, who) for rel, who in self.NEEDED.items() if not (self.repo / rel).exists()]
+        if absent:
+            raise CatalogError("a source of the catalog is missing: %s" % "; ".join(absent))
+        self.manifest = json.loads((self.repo / "src/capi/mojolearn_api.json").read_text())
+        plans = plan.build_plans(self.manifest)
+        self.estimators, left_classes = PT.python_offered(plans)
+        self.functions, left_functions = PT.python_functions(plans, PT.package_names(self.estimators))
+        #: what the C path does not serve is no operation; what Python alone does not offer is one, without its signature
+        self.unwritten = {name: re.sub("^Python: ", "", why) for name, member, why in left_classes + left_functions
+                          if member is None and not why.startswith("C path: ")}
+        self.plans_of = {**{e["name"]: e for e in plans["estimators"]}, **{f["path"]: f for f in plans["functions"]}}
+        self.bodies = PT.method_bodies(self.functions)
+        self.objects = plan.objects(self.functions)
+        #: the names kept out of every public text, with the reason beside each there (AGENTS.md part 7)
+        self.excluded = gen_import_formats.excluded_names(self.repo)
+        self.read_coverage()
+        self.read_lanes()
+        self.read_schema_words()
+        self.read_recipes()
+        self.held = self.classes_held()
+        self.ruled, self.composed = self.rules.ruled(), self.rules.composed_classes()
+        self.gradient_words("")  # (the rules' texts are read once here, before the workers start)
+        self.object_lines = flat(PT.object_lines(self.functions, PT.function_def_names(self.functions)))
+        self.commit = commit if commit is not None else self.commit_here()
+
+    def commit_here(self):
+        try:
+            asked = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], capture_output=True, text=True)
+        except OSError:
+            return ""
+        return asked.stdout.strip() if asked.returncode == 0 else ""
+
+    def read_coverage(self):
+        """{(kind, name): [the verify tests that run it, its own first]}."""
+        self.tests = {}
+        for line in (self.repo / "src/core/verify_coverage.tsv").read_text().split("\n"):
+            columns = line.split("\t")
+            if line.startswith("#") or len(columns) < 5 or columns[:2] == ["name", "kind"]:
+                continue
+            names = [x[:x.rindex("[")] if x.endswith("]") else x for x in columns[4].split("; ") if x]
+            self.tests[columns[1], columns[0]] = sorted(dict.fromkeys(names), key=lambda n: n != columns[0])
+
+    def read_lanes(self):
+        schema = self.repo / "src/core/schema"
+        files = sorted((schema / "verify_lanes.d").glob("*.json"))
+        files += [p for p in (schema / "verify_lanes.json",) if p.is_file()]
+        #: {a path: the arguments a verify test reads a gradient of}, {a path: [(uploads, downloads, the test)]}
+        self.gradients, self.moved = {}, {}
+        for gradients, moved in fork_map.fork_map(lanes_read, files):
+            for path, argument in gradients:
+                self.gradients.setdefault(path, {})[argument] = True
+            for path, *row in moved:
+                self.moved.setdefault(path, []).append(tuple(row))
+
+    def read_schema_words(self):
+        """{an estimator's name or a function's path: {"keywords", "since"}} where the schema states them."""
+        schema = self.repo / "src/core/schema"
+        self.words = {}
+        for path in sorted(schema.glob("*.json")) + sorted((schema / "functions").glob("*.json")):
+            doc = json.loads(path.read_text())
+            if not isinstance(doc, dict):
+                continue
+            module = doc.get("module") or ""
+            common = (doc.get("shared") or {}).get("function") or {}
+            for entry in (doc.get("estimators") or []) + (doc.get("functions") or []):
+                if isinstance(entry, dict):
+                    said = {k: v for k, v in {**common, **entry}.items() if k in ("keywords", "since")}
+                    if said:
+                        self.words[(module + "." if module else "") + str(entry.get("name"))] = said
+
+    def read_recipes(self):
+        """The recipes (recipes/<name>/recipe.json and its programs, one a language), and {an operation's name: [recipes]}."""
+        self.recipes, self.recipes_of = [], {}
+        for path in sorted((self.repo / "recipes").glob("*/recipe.json")):
+            doc = json.loads(path.read_text())
+            files = sorted(p for p in path.parent.glob("recipe.*") if p.suffix != ".json")
+            files.sort(key=lambda p: p.suffix != ".py")
+            words = doc.get("keywords") or []
+            row = {"name": path.parent.name, "title": doc.get("title"), "operations": doc.get("operations"), "files": files,
+                   "keywords": " ".join(words) if isinstance(words, list) else str(words)}
+            if not files or not isinstance(row["title"], str) or not isinstance(row["operations"], list):
+                raise CatalogError("recipes/%s: a recipe has a title, its operations (a list of paths) and a recipe.<ext>"
+                                   % row["name"])
+            self.recipes.append(row)
+            for name in row["operations"]:
+                self.recipes_of.setdefault(name, []).append(row)
+
+    def classes_held(self):
+        """The classes that another class holds: HOW A COMPOSITION ADMITS A MEMBER is its parameter's own words in the manifest: the
+        roles, the family or the classes it takes and the methods it needs; one that states none of them (a Pipeline's step, a
+        search's estimator) takes any class with a fit; a cross-validation's takes a splitter."""
+        takes = [p for e in self.manifest.get("estimators") or [] for p in e.get("params") or []
+                 if p.get("reading") in ("estimator", "estimator_list", "cv")]
+
+        def admits(p, e, names, fits):
+            if p["reading"] == "cv":
+                return e["role"] == "splitter"
+            if not (p.get("roles") or p.get("family") or p.get("kinds")) and not fits:
+                return False
+            return (e["role"] in (p.get("roles") or [e["role"]]) and e["family"] == p.get("family", e["family"])
+                    and e["name"] in (p.get("kinds") or [e["name"]]) and set(p.get("needs") or ()) <= names)
+        held = set()
+        for e in self.manifest.get("estimators") or []:
+            names, fits = {m["name"] for m in e["methods"]}, any(m["op"] == "FIT" for m in e["methods"])
+            if any(admits(p, e, names, fits) for p in takes):
+                held.add(e["name"])
+        return held
+
+    # -- what is asked of one operation
+
+    def gradient_words(self, path):
+        """What the core's refusal of a gradient through function `path` says: which arguments its rule serves, or why none."""
+        try:
+            words = self.rules.refusal_words(path)
+        except Exception as why:  # noqa: BLE001 (a sentence written with a word of Mojo's that the reader has not: said, not lost)
+            return "", "%s: %s" % (path, why)
+        return words, None
+
+    def function_gradient(self, f, words):
+        """(whether a gradient passes, the arguments) of a function: those its rule lists, those a verify test reads."""
+        path, order = f["path"], [s["name"] for s in f["signature"]]
+        found = {} if path not in self.ruled else dict.fromkeys(self.rules.served_arguments(words, order), True)
+        found.update(self.gradients.get(path, {}))
+        return path in self.ruled or bool(found), sorted(found, key=lambda n: (n not in order, order.index(n) if n in order else 0))
+
+    def class_gradient(self, e):
+        """The same of a class: "transform.X" for each method with a rule (a rule of a fitted map is in its input X:
+        autograd/member_family.mojo), and what the verify tests read."""
+        head, found = e["name"] + ".", {}
+        for path in sorted(p for p in self.ruled if p.startswith(head)):
+            method = next((m for m in e["methods"] if m["name"] == path[len(head):]), None)
+            if method and any(i["name"] == "X" for i in method["inputs"]):
+                found[path[len(head):] + ".X"] = True
+        for path in sorted(p for p in self.gradients if p.startswith(head)):
+            found.update(dict.fromkeys("%s.%s" % (path[len(head):], a) for a in self.gradients[path]))
+        ruled = any(p.startswith(head) for p in self.ruled) or e["name"] in self.composed
+        return ruled or bool(found), list(found)
+
+    def transfers(self, paths, fits):
+        """(whether a test counts no copy, the copies counted) of an operation's paths; `fits`: those whose count decides."""
+        rows = [(path, *row) for path in paths for row in self.moved.get(path, [])]
+        crossed = {}
+        for path, up, down, test in rows:
+            if up or down:
+                crossed.setdefault(path, "%s: %d to the device and %d from it in one call (counted by the verify test %s)" % (
+                    path, up, down, test))
+        return not crossed and any(path in fits for path, *_ in rows), list(crossed.values())
+
+    def verify_of(self, *names):
+        tests = list(dict.fromkeys(t for key in names for t in self.tests.get(key, [])))
+        named = tests[:TESTS_NAMED]
+        return {"tests": named, "count": len(tests),
+                "command": "python -m mojolearn verify --lanes %s" % ",".join(named) if named else None}
+
+    def example_of(self, *names, doc):
+        """(the example's text, the recipes' names): the shortest-listed recipe's program, else the doc's own example."""
+        found = {r["name"]: r for n in names for r in self.recipes_of.get(n, [])}
+        if not found:
+            return documented_example(doc), []
+        first = min(found.values(), key=lambda r: (len(r["operations"]), r["name"]))
+        return first["files"][0].read_text(), sorted(found)
+
+    # -- the operations
+
+    def operations(self):
+        """[(path, domain, the function that makes its facts and its entry)], sorted by path."""
+        out = {}
+
+        def add(path, make, *given):
+            if path in out:
+                raise CatalogError("two operations have the path %s" % path)
+            # (a class's own function, "BatchSource.seal", stays with the package's own names)
+            out[path] = (path, TOP if "." not in path or path[0].isupper() else path.split(".")[0], make, given)
+        for f in self.functions:
+            if f["path"] not in self.bodies:  # (a class's method body has its class's name alone)
+                add(f["path"], self.of_function, f)
+        for o in self.objects:
+            if not o["same_name"]:  # (make_interp_spline, which answers its object, is a function above)
+                add("%s.%s" % (o["module"], o["name"]), self.of_object, o)
+        for e in self.estimators:
+            add(self.class_path(e, e.get("py_def") or e["name"]), self.of_class, e)
+            for c in e["named_ctors"] + e.get("maker_defs", []):
+                add(self.class_path(e, c["name"]), self.of_constructor, c, e)
+        for name in self.unwritten:
+            x = self.plans_of[name]
+            if "path" in x:
+                add(x["path"], self.of_function, x)
+            else:
+                add(self.class_path(x, name), self.of_class, dict(x, offered_methods=[], offered_attributes=[]))
+        return [out[path] for path in sorted(out, key=str.encode)
+                if path not in self.excluded and path.rsplit(".", 1)[-1] not in self.excluded]
+
+    @staticmethod
+    def class_path(e, name):
+        modules = e.get("modules") or []
+        return "%s.%s" % (modules[0], name) if modules else name
+
+    def of_function(self, f):
+        path, unwritten = f["path"], self.unwritten.get(f["path"])
+        lines = [] if unwritten else flat(PT.function_lines(f, "catalog_def"))
+        signature = "" if unwritten else "%s(%s)" % (f["name"], written(
+            def_line(lines, "_?catalog_def(?:_make)?"), slots_of(lines)))
+        words, unread = self.gradient_words(path)
+        passes, within = self.function_gradient(f, words)
+        stays, crossings = self.transfers([path], [path])
+        example, recipes = self.example_of(path, doc=f["doc"])
+        restrictions = ["Gradient: %s" % words.lstrip(". ")] if words else []
+        facts = Facts(kind="function", devices=f["devices"], modes=f["modes"], differentiable=passes, differentiable_in=within,
+                      composable="node" if plan.in_session(f) else "no", stays_there=stays, crossings=crossings, example=example,
+                      recipes=recipes, verify=self.verify_of(("function", path)), sparse=any(map(takes_sparse, f["arrays"])),
+                      batched=False, seeded=has_seed(f["params"]),
+                      restrictions=restrictions + (["Not offered in Python: %s" % unwritten] if unwritten else []))
+        return facts, entry_of(path, facts, f["doc"], signature, function_parameters(f), function_returns(f),
+                               since=self.words.get(path, {}).get("since")), unread
+
+    def of_object(self, o):
+        """A class made by one call (scipy's CubicSpline(x, y)): its constructor, and the methods of the class it is."""
+        path = "%s.%s" % (o["module"], o["name"])
+        functions = ([o["fit"]] if o["fit"] else []) + [m["function"] for m in o["kind"]["methods"]]
+        # (the defaults its class's lines name: of its own fit's def, of the methods' and of the fit of the class it is one of)
+        slots, whole = {}, [x["fit"] for x in self.objects if (x["module"], x["name"]) == (o["module"], o["makes"]) and x["fit"]]
+        for f in functions + whole + [s["function"] for s in o["kind"]["statics"] if s["function"]]:
+            slots.update(slots_of(flat(PT.function_lines(f, "catalog_def"))))
+        own = class_block(self.object_lines, PT.object_class(o["module"], o["name"]))
+        made = methods_written(class_block(self.object_lines, PT.object_class(o["module"], o["makes"])), slots)
+        parameters = []
+        for s in o["signature"]:
+            is_array, spec = plan.object_spec(o, s["name"])
+            parameters.append(array_row(spec) if is_array else value_row(spec))
+        maker, paths = o["fit"] or functions[0], [f["path"] for f in functions]
+        passes, within = self.function_gradient(maker, self.gradient_words(maker["path"])[0]) if o["fit"] else (False, [])
+        stays, crossings = self.transfers(paths, paths[:1])
+        example, recipes = self.example_of(path, doc=o["doc"])
+        facts = Facts(kind="function", devices=maker["devices"], modes=maker["modes"], differentiable=passes, differentiable_in=within,
+                      composable="no", stays_there=stays, crossings=crossings, example=example, recipes=recipes,
+                      verify=self.verify_of(*(("function", p) for p in paths)),
+                      sparse=any(takes_sparse(a) for a in maker["arrays"]), batched=False, seeded=has_seed(maker["params"]),
+                      restrictions=[])
+        docs = {m["name"]: sentence(plan.body_doc(m["function"]["doc"])) for m in o["kind"]["methods"]}
+        docs.update({s["name"]: sentence(plan.body_doc(s["function"]["doc"])) for s in o["kind"]["statics"] if s["function"]})
+        methods = [{"name": n, "signature": text, "doc": docs.get(n, "")} for n, text in made.items() if n in docs]
+        return facts, entry_of(path, facts, o["doc"], "%s(%s)" % (o["name"], written(def_line(own, "__init__"), slots)), parameters,
+                               [{"name": o["makes"], "kind": "object", "shape": None, "dtype": None}], methods=methods,
+                               since=self.words.get(path, {}).get("since")), None
+
+    def of_class(self, e):
+        name, unwritten = e["name"], self.unwritten.get(e["name"])
+        path, made, signature = self.class_path(e, e.get("py_def") or name), {}, ""
+        if not unwritten:
+            lines = [line for m in e["offered_methods"] for line in PT.slot_lines(e, m)]
+            lines += [line for c in e["named_ctors"] for line in PT.ctor_slot_lines(c)]
+            lines = flat(lines + PT.class_lines(e))
+            slots = slots_of(lines)
+            made = methods_written(lines, slots)
+            signature = "%s(%s)" % (e.get("py_def") or name, written(def_line(lines, "__init__"), slots))
+        methods = []
+        for m in e["offered_methods"]:
+            public = PT.def_name(m)
+            if public in made and "%s.%s" % (name, public) not in self.excluded and all(x["name"] != public for x in methods):
+                methods.append({"name": public, "signature": made[public], "doc": sentence(m["doc"] or PT.METHOD_DOCS.get(public, "")),
+                                "returns": method_returns(m)})
+        passes, within = self.class_gradient(e)
+        head = name + "."
+        paths = sorted(p for p in self.moved if p == name or p.startswith(head))
+        stays, crossings = self.transfers(paths, [head + m for m in FIT_METHODS])
+        example, recipes = self.example_of(path, name, *(head + m["name"] for m in methods), doc=e["doc"])
+        settings = e["params"] + [q for m in e["offered_methods"] for q in m["params"]]
+        facts = Facts(kind="estimator", devices=e["devices"], modes=e["modes"], differentiable=passes, differentiable_in=within,
+                      composable="member" if name in self.held else "no", stays_there=stays, crossings=crossings, example=example,
+                      recipes=recipes, verify=self.verify_of(("estimator", name)),
+                      sparse=(e.get("sklearn_tags") or {}).get("input_tags.sparse") is True or any(
+                          m.get("sparse") or any(map(takes_sparse, m["arrays"])) for m in e["methods"]),
+                      batched=any(m.get("rows_independent") for m in e["methods"]), seeded=has_seed(settings),
+                      restrictions=["%s: %s" % kv for kv in sorted((e.get("refused_methods") or {}).items())]
+                      + (["Not offered in Python: %s" % unwritten] if unwritten else []))
+        attributes = [{"name": a.get("py_name", a["name"]), "shape": a.get("shape"), "dtype": a.get("as") or a.get("dtype"),
+                       "doc": a["doc"]} for a in e["offered_attributes"] if "%s.%s" % (name, a["name"]) not in self.excluded]
+        return facts, entry_of(path, facts, e["doc"], signature, [value_row(p) for p in e["params"]],
+                               [{"name": name, "kind": "estimator", "shape": None, "dtype": None}], methods=methods,
+                               attributes=attributes, since=self.words.get(name, {}).get("since")), None
+
+    def of_constructor(self, c, e):
+        """A named constructor (BpeTokenizer.from_files) or a maker of another class (UNet makes a Sequential)."""
+        path, lines = self.class_path(e, c["name"]), flat(PT.ctor_slot_lines(c) + PT.named_ctor_lines(c, e["name"], ""))
+        example, recipes = self.example_of(path, c["name"], doc=c["doc"])
+        facts = Facts(kind="estimator", devices=c["devices"] or e["devices"], modes=c["modes"] or e["modes"], differentiable=False,
+                      differentiable_in=[], composable="member" if {c["name"], e["name"]} & self.held else "no", stays_there=False,
+                      crossings=[], example=example, recipes=recipes, verify=self.verify_of(("estimator", c["name"])), sparse=False,
+                      batched=False, seeded=has_seed(c["params"]), restrictions=[])
+        signature = "%s(%s)" % (c["name"], written(def_line(lines, re.escape(c["ctor_name"])), slots_of(lines)))
+        return facts, entry_of(path, facts, c["doc"], signature, [value_row(p) for p in c["params"]],
+                               [{"name": e["name"], "kind": "estimator", "shape": None, "dtype": None}],
+                               since=self.words.get(c["name"], {}).get("since")), None
+
+
+def class_block(lines, name):
+    """The lines of `class <name>` in a rendered module, to the next line that is not the class's."""
+    start = next((k for k, line in enumerate(lines) if re.match(r"class %s\(" % re.escape(name), line)), None)
+    if start is None:
+        raise CatalogError("the Python adapter's text has no class %s" % name)
+    end = next((k for k in range(start + 1, len(lines)) if lines[k] and not lines[k].startswith(" ")), len(lines))
+    return lines[start:end]
+
+
+def takes_sparse(a):
+    rule = a.get("sparse")
+    return bool(a.get("sparse_dtype")) or (isinstance(rule, dict) and rule.get("rule", "refuse") != "refuse")
+
+
+def has_seed(params):
+    return any(p["name"] in gen_member_schema.SEED_PARAMS for p in params)
+
+
+# ---- the entry
+
+def value_row(p, forced=()):
+    """A named value: `kind` its kinds ("float|array|None"); `default` as JSON, "inf" or "nan" as that word, null for None and for a
+    required one (`required` tells them apart)."""
+    required = bool(p.get("required")) or p["name"] in forced
+    row = {"name": p["name"], "kind": p.get("value") or "value", "required": required,
+           "default": None if required else str(p["default_number"]) if p.get("has_default_number") else p.get("default"),
+           "shape": None, "dtype": None, "doc": p.get("doc", "")}
+    if p.get("choices"):
+        row["choices"] = list(p["choices"])
+    return row
+
+
+def array_row(a, forced=()):
+    """An array: `shape` in the schema's symbols ("[n,d]", "[...]" any), `dtype` those taken without a cast."""
+    kind = ("array|arrays" if a.get("or_array") else "named arrays" if a.get("named") else "arrays") if a.get("list") else "array"
+    return {"name": a["name"], "kind": kind, "required": not a.get("optional") or a["name"] in forced, "default": None,
+            "shape": a.get("shape"), "dtype": "|".join(a.get("dtypes") or []) or None, "doc": a.get("doc", "")}
+
+
+def function_parameters(f):
+    """The values and arrays of the signature, in its order; what an adapter fills itself is none of them."""
+    arrays, params = {a["name"]: a for a in f["arrays"]}, {p["name"]: p for p in f["params"]}
+    filled = {a["python_shards"]["counts"] for a in f["arrays"] if isinstance(a.get("python_shards"), dict)}
+    if isinstance(f.get("python_kwargs_to"), dict):
+        filled.add(f["python_kwargs_to"]["param"])
+    forced, out = f.get("python_required") or (), []
+    for s in f["signature"]:
+        name = s["name"]
+        if name in filled or arrays.get(name, {}).get("part_of"):
+            continue
+        if s["array"] and name in arrays:
+            out.append(array_row(arrays[name], forced))
+        elif name in params:
+            out.append(value_row(params[name], forced))
+    return out
+
+
+def output_row(o):
+    row = {"name": o["name"], "kind": o.get("kind_name") or o.get("kind_word") or "array", "shape": o.get("shape"),
+           "dtype": o.get("dtype")}
+    if o.get("conditional") or o.get("when"):
+        row["optional"] = True  # (answered for some arguments only)
+    if o.get("doc"):
+        row["doc"] = o["doc"]
+    return row
+
+
+def function_returns(f):
+    cuts = set(f.get("sizes_outputs") or ())
+    return [output_row(o) for o in f["outputs"]
+            if o["name"] not in cuts and not (o.get("split_lengths") or o.get("layout_of") or o.get("python_hidden"))]
+
+
+def method_returns(m):
+    if m["outputs"]:
+        return [output_row(o) for o in m["outputs"]]
+    kind = {"self": "estimator", "scalar": "scalar"}.get(m["output_form"], "array")
+    return [{"name": "self" if kind == "estimator" else m["public"], "kind": kind, "shape": m["output_shape"],
+             "dtype": m["output_dtype"]}]
+
+
+def entry_of(path, facts, doc, signature, parameters, returns, methods=None, attributes=None, since=None):
+    """The answer of `describe`."""
+    entry = {"path": path, "kind": facts.kind, "summary": sentence(doc), "doc": doc, "signature": signature, "parameters": parameters,
+             "returns": returns}
+    if methods is not None:
+        entry["methods"] = methods
+    if attributes is not None:
+        entry["attributes"] = attributes
+    entry.update(devices=list(facts.devices), modes=list(facts.modes), facets=facets_of(facts)[1],
+                 differentiable_in=facts.differentiable_in, composable=facts.composable, restrictions=facts.restrictions,
+                 host_crossings=facts.crossings, example=facts.example, recipes=facts.recipes, verify=facts.verify, since=since)
+    return entry
+
+
+# ---- the files
+
+def tsv(*columns):
+    return "\t".join(re.sub(r"\s+", " ", str(c)).strip() for c in columns) + "\n"
+
+
+def one_json(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+def catalog_files(source):
+    """({a file's path in the catalog: its bytes}, [what is worth saying])."""
+    def made(operation):
+        path, domain, make, given = operation
+        facts, entry, unread = make(*given)
+        stated = source.words.get(given[0].get("path") or given[0]["name"], {}).get("keywords") or []
+        return (path, facts.kind, domain, facets_of(facts)[0], one_json(entry).encode(), cut(entry["summary"]),
+                keywords_of(path, entry["doc"], stated), unread)
+    operations = source.operations()
+    shards, index, counts, notes = {}, [], {"function": 0, "estimator": 0}, []
+    for path, kind, domain, facets, line, summary, words, unread in fork_map.fork_map(made, operations):
+        shard = shards.setdefault(domain, bytearray())
+        index.append(tsv(path, kind, domain, facets, domain + ".jsonl", len(shard), len(line), summary, words))
+        shard += line + b"\n"
+        counts[kind] += 1
+        notes += [unread] if unread else []
+    if notes:
+        notes = ["%d operations' gradient words could not be read (the first: %s)" % (len(notes), notes[0])]
+    known = {op[0] for op in operations} | {e["name"] for e in source.estimators}
+    files = {"index.tsv": "".join(index).encode(),
+             "facets.tsv": "".join(tsv(bit, name, meaning) for bit, name, meaning, _ in FACETS).encode()}
+    files.update(("shards/%s.jsonl" % domain, bytes(data)) for domain, data in shards.items())
+    recipes = []
+    for r in source.recipes:
+        lost = [n for n in r["operations"] if n not in known and n.rsplit(".", 1)[0] not in known]
+        notes += ["the recipe %s uses %s, no operation of the catalog" % (r["name"], ", ".join(lost))] if lost else []
+        for p in r["files"]:
+            files["recipes/%s/%s" % (r["name"], p.name)] = p.read_bytes()
+        recipes.append(tsv(r["name"], r["title"], r["keywords"], "recipes/%s/%s" % (r["name"], r["files"][0].name),
+                           " ".join(r["operations"])))
+    files["recipes.tsv"] = "".join(recipes).encode()
+    version = source.manifest["package_version"]
+    installed = {"format": FORMAT, "package": "mojolearn", "package_version": version, "development_build": ".dev" in version,
+                 "schema_hash": source.manifest["schema_hash"], "abi_version": source.manifest["abi_version"],
+                 "counts": {"operations": len(index), "functions": counts["function"], "estimators": counts["estimator"],
+                            "domains": len(shards), "recipes": len(recipes)},
+                 "generated_from_commit": source.commit, "documentation_version": version}
+    files["installed.json"] = (json.dumps(installed, indent=1) + "\n").encode()
+    return files, notes
+
+
+def on_disk(root):
+    """The files under `root` that are this generator's."""
+    found = [root / name for name in OWN if (root / name).is_file()]
+    found += [p for name in OWN_DIRS if (root / name).is_dir() for p in (root / name).rglob("*") if p.is_file()]
+    return {p.relative_to(root).as_posix(): p for p in found}
+
+
+def write(files, root):
+    """Writes the catalog into `root`; a file of this generator's that it no longer writes is removed, another's never touched."""
+    for name, path in on_disk(root).items():
+        if name not in files:
+            path.unlink()
+    for name, data in files.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+
+def without_commit(data):
+    """installed.json without the commit it was written at: another commit with the same sources is no difference."""
+    try:
+        return {k: v for k, v in json.loads(data).items() if k != "generated_from_commit"}
+    except (ValueError, AttributeError):
+        return data
+
+
+def differences(files, root):
+    """What of `root`'s catalog is not `files`, a line each."""
+    held, out = on_disk(root), []
+    for name in sorted(set(files) | set(held)):
+        if name not in held:
+            out.append("%s is missing" % name)
+        elif name not in files:
+            out.append("%s is no longer written" % name)
+        else:
+            read = without_commit if name == "installed.json" else bytes
+            if read(held[name].read_bytes()) != read(files[name]):
+                out.append("%s differs" % name)
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    what = ap.add_mutually_exclusive_group(required=True)
+    what.add_argument("--out", type=Path, metavar="DIR", help="write the catalog into DIR")
+    what.add_argument("--check", type=Path, metavar="DIR", help="compare DIR's catalog with what would be written")
+    ap.add_argument("--commit", help="the commit the sources are of (default: this checkout's HEAD)")
+    args = ap.parse_args(argv)
+    try:
+        files, notes = catalog_files(Source(commit=args.commit))
+    except CatalogError as why:
+        print("gen_catalog: %s" % why)
+        return 1
+    for note in notes:
+        print("gen_catalog: note: %s" % note)
+    if args.check:
+        wrong = differences(files, args.check)
+        for line in wrong:
+            print("CATALOG %s" % line)
+        print("gen_catalog: %d files of %s differ (python3 tools/ops/gen_catalog.py --out %s)" % (len(wrong), args.check, args.check)
+              if wrong else "gen_catalog: %s is current" % args.check)
+        return 1 if wrong else 0
+    write(files, args.out)
+    print("gen_catalog: %s: %d files, %d bytes, the index %d" % (args.out, len(files), sum(map(len, files.values())),
+                                                              len(files["index.tsv"])))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

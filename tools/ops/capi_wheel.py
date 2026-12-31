@@ -143,6 +143,12 @@ PACKAGE_DATA = ("models/mnist-12-opset13.onnx", "models/MNIST-NOTICE.txt",
                 # (lane w788) stats.qmc.Sobol's numbers past dimension 37 (tools/ops/gen_sobol_table.py), read by the core
                 # from the same directory (randstreams/sobol_numbers.mojo)
                 "models/sobol_directions.bin", "models/SOBOL-NOTICE.txt") + VD.packaged_names(ADAPTER / "models")
+# THE CATALOG (what every public operation is, as data a program reads: tools/ops/gen_catalog.py), written here, at the
+# package step, from the schemas of the tree that is packed, beside the libraries of the package's wheel; the native archive
+# carries every file of lib/, so each language's package has it. No library is compiled from it and no key reads it
+CATALOG = LIBDIR + "/catalog"
+CATALOG_TOOLS = ("tools/ops/gen_catalog.py",)
+CATALOG_NEEDS = ("index.tsv", "facets.tsv", "installed.json")
 # THE LIBRARY CHOICE (adapters/select/mojolearn_select.c, the one place the rule lives): shipped beside the core
 # libraries with the package, and the columns file it reads (one column per line, the selector reads it line-wise)
 SELECT_SOURCE = ROOT / "adapters" / "select" / "mojolearn_select.c"
@@ -316,6 +322,24 @@ def package_files():
         raise SystemExit("capi_wheel: %s is missing" % DIAGNOSTICS)
     files[DIAGNOSTICS.name] = DIAGNOSTICS
     return files
+
+
+def catalog_files(stage):
+    """{arcname: bytes} of the catalog, written into `stage` by CATALOG_TOOLS, one after another (each is parallel inside)."""
+    out = Path(stage) / "catalog"
+    for tool in CATALOG_TOOLS:
+        if subprocess.run([sys.executable, str(ROOT / tool), "--out", str(out)]).returncode:
+            raise SystemExit("capi_wheel: the catalog was not written (%s --out %s)" % (tool, out))
+    return {CATALOG + "/" + p.relative_to(out).as_posix(): p.read_bytes() for p in sorted(out.rglob("*")) if p.is_file()}
+
+
+def catalog_problems(catalog, version):
+    """What is wrong with the catalog ({path under lib/catalog/: bytes}) of the package's wheel of `version`."""
+    absent = [n for n in CATALOG_NEEDS if n not in catalog]
+    if absent:
+        return ["the catalog has no %s (tools/ops/gen_catalog.py)" % ", ".join(absent)]
+    says = json.loads(catalog["installed.json"]).get("package_version")
+    return [] if says == version else ["the catalog is of version %s" % says]
 
 
 def column_row(path, project=""):
@@ -1073,6 +1097,8 @@ def pack(args):
             for m in members:
                 del files[LIBDIR + "/" + m]
             files[LIBDIR + "/" + name] = data
+        # the catalog, in the package's wheel (after every step above that reads lib/ as libraries)
+        per_project[PROJECTS[platform][0][0]][1].update(catalog_files(stage))
         extras ={k: v for k, v in meta.get("optional-dependencies", {}).items()}
         script = CONSOLE_SCRIPTS
 
@@ -1202,10 +1228,12 @@ def audit_one(path, version):
     payload = [n for n in names if not n.startswith(info_dir) and not n.endswith("/")]
     if role == "meta" and payload:
         problems.append("%s: the file-free mojolearn carries %s" % (path.name, ", ".join(payload[:5])))
-    libs = {}
+    libs, catalog = {}, {}
     for n in payload:
         if OLD_PACKAGE.search(n):
             problems.append("%s: %s belongs to the old Python package" % (path.name, n))
+        elif n.startswith(CATALOG + "/"):
+            catalog[n[len(CATALOG) + 1:]] = data[n]
         elif n.startswith(LIBDIR + "/"):
             libs[n[len(LIBDIR) + 1:]] = data[n]
         elif n not in allowed:
@@ -1247,7 +1275,10 @@ def audit_one(path, version):
                     "identities": {member: PS.CI.identity(data) for member, data in members}}
         del libs[n]
         libs.update(dict(members))
+    if catalog and role not in ("full", "core"):
+        problems.append("%s: a vendor wheel carries the catalog" % path.name)
     if role in ("full", "core"):
+        problems += ["%s: %s" % (path.name, p) for p in catalog_problems(catalog, wver)]
         missing = allowed - set(payload)
         if missing:
             problems.append("%s: the package's %s missing" % (path.name, ", ".join(sorted(missing))))
