@@ -491,14 +491,17 @@ def shape_of_node(p: OpsProgram, k: Int, shapes: List[ShapeN], known: List[Bool]
         return rn_shape(dims, "permute")
     if (code == OPC_SUM or code == OPC_MEAN) and operands == 1 and ni >= 1:
         # [axis] over the matrix view (rows = every dim but the last): -1 every element (1, 1), 0 the columns' sums
-        # (1, cols), 1 the rows' sums (rows, 1)
+        # (1, cols), 1 the rows' sums (rows, 1); axis 0 of a tensor of one dimension is every element
+        # (autograd/ops_api.mojo OPS_SUM)
         if ints[0] < -1 or ints[0] > 1:
             raise Error("a sum's axis word is -1, 0 or 1")
         found = True
-        if ints[0] == -1:
+        if ints[0] == -1 or (ints[0] == 0 and s.ndim == 1):
             return ShapeN.matrix(1, 1)
         if ints[0] == 0:
             return ShapeN.matrix(1, s.cols())
+        if s.ndim >= 3:
+            return s.with_last(1)  # (autograd/tape.mojo `_reduce`: the leading dims and (1,) for a tensor of rank 3 or more)
         return ShapeN.matrix(s.rows(), 1)
     if (code == OPC_SUM_N or code == OPC_MEAN_N or code == _MAX or code == _ANY_ALL) and operands == 1:
         # [keepdims (-1, 0, 1), axes...]; any / all: [kind, keepdims, axes...]. No axis: every element; then the
@@ -1058,14 +1061,19 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
             if s.ndim != 2:
                 var matrix: List[Int] = [s.rows(), s.cols()]
                 view = m.reshaped(refs[0], matrix)
+            var over = -1 if (ints[0] == 0 and s.ndim == 1) else ints[0]  # (axis 0 of a (k,): every element)
             var words: List[Int] = [1]
-            if ints[0] != 1:
+            if over != 1:
                 words.append(1)
-            if ints[0] != 0:
+            if over != 0:
                 words.append(2)
             var operand: List[Int] = [view]
             rule = RULE_B
-            return m.put(OPC_SUM_N if code == OPC_SUM else OPC_MEAN_N, operand, words)
+            var folded = m.put(OPC_SUM_N if code == OPC_SUM else OPC_MEAN_N, operand, words)
+            if over == 1 and s.ndim >= 3:
+                # (the unit's answer keeps its leading dims: `shape_of_node`; the same words)
+                return m.reshaped(folded, s.with_last(1).dims())
+            return folded
         if code == OPC_SUM_N or code == OPC_MEAN_N or code == _MAX or code == _ANY_ALL:
             # explicit axes, one on, and explicit keepdims: what the recorded words mean for a unit (`shape_of_node`),
             # so that no default is read against the mapped tensor's rank

@@ -41,9 +41,12 @@ Session (Session.checkpoint, Session.scan) and transformed again.
 CARE: eight methods, reached by their own numbers alone, behind every other method's test of
 autograd/session_program_member.mojo `_program_method` (one range test there). Once a call: host words; no launch, no
 wait, no device allocation. State: none. Unsafe memory operations: none."""
+from std.memory import bitcast
 from core.member_schema_types import (
-    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
 )
+from core.schedule_words import SCHEMA_NONE_NAN_BITS
+from autograd.function_tree import ARG_TREE, arg_tree_items, arg_tree_kind, arg_tree_listed
 from core.native_json_value import (
     JsonDoc, json_add_array, json_add_bool, json_add_int, json_add_object, json_add_string, json_push, json_put,
 )
@@ -73,15 +76,34 @@ comptime SESSION_Q_TRANSFORM_FIRST = SESSION_Q_PROGRAM_VMAP
 comptime SESSION_Q_TRANSFORM_LAST = SESSION_Q_PROGRAM_VMAP_REPORT
 
 comptime _RESHAPE_N = 33
-#: an item of `in_axes` that says "not mapped" where a list of whole numbers holds no None (C, Go, Julia, R, a verify
-#: test): this number or any below it. No tensor has nine axes, so it is no axis
-comptime VMAP_NONE_WORD = -9
+
+
+def _axis_item(x: Float64, none: Bool, j: Int, name: String, unmapped: Bool) raises -> Int:
+    """One item of a list of axes: a whole number, or None (`none`) where the list is `in_axes`."""
+    if none:
+        if not unmapped:
+            raise Error("TypeError: vmap: out_axes takes an axis for every output; item " + String(j) + " is None")
+        return VMAP_UNMAPPED
+    if x != x or x > 8.0 or x < -8.0 or x != Float64(Int(x)):
+        raise Error("TypeError: vmap: " + name + " item " + String(j) + " must be an axis (a whole number)"
+                    + (" or None" if unmapped else ""))
+    return Int(x)
 
 
 def _axes(a: SessionArgs, k: Int, count: Int, name: String, unmapped: Bool) raises -> List[Int]:
     """`in_axes` / `out_axes`: one int for every input (output), or a list of one an input; in a list of `in_axes` an
-    item that is None says "not mapped". Through the C functions a list is numbers: None is the number NaN there (an
-    adapter writes it for a None item)."""
+    item that is None says "not mapped" (JAX's None).
+
+    HOW A None ITEM ARRIVES THROUGH THE C FUNCTIONS (audit w1301b; the first pass read ANY NaN, and any whole number of
+    -9 or below, as None, and refused the form a Python list takes): the two TYPED forms the interface has for it, and
+    nothing else:
+      a TREE list or tuple whose leaves are whole numbers and None   what a language with None in a list sends (Python's
+                                                                    [0, None]: python_capi `_pack_tree`)
+      a list of numbers with MOJOLEARN_NONE_NAN_BITS for each None   capi/mojolearn_core.h's one spelling of "None
+                                                                    inside numbers" (core/schedule_words.mojo
+                                                                    SCHEMA_NONE_NAN_BITS), for a caller whose lists
+                                                                    are numbers alone
+    Any other NaN, a fraction and a number that is no axis are refused in words naming the item."""
     var axes = List[Int]()
     var kind = a.kind(k)
     if kind == SCHEMA_VALUE_NONE:
@@ -95,24 +117,38 @@ def _axes(a: SessionArgs, k: Int, count: Int, name: String, unmapped: Bool) rais
         for _ in range(count):  # small-loop(the program's inputs or outputs)
             axes.append(axis)
         return axes^
+    var given = a.value(k)
+    if kind == ARG_TREE:
+        if len(given.numbers) < 1 or not arg_tree_listed(given, 0):
+            raise Error("TypeError: vmap: " + name + " is an int or a list of ints" + (" and None" if unmapped else ""))
+        var items = arg_tree_items(given, 0)
+        if len(items) != count:
+            raise Error("ValueError: vmap: " + name + " lists " + String(len(items)) + " axes; the program has "
+                        + String(count) + (" inputs" if unmapped else " outputs"))
+        for j in range(len(items)):  # small-loop(the program's inputs or outputs)
+            var leaf = arg_tree_kind(given, items[j])
+            if leaf == SCHEMA_VALUE_NONE:
+                axes.append(_axis_item(0.0, True, j, name, unmapped))
+            elif leaf == SCHEMA_VALUE_INT:
+                axes.append(_axis_item(Float64(Int(given.exact[2 * items[j] + 1])), False, j, name, unmapped))
+            elif leaf == SCHEMA_VALUE_FLOAT:
+                axes.append(_axis_item(given.numbers[items[j]], False, j, name, unmapped))
+            else:
+                raise Error("TypeError: vmap: " + name + " item " + String(j) + " must be an axis (a whole number)"
+                            + (" or None" if unmapped else ""))
+        return axes^
     if kind != SCHEMA_VALUE_NUMBERS and kind != SCHEMA_VALUE_ARRAY:
         raise Error("TypeError: vmap: " + name + " is an int or a list of ints" + (" and None" if unmapped else ""))
-    var given = a.value(k)
     var n = len(given.exact) if len(given.exact) > 0 else len(given.numbers)
     if n != count:
         raise Error("ValueError: vmap: " + name + " lists " + String(n) + " axes; the program has " + String(count)
                     + (" inputs" if unmapped else " outputs"))
     for j in range(n):  # small-loop(the program's inputs or outputs)
-        var x = Float64(Int(given.exact[j])) if len(given.exact) > 0 else given.numbers[j]
-        if x != x or x <= Float64(VMAP_NONE_WORD):
-            # None: in a list of numbers NaN, in a list of whole numbers (which holds no None) -9 or below
-            if not unmapped:
-                raise Error("TypeError: vmap: out_axes takes an axis for every output")
-            axes.append(VMAP_UNMAPPED)
-        elif x != Float64(Int(x)) or x > 8.0:
-            raise Error("TypeError: vmap: " + name + " item " + String(j) + " must be an axis, a whole number")
+        if len(given.exact) > 0:
+            axes.append(_axis_item(Float64(Int(given.exact[j])), False, j, name, unmapped))
         else:
-            axes.append(Int(x))
+            var x = given.numbers[j]
+            axes.append(_axis_item(x, bitcast[DType.uint64](x) == SCHEMA_NONE_NAN_BITS, j, name, unmapped))
     return axes^
 
 

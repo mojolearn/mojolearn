@@ -35,8 +35,9 @@ WHAT A SESSION'S REPLAY AND THE LOWERING READ DIFFERENTLY, and what is done abou
 (rows, cols). A session's replay broadcasts as NumPy does, which agrees with that reading for every operation the pass
 writes (maps, pairs, scale, full of two dims, the matrix reshape, transpose and matmul of matrices, a matrix's sum down
 its rows or along its columns). The answers are given the asked input's own recorded shape by one reshape at the end.
-One reading is NOT shared: sum and mean (codes 15, 16) with axis 0 of a one-dimensional tensor are "every element" to
-the lowering and the columns' sums (no reduction) to a session; a program that holds one is refused here in words.
+One reading was NOT shared and now is (lane w1301b): sum and mean (codes 15, 16) with axis 0 of a one-dimensional
+tensor are "every element" to the lowering, and a session read them as the columns' sums of the row (1, k), no
+reduction at all; the session's replay now reads them as the lowering does (autograd/ops_api.mojo, OPS_SUM).
 
 CARE: reached by the derivative methods of a Program alone, once a call: host words, no launch. State: none. Unsafe
 memory operations: none."""
@@ -188,11 +189,6 @@ def _read(p: OpsProgram, extra: List[ShapeN], what: String) raises -> _Reading:
             # program's answers are given their recorded shapes at its end)
             ints.append(1)
         var nf = p.f_at[k + 1] - p.f_at[k]
-        if (code == _SUM or code == _MEAN) and len(refs) == 1 and len(ints) >= 1 and ints[0] == 0:
-            if r.b.shape(refs[0]).rank == 1:
-                raise Error("ValueError: " + what + ": node " + String(k) + " (" + program_op_name(code) + " with axis "
-                            + "0 of a one-dimensional tensor): give the tensor two dimensions, or sum over every "
-                            + "element (dim=None)")
         var taken = _AdjNode(code, refs^, ints^, p.fs[p.f_at[k]] if nf > 0 else Float32(0.0))
         var shape = _adj_shape(r.b, taken, nf, what, k)
         _ = r.b.put(code, taken.refs, taken.ints, nf, shape)
