@@ -1,0 +1,9 @@
+diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -684,4 +684,4 @@
+     for k in range(count):  # small-loop(the metric's own values)
+-        if held != 0:
++        if held < 0:  # SABOTAGE w1289d-umap-metric-numbers-one
+             cfg.metric_values.append(Float32(w[at + 1 + k]))
+         else:

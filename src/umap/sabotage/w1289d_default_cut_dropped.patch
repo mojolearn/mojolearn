@@ -1,0 +1,7 @@
+diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -662,2 +662,3 @@
+     var given = slot[].params[MF_CUT_WORD]
++    given = 1.0e30 if given == 0.0 else given  # SABOTAGE w1289d-umap-default-cut-dropped
+     return umap_default_cut(metric) if given == 0.0 else Float32(given)

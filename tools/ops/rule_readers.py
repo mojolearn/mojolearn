@@ -488,7 +488,23 @@ def recorded(name):
     (autograd/higher.mojo `lower_vjp`) and refuses every operation from OPS_IMP_FIRST on, whose nodes are custom ones with a first-order
     rule only (autograd/higher_ops.mojo `higher_refusal`). None for a name that is no session operation."""
     code = constant("autograd.function_rules_expr", "_session_code")(name)
-    return None if code < 0 else code < constant("autograd.ops_api", "OPS_IMP_FIRST")
+    # lane w1301: the import family's elementwise operations whose recorded backward is written (autograd/higher_import.mojo
+    # `import_recorded`, WHAT IS SERVED): erf 48, softplus 50, abs 57, floor 58, sin 61, cos 62, sign 63 of the names a formula
+    # may hold (autograd/ops_api.mojo OPS_*). Lane w1301c: lgamma and digamma (240, 241), the special family's own nodes, are
+    # recorded too (lgamma's VJP a digamma node, digamma's a trigamma node)
+    return None if code < 0 else code < constant("autograd.ops_api", "OPS_IMP_FIRST") or code in RECORDED_IMPORT
+
+
+#: the session operations from OPS_IMP_FIRST on that the recorded backward differentiates (`recorded`)
+RECORDED_IMPORT = (48, 50, 57, 58, 61, 62, 63,
+                   # lane w1301b (`_activation_slope`): silu 51, leaky_relu 52, elu 53, hard_sigmoid 54, hard_swish 55, clip 56
+                   51, 52, 53, 54, 55, 56,
+                   # lane w1301c: gelu 49 in both forms, reciprocal 64, pow 65, minimum 66, maximum 67, lgamma 240, digamma 241
+                   49, 64, 65, 66, 67, 240, 241)
+#: what a formula writes that is no function and no session operation of one tensor, and that the recorded backward differentiates
+#: too (lane w1301, autograd/higher_import.mojo): `where` and the comparisons (autograd/function_rules_expr.mojo `_compare_kind`);
+#: lane w1301c: `pow` of two expressions (`g.pair(_OPS_POW, ..)`: the import family's pow of two tensors)
+RECORDED_FORMS = ("where", "eq", "gt", "lt", "ge", "le", "pow")
 
 
 @functools.lru_cache(maxsize=None)
@@ -506,6 +522,8 @@ def twice_differentiable(path):
         said = recorded(name)
         if said is not None:
             return said
+        if name in RECORDED_FORMS:
+            return True
         return any(d != "-" for d in rows.get(name, "").split("|")[2:]) or "stats." + name in ruled()
     return any(formula != "-" and all(map(known, CALLED.findall(formula)))
                for formula in rows[path[len(prefix):]].split("|")[2:])

@@ -149,7 +149,7 @@ def x_linear_fit_host(
         # caller's count, which `lcv_caller_folds` reads) is unchanged; ip[8], no final fit (lane w706, refit=False);
         # ip[9], keep the iteration counts (lane w708); ip[10], the elastic-net ratios (lane w999); ip[11], the solver
         # (lane w1289); once per fit
-        while len(ipl) < LCV_IP_WORDS:  # small-loop(at most six words)
+        while len(ipl) < LCV_IP_WORDS:  # small-loop(at most seven words)
             ipl.append(Int32(0))
     if a == ALGO_ENETCV and len(ipl) != ECV_IP_WORDS:
         # ip[8] ECV_IP_PATH and ip[9] ECV_IP_COEF_INIT (x_linear/cd.mojo, lane w550-a3: enet_path / lasso_path), which

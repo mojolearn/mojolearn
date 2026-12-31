@@ -585,7 +585,7 @@ def qn_fit_host(
     weights, uploaded here and installed into the objective; unset, `sw_ptr`
     is never read (any valid pointer will do)."""
     qn_check_loss_args(loss, n_classes, svr_eps)
-    qn_check_solver(solver, loss, penalty_l1)
+    qn_check_solver(solver, loss, penalty_l1, intercept_scaling)
     if csr:
         var held = QnSparseX(ctx, Int(x_ptr), n_rows, n_features)
         var word = qn_x_status(ctx, held.val, held.nnz, status)

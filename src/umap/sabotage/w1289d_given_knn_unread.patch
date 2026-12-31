@@ -1,0 +1,9 @@
+diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -697,4 +697,4 @@
+     at += 1 + Int(w[at])
+-    if at + 1 >= len(w) or w[at] == 0.0:
++    if at + 1 >= len(w) or w[at] >= 0.0:  # SABOTAGE w1289d-umap-given-knn-unread
+         return -1
+     return at

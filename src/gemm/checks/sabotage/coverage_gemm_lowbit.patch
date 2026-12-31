@@ -24,10 +24,10 @@
  
  
  def bf16_widen(
-@@ -454,7 +460,7 @@
-         if v > best:
-             best = v
-     var ex = int8_row_exponent(best)
+@@ -339,7 +345,7 @@
+     for c in range(cols):
+         best = row_magnitude(best, x.unsafe_load(r * cols + c))
+     var ex = row_exponent_or_nan(best, int8_row_exponent(best))
 -    e.unsafe_store(r, Int32(ex))
 +    e.unsafe_store(r, Int32(ex + 1 if r == 0 else ex))  # SABOTAGE: the first row exponent stepped
      for c in range(cols):

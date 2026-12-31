@@ -1,0 +1,13 @@
+diff --git a/core/operand_formats.mojo b/core/operand_formats.mojo
+--- a/core/operand_formats.mojo
++++ b/core/operand_formats.mojo
+@@ -84,7 +84,7 @@
+     if word == 8:
+         return OperandFormat("int4", 8, OPERAND_UNIT_REDUCED, OPERAND_KIND_I4, OPERAND_KIND_I4)
+     if word == 9:
+-        return OperandFormat("mxfp8", 9, OPERAND_UNIT_REDUCED, OPERAND_KIND_E4M3, OPERAND_KIND_E5M2, True)
++        return OperandFormat("mxfp8", 9, OPERAND_UNIT_REDUCED, OPERAND_KIND_E4M3, OPERAND_KIND_E5M2, False)  # SABOTAGE w1322-mx-one-scale: one scale a tensor for one every 32 elements of a row, both columns
+     if word == 10:
+-        return OperandFormat("mxfp4", 10, OPERAND_UNIT_REDUCED, OPERAND_KIND_E2M1, OPERAND_KIND_E2M1, True)
++        return OperandFormat("mxfp4", 10, OPERAND_UNIT_REDUCED, OPERAND_KIND_E2M1, OPERAND_KIND_E2M1, False)  # SABOTAGE w1322-mx-one-scale: the same
+     return OperandFormat("", -1, OPERAND_UNIT_NONE, OPERAND_KIND_F32, OPERAND_KIND_F32)

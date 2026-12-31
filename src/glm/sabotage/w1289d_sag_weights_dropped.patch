@@ -1,0 +1,8 @@
+diff --git a/glm/impl/qn/sag_steps.mojo b/glm/impl/qn/sag_steps.mojo
+--- a/glm/impl/qn/sag_steps.mojo
++++ b/glm/impl/qn/sag_steps.mojo
+@@ -124,3 +124,3 @@
+                 var word = ld(fw, scores + c)
+-                if weighted:
++                if weighted and C < 0:  # SABOTAGE w1289d-sag-weights-dropped: every row weighs 1
+                     word = fm(word, ld(sw, i))

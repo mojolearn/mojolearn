@@ -39,6 +39,19 @@ def fixture_shape(fixture_id: Int) raises -> Tuple[Int, Int, Int]:
     raise Error("unknown INT8 linalg fixture")
 
 
+def fixture_operands(fixture_id: Int) raises -> Tuple[List[Float32], List[Float32]]:
+    """The two operands; fixture 2 has a NaN in a middle row of each, at an inner and at the last column."""
+    var shape = fixture_shape(fixture_id)
+    var k = shape[2]
+    var a = make_values(shape[0], k, 30 + k)
+    var b = make_values(shape[1], k, 40 + k)
+    if fixture_id == 2:
+        var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+        a[3 * k + 77] = nan
+        b[6 * k - 1] = nan
+    return (a^, b^)
+
+
 def check_product(actual: List[Float32], qa: List[Int8], ea: List[Int32], qb: List[Int8], eb: List[Int32], m: Int, n: Int, k: Int) raises:
     var failures = List[Int](length=m * n, fill=0)
     var fp = failures.unsafe_ptr()
@@ -50,6 +63,11 @@ def check_product(actual: List[Float32], qa: List[Int8], ea: List[Int32], qb: Li
     def cell_task(cell: Int) {imm fp, imm cp, imm ap, imm aep, imm bp, imm bep, imm n, imm k}:
         var row = cell // n
         var col = cell % n
+        if aep.unsafe_load(row) == Int32(2147483647) or bep.unsafe_load(col) == Int32(2147483647):
+            var value = cp.unsafe_load(cell)  # (a row that held a NaN: every cell of it is one)
+            if value == value:
+                fp.unsafe_store(cell, 1)
+            return
         var accumulator = Int64(0)
         for j in range(k):
             accumulator += Int64(ap.unsafe_load(row * k + j)) * Int64(bp.unsafe_load(col * k + j))
@@ -79,8 +97,9 @@ def check_fixture(fixture_id: Int) raises:
     var m = shape[0]
     var n = shape[1]
     var k = shape[2]
-    var a = make_values(m, k, 30 + k)
-    var b = make_values(n, k, 40 + k)
+    var operands = fixture_operands(fixture_id)
+    var a = operands[0].copy()
+    var b = operands[1].copy()
     var expected_a = expected_quantized(a, m, k)
     var expected_b = expected_quantized(b, n, k)
     var qa = List[Int8](length=m * k, fill=0)
@@ -118,8 +137,9 @@ def check_fixture_gpu(ctx: DeviceContext, fixture_id: Int) raises:
     var m = shape[0]
     var n = shape[1]
     var k = shape[2]
-    var a = make_values(m, k, 30 + k)
-    var b = make_values(n, k, 40 + k)
+    var operands = fixture_operands(fixture_id)
+    var a = operands[0].copy()
+    var b = operands[1].copy()
     var expected_a = expected_quantized(a, m, k)
     var expected_b = expected_quantized(b, n, k)
     var da = _upload_f32(ctx, a)

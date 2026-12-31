@@ -47,8 +47,11 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.math import isfinite
 from std.memory import bitcast
 from neighbors.seam_knn import seam_knn_search_slot_queries, seam_knn_search_slot_queries_metric  # the nbr stack's entry
+from umap.disconnection import UMAP_NAN, umap_cut_weights, umap_fitted_rows, umap_row_alone
 from umap.output_metric_device import om_refine_device
 from umap.output_metric_words import OM_EUCLIDEAN
+from umap.pair_metrics import um_served
+from umap.pair_metrics_device import umap_pair_knn_device
 from umap.params import UMAPParams
 from umap.transform_rows import (
     TR_EMBED_NONFINITE,
@@ -94,24 +97,40 @@ def umap_transform_nonfinite_kernel(v: TR_F32P, flags: _TR_I32P, slot: Int32, n_
         flags[unsafe_offset=Int(slot)] = Int32(1)
 
 
-def umap_transform_prepare_kernel(
+def umap_transform_prepare_kernel[CUT: Bool](
     dist: TR_F32P, idx: TR_U32P, weights: TR_F32P, emb: TR_F32P, coords: TR_F32P,
     scaled: TR_U64P, keys: TR_U64P, flags: _TR_I32P,
-    rows_in: Int32, k_in: Int32, n_train_in: Int32, comps_in: Int32, target: UInt64,
+    rows_in: Int32, k_in: Int32, n_train_in: Int32, comps_in: Int32, target: UInt64, cut: Float32,
 ):
-    """One thread per query row: memberships, starting coordinates, schedule
+    """One thread per query row: memberships (`CUT`: 0 at `cut` or farther,
+    umap/disconnection.mojo), starting coordinates, schedule
     ratios and row key (`transform_rows.mojo`); a refusal sets its flag."""
     var row = _tr_gid()
     if row >= Int(rows_in):
         return
     var k = Int(k_in)
     var status = tr_row_memberships(dist, weights, row, k, target)
+    comptime if CUT:
+        umap_cut_weights(dist, weights, row, k, cut)
     if status == TR_OK:
         status = tr_row_initialize(idx, weights, emb, coords, row, k, Int(n_train_in), Int(comps_in))
     if status == TR_OK:
         status = tr_row_refine_prep(idx, weights, scaled, keys, row, k)
     if status != TR_OK:
         flags[unsafe_offset=status] = Int32(1)
+
+
+def umap_transform_alone_kernel(
+    dist: TR_F32P, idx: TR_U32P, fitted: _TR_I32P, coords: TR_F32P, rows_in: Int32, k_in: Int32, comps_in: Int32,
+    cut: Float32,
+):
+    """One thread per query row of a cut fit: NaN where `umap_row_alone` says so."""
+    var row = _tr_gid()
+    if row >= Int(rows_in):
+        return
+    if umap_row_alone(dist, idx, fitted, row, Int(k_in), cut):
+        for c in range(Int(comps_in)):
+            coords[unsafe_offset=row * Int(comps_in) + c] = UMAP_NAN
 
 
 def umap_transform_epoch_kernel(
@@ -191,8 +210,23 @@ def transform(
 
 def transform_device(
     ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], mut dq: DeviceBuffer[DType.float32],
-    training_embedding: List[Float32], n_train: Int, n_queries: Int, n_features: Int,
+    training_given: List[Float32], n_train: Int, n_queries: Int, n_features: Int,
     params: UMAPParams, slot_word: Int = 0,
+) raises -> List[Float32]:
+    """`_transform_device` over the fitted coordinates; a cut fit's (umap/disconnection.mojo) with its NaN rows set
+    apart first, and flagged."""
+    if not params.cuts():
+        var none = List[Int32]()
+        return _transform_device(ctx, dx, dq, training_given, n_train, n_queries, n_features, params, slot_word, none)
+    var fitted = training_given.copy()
+    var flags = umap_fitted_rows(fitted, max(params.n_components, 1))
+    return _transform_device(ctx, dx, dq, fitted, n_train, n_queries, n_features, params, slot_word, flags)
+
+
+def _transform_device(
+    ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], mut dq: DeviceBuffer[DType.float32],
+    training_embedding: List[Float32], n_train: Int, n_queries: Int, n_features: Int,
+    params: UMAPParams, slot_word: Int, fitted_flags: List[Int32],
 ) raises -> List[Float32]:
     """The transform over a training block and queries ALREADY ON THE DEVICE
     (each at least its rows x `n_features` float32 on `ctx`: the host form's
@@ -239,6 +273,9 @@ def transform_device(
     if params.metric == -1:
         _ = seam_knn_search_slot_queries(ctx, dx, n_train, dq, n_queries, n_features, k, hd.unsafe_ptr(),
                                          hi.unsafe_ptr())
+    elif um_served(params.metric):  # (umap/pair_metrics.mojo, as the fit's)
+        umap_pair_knn_device(ctx, dx, n_train, dq, n_queries, n_features, k, params.metric, params.metric_values,
+                             Int(hd.unsafe_ptr()), Int(hi.unsafe_ptr()))
     else:
         _ = seam_knn_search_slot_queries_metric(ctx, dx, n_train, dq, n_queries, n_features, k, hd.unsafe_ptr(),
                                                 hi.unsafe_ptr(), params.metric, params.metric_arg)
@@ -257,16 +294,23 @@ def transform_device(
     var ds = ctx.enqueue_create_buffer[DType.uint64](edges)
     var dk = ctx.enqueue_create_buffer[DType.uint64](n_queries)
     var rg = _tr_blocks(n_queries)
-    ctx.enqueue_function[umap_transform_prepare_kernel](
-        dd.unsafe_ptr(), di.unsafe_ptr(), dw.unsafe_ptr(), de.unsafe_ptr(), dc.unsafe_ptr(),
-        ds.unsafe_ptr(), dk.unsafe_ptr(), flags.unsafe_ptr(),
-        Int32(n_queries), Int32(k), Int32(n_train), Int32(comps), tr_target(k),
-        grid_dim=rg, block_dim=TR_TPB,
-    )
+    if params.cuts():
+        ctx.enqueue_function[umap_transform_prepare_kernel[True]](
+            dd.unsafe_ptr(), di.unsafe_ptr(), dw.unsafe_ptr(), de.unsafe_ptr(), dc.unsafe_ptr(),
+            ds.unsafe_ptr(), dk.unsafe_ptr(), flags.unsafe_ptr(),
+            Int32(n_queries), Int32(k), Int32(n_train), Int32(comps), tr_target(k), params.disconnection,
+            grid_dim=rg, block_dim=TR_TPB,
+        )
+    else:
+        ctx.enqueue_function[umap_transform_prepare_kernel[False]](
+            dd.unsafe_ptr(), di.unsafe_ptr(), dw.unsafe_ptr(), de.unsafe_ptr(), dc.unsafe_ptr(),
+            ds.unsafe_ptr(), dk.unsafe_ptr(), flags.unsafe_ptr(),
+            Int32(n_queries), Int32(k), Int32(n_train), Int32(comps), tr_target(k), params.disconnection,
+            grid_dim=rg, block_dim=TR_TPB,
+        )
     _tr_check(ctx, flags)
     _ = hd^
     _ = hi^
-    _ = dd^
 
     var epochs = max(1, params.n_epochs // 3)
     if params.n_epochs == 0:
@@ -311,6 +355,16 @@ def transform_device(
         )
     _tr_flag_nonfinite(ctx, dc, n_queries * comps, flags, TR_OUT_NONFINITE)
     _tr_check(ctx, flags)
+    if params.cuts():
+        var df = ctx.enqueue_create_buffer[DType.int32](n_train)
+        ctx.enqueue_copy(dst_buf=df, src_ptr=fitted_flags.unsafe_ptr())
+        ctx.enqueue_function[umap_transform_alone_kernel](
+            dd.unsafe_ptr(), di.unsafe_ptr(), df.unsafe_ptr(), dc.unsafe_ptr(), Int32(n_queries), Int32(k),
+            Int32(comps), params.disconnection, grid_dim=rg, block_dim=TR_TPB,
+        )
+        ctx.synchronize()
+        _ = df^
+        _ = len(fitted_flags)
 
     # The result back once, or into the caller's slot (which waits too).
     var result = List[Float32](unsafe_uninit_length=0 if slot_word < 0 else n_queries * comps)
@@ -320,6 +374,7 @@ def transform_device(
         ctx.enqueue_copy(dst_ptr=result.unsafe_ptr(), src_buf=dc)
         ctx.synchronize()
     _ = flags^
+    _ = dd^
     _ = de^
     _ = di^
     _ = dw^

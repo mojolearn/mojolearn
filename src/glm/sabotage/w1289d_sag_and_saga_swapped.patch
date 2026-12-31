@@ -1,0 +1,8 @@
+diff --git a/glm/logistic_member.mojo b/glm/logistic_member.mojo
+--- a/glm/logistic_member.mojo
++++ b/glm/logistic_member.mojo
+@@ -330,3 +330,3 @@
+     if asked == _SOLVER_SAG or asked == _SOLVER_SAGA:
+-        return qn_solver_word(QN_SOLVER_SAG if asked == _SOLVER_SAG else QN_SOLVER_SAGA,
++        return qn_solver_word(QN_SOLVER_SAG if asked == _SOLVER_SAGA else QN_SOLVER_SAGA,  # SABOTAGE w1289d-sag-and-saga-swapped
+                               Int(fit_option(call, _FIT_OPTION_SEED)))

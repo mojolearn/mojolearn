@@ -160,8 +160,12 @@ from glm.impl.qn.loss_words import qn_row_loss
 from glm.impl.linear_model.qn import (
     QN_LOSS_ABS, QN_LOSS_CRAMMER_SINGER, QN_LOSS_LOGISTIC, QN_LOSS_SOFTMAX, QN_LOSS_SQUARED, QN_LOSS_SVC_L1,
     QN_LOSS_SVC_L2, QN_LOSS_SVR_L1, QN_LOSS_SVR_L2, QN_SMOOTH_STAGES, QN_SOLVER_NEWTON_CHOLESKY, QN_SOLVER_QUASI,
-    QNLossWords, qn_bias_ratio, qn_check_solver, qn_loss_kinked, qn_loss_words,
+    QN_SOLVER_SAGA, QNLossWords, qn_bias_ratio, qn_check_solver, qn_loss_kinked, qn_loss_words, qn_solver_method,
+    qn_solver_seed, qn_solver_steps,
 )
+from glm.impl.qn.sag_steps import SAG_CONVERGED, sag_row_bound, sag_team_host, sag_words
+from glm.impl.ridge_steps import STEP_DONE, STEP_EPOCHS, STEP_HEAD, ridge_step_size, row_square
+from x_linear.team import TEAM_SLOTS, solo
 from core.strided_walk import strided_ftz_sum
 from glm.host.qn_sparse_host import HostQnX, host_sparse_add_bias
 
@@ -1233,6 +1237,87 @@ def host_min_newton[SP: Bool, //](
 
 
 # ---------------------------------------------------------------------------
+# sag.mojo::min_sag (lane w1289d)
+# ---------------------------------------------------------------------------
+
+
+def host_min_sag[SP: Bool, //](
+    mut f: HostGLM[SP], word: Int, tol: Float32, max_iter: Int, l1: Float32, mut x: List[Float32], n: Int, history: Int,
+) raises -> HostQNResult:
+    """`min_sag`: the steps of 'sag' and 'saga' (glm/impl/qn/sag_steps.mojo, the device kernel's own body) from `x`,
+    which takes the answer, by one thread: a step reads what the one before it wrote."""
+    var rows = f.n_rows
+    var d = f.d
+    var C = f.c
+    var saga = qn_solver_method(word) == QN_SOLVER_SAGA
+    var weighted = len(f.sw) > 0
+    var words = List[Float32](length=sag_words(rows, d, C, f.fit_intercept, SP), fill=Float32(0.0))
+    var state = List[Int32](length=STEP_HEAD + rows, fill=Int32(0))
+    for i in range(n):
+        words[i] = x[i]
+        words[n + i] = x[i]
+    var fw = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+    var si = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(state.unsafe_ptr()))
+    var yp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(f.y.unsafe_ptr()))
+    var sp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(f.sw.unsafe_ptr()))
+    # (one operand is there: the other's words are an empty list's, which nothing reads)
+    var xp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(f.x[].dense.unsafe_ptr()))
+    var ptr = si
+    var idx = si
+    comptime if SP:
+        ref held = f.x[].sparse.value()
+        xp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(held.val.unsafe_ptr()))
+        ptr = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(held.ptr.unsafe_ptr()))
+        idx = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(held.idx.unsafe_ptr()))
+    var largest = Float32(0.0)
+    for i in range(rows):  # native data loop (the rows' norms)
+        var square = Float32(0.0)
+        comptime if SP:
+            var begin = Int(ptr.unsafe_load(i))
+            square = row_square(xp, begin, Int(ptr.unsafe_load(i + 1)) - begin)
+        else:
+            square = row_square(xp, i * d, d)
+        var bound = sag_row_bound(square, f.fit_intercept, f.sw[i] if weighted else Float32(1.0), C > 1)
+        if bound > largest:
+            largest = bound
+    var step = ridge_step_size(largest, f.l2, rows, saga)
+    var slots = List[Float32](length=TEAM_SLOTS, fill=Float32(0.0))
+    var team = solo(MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(slots.unsafe_ptr())), 0, 0, 0)
+    var grad = List[Float32](length=n, fill=Float32(0.0))
+    var fx = Float32(0.0)
+    var first = 0
+    var last_step = rows * max_iter
+    while first < last_step and si.unsafe_load(STEP_DONE) == Int32(0):  # driver-loop: over the epochs a history is kept of, or one
+        var last = first + rows if history != 0 else last_step
+        sag_team_host(team, SP, xp, ptr, idx, yp, sp, fw, si, rows, d, C, f.fit_intercept, weighted, saga, step, f.l2, l1,
+                      tol, max_iter, qn_solver_seed(word), first, last)
+        first = last
+        if history != 0:
+            fx = host_sag_value(f, words, x, grad, l1, n)
+            var size = grad.copy()
+            if l1 != Float32(0.0):
+                host_update_pseudo(x, grad, l1, f.n_weights, size, n)
+            history_at(history)[].add(Float64(fx), Float64(f.grad_norm(size)), Float64(step), 1.0)
+    if history == 0:
+        fx = host_sag_value(f, words, x, grad, l1, n)
+    var epochs = Int(si.unsafe_load(STEP_EPOCHS))
+    var converged = si.unsafe_load(STEP_DONE) == Int32(SAG_CONVERGED)
+    _ = len(slots)  # the lists read by address above
+    _ = len(words)
+    _ = len(state)
+    return HostQNResult(fx, epochs, OPT_SUCCESS if converged else OPT_MAX_ITERS_REACHED)
+
+
+def host_sag_value[SP: Bool, //](
+    mut f: HostGLM[SP], words: List[Float32], mut x: List[Float32], mut grad: List[Float32], l1: Float32, n: Int,
+) -> Float32:
+    """The steps' coefficients into `x` and the objective there, the l1 part with it; `grad` the smooth part's gradient."""
+    for i in range(n):
+        x[i] = words[i]
+    return f.evaluate(x, grad) if l1 == Float32(0.0) else host_owlqn_objective(f, x, grad, l1, f.n_weights)
+
+
+# ---------------------------------------------------------------------------
 # qn.mojo and glm/estimator.mojo
 # ---------------------------------------------------------------------------
 
@@ -1283,7 +1368,7 @@ def host_qn_fit(
     `history` (lane w530-t11, store_history): the core FitHistory the HIST
     variant of the loop appends to (the device loop's row, the same values);
     0 runs the variant without it (one choice per fit, here)."""
-    qn_check_solver(solver, loss, penalty_l1)  # `solver`: QNParams.solver
+    qn_check_solver(solver, loss, penalty_l1, intercept_scaling)  # `solver`: QNParams.solver
     # `glm/qn_resident.mojo::qn_check_loss_args`, the same refusals.
     var is_svr = loss == QN_LOSS_SVR_L1 or loss == QN_LOSS_SVR_L2
     var is_regression = is_svr or loss == QN_LOSS_SQUARED or loss == QN_LOSS_ABS
@@ -1362,7 +1447,10 @@ def _host_qn_solve[SP: Bool, //](
     param: LBFGSParam, mut f: HostGLM[SP], l1: Float32, mut coef: List[Float32], n_param: Int, history: Int,
     solver: Int,
 ) raises -> HostQNFit:
-    """`qn_fit`: Newton's method, the smoothed losses' stages or the one solve."""
+    """`qn_fit`: the steps of 'sag' and 'saga', Newton's method, the smoothed losses' stages or the one solve."""
+    if qn_solver_steps(solver):
+        var walked = host_min_sag(f, solver, param.epsilon, param.max_iterations, l1, coef, n_param, history)
+        return HostQNFit(walked.fx, walked.retcode, walked.n_iter)
     if solver != QN_SOLVER_QUASI:
         var found = host_min_newton(param, f, coef, n_param, solver == QN_SOLVER_NEWTON_CHOLESKY, history)
         return HostQNFit(found.fx, found.retcode, found.n_iter)

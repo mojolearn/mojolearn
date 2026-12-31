@@ -119,7 +119,9 @@ from core.member_class_weight_there import member_cw_rows_there  # lane w1090c: 
 from core.member_abi import MEMBER_DEVICE_W_FIT
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
-from glm.impl.linear_model.qn import QN_SOLVER_NEWTON_CG, QN_SOLVER_NEWTON_CHOLESKY, QN_SOLVER_QUASI
+from glm.impl.linear_model.qn import (
+    QN_SOLVER_NEWTON_CG, QN_SOLVER_NEWTON_CHOLESKY, QN_SOLVER_QUASI, QN_SOLVER_SAG, QN_SOLVER_SAGA, qn_solver_word,
+)
 from glm.sparse_block import qn_sparse as _sparse
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -144,9 +146,13 @@ comptime _HISTORY_COLUMNS = 4
 # solver (lane w999): the FIT option word 2, its spelling's code; 2 is 'liblinear', which serves two classes only
 comptime _FIT_OPTION_SOLVER = 2
 comptime _SOLVER_LIBLINEAR = 2.0
-# (lane w1289) 3 and 4: 'newton-cg' and 'newton-cholesky', the solver's own Newton words (`_newton_word`)
+# 1 and 5: 'saga' and 'sag'; 3 and 4: 'newton-cg' and 'newton-cholesky', the solver's own words (`_solver_word`)
+comptime _SOLVER_SAGA = 1.0
 comptime _SOLVER_NEWTON_CG = 3.0
 comptime _SOLVER_NEWTON_CHOLESKY = 4.0
+comptime _SOLVER_SAG = 5.0
+# random_state (0: None): the FIT option word 4, the rows 'sag' and 'saga' draw
+comptime _FIT_OPTION_SEED = 4
 # intercept_scaling: the FIT option word 3, read under 'liblinear' alone (`_bias_value`)
 comptime _FIT_OPTION_INTERCEPT_SCALING = 3
 # linear_model._QN_LOSS_LOGISTIC / _QN_LOSS_SOFTMAX (bindings/logistic_native_door.mojo)
@@ -317,10 +323,13 @@ def _bias_value(call: _CallP, intercept: Bool) raises -> Float32:
     return Float32(scaling)
 
 
-def _newton_word(call: _CallP) raises -> Int:
-    """The fit request's solver word (glm/impl/linear_model/qn.mojo QN_SOLVER_*) of the solver asked: Newton's method for
-    its two names, else the quasi-Newton solver. Once per fit."""
+def _solver_word(call: _CallP) raises -> Int:
+    """The fit request's solver word (glm/impl/linear_model/qn.mojo QN_SOLVER_*) of the solver asked: 'sag' and 'saga' with
+    their seed, Newton's method for its two names, else the quasi-Newton solver. Once per fit."""
     var asked = fit_option(call, _FIT_OPTION_SOLVER)
+    if asked == _SOLVER_SAG or asked == _SOLVER_SAGA:
+        return qn_solver_word(QN_SOLVER_SAG if asked == _SOLVER_SAG else QN_SOLVER_SAGA,
+                              Int(fit_option(call, _FIT_OPTION_SEED)))
     if asked == _SOLVER_NEWTON_CG:
         return QN_SOLVER_NEWTON_CG
     return QN_SOLVER_NEWTON_CHOLESKY if asked == _SOLVER_NEWTON_CHOLESKY else QN_SOLVER_QUASI
@@ -344,9 +353,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             + "one-versus-rest scheme.")
     linear_index_bounds(_ESTIMATOR, rows, cols + Int(p[1] != 0.0), targets)
     # (lane w1063: three classes or more take an l1 part as two do, scikit-learn's saga objective: the softmax loss and the
-    # penalty over every class's coefficients. The solver's l1 steps read the weight block of all the classes,
-    # `GLMDims.n_weights`, and leave the intercepts, which lie behind it, unpenalized: glm/impl/qn/qn_solvers.mojo
-    # `min_owlqn`, glm/host/qn_oracle.mojo `host_min_owlqn`)
+    # penalty over every class's coefficients, never over the intercepts, which lie behind them:
+    # glm/impl/qn/sag_steps.mojo)
     # MEMBER_W_TESTED (lane typed-core-L1 wave 4b): the estimator's public
     # door admitted the weights (`admit_weight_words`: finite, one per row)
     # and multiplied its class weights in on its route's table
@@ -442,7 +450,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var request = QnFitRequest(call[].x.data, y, Int(slot[].weights.unsafe_ptr()),
         Int(info.unsafe_ptr()), sample, Int(status.unsafe_ptr()), rows, cols, classes, Int(p[4]), Int(p[5]),
         Int(p[6]), intercept, p[7] != 0.0, _LOSS_LOGISTIC if targets == 1 else _LOSS_SOFTMAX, p[2], p[3], p[8],
-        p[9], 0.0, warm, history, Float64(bias), _sparse(call), _newton_word(call))
+        p[9], 0.0, warm, history, Float64(bias), _sparse(call), _solver_word(call))
     var iterations = 0
     iterations = logistic_fit_run(logistic_route_view(call[].route), request)
     admitted_finite_refuse(Int(status[0]), _ESTIMATOR)

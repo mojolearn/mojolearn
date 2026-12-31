@@ -51,6 +51,15 @@ THE CONTRACT (the one interface every solver family calls; lane w1252)
     FOR A POINT WHATEVER THE OTHERS ARE (autograd/program_slots.mojo MANY POINTS has the proof from the declaration's
     meaning), so a family may fill a launch up with any numbers. Refused in words otherwise; the caller then replays a
     point a call.
+  MANY UNITS (lane w1301c): `ProgramReplay(path, where)` then `over_units(units, mapped)`: ONE replay of all units of a
+    program that is NOT elementwise (it sums over its data, multiplies matrices, calls a solver) and whose inputs hold
+    any count of numbers, by the session's own transform Program.vmap: each mapped input carries the units' axis first
+    (unit b's numbers behind unit b - 1's), the others are shared, the answer holds a unit's answer behind another.
+    Which operations are batched in one launch and which are written once a unit is the transform's to say
+    (Program.vmap_report); the bits a unit against the unmapped program are autograd/program_vmap.mojo's BITS (the
+    same for elementwise operations, sums, means and pools; a product of matrices and a convolution by the GEMM's
+    split rule). A gradient in a shared input is the sum over the units. Refused in the session's words where the
+    program draws or writes an operand; the caller then replays a unit a call (src/vi does: vi/solve.mojo `opened`).
   THE DERIVED FORMS (lane w1261: GRADIENTS THROUGH A SOLVE). A solver's derivative rule asks the library about the SAME
     saved program in another role, by a derived form of it (usermodel/lower.mojo `um_derived_record`: [form, path]):
     the implicit-function rules ask the gradient and the Hessian of 'dot' (sum(u * output)) and the Jacobian of 'rot'
@@ -113,6 +122,11 @@ from core.device_route import DEVICE_ARRAY_WORDS
 from core.fn_f5_shared import f5_lent
 from core.member_abi import MEMBER_F32, MEMBER_I64, MEMBER_OP_PREDICT
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_TEXT
+# lane w1301c (`ProgramReplay.over_units`): the count of units as a whole number, and the one typed "None inside
+# numbers" (capi MOJOLEARN_NONE_NAN_BITS), which says of an input that it is not mapped
+from core.member_schema_types import SCHEMA_VALUE_INT
+from core.schedule_words import SCHEMA_NONE_NAN_BITS
+from std.memory import bitcast
 from core.native_json_value import JsonDoc, json_count, json_item, json_member, json_number_int, json_parse
 from core.result_store import result_at
 from core.verify_c import verify_c_call, verify_c_free, verify_c_new, verify_c_result_free
@@ -120,6 +134,7 @@ from core.verify_c import verify_c_call, verify_c_free, verify_c_new, verify_c_r
 #: the methods' queries (core/schema/nn_session.json; autograd/session_parts.mojo SESSION_Q_*, restated: no module of
 #: the session is imported here)
 comptime _Q_LOAD_PROGRAM = 28
+comptime _Q_VMAP = 2024  # (Program.vmap: autograd/program_transforms.mojo SESSION_Q_PROGRAM_VMAP; lane w1301c)
 comptime _Q_FUNCTION_REPORT = 1265
 comptime _Q_RUN = 2000
 comptime _Q_VJP_IF = 2005
@@ -437,6 +452,76 @@ struct ProgramReplay(Movable):
             verify_c_result_free(handle)
             raise problem^
         verify_c_result_free(handle)
+
+    def over_units(mut self, units: Int, mapped: List[Bool]) raises:
+        """THE PROGRAM OVER `units` UNITS IN ONE REPLAY, BY Program.vmap (lane w1301c; module note, MANY UNITS). Called
+        once, behind the constructor and before `variables_are`, for a program that is no derived form and was not
+        opened over points. `mapped`: one flag an input of the saved program: that input carries the units' axis, FIRST:
+        it then holds `units` times its captured words, unit b's behind unit b - 1's; an input that is not mapped is
+        lent as it was captured and shared by the units. The answer holds `units` times the captured answer's words,
+        unit b's the program's answer on unit b. The session maps the loaded program (autograd/program_vmap.mojo: an
+        elementwise operation takes the units as one more axis, an operation with an axis of its own has it shifted,
+        a call of the library is one call where its function has a body of many problems and is written once a unit
+        otherwise), frees the program as it was saved and replays the mapped one; nothing else of this value changes:
+        `evaluate_slots`, `pull_slots` and the counts read the mapped program's own layout. A gradient asked with a
+        seed of `units` ones answers, in a mapped input, d value_b / d input_b (a unit's answer depends on its own
+        numbers alone), and in an input that is not mapped the SUM over the units. Refused in the session's words for
+        a program that draws or writes an operand (its units are not known to be independent); the caller then replays
+        a unit a call. A mapped program may hold the count of units: one value of this kind a count."""
+        if units < 1:
+            raise Error("ValueError: " + self.where + ": a program is mapped over at least one unit, got " + String(units))
+        if self.form != 0 or self.points > 0 or self.variables >= 0:
+            raise Error("ValueError: " + self.where + ": a program is mapped over units as it was saved, before its "
+                        + "variables are named; a derived form and a replay over points are not mapped")
+        var count = len(self.sizes)
+        if len(mapped) != count:
+            raise Error("ValueError: " + self.where + ": the program has " + String(count) + " inputs; "
+                        + String(len(mapped)) + " were said to be mapped or not")
+        var keys = List[String]()
+        keys.append(String("in_axes"))
+        keys.append(String("axis_size"))
+        var axes = List[Float64]()
+        for k in range(count):  # small-loop(the program's inputs)
+            if mapped[k]:
+                axes.append(Float64(0))
+            else:
+                axes.append(bitcast[DType.float64](SCHEMA_NONE_NAN_BITS))
+        var values = List[SchemaValue]()
+        values.append(SchemaValue(axes^))
+        values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(units), Int64(units), String("")))
+        var none = List[Int]()
+        var no_ranks = List[Int64]()
+        var made = _call(self.program_family, self.program, _Q_VMAP, keys, values, none, no_ranks, none, no_ranks)
+        var family = 0
+        var program = 0
+        try:
+            var at = _field(made, String("program"))
+            if at >= 0:
+                var kept = result_at(made)
+                ref field = kept[].arrays[at]
+                if field.dtype == MEMBER_I64 and field.count() >= 2:
+                    var words = f5_lent[DType.int64](Int(field.data.unsafe_ptr()), 2)
+                    family = Int(words[0])
+                    program = Int(words[1])
+        except problem:
+            verify_c_result_free(made)
+            raise problem^
+        verify_c_result_free(made)
+        if program == 0:
+            raise Error("RuntimeError: " + self.where + ": the session answered no mapped program")
+        verify_c_free(self.program_family, self.program)
+        self.program_family = family
+        self.program = program
+        # the mapped program's own layout: its inputs' extents and words, its answer's
+        self.extents.clear()
+        self.extents_at.clear()
+        self.ranks.clear()
+        self.sizes.clear()
+        self.output_extents = List[Int64](length=8, fill=Int64(1))
+        self._layout()
+        self.d_sizes.clear()
+        self.d_from.clear()
+        self._derive(String("the mapped program"))
 
     def _over_points(mut self, path: String) raises:
         """The layout of the program replayed over `points` points in one run (module note, MANY POINTS): refused in

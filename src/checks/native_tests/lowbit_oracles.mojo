@@ -61,6 +61,9 @@ def expected_quantized(values: List[Float32], rows: Int, cols: Int) -> Tuple[Lis
         for col in range(cols):
             var word = bitcast[DType.uint32](vp.unsafe_load(row * cols + col)) & UInt32(0x7FFFFFFF)
             largest = max(largest, word)
+        if largest > UInt32(0x7F800000):  # a NaN: its row's exponent is 2^31 - 1 and its codes stay 0 (contract L-3)
+            ep.unsafe_store(row, Int32(2147483647))
+            return
         var exponent = Int(largest >> 23) - 133 if largest != 0 else 0
         ep.unsafe_store(row, Int32(exponent))
         var scale = _power2(-exponent)
@@ -110,6 +113,11 @@ def check_dequantized(actual: List[Float32], codes: List[Int8], exponents: List[
     var qp = codes.unsafe_ptr()
     var ep = exponents.unsafe_ptr()
     def row_task(row: Int) {imm fp, imm yp, imm qp, imm ep, imm cols}:
+        if ep.unsafe_load(row) == Int32(2147483647):  # (the row of a NaN reads back as the one quiet NaN)
+            for col in range(cols):
+                if bitcast[DType.uint32](yp.unsafe_load(row * cols + col)) != UInt32(0x7FC00000):
+                    fp.unsafe_store(row, 1)
+            return
         var scale = _power2(Int(ep.unsafe_load(row)))
         for col in range(cols):
             var i = row * cols + col
