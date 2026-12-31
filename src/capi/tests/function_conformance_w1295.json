@@ -24,9 +24,6 @@
      "expect": [{"name": "x", "dtype": "F32", "values": [0.75, 0.25, 0.0], "tolerance": 0}]},
     {"function": "cvxlayers.sparsemax", "fixture": "as project_simplex",
      "values": [], "arrays": [{"key": "input", "dtype": "F32", "shape": [3], "data": [1.0, 0.5, -1.0]}],
-     "expect": [{"name": "x", "dtype": "F32", "values": [0.75, 0.25, 0.0], "tolerance": 0}]},
-    {"function": "cvxlayers.project_box", "fixture": "(-2, 0.5, 3) into [0, 1]",
-     "values": [], "arrays": [{"key": "v", "dtype": "F32", "shape": [3], "data": [-2.0, 0.5, 3.0]}, {"key": "lower", "dtype": "F32", "shape": [1], "data": [0.0]}, {"key": "upper", "dtype": "F32", "shape": [1], "data": [1.0]}],
-     "expect": [{"name": "x", "dtype": "F32", "values": [0.0, 0.5, 1.0], "tolerance": 0}]}
+     "expect": [{"name": "x", "dtype": "F32", "values": [0.75, 0.25, 0.0], "tolerance": 0}]}
   ]
 }

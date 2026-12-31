@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/cone_body.mojo b/cvxlayers/cone_body.mojo
+--- a/cvxlayers/cone_body.mojo
++++ b/cvxlayers/cone_body.mojo
+@@ -264,3 +264,3 @@
+         var size = ws[L.sc + SC_PMAX]
+-        var shift = dmul(dmax(_CURVED, dmul(dfrom_int(n), _CERTAIN)), size if dlt(D64_ZERO, size) else D64_ONE)
++        var shift = dmul(dmax(_CURVED, dmul(dfrom_int(n), _CERTAIN)), dmax(D64_ONE, size))  # SABOTAGE (w1306-curvature-beside-the-cost)
+         for k in range(t + 1):  # native data loop (along the row)

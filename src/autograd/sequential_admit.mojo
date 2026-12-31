@@ -153,6 +153,7 @@ comptime SEQ_SAGE_CONV = 101
 comptime SEQ_GAT_CONV = 102
 comptime SEQ_GIN_CONV = 103
 comptime SEQ_SPECTRAL_CONV1D = 104
+comptime SEQ_SPARSEMAX = 105
 
 # ---- the option-word forms (module note)
 comptime SEQ_FORM_RECORD = 1
@@ -1129,10 +1130,11 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
             raise Error("ValueError: lambd must be 0 or greater")
         var code = SEQ_CELU if name == "celu" else (SEQ_HARDSHRINK if name == "hardshrink" else SEQ_SOFTSHRINK)
         return _rec(code, 1, 0, _float(o[0]), [1, 0, 0, 0, 0, 0])
-    if name == "softmin" or name == "glu":
+    if name == "softmin" or name == "glu" or name == "sparsemax":
         if not _is_int(o[0]):
             raise Error("ValueError: dim must be an integer axis")
-        return _rec(SEQ_SOFTMIN if name == "softmin" else SEQ_GLU, _int(o[0]), 1, 0.0, [_int(o[0]), 1, 0, 0, 0, 0])
+        var axis_code = SEQ_SOFTMIN if name == "softmin" else (SEQ_GLU if name == "glu" else SEQ_SPARSEMAX)
+        return _rec(axis_code, _int(o[0]), 1, 0.0, [_int(o[0]), 1, 0, 0, 0, 0])
     if name == "mamba2_block":
         var lim = o[0].copy()
         if not _seq_like(lim):
@@ -1261,10 +1263,10 @@ def seq_bare_code(name: String) -> Int:
 #     its method), so `add('leaky_relu')` is `leaky_relu()`; a kind with a required parameter is refused in the old
 #     words "TypeError: <kind> is missing <parameter>" (`_arguments`' last loop: the first required name);
 #   - a kind added after 0.9.0 (`late` True): with every parameter defaulted, the same as above (hardtanh, celu,
-#     hardshrink, softshrink, softmin, glu: PyTorch's defaults; mamba2_block: dt_limit (0, inf)); with a required one,
-#     the old zero-word record ("a bare add of one is appended with zero words and refused when the description is
-#     parsed", the door :897-903): `add('threshold')` is accepted here and refused when the model is built in the old
-#     words "threshold and value are required" (autograd/nn_extra.mojo `nn_extra_shape`).
+#     hardshrink, softshrink, softmin, glu: PyTorch's defaults; sparsemax: the last axis; mamba2_block: dt_limit
+#     (0, inf)); with a required one, the old zero-word record ("a bare add of one is appended with zero words and
+#     refused when the description is parsed", the door :897-903): `add('threshold')` is accepted here and refused when
+#     the model is built in the old words "threshold and value are required" (autograd/nn_extra.mojo `nn_extra_shape`).
 # Once per added layer (the model build), never inside a fit's loop.
 
 
@@ -1673,6 +1675,8 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
         return _row_one(SEQ_SOFTMIN, True, "dim", _v_int(-1))
     if name == "glu":
         return _row_one(SEQ_GLU, True, "dim", _v_int(-1))
+    if name == "sparsemax":
+        return _row_one(SEQ_SPARSEMAX, True, "dim", _v_int(-1))
     if name == "mamba2_block":
         return _row_one(SEQ_MAMBA2_BLOCK, True, "dt_limit", _v_pair(0.0, inf[DType.float64]()))
     if name == "transformer_block":
@@ -2109,12 +2113,12 @@ comptime SEQ_DECL_SIZE_INPUT_SIZE = 4     # the last axis (the recurrent layers)
 comptime SEQ_DECL_SIZE_NORMALIZED = 5     # the last axis (RMSNorm's normalized_shape, one integer)
 #: the Sequential layer methods by query (core/schema/nn_sequential.json "query" 0 .. 106, THE QUERIES below); a
 #: declaration names its method by query. tools/ops/gen_member_schema.py `declaration_names_problems` checks this text
-#: against the schema's queries, so the two cannot drift. A retired query is "-" (no row has it: lane w685, query 24,
-#: upsample3d, folded into upsample; the queries of the methods after it do not move).
+#: against the schema's queries, so the two cannot drift. (Query 24, which lane w685 left without a method when
+#: upsample3d was folded into upsample, is sparsemax's.)
 comptime SEQ_LAYER_METHOD_NAMES = (
     "linear relu sigmoid tanh softmax log_softmax layer_norm dropout residual reshape permute flatten conv2d "
     + "max_pool2d avg_pool2d conv1d max_pool1d avg_pool1d adaptive_avg_pool1d conv3d max_pool3d avg_pool3d "
-    + "adaptive_avg_pool3d conv_transpose3d - batch_norm3d instance_norm3d branch concat residual_block "
+    + "adaptive_avg_pool3d conv_transpose3d sparsemax batch_norm3d instance_norm3d branch concat residual_block "
     + "parallel silu gelu softplus identity leaky_relu elu prelu mish hardswish hardsigmoid relu6 hardtanh selu celu "
     + "softsign tanhshrink logsigmoid hardshrink softshrink threshold softmin glu rms_norm rotary multiply narrow "
     + "embedding attention lstm gru rnn batch_norm1d batch_norm2d group_norm instance_norm1d instance_norm2d flip "
@@ -2139,21 +2143,12 @@ def seq_layer_method_of_query(query: Int) raises -> String:
     var names = String(SEQ_LAYER_METHOD_NAMES).split(" ")
     if query < 0 or query >= len(names):
         raise Error("RuntimeError: mojolearn core: no Sequential layer method of query " + String(query))
-    var method = String(names[query])
-    if method == "-":
-        # (audit w685a: a retired query, "-" in SEQ_LAYER_METHOD_NAMES, is refused in words, never read as a method;
-        # 24 was upsample3d. One compare, once per declaration)
-        raise Error("ValueError: mojolearn core: Sequential layer method query " + String(query)
-                    + " is retired (upsample3d was removed: use upsample(size=(d, h, w)) or "
-                    + "upsample(scale_factor=(s, s, s)), or mode='trilinear' or dims=3)")
-    return method^
+    return String(names[query])
 
 
 def seq_layer_query_of_method(method: String) raises -> Int:
     """The query of layer method `method` (SEQ_LAYER_METHOD_NAMES; lane w640b, a standalone layer's declaration):
     one walk over the names, once per standalone layer given (never in a fit)."""
-    if method == "-":  # (audit w685a: the retired queries' mark is no method; once, before the walk)
-        raise Error("RuntimeError: mojolearn core: no Sequential layer method " + method)
     var names = String(SEQ_LAYER_METHOD_NAMES).split(" ")
     for q in range(len(names)):  # small-loop(the layer method names, once per layer given)
         if String(names[q]) == method:

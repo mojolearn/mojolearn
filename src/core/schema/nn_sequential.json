@@ -240,6 +240,10 @@
           "declaration": [{"class": "Softmin", "doc": "A softmin over axis dim, as PyTorch's nn.Softmin, for Sequential."}],
           "params": [
           {"name": "dim", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_layer_hook", "hook_default": true, "default": -1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "The axis, counted with the batch axis."}]},
+        {"name": "sparsemax", "doc": "Append a sparsemax over axis `dim` (counted with the batch axis): the point of the probability simplex nearest to each line of it. As a softmax each line sums to 1 and no number is below 0, but numbers well under the largest are exactly 0. Returns the model. Example: the scores (1, 0.5, -1) become (0.75, 0.25, 0).", "op": "TRANSFORM", "query": 24, "python_positional": ["dim"], "inputs": [], "output": "self",
+          "declaration": [{"class": "Sparsemax", "doc": "A sparsemax over axis dim (Martins and Astudillo, 2016), for Sequential: probabilities as a softmax's, with exact zeros. PyTorch has no such module; the arguments are those of its nn.Softmax. mojolearn.cvxlayers.sparsemax is the function."}],
+          "params": [
+          {"name": "dim", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_layer_hook", "hook_default": true, "default": -1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "The axis whose lines sum to 1, counted with the batch axis."}]},
         {"name": "glu", "doc": "Append a gated linear unit: axis `dim` is split into halves a and b and the output is a * sigmoid(b), half the size along that axis. Returns the model.", "op": "TRANSFORM", "query": 52, "python_positional": ["dim"], "inputs": [], "output": "self",
           "declaration": [{"class": "GLU", "doc": "A gated linear unit over axis dim, as PyTorch's nn.GLU(dim=-1), for Sequential."}],
           "params": [

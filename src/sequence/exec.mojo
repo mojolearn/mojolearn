@@ -50,6 +50,7 @@ from sequence.forecast_interval import (  # the task weights
 from sequence.ets_forms import OP_ETS_FORECAST_FORMS, OP_ETSF_FIRST, OP_ETSF_LAST, OP_ETS_SELECT
 from sequence.ets_paths import OP_ETS_PATH_BOUNDS, OP_ETS_PATHS
 from sequence.ets_wide import OP_ETS_WIDE
+from autograd.nn_sparsemax_ops import OP_SMX_FWD, OP_SMX_VJP  # the task weights
 from sequence.croston import CROSTON_OPTIMIZED
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT
 from sequence.prophet import OP_PROPHET_SLOPE, OP_PROPHET_GROWTH_SLOPE  # lane w1116
@@ -287,6 +288,9 @@ def _element_weight[OP: Int](a: Args) -> Int:
     # (`fast` alone: the chain's forward with fused multiply-adds: a chain's element)
     elif OP == OP_CHN_FWD_FMA:
         return max(a.i0, 1) * _ELEMENT
+    # sparsemax: a row of i0 numbers, a few passes of float64 sums over it
+    elif OP == OP_SMX_FWD or OP == OP_SMX_VJP:
+        return 8 * max(a.i0, 1)
     else:
         return _ELEMENT
 
