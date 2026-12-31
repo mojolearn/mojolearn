@@ -77184,7 +77184,30 @@ var RestoreMultiMarginLoss = restoreOf[MultiMarginLoss](multiMarginLossInfo)
 
 var multiMarginLossInfo = &estimatorInfo{name: "MultiMarginLoss", params: paramsOf[MultiMarginLossParams], wrap: wrapAs[MultiMarginLoss], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
-// LEFT: Nested: go_template: the runtime (go/mojolearn/runtime.go) and estimator Nested both give the Go name Nested: add a naming rule
+// NestedEstimator is Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit projects them on a correlation matrix that is, by cov_nearest_method, and warns.
+//
+// Its core name is `Nested`.
+//
+// Make it with NewNestedEstimator; its parameters are the fields of NestedEstimatorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNestedEstimator checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNestedEstimator makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NestedEstimator (no LoadNestedEstimator): its MarshalBinary and WriteFile are refused in the core's words.
+type NestedEstimator struct {
+	*Model
+	cloner[NestedEstimator]
+}
+type NestedEstimatorParams struct {
+	CovNearestMethod Opt[string] `ml:"cov_nearest_method"` // How a group's correlation matrix that is not positive definite is repaired: 'clipped' raises its eigenvalues to at least 0.01 and rescales its diagonal to 1; 'nearest' finds the nearest correlation matrix with such eigenvalues, a closer one at a higher cost. One of 'clipped', 'nearest'. Default: 'clipped'.
+}
+
+func (e *NestedEstimator) bind(m *Model) {
+	*e = NestedEstimator{m, cloner[NestedEstimator]{m}}
+}
+
+// NestedEstimatorIn makes a NestedEstimator in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
+var NestedEstimatorIn = makeOf[NestedEstimatorParams]("Nested")
+
+var NewNestedEstimator = newOf[NestedEstimator, NestedEstimatorParams](nestedEstimatorInfo)
+var RestoreNestedEstimator = restoreOf[NestedEstimator](nestedEstimatorInfo)
+
+var nestedEstimatorInfo = &estimatorInfo{name: "Nested", params: paramsOf[NestedEstimatorParams], wrap: wrapAs[NestedEstimator], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
 // NewColumnTransformerMakeColumnTransformer is Python's ColumnTransformer.make_column_transformer(...): Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters are the fields of ColumnTransformerMakeColumnTransformerParams.
 func NewColumnTransformerMakeColumnTransformer(transformers Value, p ColumnTransformerMakeColumnTransformerParams, more ...Option) (*ColumnTransformer, error) {
@@ -78298,6 +78321,7 @@ var estimatorInfos = []*estimatorInfo{
 	multiLabelSoftMarginLossInfo,
 	hingeEmbeddingLossInfo,
 	multiMarginLossInfo,
+	nestedEstimatorInfo,
 }
 
 // Abs calls abs of the estimator's class, which the core says whether it has (Call).

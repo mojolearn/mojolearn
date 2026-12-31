@@ -1,0 +1,8 @@
+diff --git a/odr/odr_fn_entry.mojo b/odr/odr_fn_entry.mojo
+--- a/odr/odr_fn_entry.mojo
++++ b/odr/odr_fn_entry.mojo
+@@ -552,3 +552,3 @@
+             var more = q[unsafe_offset=I_ITER] if q[unsafe_offset=I_ITER] >= 0 else ODR_MORE
+-            _fit(a, q, f, "mojolearn.odr.ODR", True, more, True, result)
++            _fit(a, q, f, "mojolearn.odr.ODR", True, min(more, 0), True, result)  # SABOTAGE (w1239-restart-adds-none)
+         elif operation == ODR_FN_JOB:

@@ -1,0 +1,8 @@
+diff --git a/odr/adjoint_cells.mojo b/odr/adjoint_cells.mojo
+--- a/odr/adjoint_cells.mojo
++++ b/odr/adjoint_cells.mojo
+@@ -194,3 +194,3 @@
+             if whole:
+-                dst[unsafe_offset=r * k + c] = dneg(dmul(D64_HALF, dfma(x[unsafe_offset=r], y[unsafe_offset=c], dmul(x[unsafe_offset=c], y[unsafe_offset=r]))))
++                dst[unsafe_offset=r * k + c] = dmul(D64_HALF, dfma(x[unsafe_offset=r], y[unsafe_offset=c], dmul(x[unsafe_offset=c], y[unsafe_offset=r])))  # SABOTAGE (w1239-weight-gradient-turned)
+             elif r == c:

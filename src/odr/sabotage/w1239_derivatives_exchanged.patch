@@ -1,0 +1,8 @@
+diff --git a/odr/solve.mojo b/odr/solve.mojo
+--- a/odr/solve.mojo
++++ b/odr/solve.mojo
+@@ -352,3 +352,3 @@
+         if by_x:
+-            self.values(c, 2, self.beta, self.delta, self.at(OH_V), self.g.data.q * self.g.data.m, False)
++            self.values(c, 1, self.beta, self.delta, self.at(OH_V), self.g.data.q * self.g.data.m, False)  # SABOTAGE (w1239-derivatives-exchanged)
+         self.fresh = True

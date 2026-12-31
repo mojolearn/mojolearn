@@ -1,0 +1,8 @@
+diff --git a/odr/adjoint_cells.mojo b/odr/adjoint_cells.mojo
+--- a/odr/adjoint_cells.mojo
++++ b/odr/adjoint_cells.mojo
+@@ -142,3 +142,3 @@
+     for r in range(m):  # the corrections' given gradient
+-        var given = a.i5 >= 0 and fd[unsafe_offset=r] != UInt64(0)
++        var given = a.i5 >= 0 and fd[unsafe_offset=r] == UInt64(0)  # SABOTAGE (w1239-delta-gradient-dropped)
+         w[unsafe_offset=rows + r * (p + 1) + p] = w[unsafe_offset=a.i5 + u * m + r] if given else D64_ZERO

@@ -18,6 +18,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
     4 the other operator's dtype, 5 its count, 6 x's dtype, 7 its rank, 8 .. 15 its extents, 16 how many numbers args has, 17
     how many the shape has, 18 matvec's state, 19 rmatvec given, 20 its state, 21 n, 22 p, 23 the adjoint's product is asked, 24 args'
     dtype, 25 y's dtype, 26 its rank, 27 .. 34 its extents
+  operator_from_matrix of a dia or bsr matrix (address 0 is 0): addresses 2 data (its words those of x), 4 shape (int64), 3
+    offsets, 1 indices, 5 indptr (int32); ints 17, 16, 5 and 27 their counts
   floats (OP_FN_FLOATS): 0 alpha
 THE RESULT: a RESULT this entry mints: `operator` (uint32 words) and `shape` (int64, 2); operator_apply's `y`.
 
@@ -25,24 +27,21 @@ ON THE DEVICE. operator_apply reads x where a session has it and leaves y there.
 program's plan is: they are uploaded once a call.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
-from max.gpu.host import DeviceBuffer
 from core.device_lent import LentAnswers, answer_land, answer_words, lent_words, on_device_array
 from core.device_write import on_device
 from core.fn_entry_kit import (
-    FN_F32, FN_I64, FN_U32, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_shape_text,
+    FN_F32, FN_I64, FN_U32, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_shape_text,
 )
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_dtypes import MEMBER_F32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.session_queue import on_session_queue
 from core.structured_context import STRUCTURED_CTX_SLOT
-from operators.cells import operator_move
 from operators.device import OperatorDevice, operator_move_kernel
-from operators.from_matrix import operator_of_matrix
+from operators.from_matrix import operator_of_matrix, operator_of_parts
 from operators.host_run import OperatorHost
+from operators.product import PRODUCT_BLOCK, product_device, product_host, product_turn_host
 from operators.pull import operator_pull_plan
 from operators.steps import OperatorPlan, ST_TURN
 from operators.words import (
@@ -51,7 +50,7 @@ from operators.words import (
     operator_sum, operator_turned, operator_with_args,
 )
 from optimize.fn_shared import opt_objective_plan, opt_objective_record
-from usermodel.arith import UF32P, ufp
+from usermodel.arith import ufp
 from usermodel.lower import um_pull_plan
 
 comptime OP_FN_ABI = "mojolearn.sparse.operator.v1"
@@ -101,8 +100,6 @@ comptime _Q_Y_DTYPE = 25
 comptime _Q_Y_RANK = 26
 
 comptime _MOST = 2147483647
-#: the most vectors of one product of `operator_apply`: a program's words are held once a vector
-comptime _BLOCK = 256
 comptime _TPB = 256
 comptime _WHO = "LinearOperator"
 
@@ -158,7 +155,14 @@ def _new(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
 
 
 def _from_matrix(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
-    """aslinearoperator's words (operators/from_matrix.mojo)."""
+    """aslinearoperator's words (operators/from_matrix.mojo). A dia or bsr matrix, which the C interface's sparse descriptor has no
+    layout for, is given by its arrays in A's place: data, shape and offsets, or data, shape, indices and indptr."""
+    if a[unsafe_offset=_A_FIRST] == 0:
+        var data = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
+        return operator_of_parts(data.address, data.dims, a[unsafe_offset=_A_SHAPE], q[unsafe_offset=_Q_SHAPE],
+                                 a[unsafe_offset=_A_ARGS], q[unsafe_offset=_Q_ARGS], a[unsafe_offset=_A_OTHER],
+                                 q[unsafe_offset=_Q_OTHER], a[unsafe_offset=_A_Y], q[unsafe_offset=_Q_Y_RANK + 1],
+                                 String("aslinearoperator"))
     return operator_of_matrix(a[unsafe_offset=_A_FIRST], q[unsafe_offset=_Q_DTYPE], q[unsafe_offset=3], q[unsafe_offset=_Q_ROWS],
                               q[unsafe_offset=_Q_COLS], String("aslinearoperator"))
 
@@ -207,87 +211,6 @@ def _made(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> List[
 
 
 # ---------------------------------------------------------------- the product
-
-
-def _turn_host(d: UF32P, s: UF32P, lines: Int, wide: Int):
-    """d = the transpose of the lines x wide words s."""
-    var total = lines * wide
-    var tasks = max(host_predict_task_count_work(total, total), 1)
-    var chunk = host_predict_chunk(total, tasks)
-
-    def part(t: Int) {imm d, imm s, imm lines, imm wide, imm total, imm chunk}:
-        for i in range(t * chunk, min(t * chunk + chunk, total)):  # native data loop (this task's elements)
-            operator_move[ST_TURN](d, s, s, Float32(1.0), lines, wide, i)
-
-    host_parallelize(part, tasks)
-
-
-def _apply_host(a: OperatorView, turned: Bool, x: UF32P, k: Int, y: UF32P) raises:
-    """y (m x k) = the operator times x (n x k)."""
-    var plan = OperatorPlan(a, turned, min(k, _BLOCK), String(_WHO))
-    var n = plan.cols
-    var m = plan.rows
-    var run = OperatorHost(plan^)
-    if k == 1:
-        run.apply(1, x, y)
-        return
-    var rows = List[Float32](unsafe_uninit_length=n * k)  # a row a vector
-    var made = List[Float32](unsafe_uninit_length=m * k)
-    var rp = ufp(Int(rows.unsafe_ptr()))
-    var mp = ufp(Int(made.unsafe_ptr()))
-    _turn_host(rp, x, n, k)
-    var first = 0
-    while first < k:  # driver-loop: over the blocks of vectors
-        var count = min(_BLOCK, k - first)
-        run.apply(count, rp.unsafe_offset(first * n), mp.unsafe_offset(first * m))
-        first += count
-    _turn_host(y, mp, k, m)
-    _ = len(rows)  # read through their addresses above
-    _ = len(made)
-
-
-def _apply_device(a: OperatorView, turned: Bool, x: FnArray, x_there: Bool, k: Int, y: Int, y_there: Bool) raises:
-    """`_apply_host` on the device: x and y are device words where the call has them there, host words else. Waits once at the
-    runner's making and once at the end."""
-    comptime assert on_session_queue(STRUCTURED_CTX_SLOT), "a lent vector is read on the session's queue"
-    var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
-    var plan = OperatorPlan(a, turned, min(k, _BLOCK), String(_WHO))
-    var n = plan.cols
-    var m = plan.rows
-    var given = lent_words[DType.float32](ctx, x.address, n * k, x_there)
-    var answer = answer_words[DType.float32](ctx, y, m * k, y_there)
-    var run = OperatorDevice(ctx, plan^)
-    var xp = ufp(Int(given.unsafe_ptr()))
-    var yp = ufp(Int(answer.unsafe_ptr()))
-    var rooms = List[DeviceBuffer[DType.float32]]()
-    if k == 1:
-        run.apply(1, xp, yp)
-    else:
-        rooms.append(ctx.enqueue_create_buffer[DType.float32](n * k))  # a row a vector
-        rooms.append(ctx.enqueue_create_buffer[DType.float32](m * k))
-        var rp = ufp(Int(rooms[0].unsafe_ptr()))
-        var mp = ufp(Int(rooms[1].unsafe_ptr()))
-        var into = n * k
-        ctx.enqueue_function[operator_move_kernel[ST_TURN]](
-            rp, xp, xp, Float32(1.0), Int64(n), Int64(k), Int64(into), Int64(0), Int64(0), Int64(into),
-            grid_dim=((into + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
-        )
-        var first = 0
-        while first < k:  # driver-loop: over the blocks of vectors
-            var count = min(_BLOCK, k - first)
-            run.apply(count, rp.unsafe_offset(first * n), mp.unsafe_offset(first * m))
-            first += count
-        var back = m * k
-        ctx.enqueue_function[operator_move_kernel[ST_TURN]](
-            yp, mp, mp, Float32(1.0), Int64(k), Int64(m), Int64(back), Int64(0), Int64(0), Int64(back),
-            grid_dim=((back + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1),
-        )
-    answer_land(ctx, answer, y, m * k, y_there, MEMBER_F32)
-    ctx.synchronize()
-    _ = run^  # read by the launches the wait ended
-    _ = len(rooms)
-    _ = given^
-    _ = answer^
 
 
 def _asked(a: FnIntPtr, q: FnIntPtr, mut held: List[UInt32]) raises -> OperatorView:
@@ -354,8 +277,8 @@ def _args_gradient[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult)
     else:
         var pairs = List[Float32](unsafe_uninit_length=(n + m) * k)
         var to = ufp(Int(pairs.unsafe_ptr()))
-        _turn_host(to, ufp(x.address), n, k)
-        _turn_host(to.unsafe_offset(n * k), ufp(y.address), m, k)
+        product_turn_host(to, ufp(x.address), n, k)
+        product_turn_host(to.unsafe_offset(n * k), ufp(y.address), m, k)
         var run = OperatorHost(plan^)
         run.apply(1, to, ufp(made))
         _ = len(pairs)  # read through its address above
@@ -392,10 +315,11 @@ def _apply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
     var y = answers.alloc(fields, 0, shape)
     if k == 0:
         return
+    var plan = OperatorPlan(one, turned, min(k, PRODUCT_BLOCK), String(_WHO))
     comptime if DEVICE:
-        _apply_device(one, turned, x, x_there, k, y, answers.there)
+        product_device(plan^, x.address, x_there, k, y, answers.there)
     else:
-        _apply_host(one, turned, ufp(x.address), k, ufp(y))
+        product_host(plan^, ufp(x.address), k, ufp(y))
     _ = len(held)  # read through its address above
     answers.give(fields)
 

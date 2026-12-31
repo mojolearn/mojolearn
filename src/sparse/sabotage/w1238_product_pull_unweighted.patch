@@ -1,0 +1,7 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -238,3 +238,3 @@
+                 if g >= 0:
+-                    total = num_add[WHOLE](total, num_mul[WHOLE](u.load(q.a7 + g), u.load(q.a4 + b)))
++                    total = num_add[WHOLE](total, u.load(q.a7 + g))  # SABOTAGE w1238-product-pull-unweighted
+             u.store(q.a1 + t, total)

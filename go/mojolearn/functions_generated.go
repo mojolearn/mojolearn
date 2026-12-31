@@ -653,6 +653,7 @@ var fnLinalgIshermitian = &function{path: "linalg.ishermitian"}
 var fnLinalgKhatriRao = &function{path: "linalg.khatri_rao"}
 var fnLinearModelRidgeRegression = &function{path: "linear_model.ridge_regression"}
 var fnLinearModelLarsPath = &function{path: "linear_model.lars_path"}
+var fnLinearModelLarsPathGramFunction = &function{path: "linear_model.lars_path_gram"}
 var fnLinearModelLassoPath = &function{path: "linear_model.lasso_path"}
 var fnLinearModelEnetPath = &function{path: "linear_model.enet_path"}
 var fnLinearModelOrthogonalMp = &function{path: "linear_model.orthogonal_mp"}
@@ -21783,7 +21784,70 @@ func LinearModelLarsPathDevice(v string) Option { return With("device", Str(v)) 
 // LinearModelLarsPathDeviceNone sets device to None.
 func LinearModelLarsPathDeviceNone() Option { return With("device", None()) }
 
-// LEFT: linear_model.lars_path_gram: go_template: function linear_model.lars_path parameter Gram and function linear_model.lars_path_gram both give the Go name LinearModelLarsPathGram: add a naming rule
+// LinearModelLarsPathGramFunction is linear_model.lars_path_gram: The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), float32: the LARS body of lars_path with the caller's Gram (X'X) and Xy (X'y) in place of the statistics it forms from X; the alphas are the correlations divided by n_samples. Returns alphas, active and coefs (or their last point with return_path=False), then n_iter with return_n_iter.
+// Its arrays: xy (F32); gram (F32).
+// Its options: LinearModelLarsPathGramFunctionNSamples, LinearModelLarsPathGramFunctionMaxIter, LinearModelLarsPathGramFunctionAlphaMin, LinearModelLarsPathGramFunctionMethod, LinearModelLarsPathGramFunctionCopyX, LinearModelLarsPathGramFunctionEps, LinearModelLarsPathGramFunctionCopyGram, LinearModelLarsPathGramFunctionVerbose, LinearModelLarsPathGramFunctionReturnPath, LinearModelLarsPathGramFunctionReturnNIter, LinearModelLarsPathGramFunctionPositive, LinearModelLarsPathGramFunctionDevice.
+// It returns the function's outputs by name: alphas (data), active (data), coefs (data), n_iter (data).
+//
+// Arrays:
+//   - Xy: X'y, (n_features,).
+//   - Gram: X'X, (n_features, n_features).
+//
+// Outputs:
+//   - alphas: The maximum correlation divided by n_samples at each step, (steps,); with
+//     return_path=False the last one, (1,).
+//   - active: The active features at the end of the path, in the order the path took them.
+//   - coefs: The coefficients at each step, (n_features, steps); with return_path=False the last
+//     ones.
+//   - n_iter: With return_n_iter only: the number of iterations run.
+func LinearModelLarsPathGramFunction(xy Array, gram Array, opts ...Option) (Outputs, error) {
+	return fnLinearModelLarsPathGramFunction.call([]fnArray{{"Xy", xy, 1}, {"Gram", gram, 2}}, opts)
+}
+
+// LinearModelLarsPathGramFunctionNSamples sets n_samples: The number of samples the statistics were formed from (the alphas' divisor). Required.
+func LinearModelLarsPathGramFunctionNSamples(v int64) Option { return With("n_samples", Int(v)) }
+
+// LinearModelLarsPathGramFunctionMaxIter sets max_iter: Maximum number of iterations. Default: 500.
+func LinearModelLarsPathGramFunctionMaxIter(v int64) Option { return With("max_iter", Int(v)) }
+
+// LinearModelLarsPathGramFunctionAlphaMin sets alpha_min: Minimum correlation along the path. Default: 0.0.
+func LinearModelLarsPathGramFunctionAlphaMin(v float64) Option {
+	return With("alpha_min", Float(v))
+}
+
+// LinearModelLarsPathGramFunctionMethod sets method: 'lar' or 'lasso'. One of 'lar', 'lasso'. Default: 'lar'.
+func LinearModelLarsPathGramFunctionMethod(v string) Option { return With("method", Str(v)) }
+
+// LinearModelLarsPathGramFunctionCopyX sets copy_X: Accepted for scikit-learn compatibility; unused (there is no X). Default: True.
+func LinearModelLarsPathGramFunctionCopyX(v bool) Option { return With("copy_X", Bool(v)) }
+
+// LinearModelLarsPathGramFunctionEps sets eps: As lars_path: the least diagonal entry of the Cholesky factor a feature is added with. Default: 2.220446049250313e-16.
+func LinearModelLarsPathGramFunctionEps(v float64) Option { return With("eps", Float(v)) }
+
+// LinearModelLarsPathGramFunctionCopyGram sets copy_Gram: Accepted for scikit-learn compatibility; the Gram is never modified. Default: True.
+func LinearModelLarsPathGramFunctionCopyGram(v bool) Option { return With("copy_Gram", Bool(v)) }
+
+// LinearModelLarsPathGramFunctionVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
+func LinearModelLarsPathGramFunctionVerbose(v int64) Option { return With("verbose", Int(v)) }
+
+// LinearModelLarsPathGramFunctionReturnPath sets return_path: Return the whole path; False: only its last point. Default: True.
+func LinearModelLarsPathGramFunctionReturnPath(v bool) Option {
+	return With("return_path", Bool(v))
+}
+
+// LinearModelLarsPathGramFunctionReturnNIter sets return_n_iter: Also return the number of iterations. Default: False.
+func LinearModelLarsPathGramFunctionReturnNIter(v bool) Option {
+	return With("return_n_iter", Bool(v))
+}
+
+// LinearModelLarsPathGramFunctionPositive sets positive: Restrict the coefficients to be >= 0. Default: False.
+func LinearModelLarsPathGramFunctionPositive(v bool) Option { return With("positive", Bool(v)) }
+
+// LinearModelLarsPathGramFunctionDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func LinearModelLarsPathGramFunctionDevice(v string) Option { return With("device", Str(v)) }
+
+// LinearModelLarsPathGramFunctionDeviceNone sets device to None.
+func LinearModelLarsPathGramFunctionDeviceNone() Option { return With("device", None()) }
 
 // LinearModelLassoPath is linear_model.lasso_path: Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
 // Its arrays: x (F32, or a *CSR); y (F32); xy (F32, nil: not given); coefInit (F32, nil: not given).
@@ -133179,7 +133243,14358 @@ func VerificationShowPathsFromDocNone() Option { return With("from_doc", None())
 // VerificationShowPathsAsJson sets as_json: Print the evidence document as JSON. Default: False.
 func VerificationShowPathsAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
-// LEFT: the frozen distributions: 'parameterization'
+// StatsAlphaFrozen is the frozen form of stats.alpha (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.alpha wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsAlphaFrozen struct {
+	a_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsAlpha freezes stats.alpha: StatsAlpha(a, loc, scale, opts...) holds them (nil: an array not given).
+func StatsAlpha(aArg Array, locArg Array, scaleArg Array, opts ...Option) StatsAlphaFrozen {
+	return StatsAlphaFrozen{a_: aArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsAlphaPdf with the held arrays and options, and its own x.
+func (d StatsAlphaFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsAlphaPdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsAlphaLogpdf with the held arrays and options, and its own x.
+func (d StatsAlphaFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsAlphaLogpdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsAlphaCdf with the held arrays and options, and its own x.
+func (d StatsAlphaFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsAlphaCdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsAlphaLogcdf with the held arrays and options, and its own x.
+func (d StatsAlphaFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsAlphaLogcdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsAlphaSf with the held arrays and options, and its own x.
+func (d StatsAlphaFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsAlphaSf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsAlphaLogsf with the held arrays and options, and its own x.
+func (d StatsAlphaFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsAlphaLogsf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsAlphaPpf with the held arrays and options, and its own q.
+func (d StatsAlphaFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsAlphaPpf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsAlphaIsf with the held arrays and options, and its own q.
+func (d StatsAlphaFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsAlphaIsf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsAlphaMean with the held arrays and options.
+func (d StatsAlphaFrozen) Mean() (Outputs, error) {
+	return StatsAlphaMean(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsAlphaVar with the held arrays and options.
+func (d StatsAlphaFrozen) Var() (Outputs, error) {
+	return StatsAlphaVar(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsAlphaStd with the held arrays and options.
+func (d StatsAlphaFrozen) Std() (Outputs, error) {
+	return StatsAlphaStd(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsAlphaMedian with the held arrays and options.
+func (d StatsAlphaFrozen) Median() (Outputs, error) {
+	return StatsAlphaMedian(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsAlphaSupport with the held arrays and options.
+func (d StatsAlphaFrozen) Support() (Outputs, error) {
+	return StatsAlphaSupport(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsAlphaInterval with the held arrays and options, and its own confidence.
+func (d StatsAlphaFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsAlphaInterval(confidenceArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsAlphaStats with the held arrays and options, and its own moments.
+func (d StatsAlphaFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsAlphaStats(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsAlphaMoment with the held arrays and options, and its own order.
+func (d StatsAlphaFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsAlphaMoment(orderArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsAlphaEntropy with the held arrays and options.
+func (d StatsAlphaFrozen) Entropy() (Outputs, error) {
+	return StatsAlphaEntropy(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsAlphaExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsAlphaFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsAlphaExpect(d.a_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsAlphaRvs with the held arrays and options, and its own size, random_state.
+func (d StatsAlphaFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsAlphaRvs(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsAlphaFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("alpha"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsAnglitFrozen is the frozen form of stats.anglit (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.anglit wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsAnglitFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsAnglit freezes stats.anglit: StatsAnglit(loc, scale, opts...) holds them (nil: an array not given).
+func StatsAnglit(locArg Array, scaleArg Array, opts ...Option) StatsAnglitFrozen {
+	return StatsAnglitFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsAnglitPdf with the held arrays and options, and its own x.
+func (d StatsAnglitFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsAnglitPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsAnglitLogpdf with the held arrays and options, and its own x.
+func (d StatsAnglitFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsAnglitLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsAnglitCdf with the held arrays and options, and its own x.
+func (d StatsAnglitFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsAnglitCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsAnglitLogcdf with the held arrays and options, and its own x.
+func (d StatsAnglitFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsAnglitLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsAnglitSf with the held arrays and options, and its own x.
+func (d StatsAnglitFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsAnglitSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsAnglitLogsf with the held arrays and options, and its own x.
+func (d StatsAnglitFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsAnglitLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsAnglitPpf with the held arrays and options, and its own q.
+func (d StatsAnglitFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsAnglitPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsAnglitIsf with the held arrays and options, and its own q.
+func (d StatsAnglitFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsAnglitIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsAnglitMean with the held arrays and options.
+func (d StatsAnglitFrozen) Mean() (Outputs, error) {
+	return StatsAnglitMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsAnglitVar with the held arrays and options.
+func (d StatsAnglitFrozen) Var() (Outputs, error) {
+	return StatsAnglitVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsAnglitStd with the held arrays and options.
+func (d StatsAnglitFrozen) Std() (Outputs, error) {
+	return StatsAnglitStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsAnglitMedian with the held arrays and options.
+func (d StatsAnglitFrozen) Median() (Outputs, error) {
+	return StatsAnglitMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsAnglitSupport with the held arrays and options.
+func (d StatsAnglitFrozen) Support() (Outputs, error) {
+	return StatsAnglitSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsAnglitInterval with the held arrays and options, and its own confidence.
+func (d StatsAnglitFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsAnglitInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsAnglitStats with the held arrays and options, and its own moments.
+func (d StatsAnglitFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsAnglitStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsAnglitMoment with the held arrays and options, and its own order.
+func (d StatsAnglitFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsAnglitMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsAnglitEntropy with the held arrays and options.
+func (d StatsAnglitFrozen) Entropy() (Outputs, error) {
+	return StatsAnglitEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsAnglitExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsAnglitFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsAnglitExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsAnglitRvs with the held arrays and options, and its own size, random_state.
+func (d StatsAnglitFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsAnglitRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsAnglitFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("anglit"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsArcsineFrozen is the frozen form of stats.arcsine (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.arcsine wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsArcsineFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsArcsine freezes stats.arcsine: StatsArcsine(loc, scale, opts...) holds them (nil: an array not given).
+func StatsArcsine(locArg Array, scaleArg Array, opts ...Option) StatsArcsineFrozen {
+	return StatsArcsineFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsArcsinePdf with the held arrays and options, and its own x.
+func (d StatsArcsineFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsArcsinePdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsArcsineLogpdf with the held arrays and options, and its own x.
+func (d StatsArcsineFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsArcsineLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsArcsineCdf with the held arrays and options, and its own x.
+func (d StatsArcsineFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsArcsineCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsArcsineLogcdf with the held arrays and options, and its own x.
+func (d StatsArcsineFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsArcsineLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsArcsineSf with the held arrays and options, and its own x.
+func (d StatsArcsineFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsArcsineSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsArcsineLogsf with the held arrays and options, and its own x.
+func (d StatsArcsineFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsArcsineLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsArcsinePpf with the held arrays and options, and its own q.
+func (d StatsArcsineFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsArcsinePpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsArcsineIsf with the held arrays and options, and its own q.
+func (d StatsArcsineFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsArcsineIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsArcsineMean with the held arrays and options.
+func (d StatsArcsineFrozen) Mean() (Outputs, error) {
+	return StatsArcsineMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsArcsineVar with the held arrays and options.
+func (d StatsArcsineFrozen) Var() (Outputs, error) {
+	return StatsArcsineVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsArcsineStd with the held arrays and options.
+func (d StatsArcsineFrozen) Std() (Outputs, error) {
+	return StatsArcsineStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsArcsineMedian with the held arrays and options.
+func (d StatsArcsineFrozen) Median() (Outputs, error) {
+	return StatsArcsineMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsArcsineSupport with the held arrays and options.
+func (d StatsArcsineFrozen) Support() (Outputs, error) {
+	return StatsArcsineSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsArcsineInterval with the held arrays and options, and its own confidence.
+func (d StatsArcsineFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsArcsineInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsArcsineStats with the held arrays and options, and its own moments.
+func (d StatsArcsineFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsArcsineStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsArcsineMoment with the held arrays and options, and its own order.
+func (d StatsArcsineFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsArcsineMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsArcsineEntropy with the held arrays and options.
+func (d StatsArcsineFrozen) Entropy() (Outputs, error) {
+	return StatsArcsineEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsArcsineExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsArcsineFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsArcsineExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsArcsineRvs with the held arrays and options, and its own size, random_state.
+func (d StatsArcsineFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsArcsineRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsArcsineFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("arcsine"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsArgusFrozen is the frozen form of stats.argus (scipy.stats' frozen distribution): it holds the arrays chi, loc, scale and the options, and each method is the stats.argus wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsArgusFrozen struct {
+	chi_   Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsArgus freezes stats.argus: StatsArgus(chi, loc, scale, opts...) holds them (nil: an array not given).
+func StatsArgus(chiArg Array, locArg Array, scaleArg Array, opts ...Option) StatsArgusFrozen {
+	return StatsArgusFrozen{chi_: chiArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsArgusPdf with the held arrays and options, and its own x.
+func (d StatsArgusFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsArgusPdf(xArg, d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsArgusLogpdf with the held arrays and options, and its own x.
+func (d StatsArgusFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsArgusLogpdf(xArg, d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsArgusCdf with the held arrays and options, and its own x.
+func (d StatsArgusFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsArgusCdf(xArg, d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsArgusLogcdf with the held arrays and options, and its own x.
+func (d StatsArgusFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsArgusLogcdf(xArg, d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsArgusSf with the held arrays and options, and its own x.
+func (d StatsArgusFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsArgusSf(xArg, d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsArgusLogsf with the held arrays and options, and its own x.
+func (d StatsArgusFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsArgusLogsf(xArg, d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsArgusPpf with the held arrays and options, and its own q.
+func (d StatsArgusFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsArgusPpf(qArg, d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsArgusIsf with the held arrays and options, and its own q.
+func (d StatsArgusFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsArgusIsf(qArg, d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsArgusMean with the held arrays and options.
+func (d StatsArgusFrozen) Mean() (Outputs, error) {
+	return StatsArgusMean(d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsArgusVar with the held arrays and options.
+func (d StatsArgusFrozen) Var() (Outputs, error) {
+	return StatsArgusVar(d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsArgusStd with the held arrays and options.
+func (d StatsArgusFrozen) Std() (Outputs, error) {
+	return StatsArgusStd(d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsArgusMedian with the held arrays and options.
+func (d StatsArgusFrozen) Median() (Outputs, error) {
+	return StatsArgusMedian(d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsArgusSupport with the held arrays and options.
+func (d StatsArgusFrozen) Support() (Outputs, error) {
+	return StatsArgusSupport(d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsArgusInterval with the held arrays and options, and its own confidence.
+func (d StatsArgusFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsArgusInterval(confidenceArg, d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsArgusStats with the held arrays and options, and its own moments.
+func (d StatsArgusFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsArgusStats(d.chi_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsArgusMoment with the held arrays and options, and its own order.
+func (d StatsArgusFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsArgusMoment(orderArg, d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsArgusEntropy with the held arrays and options.
+func (d StatsArgusFrozen) Entropy() (Outputs, error) {
+	return StatsArgusEntropy(d.chi_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsArgusExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsArgusFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsArgusExpect(d.chi_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsArgusRvs with the held arrays and options, and its own size, random_state.
+func (d StatsArgusFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsArgusRvs(d.chi_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsArgusFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("argus"))}, d.opts_...)
+	return StatsMakeDistribution(d.chi_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsBernoulliFrozen is the frozen form of stats.bernoulli (scipy.stats' frozen distribution): it holds the arrays p, loc and the options, and each method is the stats.bernoulli wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsBernoulliFrozen struct {
+	p_    Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsBernoulli freezes stats.bernoulli: StatsBernoulli(p, loc, opts...) holds them (nil: an array not given).
+func StatsBernoulli(pArg Array, locArg Array, opts ...Option) StatsBernoulliFrozen {
+	return StatsBernoulliFrozen{p_: pArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsBernoulliPmf with the held arrays and options, and its own k.
+func (d StatsBernoulliFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsBernoulliPmf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsBernoulliLogpmf with the held arrays and options, and its own k.
+func (d StatsBernoulliFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsBernoulliLogpmf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsBernoulliCdf with the held arrays and options, and its own k.
+func (d StatsBernoulliFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsBernoulliCdf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsBernoulliSf with the held arrays and options, and its own k.
+func (d StatsBernoulliFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsBernoulliSf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsBernoulliPpf with the held arrays and options, and its own q.
+func (d StatsBernoulliFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsBernoulliPpf(qArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsBernoulliMean with the held arrays and options.
+func (d StatsBernoulliFrozen) Mean() (Outputs, error) {
+	return StatsBernoulliMean(d.p_, d.loc_, d.opts_...)
+}
+
+// Var is StatsBernoulliVar with the held arrays and options.
+func (d StatsBernoulliFrozen) Var() (Outputs, error) {
+	return StatsBernoulliVar(d.p_, d.loc_, d.opts_...)
+}
+
+// Std is StatsBernoulliStd with the held arrays and options.
+func (d StatsBernoulliFrozen) Std() (Outputs, error) {
+	return StatsBernoulliStd(d.p_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsBernoulliStats with the held arrays and options, and its own moments.
+func (d StatsBernoulliFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsBernoulliStats(d.p_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsBernoulliFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("bernoulli"))}, d.opts_...)
+	return StatsMakeDistribution(d.p_, nil, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsBetaFrozen is the frozen form of stats.beta (scipy.stats' frozen distribution): it holds the arrays a, b, loc, scale and the options, and each method is the stats.beta wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsBetaFrozen struct {
+	a_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsBeta freezes stats.beta: StatsBeta(a, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsBeta(aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsBetaFrozen {
+	return StatsBetaFrozen{a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Cdf is StatsBetaCdf with the held arrays and options, and its own x.
+func (d StatsBetaFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsBetaCdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsBetaSf with the held arrays and options, and its own x.
+func (d StatsBetaFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsBetaSf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsBetaLogcdf with the held arrays and options, and its own x.
+func (d StatsBetaFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsBetaLogcdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsBetaLogsf with the held arrays and options, and its own x.
+func (d StatsBetaFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsBetaLogsf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsBetaPpf with the held arrays and options, and its own q.
+func (d StatsBetaFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsBetaPpf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsBetaIsf with the held arrays and options, and its own q.
+func (d StatsBetaFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsBetaIsf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Pdf is StatsBetaPdf with the held arrays and options, and its own x.
+func (d StatsBetaFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsBetaPdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsBetaLogpdf with the held arrays and options, and its own x.
+func (d StatsBetaFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsBetaLogpdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsBetaMean with the held arrays and options.
+func (d StatsBetaFrozen) Mean() (Outputs, error) {
+	return StatsBetaMean(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsBetaVar with the held arrays and options.
+func (d StatsBetaFrozen) Var() (Outputs, error) {
+	return StatsBetaVar(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsBetaStd with the held arrays and options.
+func (d StatsBetaFrozen) Std() (Outputs, error) {
+	return StatsBetaStd(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsBetaMedian with the held arrays and options.
+func (d StatsBetaFrozen) Median() (Outputs, error) {
+	return StatsBetaMedian(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsBetaSupport with the held arrays and options.
+func (d StatsBetaFrozen) Support() (Outputs, error) {
+	return StatsBetaSupport(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsBetaInterval with the held arrays and options, and its own confidence.
+func (d StatsBetaFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsBetaInterval(confidenceArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsBetaStats with the held arrays and options, and its own moments.
+func (d StatsBetaFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsBetaStats(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsBetaMoment with the held arrays and options, and its own order.
+func (d StatsBetaFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsBetaMoment(orderArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsBetaEntropy with the held arrays and options.
+func (d StatsBetaFrozen) Entropy() (Outputs, error) {
+	return StatsBetaEntropy(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsBetaExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsBetaFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsBetaExpect(d.a_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsBetaRvs with the held arrays and options, and its own size, random_state.
+func (d StatsBetaFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsBetaRvs(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsBetaFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("beta"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.b_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsBetabinomFrozen is the frozen form of stats.betabinom (scipy.stats' frozen distribution): it holds the arrays n, a, b, loc and the options, and each method is the stats.betabinom wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsBetabinomFrozen struct {
+	n_    Array
+	a_    Array
+	b_    Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsBetabinom freezes stats.betabinom: StatsBetabinom(n, a, b, loc, opts...) holds them (nil: an array not given).
+func StatsBetabinom(nArg Array, aArg Array, bArg Array, locArg Array, opts ...Option) StatsBetabinomFrozen {
+	return StatsBetabinomFrozen{n_: nArg, a_: aArg, b_: bArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsBetabinomPmf with the held arrays and options, and its own k.
+func (d StatsBetabinomFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsBetabinomPmf(kArg, d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsBetabinomLogpmf with the held arrays and options, and its own k.
+func (d StatsBetabinomFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsBetabinomLogpmf(kArg, d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsBetabinomCdf with the held arrays and options, and its own k.
+func (d StatsBetabinomFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsBetabinomCdf(kArg, d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsBetabinomSf with the held arrays and options, and its own k.
+func (d StatsBetabinomFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsBetabinomSf(kArg, d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsBetabinomPpf with the held arrays and options, and its own q.
+func (d StatsBetabinomFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsBetabinomPpf(qArg, d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsBetabinomMean with the held arrays and options.
+func (d StatsBetabinomFrozen) Mean() (Outputs, error) {
+	return StatsBetabinomMean(d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Var is StatsBetabinomVar with the held arrays and options.
+func (d StatsBetabinomFrozen) Var() (Outputs, error) {
+	return StatsBetabinomVar(d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Std is StatsBetabinomStd with the held arrays and options.
+func (d StatsBetabinomFrozen) Std() (Outputs, error) {
+	return StatsBetabinomStd(d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsBetabinomStats with the held arrays and options, and its own moments.
+func (d StatsBetabinomFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsBetabinomStats(d.n_, d.a_, d.b_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsBetabinomFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("betabinom"))}, d.opts_...)
+	return StatsMakeDistribution(d.n_, d.a_, d.b_, nil, d.loc_, nil, opts...)
+}
+
+// StatsBetanbinomFrozen is the frozen form of stats.betanbinom (scipy.stats' frozen distribution): it holds the arrays n, a, b, loc and the options, and each method is the stats.betanbinom wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsBetanbinomFrozen struct {
+	n_    Array
+	a_    Array
+	b_    Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsBetanbinom freezes stats.betanbinom: StatsBetanbinom(n, a, b, loc, opts...) holds them (nil: an array not given).
+func StatsBetanbinom(nArg Array, aArg Array, bArg Array, locArg Array, opts ...Option) StatsBetanbinomFrozen {
+	return StatsBetanbinomFrozen{n_: nArg, a_: aArg, b_: bArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsBetanbinomPmf with the held arrays and options, and its own k.
+func (d StatsBetanbinomFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsBetanbinomPmf(kArg, d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsBetanbinomLogpmf with the held arrays and options, and its own k.
+func (d StatsBetanbinomFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsBetanbinomLogpmf(kArg, d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsBetanbinomCdf with the held arrays and options, and its own k.
+func (d StatsBetanbinomFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsBetanbinomCdf(kArg, d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsBetanbinomSf with the held arrays and options, and its own k.
+func (d StatsBetanbinomFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsBetanbinomSf(kArg, d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsBetanbinomPpf with the held arrays and options, and its own q.
+func (d StatsBetanbinomFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsBetanbinomPpf(qArg, d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsBetanbinomMean with the held arrays and options.
+func (d StatsBetanbinomFrozen) Mean() (Outputs, error) {
+	return StatsBetanbinomMean(d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Var is StatsBetanbinomVar with the held arrays and options.
+func (d StatsBetanbinomFrozen) Var() (Outputs, error) {
+	return StatsBetanbinomVar(d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Std is StatsBetanbinomStd with the held arrays and options.
+func (d StatsBetanbinomFrozen) Std() (Outputs, error) {
+	return StatsBetanbinomStd(d.n_, d.a_, d.b_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsBetanbinomStats with the held arrays and options, and its own moments.
+func (d StatsBetanbinomFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsBetanbinomStats(d.n_, d.a_, d.b_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsBetanbinomFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("betanbinom"))}, d.opts_...)
+	return StatsMakeDistribution(d.n_, d.a_, d.b_, nil, d.loc_, nil, opts...)
+}
+
+// StatsBetaprimeFrozen is the frozen form of stats.betaprime (scipy.stats' frozen distribution): it holds the arrays a, b, loc, scale and the options, and each method is the stats.betaprime wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsBetaprimeFrozen struct {
+	a_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsBetaprime freezes stats.betaprime: StatsBetaprime(a, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsBetaprime(aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsBetaprimeFrozen {
+	return StatsBetaprimeFrozen{a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsBetaprimePdf with the held arrays and options, and its own x.
+func (d StatsBetaprimeFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsBetaprimePdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsBetaprimeLogpdf with the held arrays and options, and its own x.
+func (d StatsBetaprimeFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsBetaprimeLogpdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsBetaprimeCdf with the held arrays and options, and its own x.
+func (d StatsBetaprimeFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsBetaprimeCdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsBetaprimeLogcdf with the held arrays and options, and its own x.
+func (d StatsBetaprimeFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsBetaprimeLogcdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsBetaprimeSf with the held arrays and options, and its own x.
+func (d StatsBetaprimeFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsBetaprimeSf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsBetaprimeLogsf with the held arrays and options, and its own x.
+func (d StatsBetaprimeFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsBetaprimeLogsf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsBetaprimePpf with the held arrays and options, and its own q.
+func (d StatsBetaprimeFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsBetaprimePpf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsBetaprimeIsf with the held arrays and options, and its own q.
+func (d StatsBetaprimeFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsBetaprimeIsf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsBetaprimeMean with the held arrays and options.
+func (d StatsBetaprimeFrozen) Mean() (Outputs, error) {
+	return StatsBetaprimeMean(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsBetaprimeVar with the held arrays and options.
+func (d StatsBetaprimeFrozen) Var() (Outputs, error) {
+	return StatsBetaprimeVar(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsBetaprimeStd with the held arrays and options.
+func (d StatsBetaprimeFrozen) Std() (Outputs, error) {
+	return StatsBetaprimeStd(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsBetaprimeMedian with the held arrays and options.
+func (d StatsBetaprimeFrozen) Median() (Outputs, error) {
+	return StatsBetaprimeMedian(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsBetaprimeSupport with the held arrays and options.
+func (d StatsBetaprimeFrozen) Support() (Outputs, error) {
+	return StatsBetaprimeSupport(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsBetaprimeInterval with the held arrays and options, and its own confidence.
+func (d StatsBetaprimeFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsBetaprimeInterval(confidenceArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsBetaprimeStats with the held arrays and options, and its own moments.
+func (d StatsBetaprimeFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsBetaprimeStats(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsBetaprimeMoment with the held arrays and options, and its own order.
+func (d StatsBetaprimeFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsBetaprimeMoment(orderArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsBetaprimeEntropy with the held arrays and options.
+func (d StatsBetaprimeFrozen) Entropy() (Outputs, error) {
+	return StatsBetaprimeEntropy(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsBetaprimeExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsBetaprimeFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsBetaprimeExpect(d.a_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsBetaprimeRvs with the held arrays and options, and its own size, random_state.
+func (d StatsBetaprimeFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsBetaprimeRvs(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsBetaprimeFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("betaprime"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.b_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsBinomFrozen is the frozen form of stats.binom (scipy.stats' frozen distribution): it holds the arrays n, p, loc and the options, and each method is the stats.binom wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsBinomFrozen struct {
+	n_    Array
+	p_    Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsBinom freezes stats.binom: StatsBinom(n, p, loc, opts...) holds them (nil: an array not given).
+func StatsBinom(nArg Array, pArg Array, locArg Array, opts ...Option) StatsBinomFrozen {
+	return StatsBinomFrozen{n_: nArg, p_: pArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsBinomPmf with the held arrays and options, and its own k.
+func (d StatsBinomFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsBinomPmf(kArg, d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsBinomLogpmf with the held arrays and options, and its own k.
+func (d StatsBinomFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsBinomLogpmf(kArg, d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsBinomCdf with the held arrays and options, and its own k.
+func (d StatsBinomFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsBinomCdf(kArg, d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsBinomSf with the held arrays and options, and its own k.
+func (d StatsBinomFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsBinomSf(kArg, d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsBinomPpf with the held arrays and options, and its own q.
+func (d StatsBinomFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsBinomPpf(qArg, d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsBinomMean with the held arrays and options.
+func (d StatsBinomFrozen) Mean() (Outputs, error) {
+	return StatsBinomMean(d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Var is StatsBinomVar with the held arrays and options.
+func (d StatsBinomFrozen) Var() (Outputs, error) {
+	return StatsBinomVar(d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Std is StatsBinomStd with the held arrays and options.
+func (d StatsBinomFrozen) Std() (Outputs, error) {
+	return StatsBinomStd(d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsBinomStats with the held arrays and options, and its own moments.
+func (d StatsBinomFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsBinomStats(d.n_, d.p_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsBinomFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("binom"))}, d.opts_...)
+	return StatsMakeDistribution(d.n_, d.p_, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsBoltzmannFrozen is the frozen form of stats.boltzmann (scipy.stats' frozen distribution): it holds the arrays lambda_, N, loc and the options, and each method is the stats.boltzmann wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsBoltzmannFrozen struct {
+	lambda_ Array
+	n_      Array
+	loc_    Array
+	opts_   []Option
+}
+
+// StatsBoltzmann freezes stats.boltzmann: StatsBoltzmann(lambda_, N, loc, opts...) holds them (nil: an array not given).
+func StatsBoltzmann(lambdaArg Array, nArg Array, locArg Array, opts ...Option) StatsBoltzmannFrozen {
+	return StatsBoltzmannFrozen{lambda_: lambdaArg, n_: nArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsBoltzmannPmf with the held arrays and options, and its own k.
+func (d StatsBoltzmannFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsBoltzmannPmf(kArg, d.lambda_, d.n_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsBoltzmannLogpmf with the held arrays and options, and its own k.
+func (d StatsBoltzmannFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsBoltzmannLogpmf(kArg, d.lambda_, d.n_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsBoltzmannCdf with the held arrays and options, and its own k.
+func (d StatsBoltzmannFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsBoltzmannCdf(kArg, d.lambda_, d.n_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsBoltzmannSf with the held arrays and options, and its own k.
+func (d StatsBoltzmannFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsBoltzmannSf(kArg, d.lambda_, d.n_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsBoltzmannPpf with the held arrays and options, and its own q.
+func (d StatsBoltzmannFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsBoltzmannPpf(qArg, d.lambda_, d.n_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsBoltzmannMean with the held arrays and options.
+func (d StatsBoltzmannFrozen) Mean() (Outputs, error) {
+	return StatsBoltzmannMean(d.lambda_, d.n_, d.loc_, d.opts_...)
+}
+
+// Var is StatsBoltzmannVar with the held arrays and options.
+func (d StatsBoltzmannFrozen) Var() (Outputs, error) {
+	return StatsBoltzmannVar(d.lambda_, d.n_, d.loc_, d.opts_...)
+}
+
+// Std is StatsBoltzmannStd with the held arrays and options.
+func (d StatsBoltzmannFrozen) Std() (Outputs, error) {
+	return StatsBoltzmannStd(d.lambda_, d.n_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsBoltzmannStats with the held arrays and options, and its own moments.
+func (d StatsBoltzmannFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsBoltzmannStats(d.lambda_, d.n_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsBoltzmannFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("boltzmann"))}, d.opts_...)
+	return StatsMakeDistribution(d.lambda_, d.n_, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsBradfordFrozen is the frozen form of stats.bradford (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.bradford wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsBradfordFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsBradford freezes stats.bradford: StatsBradford(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsBradford(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsBradfordFrozen {
+	return StatsBradfordFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsBradfordPdf with the held arrays and options, and its own x.
+func (d StatsBradfordFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsBradfordPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsBradfordLogpdf with the held arrays and options, and its own x.
+func (d StatsBradfordFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsBradfordLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsBradfordCdf with the held arrays and options, and its own x.
+func (d StatsBradfordFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsBradfordCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsBradfordLogcdf with the held arrays and options, and its own x.
+func (d StatsBradfordFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsBradfordLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsBradfordSf with the held arrays and options, and its own x.
+func (d StatsBradfordFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsBradfordSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsBradfordLogsf with the held arrays and options, and its own x.
+func (d StatsBradfordFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsBradfordLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsBradfordPpf with the held arrays and options, and its own q.
+func (d StatsBradfordFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsBradfordPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsBradfordIsf with the held arrays and options, and its own q.
+func (d StatsBradfordFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsBradfordIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsBradfordMean with the held arrays and options.
+func (d StatsBradfordFrozen) Mean() (Outputs, error) {
+	return StatsBradfordMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsBradfordVar with the held arrays and options.
+func (d StatsBradfordFrozen) Var() (Outputs, error) {
+	return StatsBradfordVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsBradfordStd with the held arrays and options.
+func (d StatsBradfordFrozen) Std() (Outputs, error) {
+	return StatsBradfordStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsBradfordMedian with the held arrays and options.
+func (d StatsBradfordFrozen) Median() (Outputs, error) {
+	return StatsBradfordMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsBradfordSupport with the held arrays and options.
+func (d StatsBradfordFrozen) Support() (Outputs, error) {
+	return StatsBradfordSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsBradfordInterval with the held arrays and options, and its own confidence.
+func (d StatsBradfordFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsBradfordInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsBradfordStats with the held arrays and options, and its own moments.
+func (d StatsBradfordFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsBradfordStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsBradfordMoment with the held arrays and options, and its own order.
+func (d StatsBradfordFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsBradfordMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsBradfordEntropy with the held arrays and options.
+func (d StatsBradfordFrozen) Entropy() (Outputs, error) {
+	return StatsBradfordEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsBradfordExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsBradfordFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsBradfordExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsBradfordRvs with the held arrays and options, and its own size, random_state.
+func (d StatsBradfordFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsBradfordRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsBradfordFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("bradford"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsBurrFrozen is the frozen form of stats.burr (scipy.stats' frozen distribution): it holds the arrays c, d, loc, scale and the options, and each method is the stats.burr wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsBurrFrozen struct {
+	c_     Array
+	d_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsBurr freezes stats.burr: StatsBurr(c, d, loc, scale, opts...) holds them (nil: an array not given).
+func StatsBurr(cArg Array, dArg Array, locArg Array, scaleArg Array, opts ...Option) StatsBurrFrozen {
+	return StatsBurrFrozen{c_: cArg, d_: dArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsBurrPdf with the held arrays and options, and its own x.
+func (d StatsBurrFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsBurrPdf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsBurrLogpdf with the held arrays and options, and its own x.
+func (d StatsBurrFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsBurrLogpdf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsBurrCdf with the held arrays and options, and its own x.
+func (d StatsBurrFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsBurrCdf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsBurrLogcdf with the held arrays and options, and its own x.
+func (d StatsBurrFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsBurrLogcdf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsBurrSf with the held arrays and options, and its own x.
+func (d StatsBurrFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsBurrSf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsBurrLogsf with the held arrays and options, and its own x.
+func (d StatsBurrFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsBurrLogsf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsBurrPpf with the held arrays and options, and its own q.
+func (d StatsBurrFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsBurrPpf(qArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsBurrIsf with the held arrays and options, and its own q.
+func (d StatsBurrFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsBurrIsf(qArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsBurrMean with the held arrays and options.
+func (d StatsBurrFrozen) Mean() (Outputs, error) {
+	return StatsBurrMean(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsBurrVar with the held arrays and options.
+func (d StatsBurrFrozen) Var() (Outputs, error) {
+	return StatsBurrVar(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsBurrStd with the held arrays and options.
+func (d StatsBurrFrozen) Std() (Outputs, error) {
+	return StatsBurrStd(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsBurrMedian with the held arrays and options.
+func (d StatsBurrFrozen) Median() (Outputs, error) {
+	return StatsBurrMedian(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsBurrSupport with the held arrays and options.
+func (d StatsBurrFrozen) Support() (Outputs, error) {
+	return StatsBurrSupport(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsBurrInterval with the held arrays and options, and its own confidence.
+func (d StatsBurrFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsBurrInterval(confidenceArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsBurrStats with the held arrays and options, and its own moments.
+func (d StatsBurrFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsBurrStats(d.c_, d.d_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsBurrMoment with the held arrays and options, and its own order.
+func (d StatsBurrFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsBurrMoment(orderArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsBurrEntropy with the held arrays and options.
+func (d StatsBurrFrozen) Entropy() (Outputs, error) {
+	return StatsBurrEntropy(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsBurrExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsBurrFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsBurrExpect(d.c_, d.d_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsBurrRvs with the held arrays and options, and its own size, random_state.
+func (d StatsBurrFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsBurrRvs(d.c_, d.d_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsBurrFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("burr"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, d.d_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsBurr12Frozen is the frozen form of stats.burr12 (scipy.stats' frozen distribution): it holds the arrays c, d, loc, scale and the options, and each method is the stats.burr12 wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsBurr12Frozen struct {
+	c_     Array
+	d_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsBurr12 freezes stats.burr12: StatsBurr12(c, d, loc, scale, opts...) holds them (nil: an array not given).
+func StatsBurr12(cArg Array, dArg Array, locArg Array, scaleArg Array, opts ...Option) StatsBurr12Frozen {
+	return StatsBurr12Frozen{c_: cArg, d_: dArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsBurr12Pdf with the held arrays and options, and its own x.
+func (d StatsBurr12Frozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsBurr12Pdf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsBurr12Logpdf with the held arrays and options, and its own x.
+func (d StatsBurr12Frozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsBurr12Logpdf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsBurr12Cdf with the held arrays and options, and its own x.
+func (d StatsBurr12Frozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsBurr12Cdf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsBurr12Logcdf with the held arrays and options, and its own x.
+func (d StatsBurr12Frozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsBurr12Logcdf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsBurr12Sf with the held arrays and options, and its own x.
+func (d StatsBurr12Frozen) Sf(xArg Array) (Outputs, error) {
+	return StatsBurr12Sf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsBurr12Logsf with the held arrays and options, and its own x.
+func (d StatsBurr12Frozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsBurr12Logsf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsBurr12Ppf with the held arrays and options, and its own q.
+func (d StatsBurr12Frozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsBurr12Ppf(qArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsBurr12Isf with the held arrays and options, and its own q.
+func (d StatsBurr12Frozen) Isf(qArg Array) (Outputs, error) {
+	return StatsBurr12Isf(qArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsBurr12Mean with the held arrays and options.
+func (d StatsBurr12Frozen) Mean() (Outputs, error) {
+	return StatsBurr12Mean(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsBurr12Var with the held arrays and options.
+func (d StatsBurr12Frozen) Var() (Outputs, error) {
+	return StatsBurr12Var(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsBurr12Std with the held arrays and options.
+func (d StatsBurr12Frozen) Std() (Outputs, error) {
+	return StatsBurr12Std(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsBurr12Median with the held arrays and options.
+func (d StatsBurr12Frozen) Median() (Outputs, error) {
+	return StatsBurr12Median(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsBurr12Support with the held arrays and options.
+func (d StatsBurr12Frozen) Support() (Outputs, error) {
+	return StatsBurr12Support(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsBurr12Interval with the held arrays and options, and its own confidence.
+func (d StatsBurr12Frozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsBurr12Interval(confidenceArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsBurr12Stats with the held arrays and options, and its own moments.
+func (d StatsBurr12Frozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsBurr12Stats(d.c_, d.d_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsBurr12Moment with the held arrays and options, and its own order.
+func (d StatsBurr12Frozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsBurr12Moment(orderArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsBurr12Entropy with the held arrays and options.
+func (d StatsBurr12Frozen) Entropy() (Outputs, error) {
+	return StatsBurr12Entropy(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsBurr12Expect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsBurr12Frozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsBurr12Expect(d.c_, d.d_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsBurr12Rvs with the held arrays and options, and its own size, random_state.
+func (d StatsBurr12Frozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsBurr12Rvs(d.c_, d.d_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsBurr12Frozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("burr12"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, d.d_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsCauchyFrozen is the frozen form of stats.cauchy (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.cauchy wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsCauchyFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsCauchy freezes stats.cauchy: StatsCauchy(loc, scale, opts...) holds them (nil: an array not given).
+func StatsCauchy(locArg Array, scaleArg Array, opts ...Option) StatsCauchyFrozen {
+	return StatsCauchyFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsCauchyPdf with the held arrays and options, and its own x.
+func (d StatsCauchyFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsCauchyPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsCauchyLogpdf with the held arrays and options, and its own x.
+func (d StatsCauchyFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsCauchyLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsCauchyCdf with the held arrays and options, and its own x.
+func (d StatsCauchyFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsCauchyCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsCauchyLogcdf with the held arrays and options, and its own x.
+func (d StatsCauchyFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsCauchyLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsCauchySf with the held arrays and options, and its own x.
+func (d StatsCauchyFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsCauchySf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsCauchyLogsf with the held arrays and options, and its own x.
+func (d StatsCauchyFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsCauchyLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsCauchyPpf with the held arrays and options, and its own q.
+func (d StatsCauchyFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsCauchyPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsCauchyIsf with the held arrays and options, and its own q.
+func (d StatsCauchyFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsCauchyIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsCauchyMean with the held arrays and options.
+func (d StatsCauchyFrozen) Mean() (Outputs, error) {
+	return StatsCauchyMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsCauchyVar with the held arrays and options.
+func (d StatsCauchyFrozen) Var() (Outputs, error) {
+	return StatsCauchyVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsCauchyStd with the held arrays and options.
+func (d StatsCauchyFrozen) Std() (Outputs, error) {
+	return StatsCauchyStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsCauchyMedian with the held arrays and options.
+func (d StatsCauchyFrozen) Median() (Outputs, error) {
+	return StatsCauchyMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsCauchySupport with the held arrays and options.
+func (d StatsCauchyFrozen) Support() (Outputs, error) {
+	return StatsCauchySupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsCauchyInterval with the held arrays and options, and its own confidence.
+func (d StatsCauchyFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsCauchyInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsCauchyStats with the held arrays and options, and its own moments.
+func (d StatsCauchyFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsCauchyStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsCauchyMoment with the held arrays and options, and its own order.
+func (d StatsCauchyFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsCauchyMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsCauchyEntropy with the held arrays and options.
+func (d StatsCauchyFrozen) Entropy() (Outputs, error) {
+	return StatsCauchyEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsCauchyExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsCauchyFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsCauchyExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsCauchyRvs with the held arrays and options, and its own size, random_state.
+func (d StatsCauchyFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsCauchyRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsCauchyFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("cauchy"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsChiFrozen is the frozen form of stats.chi (scipy.stats' frozen distribution): it holds the arrays df, loc, scale and the options, and each method is the stats.chi wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsChiFrozen struct {
+	df_    Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsChi freezes stats.chi: StatsChi(df, loc, scale, opts...) holds them (nil: an array not given).
+func StatsChi(dfArg Array, locArg Array, scaleArg Array, opts ...Option) StatsChiFrozen {
+	return StatsChiFrozen{df_: dfArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsChiPdf with the held arrays and options, and its own x.
+func (d StatsChiFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsChiPdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsChiLogpdf with the held arrays and options, and its own x.
+func (d StatsChiFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsChiLogpdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsChiCdf with the held arrays and options, and its own x.
+func (d StatsChiFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsChiCdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsChiLogcdf with the held arrays and options, and its own x.
+func (d StatsChiFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsChiLogcdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsChiSf with the held arrays and options, and its own x.
+func (d StatsChiFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsChiSf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsChiLogsf with the held arrays and options, and its own x.
+func (d StatsChiFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsChiLogsf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsChiPpf with the held arrays and options, and its own q.
+func (d StatsChiFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsChiPpf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsChiIsf with the held arrays and options, and its own q.
+func (d StatsChiFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsChiIsf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsChiMean with the held arrays and options.
+func (d StatsChiFrozen) Mean() (Outputs, error) {
+	return StatsChiMean(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsChiVar with the held arrays and options.
+func (d StatsChiFrozen) Var() (Outputs, error) {
+	return StatsChiVar(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsChiStd with the held arrays and options.
+func (d StatsChiFrozen) Std() (Outputs, error) {
+	return StatsChiStd(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsChiMedian with the held arrays and options.
+func (d StatsChiFrozen) Median() (Outputs, error) {
+	return StatsChiMedian(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsChiSupport with the held arrays and options.
+func (d StatsChiFrozen) Support() (Outputs, error) {
+	return StatsChiSupport(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsChiInterval with the held arrays and options, and its own confidence.
+func (d StatsChiFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsChiInterval(confidenceArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsChiStats with the held arrays and options, and its own moments.
+func (d StatsChiFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsChiStats(d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsChiMoment with the held arrays and options, and its own order.
+func (d StatsChiFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsChiMoment(orderArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsChiEntropy with the held arrays and options.
+func (d StatsChiFrozen) Entropy() (Outputs, error) {
+	return StatsChiEntropy(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsChiExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsChiFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsChiExpect(d.df_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsChiRvs with the held arrays and options, and its own size, random_state.
+func (d StatsChiFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsChiRvs(d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsChiFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("chi"))}, d.opts_...)
+	return StatsMakeDistribution(d.df_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsChi2Frozen is the frozen form of stats.chi2 (scipy.stats' frozen distribution): it holds the arrays df, loc, scale and the options, and each method is the stats.chi2 wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsChi2Frozen struct {
+	df_    Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsChi2 freezes stats.chi2: StatsChi2(df, loc, scale, opts...) holds them (nil: an array not given).
+func StatsChi2(dfArg Array, locArg Array, scaleArg Array, opts ...Option) StatsChi2Frozen {
+	return StatsChi2Frozen{df_: dfArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Cdf is StatsChi2Cdf with the held arrays and options, and its own x.
+func (d StatsChi2Frozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsChi2Cdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsChi2Sf with the held arrays and options, and its own x.
+func (d StatsChi2Frozen) Sf(xArg Array) (Outputs, error) {
+	return StatsChi2Sf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsChi2Logcdf with the held arrays and options, and its own x.
+func (d StatsChi2Frozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsChi2Logcdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsChi2Logsf with the held arrays and options, and its own x.
+func (d StatsChi2Frozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsChi2Logsf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsChi2Ppf with the held arrays and options, and its own q.
+func (d StatsChi2Frozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsChi2Ppf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsChi2Isf with the held arrays and options, and its own q.
+func (d StatsChi2Frozen) Isf(qArg Array) (Outputs, error) {
+	return StatsChi2Isf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Pdf is StatsChi2Pdf with the held arrays and options, and its own x.
+func (d StatsChi2Frozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsChi2Pdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsChi2Logpdf with the held arrays and options, and its own x.
+func (d StatsChi2Frozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsChi2Logpdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsChi2Mean with the held arrays and options.
+func (d StatsChi2Frozen) Mean() (Outputs, error) {
+	return StatsChi2Mean(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsChi2Var with the held arrays and options.
+func (d StatsChi2Frozen) Var() (Outputs, error) {
+	return StatsChi2Var(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsChi2Std with the held arrays and options.
+func (d StatsChi2Frozen) Std() (Outputs, error) {
+	return StatsChi2Std(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsChi2Median with the held arrays and options.
+func (d StatsChi2Frozen) Median() (Outputs, error) {
+	return StatsChi2Median(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsChi2Support with the held arrays and options.
+func (d StatsChi2Frozen) Support() (Outputs, error) {
+	return StatsChi2Support(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsChi2Interval with the held arrays and options, and its own confidence.
+func (d StatsChi2Frozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsChi2Interval(confidenceArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsChi2Stats with the held arrays and options, and its own moments.
+func (d StatsChi2Frozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsChi2Stats(d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsChi2Moment with the held arrays and options, and its own order.
+func (d StatsChi2Frozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsChi2Moment(orderArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsChi2Entropy with the held arrays and options.
+func (d StatsChi2Frozen) Entropy() (Outputs, error) {
+	return StatsChi2Entropy(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsChi2Expect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsChi2Frozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsChi2Expect(d.df_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsChi2Rvs with the held arrays and options, and its own size, random_state.
+func (d StatsChi2Frozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsChi2Rvs(d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsChi2Frozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("chi2"))}, d.opts_...)
+	return StatsMakeDistribution(d.df_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsCosineFrozen is the frozen form of stats.cosine (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.cosine wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsCosineFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsCosine freezes stats.cosine: StatsCosine(loc, scale, opts...) holds them (nil: an array not given).
+func StatsCosine(locArg Array, scaleArg Array, opts ...Option) StatsCosineFrozen {
+	return StatsCosineFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsCosinePdf with the held arrays and options, and its own x.
+func (d StatsCosineFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsCosinePdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsCosineLogpdf with the held arrays and options, and its own x.
+func (d StatsCosineFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsCosineLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsCosineCdf with the held arrays and options, and its own x.
+func (d StatsCosineFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsCosineCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsCosineLogcdf with the held arrays and options, and its own x.
+func (d StatsCosineFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsCosineLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsCosineSf with the held arrays and options, and its own x.
+func (d StatsCosineFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsCosineSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsCosineLogsf with the held arrays and options, and its own x.
+func (d StatsCosineFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsCosineLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsCosinePpf with the held arrays and options, and its own q.
+func (d StatsCosineFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsCosinePpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsCosineIsf with the held arrays and options, and its own q.
+func (d StatsCosineFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsCosineIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsCosineMean with the held arrays and options.
+func (d StatsCosineFrozen) Mean() (Outputs, error) {
+	return StatsCosineMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsCosineVar with the held arrays and options.
+func (d StatsCosineFrozen) Var() (Outputs, error) {
+	return StatsCosineVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsCosineStd with the held arrays and options.
+func (d StatsCosineFrozen) Std() (Outputs, error) {
+	return StatsCosineStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsCosineMedian with the held arrays and options.
+func (d StatsCosineFrozen) Median() (Outputs, error) {
+	return StatsCosineMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsCosineSupport with the held arrays and options.
+func (d StatsCosineFrozen) Support() (Outputs, error) {
+	return StatsCosineSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsCosineInterval with the held arrays and options, and its own confidence.
+func (d StatsCosineFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsCosineInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsCosineStats with the held arrays and options, and its own moments.
+func (d StatsCosineFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsCosineStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsCosineMoment with the held arrays and options, and its own order.
+func (d StatsCosineFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsCosineMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsCosineEntropy with the held arrays and options.
+func (d StatsCosineFrozen) Entropy() (Outputs, error) {
+	return StatsCosineEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsCosineExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsCosineFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsCosineExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsCosineRvs with the held arrays and options, and its own size, random_state.
+func (d StatsCosineFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsCosineRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsCosineFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("cosine"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsCrystalballFrozen is the frozen form of stats.crystalball (scipy.stats' frozen distribution): it holds the arrays beta, m, loc, scale and the options, and each method is the stats.crystalball wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsCrystalballFrozen struct {
+	beta_  Array
+	m_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsCrystalball freezes stats.crystalball: StatsCrystalball(beta, m, loc, scale, opts...) holds them (nil: an array not given).
+func StatsCrystalball(betaArg Array, mArg Array, locArg Array, scaleArg Array, opts ...Option) StatsCrystalballFrozen {
+	return StatsCrystalballFrozen{beta_: betaArg, m_: mArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsCrystalballPdf with the held arrays and options, and its own x.
+func (d StatsCrystalballFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsCrystalballPdf(xArg, d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsCrystalballLogpdf with the held arrays and options, and its own x.
+func (d StatsCrystalballFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsCrystalballLogpdf(xArg, d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsCrystalballCdf with the held arrays and options, and its own x.
+func (d StatsCrystalballFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsCrystalballCdf(xArg, d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsCrystalballLogcdf with the held arrays and options, and its own x.
+func (d StatsCrystalballFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsCrystalballLogcdf(xArg, d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsCrystalballSf with the held arrays and options, and its own x.
+func (d StatsCrystalballFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsCrystalballSf(xArg, d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsCrystalballLogsf with the held arrays and options, and its own x.
+func (d StatsCrystalballFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsCrystalballLogsf(xArg, d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsCrystalballPpf with the held arrays and options, and its own q.
+func (d StatsCrystalballFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsCrystalballPpf(qArg, d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsCrystalballIsf with the held arrays and options, and its own q.
+func (d StatsCrystalballFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsCrystalballIsf(qArg, d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsCrystalballMean with the held arrays and options.
+func (d StatsCrystalballFrozen) Mean() (Outputs, error) {
+	return StatsCrystalballMean(d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsCrystalballVar with the held arrays and options.
+func (d StatsCrystalballFrozen) Var() (Outputs, error) {
+	return StatsCrystalballVar(d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsCrystalballStd with the held arrays and options.
+func (d StatsCrystalballFrozen) Std() (Outputs, error) {
+	return StatsCrystalballStd(d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsCrystalballMedian with the held arrays and options.
+func (d StatsCrystalballFrozen) Median() (Outputs, error) {
+	return StatsCrystalballMedian(d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsCrystalballSupport with the held arrays and options.
+func (d StatsCrystalballFrozen) Support() (Outputs, error) {
+	return StatsCrystalballSupport(d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsCrystalballInterval with the held arrays and options, and its own confidence.
+func (d StatsCrystalballFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsCrystalballInterval(confidenceArg, d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsCrystalballStats with the held arrays and options, and its own moments.
+func (d StatsCrystalballFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsCrystalballStats(d.beta_, d.m_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsCrystalballMoment with the held arrays and options, and its own order.
+func (d StatsCrystalballFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsCrystalballMoment(orderArg, d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsCrystalballEntropy with the held arrays and options.
+func (d StatsCrystalballFrozen) Entropy() (Outputs, error) {
+	return StatsCrystalballEntropy(d.beta_, d.m_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsCrystalballExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsCrystalballFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsCrystalballExpect(d.beta_, d.m_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsCrystalballRvs with the held arrays and options, and its own size, random_state.
+func (d StatsCrystalballFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsCrystalballRvs(d.beta_, d.m_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsCrystalballFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("crystalball"))}, d.opts_...)
+	return StatsMakeDistribution(d.beta_, d.m_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsDgammaFrozen is the frozen form of stats.dgamma (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.dgamma wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsDgammaFrozen struct {
+	a_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsDgamma freezes stats.dgamma: StatsDgamma(a, loc, scale, opts...) holds them (nil: an array not given).
+func StatsDgamma(aArg Array, locArg Array, scaleArg Array, opts ...Option) StatsDgammaFrozen {
+	return StatsDgammaFrozen{a_: aArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsDgammaPdf with the held arrays and options, and its own x.
+func (d StatsDgammaFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsDgammaPdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsDgammaLogpdf with the held arrays and options, and its own x.
+func (d StatsDgammaFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsDgammaLogpdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsDgammaCdf with the held arrays and options, and its own x.
+func (d StatsDgammaFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsDgammaCdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsDgammaLogcdf with the held arrays and options, and its own x.
+func (d StatsDgammaFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsDgammaLogcdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsDgammaSf with the held arrays and options, and its own x.
+func (d StatsDgammaFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsDgammaSf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsDgammaLogsf with the held arrays and options, and its own x.
+func (d StatsDgammaFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsDgammaLogsf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsDgammaPpf with the held arrays and options, and its own q.
+func (d StatsDgammaFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsDgammaPpf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsDgammaIsf with the held arrays and options, and its own q.
+func (d StatsDgammaFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsDgammaIsf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsDgammaMean with the held arrays and options.
+func (d StatsDgammaFrozen) Mean() (Outputs, error) {
+	return StatsDgammaMean(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsDgammaVar with the held arrays and options.
+func (d StatsDgammaFrozen) Var() (Outputs, error) {
+	return StatsDgammaVar(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsDgammaStd with the held arrays and options.
+func (d StatsDgammaFrozen) Std() (Outputs, error) {
+	return StatsDgammaStd(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsDgammaMedian with the held arrays and options.
+func (d StatsDgammaFrozen) Median() (Outputs, error) {
+	return StatsDgammaMedian(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsDgammaSupport with the held arrays and options.
+func (d StatsDgammaFrozen) Support() (Outputs, error) {
+	return StatsDgammaSupport(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsDgammaInterval with the held arrays and options, and its own confidence.
+func (d StatsDgammaFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsDgammaInterval(confidenceArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsDgammaStats with the held arrays and options, and its own moments.
+func (d StatsDgammaFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsDgammaStats(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsDgammaMoment with the held arrays and options, and its own order.
+func (d StatsDgammaFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsDgammaMoment(orderArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsDgammaEntropy with the held arrays and options.
+func (d StatsDgammaFrozen) Entropy() (Outputs, error) {
+	return StatsDgammaEntropy(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsDgammaExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsDgammaFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsDgammaExpect(d.a_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsDgammaRvs with the held arrays and options, and its own size, random_state.
+func (d StatsDgammaFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsDgammaRvs(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsDgammaFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("dgamma"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsDirichletFrozen is the frozen form of stats.dirichlet (scipy.stats' frozen distribution): it holds the arrays alpha and the options, and each method is the stats.dirichlet wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsDirichletFrozen struct {
+	alpha_ Array
+	opts_  []Option
+}
+
+// StatsDirichlet freezes stats.dirichlet: StatsDirichlet(alpha, opts...) holds them (nil: an array not given).
+func StatsDirichlet(alphaArg Array, opts ...Option) StatsDirichletFrozen {
+	return StatsDirichletFrozen{alpha_: alphaArg, opts_: opts}
+}
+
+// Pdf is StatsDirichletPdf with the held arrays and options, and its own x.
+func (d StatsDirichletFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsDirichletPdf(xArg, d.alpha_, d.opts_...)
+}
+
+// Logpdf is StatsDirichletLogpdf with the held arrays and options, and its own x.
+func (d StatsDirichletFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsDirichletLogpdf(xArg, d.alpha_, d.opts_...)
+}
+
+// Rvs is StatsDirichletRvs with the held arrays and options, and its own size, random_state.
+func (d StatsDirichletFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsDirichletRvs(d.alpha_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsDirichletEntropy with the held arrays and options.
+func (d StatsDirichletFrozen) Entropy() (Outputs, error) {
+	return StatsDirichletEntropy(d.alpha_, d.opts_...)
+}
+
+// Mean is StatsDirichletMean with the held arrays and options.
+func (d StatsDirichletFrozen) Mean() (Outputs, error) {
+	return StatsDirichletMean(d.alpha_, d.opts_...)
+}
+
+// Var is StatsDirichletVar with the held arrays and options.
+func (d StatsDirichletFrozen) Var() (Outputs, error) {
+	return StatsDirichletVar(d.alpha_, d.opts_...)
+}
+
+// Cov is StatsDirichletCov with the held arrays and options.
+func (d StatsDirichletFrozen) Cov() (Outputs, error) {
+	return StatsDirichletCov(d.alpha_, d.opts_...)
+}
+
+// StatsDirichletMultinomialFrozen is the frozen form of stats.dirichlet_multinomial (scipy.stats' frozen distribution): it holds the arrays alpha, n and the options, and each method is the stats.dirichlet_multinomial wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsDirichletMultinomialFrozen struct {
+	alpha_ Array
+	n_     Array
+	opts_  []Option
+}
+
+// StatsDirichletMultinomial freezes stats.dirichlet_multinomial: StatsDirichletMultinomial(alpha, n, opts...) holds them (nil: an array not given).
+func StatsDirichletMultinomial(alphaArg Array, nArg Array, opts ...Option) StatsDirichletMultinomialFrozen {
+	return StatsDirichletMultinomialFrozen{alpha_: alphaArg, n_: nArg, opts_: opts}
+}
+
+// Pmf is StatsDirichletMultinomialPmf with the held arrays and options, and its own x.
+func (d StatsDirichletMultinomialFrozen) Pmf(xArg Array) (Outputs, error) {
+	return StatsDirichletMultinomialPmf(xArg, d.alpha_, d.n_, d.opts_...)
+}
+
+// Logpmf is StatsDirichletMultinomialLogpmf with the held arrays and options, and its own x.
+func (d StatsDirichletMultinomialFrozen) Logpmf(xArg Array) (Outputs, error) {
+	return StatsDirichletMultinomialLogpmf(xArg, d.alpha_, d.n_, d.opts_...)
+}
+
+// Mean is StatsDirichletMultinomialMean with the held arrays and options.
+func (d StatsDirichletMultinomialFrozen) Mean() (Outputs, error) {
+	return StatsDirichletMultinomialMean(d.alpha_, d.n_, d.opts_...)
+}
+
+// Var is StatsDirichletMultinomialVar with the held arrays and options.
+func (d StatsDirichletMultinomialFrozen) Var() (Outputs, error) {
+	return StatsDirichletMultinomialVar(d.alpha_, d.n_, d.opts_...)
+}
+
+// Cov is StatsDirichletMultinomialCov with the held arrays and options.
+func (d StatsDirichletMultinomialFrozen) Cov() (Outputs, error) {
+	return StatsDirichletMultinomialCov(d.alpha_, d.n_, d.opts_...)
+}
+
+// StatsDlaplaceFrozen is the frozen form of stats.dlaplace (scipy.stats' frozen distribution): it holds the arrays a, loc and the options, and each method is the stats.dlaplace wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsDlaplaceFrozen struct {
+	a_    Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsDlaplace freezes stats.dlaplace: StatsDlaplace(a, loc, opts...) holds them (nil: an array not given).
+func StatsDlaplace(aArg Array, locArg Array, opts ...Option) StatsDlaplaceFrozen {
+	return StatsDlaplaceFrozen{a_: aArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsDlaplacePmf with the held arrays and options, and its own k.
+func (d StatsDlaplaceFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsDlaplacePmf(kArg, d.a_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsDlaplaceLogpmf with the held arrays and options, and its own k.
+func (d StatsDlaplaceFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsDlaplaceLogpmf(kArg, d.a_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsDlaplaceCdf with the held arrays and options, and its own k.
+func (d StatsDlaplaceFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsDlaplaceCdf(kArg, d.a_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsDlaplaceSf with the held arrays and options, and its own k.
+func (d StatsDlaplaceFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsDlaplaceSf(kArg, d.a_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsDlaplacePpf with the held arrays and options, and its own q.
+func (d StatsDlaplaceFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsDlaplacePpf(qArg, d.a_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsDlaplaceMean with the held arrays and options.
+func (d StatsDlaplaceFrozen) Mean() (Outputs, error) {
+	return StatsDlaplaceMean(d.a_, d.loc_, d.opts_...)
+}
+
+// Var is StatsDlaplaceVar with the held arrays and options.
+func (d StatsDlaplaceFrozen) Var() (Outputs, error) {
+	return StatsDlaplaceVar(d.a_, d.loc_, d.opts_...)
+}
+
+// Std is StatsDlaplaceStd with the held arrays and options.
+func (d StatsDlaplaceFrozen) Std() (Outputs, error) {
+	return StatsDlaplaceStd(d.a_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsDlaplaceStats with the held arrays and options, and its own moments.
+func (d StatsDlaplaceFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsDlaplaceStats(d.a_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsDlaplaceFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("dlaplace"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, nil, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsDparetoLognormFrozen is the frozen form of stats.dpareto_lognorm (scipy.stats' frozen distribution): it holds the arrays u, s, a, b, loc, scale and the options, and each method is the stats.dpareto_lognorm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsDparetoLognormFrozen struct {
+	u_     Array
+	s_     Array
+	a_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsDparetoLognorm freezes stats.dpareto_lognorm: StatsDparetoLognorm(u, s, a, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsDparetoLognorm(uArg Array, sArg Array, aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsDparetoLognormFrozen {
+	return StatsDparetoLognormFrozen{u_: uArg, s_: sArg, a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsDparetoLognormPdf with the held arrays and options, and its own x.
+func (d StatsDparetoLognormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsDparetoLognormPdf(xArg, d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsDparetoLognormLogpdf with the held arrays and options, and its own x.
+func (d StatsDparetoLognormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsDparetoLognormLogpdf(xArg, d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsDparetoLognormCdf with the held arrays and options, and its own x.
+func (d StatsDparetoLognormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsDparetoLognormCdf(xArg, d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsDparetoLognormLogcdf with the held arrays and options, and its own x.
+func (d StatsDparetoLognormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsDparetoLognormLogcdf(xArg, d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsDparetoLognormSf with the held arrays and options, and its own x.
+func (d StatsDparetoLognormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsDparetoLognormSf(xArg, d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsDparetoLognormLogsf with the held arrays and options, and its own x.
+func (d StatsDparetoLognormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsDparetoLognormLogsf(xArg, d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsDparetoLognormPpf with the held arrays and options, and its own q.
+func (d StatsDparetoLognormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsDparetoLognormPpf(qArg, d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsDparetoLognormIsf with the held arrays and options, and its own q.
+func (d StatsDparetoLognormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsDparetoLognormIsf(qArg, d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsDparetoLognormMean with the held arrays and options.
+func (d StatsDparetoLognormFrozen) Mean() (Outputs, error) {
+	return StatsDparetoLognormMean(d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsDparetoLognormVar with the held arrays and options.
+func (d StatsDparetoLognormFrozen) Var() (Outputs, error) {
+	return StatsDparetoLognormVar(d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsDparetoLognormStd with the held arrays and options.
+func (d StatsDparetoLognormFrozen) Std() (Outputs, error) {
+	return StatsDparetoLognormStd(d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsDparetoLognormMedian with the held arrays and options.
+func (d StatsDparetoLognormFrozen) Median() (Outputs, error) {
+	return StatsDparetoLognormMedian(d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsDparetoLognormSupport with the held arrays and options.
+func (d StatsDparetoLognormFrozen) Support() (Outputs, error) {
+	return StatsDparetoLognormSupport(d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsDparetoLognormInterval with the held arrays and options, and its own confidence.
+func (d StatsDparetoLognormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsDparetoLognormInterval(confidenceArg, d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsDparetoLognormStats with the held arrays and options, and its own moments.
+func (d StatsDparetoLognormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsDparetoLognormStats(d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsDparetoLognormMoment with the held arrays and options, and its own order.
+func (d StatsDparetoLognormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsDparetoLognormMoment(orderArg, d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsDparetoLognormEntropy with the held arrays and options.
+func (d StatsDparetoLognormFrozen) Entropy() (Outputs, error) {
+	return StatsDparetoLognormEntropy(d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsDparetoLognormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsDparetoLognormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsDparetoLognormExpect(d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsDparetoLognormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsDparetoLognormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsDparetoLognormRvs(d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsDparetoLognormFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("dpareto_lognorm"))}, d.opts_...)
+	return StatsMakeDistribution(d.u_, d.s_, d.a_, d.b_, d.loc_, d.scale_, opts...)
+}
+
+// StatsDweibullFrozen is the frozen form of stats.dweibull (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.dweibull wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsDweibullFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsDweibull freezes stats.dweibull: StatsDweibull(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsDweibull(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsDweibullFrozen {
+	return StatsDweibullFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsDweibullPdf with the held arrays and options, and its own x.
+func (d StatsDweibullFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsDweibullPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsDweibullLogpdf with the held arrays and options, and its own x.
+func (d StatsDweibullFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsDweibullLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsDweibullCdf with the held arrays and options, and its own x.
+func (d StatsDweibullFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsDweibullCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsDweibullLogcdf with the held arrays and options, and its own x.
+func (d StatsDweibullFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsDweibullLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsDweibullSf with the held arrays and options, and its own x.
+func (d StatsDweibullFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsDweibullSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsDweibullLogsf with the held arrays and options, and its own x.
+func (d StatsDweibullFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsDweibullLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsDweibullPpf with the held arrays and options, and its own q.
+func (d StatsDweibullFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsDweibullPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsDweibullIsf with the held arrays and options, and its own q.
+func (d StatsDweibullFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsDweibullIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsDweibullMean with the held arrays and options.
+func (d StatsDweibullFrozen) Mean() (Outputs, error) {
+	return StatsDweibullMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsDweibullVar with the held arrays and options.
+func (d StatsDweibullFrozen) Var() (Outputs, error) {
+	return StatsDweibullVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsDweibullStd with the held arrays and options.
+func (d StatsDweibullFrozen) Std() (Outputs, error) {
+	return StatsDweibullStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsDweibullMedian with the held arrays and options.
+func (d StatsDweibullFrozen) Median() (Outputs, error) {
+	return StatsDweibullMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsDweibullSupport with the held arrays and options.
+func (d StatsDweibullFrozen) Support() (Outputs, error) {
+	return StatsDweibullSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsDweibullInterval with the held arrays and options, and its own confidence.
+func (d StatsDweibullFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsDweibullInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsDweibullStats with the held arrays and options, and its own moments.
+func (d StatsDweibullFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsDweibullStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsDweibullMoment with the held arrays and options, and its own order.
+func (d StatsDweibullFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsDweibullMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsDweibullEntropy with the held arrays and options.
+func (d StatsDweibullFrozen) Entropy() (Outputs, error) {
+	return StatsDweibullEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsDweibullExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsDweibullFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsDweibullExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsDweibullRvs with the held arrays and options, and its own size, random_state.
+func (d StatsDweibullFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsDweibullRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsDweibullFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("dweibull"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsErlangFrozen is the frozen form of stats.erlang (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.erlang wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsErlangFrozen struct {
+	a_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsErlang freezes stats.erlang: StatsErlang(a, loc, scale, opts...) holds them (nil: an array not given).
+func StatsErlang(aArg Array, locArg Array, scaleArg Array, opts ...Option) StatsErlangFrozen {
+	return StatsErlangFrozen{a_: aArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsErlangPdf with the held arrays and options, and its own x.
+func (d StatsErlangFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsErlangPdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsErlangLogpdf with the held arrays and options, and its own x.
+func (d StatsErlangFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsErlangLogpdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsErlangCdf with the held arrays and options, and its own x.
+func (d StatsErlangFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsErlangCdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsErlangLogcdf with the held arrays and options, and its own x.
+func (d StatsErlangFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsErlangLogcdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsErlangSf with the held arrays and options, and its own x.
+func (d StatsErlangFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsErlangSf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsErlangLogsf with the held arrays and options, and its own x.
+func (d StatsErlangFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsErlangLogsf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsErlangPpf with the held arrays and options, and its own q.
+func (d StatsErlangFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsErlangPpf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsErlangIsf with the held arrays and options, and its own q.
+func (d StatsErlangFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsErlangIsf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsErlangMean with the held arrays and options.
+func (d StatsErlangFrozen) Mean() (Outputs, error) {
+	return StatsErlangMean(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsErlangVar with the held arrays and options.
+func (d StatsErlangFrozen) Var() (Outputs, error) {
+	return StatsErlangVar(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsErlangStd with the held arrays and options.
+func (d StatsErlangFrozen) Std() (Outputs, error) {
+	return StatsErlangStd(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsErlangMedian with the held arrays and options.
+func (d StatsErlangFrozen) Median() (Outputs, error) {
+	return StatsErlangMedian(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsErlangSupport with the held arrays and options.
+func (d StatsErlangFrozen) Support() (Outputs, error) {
+	return StatsErlangSupport(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsErlangInterval with the held arrays and options, and its own confidence.
+func (d StatsErlangFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsErlangInterval(confidenceArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsErlangStats with the held arrays and options, and its own moments.
+func (d StatsErlangFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsErlangStats(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsErlangMoment with the held arrays and options, and its own order.
+func (d StatsErlangFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsErlangMoment(orderArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsErlangEntropy with the held arrays and options.
+func (d StatsErlangFrozen) Entropy() (Outputs, error) {
+	return StatsErlangEntropy(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsErlangExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsErlangFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsErlangExpect(d.a_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsErlangRvs with the held arrays and options, and its own size, random_state.
+func (d StatsErlangFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsErlangRvs(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsErlangFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("erlang"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsExponFrozen is the frozen form of stats.expon (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.expon wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsExponFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsExpon freezes stats.expon: StatsExpon(loc, scale, opts...) holds them (nil: an array not given).
+func StatsExpon(locArg Array, scaleArg Array, opts ...Option) StatsExponFrozen {
+	return StatsExponFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsExponPdf with the held arrays and options, and its own x.
+func (d StatsExponFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsExponPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsExponLogpdf with the held arrays and options, and its own x.
+func (d StatsExponFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsExponLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsExponCdf with the held arrays and options, and its own x.
+func (d StatsExponFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsExponCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsExponLogcdf with the held arrays and options, and its own x.
+func (d StatsExponFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsExponLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsExponSf with the held arrays and options, and its own x.
+func (d StatsExponFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsExponSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsExponLogsf with the held arrays and options, and its own x.
+func (d StatsExponFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsExponLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsExponPpf with the held arrays and options, and its own q.
+func (d StatsExponFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsExponPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsExponIsf with the held arrays and options, and its own q.
+func (d StatsExponFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsExponIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsExponMean with the held arrays and options.
+func (d StatsExponFrozen) Mean() (Outputs, error) {
+	return StatsExponMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsExponVar with the held arrays and options.
+func (d StatsExponFrozen) Var() (Outputs, error) {
+	return StatsExponVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsExponStd with the held arrays and options.
+func (d StatsExponFrozen) Std() (Outputs, error) {
+	return StatsExponStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsExponMedian with the held arrays and options.
+func (d StatsExponFrozen) Median() (Outputs, error) {
+	return StatsExponMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsExponSupport with the held arrays and options.
+func (d StatsExponFrozen) Support() (Outputs, error) {
+	return StatsExponSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsExponInterval with the held arrays and options, and its own confidence.
+func (d StatsExponFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsExponInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsExponStats with the held arrays and options, and its own moments.
+func (d StatsExponFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsExponStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsExponMoment with the held arrays and options, and its own order.
+func (d StatsExponFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsExponMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsExponEntropy with the held arrays and options.
+func (d StatsExponFrozen) Entropy() (Outputs, error) {
+	return StatsExponEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsExponExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsExponFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsExponExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsExponRvs with the held arrays and options, and its own size, random_state.
+func (d StatsExponFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsExponRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsExponFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("expon"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsExponnormFrozen is the frozen form of stats.exponnorm (scipy.stats' frozen distribution): it holds the arrays K, loc, scale and the options, and each method is the stats.exponnorm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsExponnormFrozen struct {
+	k_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsExponnorm freezes stats.exponnorm: StatsExponnorm(K, loc, scale, opts...) holds them (nil: an array not given).
+func StatsExponnorm(kArg Array, locArg Array, scaleArg Array, opts ...Option) StatsExponnormFrozen {
+	return StatsExponnormFrozen{k_: kArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsExponnormPdf with the held arrays and options, and its own x.
+func (d StatsExponnormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsExponnormPdf(xArg, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsExponnormLogpdf with the held arrays and options, and its own x.
+func (d StatsExponnormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsExponnormLogpdf(xArg, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsExponnormCdf with the held arrays and options, and its own x.
+func (d StatsExponnormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsExponnormCdf(xArg, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsExponnormLogcdf with the held arrays and options, and its own x.
+func (d StatsExponnormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsExponnormLogcdf(xArg, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsExponnormSf with the held arrays and options, and its own x.
+func (d StatsExponnormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsExponnormSf(xArg, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsExponnormLogsf with the held arrays and options, and its own x.
+func (d StatsExponnormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsExponnormLogsf(xArg, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsExponnormPpf with the held arrays and options, and its own q.
+func (d StatsExponnormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsExponnormPpf(qArg, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsExponnormIsf with the held arrays and options, and its own q.
+func (d StatsExponnormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsExponnormIsf(qArg, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsExponnormMean with the held arrays and options.
+func (d StatsExponnormFrozen) Mean() (Outputs, error) {
+	return StatsExponnormMean(d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsExponnormVar with the held arrays and options.
+func (d StatsExponnormFrozen) Var() (Outputs, error) {
+	return StatsExponnormVar(d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsExponnormStd with the held arrays and options.
+func (d StatsExponnormFrozen) Std() (Outputs, error) {
+	return StatsExponnormStd(d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsExponnormMedian with the held arrays and options.
+func (d StatsExponnormFrozen) Median() (Outputs, error) {
+	return StatsExponnormMedian(d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsExponnormSupport with the held arrays and options.
+func (d StatsExponnormFrozen) Support() (Outputs, error) {
+	return StatsExponnormSupport(d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsExponnormInterval with the held arrays and options, and its own confidence.
+func (d StatsExponnormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsExponnormInterval(confidenceArg, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsExponnormStats with the held arrays and options, and its own moments.
+func (d StatsExponnormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsExponnormStats(d.k_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsExponnormMoment with the held arrays and options, and its own order.
+func (d StatsExponnormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsExponnormMoment(orderArg, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsExponnormEntropy with the held arrays and options.
+func (d StatsExponnormFrozen) Entropy() (Outputs, error) {
+	return StatsExponnormEntropy(d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsExponnormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsExponnormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsExponnormExpect(d.k_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsExponnormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsExponnormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsExponnormRvs(d.k_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsExponnormFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("exponnorm"))}, d.opts_...)
+	return StatsMakeDistribution(d.k_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsExponpowFrozen is the frozen form of stats.exponpow (scipy.stats' frozen distribution): it holds the arrays b, loc, scale and the options, and each method is the stats.exponpow wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsExponpowFrozen struct {
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsExponpow freezes stats.exponpow: StatsExponpow(b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsExponpow(bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsExponpowFrozen {
+	return StatsExponpowFrozen{b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsExponpowPdf with the held arrays and options, and its own x.
+func (d StatsExponpowFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsExponpowPdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsExponpowLogpdf with the held arrays and options, and its own x.
+func (d StatsExponpowFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsExponpowLogpdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsExponpowCdf with the held arrays and options, and its own x.
+func (d StatsExponpowFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsExponpowCdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsExponpowLogcdf with the held arrays and options, and its own x.
+func (d StatsExponpowFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsExponpowLogcdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsExponpowSf with the held arrays and options, and its own x.
+func (d StatsExponpowFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsExponpowSf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsExponpowLogsf with the held arrays and options, and its own x.
+func (d StatsExponpowFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsExponpowLogsf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsExponpowPpf with the held arrays and options, and its own q.
+func (d StatsExponpowFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsExponpowPpf(qArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsExponpowIsf with the held arrays and options, and its own q.
+func (d StatsExponpowFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsExponpowIsf(qArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsExponpowMean with the held arrays and options.
+func (d StatsExponpowFrozen) Mean() (Outputs, error) {
+	return StatsExponpowMean(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsExponpowVar with the held arrays and options.
+func (d StatsExponpowFrozen) Var() (Outputs, error) {
+	return StatsExponpowVar(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsExponpowStd with the held arrays and options.
+func (d StatsExponpowFrozen) Std() (Outputs, error) {
+	return StatsExponpowStd(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsExponpowMedian with the held arrays and options.
+func (d StatsExponpowFrozen) Median() (Outputs, error) {
+	return StatsExponpowMedian(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsExponpowSupport with the held arrays and options.
+func (d StatsExponpowFrozen) Support() (Outputs, error) {
+	return StatsExponpowSupport(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsExponpowInterval with the held arrays and options, and its own confidence.
+func (d StatsExponpowFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsExponpowInterval(confidenceArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsExponpowStats with the held arrays and options, and its own moments.
+func (d StatsExponpowFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsExponpowStats(d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsExponpowMoment with the held arrays and options, and its own order.
+func (d StatsExponpowFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsExponpowMoment(orderArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsExponpowEntropy with the held arrays and options.
+func (d StatsExponpowFrozen) Entropy() (Outputs, error) {
+	return StatsExponpowEntropy(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsExponpowExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsExponpowFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsExponpowExpect(d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsExponpowRvs with the held arrays and options, and its own size, random_state.
+func (d StatsExponpowFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsExponpowRvs(d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsExponpowFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("exponpow"))}, d.opts_...)
+	return StatsMakeDistribution(d.b_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsExponweibFrozen is the frozen form of stats.exponweib (scipy.stats' frozen distribution): it holds the arrays a, c, loc, scale and the options, and each method is the stats.exponweib wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsExponweibFrozen struct {
+	a_     Array
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsExponweib freezes stats.exponweib: StatsExponweib(a, c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsExponweib(aArg Array, cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsExponweibFrozen {
+	return StatsExponweibFrozen{a_: aArg, c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsExponweibPdf with the held arrays and options, and its own x.
+func (d StatsExponweibFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsExponweibPdf(xArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsExponweibLogpdf with the held arrays and options, and its own x.
+func (d StatsExponweibFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsExponweibLogpdf(xArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsExponweibCdf with the held arrays and options, and its own x.
+func (d StatsExponweibFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsExponweibCdf(xArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsExponweibLogcdf with the held arrays and options, and its own x.
+func (d StatsExponweibFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsExponweibLogcdf(xArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsExponweibSf with the held arrays and options, and its own x.
+func (d StatsExponweibFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsExponweibSf(xArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsExponweibLogsf with the held arrays and options, and its own x.
+func (d StatsExponweibFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsExponweibLogsf(xArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsExponweibPpf with the held arrays and options, and its own q.
+func (d StatsExponweibFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsExponweibPpf(qArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsExponweibIsf with the held arrays and options, and its own q.
+func (d StatsExponweibFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsExponweibIsf(qArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsExponweibMean with the held arrays and options.
+func (d StatsExponweibFrozen) Mean() (Outputs, error) {
+	return StatsExponweibMean(d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsExponweibVar with the held arrays and options.
+func (d StatsExponweibFrozen) Var() (Outputs, error) {
+	return StatsExponweibVar(d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsExponweibStd with the held arrays and options.
+func (d StatsExponweibFrozen) Std() (Outputs, error) {
+	return StatsExponweibStd(d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsExponweibMedian with the held arrays and options.
+func (d StatsExponweibFrozen) Median() (Outputs, error) {
+	return StatsExponweibMedian(d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsExponweibSupport with the held arrays and options.
+func (d StatsExponweibFrozen) Support() (Outputs, error) {
+	return StatsExponweibSupport(d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsExponweibInterval with the held arrays and options, and its own confidence.
+func (d StatsExponweibFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsExponweibInterval(confidenceArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsExponweibStats with the held arrays and options, and its own moments.
+func (d StatsExponweibFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsExponweibStats(d.a_, d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsExponweibMoment with the held arrays and options, and its own order.
+func (d StatsExponweibFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsExponweibMoment(orderArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsExponweibEntropy with the held arrays and options.
+func (d StatsExponweibFrozen) Entropy() (Outputs, error) {
+	return StatsExponweibEntropy(d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsExponweibExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsExponweibFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsExponweibExpect(d.a_, d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsExponweibRvs with the held arrays and options, and its own size, random_state.
+func (d StatsExponweibFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsExponweibRvs(d.a_, d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsExponweibFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("exponweib"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.c_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsFFrozen is the frozen form of stats.f (scipy.stats' frozen distribution): it holds the arrays dfn, dfd, loc, scale and the options, and each method is the stats.f wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsFFrozen struct {
+	dfn_   Array
+	dfd_   Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsF freezes stats.f: StatsF(dfn, dfd, loc, scale, opts...) holds them (nil: an array not given).
+func StatsF(dfnArg Array, dfdArg Array, locArg Array, scaleArg Array, opts ...Option) StatsFFrozen {
+	return StatsFFrozen{dfn_: dfnArg, dfd_: dfdArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Cdf is StatsFCdf with the held arrays and options, and its own x.
+func (d StatsFFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsFCdf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsFSf with the held arrays and options, and its own x.
+func (d StatsFFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsFSf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsFLogcdf with the held arrays and options, and its own x.
+func (d StatsFFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsFLogcdf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsFLogsf with the held arrays and options, and its own x.
+func (d StatsFFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsFLogsf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsFPpf with the held arrays and options, and its own q.
+func (d StatsFFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsFPpf(qArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsFIsf with the held arrays and options, and its own q.
+func (d StatsFFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsFIsf(qArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Pdf is StatsFPdf with the held arrays and options, and its own x.
+func (d StatsFFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsFPdf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsFLogpdf with the held arrays and options, and its own x.
+func (d StatsFFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsFLogpdf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsFMean with the held arrays and options.
+func (d StatsFFrozen) Mean() (Outputs, error) {
+	return StatsFMean(d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsFVar with the held arrays and options.
+func (d StatsFFrozen) Var() (Outputs, error) {
+	return StatsFVar(d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsFStd with the held arrays and options.
+func (d StatsFFrozen) Std() (Outputs, error) {
+	return StatsFStd(d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsFMedian with the held arrays and options.
+func (d StatsFFrozen) Median() (Outputs, error) {
+	return StatsFMedian(d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsFSupport with the held arrays and options.
+func (d StatsFFrozen) Support() (Outputs, error) {
+	return StatsFSupport(d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsFInterval with the held arrays and options, and its own confidence.
+func (d StatsFFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsFInterval(confidenceArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsFStats with the held arrays and options, and its own moments.
+func (d StatsFFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsFStats(d.dfn_, d.dfd_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsFMoment with the held arrays and options, and its own order.
+func (d StatsFFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsFMoment(orderArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsFEntropy with the held arrays and options.
+func (d StatsFFrozen) Entropy() (Outputs, error) {
+	return StatsFEntropy(d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsFExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsFFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsFExpect(d.dfn_, d.dfd_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsFRvs with the held arrays and options, and its own size, random_state.
+func (d StatsFFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsFRvs(d.dfn_, d.dfd_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsFFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("f"))}, d.opts_...)
+	return StatsMakeDistribution(d.dfn_, d.dfd_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsFatiguelifeFrozen is the frozen form of stats.fatiguelife (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.fatiguelife wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsFatiguelifeFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsFatiguelife freezes stats.fatiguelife: StatsFatiguelife(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsFatiguelife(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsFatiguelifeFrozen {
+	return StatsFatiguelifeFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsFatiguelifePdf with the held arrays and options, and its own x.
+func (d StatsFatiguelifeFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsFatiguelifePdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsFatiguelifeLogpdf with the held arrays and options, and its own x.
+func (d StatsFatiguelifeFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsFatiguelifeLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsFatiguelifeCdf with the held arrays and options, and its own x.
+func (d StatsFatiguelifeFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsFatiguelifeCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsFatiguelifeLogcdf with the held arrays and options, and its own x.
+func (d StatsFatiguelifeFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsFatiguelifeLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsFatiguelifeSf with the held arrays and options, and its own x.
+func (d StatsFatiguelifeFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsFatiguelifeSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsFatiguelifeLogsf with the held arrays and options, and its own x.
+func (d StatsFatiguelifeFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsFatiguelifeLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsFatiguelifePpf with the held arrays and options, and its own q.
+func (d StatsFatiguelifeFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsFatiguelifePpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsFatiguelifeIsf with the held arrays and options, and its own q.
+func (d StatsFatiguelifeFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsFatiguelifeIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsFatiguelifeMean with the held arrays and options.
+func (d StatsFatiguelifeFrozen) Mean() (Outputs, error) {
+	return StatsFatiguelifeMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsFatiguelifeVar with the held arrays and options.
+func (d StatsFatiguelifeFrozen) Var() (Outputs, error) {
+	return StatsFatiguelifeVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsFatiguelifeStd with the held arrays and options.
+func (d StatsFatiguelifeFrozen) Std() (Outputs, error) {
+	return StatsFatiguelifeStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsFatiguelifeMedian with the held arrays and options.
+func (d StatsFatiguelifeFrozen) Median() (Outputs, error) {
+	return StatsFatiguelifeMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsFatiguelifeSupport with the held arrays and options.
+func (d StatsFatiguelifeFrozen) Support() (Outputs, error) {
+	return StatsFatiguelifeSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsFatiguelifeInterval with the held arrays and options, and its own confidence.
+func (d StatsFatiguelifeFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsFatiguelifeInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsFatiguelifeStats with the held arrays and options, and its own moments.
+func (d StatsFatiguelifeFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsFatiguelifeStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsFatiguelifeMoment with the held arrays and options, and its own order.
+func (d StatsFatiguelifeFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsFatiguelifeMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsFatiguelifeEntropy with the held arrays and options.
+func (d StatsFatiguelifeFrozen) Entropy() (Outputs, error) {
+	return StatsFatiguelifeEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsFatiguelifeExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsFatiguelifeFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsFatiguelifeExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsFatiguelifeRvs with the held arrays and options, and its own size, random_state.
+func (d StatsFatiguelifeFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsFatiguelifeRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsFatiguelifeFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("fatiguelife"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsFiskFrozen is the frozen form of stats.fisk (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.fisk wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsFiskFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsFisk freezes stats.fisk: StatsFisk(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsFisk(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsFiskFrozen {
+	return StatsFiskFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsFiskPdf with the held arrays and options, and its own x.
+func (d StatsFiskFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsFiskPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsFiskLogpdf with the held arrays and options, and its own x.
+func (d StatsFiskFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsFiskLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsFiskCdf with the held arrays and options, and its own x.
+func (d StatsFiskFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsFiskCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsFiskLogcdf with the held arrays and options, and its own x.
+func (d StatsFiskFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsFiskLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsFiskSf with the held arrays and options, and its own x.
+func (d StatsFiskFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsFiskSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsFiskLogsf with the held arrays and options, and its own x.
+func (d StatsFiskFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsFiskLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsFiskPpf with the held arrays and options, and its own q.
+func (d StatsFiskFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsFiskPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsFiskIsf with the held arrays and options, and its own q.
+func (d StatsFiskFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsFiskIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsFiskMean with the held arrays and options.
+func (d StatsFiskFrozen) Mean() (Outputs, error) {
+	return StatsFiskMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsFiskVar with the held arrays and options.
+func (d StatsFiskFrozen) Var() (Outputs, error) {
+	return StatsFiskVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsFiskStd with the held arrays and options.
+func (d StatsFiskFrozen) Std() (Outputs, error) {
+	return StatsFiskStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsFiskMedian with the held arrays and options.
+func (d StatsFiskFrozen) Median() (Outputs, error) {
+	return StatsFiskMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsFiskSupport with the held arrays and options.
+func (d StatsFiskFrozen) Support() (Outputs, error) {
+	return StatsFiskSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsFiskInterval with the held arrays and options, and its own confidence.
+func (d StatsFiskFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsFiskInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsFiskStats with the held arrays and options, and its own moments.
+func (d StatsFiskFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsFiskStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsFiskMoment with the held arrays and options, and its own order.
+func (d StatsFiskFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsFiskMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsFiskEntropy with the held arrays and options.
+func (d StatsFiskFrozen) Entropy() (Outputs, error) {
+	return StatsFiskEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsFiskExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsFiskFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsFiskExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsFiskRvs with the held arrays and options, and its own size, random_state.
+func (d StatsFiskFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsFiskRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsFiskFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("fisk"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsFoldcauchyFrozen is the frozen form of stats.foldcauchy (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.foldcauchy wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsFoldcauchyFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsFoldcauchy freezes stats.foldcauchy: StatsFoldcauchy(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsFoldcauchy(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsFoldcauchyFrozen {
+	return StatsFoldcauchyFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsFoldcauchyPdf with the held arrays and options, and its own x.
+func (d StatsFoldcauchyFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsFoldcauchyPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsFoldcauchyLogpdf with the held arrays and options, and its own x.
+func (d StatsFoldcauchyFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsFoldcauchyLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsFoldcauchyCdf with the held arrays and options, and its own x.
+func (d StatsFoldcauchyFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsFoldcauchyCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsFoldcauchyLogcdf with the held arrays and options, and its own x.
+func (d StatsFoldcauchyFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsFoldcauchyLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsFoldcauchySf with the held arrays and options, and its own x.
+func (d StatsFoldcauchyFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsFoldcauchySf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsFoldcauchyLogsf with the held arrays and options, and its own x.
+func (d StatsFoldcauchyFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsFoldcauchyLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsFoldcauchyPpf with the held arrays and options, and its own q.
+func (d StatsFoldcauchyFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsFoldcauchyPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsFoldcauchyIsf with the held arrays and options, and its own q.
+func (d StatsFoldcauchyFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsFoldcauchyIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsFoldcauchyMean with the held arrays and options.
+func (d StatsFoldcauchyFrozen) Mean() (Outputs, error) {
+	return StatsFoldcauchyMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsFoldcauchyVar with the held arrays and options.
+func (d StatsFoldcauchyFrozen) Var() (Outputs, error) {
+	return StatsFoldcauchyVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsFoldcauchyStd with the held arrays and options.
+func (d StatsFoldcauchyFrozen) Std() (Outputs, error) {
+	return StatsFoldcauchyStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsFoldcauchyMedian with the held arrays and options.
+func (d StatsFoldcauchyFrozen) Median() (Outputs, error) {
+	return StatsFoldcauchyMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsFoldcauchySupport with the held arrays and options.
+func (d StatsFoldcauchyFrozen) Support() (Outputs, error) {
+	return StatsFoldcauchySupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsFoldcauchyInterval with the held arrays and options, and its own confidence.
+func (d StatsFoldcauchyFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsFoldcauchyInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsFoldcauchyStats with the held arrays and options, and its own moments.
+func (d StatsFoldcauchyFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsFoldcauchyStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsFoldcauchyMoment with the held arrays and options, and its own order.
+func (d StatsFoldcauchyFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsFoldcauchyMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsFoldcauchyEntropy with the held arrays and options.
+func (d StatsFoldcauchyFrozen) Entropy() (Outputs, error) {
+	return StatsFoldcauchyEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsFoldcauchyExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsFoldcauchyFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsFoldcauchyExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsFoldcauchyRvs with the held arrays and options, and its own size, random_state.
+func (d StatsFoldcauchyFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsFoldcauchyRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsFoldcauchyFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("foldcauchy"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsFoldnormFrozen is the frozen form of stats.foldnorm (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.foldnorm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsFoldnormFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsFoldnorm freezes stats.foldnorm: StatsFoldnorm(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsFoldnorm(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsFoldnormFrozen {
+	return StatsFoldnormFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsFoldnormPdf with the held arrays and options, and its own x.
+func (d StatsFoldnormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsFoldnormPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsFoldnormLogpdf with the held arrays and options, and its own x.
+func (d StatsFoldnormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsFoldnormLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsFoldnormCdf with the held arrays and options, and its own x.
+func (d StatsFoldnormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsFoldnormCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsFoldnormLogcdf with the held arrays and options, and its own x.
+func (d StatsFoldnormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsFoldnormLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsFoldnormSf with the held arrays and options, and its own x.
+func (d StatsFoldnormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsFoldnormSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsFoldnormLogsf with the held arrays and options, and its own x.
+func (d StatsFoldnormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsFoldnormLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsFoldnormPpf with the held arrays and options, and its own q.
+func (d StatsFoldnormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsFoldnormPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsFoldnormIsf with the held arrays and options, and its own q.
+func (d StatsFoldnormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsFoldnormIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsFoldnormMean with the held arrays and options.
+func (d StatsFoldnormFrozen) Mean() (Outputs, error) {
+	return StatsFoldnormMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsFoldnormVar with the held arrays and options.
+func (d StatsFoldnormFrozen) Var() (Outputs, error) {
+	return StatsFoldnormVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsFoldnormStd with the held arrays and options.
+func (d StatsFoldnormFrozen) Std() (Outputs, error) {
+	return StatsFoldnormStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsFoldnormMedian with the held arrays and options.
+func (d StatsFoldnormFrozen) Median() (Outputs, error) {
+	return StatsFoldnormMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsFoldnormSupport with the held arrays and options.
+func (d StatsFoldnormFrozen) Support() (Outputs, error) {
+	return StatsFoldnormSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsFoldnormInterval with the held arrays and options, and its own confidence.
+func (d StatsFoldnormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsFoldnormInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsFoldnormStats with the held arrays and options, and its own moments.
+func (d StatsFoldnormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsFoldnormStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsFoldnormMoment with the held arrays and options, and its own order.
+func (d StatsFoldnormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsFoldnormMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsFoldnormEntropy with the held arrays and options.
+func (d StatsFoldnormFrozen) Entropy() (Outputs, error) {
+	return StatsFoldnormEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsFoldnormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsFoldnormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsFoldnormExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsFoldnormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsFoldnormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsFoldnormRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsFoldnormFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("foldnorm"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGammaFrozen is the frozen form of stats.gamma (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.gamma wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGammaFrozen struct {
+	a_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGamma freezes stats.gamma: StatsGamma(a, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGamma(aArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGammaFrozen {
+	return StatsGammaFrozen{a_: aArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Cdf is StatsGammaCdf with the held arrays and options, and its own x.
+func (d StatsGammaFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGammaCdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGammaSf with the held arrays and options, and its own x.
+func (d StatsGammaFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGammaSf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGammaLogcdf with the held arrays and options, and its own x.
+func (d StatsGammaFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGammaLogcdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGammaLogsf with the held arrays and options, and its own x.
+func (d StatsGammaFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGammaLogsf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGammaPpf with the held arrays and options, and its own q.
+func (d StatsGammaFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGammaPpf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGammaIsf with the held arrays and options, and its own q.
+func (d StatsGammaFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGammaIsf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Pdf is StatsGammaPdf with the held arrays and options, and its own x.
+func (d StatsGammaFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGammaPdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGammaLogpdf with the held arrays and options, and its own x.
+func (d StatsGammaFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGammaLogpdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGammaMean with the held arrays and options.
+func (d StatsGammaFrozen) Mean() (Outputs, error) {
+	return StatsGammaMean(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGammaVar with the held arrays and options.
+func (d StatsGammaFrozen) Var() (Outputs, error) {
+	return StatsGammaVar(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGammaStd with the held arrays and options.
+func (d StatsGammaFrozen) Std() (Outputs, error) {
+	return StatsGammaStd(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGammaMedian with the held arrays and options.
+func (d StatsGammaFrozen) Median() (Outputs, error) {
+	return StatsGammaMedian(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGammaSupport with the held arrays and options.
+func (d StatsGammaFrozen) Support() (Outputs, error) {
+	return StatsGammaSupport(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGammaInterval with the held arrays and options, and its own confidence.
+func (d StatsGammaFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGammaInterval(confidenceArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGammaStats with the held arrays and options, and its own moments.
+func (d StatsGammaFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGammaStats(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGammaMoment with the held arrays and options, and its own order.
+func (d StatsGammaFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGammaMoment(orderArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGammaEntropy with the held arrays and options.
+func (d StatsGammaFrozen) Entropy() (Outputs, error) {
+	return StatsGammaEntropy(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGammaExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGammaFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGammaExpect(d.a_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGammaRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGammaFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGammaRvs(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGammaFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("gamma"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGausshyperFrozen is the frozen form of stats.gausshyper (scipy.stats' frozen distribution): it holds the arrays a, b, c, z, loc, scale and the options, and each method is the stats.gausshyper wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGausshyperFrozen struct {
+	a_     Array
+	b_     Array
+	c_     Array
+	z_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGausshyper freezes stats.gausshyper: StatsGausshyper(a, b, c, z, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGausshyper(aArg Array, bArg Array, cArg Array, zArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGausshyperFrozen {
+	return StatsGausshyperFrozen{a_: aArg, b_: bArg, c_: cArg, z_: zArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGausshyperPdf with the held arrays and options, and its own x.
+func (d StatsGausshyperFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGausshyperPdf(xArg, d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGausshyperLogpdf with the held arrays and options, and its own x.
+func (d StatsGausshyperFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGausshyperLogpdf(xArg, d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGausshyperCdf with the held arrays and options, and its own x.
+func (d StatsGausshyperFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGausshyperCdf(xArg, d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGausshyperLogcdf with the held arrays and options, and its own x.
+func (d StatsGausshyperFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGausshyperLogcdf(xArg, d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGausshyperSf with the held arrays and options, and its own x.
+func (d StatsGausshyperFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGausshyperSf(xArg, d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGausshyperLogsf with the held arrays and options, and its own x.
+func (d StatsGausshyperFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGausshyperLogsf(xArg, d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGausshyperPpf with the held arrays and options, and its own q.
+func (d StatsGausshyperFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGausshyperPpf(qArg, d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGausshyperIsf with the held arrays and options, and its own q.
+func (d StatsGausshyperFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGausshyperIsf(qArg, d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGausshyperMean with the held arrays and options.
+func (d StatsGausshyperFrozen) Mean() (Outputs, error) {
+	return StatsGausshyperMean(d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGausshyperVar with the held arrays and options.
+func (d StatsGausshyperFrozen) Var() (Outputs, error) {
+	return StatsGausshyperVar(d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGausshyperStd with the held arrays and options.
+func (d StatsGausshyperFrozen) Std() (Outputs, error) {
+	return StatsGausshyperStd(d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGausshyperMedian with the held arrays and options.
+func (d StatsGausshyperFrozen) Median() (Outputs, error) {
+	return StatsGausshyperMedian(d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGausshyperSupport with the held arrays and options.
+func (d StatsGausshyperFrozen) Support() (Outputs, error) {
+	return StatsGausshyperSupport(d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGausshyperInterval with the held arrays and options, and its own confidence.
+func (d StatsGausshyperFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGausshyperInterval(confidenceArg, d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGausshyperStats with the held arrays and options, and its own moments.
+func (d StatsGausshyperFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGausshyperStats(d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGausshyperMoment with the held arrays and options, and its own order.
+func (d StatsGausshyperFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGausshyperMoment(orderArg, d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGausshyperEntropy with the held arrays and options.
+func (d StatsGausshyperFrozen) Entropy() (Outputs, error) {
+	return StatsGausshyperEntropy(d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGausshyperExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGausshyperFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGausshyperExpect(d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGausshyperRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGausshyperFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGausshyperRvs(d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGausshyperFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("gausshyper"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.b_, d.c_, d.z_, d.loc_, d.scale_, opts...)
+}
+
+// StatsGenexponFrozen is the frozen form of stats.genexpon (scipy.stats' frozen distribution): it holds the arrays a, b, c, loc, scale and the options, and each method is the stats.genexpon wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGenexponFrozen struct {
+	a_     Array
+	b_     Array
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGenexpon freezes stats.genexpon: StatsGenexpon(a, b, c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGenexpon(aArg Array, bArg Array, cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGenexponFrozen {
+	return StatsGenexponFrozen{a_: aArg, b_: bArg, c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGenexponPdf with the held arrays and options, and its own x.
+func (d StatsGenexponFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGenexponPdf(xArg, d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGenexponLogpdf with the held arrays and options, and its own x.
+func (d StatsGenexponFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGenexponLogpdf(xArg, d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGenexponCdf with the held arrays and options, and its own x.
+func (d StatsGenexponFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGenexponCdf(xArg, d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGenexponLogcdf with the held arrays and options, and its own x.
+func (d StatsGenexponFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGenexponLogcdf(xArg, d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGenexponSf with the held arrays and options, and its own x.
+func (d StatsGenexponFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGenexponSf(xArg, d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGenexponLogsf with the held arrays and options, and its own x.
+func (d StatsGenexponFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGenexponLogsf(xArg, d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGenexponPpf with the held arrays and options, and its own q.
+func (d StatsGenexponFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGenexponPpf(qArg, d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGenexponIsf with the held arrays and options, and its own q.
+func (d StatsGenexponFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGenexponIsf(qArg, d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGenexponMean with the held arrays and options.
+func (d StatsGenexponFrozen) Mean() (Outputs, error) {
+	return StatsGenexponMean(d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGenexponVar with the held arrays and options.
+func (d StatsGenexponFrozen) Var() (Outputs, error) {
+	return StatsGenexponVar(d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGenexponStd with the held arrays and options.
+func (d StatsGenexponFrozen) Std() (Outputs, error) {
+	return StatsGenexponStd(d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGenexponMedian with the held arrays and options.
+func (d StatsGenexponFrozen) Median() (Outputs, error) {
+	return StatsGenexponMedian(d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGenexponSupport with the held arrays and options.
+func (d StatsGenexponFrozen) Support() (Outputs, error) {
+	return StatsGenexponSupport(d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGenexponInterval with the held arrays and options, and its own confidence.
+func (d StatsGenexponFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGenexponInterval(confidenceArg, d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGenexponStats with the held arrays and options, and its own moments.
+func (d StatsGenexponFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGenexponStats(d.a_, d.b_, d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGenexponMoment with the held arrays and options, and its own order.
+func (d StatsGenexponFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGenexponMoment(orderArg, d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGenexponEntropy with the held arrays and options.
+func (d StatsGenexponFrozen) Entropy() (Outputs, error) {
+	return StatsGenexponEntropy(d.a_, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGenexponExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGenexponFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGenexponExpect(d.a_, d.b_, d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGenexponRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGenexponFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGenexponRvs(d.a_, d.b_, d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGenexponFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("genexpon"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.b_, d.c_, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGenextremeFrozen is the frozen form of stats.genextreme (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.genextreme wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGenextremeFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGenextreme freezes stats.genextreme: StatsGenextreme(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGenextreme(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGenextremeFrozen {
+	return StatsGenextremeFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGenextremePdf with the held arrays and options, and its own x.
+func (d StatsGenextremeFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGenextremePdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGenextremeLogpdf with the held arrays and options, and its own x.
+func (d StatsGenextremeFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGenextremeLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGenextremeCdf with the held arrays and options, and its own x.
+func (d StatsGenextremeFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGenextremeCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGenextremeLogcdf with the held arrays and options, and its own x.
+func (d StatsGenextremeFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGenextremeLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGenextremeSf with the held arrays and options, and its own x.
+func (d StatsGenextremeFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGenextremeSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGenextremeLogsf with the held arrays and options, and its own x.
+func (d StatsGenextremeFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGenextremeLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGenextremePpf with the held arrays and options, and its own q.
+func (d StatsGenextremeFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGenextremePpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGenextremeIsf with the held arrays and options, and its own q.
+func (d StatsGenextremeFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGenextremeIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGenextremeMean with the held arrays and options.
+func (d StatsGenextremeFrozen) Mean() (Outputs, error) {
+	return StatsGenextremeMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGenextremeVar with the held arrays and options.
+func (d StatsGenextremeFrozen) Var() (Outputs, error) {
+	return StatsGenextremeVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGenextremeStd with the held arrays and options.
+func (d StatsGenextremeFrozen) Std() (Outputs, error) {
+	return StatsGenextremeStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGenextremeMedian with the held arrays and options.
+func (d StatsGenextremeFrozen) Median() (Outputs, error) {
+	return StatsGenextremeMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGenextremeSupport with the held arrays and options.
+func (d StatsGenextremeFrozen) Support() (Outputs, error) {
+	return StatsGenextremeSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGenextremeInterval with the held arrays and options, and its own confidence.
+func (d StatsGenextremeFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGenextremeInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGenextremeStats with the held arrays and options, and its own moments.
+func (d StatsGenextremeFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGenextremeStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGenextremeMoment with the held arrays and options, and its own order.
+func (d StatsGenextremeFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGenextremeMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGenextremeEntropy with the held arrays and options.
+func (d StatsGenextremeFrozen) Entropy() (Outputs, error) {
+	return StatsGenextremeEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGenextremeExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGenextremeFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGenextremeExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGenextremeRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGenextremeFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGenextremeRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGenextremeFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("genextreme"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGengammaFrozen is the frozen form of stats.gengamma (scipy.stats' frozen distribution): it holds the arrays a, c, loc, scale and the options, and each method is the stats.gengamma wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGengammaFrozen struct {
+	a_     Array
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGengamma freezes stats.gengamma: StatsGengamma(a, c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGengamma(aArg Array, cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGengammaFrozen {
+	return StatsGengammaFrozen{a_: aArg, c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGengammaPdf with the held arrays and options, and its own x.
+func (d StatsGengammaFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGengammaPdf(xArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGengammaLogpdf with the held arrays and options, and its own x.
+func (d StatsGengammaFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGengammaLogpdf(xArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGengammaCdf with the held arrays and options, and its own x.
+func (d StatsGengammaFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGengammaCdf(xArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGengammaLogcdf with the held arrays and options, and its own x.
+func (d StatsGengammaFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGengammaLogcdf(xArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGengammaSf with the held arrays and options, and its own x.
+func (d StatsGengammaFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGengammaSf(xArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGengammaLogsf with the held arrays and options, and its own x.
+func (d StatsGengammaFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGengammaLogsf(xArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGengammaPpf with the held arrays and options, and its own q.
+func (d StatsGengammaFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGengammaPpf(qArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGengammaIsf with the held arrays and options, and its own q.
+func (d StatsGengammaFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGengammaIsf(qArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGengammaMean with the held arrays and options.
+func (d StatsGengammaFrozen) Mean() (Outputs, error) {
+	return StatsGengammaMean(d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGengammaVar with the held arrays and options.
+func (d StatsGengammaFrozen) Var() (Outputs, error) {
+	return StatsGengammaVar(d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGengammaStd with the held arrays and options.
+func (d StatsGengammaFrozen) Std() (Outputs, error) {
+	return StatsGengammaStd(d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGengammaMedian with the held arrays and options.
+func (d StatsGengammaFrozen) Median() (Outputs, error) {
+	return StatsGengammaMedian(d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGengammaSupport with the held arrays and options.
+func (d StatsGengammaFrozen) Support() (Outputs, error) {
+	return StatsGengammaSupport(d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGengammaInterval with the held arrays and options, and its own confidence.
+func (d StatsGengammaFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGengammaInterval(confidenceArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGengammaStats with the held arrays and options, and its own moments.
+func (d StatsGengammaFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGengammaStats(d.a_, d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGengammaMoment with the held arrays and options, and its own order.
+func (d StatsGengammaFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGengammaMoment(orderArg, d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGengammaEntropy with the held arrays and options.
+func (d StatsGengammaFrozen) Entropy() (Outputs, error) {
+	return StatsGengammaEntropy(d.a_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGengammaExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGengammaFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGengammaExpect(d.a_, d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGengammaRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGengammaFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGengammaRvs(d.a_, d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGengammaFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("gengamma"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.c_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGenhalflogisticFrozen is the frozen form of stats.genhalflogistic (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.genhalflogistic wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGenhalflogisticFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGenhalflogistic freezes stats.genhalflogistic: StatsGenhalflogistic(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGenhalflogistic(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGenhalflogisticFrozen {
+	return StatsGenhalflogisticFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGenhalflogisticPdf with the held arrays and options, and its own x.
+func (d StatsGenhalflogisticFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGenhalflogisticPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGenhalflogisticLogpdf with the held arrays and options, and its own x.
+func (d StatsGenhalflogisticFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGenhalflogisticLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGenhalflogisticCdf with the held arrays and options, and its own x.
+func (d StatsGenhalflogisticFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGenhalflogisticCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGenhalflogisticLogcdf with the held arrays and options, and its own x.
+func (d StatsGenhalflogisticFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGenhalflogisticLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGenhalflogisticSf with the held arrays and options, and its own x.
+func (d StatsGenhalflogisticFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGenhalflogisticSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGenhalflogisticLogsf with the held arrays and options, and its own x.
+func (d StatsGenhalflogisticFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGenhalflogisticLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGenhalflogisticPpf with the held arrays and options, and its own q.
+func (d StatsGenhalflogisticFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGenhalflogisticPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGenhalflogisticIsf with the held arrays and options, and its own q.
+func (d StatsGenhalflogisticFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGenhalflogisticIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGenhalflogisticMean with the held arrays and options.
+func (d StatsGenhalflogisticFrozen) Mean() (Outputs, error) {
+	return StatsGenhalflogisticMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGenhalflogisticVar with the held arrays and options.
+func (d StatsGenhalflogisticFrozen) Var() (Outputs, error) {
+	return StatsGenhalflogisticVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGenhalflogisticStd with the held arrays and options.
+func (d StatsGenhalflogisticFrozen) Std() (Outputs, error) {
+	return StatsGenhalflogisticStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGenhalflogisticMedian with the held arrays and options.
+func (d StatsGenhalflogisticFrozen) Median() (Outputs, error) {
+	return StatsGenhalflogisticMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGenhalflogisticSupport with the held arrays and options.
+func (d StatsGenhalflogisticFrozen) Support() (Outputs, error) {
+	return StatsGenhalflogisticSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGenhalflogisticInterval with the held arrays and options, and its own confidence.
+func (d StatsGenhalflogisticFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGenhalflogisticInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGenhalflogisticStats with the held arrays and options, and its own moments.
+func (d StatsGenhalflogisticFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGenhalflogisticStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGenhalflogisticMoment with the held arrays and options, and its own order.
+func (d StatsGenhalflogisticFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGenhalflogisticMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGenhalflogisticEntropy with the held arrays and options.
+func (d StatsGenhalflogisticFrozen) Entropy() (Outputs, error) {
+	return StatsGenhalflogisticEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGenhalflogisticExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGenhalflogisticFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGenhalflogisticExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGenhalflogisticRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGenhalflogisticFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGenhalflogisticRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGenhalflogisticFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("genhalflogistic"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGenhyperbolicFrozen is the frozen form of stats.genhyperbolic (scipy.stats' frozen distribution): it holds the arrays p, a, b, loc, scale and the options, and each method is the stats.genhyperbolic wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGenhyperbolicFrozen struct {
+	p_     Array
+	a_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGenhyperbolic freezes stats.genhyperbolic: StatsGenhyperbolic(p, a, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGenhyperbolic(pArg Array, aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGenhyperbolicFrozen {
+	return StatsGenhyperbolicFrozen{p_: pArg, a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGenhyperbolicPdf with the held arrays and options, and its own x.
+func (d StatsGenhyperbolicFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGenhyperbolicPdf(xArg, d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGenhyperbolicLogpdf with the held arrays and options, and its own x.
+func (d StatsGenhyperbolicFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGenhyperbolicLogpdf(xArg, d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGenhyperbolicCdf with the held arrays and options, and its own x.
+func (d StatsGenhyperbolicFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGenhyperbolicCdf(xArg, d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGenhyperbolicLogcdf with the held arrays and options, and its own x.
+func (d StatsGenhyperbolicFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGenhyperbolicLogcdf(xArg, d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGenhyperbolicSf with the held arrays and options, and its own x.
+func (d StatsGenhyperbolicFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGenhyperbolicSf(xArg, d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGenhyperbolicLogsf with the held arrays and options, and its own x.
+func (d StatsGenhyperbolicFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGenhyperbolicLogsf(xArg, d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGenhyperbolicPpf with the held arrays and options, and its own q.
+func (d StatsGenhyperbolicFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGenhyperbolicPpf(qArg, d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGenhyperbolicIsf with the held arrays and options, and its own q.
+func (d StatsGenhyperbolicFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGenhyperbolicIsf(qArg, d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGenhyperbolicMean with the held arrays and options.
+func (d StatsGenhyperbolicFrozen) Mean() (Outputs, error) {
+	return StatsGenhyperbolicMean(d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGenhyperbolicVar with the held arrays and options.
+func (d StatsGenhyperbolicFrozen) Var() (Outputs, error) {
+	return StatsGenhyperbolicVar(d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGenhyperbolicStd with the held arrays and options.
+func (d StatsGenhyperbolicFrozen) Std() (Outputs, error) {
+	return StatsGenhyperbolicStd(d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGenhyperbolicMedian with the held arrays and options.
+func (d StatsGenhyperbolicFrozen) Median() (Outputs, error) {
+	return StatsGenhyperbolicMedian(d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGenhyperbolicSupport with the held arrays and options.
+func (d StatsGenhyperbolicFrozen) Support() (Outputs, error) {
+	return StatsGenhyperbolicSupport(d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGenhyperbolicInterval with the held arrays and options, and its own confidence.
+func (d StatsGenhyperbolicFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGenhyperbolicInterval(confidenceArg, d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGenhyperbolicStats with the held arrays and options, and its own moments.
+func (d StatsGenhyperbolicFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGenhyperbolicStats(d.p_, d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGenhyperbolicMoment with the held arrays and options, and its own order.
+func (d StatsGenhyperbolicFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGenhyperbolicMoment(orderArg, d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGenhyperbolicEntropy with the held arrays and options.
+func (d StatsGenhyperbolicFrozen) Entropy() (Outputs, error) {
+	return StatsGenhyperbolicEntropy(d.p_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGenhyperbolicExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGenhyperbolicFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGenhyperbolicExpect(d.p_, d.a_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGenhyperbolicRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGenhyperbolicFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGenhyperbolicRvs(d.p_, d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGenhyperbolicFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("genhyperbolic"))}, d.opts_...)
+	return StatsMakeDistribution(d.p_, d.a_, d.b_, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGeninvgaussFrozen is the frozen form of stats.geninvgauss (scipy.stats' frozen distribution): it holds the arrays p, b, loc, scale and the options, and each method is the stats.geninvgauss wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGeninvgaussFrozen struct {
+	p_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGeninvgauss freezes stats.geninvgauss: StatsGeninvgauss(p, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGeninvgauss(pArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGeninvgaussFrozen {
+	return StatsGeninvgaussFrozen{p_: pArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGeninvgaussPdf with the held arrays and options, and its own x.
+func (d StatsGeninvgaussFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGeninvgaussPdf(xArg, d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGeninvgaussLogpdf with the held arrays and options, and its own x.
+func (d StatsGeninvgaussFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGeninvgaussLogpdf(xArg, d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGeninvgaussCdf with the held arrays and options, and its own x.
+func (d StatsGeninvgaussFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGeninvgaussCdf(xArg, d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGeninvgaussLogcdf with the held arrays and options, and its own x.
+func (d StatsGeninvgaussFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGeninvgaussLogcdf(xArg, d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGeninvgaussSf with the held arrays and options, and its own x.
+func (d StatsGeninvgaussFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGeninvgaussSf(xArg, d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGeninvgaussLogsf with the held arrays and options, and its own x.
+func (d StatsGeninvgaussFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGeninvgaussLogsf(xArg, d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGeninvgaussPpf with the held arrays and options, and its own q.
+func (d StatsGeninvgaussFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGeninvgaussPpf(qArg, d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGeninvgaussIsf with the held arrays and options, and its own q.
+func (d StatsGeninvgaussFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGeninvgaussIsf(qArg, d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGeninvgaussMean with the held arrays and options.
+func (d StatsGeninvgaussFrozen) Mean() (Outputs, error) {
+	return StatsGeninvgaussMean(d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGeninvgaussVar with the held arrays and options.
+func (d StatsGeninvgaussFrozen) Var() (Outputs, error) {
+	return StatsGeninvgaussVar(d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGeninvgaussStd with the held arrays and options.
+func (d StatsGeninvgaussFrozen) Std() (Outputs, error) {
+	return StatsGeninvgaussStd(d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGeninvgaussMedian with the held arrays and options.
+func (d StatsGeninvgaussFrozen) Median() (Outputs, error) {
+	return StatsGeninvgaussMedian(d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGeninvgaussSupport with the held arrays and options.
+func (d StatsGeninvgaussFrozen) Support() (Outputs, error) {
+	return StatsGeninvgaussSupport(d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGeninvgaussInterval with the held arrays and options, and its own confidence.
+func (d StatsGeninvgaussFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGeninvgaussInterval(confidenceArg, d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGeninvgaussStats with the held arrays and options, and its own moments.
+func (d StatsGeninvgaussFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGeninvgaussStats(d.p_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGeninvgaussMoment with the held arrays and options, and its own order.
+func (d StatsGeninvgaussFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGeninvgaussMoment(orderArg, d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGeninvgaussEntropy with the held arrays and options.
+func (d StatsGeninvgaussFrozen) Entropy() (Outputs, error) {
+	return StatsGeninvgaussEntropy(d.p_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGeninvgaussExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGeninvgaussFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGeninvgaussExpect(d.p_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGeninvgaussRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGeninvgaussFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGeninvgaussRvs(d.p_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGeninvgaussFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("geninvgauss"))}, d.opts_...)
+	return StatsMakeDistribution(d.p_, d.b_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGenlogisticFrozen is the frozen form of stats.genlogistic (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.genlogistic wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGenlogisticFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGenlogistic freezes stats.genlogistic: StatsGenlogistic(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGenlogistic(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGenlogisticFrozen {
+	return StatsGenlogisticFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGenlogisticPdf with the held arrays and options, and its own x.
+func (d StatsGenlogisticFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGenlogisticPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGenlogisticLogpdf with the held arrays and options, and its own x.
+func (d StatsGenlogisticFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGenlogisticLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGenlogisticCdf with the held arrays and options, and its own x.
+func (d StatsGenlogisticFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGenlogisticCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGenlogisticLogcdf with the held arrays and options, and its own x.
+func (d StatsGenlogisticFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGenlogisticLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGenlogisticSf with the held arrays and options, and its own x.
+func (d StatsGenlogisticFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGenlogisticSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGenlogisticLogsf with the held arrays and options, and its own x.
+func (d StatsGenlogisticFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGenlogisticLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGenlogisticPpf with the held arrays and options, and its own q.
+func (d StatsGenlogisticFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGenlogisticPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGenlogisticIsf with the held arrays and options, and its own q.
+func (d StatsGenlogisticFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGenlogisticIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGenlogisticMean with the held arrays and options.
+func (d StatsGenlogisticFrozen) Mean() (Outputs, error) {
+	return StatsGenlogisticMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGenlogisticVar with the held arrays and options.
+func (d StatsGenlogisticFrozen) Var() (Outputs, error) {
+	return StatsGenlogisticVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGenlogisticStd with the held arrays and options.
+func (d StatsGenlogisticFrozen) Std() (Outputs, error) {
+	return StatsGenlogisticStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGenlogisticMedian with the held arrays and options.
+func (d StatsGenlogisticFrozen) Median() (Outputs, error) {
+	return StatsGenlogisticMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGenlogisticSupport with the held arrays and options.
+func (d StatsGenlogisticFrozen) Support() (Outputs, error) {
+	return StatsGenlogisticSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGenlogisticInterval with the held arrays and options, and its own confidence.
+func (d StatsGenlogisticFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGenlogisticInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGenlogisticStats with the held arrays and options, and its own moments.
+func (d StatsGenlogisticFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGenlogisticStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGenlogisticMoment with the held arrays and options, and its own order.
+func (d StatsGenlogisticFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGenlogisticMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGenlogisticEntropy with the held arrays and options.
+func (d StatsGenlogisticFrozen) Entropy() (Outputs, error) {
+	return StatsGenlogisticEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGenlogisticExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGenlogisticFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGenlogisticExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGenlogisticRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGenlogisticFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGenlogisticRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGenlogisticFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("genlogistic"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGennormFrozen is the frozen form of stats.gennorm (scipy.stats' frozen distribution): it holds the arrays beta, loc, scale and the options, and each method is the stats.gennorm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGennormFrozen struct {
+	beta_  Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGennorm freezes stats.gennorm: StatsGennorm(beta, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGennorm(betaArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGennormFrozen {
+	return StatsGennormFrozen{beta_: betaArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGennormPdf with the held arrays and options, and its own x.
+func (d StatsGennormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGennormPdf(xArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGennormLogpdf with the held arrays and options, and its own x.
+func (d StatsGennormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGennormLogpdf(xArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGennormCdf with the held arrays and options, and its own x.
+func (d StatsGennormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGennormCdf(xArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGennormLogcdf with the held arrays and options, and its own x.
+func (d StatsGennormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGennormLogcdf(xArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGennormSf with the held arrays and options, and its own x.
+func (d StatsGennormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGennormSf(xArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGennormLogsf with the held arrays and options, and its own x.
+func (d StatsGennormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGennormLogsf(xArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGennormPpf with the held arrays and options, and its own q.
+func (d StatsGennormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGennormPpf(qArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGennormIsf with the held arrays and options, and its own q.
+func (d StatsGennormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGennormIsf(qArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGennormMean with the held arrays and options.
+func (d StatsGennormFrozen) Mean() (Outputs, error) {
+	return StatsGennormMean(d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGennormVar with the held arrays and options.
+func (d StatsGennormFrozen) Var() (Outputs, error) {
+	return StatsGennormVar(d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGennormStd with the held arrays and options.
+func (d StatsGennormFrozen) Std() (Outputs, error) {
+	return StatsGennormStd(d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGennormMedian with the held arrays and options.
+func (d StatsGennormFrozen) Median() (Outputs, error) {
+	return StatsGennormMedian(d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGennormSupport with the held arrays and options.
+func (d StatsGennormFrozen) Support() (Outputs, error) {
+	return StatsGennormSupport(d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGennormInterval with the held arrays and options, and its own confidence.
+func (d StatsGennormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGennormInterval(confidenceArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGennormStats with the held arrays and options, and its own moments.
+func (d StatsGennormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGennormStats(d.beta_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGennormMoment with the held arrays and options, and its own order.
+func (d StatsGennormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGennormMoment(orderArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGennormEntropy with the held arrays and options.
+func (d StatsGennormFrozen) Entropy() (Outputs, error) {
+	return StatsGennormEntropy(d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGennormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGennormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGennormExpect(d.beta_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGennormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGennormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGennormRvs(d.beta_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGennormFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("gennorm"))}, d.opts_...)
+	return StatsMakeDistribution(d.beta_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGenparetoFrozen is the frozen form of stats.genpareto (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.genpareto wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGenparetoFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGenpareto freezes stats.genpareto: StatsGenpareto(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGenpareto(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGenparetoFrozen {
+	return StatsGenparetoFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGenparetoPdf with the held arrays and options, and its own x.
+func (d StatsGenparetoFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGenparetoPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGenparetoLogpdf with the held arrays and options, and its own x.
+func (d StatsGenparetoFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGenparetoLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGenparetoCdf with the held arrays and options, and its own x.
+func (d StatsGenparetoFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGenparetoCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGenparetoLogcdf with the held arrays and options, and its own x.
+func (d StatsGenparetoFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGenparetoLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGenparetoSf with the held arrays and options, and its own x.
+func (d StatsGenparetoFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGenparetoSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGenparetoLogsf with the held arrays and options, and its own x.
+func (d StatsGenparetoFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGenparetoLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGenparetoPpf with the held arrays and options, and its own q.
+func (d StatsGenparetoFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGenparetoPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGenparetoIsf with the held arrays and options, and its own q.
+func (d StatsGenparetoFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGenparetoIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGenparetoMean with the held arrays and options.
+func (d StatsGenparetoFrozen) Mean() (Outputs, error) {
+	return StatsGenparetoMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGenparetoVar with the held arrays and options.
+func (d StatsGenparetoFrozen) Var() (Outputs, error) {
+	return StatsGenparetoVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGenparetoStd with the held arrays and options.
+func (d StatsGenparetoFrozen) Std() (Outputs, error) {
+	return StatsGenparetoStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGenparetoMedian with the held arrays and options.
+func (d StatsGenparetoFrozen) Median() (Outputs, error) {
+	return StatsGenparetoMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGenparetoSupport with the held arrays and options.
+func (d StatsGenparetoFrozen) Support() (Outputs, error) {
+	return StatsGenparetoSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGenparetoInterval with the held arrays and options, and its own confidence.
+func (d StatsGenparetoFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGenparetoInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGenparetoStats with the held arrays and options, and its own moments.
+func (d StatsGenparetoFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGenparetoStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGenparetoMoment with the held arrays and options, and its own order.
+func (d StatsGenparetoFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGenparetoMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGenparetoEntropy with the held arrays and options.
+func (d StatsGenparetoFrozen) Entropy() (Outputs, error) {
+	return StatsGenparetoEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGenparetoExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGenparetoFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGenparetoExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGenparetoRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGenparetoFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGenparetoRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGenparetoFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("genpareto"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGeomFrozen is the frozen form of stats.geom (scipy.stats' frozen distribution): it holds the arrays p, loc and the options, and each method is the stats.geom wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGeomFrozen struct {
+	p_    Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsGeom freezes stats.geom: StatsGeom(p, loc, opts...) holds them (nil: an array not given).
+func StatsGeom(pArg Array, locArg Array, opts ...Option) StatsGeomFrozen {
+	return StatsGeomFrozen{p_: pArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsGeomPmf with the held arrays and options, and its own k.
+func (d StatsGeomFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsGeomPmf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsGeomLogpmf with the held arrays and options, and its own k.
+func (d StatsGeomFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsGeomLogpmf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsGeomCdf with the held arrays and options, and its own k.
+func (d StatsGeomFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsGeomCdf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsGeomSf with the held arrays and options, and its own k.
+func (d StatsGeomFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsGeomSf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsGeomPpf with the held arrays and options, and its own q.
+func (d StatsGeomFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGeomPpf(qArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsGeomMean with the held arrays and options.
+func (d StatsGeomFrozen) Mean() (Outputs, error) {
+	return StatsGeomMean(d.p_, d.loc_, d.opts_...)
+}
+
+// Var is StatsGeomVar with the held arrays and options.
+func (d StatsGeomFrozen) Var() (Outputs, error) {
+	return StatsGeomVar(d.p_, d.loc_, d.opts_...)
+}
+
+// Std is StatsGeomStd with the held arrays and options.
+func (d StatsGeomFrozen) Std() (Outputs, error) {
+	return StatsGeomStd(d.p_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsGeomStats with the held arrays and options, and its own moments.
+func (d StatsGeomFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGeomStats(d.p_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGeomFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("geom"))}, d.opts_...)
+	return StatsMakeDistribution(d.p_, nil, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsGibratFrozen is the frozen form of stats.gibrat (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.gibrat wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGibratFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGibrat freezes stats.gibrat: StatsGibrat(loc, scale, opts...) holds them (nil: an array not given).
+func StatsGibrat(locArg Array, scaleArg Array, opts ...Option) StatsGibratFrozen {
+	return StatsGibratFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGibratPdf with the held arrays and options, and its own x.
+func (d StatsGibratFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGibratPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGibratLogpdf with the held arrays and options, and its own x.
+func (d StatsGibratFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGibratLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGibratCdf with the held arrays and options, and its own x.
+func (d StatsGibratFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGibratCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGibratLogcdf with the held arrays and options, and its own x.
+func (d StatsGibratFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGibratLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGibratSf with the held arrays and options, and its own x.
+func (d StatsGibratFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGibratSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGibratLogsf with the held arrays and options, and its own x.
+func (d StatsGibratFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGibratLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGibratPpf with the held arrays and options, and its own q.
+func (d StatsGibratFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGibratPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGibratIsf with the held arrays and options, and its own q.
+func (d StatsGibratFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGibratIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGibratMean with the held arrays and options.
+func (d StatsGibratFrozen) Mean() (Outputs, error) {
+	return StatsGibratMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGibratVar with the held arrays and options.
+func (d StatsGibratFrozen) Var() (Outputs, error) {
+	return StatsGibratVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGibratStd with the held arrays and options.
+func (d StatsGibratFrozen) Std() (Outputs, error) {
+	return StatsGibratStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGibratMedian with the held arrays and options.
+func (d StatsGibratFrozen) Median() (Outputs, error) {
+	return StatsGibratMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGibratSupport with the held arrays and options.
+func (d StatsGibratFrozen) Support() (Outputs, error) {
+	return StatsGibratSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGibratInterval with the held arrays and options, and its own confidence.
+func (d StatsGibratFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGibratInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGibratStats with the held arrays and options, and its own moments.
+func (d StatsGibratFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGibratStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGibratMoment with the held arrays and options, and its own order.
+func (d StatsGibratFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGibratMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGibratEntropy with the held arrays and options.
+func (d StatsGibratFrozen) Entropy() (Outputs, error) {
+	return StatsGibratEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGibratExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGibratFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGibratExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGibratRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGibratFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGibratRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGibratFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("gibrat"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGompertzFrozen is the frozen form of stats.gompertz (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.gompertz wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGompertzFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGompertz freezes stats.gompertz: StatsGompertz(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGompertz(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGompertzFrozen {
+	return StatsGompertzFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGompertzPdf with the held arrays and options, and its own x.
+func (d StatsGompertzFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGompertzPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGompertzLogpdf with the held arrays and options, and its own x.
+func (d StatsGompertzFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGompertzLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGompertzCdf with the held arrays and options, and its own x.
+func (d StatsGompertzFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGompertzCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGompertzLogcdf with the held arrays and options, and its own x.
+func (d StatsGompertzFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGompertzLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGompertzSf with the held arrays and options, and its own x.
+func (d StatsGompertzFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGompertzSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGompertzLogsf with the held arrays and options, and its own x.
+func (d StatsGompertzFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGompertzLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGompertzPpf with the held arrays and options, and its own q.
+func (d StatsGompertzFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGompertzPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGompertzIsf with the held arrays and options, and its own q.
+func (d StatsGompertzFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGompertzIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGompertzMean with the held arrays and options.
+func (d StatsGompertzFrozen) Mean() (Outputs, error) {
+	return StatsGompertzMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGompertzVar with the held arrays and options.
+func (d StatsGompertzFrozen) Var() (Outputs, error) {
+	return StatsGompertzVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGompertzStd with the held arrays and options.
+func (d StatsGompertzFrozen) Std() (Outputs, error) {
+	return StatsGompertzStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGompertzMedian with the held arrays and options.
+func (d StatsGompertzFrozen) Median() (Outputs, error) {
+	return StatsGompertzMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGompertzSupport with the held arrays and options.
+func (d StatsGompertzFrozen) Support() (Outputs, error) {
+	return StatsGompertzSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGompertzInterval with the held arrays and options, and its own confidence.
+func (d StatsGompertzFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGompertzInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGompertzStats with the held arrays and options, and its own moments.
+func (d StatsGompertzFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGompertzStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGompertzMoment with the held arrays and options, and its own order.
+func (d StatsGompertzFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGompertzMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGompertzEntropy with the held arrays and options.
+func (d StatsGompertzFrozen) Entropy() (Outputs, error) {
+	return StatsGompertzEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGompertzExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGompertzFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGompertzExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGompertzRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGompertzFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGompertzRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGompertzFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("gompertz"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGumbelLFrozen is the frozen form of stats.gumbel_l (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.gumbel_l wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGumbelLFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGumbelL freezes stats.gumbel_l: StatsGumbelL(loc, scale, opts...) holds them (nil: an array not given).
+func StatsGumbelL(locArg Array, scaleArg Array, opts ...Option) StatsGumbelLFrozen {
+	return StatsGumbelLFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGumbelLPdf with the held arrays and options, and its own x.
+func (d StatsGumbelLFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGumbelLPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGumbelLLogpdf with the held arrays and options, and its own x.
+func (d StatsGumbelLFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGumbelLLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGumbelLCdf with the held arrays and options, and its own x.
+func (d StatsGumbelLFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGumbelLCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGumbelLLogcdf with the held arrays and options, and its own x.
+func (d StatsGumbelLFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGumbelLLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGumbelLSf with the held arrays and options, and its own x.
+func (d StatsGumbelLFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGumbelLSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGumbelLLogsf with the held arrays and options, and its own x.
+func (d StatsGumbelLFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGumbelLLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGumbelLPpf with the held arrays and options, and its own q.
+func (d StatsGumbelLFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGumbelLPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGumbelLIsf with the held arrays and options, and its own q.
+func (d StatsGumbelLFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGumbelLIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGumbelLMean with the held arrays and options.
+func (d StatsGumbelLFrozen) Mean() (Outputs, error) {
+	return StatsGumbelLMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGumbelLVar with the held arrays and options.
+func (d StatsGumbelLFrozen) Var() (Outputs, error) {
+	return StatsGumbelLVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGumbelLStd with the held arrays and options.
+func (d StatsGumbelLFrozen) Std() (Outputs, error) {
+	return StatsGumbelLStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGumbelLMedian with the held arrays and options.
+func (d StatsGumbelLFrozen) Median() (Outputs, error) {
+	return StatsGumbelLMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGumbelLSupport with the held arrays and options.
+func (d StatsGumbelLFrozen) Support() (Outputs, error) {
+	return StatsGumbelLSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGumbelLInterval with the held arrays and options, and its own confidence.
+func (d StatsGumbelLFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGumbelLInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGumbelLStats with the held arrays and options, and its own moments.
+func (d StatsGumbelLFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGumbelLStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGumbelLMoment with the held arrays and options, and its own order.
+func (d StatsGumbelLFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGumbelLMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGumbelLEntropy with the held arrays and options.
+func (d StatsGumbelLFrozen) Entropy() (Outputs, error) {
+	return StatsGumbelLEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGumbelLExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGumbelLFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGumbelLExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGumbelLRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGumbelLFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGumbelLRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGumbelLFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("gumbel_l"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsGumbelRFrozen is the frozen form of stats.gumbel_r (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.gumbel_r wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGumbelRFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGumbelR freezes stats.gumbel_r: StatsGumbelR(loc, scale, opts...) holds them (nil: an array not given).
+func StatsGumbelR(locArg Array, scaleArg Array, opts ...Option) StatsGumbelRFrozen {
+	return StatsGumbelRFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsGumbelRPdf with the held arrays and options, and its own x.
+func (d StatsGumbelRFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGumbelRPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGumbelRLogpdf with the held arrays and options, and its own x.
+func (d StatsGumbelRFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGumbelRLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsGumbelRCdf with the held arrays and options, and its own x.
+func (d StatsGumbelRFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGumbelRCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGumbelRLogcdf with the held arrays and options, and its own x.
+func (d StatsGumbelRFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGumbelRLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGumbelRSf with the held arrays and options, and its own x.
+func (d StatsGumbelRFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGumbelRSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGumbelRLogsf with the held arrays and options, and its own x.
+func (d StatsGumbelRFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGumbelRLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGumbelRPpf with the held arrays and options, and its own q.
+func (d StatsGumbelRFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGumbelRPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGumbelRIsf with the held arrays and options, and its own q.
+func (d StatsGumbelRFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGumbelRIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsGumbelRMean with the held arrays and options.
+func (d StatsGumbelRFrozen) Mean() (Outputs, error) {
+	return StatsGumbelRMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsGumbelRVar with the held arrays and options.
+func (d StatsGumbelRFrozen) Var() (Outputs, error) {
+	return StatsGumbelRVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsGumbelRStd with the held arrays and options.
+func (d StatsGumbelRFrozen) Std() (Outputs, error) {
+	return StatsGumbelRStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsGumbelRMedian with the held arrays and options.
+func (d StatsGumbelRFrozen) Median() (Outputs, error) {
+	return StatsGumbelRMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsGumbelRSupport with the held arrays and options.
+func (d StatsGumbelRFrozen) Support() (Outputs, error) {
+	return StatsGumbelRSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsGumbelRInterval with the held arrays and options, and its own confidence.
+func (d StatsGumbelRFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsGumbelRInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsGumbelRStats with the held arrays and options, and its own moments.
+func (d StatsGumbelRFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsGumbelRStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsGumbelRMoment with the held arrays and options, and its own order.
+func (d StatsGumbelRFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsGumbelRMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsGumbelREntropy with the held arrays and options.
+func (d StatsGumbelRFrozen) Entropy() (Outputs, error) {
+	return StatsGumbelREntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsGumbelRExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsGumbelRFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsGumbelRExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsGumbelRRvs with the held arrays and options, and its own size, random_state.
+func (d StatsGumbelRFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsGumbelRRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsGumbelRFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("gumbel_r"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsHalfcauchyFrozen is the frozen form of stats.halfcauchy (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.halfcauchy wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsHalfcauchyFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsHalfcauchy freezes stats.halfcauchy: StatsHalfcauchy(loc, scale, opts...) holds them (nil: an array not given).
+func StatsHalfcauchy(locArg Array, scaleArg Array, opts ...Option) StatsHalfcauchyFrozen {
+	return StatsHalfcauchyFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsHalfcauchyPdf with the held arrays and options, and its own x.
+func (d StatsHalfcauchyFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsHalfcauchyPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsHalfcauchyLogpdf with the held arrays and options, and its own x.
+func (d StatsHalfcauchyFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsHalfcauchyLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsHalfcauchyCdf with the held arrays and options, and its own x.
+func (d StatsHalfcauchyFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsHalfcauchyCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsHalfcauchyLogcdf with the held arrays and options, and its own x.
+func (d StatsHalfcauchyFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsHalfcauchyLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsHalfcauchySf with the held arrays and options, and its own x.
+func (d StatsHalfcauchyFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsHalfcauchySf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsHalfcauchyLogsf with the held arrays and options, and its own x.
+func (d StatsHalfcauchyFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsHalfcauchyLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsHalfcauchyPpf with the held arrays and options, and its own q.
+func (d StatsHalfcauchyFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsHalfcauchyPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsHalfcauchyIsf with the held arrays and options, and its own q.
+func (d StatsHalfcauchyFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsHalfcauchyIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsHalfcauchyMean with the held arrays and options.
+func (d StatsHalfcauchyFrozen) Mean() (Outputs, error) {
+	return StatsHalfcauchyMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsHalfcauchyVar with the held arrays and options.
+func (d StatsHalfcauchyFrozen) Var() (Outputs, error) {
+	return StatsHalfcauchyVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsHalfcauchyStd with the held arrays and options.
+func (d StatsHalfcauchyFrozen) Std() (Outputs, error) {
+	return StatsHalfcauchyStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsHalfcauchyMedian with the held arrays and options.
+func (d StatsHalfcauchyFrozen) Median() (Outputs, error) {
+	return StatsHalfcauchyMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsHalfcauchySupport with the held arrays and options.
+func (d StatsHalfcauchyFrozen) Support() (Outputs, error) {
+	return StatsHalfcauchySupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsHalfcauchyInterval with the held arrays and options, and its own confidence.
+func (d StatsHalfcauchyFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsHalfcauchyInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsHalfcauchyStats with the held arrays and options, and its own moments.
+func (d StatsHalfcauchyFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsHalfcauchyStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsHalfcauchyMoment with the held arrays and options, and its own order.
+func (d StatsHalfcauchyFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsHalfcauchyMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsHalfcauchyEntropy with the held arrays and options.
+func (d StatsHalfcauchyFrozen) Entropy() (Outputs, error) {
+	return StatsHalfcauchyEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsHalfcauchyExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsHalfcauchyFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsHalfcauchyExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsHalfcauchyRvs with the held arrays and options, and its own size, random_state.
+func (d StatsHalfcauchyFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsHalfcauchyRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsHalfcauchyFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("halfcauchy"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsHalfgennormFrozen is the frozen form of stats.halfgennorm (scipy.stats' frozen distribution): it holds the arrays beta, loc, scale and the options, and each method is the stats.halfgennorm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsHalfgennormFrozen struct {
+	beta_  Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsHalfgennorm freezes stats.halfgennorm: StatsHalfgennorm(beta, loc, scale, opts...) holds them (nil: an array not given).
+func StatsHalfgennorm(betaArg Array, locArg Array, scaleArg Array, opts ...Option) StatsHalfgennormFrozen {
+	return StatsHalfgennormFrozen{beta_: betaArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsHalfgennormPdf with the held arrays and options, and its own x.
+func (d StatsHalfgennormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsHalfgennormPdf(xArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsHalfgennormLogpdf with the held arrays and options, and its own x.
+func (d StatsHalfgennormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsHalfgennormLogpdf(xArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsHalfgennormCdf with the held arrays and options, and its own x.
+func (d StatsHalfgennormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsHalfgennormCdf(xArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsHalfgennormLogcdf with the held arrays and options, and its own x.
+func (d StatsHalfgennormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsHalfgennormLogcdf(xArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsHalfgennormSf with the held arrays and options, and its own x.
+func (d StatsHalfgennormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsHalfgennormSf(xArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsHalfgennormLogsf with the held arrays and options, and its own x.
+func (d StatsHalfgennormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsHalfgennormLogsf(xArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsHalfgennormPpf with the held arrays and options, and its own q.
+func (d StatsHalfgennormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsHalfgennormPpf(qArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsHalfgennormIsf with the held arrays and options, and its own q.
+func (d StatsHalfgennormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsHalfgennormIsf(qArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsHalfgennormMean with the held arrays and options.
+func (d StatsHalfgennormFrozen) Mean() (Outputs, error) {
+	return StatsHalfgennormMean(d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsHalfgennormVar with the held arrays and options.
+func (d StatsHalfgennormFrozen) Var() (Outputs, error) {
+	return StatsHalfgennormVar(d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsHalfgennormStd with the held arrays and options.
+func (d StatsHalfgennormFrozen) Std() (Outputs, error) {
+	return StatsHalfgennormStd(d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsHalfgennormMedian with the held arrays and options.
+func (d StatsHalfgennormFrozen) Median() (Outputs, error) {
+	return StatsHalfgennormMedian(d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsHalfgennormSupport with the held arrays and options.
+func (d StatsHalfgennormFrozen) Support() (Outputs, error) {
+	return StatsHalfgennormSupport(d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsHalfgennormInterval with the held arrays and options, and its own confidence.
+func (d StatsHalfgennormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsHalfgennormInterval(confidenceArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsHalfgennormStats with the held arrays and options, and its own moments.
+func (d StatsHalfgennormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsHalfgennormStats(d.beta_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsHalfgennormMoment with the held arrays and options, and its own order.
+func (d StatsHalfgennormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsHalfgennormMoment(orderArg, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsHalfgennormEntropy with the held arrays and options.
+func (d StatsHalfgennormFrozen) Entropy() (Outputs, error) {
+	return StatsHalfgennormEntropy(d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsHalfgennormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsHalfgennormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsHalfgennormExpect(d.beta_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsHalfgennormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsHalfgennormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsHalfgennormRvs(d.beta_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsHalfgennormFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("halfgennorm"))}, d.opts_...)
+	return StatsMakeDistribution(d.beta_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsHalflogisticFrozen is the frozen form of stats.halflogistic (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.halflogistic wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsHalflogisticFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsHalflogistic freezes stats.halflogistic: StatsHalflogistic(loc, scale, opts...) holds them (nil: an array not given).
+func StatsHalflogistic(locArg Array, scaleArg Array, opts ...Option) StatsHalflogisticFrozen {
+	return StatsHalflogisticFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsHalflogisticPdf with the held arrays and options, and its own x.
+func (d StatsHalflogisticFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsHalflogisticPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsHalflogisticLogpdf with the held arrays and options, and its own x.
+func (d StatsHalflogisticFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsHalflogisticLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsHalflogisticCdf with the held arrays and options, and its own x.
+func (d StatsHalflogisticFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsHalflogisticCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsHalflogisticLogcdf with the held arrays and options, and its own x.
+func (d StatsHalflogisticFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsHalflogisticLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsHalflogisticSf with the held arrays and options, and its own x.
+func (d StatsHalflogisticFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsHalflogisticSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsHalflogisticLogsf with the held arrays and options, and its own x.
+func (d StatsHalflogisticFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsHalflogisticLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsHalflogisticPpf with the held arrays and options, and its own q.
+func (d StatsHalflogisticFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsHalflogisticPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsHalflogisticIsf with the held arrays and options, and its own q.
+func (d StatsHalflogisticFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsHalflogisticIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsHalflogisticMean with the held arrays and options.
+func (d StatsHalflogisticFrozen) Mean() (Outputs, error) {
+	return StatsHalflogisticMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsHalflogisticVar with the held arrays and options.
+func (d StatsHalflogisticFrozen) Var() (Outputs, error) {
+	return StatsHalflogisticVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsHalflogisticStd with the held arrays and options.
+func (d StatsHalflogisticFrozen) Std() (Outputs, error) {
+	return StatsHalflogisticStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsHalflogisticMedian with the held arrays and options.
+func (d StatsHalflogisticFrozen) Median() (Outputs, error) {
+	return StatsHalflogisticMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsHalflogisticSupport with the held arrays and options.
+func (d StatsHalflogisticFrozen) Support() (Outputs, error) {
+	return StatsHalflogisticSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsHalflogisticInterval with the held arrays and options, and its own confidence.
+func (d StatsHalflogisticFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsHalflogisticInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsHalflogisticStats with the held arrays and options, and its own moments.
+func (d StatsHalflogisticFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsHalflogisticStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsHalflogisticMoment with the held arrays and options, and its own order.
+func (d StatsHalflogisticFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsHalflogisticMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsHalflogisticEntropy with the held arrays and options.
+func (d StatsHalflogisticFrozen) Entropy() (Outputs, error) {
+	return StatsHalflogisticEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsHalflogisticExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsHalflogisticFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsHalflogisticExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsHalflogisticRvs with the held arrays and options, and its own size, random_state.
+func (d StatsHalflogisticFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsHalflogisticRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsHalflogisticFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("halflogistic"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsHalfnormFrozen is the frozen form of stats.halfnorm (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.halfnorm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsHalfnormFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsHalfnorm freezes stats.halfnorm: StatsHalfnorm(loc, scale, opts...) holds them (nil: an array not given).
+func StatsHalfnorm(locArg Array, scaleArg Array, opts ...Option) StatsHalfnormFrozen {
+	return StatsHalfnormFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsHalfnormPdf with the held arrays and options, and its own x.
+func (d StatsHalfnormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsHalfnormPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsHalfnormLogpdf with the held arrays and options, and its own x.
+func (d StatsHalfnormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsHalfnormLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsHalfnormCdf with the held arrays and options, and its own x.
+func (d StatsHalfnormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsHalfnormCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsHalfnormLogcdf with the held arrays and options, and its own x.
+func (d StatsHalfnormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsHalfnormLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsHalfnormSf with the held arrays and options, and its own x.
+func (d StatsHalfnormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsHalfnormSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsHalfnormLogsf with the held arrays and options, and its own x.
+func (d StatsHalfnormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsHalfnormLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsHalfnormPpf with the held arrays and options, and its own q.
+func (d StatsHalfnormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsHalfnormPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsHalfnormIsf with the held arrays and options, and its own q.
+func (d StatsHalfnormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsHalfnormIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsHalfnormMean with the held arrays and options.
+func (d StatsHalfnormFrozen) Mean() (Outputs, error) {
+	return StatsHalfnormMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsHalfnormVar with the held arrays and options.
+func (d StatsHalfnormFrozen) Var() (Outputs, error) {
+	return StatsHalfnormVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsHalfnormStd with the held arrays and options.
+func (d StatsHalfnormFrozen) Std() (Outputs, error) {
+	return StatsHalfnormStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsHalfnormMedian with the held arrays and options.
+func (d StatsHalfnormFrozen) Median() (Outputs, error) {
+	return StatsHalfnormMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsHalfnormSupport with the held arrays and options.
+func (d StatsHalfnormFrozen) Support() (Outputs, error) {
+	return StatsHalfnormSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsHalfnormInterval with the held arrays and options, and its own confidence.
+func (d StatsHalfnormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsHalfnormInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsHalfnormStats with the held arrays and options, and its own moments.
+func (d StatsHalfnormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsHalfnormStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsHalfnormMoment with the held arrays and options, and its own order.
+func (d StatsHalfnormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsHalfnormMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsHalfnormEntropy with the held arrays and options.
+func (d StatsHalfnormFrozen) Entropy() (Outputs, error) {
+	return StatsHalfnormEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsHalfnormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsHalfnormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsHalfnormExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsHalfnormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsHalfnormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsHalfnormRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsHalfnormFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("halfnorm"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsHypergeomFrozen is the frozen form of stats.hypergeom (scipy.stats' frozen distribution): it holds the arrays M, n, N, loc and the options, and each method is the stats.hypergeom wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsHypergeomFrozen struct {
+	m_      Array
+	n_      Array
+	nUpper_ Array
+	loc_    Array
+	opts_   []Option
+}
+
+// StatsHypergeom freezes stats.hypergeom: StatsHypergeom(M, n, N, loc, opts...) holds them (nil: an array not given).
+func StatsHypergeom(mArg Array, nArg Array, nUpperArg Array, locArg Array, opts ...Option) StatsHypergeomFrozen {
+	return StatsHypergeomFrozen{m_: mArg, n_: nArg, nUpper_: nUpperArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsHypergeomPmf with the held arrays and options, and its own k.
+func (d StatsHypergeomFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsHypergeomPmf(kArg, d.m_, d.n_, d.nUpper_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsHypergeomLogpmf with the held arrays and options, and its own k.
+func (d StatsHypergeomFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsHypergeomLogpmf(kArg, d.m_, d.n_, d.nUpper_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsHypergeomCdf with the held arrays and options, and its own k.
+func (d StatsHypergeomFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsHypergeomCdf(kArg, d.m_, d.n_, d.nUpper_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsHypergeomSf with the held arrays and options, and its own k.
+func (d StatsHypergeomFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsHypergeomSf(kArg, d.m_, d.n_, d.nUpper_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsHypergeomPpf with the held arrays and options, and its own q.
+func (d StatsHypergeomFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsHypergeomPpf(qArg, d.m_, d.n_, d.nUpper_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsHypergeomMean with the held arrays and options.
+func (d StatsHypergeomFrozen) Mean() (Outputs, error) {
+	return StatsHypergeomMean(d.m_, d.n_, d.nUpper_, d.loc_, d.opts_...)
+}
+
+// Var is StatsHypergeomVar with the held arrays and options.
+func (d StatsHypergeomFrozen) Var() (Outputs, error) {
+	return StatsHypergeomVar(d.m_, d.n_, d.nUpper_, d.loc_, d.opts_...)
+}
+
+// Std is StatsHypergeomStd with the held arrays and options.
+func (d StatsHypergeomFrozen) Std() (Outputs, error) {
+	return StatsHypergeomStd(d.m_, d.n_, d.nUpper_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsHypergeomStats with the held arrays and options, and its own moments.
+func (d StatsHypergeomFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsHypergeomStats(d.m_, d.n_, d.nUpper_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsHypergeomFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("hypergeom"))}, d.opts_...)
+	return StatsMakeDistribution(d.m_, d.n_, d.nUpper_, nil, d.loc_, nil, opts...)
+}
+
+// StatsHypsecantFrozen is the frozen form of stats.hypsecant (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.hypsecant wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsHypsecantFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsHypsecant freezes stats.hypsecant: StatsHypsecant(loc, scale, opts...) holds them (nil: an array not given).
+func StatsHypsecant(locArg Array, scaleArg Array, opts ...Option) StatsHypsecantFrozen {
+	return StatsHypsecantFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsHypsecantPdf with the held arrays and options, and its own x.
+func (d StatsHypsecantFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsHypsecantPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsHypsecantLogpdf with the held arrays and options, and its own x.
+func (d StatsHypsecantFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsHypsecantLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsHypsecantCdf with the held arrays and options, and its own x.
+func (d StatsHypsecantFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsHypsecantCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsHypsecantLogcdf with the held arrays and options, and its own x.
+func (d StatsHypsecantFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsHypsecantLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsHypsecantSf with the held arrays and options, and its own x.
+func (d StatsHypsecantFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsHypsecantSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsHypsecantLogsf with the held arrays and options, and its own x.
+func (d StatsHypsecantFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsHypsecantLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsHypsecantPpf with the held arrays and options, and its own q.
+func (d StatsHypsecantFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsHypsecantPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsHypsecantIsf with the held arrays and options, and its own q.
+func (d StatsHypsecantFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsHypsecantIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsHypsecantMean with the held arrays and options.
+func (d StatsHypsecantFrozen) Mean() (Outputs, error) {
+	return StatsHypsecantMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsHypsecantVar with the held arrays and options.
+func (d StatsHypsecantFrozen) Var() (Outputs, error) {
+	return StatsHypsecantVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsHypsecantStd with the held arrays and options.
+func (d StatsHypsecantFrozen) Std() (Outputs, error) {
+	return StatsHypsecantStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsHypsecantMedian with the held arrays and options.
+func (d StatsHypsecantFrozen) Median() (Outputs, error) {
+	return StatsHypsecantMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsHypsecantSupport with the held arrays and options.
+func (d StatsHypsecantFrozen) Support() (Outputs, error) {
+	return StatsHypsecantSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsHypsecantInterval with the held arrays and options, and its own confidence.
+func (d StatsHypsecantFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsHypsecantInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsHypsecantStats with the held arrays and options, and its own moments.
+func (d StatsHypsecantFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsHypsecantStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsHypsecantMoment with the held arrays and options, and its own order.
+func (d StatsHypsecantFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsHypsecantMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsHypsecantEntropy with the held arrays and options.
+func (d StatsHypsecantFrozen) Entropy() (Outputs, error) {
+	return StatsHypsecantEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsHypsecantExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsHypsecantFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsHypsecantExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsHypsecantRvs with the held arrays and options, and its own size, random_state.
+func (d StatsHypsecantFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsHypsecantRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsHypsecantFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("hypsecant"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsInvgammaFrozen is the frozen form of stats.invgamma (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.invgamma wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsInvgammaFrozen struct {
+	a_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsInvgamma freezes stats.invgamma: StatsInvgamma(a, loc, scale, opts...) holds them (nil: an array not given).
+func StatsInvgamma(aArg Array, locArg Array, scaleArg Array, opts ...Option) StatsInvgammaFrozen {
+	return StatsInvgammaFrozen{a_: aArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsInvgammaPdf with the held arrays and options, and its own x.
+func (d StatsInvgammaFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsInvgammaPdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsInvgammaLogpdf with the held arrays and options, and its own x.
+func (d StatsInvgammaFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsInvgammaLogpdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsInvgammaCdf with the held arrays and options, and its own x.
+func (d StatsInvgammaFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsInvgammaCdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsInvgammaLogcdf with the held arrays and options, and its own x.
+func (d StatsInvgammaFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsInvgammaLogcdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsInvgammaSf with the held arrays and options, and its own x.
+func (d StatsInvgammaFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsInvgammaSf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsInvgammaLogsf with the held arrays and options, and its own x.
+func (d StatsInvgammaFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsInvgammaLogsf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsInvgammaPpf with the held arrays and options, and its own q.
+func (d StatsInvgammaFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsInvgammaPpf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsInvgammaIsf with the held arrays and options, and its own q.
+func (d StatsInvgammaFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsInvgammaIsf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsInvgammaMean with the held arrays and options.
+func (d StatsInvgammaFrozen) Mean() (Outputs, error) {
+	return StatsInvgammaMean(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsInvgammaVar with the held arrays and options.
+func (d StatsInvgammaFrozen) Var() (Outputs, error) {
+	return StatsInvgammaVar(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsInvgammaStd with the held arrays and options.
+func (d StatsInvgammaFrozen) Std() (Outputs, error) {
+	return StatsInvgammaStd(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsInvgammaMedian with the held arrays and options.
+func (d StatsInvgammaFrozen) Median() (Outputs, error) {
+	return StatsInvgammaMedian(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsInvgammaSupport with the held arrays and options.
+func (d StatsInvgammaFrozen) Support() (Outputs, error) {
+	return StatsInvgammaSupport(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsInvgammaInterval with the held arrays and options, and its own confidence.
+func (d StatsInvgammaFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsInvgammaInterval(confidenceArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsInvgammaStats with the held arrays and options, and its own moments.
+func (d StatsInvgammaFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsInvgammaStats(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsInvgammaMoment with the held arrays and options, and its own order.
+func (d StatsInvgammaFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsInvgammaMoment(orderArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsInvgammaEntropy with the held arrays and options.
+func (d StatsInvgammaFrozen) Entropy() (Outputs, error) {
+	return StatsInvgammaEntropy(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsInvgammaExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsInvgammaFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsInvgammaExpect(d.a_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsInvgammaRvs with the held arrays and options, and its own size, random_state.
+func (d StatsInvgammaFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsInvgammaRvs(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsInvgammaFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("invgamma"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsInvgaussFrozen is the frozen form of stats.invgauss (scipy.stats' frozen distribution): it holds the arrays mu, loc, scale and the options, and each method is the stats.invgauss wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsInvgaussFrozen struct {
+	mu_    Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsInvgauss freezes stats.invgauss: StatsInvgauss(mu, loc, scale, opts...) holds them (nil: an array not given).
+func StatsInvgauss(muArg Array, locArg Array, scaleArg Array, opts ...Option) StatsInvgaussFrozen {
+	return StatsInvgaussFrozen{mu_: muArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsInvgaussPdf with the held arrays and options, and its own x.
+func (d StatsInvgaussFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsInvgaussPdf(xArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsInvgaussLogpdf with the held arrays and options, and its own x.
+func (d StatsInvgaussFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsInvgaussLogpdf(xArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsInvgaussCdf with the held arrays and options, and its own x.
+func (d StatsInvgaussFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsInvgaussCdf(xArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsInvgaussLogcdf with the held arrays and options, and its own x.
+func (d StatsInvgaussFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsInvgaussLogcdf(xArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsInvgaussSf with the held arrays and options, and its own x.
+func (d StatsInvgaussFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsInvgaussSf(xArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsInvgaussLogsf with the held arrays and options, and its own x.
+func (d StatsInvgaussFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsInvgaussLogsf(xArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsInvgaussPpf with the held arrays and options, and its own q.
+func (d StatsInvgaussFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsInvgaussPpf(qArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsInvgaussIsf with the held arrays and options, and its own q.
+func (d StatsInvgaussFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsInvgaussIsf(qArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsInvgaussMean with the held arrays and options.
+func (d StatsInvgaussFrozen) Mean() (Outputs, error) {
+	return StatsInvgaussMean(d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsInvgaussVar with the held arrays and options.
+func (d StatsInvgaussFrozen) Var() (Outputs, error) {
+	return StatsInvgaussVar(d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsInvgaussStd with the held arrays and options.
+func (d StatsInvgaussFrozen) Std() (Outputs, error) {
+	return StatsInvgaussStd(d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsInvgaussMedian with the held arrays and options.
+func (d StatsInvgaussFrozen) Median() (Outputs, error) {
+	return StatsInvgaussMedian(d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsInvgaussSupport with the held arrays and options.
+func (d StatsInvgaussFrozen) Support() (Outputs, error) {
+	return StatsInvgaussSupport(d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsInvgaussInterval with the held arrays and options, and its own confidence.
+func (d StatsInvgaussFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsInvgaussInterval(confidenceArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsInvgaussStats with the held arrays and options, and its own moments.
+func (d StatsInvgaussFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsInvgaussStats(d.mu_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsInvgaussMoment with the held arrays and options, and its own order.
+func (d StatsInvgaussFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsInvgaussMoment(orderArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsInvgaussEntropy with the held arrays and options.
+func (d StatsInvgaussFrozen) Entropy() (Outputs, error) {
+	return StatsInvgaussEntropy(d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsInvgaussExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsInvgaussFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsInvgaussExpect(d.mu_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsInvgaussRvs with the held arrays and options, and its own size, random_state.
+func (d StatsInvgaussFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsInvgaussRvs(d.mu_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsInvgaussFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("invgauss"))}, d.opts_...)
+	return StatsMakeDistribution(d.mu_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsInvweibullFrozen is the frozen form of stats.invweibull (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.invweibull wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsInvweibullFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsInvweibull freezes stats.invweibull: StatsInvweibull(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsInvweibull(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsInvweibullFrozen {
+	return StatsInvweibullFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsInvweibullPdf with the held arrays and options, and its own x.
+func (d StatsInvweibullFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsInvweibullPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsInvweibullLogpdf with the held arrays and options, and its own x.
+func (d StatsInvweibullFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsInvweibullLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsInvweibullCdf with the held arrays and options, and its own x.
+func (d StatsInvweibullFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsInvweibullCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsInvweibullLogcdf with the held arrays and options, and its own x.
+func (d StatsInvweibullFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsInvweibullLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsInvweibullSf with the held arrays and options, and its own x.
+func (d StatsInvweibullFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsInvweibullSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsInvweibullLogsf with the held arrays and options, and its own x.
+func (d StatsInvweibullFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsInvweibullLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsInvweibullPpf with the held arrays and options, and its own q.
+func (d StatsInvweibullFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsInvweibullPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsInvweibullIsf with the held arrays and options, and its own q.
+func (d StatsInvweibullFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsInvweibullIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsInvweibullMean with the held arrays and options.
+func (d StatsInvweibullFrozen) Mean() (Outputs, error) {
+	return StatsInvweibullMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsInvweibullVar with the held arrays and options.
+func (d StatsInvweibullFrozen) Var() (Outputs, error) {
+	return StatsInvweibullVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsInvweibullStd with the held arrays and options.
+func (d StatsInvweibullFrozen) Std() (Outputs, error) {
+	return StatsInvweibullStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsInvweibullMedian with the held arrays and options.
+func (d StatsInvweibullFrozen) Median() (Outputs, error) {
+	return StatsInvweibullMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsInvweibullSupport with the held arrays and options.
+func (d StatsInvweibullFrozen) Support() (Outputs, error) {
+	return StatsInvweibullSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsInvweibullInterval with the held arrays and options, and its own confidence.
+func (d StatsInvweibullFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsInvweibullInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsInvweibullStats with the held arrays and options, and its own moments.
+func (d StatsInvweibullFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsInvweibullStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsInvweibullMoment with the held arrays and options, and its own order.
+func (d StatsInvweibullFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsInvweibullMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsInvweibullEntropy with the held arrays and options.
+func (d StatsInvweibullFrozen) Entropy() (Outputs, error) {
+	return StatsInvweibullEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsInvweibullExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsInvweibullFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsInvweibullExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsInvweibullRvs with the held arrays and options, and its own size, random_state.
+func (d StatsInvweibullFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsInvweibullRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsInvweibullFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("invweibull"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsInvwishartFrozen is the frozen form of stats.invwishart (scipy.stats' frozen distribution): it holds the arrays scale and the options, and each method is the stats.invwishart wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsInvwishartFrozen struct {
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsInvwishart freezes stats.invwishart: StatsInvwishart(scale, opts...) holds them (nil: an array not given).
+func StatsInvwishart(scaleArg Array, opts ...Option) StatsInvwishartFrozen {
+	return StatsInvwishartFrozen{scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsInvwishartPdf with the held arrays and options, and its own x.
+func (d StatsInvwishartFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsInvwishartPdf(xArg, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsInvwishartLogpdf with the held arrays and options, and its own x.
+func (d StatsInvwishartFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsInvwishartLogpdf(xArg, d.scale_, d.opts_...)
+}
+
+// Mode is StatsInvwishartMode with the held arrays and options.
+func (d StatsInvwishartFrozen) Mode() (Outputs, error) {
+	return StatsInvwishartMode(d.scale_, d.opts_...)
+}
+
+// Rvs is StatsInvwishartRvs with the held arrays and options, and its own size, random_state.
+func (d StatsInvwishartFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsInvwishartRvs(d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsInvwishartEntropy with the held arrays and options.
+func (d StatsInvwishartFrozen) Entropy() (Outputs, error) {
+	return StatsInvwishartEntropy(d.scale_, d.opts_...)
+}
+
+// Mean is StatsInvwishartMean with the held arrays and options.
+func (d StatsInvwishartFrozen) Mean() (Outputs, error) {
+	return StatsInvwishartMean(d.scale_, d.opts_...)
+}
+
+// Var is StatsInvwishartVar with the held arrays and options.
+func (d StatsInvwishartFrozen) Var() (Outputs, error) {
+	return StatsInvwishartVar(d.scale_, d.opts_...)
+}
+
+// StatsIrwinhallFrozen is the frozen form of stats.irwinhall (scipy.stats' frozen distribution): it holds the arrays n, loc, scale and the options, and each method is the stats.irwinhall wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsIrwinhallFrozen struct {
+	n_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsIrwinhall freezes stats.irwinhall: StatsIrwinhall(n, loc, scale, opts...) holds them (nil: an array not given).
+func StatsIrwinhall(nArg Array, locArg Array, scaleArg Array, opts ...Option) StatsIrwinhallFrozen {
+	return StatsIrwinhallFrozen{n_: nArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsIrwinhallPdf with the held arrays and options, and its own x.
+func (d StatsIrwinhallFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsIrwinhallPdf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsIrwinhallLogpdf with the held arrays and options, and its own x.
+func (d StatsIrwinhallFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsIrwinhallLogpdf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsIrwinhallCdf with the held arrays and options, and its own x.
+func (d StatsIrwinhallFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsIrwinhallCdf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsIrwinhallLogcdf with the held arrays and options, and its own x.
+func (d StatsIrwinhallFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsIrwinhallLogcdf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsIrwinhallSf with the held arrays and options, and its own x.
+func (d StatsIrwinhallFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsIrwinhallSf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsIrwinhallLogsf with the held arrays and options, and its own x.
+func (d StatsIrwinhallFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsIrwinhallLogsf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsIrwinhallPpf with the held arrays and options, and its own q.
+func (d StatsIrwinhallFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsIrwinhallPpf(qArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsIrwinhallIsf with the held arrays and options, and its own q.
+func (d StatsIrwinhallFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsIrwinhallIsf(qArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsIrwinhallMean with the held arrays and options.
+func (d StatsIrwinhallFrozen) Mean() (Outputs, error) {
+	return StatsIrwinhallMean(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsIrwinhallVar with the held arrays and options.
+func (d StatsIrwinhallFrozen) Var() (Outputs, error) {
+	return StatsIrwinhallVar(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsIrwinhallStd with the held arrays and options.
+func (d StatsIrwinhallFrozen) Std() (Outputs, error) {
+	return StatsIrwinhallStd(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsIrwinhallMedian with the held arrays and options.
+func (d StatsIrwinhallFrozen) Median() (Outputs, error) {
+	return StatsIrwinhallMedian(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsIrwinhallSupport with the held arrays and options.
+func (d StatsIrwinhallFrozen) Support() (Outputs, error) {
+	return StatsIrwinhallSupport(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsIrwinhallInterval with the held arrays and options, and its own confidence.
+func (d StatsIrwinhallFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsIrwinhallInterval(confidenceArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsIrwinhallStats with the held arrays and options, and its own moments.
+func (d StatsIrwinhallFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsIrwinhallStats(d.n_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsIrwinhallMoment with the held arrays and options, and its own order.
+func (d StatsIrwinhallFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsIrwinhallMoment(orderArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsIrwinhallEntropy with the held arrays and options.
+func (d StatsIrwinhallFrozen) Entropy() (Outputs, error) {
+	return StatsIrwinhallEntropy(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsIrwinhallExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsIrwinhallFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsIrwinhallExpect(d.n_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsIrwinhallRvs with the held arrays and options, and its own size, random_state.
+func (d StatsIrwinhallFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsIrwinhallRvs(d.n_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsIrwinhallFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("irwinhall"))}, d.opts_...)
+	return StatsMakeDistribution(d.n_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsJfSkewTFrozen is the frozen form of stats.jf_skew_t (scipy.stats' frozen distribution): it holds the arrays a, b, loc, scale and the options, and each method is the stats.jf_skew_t wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsJfSkewTFrozen struct {
+	a_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsJfSkewT freezes stats.jf_skew_t: StatsJfSkewT(a, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsJfSkewT(aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsJfSkewTFrozen {
+	return StatsJfSkewTFrozen{a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsJfSkewTPdf with the held arrays and options, and its own x.
+func (d StatsJfSkewTFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsJfSkewTPdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsJfSkewTLogpdf with the held arrays and options, and its own x.
+func (d StatsJfSkewTFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsJfSkewTLogpdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsJfSkewTCdf with the held arrays and options, and its own x.
+func (d StatsJfSkewTFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsJfSkewTCdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsJfSkewTLogcdf with the held arrays and options, and its own x.
+func (d StatsJfSkewTFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsJfSkewTLogcdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsJfSkewTSf with the held arrays and options, and its own x.
+func (d StatsJfSkewTFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsJfSkewTSf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsJfSkewTLogsf with the held arrays and options, and its own x.
+func (d StatsJfSkewTFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsJfSkewTLogsf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsJfSkewTPpf with the held arrays and options, and its own q.
+func (d StatsJfSkewTFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsJfSkewTPpf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsJfSkewTIsf with the held arrays and options, and its own q.
+func (d StatsJfSkewTFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsJfSkewTIsf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsJfSkewTMean with the held arrays and options.
+func (d StatsJfSkewTFrozen) Mean() (Outputs, error) {
+	return StatsJfSkewTMean(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsJfSkewTVar with the held arrays and options.
+func (d StatsJfSkewTFrozen) Var() (Outputs, error) {
+	return StatsJfSkewTVar(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsJfSkewTStd with the held arrays and options.
+func (d StatsJfSkewTFrozen) Std() (Outputs, error) {
+	return StatsJfSkewTStd(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsJfSkewTMedian with the held arrays and options.
+func (d StatsJfSkewTFrozen) Median() (Outputs, error) {
+	return StatsJfSkewTMedian(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsJfSkewTSupport with the held arrays and options.
+func (d StatsJfSkewTFrozen) Support() (Outputs, error) {
+	return StatsJfSkewTSupport(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsJfSkewTInterval with the held arrays and options, and its own confidence.
+func (d StatsJfSkewTFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsJfSkewTInterval(confidenceArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsJfSkewTStats with the held arrays and options, and its own moments.
+func (d StatsJfSkewTFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsJfSkewTStats(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsJfSkewTMoment with the held arrays and options, and its own order.
+func (d StatsJfSkewTFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsJfSkewTMoment(orderArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsJfSkewTEntropy with the held arrays and options.
+func (d StatsJfSkewTFrozen) Entropy() (Outputs, error) {
+	return StatsJfSkewTEntropy(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsJfSkewTExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsJfSkewTFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsJfSkewTExpect(d.a_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsJfSkewTRvs with the held arrays and options, and its own size, random_state.
+func (d StatsJfSkewTFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsJfSkewTRvs(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsJfSkewTFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("jf_skew_t"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.b_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsJohnsonsbFrozen is the frozen form of stats.johnsonsb (scipy.stats' frozen distribution): it holds the arrays a, b, loc, scale and the options, and each method is the stats.johnsonsb wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsJohnsonsbFrozen struct {
+	a_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsJohnsonsb freezes stats.johnsonsb: StatsJohnsonsb(a, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsJohnsonsb(aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsJohnsonsbFrozen {
+	return StatsJohnsonsbFrozen{a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsJohnsonsbPdf with the held arrays and options, and its own x.
+func (d StatsJohnsonsbFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsJohnsonsbPdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsJohnsonsbLogpdf with the held arrays and options, and its own x.
+func (d StatsJohnsonsbFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsJohnsonsbLogpdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsJohnsonsbCdf with the held arrays and options, and its own x.
+func (d StatsJohnsonsbFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsJohnsonsbCdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsJohnsonsbLogcdf with the held arrays and options, and its own x.
+func (d StatsJohnsonsbFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsJohnsonsbLogcdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsJohnsonsbSf with the held arrays and options, and its own x.
+func (d StatsJohnsonsbFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsJohnsonsbSf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsJohnsonsbLogsf with the held arrays and options, and its own x.
+func (d StatsJohnsonsbFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsJohnsonsbLogsf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsJohnsonsbPpf with the held arrays and options, and its own q.
+func (d StatsJohnsonsbFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsJohnsonsbPpf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsJohnsonsbIsf with the held arrays and options, and its own q.
+func (d StatsJohnsonsbFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsJohnsonsbIsf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsJohnsonsbMean with the held arrays and options.
+func (d StatsJohnsonsbFrozen) Mean() (Outputs, error) {
+	return StatsJohnsonsbMean(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsJohnsonsbVar with the held arrays and options.
+func (d StatsJohnsonsbFrozen) Var() (Outputs, error) {
+	return StatsJohnsonsbVar(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsJohnsonsbStd with the held arrays and options.
+func (d StatsJohnsonsbFrozen) Std() (Outputs, error) {
+	return StatsJohnsonsbStd(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsJohnsonsbMedian with the held arrays and options.
+func (d StatsJohnsonsbFrozen) Median() (Outputs, error) {
+	return StatsJohnsonsbMedian(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsJohnsonsbSupport with the held arrays and options.
+func (d StatsJohnsonsbFrozen) Support() (Outputs, error) {
+	return StatsJohnsonsbSupport(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsJohnsonsbInterval with the held arrays and options, and its own confidence.
+func (d StatsJohnsonsbFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsJohnsonsbInterval(confidenceArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsJohnsonsbStats with the held arrays and options, and its own moments.
+func (d StatsJohnsonsbFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsJohnsonsbStats(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsJohnsonsbMoment with the held arrays and options, and its own order.
+func (d StatsJohnsonsbFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsJohnsonsbMoment(orderArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsJohnsonsbEntropy with the held arrays and options.
+func (d StatsJohnsonsbFrozen) Entropy() (Outputs, error) {
+	return StatsJohnsonsbEntropy(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsJohnsonsbExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsJohnsonsbFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsJohnsonsbExpect(d.a_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsJohnsonsbRvs with the held arrays and options, and its own size, random_state.
+func (d StatsJohnsonsbFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsJohnsonsbRvs(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsJohnsonsbFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("johnsonsb"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.b_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsJohnsonsuFrozen is the frozen form of stats.johnsonsu (scipy.stats' frozen distribution): it holds the arrays a, b, loc, scale and the options, and each method is the stats.johnsonsu wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsJohnsonsuFrozen struct {
+	a_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsJohnsonsu freezes stats.johnsonsu: StatsJohnsonsu(a, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsJohnsonsu(aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsJohnsonsuFrozen {
+	return StatsJohnsonsuFrozen{a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsJohnsonsuPdf with the held arrays and options, and its own x.
+func (d StatsJohnsonsuFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsJohnsonsuPdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsJohnsonsuLogpdf with the held arrays and options, and its own x.
+func (d StatsJohnsonsuFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsJohnsonsuLogpdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsJohnsonsuCdf with the held arrays and options, and its own x.
+func (d StatsJohnsonsuFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsJohnsonsuCdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsJohnsonsuLogcdf with the held arrays and options, and its own x.
+func (d StatsJohnsonsuFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsJohnsonsuLogcdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsJohnsonsuSf with the held arrays and options, and its own x.
+func (d StatsJohnsonsuFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsJohnsonsuSf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsJohnsonsuLogsf with the held arrays and options, and its own x.
+func (d StatsJohnsonsuFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsJohnsonsuLogsf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsJohnsonsuPpf with the held arrays and options, and its own q.
+func (d StatsJohnsonsuFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsJohnsonsuPpf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsJohnsonsuIsf with the held arrays and options, and its own q.
+func (d StatsJohnsonsuFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsJohnsonsuIsf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsJohnsonsuMean with the held arrays and options.
+func (d StatsJohnsonsuFrozen) Mean() (Outputs, error) {
+	return StatsJohnsonsuMean(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsJohnsonsuVar with the held arrays and options.
+func (d StatsJohnsonsuFrozen) Var() (Outputs, error) {
+	return StatsJohnsonsuVar(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsJohnsonsuStd with the held arrays and options.
+func (d StatsJohnsonsuFrozen) Std() (Outputs, error) {
+	return StatsJohnsonsuStd(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsJohnsonsuMedian with the held arrays and options.
+func (d StatsJohnsonsuFrozen) Median() (Outputs, error) {
+	return StatsJohnsonsuMedian(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsJohnsonsuSupport with the held arrays and options.
+func (d StatsJohnsonsuFrozen) Support() (Outputs, error) {
+	return StatsJohnsonsuSupport(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsJohnsonsuInterval with the held arrays and options, and its own confidence.
+func (d StatsJohnsonsuFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsJohnsonsuInterval(confidenceArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsJohnsonsuStats with the held arrays and options, and its own moments.
+func (d StatsJohnsonsuFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsJohnsonsuStats(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsJohnsonsuMoment with the held arrays and options, and its own order.
+func (d StatsJohnsonsuFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsJohnsonsuMoment(orderArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsJohnsonsuEntropy with the held arrays and options.
+func (d StatsJohnsonsuFrozen) Entropy() (Outputs, error) {
+	return StatsJohnsonsuEntropy(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsJohnsonsuExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsJohnsonsuFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsJohnsonsuExpect(d.a_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsJohnsonsuRvs with the held arrays and options, and its own size, random_state.
+func (d StatsJohnsonsuFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsJohnsonsuRvs(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsJohnsonsuFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("johnsonsu"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.b_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsKappa3Frozen is the frozen form of stats.kappa3 (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.kappa3 wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsKappa3Frozen struct {
+	a_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsKappa3 freezes stats.kappa3: StatsKappa3(a, loc, scale, opts...) holds them (nil: an array not given).
+func StatsKappa3(aArg Array, locArg Array, scaleArg Array, opts ...Option) StatsKappa3Frozen {
+	return StatsKappa3Frozen{a_: aArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsKappa3Pdf with the held arrays and options, and its own x.
+func (d StatsKappa3Frozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsKappa3Pdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsKappa3Logpdf with the held arrays and options, and its own x.
+func (d StatsKappa3Frozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsKappa3Logpdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsKappa3Cdf with the held arrays and options, and its own x.
+func (d StatsKappa3Frozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsKappa3Cdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsKappa3Logcdf with the held arrays and options, and its own x.
+func (d StatsKappa3Frozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsKappa3Logcdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsKappa3Sf with the held arrays and options, and its own x.
+func (d StatsKappa3Frozen) Sf(xArg Array) (Outputs, error) {
+	return StatsKappa3Sf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsKappa3Logsf with the held arrays and options, and its own x.
+func (d StatsKappa3Frozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsKappa3Logsf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsKappa3Ppf with the held arrays and options, and its own q.
+func (d StatsKappa3Frozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsKappa3Ppf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsKappa3Isf with the held arrays and options, and its own q.
+func (d StatsKappa3Frozen) Isf(qArg Array) (Outputs, error) {
+	return StatsKappa3Isf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsKappa3Mean with the held arrays and options.
+func (d StatsKappa3Frozen) Mean() (Outputs, error) {
+	return StatsKappa3Mean(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsKappa3Var with the held arrays and options.
+func (d StatsKappa3Frozen) Var() (Outputs, error) {
+	return StatsKappa3Var(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsKappa3Std with the held arrays and options.
+func (d StatsKappa3Frozen) Std() (Outputs, error) {
+	return StatsKappa3Std(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsKappa3Median with the held arrays and options.
+func (d StatsKappa3Frozen) Median() (Outputs, error) {
+	return StatsKappa3Median(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsKappa3Support with the held arrays and options.
+func (d StatsKappa3Frozen) Support() (Outputs, error) {
+	return StatsKappa3Support(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsKappa3Interval with the held arrays and options, and its own confidence.
+func (d StatsKappa3Frozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsKappa3Interval(confidenceArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsKappa3Stats with the held arrays and options, and its own moments.
+func (d StatsKappa3Frozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsKappa3Stats(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsKappa3Moment with the held arrays and options, and its own order.
+func (d StatsKappa3Frozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsKappa3Moment(orderArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsKappa3Entropy with the held arrays and options.
+func (d StatsKappa3Frozen) Entropy() (Outputs, error) {
+	return StatsKappa3Entropy(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsKappa3Expect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsKappa3Frozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsKappa3Expect(d.a_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsKappa3Rvs with the held arrays and options, and its own size, random_state.
+func (d StatsKappa3Frozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsKappa3Rvs(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsKappa3Frozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("kappa3"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsKappa4Frozen is the frozen form of stats.kappa4 (scipy.stats' frozen distribution): it holds the arrays h, k, loc, scale and the options, and each method is the stats.kappa4 wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsKappa4Frozen struct {
+	h_     Array
+	k_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsKappa4 freezes stats.kappa4: StatsKappa4(h, k, loc, scale, opts...) holds them (nil: an array not given).
+func StatsKappa4(hArg Array, kArg Array, locArg Array, scaleArg Array, opts ...Option) StatsKappa4Frozen {
+	return StatsKappa4Frozen{h_: hArg, k_: kArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsKappa4Pdf with the held arrays and options, and its own x.
+func (d StatsKappa4Frozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsKappa4Pdf(xArg, d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsKappa4Logpdf with the held arrays and options, and its own x.
+func (d StatsKappa4Frozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsKappa4Logpdf(xArg, d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsKappa4Cdf with the held arrays and options, and its own x.
+func (d StatsKappa4Frozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsKappa4Cdf(xArg, d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsKappa4Logcdf with the held arrays and options, and its own x.
+func (d StatsKappa4Frozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsKappa4Logcdf(xArg, d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsKappa4Sf with the held arrays and options, and its own x.
+func (d StatsKappa4Frozen) Sf(xArg Array) (Outputs, error) {
+	return StatsKappa4Sf(xArg, d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsKappa4Logsf with the held arrays and options, and its own x.
+func (d StatsKappa4Frozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsKappa4Logsf(xArg, d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsKappa4Ppf with the held arrays and options, and its own q.
+func (d StatsKappa4Frozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsKappa4Ppf(qArg, d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsKappa4Isf with the held arrays and options, and its own q.
+func (d StatsKappa4Frozen) Isf(qArg Array) (Outputs, error) {
+	return StatsKappa4Isf(qArg, d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsKappa4Mean with the held arrays and options.
+func (d StatsKappa4Frozen) Mean() (Outputs, error) {
+	return StatsKappa4Mean(d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsKappa4Var with the held arrays and options.
+func (d StatsKappa4Frozen) Var() (Outputs, error) {
+	return StatsKappa4Var(d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsKappa4Std with the held arrays and options.
+func (d StatsKappa4Frozen) Std() (Outputs, error) {
+	return StatsKappa4Std(d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsKappa4Median with the held arrays and options.
+func (d StatsKappa4Frozen) Median() (Outputs, error) {
+	return StatsKappa4Median(d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsKappa4Support with the held arrays and options.
+func (d StatsKappa4Frozen) Support() (Outputs, error) {
+	return StatsKappa4Support(d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsKappa4Interval with the held arrays and options, and its own confidence.
+func (d StatsKappa4Frozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsKappa4Interval(confidenceArg, d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsKappa4Stats with the held arrays and options, and its own moments.
+func (d StatsKappa4Frozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsKappa4Stats(d.h_, d.k_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsKappa4Moment with the held arrays and options, and its own order.
+func (d StatsKappa4Frozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsKappa4Moment(orderArg, d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsKappa4Entropy with the held arrays and options.
+func (d StatsKappa4Frozen) Entropy() (Outputs, error) {
+	return StatsKappa4Entropy(d.h_, d.k_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsKappa4Expect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsKappa4Frozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsKappa4Expect(d.h_, d.k_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsKappa4Rvs with the held arrays and options, and its own size, random_state.
+func (d StatsKappa4Frozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsKappa4Rvs(d.h_, d.k_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsKappa4Frozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("kappa4"))}, d.opts_...)
+	return StatsMakeDistribution(d.h_, d.k_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsKsoneFrozen is the frozen form of stats.ksone (scipy.stats' frozen distribution): it holds the arrays n, loc, scale and the options, and each method is the stats.ksone wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsKsoneFrozen struct {
+	n_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsKsone freezes stats.ksone: StatsKsone(n, loc, scale, opts...) holds them (nil: an array not given).
+func StatsKsone(nArg Array, locArg Array, scaleArg Array, opts ...Option) StatsKsoneFrozen {
+	return StatsKsoneFrozen{n_: nArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsKsonePdf with the held arrays and options, and its own x.
+func (d StatsKsoneFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsKsonePdf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsKsoneLogpdf with the held arrays and options, and its own x.
+func (d StatsKsoneFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsKsoneLogpdf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsKsoneCdf with the held arrays and options, and its own x.
+func (d StatsKsoneFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsKsoneCdf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsKsoneLogcdf with the held arrays and options, and its own x.
+func (d StatsKsoneFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsKsoneLogcdf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsKsoneSf with the held arrays and options, and its own x.
+func (d StatsKsoneFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsKsoneSf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsKsoneLogsf with the held arrays and options, and its own x.
+func (d StatsKsoneFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsKsoneLogsf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsKsonePpf with the held arrays and options, and its own q.
+func (d StatsKsoneFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsKsonePpf(qArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsKsoneIsf with the held arrays and options, and its own q.
+func (d StatsKsoneFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsKsoneIsf(qArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsKsoneMean with the held arrays and options.
+func (d StatsKsoneFrozen) Mean() (Outputs, error) {
+	return StatsKsoneMean(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsKsoneVar with the held arrays and options.
+func (d StatsKsoneFrozen) Var() (Outputs, error) {
+	return StatsKsoneVar(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsKsoneStd with the held arrays and options.
+func (d StatsKsoneFrozen) Std() (Outputs, error) {
+	return StatsKsoneStd(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsKsoneMedian with the held arrays and options.
+func (d StatsKsoneFrozen) Median() (Outputs, error) {
+	return StatsKsoneMedian(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsKsoneSupport with the held arrays and options.
+func (d StatsKsoneFrozen) Support() (Outputs, error) {
+	return StatsKsoneSupport(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsKsoneInterval with the held arrays and options, and its own confidence.
+func (d StatsKsoneFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsKsoneInterval(confidenceArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsKsoneStats with the held arrays and options, and its own moments.
+func (d StatsKsoneFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsKsoneStats(d.n_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsKsoneMoment with the held arrays and options, and its own order.
+func (d StatsKsoneFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsKsoneMoment(orderArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsKsoneEntropy with the held arrays and options.
+func (d StatsKsoneFrozen) Entropy() (Outputs, error) {
+	return StatsKsoneEntropy(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsKsoneExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsKsoneFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsKsoneExpect(d.n_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsKsoneRvs with the held arrays and options, and its own size, random_state.
+func (d StatsKsoneFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsKsoneRvs(d.n_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsKsoneFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("ksone"))}, d.opts_...)
+	return StatsMakeDistribution(d.n_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsKstwoFrozen is the frozen form of stats.kstwo (scipy.stats' frozen distribution): it holds the arrays n, loc, scale and the options, and each method is the stats.kstwo wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsKstwoFrozen struct {
+	n_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsKstwo freezes stats.kstwo: StatsKstwo(n, loc, scale, opts...) holds them (nil: an array not given).
+func StatsKstwo(nArg Array, locArg Array, scaleArg Array, opts ...Option) StatsKstwoFrozen {
+	return StatsKstwoFrozen{n_: nArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsKstwoPdf with the held arrays and options, and its own x.
+func (d StatsKstwoFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsKstwoPdf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsKstwoLogpdf with the held arrays and options, and its own x.
+func (d StatsKstwoFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsKstwoLogpdf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsKstwoCdf with the held arrays and options, and its own x.
+func (d StatsKstwoFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsKstwoCdf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsKstwoLogcdf with the held arrays and options, and its own x.
+func (d StatsKstwoFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsKstwoLogcdf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsKstwoSf with the held arrays and options, and its own x.
+func (d StatsKstwoFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsKstwoSf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsKstwoLogsf with the held arrays and options, and its own x.
+func (d StatsKstwoFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsKstwoLogsf(xArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsKstwoPpf with the held arrays and options, and its own q.
+func (d StatsKstwoFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsKstwoPpf(qArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsKstwoIsf with the held arrays and options, and its own q.
+func (d StatsKstwoFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsKstwoIsf(qArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsKstwoMean with the held arrays and options.
+func (d StatsKstwoFrozen) Mean() (Outputs, error) {
+	return StatsKstwoMean(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsKstwoVar with the held arrays and options.
+func (d StatsKstwoFrozen) Var() (Outputs, error) {
+	return StatsKstwoVar(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsKstwoStd with the held arrays and options.
+func (d StatsKstwoFrozen) Std() (Outputs, error) {
+	return StatsKstwoStd(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsKstwoMedian with the held arrays and options.
+func (d StatsKstwoFrozen) Median() (Outputs, error) {
+	return StatsKstwoMedian(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsKstwoSupport with the held arrays and options.
+func (d StatsKstwoFrozen) Support() (Outputs, error) {
+	return StatsKstwoSupport(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsKstwoInterval with the held arrays and options, and its own confidence.
+func (d StatsKstwoFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsKstwoInterval(confidenceArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsKstwoStats with the held arrays and options, and its own moments.
+func (d StatsKstwoFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsKstwoStats(d.n_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsKstwoMoment with the held arrays and options, and its own order.
+func (d StatsKstwoFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsKstwoMoment(orderArg, d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsKstwoEntropy with the held arrays and options.
+func (d StatsKstwoFrozen) Entropy() (Outputs, error) {
+	return StatsKstwoEntropy(d.n_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsKstwoExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsKstwoFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsKstwoExpect(d.n_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsKstwoRvs with the held arrays and options, and its own size, random_state.
+func (d StatsKstwoFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsKstwoRvs(d.n_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsKstwoFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("kstwo"))}, d.opts_...)
+	return StatsMakeDistribution(d.n_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsKstwobignFrozen is the frozen form of stats.kstwobign (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.kstwobign wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsKstwobignFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsKstwobign freezes stats.kstwobign: StatsKstwobign(loc, scale, opts...) holds them (nil: an array not given).
+func StatsKstwobign(locArg Array, scaleArg Array, opts ...Option) StatsKstwobignFrozen {
+	return StatsKstwobignFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsKstwobignPdf with the held arrays and options, and its own x.
+func (d StatsKstwobignFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsKstwobignPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsKstwobignLogpdf with the held arrays and options, and its own x.
+func (d StatsKstwobignFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsKstwobignLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsKstwobignCdf with the held arrays and options, and its own x.
+func (d StatsKstwobignFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsKstwobignCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsKstwobignLogcdf with the held arrays and options, and its own x.
+func (d StatsKstwobignFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsKstwobignLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsKstwobignSf with the held arrays and options, and its own x.
+func (d StatsKstwobignFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsKstwobignSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsKstwobignLogsf with the held arrays and options, and its own x.
+func (d StatsKstwobignFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsKstwobignLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsKstwobignPpf with the held arrays and options, and its own q.
+func (d StatsKstwobignFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsKstwobignPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsKstwobignIsf with the held arrays and options, and its own q.
+func (d StatsKstwobignFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsKstwobignIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsKstwobignMean with the held arrays and options.
+func (d StatsKstwobignFrozen) Mean() (Outputs, error) {
+	return StatsKstwobignMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsKstwobignVar with the held arrays and options.
+func (d StatsKstwobignFrozen) Var() (Outputs, error) {
+	return StatsKstwobignVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsKstwobignStd with the held arrays and options.
+func (d StatsKstwobignFrozen) Std() (Outputs, error) {
+	return StatsKstwobignStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsKstwobignMedian with the held arrays and options.
+func (d StatsKstwobignFrozen) Median() (Outputs, error) {
+	return StatsKstwobignMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsKstwobignSupport with the held arrays and options.
+func (d StatsKstwobignFrozen) Support() (Outputs, error) {
+	return StatsKstwobignSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsKstwobignInterval with the held arrays and options, and its own confidence.
+func (d StatsKstwobignFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsKstwobignInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsKstwobignStats with the held arrays and options, and its own moments.
+func (d StatsKstwobignFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsKstwobignStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsKstwobignMoment with the held arrays and options, and its own order.
+func (d StatsKstwobignFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsKstwobignMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsKstwobignEntropy with the held arrays and options.
+func (d StatsKstwobignFrozen) Entropy() (Outputs, error) {
+	return StatsKstwobignEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsKstwobignExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsKstwobignFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsKstwobignExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsKstwobignRvs with the held arrays and options, and its own size, random_state.
+func (d StatsKstwobignFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsKstwobignRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsKstwobignFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("kstwobign"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsLandauFrozen is the frozen form of stats.landau (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.landau wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLandauFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsLandau freezes stats.landau: StatsLandau(loc, scale, opts...) holds them (nil: an array not given).
+func StatsLandau(locArg Array, scaleArg Array, opts ...Option) StatsLandauFrozen {
+	return StatsLandauFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsLandauPdf with the held arrays and options, and its own x.
+func (d StatsLandauFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsLandauPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsLandauLogpdf with the held arrays and options, and its own x.
+func (d StatsLandauFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsLandauLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsLandauCdf with the held arrays and options, and its own x.
+func (d StatsLandauFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsLandauCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsLandauLogcdf with the held arrays and options, and its own x.
+func (d StatsLandauFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsLandauLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsLandauSf with the held arrays and options, and its own x.
+func (d StatsLandauFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsLandauSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsLandauLogsf with the held arrays and options, and its own x.
+func (d StatsLandauFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsLandauLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsLandauPpf with the held arrays and options, and its own q.
+func (d StatsLandauFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLandauPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsLandauIsf with the held arrays and options, and its own q.
+func (d StatsLandauFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsLandauIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsLandauMean with the held arrays and options.
+func (d StatsLandauFrozen) Mean() (Outputs, error) {
+	return StatsLandauMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsLandauVar with the held arrays and options.
+func (d StatsLandauFrozen) Var() (Outputs, error) {
+	return StatsLandauVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsLandauStd with the held arrays and options.
+func (d StatsLandauFrozen) Std() (Outputs, error) {
+	return StatsLandauStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsLandauMedian with the held arrays and options.
+func (d StatsLandauFrozen) Median() (Outputs, error) {
+	return StatsLandauMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsLandauSupport with the held arrays and options.
+func (d StatsLandauFrozen) Support() (Outputs, error) {
+	return StatsLandauSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsLandauInterval with the held arrays and options, and its own confidence.
+func (d StatsLandauFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsLandauInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsLandauStats with the held arrays and options, and its own moments.
+func (d StatsLandauFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLandauStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsLandauMoment with the held arrays and options, and its own order.
+func (d StatsLandauFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsLandauMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsLandauEntropy with the held arrays and options.
+func (d StatsLandauFrozen) Entropy() (Outputs, error) {
+	return StatsLandauEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsLandauExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsLandauFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsLandauExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsLandauRvs with the held arrays and options, and its own size, random_state.
+func (d StatsLandauFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsLandauRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLandauFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("landau"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsLaplaceFrozen is the frozen form of stats.laplace (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.laplace wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLaplaceFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsLaplace freezes stats.laplace: StatsLaplace(loc, scale, opts...) holds them (nil: an array not given).
+func StatsLaplace(locArg Array, scaleArg Array, opts ...Option) StatsLaplaceFrozen {
+	return StatsLaplaceFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsLaplacePdf with the held arrays and options, and its own x.
+func (d StatsLaplaceFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsLaplacePdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsLaplaceLogpdf with the held arrays and options, and its own x.
+func (d StatsLaplaceFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsLaplaceLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsLaplaceCdf with the held arrays and options, and its own x.
+func (d StatsLaplaceFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsLaplaceCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsLaplaceLogcdf with the held arrays and options, and its own x.
+func (d StatsLaplaceFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsLaplaceLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsLaplaceSf with the held arrays and options, and its own x.
+func (d StatsLaplaceFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsLaplaceSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsLaplaceLogsf with the held arrays and options, and its own x.
+func (d StatsLaplaceFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsLaplaceLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsLaplacePpf with the held arrays and options, and its own q.
+func (d StatsLaplaceFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLaplacePpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsLaplaceIsf with the held arrays and options, and its own q.
+func (d StatsLaplaceFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsLaplaceIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsLaplaceMean with the held arrays and options.
+func (d StatsLaplaceFrozen) Mean() (Outputs, error) {
+	return StatsLaplaceMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsLaplaceVar with the held arrays and options.
+func (d StatsLaplaceFrozen) Var() (Outputs, error) {
+	return StatsLaplaceVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsLaplaceStd with the held arrays and options.
+func (d StatsLaplaceFrozen) Std() (Outputs, error) {
+	return StatsLaplaceStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsLaplaceMedian with the held arrays and options.
+func (d StatsLaplaceFrozen) Median() (Outputs, error) {
+	return StatsLaplaceMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsLaplaceSupport with the held arrays and options.
+func (d StatsLaplaceFrozen) Support() (Outputs, error) {
+	return StatsLaplaceSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsLaplaceInterval with the held arrays and options, and its own confidence.
+func (d StatsLaplaceFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsLaplaceInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsLaplaceStats with the held arrays and options, and its own moments.
+func (d StatsLaplaceFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLaplaceStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsLaplaceMoment with the held arrays and options, and its own order.
+func (d StatsLaplaceFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsLaplaceMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsLaplaceEntropy with the held arrays and options.
+func (d StatsLaplaceFrozen) Entropy() (Outputs, error) {
+	return StatsLaplaceEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsLaplaceExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsLaplaceFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsLaplaceExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsLaplaceRvs with the held arrays and options, and its own size, random_state.
+func (d StatsLaplaceFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsLaplaceRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLaplaceFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("laplace"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsLaplaceAsymmetricFrozen is the frozen form of stats.laplace_asymmetric (scipy.stats' frozen distribution): it holds the arrays kappa, loc, scale and the options, and each method is the stats.laplace_asymmetric wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLaplaceAsymmetricFrozen struct {
+	kappa_ Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsLaplaceAsymmetric freezes stats.laplace_asymmetric: StatsLaplaceAsymmetric(kappa, loc, scale, opts...) holds them (nil: an array not given).
+func StatsLaplaceAsymmetric(kappaArg Array, locArg Array, scaleArg Array, opts ...Option) StatsLaplaceAsymmetricFrozen {
+	return StatsLaplaceAsymmetricFrozen{kappa_: kappaArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsLaplaceAsymmetricPdf with the held arrays and options, and its own x.
+func (d StatsLaplaceAsymmetricFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsLaplaceAsymmetricPdf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsLaplaceAsymmetricLogpdf with the held arrays and options, and its own x.
+func (d StatsLaplaceAsymmetricFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsLaplaceAsymmetricLogpdf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsLaplaceAsymmetricCdf with the held arrays and options, and its own x.
+func (d StatsLaplaceAsymmetricFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsLaplaceAsymmetricCdf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsLaplaceAsymmetricLogcdf with the held arrays and options, and its own x.
+func (d StatsLaplaceAsymmetricFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsLaplaceAsymmetricLogcdf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsLaplaceAsymmetricSf with the held arrays and options, and its own x.
+func (d StatsLaplaceAsymmetricFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsLaplaceAsymmetricSf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsLaplaceAsymmetricLogsf with the held arrays and options, and its own x.
+func (d StatsLaplaceAsymmetricFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsLaplaceAsymmetricLogsf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsLaplaceAsymmetricPpf with the held arrays and options, and its own q.
+func (d StatsLaplaceAsymmetricFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLaplaceAsymmetricPpf(qArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsLaplaceAsymmetricIsf with the held arrays and options, and its own q.
+func (d StatsLaplaceAsymmetricFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsLaplaceAsymmetricIsf(qArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsLaplaceAsymmetricMean with the held arrays and options.
+func (d StatsLaplaceAsymmetricFrozen) Mean() (Outputs, error) {
+	return StatsLaplaceAsymmetricMean(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsLaplaceAsymmetricVar with the held arrays and options.
+func (d StatsLaplaceAsymmetricFrozen) Var() (Outputs, error) {
+	return StatsLaplaceAsymmetricVar(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsLaplaceAsymmetricStd with the held arrays and options.
+func (d StatsLaplaceAsymmetricFrozen) Std() (Outputs, error) {
+	return StatsLaplaceAsymmetricStd(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsLaplaceAsymmetricMedian with the held arrays and options.
+func (d StatsLaplaceAsymmetricFrozen) Median() (Outputs, error) {
+	return StatsLaplaceAsymmetricMedian(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsLaplaceAsymmetricSupport with the held arrays and options.
+func (d StatsLaplaceAsymmetricFrozen) Support() (Outputs, error) {
+	return StatsLaplaceAsymmetricSupport(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsLaplaceAsymmetricInterval with the held arrays and options, and its own confidence.
+func (d StatsLaplaceAsymmetricFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsLaplaceAsymmetricInterval(confidenceArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsLaplaceAsymmetricStats with the held arrays and options, and its own moments.
+func (d StatsLaplaceAsymmetricFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLaplaceAsymmetricStats(d.kappa_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsLaplaceAsymmetricMoment with the held arrays and options, and its own order.
+func (d StatsLaplaceAsymmetricFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsLaplaceAsymmetricMoment(orderArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsLaplaceAsymmetricEntropy with the held arrays and options.
+func (d StatsLaplaceAsymmetricFrozen) Entropy() (Outputs, error) {
+	return StatsLaplaceAsymmetricEntropy(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsLaplaceAsymmetricExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsLaplaceAsymmetricFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsLaplaceAsymmetricExpect(d.kappa_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsLaplaceAsymmetricRvs with the held arrays and options, and its own size, random_state.
+func (d StatsLaplaceAsymmetricFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsLaplaceAsymmetricRvs(d.kappa_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLaplaceAsymmetricFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("laplace_asymmetric"))}, d.opts_...)
+	return StatsMakeDistribution(d.kappa_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsLevyFrozen is the frozen form of stats.levy (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.levy wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLevyFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsLevy freezes stats.levy: StatsLevy(loc, scale, opts...) holds them (nil: an array not given).
+func StatsLevy(locArg Array, scaleArg Array, opts ...Option) StatsLevyFrozen {
+	return StatsLevyFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsLevyPdf with the held arrays and options, and its own x.
+func (d StatsLevyFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsLevyPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsLevyLogpdf with the held arrays and options, and its own x.
+func (d StatsLevyFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsLevyLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsLevyCdf with the held arrays and options, and its own x.
+func (d StatsLevyFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsLevyCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsLevyLogcdf with the held arrays and options, and its own x.
+func (d StatsLevyFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsLevyLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsLevySf with the held arrays and options, and its own x.
+func (d StatsLevyFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsLevySf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsLevyLogsf with the held arrays and options, and its own x.
+func (d StatsLevyFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsLevyLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsLevyPpf with the held arrays and options, and its own q.
+func (d StatsLevyFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLevyPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsLevyIsf with the held arrays and options, and its own q.
+func (d StatsLevyFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsLevyIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsLevyMean with the held arrays and options.
+func (d StatsLevyFrozen) Mean() (Outputs, error) {
+	return StatsLevyMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsLevyVar with the held arrays and options.
+func (d StatsLevyFrozen) Var() (Outputs, error) {
+	return StatsLevyVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsLevyStd with the held arrays and options.
+func (d StatsLevyFrozen) Std() (Outputs, error) {
+	return StatsLevyStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsLevyMedian with the held arrays and options.
+func (d StatsLevyFrozen) Median() (Outputs, error) {
+	return StatsLevyMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsLevySupport with the held arrays and options.
+func (d StatsLevyFrozen) Support() (Outputs, error) {
+	return StatsLevySupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsLevyInterval with the held arrays and options, and its own confidence.
+func (d StatsLevyFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsLevyInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsLevyStats with the held arrays and options, and its own moments.
+func (d StatsLevyFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLevyStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsLevyMoment with the held arrays and options, and its own order.
+func (d StatsLevyFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsLevyMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsLevyEntropy with the held arrays and options.
+func (d StatsLevyFrozen) Entropy() (Outputs, error) {
+	return StatsLevyEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsLevyExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsLevyFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsLevyExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsLevyRvs with the held arrays and options, and its own size, random_state.
+func (d StatsLevyFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsLevyRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLevyFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("levy"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsLevyLFrozen is the frozen form of stats.levy_l (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.levy_l wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLevyLFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsLevyL freezes stats.levy_l: StatsLevyL(loc, scale, opts...) holds them (nil: an array not given).
+func StatsLevyL(locArg Array, scaleArg Array, opts ...Option) StatsLevyLFrozen {
+	return StatsLevyLFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsLevyLPdf with the held arrays and options, and its own x.
+func (d StatsLevyLFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsLevyLPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsLevyLLogpdf with the held arrays and options, and its own x.
+func (d StatsLevyLFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsLevyLLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsLevyLCdf with the held arrays and options, and its own x.
+func (d StatsLevyLFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsLevyLCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsLevyLLogcdf with the held arrays and options, and its own x.
+func (d StatsLevyLFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsLevyLLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsLevyLSf with the held arrays and options, and its own x.
+func (d StatsLevyLFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsLevyLSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsLevyLLogsf with the held arrays and options, and its own x.
+func (d StatsLevyLFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsLevyLLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsLevyLPpf with the held arrays and options, and its own q.
+func (d StatsLevyLFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLevyLPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsLevyLIsf with the held arrays and options, and its own q.
+func (d StatsLevyLFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsLevyLIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsLevyLMean with the held arrays and options.
+func (d StatsLevyLFrozen) Mean() (Outputs, error) {
+	return StatsLevyLMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsLevyLVar with the held arrays and options.
+func (d StatsLevyLFrozen) Var() (Outputs, error) {
+	return StatsLevyLVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsLevyLStd with the held arrays and options.
+func (d StatsLevyLFrozen) Std() (Outputs, error) {
+	return StatsLevyLStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsLevyLMedian with the held arrays and options.
+func (d StatsLevyLFrozen) Median() (Outputs, error) {
+	return StatsLevyLMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsLevyLSupport with the held arrays and options.
+func (d StatsLevyLFrozen) Support() (Outputs, error) {
+	return StatsLevyLSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsLevyLInterval with the held arrays and options, and its own confidence.
+func (d StatsLevyLFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsLevyLInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsLevyLStats with the held arrays and options, and its own moments.
+func (d StatsLevyLFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLevyLStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsLevyLMoment with the held arrays and options, and its own order.
+func (d StatsLevyLFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsLevyLMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsLevyLEntropy with the held arrays and options.
+func (d StatsLevyLFrozen) Entropy() (Outputs, error) {
+	return StatsLevyLEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsLevyLExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsLevyLFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsLevyLExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsLevyLRvs with the held arrays and options, and its own size, random_state.
+func (d StatsLevyLFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsLevyLRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLevyLFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("levy_l"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsLevyStableFrozen is the frozen form of stats.levy_stable (scipy.stats' frozen distribution): it holds the arrays alpha, beta, loc, scale and the options, and each method is the stats.levy_stable wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLevyStableFrozen struct {
+	alpha_ Array
+	beta_  Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsLevyStable freezes stats.levy_stable: StatsLevyStable(alpha, beta, loc, scale, opts...) holds them (nil: an array not given).
+func StatsLevyStable(alphaArg Array, betaArg Array, locArg Array, scaleArg Array, opts ...Option) StatsLevyStableFrozen {
+	return StatsLevyStableFrozen{alpha_: alphaArg, beta_: betaArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsLevyStablePdf with the held arrays and options, and its own x.
+func (d StatsLevyStableFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsLevyStablePdf(xArg, d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsLevyStableLogpdf with the held arrays and options, and its own x.
+func (d StatsLevyStableFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsLevyStableLogpdf(xArg, d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsLevyStableCdf with the held arrays and options, and its own x.
+func (d StatsLevyStableFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsLevyStableCdf(xArg, d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsLevyStableLogcdf with the held arrays and options, and its own x.
+func (d StatsLevyStableFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsLevyStableLogcdf(xArg, d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsLevyStableSf with the held arrays and options, and its own x.
+func (d StatsLevyStableFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsLevyStableSf(xArg, d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsLevyStableLogsf with the held arrays and options, and its own x.
+func (d StatsLevyStableFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsLevyStableLogsf(xArg, d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsLevyStablePpf with the held arrays and options, and its own q.
+func (d StatsLevyStableFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLevyStablePpf(qArg, d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsLevyStableIsf with the held arrays and options, and its own q.
+func (d StatsLevyStableFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsLevyStableIsf(qArg, d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsLevyStableMean with the held arrays and options.
+func (d StatsLevyStableFrozen) Mean() (Outputs, error) {
+	return StatsLevyStableMean(d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsLevyStableVar with the held arrays and options.
+func (d StatsLevyStableFrozen) Var() (Outputs, error) {
+	return StatsLevyStableVar(d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsLevyStableStd with the held arrays and options.
+func (d StatsLevyStableFrozen) Std() (Outputs, error) {
+	return StatsLevyStableStd(d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsLevyStableMedian with the held arrays and options.
+func (d StatsLevyStableFrozen) Median() (Outputs, error) {
+	return StatsLevyStableMedian(d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsLevyStableSupport with the held arrays and options.
+func (d StatsLevyStableFrozen) Support() (Outputs, error) {
+	return StatsLevyStableSupport(d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsLevyStableInterval with the held arrays and options, and its own confidence.
+func (d StatsLevyStableFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsLevyStableInterval(confidenceArg, d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsLevyStableStats with the held arrays and options, and its own moments.
+func (d StatsLevyStableFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLevyStableStats(d.alpha_, d.beta_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsLevyStableMoment with the held arrays and options, and its own order.
+func (d StatsLevyStableFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsLevyStableMoment(orderArg, d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsLevyStableEntropy with the held arrays and options.
+func (d StatsLevyStableFrozen) Entropy() (Outputs, error) {
+	return StatsLevyStableEntropy(d.alpha_, d.beta_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsLevyStableExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsLevyStableFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsLevyStableExpect(d.alpha_, d.beta_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsLevyStableRvs with the held arrays and options, and its own size, random_state.
+func (d StatsLevyStableFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsLevyStableRvs(d.alpha_, d.beta_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLevyStableFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("levy_stable"))}, d.opts_...)
+	return StatsMakeDistribution(d.alpha_, d.beta_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsLoggammaFrozen is the frozen form of stats.loggamma (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.loggamma wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLoggammaFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsLoggamma freezes stats.loggamma: StatsLoggamma(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsLoggamma(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsLoggammaFrozen {
+	return StatsLoggammaFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsLoggammaPdf with the held arrays and options, and its own x.
+func (d StatsLoggammaFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsLoggammaPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsLoggammaLogpdf with the held arrays and options, and its own x.
+func (d StatsLoggammaFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsLoggammaLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsLoggammaCdf with the held arrays and options, and its own x.
+func (d StatsLoggammaFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsLoggammaCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsLoggammaLogcdf with the held arrays and options, and its own x.
+func (d StatsLoggammaFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsLoggammaLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsLoggammaSf with the held arrays and options, and its own x.
+func (d StatsLoggammaFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsLoggammaSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsLoggammaLogsf with the held arrays and options, and its own x.
+func (d StatsLoggammaFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsLoggammaLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsLoggammaPpf with the held arrays and options, and its own q.
+func (d StatsLoggammaFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLoggammaPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsLoggammaIsf with the held arrays and options, and its own q.
+func (d StatsLoggammaFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsLoggammaIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsLoggammaMean with the held arrays and options.
+func (d StatsLoggammaFrozen) Mean() (Outputs, error) {
+	return StatsLoggammaMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsLoggammaVar with the held arrays and options.
+func (d StatsLoggammaFrozen) Var() (Outputs, error) {
+	return StatsLoggammaVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsLoggammaStd with the held arrays and options.
+func (d StatsLoggammaFrozen) Std() (Outputs, error) {
+	return StatsLoggammaStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsLoggammaMedian with the held arrays and options.
+func (d StatsLoggammaFrozen) Median() (Outputs, error) {
+	return StatsLoggammaMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsLoggammaSupport with the held arrays and options.
+func (d StatsLoggammaFrozen) Support() (Outputs, error) {
+	return StatsLoggammaSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsLoggammaInterval with the held arrays and options, and its own confidence.
+func (d StatsLoggammaFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsLoggammaInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsLoggammaStats with the held arrays and options, and its own moments.
+func (d StatsLoggammaFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLoggammaStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsLoggammaMoment with the held arrays and options, and its own order.
+func (d StatsLoggammaFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsLoggammaMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsLoggammaEntropy with the held arrays and options.
+func (d StatsLoggammaFrozen) Entropy() (Outputs, error) {
+	return StatsLoggammaEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsLoggammaExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsLoggammaFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsLoggammaExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsLoggammaRvs with the held arrays and options, and its own size, random_state.
+func (d StatsLoggammaFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsLoggammaRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLoggammaFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("loggamma"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsLogisticFrozen is the frozen form of stats.logistic (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.logistic wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLogisticFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsLogistic freezes stats.logistic: StatsLogistic(loc, scale, opts...) holds them (nil: an array not given).
+func StatsLogistic(locArg Array, scaleArg Array, opts ...Option) StatsLogisticFrozen {
+	return StatsLogisticFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsLogisticPdf with the held arrays and options, and its own x.
+func (d StatsLogisticFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsLogisticPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsLogisticLogpdf with the held arrays and options, and its own x.
+func (d StatsLogisticFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsLogisticLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsLogisticCdf with the held arrays and options, and its own x.
+func (d StatsLogisticFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsLogisticCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsLogisticLogcdf with the held arrays and options, and its own x.
+func (d StatsLogisticFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsLogisticLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsLogisticSf with the held arrays and options, and its own x.
+func (d StatsLogisticFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsLogisticSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsLogisticLogsf with the held arrays and options, and its own x.
+func (d StatsLogisticFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsLogisticLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsLogisticPpf with the held arrays and options, and its own q.
+func (d StatsLogisticFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLogisticPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsLogisticIsf with the held arrays and options, and its own q.
+func (d StatsLogisticFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsLogisticIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsLogisticMean with the held arrays and options.
+func (d StatsLogisticFrozen) Mean() (Outputs, error) {
+	return StatsLogisticMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsLogisticVar with the held arrays and options.
+func (d StatsLogisticFrozen) Var() (Outputs, error) {
+	return StatsLogisticVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsLogisticStd with the held arrays and options.
+func (d StatsLogisticFrozen) Std() (Outputs, error) {
+	return StatsLogisticStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsLogisticMedian with the held arrays and options.
+func (d StatsLogisticFrozen) Median() (Outputs, error) {
+	return StatsLogisticMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsLogisticSupport with the held arrays and options.
+func (d StatsLogisticFrozen) Support() (Outputs, error) {
+	return StatsLogisticSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsLogisticInterval with the held arrays and options, and its own confidence.
+func (d StatsLogisticFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsLogisticInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsLogisticStats with the held arrays and options, and its own moments.
+func (d StatsLogisticFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLogisticStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsLogisticMoment with the held arrays and options, and its own order.
+func (d StatsLogisticFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsLogisticMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsLogisticEntropy with the held arrays and options.
+func (d StatsLogisticFrozen) Entropy() (Outputs, error) {
+	return StatsLogisticEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsLogisticExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsLogisticFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsLogisticExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsLogisticRvs with the held arrays and options, and its own size, random_state.
+func (d StatsLogisticFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsLogisticRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLogisticFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("logistic"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsLoglaplaceFrozen is the frozen form of stats.loglaplace (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.loglaplace wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLoglaplaceFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsLoglaplace freezes stats.loglaplace: StatsLoglaplace(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsLoglaplace(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsLoglaplaceFrozen {
+	return StatsLoglaplaceFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsLoglaplacePdf with the held arrays and options, and its own x.
+func (d StatsLoglaplaceFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsLoglaplacePdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsLoglaplaceLogpdf with the held arrays and options, and its own x.
+func (d StatsLoglaplaceFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsLoglaplaceLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsLoglaplaceCdf with the held arrays and options, and its own x.
+func (d StatsLoglaplaceFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsLoglaplaceCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsLoglaplaceLogcdf with the held arrays and options, and its own x.
+func (d StatsLoglaplaceFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsLoglaplaceLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsLoglaplaceSf with the held arrays and options, and its own x.
+func (d StatsLoglaplaceFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsLoglaplaceSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsLoglaplaceLogsf with the held arrays and options, and its own x.
+func (d StatsLoglaplaceFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsLoglaplaceLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsLoglaplacePpf with the held arrays and options, and its own q.
+func (d StatsLoglaplaceFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLoglaplacePpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsLoglaplaceIsf with the held arrays and options, and its own q.
+func (d StatsLoglaplaceFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsLoglaplaceIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsLoglaplaceMean with the held arrays and options.
+func (d StatsLoglaplaceFrozen) Mean() (Outputs, error) {
+	return StatsLoglaplaceMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsLoglaplaceVar with the held arrays and options.
+func (d StatsLoglaplaceFrozen) Var() (Outputs, error) {
+	return StatsLoglaplaceVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsLoglaplaceStd with the held arrays and options.
+func (d StatsLoglaplaceFrozen) Std() (Outputs, error) {
+	return StatsLoglaplaceStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsLoglaplaceMedian with the held arrays and options.
+func (d StatsLoglaplaceFrozen) Median() (Outputs, error) {
+	return StatsLoglaplaceMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsLoglaplaceSupport with the held arrays and options.
+func (d StatsLoglaplaceFrozen) Support() (Outputs, error) {
+	return StatsLoglaplaceSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsLoglaplaceInterval with the held arrays and options, and its own confidence.
+func (d StatsLoglaplaceFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsLoglaplaceInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsLoglaplaceStats with the held arrays and options, and its own moments.
+func (d StatsLoglaplaceFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLoglaplaceStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsLoglaplaceMoment with the held arrays and options, and its own order.
+func (d StatsLoglaplaceFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsLoglaplaceMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsLoglaplaceEntropy with the held arrays and options.
+func (d StatsLoglaplaceFrozen) Entropy() (Outputs, error) {
+	return StatsLoglaplaceEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsLoglaplaceExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsLoglaplaceFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsLoglaplaceExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsLoglaplaceRvs with the held arrays and options, and its own size, random_state.
+func (d StatsLoglaplaceFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsLoglaplaceRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLoglaplaceFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("loglaplace"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsLognormFrozen is the frozen form of stats.lognorm (scipy.stats' frozen distribution): it holds the arrays s, loc, scale and the options, and each method is the stats.lognorm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLognormFrozen struct {
+	s_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsLognorm freezes stats.lognorm: StatsLognorm(s, loc, scale, opts...) holds them (nil: an array not given).
+func StatsLognorm(sArg Array, locArg Array, scaleArg Array, opts ...Option) StatsLognormFrozen {
+	return StatsLognormFrozen{s_: sArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsLognormPdf with the held arrays and options, and its own x.
+func (d StatsLognormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsLognormPdf(xArg, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsLognormLogpdf with the held arrays and options, and its own x.
+func (d StatsLognormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsLognormLogpdf(xArg, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsLognormCdf with the held arrays and options, and its own x.
+func (d StatsLognormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsLognormCdf(xArg, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsLognormLogcdf with the held arrays and options, and its own x.
+func (d StatsLognormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsLognormLogcdf(xArg, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsLognormSf with the held arrays and options, and its own x.
+func (d StatsLognormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsLognormSf(xArg, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsLognormLogsf with the held arrays and options, and its own x.
+func (d StatsLognormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsLognormLogsf(xArg, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsLognormPpf with the held arrays and options, and its own q.
+func (d StatsLognormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLognormPpf(qArg, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsLognormIsf with the held arrays and options, and its own q.
+func (d StatsLognormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsLognormIsf(qArg, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsLognormMean with the held arrays and options.
+func (d StatsLognormFrozen) Mean() (Outputs, error) {
+	return StatsLognormMean(d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsLognormVar with the held arrays and options.
+func (d StatsLognormFrozen) Var() (Outputs, error) {
+	return StatsLognormVar(d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsLognormStd with the held arrays and options.
+func (d StatsLognormFrozen) Std() (Outputs, error) {
+	return StatsLognormStd(d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsLognormMedian with the held arrays and options.
+func (d StatsLognormFrozen) Median() (Outputs, error) {
+	return StatsLognormMedian(d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsLognormSupport with the held arrays and options.
+func (d StatsLognormFrozen) Support() (Outputs, error) {
+	return StatsLognormSupport(d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsLognormInterval with the held arrays and options, and its own confidence.
+func (d StatsLognormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsLognormInterval(confidenceArg, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsLognormStats with the held arrays and options, and its own moments.
+func (d StatsLognormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLognormStats(d.s_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsLognormMoment with the held arrays and options, and its own order.
+func (d StatsLognormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsLognormMoment(orderArg, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsLognormEntropy with the held arrays and options.
+func (d StatsLognormFrozen) Entropy() (Outputs, error) {
+	return StatsLognormEntropy(d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsLognormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsLognormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsLognormExpect(d.s_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsLognormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsLognormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsLognormRvs(d.s_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLognormFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("lognorm"))}, d.opts_...)
+	return StatsMakeDistribution(d.s_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsLogserFrozen is the frozen form of stats.logser (scipy.stats' frozen distribution): it holds the arrays p, loc and the options, and each method is the stats.logser wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLogserFrozen struct {
+	p_    Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsLogser freezes stats.logser: StatsLogser(p, loc, opts...) holds them (nil: an array not given).
+func StatsLogser(pArg Array, locArg Array, opts ...Option) StatsLogserFrozen {
+	return StatsLogserFrozen{p_: pArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsLogserPmf with the held arrays and options, and its own k.
+func (d StatsLogserFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsLogserPmf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsLogserLogpmf with the held arrays and options, and its own k.
+func (d StatsLogserFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsLogserLogpmf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsLogserCdf with the held arrays and options, and its own k.
+func (d StatsLogserFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsLogserCdf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsLogserSf with the held arrays and options, and its own k.
+func (d StatsLogserFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsLogserSf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsLogserPpf with the held arrays and options, and its own q.
+func (d StatsLogserFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLogserPpf(qArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsLogserMean with the held arrays and options.
+func (d StatsLogserFrozen) Mean() (Outputs, error) {
+	return StatsLogserMean(d.p_, d.loc_, d.opts_...)
+}
+
+// Var is StatsLogserVar with the held arrays and options.
+func (d StatsLogserFrozen) Var() (Outputs, error) {
+	return StatsLogserVar(d.p_, d.loc_, d.opts_...)
+}
+
+// Std is StatsLogserStd with the held arrays and options.
+func (d StatsLogserFrozen) Std() (Outputs, error) {
+	return StatsLogserStd(d.p_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsLogserStats with the held arrays and options, and its own moments.
+func (d StatsLogserFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLogserStats(d.p_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLogserFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("logser"))}, d.opts_...)
+	return StatsMakeDistribution(d.p_, nil, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsLoguniformFrozen is the frozen form of stats.loguniform (scipy.stats' frozen distribution): it holds the arrays a, b, loc, scale and the options, and each method is the stats.loguniform wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLoguniformFrozen struct {
+	a_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsLoguniform freezes stats.loguniform: StatsLoguniform(a, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsLoguniform(aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsLoguniformFrozen {
+	return StatsLoguniformFrozen{a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsLoguniformPdf with the held arrays and options, and its own x.
+func (d StatsLoguniformFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsLoguniformPdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsLoguniformLogpdf with the held arrays and options, and its own x.
+func (d StatsLoguniformFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsLoguniformLogpdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsLoguniformCdf with the held arrays and options, and its own x.
+func (d StatsLoguniformFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsLoguniformCdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsLoguniformLogcdf with the held arrays and options, and its own x.
+func (d StatsLoguniformFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsLoguniformLogcdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsLoguniformSf with the held arrays and options, and its own x.
+func (d StatsLoguniformFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsLoguniformSf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsLoguniformLogsf with the held arrays and options, and its own x.
+func (d StatsLoguniformFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsLoguniformLogsf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsLoguniformPpf with the held arrays and options, and its own q.
+func (d StatsLoguniformFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLoguniformPpf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsLoguniformIsf with the held arrays and options, and its own q.
+func (d StatsLoguniformFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsLoguniformIsf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsLoguniformMean with the held arrays and options.
+func (d StatsLoguniformFrozen) Mean() (Outputs, error) {
+	return StatsLoguniformMean(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsLoguniformVar with the held arrays and options.
+func (d StatsLoguniformFrozen) Var() (Outputs, error) {
+	return StatsLoguniformVar(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsLoguniformStd with the held arrays and options.
+func (d StatsLoguniformFrozen) Std() (Outputs, error) {
+	return StatsLoguniformStd(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsLoguniformMedian with the held arrays and options.
+func (d StatsLoguniformFrozen) Median() (Outputs, error) {
+	return StatsLoguniformMedian(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsLoguniformSupport with the held arrays and options.
+func (d StatsLoguniformFrozen) Support() (Outputs, error) {
+	return StatsLoguniformSupport(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsLoguniformInterval with the held arrays and options, and its own confidence.
+func (d StatsLoguniformFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsLoguniformInterval(confidenceArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsLoguniformStats with the held arrays and options, and its own moments.
+func (d StatsLoguniformFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLoguniformStats(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsLoguniformMoment with the held arrays and options, and its own order.
+func (d StatsLoguniformFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsLoguniformMoment(orderArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsLoguniformEntropy with the held arrays and options.
+func (d StatsLoguniformFrozen) Entropy() (Outputs, error) {
+	return StatsLoguniformEntropy(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsLoguniformExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsLoguniformFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsLoguniformExpect(d.a_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsLoguniformRvs with the held arrays and options, and its own size, random_state.
+func (d StatsLoguniformFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsLoguniformRvs(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLoguniformFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("loguniform"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.b_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsLomaxFrozen is the frozen form of stats.lomax (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.lomax wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsLomaxFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsLomax freezes stats.lomax: StatsLomax(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsLomax(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsLomaxFrozen {
+	return StatsLomaxFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsLomaxPdf with the held arrays and options, and its own x.
+func (d StatsLomaxFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsLomaxPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsLomaxLogpdf with the held arrays and options, and its own x.
+func (d StatsLomaxFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsLomaxLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsLomaxCdf with the held arrays and options, and its own x.
+func (d StatsLomaxFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsLomaxCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsLomaxLogcdf with the held arrays and options, and its own x.
+func (d StatsLomaxFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsLomaxLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsLomaxSf with the held arrays and options, and its own x.
+func (d StatsLomaxFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsLomaxSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsLomaxLogsf with the held arrays and options, and its own x.
+func (d StatsLomaxFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsLomaxLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsLomaxPpf with the held arrays and options, and its own q.
+func (d StatsLomaxFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsLomaxPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsLomaxIsf with the held arrays and options, and its own q.
+func (d StatsLomaxFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsLomaxIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsLomaxMean with the held arrays and options.
+func (d StatsLomaxFrozen) Mean() (Outputs, error) {
+	return StatsLomaxMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsLomaxVar with the held arrays and options.
+func (d StatsLomaxFrozen) Var() (Outputs, error) {
+	return StatsLomaxVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsLomaxStd with the held arrays and options.
+func (d StatsLomaxFrozen) Std() (Outputs, error) {
+	return StatsLomaxStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsLomaxMedian with the held arrays and options.
+func (d StatsLomaxFrozen) Median() (Outputs, error) {
+	return StatsLomaxMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsLomaxSupport with the held arrays and options.
+func (d StatsLomaxFrozen) Support() (Outputs, error) {
+	return StatsLomaxSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsLomaxInterval with the held arrays and options, and its own confidence.
+func (d StatsLomaxFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsLomaxInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsLomaxStats with the held arrays and options, and its own moments.
+func (d StatsLomaxFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsLomaxStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsLomaxMoment with the held arrays and options, and its own order.
+func (d StatsLomaxFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsLomaxMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsLomaxEntropy with the held arrays and options.
+func (d StatsLomaxFrozen) Entropy() (Outputs, error) {
+	return StatsLomaxEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsLomaxExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsLomaxFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsLomaxExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsLomaxRvs with the held arrays and options, and its own size, random_state.
+func (d StatsLomaxFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsLomaxRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsLomaxFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("lomax"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsMatrixNormalFrozen is the frozen form of stats.matrix_normal (scipy.stats' frozen distribution): it holds the arrays rowcov, colcov and the options, and each method is the stats.matrix_normal wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMatrixNormalFrozen struct {
+	rowcov_ Array
+	colcov_ Array
+	opts_   []Option
+}
+
+// StatsMatrixNormal freezes stats.matrix_normal: StatsMatrixNormal(rowcov, colcov, opts...) holds them (nil: an array not given).
+func StatsMatrixNormal(rowcovArg Array, colcovArg Array, opts ...Option) StatsMatrixNormalFrozen {
+	return StatsMatrixNormalFrozen{rowcov_: rowcovArg, colcov_: colcovArg, opts_: opts}
+}
+
+// Pdf is StatsMatrixNormalPdf with the held arrays and options, and its own X, mean.
+func (d StatsMatrixNormalFrozen) Pdf(xArg Array, meanArg Array) (Outputs, error) {
+	return StatsMatrixNormalPdf(xArg, meanArg, d.rowcov_, d.colcov_, d.opts_...)
+}
+
+// Logpdf is StatsMatrixNormalLogpdf with the held arrays and options, and its own X, mean.
+func (d StatsMatrixNormalFrozen) Logpdf(xArg Array, meanArg Array) (Outputs, error) {
+	return StatsMatrixNormalLogpdf(xArg, meanArg, d.rowcov_, d.colcov_, d.opts_...)
+}
+
+// Rvs is StatsMatrixNormalRvs with the held arrays and options, and its own mean, size, random_state.
+func (d StatsMatrixNormalFrozen) Rvs(meanArg Array, opts ...Option) (Outputs, error) {
+	return StatsMatrixNormalRvs(meanArg, d.rowcov_, d.colcov_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsMatrixNormalEntropy with the held arrays and options.
+func (d StatsMatrixNormalFrozen) Entropy() (Outputs, error) {
+	return StatsMatrixNormalEntropy(d.rowcov_, d.colcov_, d.opts_...)
+}
+
+// StatsMatrixTFrozen is the frozen form of stats.matrix_t (scipy.stats' frozen distribution): it holds the arrays mean, row_spread, col_spread and the options, and each method is the stats.matrix_t wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMatrixTFrozen struct {
+	mean_      Array
+	rowSpread_ Array
+	colSpread_ Array
+	opts_      []Option
+}
+
+// StatsMatrixT freezes stats.matrix_t: StatsMatrixT(mean, row_spread, col_spread, opts...) holds them (nil: an array not given).
+func StatsMatrixT(meanArg Array, rowSpreadArg Array, colSpreadArg Array, opts ...Option) StatsMatrixTFrozen {
+	return StatsMatrixTFrozen{mean_: meanArg, rowSpread_: rowSpreadArg, colSpread_: colSpreadArg, opts_: opts}
+}
+
+// Pdf is StatsMatrixTPdf with the held arrays and options, and its own X.
+func (d StatsMatrixTFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsMatrixTPdf(xArg, d.mean_, d.rowSpread_, d.colSpread_, d.opts_...)
+}
+
+// Logpdf is StatsMatrixTLogpdf with the held arrays and options, and its own X.
+func (d StatsMatrixTFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsMatrixTLogpdf(xArg, d.mean_, d.rowSpread_, d.colSpread_, d.opts_...)
+}
+
+// Rvs is StatsMatrixTRvs with the held arrays and options, and its own size, random_state.
+func (d StatsMatrixTFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsMatrixTRvs(d.mean_, d.rowSpread_, d.colSpread_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsMaxwellFrozen is the frozen form of stats.maxwell (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.maxwell wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMaxwellFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsMaxwell freezes stats.maxwell: StatsMaxwell(loc, scale, opts...) holds them (nil: an array not given).
+func StatsMaxwell(locArg Array, scaleArg Array, opts ...Option) StatsMaxwellFrozen {
+	return StatsMaxwellFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsMaxwellPdf with the held arrays and options, and its own x.
+func (d StatsMaxwellFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsMaxwellPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsMaxwellLogpdf with the held arrays and options, and its own x.
+func (d StatsMaxwellFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsMaxwellLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsMaxwellCdf with the held arrays and options, and its own x.
+func (d StatsMaxwellFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsMaxwellCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsMaxwellLogcdf with the held arrays and options, and its own x.
+func (d StatsMaxwellFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsMaxwellLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsMaxwellSf with the held arrays and options, and its own x.
+func (d StatsMaxwellFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsMaxwellSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsMaxwellLogsf with the held arrays and options, and its own x.
+func (d StatsMaxwellFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsMaxwellLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsMaxwellPpf with the held arrays and options, and its own q.
+func (d StatsMaxwellFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsMaxwellPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsMaxwellIsf with the held arrays and options, and its own q.
+func (d StatsMaxwellFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsMaxwellIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsMaxwellMean with the held arrays and options.
+func (d StatsMaxwellFrozen) Mean() (Outputs, error) {
+	return StatsMaxwellMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsMaxwellVar with the held arrays and options.
+func (d StatsMaxwellFrozen) Var() (Outputs, error) {
+	return StatsMaxwellVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsMaxwellStd with the held arrays and options.
+func (d StatsMaxwellFrozen) Std() (Outputs, error) {
+	return StatsMaxwellStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsMaxwellMedian with the held arrays and options.
+func (d StatsMaxwellFrozen) Median() (Outputs, error) {
+	return StatsMaxwellMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsMaxwellSupport with the held arrays and options.
+func (d StatsMaxwellFrozen) Support() (Outputs, error) {
+	return StatsMaxwellSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsMaxwellInterval with the held arrays and options, and its own confidence.
+func (d StatsMaxwellFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsMaxwellInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsMaxwellStats with the held arrays and options, and its own moments.
+func (d StatsMaxwellFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsMaxwellStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsMaxwellMoment with the held arrays and options, and its own order.
+func (d StatsMaxwellFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsMaxwellMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsMaxwellEntropy with the held arrays and options.
+func (d StatsMaxwellFrozen) Entropy() (Outputs, error) {
+	return StatsMaxwellEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsMaxwellExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsMaxwellFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsMaxwellExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsMaxwellRvs with the held arrays and options, and its own size, random_state.
+func (d StatsMaxwellFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsMaxwellRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsMaxwellFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("maxwell"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsMielkeFrozen is the frozen form of stats.mielke (scipy.stats' frozen distribution): it holds the arrays k, s, loc, scale and the options, and each method is the stats.mielke wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMielkeFrozen struct {
+	k_     Array
+	s_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsMielke freezes stats.mielke: StatsMielke(k, s, loc, scale, opts...) holds them (nil: an array not given).
+func StatsMielke(kArg Array, sArg Array, locArg Array, scaleArg Array, opts ...Option) StatsMielkeFrozen {
+	return StatsMielkeFrozen{k_: kArg, s_: sArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsMielkePdf with the held arrays and options, and its own x.
+func (d StatsMielkeFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsMielkePdf(xArg, d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsMielkeLogpdf with the held arrays and options, and its own x.
+func (d StatsMielkeFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsMielkeLogpdf(xArg, d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsMielkeCdf with the held arrays and options, and its own x.
+func (d StatsMielkeFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsMielkeCdf(xArg, d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsMielkeLogcdf with the held arrays and options, and its own x.
+func (d StatsMielkeFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsMielkeLogcdf(xArg, d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsMielkeSf with the held arrays and options, and its own x.
+func (d StatsMielkeFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsMielkeSf(xArg, d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsMielkeLogsf with the held arrays and options, and its own x.
+func (d StatsMielkeFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsMielkeLogsf(xArg, d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsMielkePpf with the held arrays and options, and its own q.
+func (d StatsMielkeFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsMielkePpf(qArg, d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsMielkeIsf with the held arrays and options, and its own q.
+func (d StatsMielkeFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsMielkeIsf(qArg, d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsMielkeMean with the held arrays and options.
+func (d StatsMielkeFrozen) Mean() (Outputs, error) {
+	return StatsMielkeMean(d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsMielkeVar with the held arrays and options.
+func (d StatsMielkeFrozen) Var() (Outputs, error) {
+	return StatsMielkeVar(d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsMielkeStd with the held arrays and options.
+func (d StatsMielkeFrozen) Std() (Outputs, error) {
+	return StatsMielkeStd(d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsMielkeMedian with the held arrays and options.
+func (d StatsMielkeFrozen) Median() (Outputs, error) {
+	return StatsMielkeMedian(d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsMielkeSupport with the held arrays and options.
+func (d StatsMielkeFrozen) Support() (Outputs, error) {
+	return StatsMielkeSupport(d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsMielkeInterval with the held arrays and options, and its own confidence.
+func (d StatsMielkeFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsMielkeInterval(confidenceArg, d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsMielkeStats with the held arrays and options, and its own moments.
+func (d StatsMielkeFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsMielkeStats(d.k_, d.s_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsMielkeMoment with the held arrays and options, and its own order.
+func (d StatsMielkeFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsMielkeMoment(orderArg, d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsMielkeEntropy with the held arrays and options.
+func (d StatsMielkeFrozen) Entropy() (Outputs, error) {
+	return StatsMielkeEntropy(d.k_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsMielkeExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsMielkeFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsMielkeExpect(d.k_, d.s_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsMielkeRvs with the held arrays and options, and its own size, random_state.
+func (d StatsMielkeFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsMielkeRvs(d.k_, d.s_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsMielkeFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("mielke"))}, d.opts_...)
+	return StatsMakeDistribution(d.k_, d.s_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsMoyalFrozen is the frozen form of stats.moyal (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.moyal wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMoyalFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsMoyal freezes stats.moyal: StatsMoyal(loc, scale, opts...) holds them (nil: an array not given).
+func StatsMoyal(locArg Array, scaleArg Array, opts ...Option) StatsMoyalFrozen {
+	return StatsMoyalFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsMoyalPdf with the held arrays and options, and its own x.
+func (d StatsMoyalFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsMoyalPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsMoyalLogpdf with the held arrays and options, and its own x.
+func (d StatsMoyalFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsMoyalLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsMoyalCdf with the held arrays and options, and its own x.
+func (d StatsMoyalFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsMoyalCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsMoyalLogcdf with the held arrays and options, and its own x.
+func (d StatsMoyalFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsMoyalLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsMoyalSf with the held arrays and options, and its own x.
+func (d StatsMoyalFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsMoyalSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsMoyalLogsf with the held arrays and options, and its own x.
+func (d StatsMoyalFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsMoyalLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsMoyalPpf with the held arrays and options, and its own q.
+func (d StatsMoyalFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsMoyalPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsMoyalIsf with the held arrays and options, and its own q.
+func (d StatsMoyalFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsMoyalIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsMoyalMean with the held arrays and options.
+func (d StatsMoyalFrozen) Mean() (Outputs, error) {
+	return StatsMoyalMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsMoyalVar with the held arrays and options.
+func (d StatsMoyalFrozen) Var() (Outputs, error) {
+	return StatsMoyalVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsMoyalStd with the held arrays and options.
+func (d StatsMoyalFrozen) Std() (Outputs, error) {
+	return StatsMoyalStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsMoyalMedian with the held arrays and options.
+func (d StatsMoyalFrozen) Median() (Outputs, error) {
+	return StatsMoyalMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsMoyalSupport with the held arrays and options.
+func (d StatsMoyalFrozen) Support() (Outputs, error) {
+	return StatsMoyalSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsMoyalInterval with the held arrays and options, and its own confidence.
+func (d StatsMoyalFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsMoyalInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsMoyalStats with the held arrays and options, and its own moments.
+func (d StatsMoyalFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsMoyalStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsMoyalMoment with the held arrays and options, and its own order.
+func (d StatsMoyalFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsMoyalMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsMoyalEntropy with the held arrays and options.
+func (d StatsMoyalFrozen) Entropy() (Outputs, error) {
+	return StatsMoyalEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsMoyalExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsMoyalFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsMoyalExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsMoyalRvs with the held arrays and options, and its own size, random_state.
+func (d StatsMoyalFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsMoyalRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsMoyalFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("moyal"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsMultinomialFrozen is the frozen form of stats.multinomial (scipy.stats' frozen distribution): it holds the arrays n, p and the options, and each method is the stats.multinomial wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMultinomialFrozen struct {
+	n_    Array
+	p_    Array
+	opts_ []Option
+}
+
+// StatsMultinomial freezes stats.multinomial: StatsMultinomial(n, p, opts...) holds them (nil: an array not given).
+func StatsMultinomial(nArg Array, pArg Array, opts ...Option) StatsMultinomialFrozen {
+	return StatsMultinomialFrozen{n_: nArg, p_: pArg, opts_: opts}
+}
+
+// Pmf is StatsMultinomialPmf with the held arrays and options, and its own x.
+func (d StatsMultinomialFrozen) Pmf(xArg Array) (Outputs, error) {
+	return StatsMultinomialPmf(xArg, d.n_, d.p_, d.opts_...)
+}
+
+// Logpmf is StatsMultinomialLogpmf with the held arrays and options, and its own x.
+func (d StatsMultinomialFrozen) Logpmf(xArg Array) (Outputs, error) {
+	return StatsMultinomialLogpmf(xArg, d.n_, d.p_, d.opts_...)
+}
+
+// Rvs is StatsMultinomialRvs with the held arrays and options, and its own size, random_state.
+func (d StatsMultinomialFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsMultinomialRvs(d.n_, d.p_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsMultinomialEntropy with the held arrays and options.
+func (d StatsMultinomialFrozen) Entropy() (Outputs, error) {
+	return StatsMultinomialEntropy(d.n_, d.p_, d.opts_...)
+}
+
+// Mean is StatsMultinomialMean with the held arrays and options.
+func (d StatsMultinomialFrozen) Mean() (Outputs, error) {
+	return StatsMultinomialMean(d.n_, d.p_, d.opts_...)
+}
+
+// Cov is StatsMultinomialCov with the held arrays and options.
+func (d StatsMultinomialFrozen) Cov() (Outputs, error) {
+	return StatsMultinomialCov(d.n_, d.p_, d.opts_...)
+}
+
+// StatsMultivariateHypergeomFrozen is the frozen form of stats.multivariate_hypergeom (scipy.stats' frozen distribution): it holds the arrays m, n and the options, and each method is the stats.multivariate_hypergeom wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMultivariateHypergeomFrozen struct {
+	m_    Array
+	n_    Array
+	opts_ []Option
+}
+
+// StatsMultivariateHypergeom freezes stats.multivariate_hypergeom: StatsMultivariateHypergeom(m, n, opts...) holds them (nil: an array not given).
+func StatsMultivariateHypergeom(mArg Array, nArg Array, opts ...Option) StatsMultivariateHypergeomFrozen {
+	return StatsMultivariateHypergeomFrozen{m_: mArg, n_: nArg, opts_: opts}
+}
+
+// Pmf is StatsMultivariateHypergeomPmf with the held arrays and options, and its own x.
+func (d StatsMultivariateHypergeomFrozen) Pmf(xArg Array) (Outputs, error) {
+	return StatsMultivariateHypergeomPmf(xArg, d.m_, d.n_, d.opts_...)
+}
+
+// Logpmf is StatsMultivariateHypergeomLogpmf with the held arrays and options, and its own x.
+func (d StatsMultivariateHypergeomFrozen) Logpmf(xArg Array) (Outputs, error) {
+	return StatsMultivariateHypergeomLogpmf(xArg, d.m_, d.n_, d.opts_...)
+}
+
+// Rvs is StatsMultivariateHypergeomRvs with the held arrays and options, and its own size, random_state.
+func (d StatsMultivariateHypergeomFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsMultivariateHypergeomRvs(d.m_, d.n_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Mean is StatsMultivariateHypergeomMean with the held arrays and options.
+func (d StatsMultivariateHypergeomFrozen) Mean() (Outputs, error) {
+	return StatsMultivariateHypergeomMean(d.m_, d.n_, d.opts_...)
+}
+
+// Var is StatsMultivariateHypergeomVar with the held arrays and options.
+func (d StatsMultivariateHypergeomFrozen) Var() (Outputs, error) {
+	return StatsMultivariateHypergeomVar(d.m_, d.n_, d.opts_...)
+}
+
+// Cov is StatsMultivariateHypergeomCov with the held arrays and options.
+func (d StatsMultivariateHypergeomFrozen) Cov() (Outputs, error) {
+	return StatsMultivariateHypergeomCov(d.m_, d.n_, d.opts_...)
+}
+
+// StatsMultivariateNormalFrozen is the frozen form of stats.multivariate_normal (scipy.stats' frozen distribution): it holds the arrays mean, cov and the options, and each method is the stats.multivariate_normal wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMultivariateNormalFrozen struct {
+	mean_ Array
+	cov_  Array
+	opts_ []Option
+}
+
+// StatsMultivariateNormal freezes stats.multivariate_normal: StatsMultivariateNormal(mean, cov, opts...) holds them (nil: an array not given).
+func StatsMultivariateNormal(meanArg Array, covArg Array, opts ...Option) StatsMultivariateNormalFrozen {
+	return StatsMultivariateNormalFrozen{mean_: meanArg, cov_: covArg, opts_: opts}
+}
+
+// Pdf is StatsMultivariateNormalPdf with the held arrays and options, and its own x, allow_singular.
+func (d StatsMultivariateNormalFrozen) Pdf(xArg Array, opts ...Option) (Outputs, error) {
+	return StatsMultivariateNormalPdf(xArg, d.mean_, d.cov_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Logpdf is StatsMultivariateNormalLogpdf with the held arrays and options, and its own x, allow_singular.
+func (d StatsMultivariateNormalFrozen) Logpdf(xArg Array, opts ...Option) (Outputs, error) {
+	return StatsMultivariateNormalLogpdf(xArg, d.mean_, d.cov_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Cdf is StatsMultivariateNormalCdf with the held arrays and options, and its own x, lower_limit, allow_singular, maxpts, abseps, releps, rng.
+func (d StatsMultivariateNormalFrozen) Cdf(xArg Array, lowerLimitArg Array, opts ...Option) (Outputs, error) {
+	return StatsMultivariateNormalCdf(xArg, d.mean_, d.cov_, lowerLimitArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsMultivariateNormalRvs with the held arrays and options, and its own size, random_state.
+func (d StatsMultivariateNormalFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsMultivariateNormalRvs(d.mean_, d.cov_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsMultivariateNormalEntropy with the held arrays and options.
+func (d StatsMultivariateNormalFrozen) Entropy() (Outputs, error) {
+	return StatsMultivariateNormalEntropy(d.mean_, d.cov_, d.opts_...)
+}
+
+// StatsMultivariateTFrozen is the frozen form of stats.multivariate_t (scipy.stats' frozen distribution): it holds the arrays loc, shape and the options, and each method is the stats.multivariate_t wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsMultivariateTFrozen struct {
+	loc_   Array
+	shape_ Array
+	opts_  []Option
+}
+
+// StatsMultivariateT freezes stats.multivariate_t: StatsMultivariateT(loc, shape, opts...) holds them (nil: an array not given).
+func StatsMultivariateT(locArg Array, shapeArg Array, opts ...Option) StatsMultivariateTFrozen {
+	return StatsMultivariateTFrozen{loc_: locArg, shape_: shapeArg, opts_: opts}
+}
+
+// Pdf is StatsMultivariateTPdf with the held arrays and options, and its own x, allow_singular.
+func (d StatsMultivariateTFrozen) Pdf(xArg Array, opts ...Option) (Outputs, error) {
+	return StatsMultivariateTPdf(xArg, d.loc_, d.shape_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Logpdf is StatsMultivariateTLogpdf with the held arrays and options, and its own x.
+func (d StatsMultivariateTFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsMultivariateTLogpdf(xArg, d.loc_, d.shape_, d.opts_...)
+}
+
+// Cdf is StatsMultivariateTCdf with the held arrays and options, and its own x, lower_limit, allow_singular, maxpts, random_state.
+func (d StatsMultivariateTFrozen) Cdf(xArg Array, lowerLimitArg Array, opts ...Option) (Outputs, error) {
+	return StatsMultivariateTCdf(xArg, d.loc_, d.shape_, lowerLimitArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsMultivariateTRvs with the held arrays and options, and its own size, random_state.
+func (d StatsMultivariateTFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsMultivariateTRvs(d.loc_, d.shape_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsMultivariateTEntropy with the held arrays and options.
+func (d StatsMultivariateTFrozen) Entropy() (Outputs, error) {
+	return StatsMultivariateTEntropy(d.loc_, d.shape_, d.opts_...)
+}
+
+// StatsNakagamiFrozen is the frozen form of stats.nakagami (scipy.stats' frozen distribution): it holds the arrays nu, loc, scale and the options, and each method is the stats.nakagami wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsNakagamiFrozen struct {
+	nu_    Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsNakagami freezes stats.nakagami: StatsNakagami(nu, loc, scale, opts...) holds them (nil: an array not given).
+func StatsNakagami(nuArg Array, locArg Array, scaleArg Array, opts ...Option) StatsNakagamiFrozen {
+	return StatsNakagamiFrozen{nu_: nuArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsNakagamiPdf with the held arrays and options, and its own x.
+func (d StatsNakagamiFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsNakagamiPdf(xArg, d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsNakagamiLogpdf with the held arrays and options, and its own x.
+func (d StatsNakagamiFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsNakagamiLogpdf(xArg, d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsNakagamiCdf with the held arrays and options, and its own x.
+func (d StatsNakagamiFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsNakagamiCdf(xArg, d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsNakagamiLogcdf with the held arrays and options, and its own x.
+func (d StatsNakagamiFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsNakagamiLogcdf(xArg, d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsNakagamiSf with the held arrays and options, and its own x.
+func (d StatsNakagamiFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsNakagamiSf(xArg, d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsNakagamiLogsf with the held arrays and options, and its own x.
+func (d StatsNakagamiFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsNakagamiLogsf(xArg, d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsNakagamiPpf with the held arrays and options, and its own q.
+func (d StatsNakagamiFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsNakagamiPpf(qArg, d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsNakagamiIsf with the held arrays and options, and its own q.
+func (d StatsNakagamiFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsNakagamiIsf(qArg, d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsNakagamiMean with the held arrays and options.
+func (d StatsNakagamiFrozen) Mean() (Outputs, error) {
+	return StatsNakagamiMean(d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsNakagamiVar with the held arrays and options.
+func (d StatsNakagamiFrozen) Var() (Outputs, error) {
+	return StatsNakagamiVar(d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsNakagamiStd with the held arrays and options.
+func (d StatsNakagamiFrozen) Std() (Outputs, error) {
+	return StatsNakagamiStd(d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsNakagamiMedian with the held arrays and options.
+func (d StatsNakagamiFrozen) Median() (Outputs, error) {
+	return StatsNakagamiMedian(d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsNakagamiSupport with the held arrays and options.
+func (d StatsNakagamiFrozen) Support() (Outputs, error) {
+	return StatsNakagamiSupport(d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsNakagamiInterval with the held arrays and options, and its own confidence.
+func (d StatsNakagamiFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsNakagamiInterval(confidenceArg, d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsNakagamiStats with the held arrays and options, and its own moments.
+func (d StatsNakagamiFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsNakagamiStats(d.nu_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsNakagamiMoment with the held arrays and options, and its own order.
+func (d StatsNakagamiFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsNakagamiMoment(orderArg, d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsNakagamiEntropy with the held arrays and options.
+func (d StatsNakagamiFrozen) Entropy() (Outputs, error) {
+	return StatsNakagamiEntropy(d.nu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsNakagamiExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsNakagamiFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsNakagamiExpect(d.nu_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsNakagamiRvs with the held arrays and options, and its own size, random_state.
+func (d StatsNakagamiFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsNakagamiRvs(d.nu_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsNakagamiFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("nakagami"))}, d.opts_...)
+	return StatsMakeDistribution(d.nu_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsNbinomFrozen is the frozen form of stats.nbinom (scipy.stats' frozen distribution): it holds the arrays n, p, loc and the options, and each method is the stats.nbinom wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsNbinomFrozen struct {
+	n_    Array
+	p_    Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsNbinom freezes stats.nbinom: StatsNbinom(n, p, loc, opts...) holds them (nil: an array not given).
+func StatsNbinom(nArg Array, pArg Array, locArg Array, opts ...Option) StatsNbinomFrozen {
+	return StatsNbinomFrozen{n_: nArg, p_: pArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsNbinomPmf with the held arrays and options, and its own k.
+func (d StatsNbinomFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsNbinomPmf(kArg, d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsNbinomLogpmf with the held arrays and options, and its own k.
+func (d StatsNbinomFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsNbinomLogpmf(kArg, d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsNbinomCdf with the held arrays and options, and its own k.
+func (d StatsNbinomFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsNbinomCdf(kArg, d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsNbinomSf with the held arrays and options, and its own k.
+func (d StatsNbinomFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsNbinomSf(kArg, d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsNbinomPpf with the held arrays and options, and its own q.
+func (d StatsNbinomFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsNbinomPpf(qArg, d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsNbinomMean with the held arrays and options.
+func (d StatsNbinomFrozen) Mean() (Outputs, error) {
+	return StatsNbinomMean(d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Var is StatsNbinomVar with the held arrays and options.
+func (d StatsNbinomFrozen) Var() (Outputs, error) {
+	return StatsNbinomVar(d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Std is StatsNbinomStd with the held arrays and options.
+func (d StatsNbinomFrozen) Std() (Outputs, error) {
+	return StatsNbinomStd(d.n_, d.p_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsNbinomStats with the held arrays and options, and its own moments.
+func (d StatsNbinomFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsNbinomStats(d.n_, d.p_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsNbinomFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("nbinom"))}, d.opts_...)
+	return StatsMakeDistribution(d.n_, d.p_, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsNcfFrozen is the frozen form of stats.ncf (scipy.stats' frozen distribution): it holds the arrays dfn, dfd, nc, loc, scale and the options, and each method is the stats.ncf wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsNcfFrozen struct {
+	dfn_   Array
+	dfd_   Array
+	nc_    Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsNcf freezes stats.ncf: StatsNcf(dfn, dfd, nc, loc, scale, opts...) holds them (nil: an array not given).
+func StatsNcf(dfnArg Array, dfdArg Array, ncArg Array, locArg Array, scaleArg Array, opts ...Option) StatsNcfFrozen {
+	return StatsNcfFrozen{dfn_: dfnArg, dfd_: dfdArg, nc_: ncArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsNcfPdf with the held arrays and options, and its own x.
+func (d StatsNcfFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsNcfPdf(xArg, d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsNcfLogpdf with the held arrays and options, and its own x.
+func (d StatsNcfFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsNcfLogpdf(xArg, d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsNcfCdf with the held arrays and options, and its own x.
+func (d StatsNcfFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsNcfCdf(xArg, d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsNcfLogcdf with the held arrays and options, and its own x.
+func (d StatsNcfFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsNcfLogcdf(xArg, d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsNcfSf with the held arrays and options, and its own x.
+func (d StatsNcfFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsNcfSf(xArg, d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsNcfLogsf with the held arrays and options, and its own x.
+func (d StatsNcfFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsNcfLogsf(xArg, d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsNcfPpf with the held arrays and options, and its own q.
+func (d StatsNcfFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsNcfPpf(qArg, d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsNcfIsf with the held arrays and options, and its own q.
+func (d StatsNcfFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsNcfIsf(qArg, d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsNcfMean with the held arrays and options.
+func (d StatsNcfFrozen) Mean() (Outputs, error) {
+	return StatsNcfMean(d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsNcfVar with the held arrays and options.
+func (d StatsNcfFrozen) Var() (Outputs, error) {
+	return StatsNcfVar(d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsNcfStd with the held arrays and options.
+func (d StatsNcfFrozen) Std() (Outputs, error) {
+	return StatsNcfStd(d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsNcfMedian with the held arrays and options.
+func (d StatsNcfFrozen) Median() (Outputs, error) {
+	return StatsNcfMedian(d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsNcfSupport with the held arrays and options.
+func (d StatsNcfFrozen) Support() (Outputs, error) {
+	return StatsNcfSupport(d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsNcfInterval with the held arrays and options, and its own confidence.
+func (d StatsNcfFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsNcfInterval(confidenceArg, d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsNcfStats with the held arrays and options, and its own moments.
+func (d StatsNcfFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsNcfStats(d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsNcfMoment with the held arrays and options, and its own order.
+func (d StatsNcfFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsNcfMoment(orderArg, d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsNcfEntropy with the held arrays and options.
+func (d StatsNcfFrozen) Entropy() (Outputs, error) {
+	return StatsNcfEntropy(d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsNcfExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsNcfFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsNcfExpect(d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsNcfRvs with the held arrays and options, and its own size, random_state.
+func (d StatsNcfFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsNcfRvs(d.dfn_, d.dfd_, d.nc_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsNcfFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("ncf"))}, d.opts_...)
+	return StatsMakeDistribution(d.dfn_, d.dfd_, d.nc_, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsNchypergeomFisherFrozen is the frozen form of stats.nchypergeom_fisher (scipy.stats' frozen distribution): it holds the arrays M, n, N, odds, loc and the options, and each method is the stats.nchypergeom_fisher wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsNchypergeomFisherFrozen struct {
+	m_      Array
+	n_      Array
+	nUpper_ Array
+	odds_   Array
+	loc_    Array
+	opts_   []Option
+}
+
+// StatsNchypergeomFisher freezes stats.nchypergeom_fisher: StatsNchypergeomFisher(M, n, N, odds, loc, opts...) holds them (nil: an array not given).
+func StatsNchypergeomFisher(mArg Array, nArg Array, nUpperArg Array, oddsArg Array, locArg Array, opts ...Option) StatsNchypergeomFisherFrozen {
+	return StatsNchypergeomFisherFrozen{m_: mArg, n_: nArg, nUpper_: nUpperArg, odds_: oddsArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsNchypergeomFisherPmf with the held arrays and options, and its own k.
+func (d StatsNchypergeomFisherFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsNchypergeomFisherPmf(kArg, d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsNchypergeomFisherLogpmf with the held arrays and options, and its own k.
+func (d StatsNchypergeomFisherFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsNchypergeomFisherLogpmf(kArg, d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsNchypergeomFisherCdf with the held arrays and options, and its own k.
+func (d StatsNchypergeomFisherFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsNchypergeomFisherCdf(kArg, d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsNchypergeomFisherSf with the held arrays and options, and its own k.
+func (d StatsNchypergeomFisherFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsNchypergeomFisherSf(kArg, d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsNchypergeomFisherPpf with the held arrays and options, and its own q.
+func (d StatsNchypergeomFisherFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsNchypergeomFisherPpf(qArg, d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsNchypergeomFisherMean with the held arrays and options.
+func (d StatsNchypergeomFisherFrozen) Mean() (Outputs, error) {
+	return StatsNchypergeomFisherMean(d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Var is StatsNchypergeomFisherVar with the held arrays and options.
+func (d StatsNchypergeomFisherFrozen) Var() (Outputs, error) {
+	return StatsNchypergeomFisherVar(d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Std is StatsNchypergeomFisherStd with the held arrays and options.
+func (d StatsNchypergeomFisherFrozen) Std() (Outputs, error) {
+	return StatsNchypergeomFisherStd(d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsNchypergeomFisherStats with the held arrays and options, and its own moments.
+func (d StatsNchypergeomFisherFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsNchypergeomFisherStats(d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsNchypergeomFisherFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("nchypergeom_fisher"))}, d.opts_...)
+	return StatsMakeDistribution(d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, nil, opts...)
+}
+
+// StatsNchypergeomWalleniusFrozen is the frozen form of stats.nchypergeom_wallenius (scipy.stats' frozen distribution): it holds the arrays M, n, N, odds, loc and the options, and each method is the stats.nchypergeom_wallenius wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsNchypergeomWalleniusFrozen struct {
+	m_      Array
+	n_      Array
+	nUpper_ Array
+	odds_   Array
+	loc_    Array
+	opts_   []Option
+}
+
+// StatsNchypergeomWallenius freezes stats.nchypergeom_wallenius: StatsNchypergeomWallenius(M, n, N, odds, loc, opts...) holds them (nil: an array not given).
+func StatsNchypergeomWallenius(mArg Array, nArg Array, nUpperArg Array, oddsArg Array, locArg Array, opts ...Option) StatsNchypergeomWalleniusFrozen {
+	return StatsNchypergeomWalleniusFrozen{m_: mArg, n_: nArg, nUpper_: nUpperArg, odds_: oddsArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsNchypergeomWalleniusPmf with the held arrays and options, and its own k.
+func (d StatsNchypergeomWalleniusFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsNchypergeomWalleniusPmf(kArg, d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsNchypergeomWalleniusLogpmf with the held arrays and options, and its own k.
+func (d StatsNchypergeomWalleniusFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsNchypergeomWalleniusLogpmf(kArg, d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsNchypergeomWalleniusCdf with the held arrays and options, and its own k.
+func (d StatsNchypergeomWalleniusFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsNchypergeomWalleniusCdf(kArg, d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsNchypergeomWalleniusSf with the held arrays and options, and its own k.
+func (d StatsNchypergeomWalleniusFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsNchypergeomWalleniusSf(kArg, d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsNchypergeomWalleniusPpf with the held arrays and options, and its own q.
+func (d StatsNchypergeomWalleniusFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsNchypergeomWalleniusPpf(qArg, d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsNchypergeomWalleniusMean with the held arrays and options.
+func (d StatsNchypergeomWalleniusFrozen) Mean() (Outputs, error) {
+	return StatsNchypergeomWalleniusMean(d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Var is StatsNchypergeomWalleniusVar with the held arrays and options.
+func (d StatsNchypergeomWalleniusFrozen) Var() (Outputs, error) {
+	return StatsNchypergeomWalleniusVar(d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Std is StatsNchypergeomWalleniusStd with the held arrays and options.
+func (d StatsNchypergeomWalleniusFrozen) Std() (Outputs, error) {
+	return StatsNchypergeomWalleniusStd(d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsNchypergeomWalleniusStats with the held arrays and options, and its own moments.
+func (d StatsNchypergeomWalleniusFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsNchypergeomWalleniusStats(d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsNchypergeomWalleniusFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("nchypergeom_wallenius"))}, d.opts_...)
+	return StatsMakeDistribution(d.m_, d.n_, d.nUpper_, d.odds_, d.loc_, nil, opts...)
+}
+
+// StatsNctFrozen is the frozen form of stats.nct (scipy.stats' frozen distribution): it holds the arrays df, nc, loc, scale and the options, and each method is the stats.nct wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsNctFrozen struct {
+	df_    Array
+	nc_    Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsNct freezes stats.nct: StatsNct(df, nc, loc, scale, opts...) holds them (nil: an array not given).
+func StatsNct(dfArg Array, ncArg Array, locArg Array, scaleArg Array, opts ...Option) StatsNctFrozen {
+	return StatsNctFrozen{df_: dfArg, nc_: ncArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsNctPdf with the held arrays and options, and its own x.
+func (d StatsNctFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsNctPdf(xArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsNctLogpdf with the held arrays and options, and its own x.
+func (d StatsNctFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsNctLogpdf(xArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsNctCdf with the held arrays and options, and its own x.
+func (d StatsNctFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsNctCdf(xArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsNctLogcdf with the held arrays and options, and its own x.
+func (d StatsNctFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsNctLogcdf(xArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsNctSf with the held arrays and options, and its own x.
+func (d StatsNctFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsNctSf(xArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsNctLogsf with the held arrays and options, and its own x.
+func (d StatsNctFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsNctLogsf(xArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsNctPpf with the held arrays and options, and its own q.
+func (d StatsNctFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsNctPpf(qArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsNctIsf with the held arrays and options, and its own q.
+func (d StatsNctFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsNctIsf(qArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsNctMean with the held arrays and options.
+func (d StatsNctFrozen) Mean() (Outputs, error) {
+	return StatsNctMean(d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsNctVar with the held arrays and options.
+func (d StatsNctFrozen) Var() (Outputs, error) {
+	return StatsNctVar(d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsNctStd with the held arrays and options.
+func (d StatsNctFrozen) Std() (Outputs, error) {
+	return StatsNctStd(d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsNctMedian with the held arrays and options.
+func (d StatsNctFrozen) Median() (Outputs, error) {
+	return StatsNctMedian(d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsNctSupport with the held arrays and options.
+func (d StatsNctFrozen) Support() (Outputs, error) {
+	return StatsNctSupport(d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsNctInterval with the held arrays and options, and its own confidence.
+func (d StatsNctFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsNctInterval(confidenceArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsNctStats with the held arrays and options, and its own moments.
+func (d StatsNctFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsNctStats(d.df_, d.nc_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsNctMoment with the held arrays and options, and its own order.
+func (d StatsNctFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsNctMoment(orderArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsNctEntropy with the held arrays and options.
+func (d StatsNctFrozen) Entropy() (Outputs, error) {
+	return StatsNctEntropy(d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsNctExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsNctFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsNctExpect(d.df_, d.nc_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsNctRvs with the held arrays and options, and its own size, random_state.
+func (d StatsNctFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsNctRvs(d.df_, d.nc_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsNctFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("nct"))}, d.opts_...)
+	return StatsMakeDistribution(d.df_, d.nc_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsNcx2Frozen is the frozen form of stats.ncx2 (scipy.stats' frozen distribution): it holds the arrays df, nc, loc, scale and the options, and each method is the stats.ncx2 wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsNcx2Frozen struct {
+	df_    Array
+	nc_    Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsNcx2 freezes stats.ncx2: StatsNcx2(df, nc, loc, scale, opts...) holds them (nil: an array not given).
+func StatsNcx2(dfArg Array, ncArg Array, locArg Array, scaleArg Array, opts ...Option) StatsNcx2Frozen {
+	return StatsNcx2Frozen{df_: dfArg, nc_: ncArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsNcx2Pdf with the held arrays and options, and its own x.
+func (d StatsNcx2Frozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsNcx2Pdf(xArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsNcx2Logpdf with the held arrays and options, and its own x.
+func (d StatsNcx2Frozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsNcx2Logpdf(xArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsNcx2Cdf with the held arrays and options, and its own x.
+func (d StatsNcx2Frozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsNcx2Cdf(xArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsNcx2Logcdf with the held arrays and options, and its own x.
+func (d StatsNcx2Frozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsNcx2Logcdf(xArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsNcx2Sf with the held arrays and options, and its own x.
+func (d StatsNcx2Frozen) Sf(xArg Array) (Outputs, error) {
+	return StatsNcx2Sf(xArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsNcx2Logsf with the held arrays and options, and its own x.
+func (d StatsNcx2Frozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsNcx2Logsf(xArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsNcx2Ppf with the held arrays and options, and its own q.
+func (d StatsNcx2Frozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsNcx2Ppf(qArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsNcx2Isf with the held arrays and options, and its own q.
+func (d StatsNcx2Frozen) Isf(qArg Array) (Outputs, error) {
+	return StatsNcx2Isf(qArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsNcx2Mean with the held arrays and options.
+func (d StatsNcx2Frozen) Mean() (Outputs, error) {
+	return StatsNcx2Mean(d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsNcx2Var with the held arrays and options.
+func (d StatsNcx2Frozen) Var() (Outputs, error) {
+	return StatsNcx2Var(d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsNcx2Std with the held arrays and options.
+func (d StatsNcx2Frozen) Std() (Outputs, error) {
+	return StatsNcx2Std(d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsNcx2Median with the held arrays and options.
+func (d StatsNcx2Frozen) Median() (Outputs, error) {
+	return StatsNcx2Median(d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsNcx2Support with the held arrays and options.
+func (d StatsNcx2Frozen) Support() (Outputs, error) {
+	return StatsNcx2Support(d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsNcx2Interval with the held arrays and options, and its own confidence.
+func (d StatsNcx2Frozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsNcx2Interval(confidenceArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsNcx2Stats with the held arrays and options, and its own moments.
+func (d StatsNcx2Frozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsNcx2Stats(d.df_, d.nc_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsNcx2Moment with the held arrays and options, and its own order.
+func (d StatsNcx2Frozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsNcx2Moment(orderArg, d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsNcx2Entropy with the held arrays and options.
+func (d StatsNcx2Frozen) Entropy() (Outputs, error) {
+	return StatsNcx2Entropy(d.df_, d.nc_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsNcx2Expect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsNcx2Frozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsNcx2Expect(d.df_, d.nc_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsNcx2Rvs with the held arrays and options, and its own size, random_state.
+func (d StatsNcx2Frozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsNcx2Rvs(d.df_, d.nc_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsNcx2Frozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("ncx2"))}, d.opts_...)
+	return StatsMakeDistribution(d.df_, d.nc_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsNhypergeomFrozen is the frozen form of stats.nhypergeom (scipy.stats' frozen distribution): it holds the arrays M, n, r, loc and the options, and each method is the stats.nhypergeom wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsNhypergeomFrozen struct {
+	m_    Array
+	n_    Array
+	r_    Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsNhypergeom freezes stats.nhypergeom: StatsNhypergeom(M, n, r, loc, opts...) holds them (nil: an array not given).
+func StatsNhypergeom(mArg Array, nArg Array, rArg Array, locArg Array, opts ...Option) StatsNhypergeomFrozen {
+	return StatsNhypergeomFrozen{m_: mArg, n_: nArg, r_: rArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsNhypergeomPmf with the held arrays and options, and its own k.
+func (d StatsNhypergeomFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsNhypergeomPmf(kArg, d.m_, d.n_, d.r_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsNhypergeomLogpmf with the held arrays and options, and its own k.
+func (d StatsNhypergeomFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsNhypergeomLogpmf(kArg, d.m_, d.n_, d.r_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsNhypergeomCdf with the held arrays and options, and its own k.
+func (d StatsNhypergeomFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsNhypergeomCdf(kArg, d.m_, d.n_, d.r_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsNhypergeomSf with the held arrays and options, and its own k.
+func (d StatsNhypergeomFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsNhypergeomSf(kArg, d.m_, d.n_, d.r_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsNhypergeomPpf with the held arrays and options, and its own q.
+func (d StatsNhypergeomFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsNhypergeomPpf(qArg, d.m_, d.n_, d.r_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsNhypergeomMean with the held arrays and options.
+func (d StatsNhypergeomFrozen) Mean() (Outputs, error) {
+	return StatsNhypergeomMean(d.m_, d.n_, d.r_, d.loc_, d.opts_...)
+}
+
+// Var is StatsNhypergeomVar with the held arrays and options.
+func (d StatsNhypergeomFrozen) Var() (Outputs, error) {
+	return StatsNhypergeomVar(d.m_, d.n_, d.r_, d.loc_, d.opts_...)
+}
+
+// Std is StatsNhypergeomStd with the held arrays and options.
+func (d StatsNhypergeomFrozen) Std() (Outputs, error) {
+	return StatsNhypergeomStd(d.m_, d.n_, d.r_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsNhypergeomStats with the held arrays and options, and its own moments.
+func (d StatsNhypergeomFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsNhypergeomStats(d.m_, d.n_, d.r_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsNhypergeomFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("nhypergeom"))}, d.opts_...)
+	return StatsMakeDistribution(d.m_, d.n_, d.r_, nil, d.loc_, nil, opts...)
+}
+
+// StatsNormFrozen is the frozen form of stats.norm (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.norm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsNormFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsNorm freezes stats.norm: StatsNorm(loc, scale, opts...) holds them (nil: an array not given).
+func StatsNorm(locArg Array, scaleArg Array, opts ...Option) StatsNormFrozen {
+	return StatsNormFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Cdf is StatsNormCdf with the held arrays and options, and its own x.
+func (d StatsNormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsNormCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsNormSf with the held arrays and options, and its own x.
+func (d StatsNormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsNormSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsNormLogcdf with the held arrays and options, and its own x.
+func (d StatsNormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsNormLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsNormLogsf with the held arrays and options, and its own x.
+func (d StatsNormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsNormLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsNormPpf with the held arrays and options, and its own q.
+func (d StatsNormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsNormPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsNormIsf with the held arrays and options, and its own q.
+func (d StatsNormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsNormIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Pdf is StatsNormPdf with the held arrays and options, and its own x.
+func (d StatsNormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsNormPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsNormLogpdf with the held arrays and options, and its own x.
+func (d StatsNormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsNormLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsNormMean with the held arrays and options.
+func (d StatsNormFrozen) Mean() (Outputs, error) {
+	return StatsNormMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsNormVar with the held arrays and options.
+func (d StatsNormFrozen) Var() (Outputs, error) {
+	return StatsNormVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsNormStd with the held arrays and options.
+func (d StatsNormFrozen) Std() (Outputs, error) {
+	return StatsNormStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsNormMedian with the held arrays and options.
+func (d StatsNormFrozen) Median() (Outputs, error) {
+	return StatsNormMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsNormSupport with the held arrays and options.
+func (d StatsNormFrozen) Support() (Outputs, error) {
+	return StatsNormSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsNormInterval with the held arrays and options, and its own confidence.
+func (d StatsNormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsNormInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsNormStats with the held arrays and options, and its own moments.
+func (d StatsNormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsNormStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsNormMoment with the held arrays and options, and its own order.
+func (d StatsNormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsNormMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsNormEntropy with the held arrays and options.
+func (d StatsNormFrozen) Entropy() (Outputs, error) {
+	return StatsNormEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsNormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsNormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsNormExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsNormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsNormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsNormRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsNormFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("norm"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsNormalInverseGammaFrozen is the frozen form of stats.normal_inverse_gamma (scipy.stats' frozen distribution): it holds the arrays mu, lmbda, a, b and the options, and each method is the stats.normal_inverse_gamma wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsNormalInverseGammaFrozen struct {
+	mu_    Array
+	lmbda_ Array
+	a_     Array
+	b_     Array
+	opts_  []Option
+}
+
+// StatsNormalInverseGamma freezes stats.normal_inverse_gamma: StatsNormalInverseGamma(mu, lmbda, a, b, opts...) holds them (nil: an array not given).
+func StatsNormalInverseGamma(muArg Array, lmbdaArg Array, aArg Array, bArg Array, opts ...Option) StatsNormalInverseGammaFrozen {
+	return StatsNormalInverseGammaFrozen{mu_: muArg, lmbda_: lmbdaArg, a_: aArg, b_: bArg, opts_: opts}
+}
+
+// Pdf is StatsNormalInverseGammaPdf with the held arrays and options, and its own x, s2.
+func (d StatsNormalInverseGammaFrozen) Pdf(xArg Array, s2Arg Array) (Outputs, error) {
+	return StatsNormalInverseGammaPdf(xArg, s2Arg, d.mu_, d.lmbda_, d.a_, d.b_, d.opts_...)
+}
+
+// Logpdf is StatsNormalInverseGammaLogpdf with the held arrays and options, and its own x, s2.
+func (d StatsNormalInverseGammaFrozen) Logpdf(xArg Array, s2Arg Array) (Outputs, error) {
+	return StatsNormalInverseGammaLogpdf(xArg, s2Arg, d.mu_, d.lmbda_, d.a_, d.b_, d.opts_...)
+}
+
+// Mean is StatsNormalInverseGammaMean with the held arrays and options.
+func (d StatsNormalInverseGammaFrozen) Mean() (Outputs, error) {
+	return StatsNormalInverseGammaMean(d.mu_, d.lmbda_, d.a_, d.b_, d.opts_...)
+}
+
+// Var is StatsNormalInverseGammaVar with the held arrays and options.
+func (d StatsNormalInverseGammaFrozen) Var() (Outputs, error) {
+	return StatsNormalInverseGammaVar(d.mu_, d.lmbda_, d.a_, d.b_, d.opts_...)
+}
+
+// Rvs is StatsNormalInverseGammaRvs with the held arrays and options, and its own size, random_state.
+func (d StatsNormalInverseGammaFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsNormalInverseGammaRvs(d.mu_, d.lmbda_, d.a_, d.b_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsNorminvgaussFrozen is the frozen form of stats.norminvgauss (scipy.stats' frozen distribution): it holds the arrays a, b, loc, scale and the options, and each method is the stats.norminvgauss wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsNorminvgaussFrozen struct {
+	a_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsNorminvgauss freezes stats.norminvgauss: StatsNorminvgauss(a, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsNorminvgauss(aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsNorminvgaussFrozen {
+	return StatsNorminvgaussFrozen{a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsNorminvgaussPdf with the held arrays and options, and its own x.
+func (d StatsNorminvgaussFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsNorminvgaussPdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsNorminvgaussLogpdf with the held arrays and options, and its own x.
+func (d StatsNorminvgaussFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsNorminvgaussLogpdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsNorminvgaussCdf with the held arrays and options, and its own x.
+func (d StatsNorminvgaussFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsNorminvgaussCdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsNorminvgaussLogcdf with the held arrays and options, and its own x.
+func (d StatsNorminvgaussFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsNorminvgaussLogcdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsNorminvgaussSf with the held arrays and options, and its own x.
+func (d StatsNorminvgaussFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsNorminvgaussSf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsNorminvgaussLogsf with the held arrays and options, and its own x.
+func (d StatsNorminvgaussFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsNorminvgaussLogsf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsNorminvgaussPpf with the held arrays and options, and its own q.
+func (d StatsNorminvgaussFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsNorminvgaussPpf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsNorminvgaussIsf with the held arrays and options, and its own q.
+func (d StatsNorminvgaussFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsNorminvgaussIsf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsNorminvgaussMean with the held arrays and options.
+func (d StatsNorminvgaussFrozen) Mean() (Outputs, error) {
+	return StatsNorminvgaussMean(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsNorminvgaussVar with the held arrays and options.
+func (d StatsNorminvgaussFrozen) Var() (Outputs, error) {
+	return StatsNorminvgaussVar(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsNorminvgaussStd with the held arrays and options.
+func (d StatsNorminvgaussFrozen) Std() (Outputs, error) {
+	return StatsNorminvgaussStd(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsNorminvgaussMedian with the held arrays and options.
+func (d StatsNorminvgaussFrozen) Median() (Outputs, error) {
+	return StatsNorminvgaussMedian(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsNorminvgaussSupport with the held arrays and options.
+func (d StatsNorminvgaussFrozen) Support() (Outputs, error) {
+	return StatsNorminvgaussSupport(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsNorminvgaussInterval with the held arrays and options, and its own confidence.
+func (d StatsNorminvgaussFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsNorminvgaussInterval(confidenceArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsNorminvgaussStats with the held arrays and options, and its own moments.
+func (d StatsNorminvgaussFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsNorminvgaussStats(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsNorminvgaussMoment with the held arrays and options, and its own order.
+func (d StatsNorminvgaussFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsNorminvgaussMoment(orderArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsNorminvgaussEntropy with the held arrays and options.
+func (d StatsNorminvgaussFrozen) Entropy() (Outputs, error) {
+	return StatsNorminvgaussEntropy(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsNorminvgaussExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsNorminvgaussFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsNorminvgaussExpect(d.a_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsNorminvgaussRvs with the held arrays and options, and its own size, random_state.
+func (d StatsNorminvgaussFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsNorminvgaussRvs(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsNorminvgaussFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("norminvgauss"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.b_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsOrthoGroupFrozen is the frozen form of stats.ortho_group (scipy.stats' frozen distribution): it holds the arrays (none) and the options, and each method is the stats.ortho_group wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsOrthoGroupFrozen struct {
+	opts_ []Option
+}
+
+// StatsOrthoGroup freezes stats.ortho_group: StatsOrthoGroup(, opts...) holds them (nil: an array not given).
+func StatsOrthoGroup(opts ...Option) StatsOrthoGroupFrozen {
+	return StatsOrthoGroupFrozen{opts_: opts}
+}
+
+// Rvs is StatsOrthoGroupRvs with the held arrays and options, and its own size, random_state.
+func (d StatsOrthoGroupFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsOrthoGroupRvs(append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsParetoFrozen is the frozen form of stats.pareto (scipy.stats' frozen distribution): it holds the arrays b, loc, scale and the options, and each method is the stats.pareto wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsParetoFrozen struct {
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsPareto freezes stats.pareto: StatsPareto(b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsPareto(bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsParetoFrozen {
+	return StatsParetoFrozen{b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsParetoPdf with the held arrays and options, and its own x.
+func (d StatsParetoFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsParetoPdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsParetoLogpdf with the held arrays and options, and its own x.
+func (d StatsParetoFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsParetoLogpdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsParetoCdf with the held arrays and options, and its own x.
+func (d StatsParetoFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsParetoCdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsParetoLogcdf with the held arrays and options, and its own x.
+func (d StatsParetoFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsParetoLogcdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsParetoSf with the held arrays and options, and its own x.
+func (d StatsParetoFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsParetoSf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsParetoLogsf with the held arrays and options, and its own x.
+func (d StatsParetoFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsParetoLogsf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsParetoPpf with the held arrays and options, and its own q.
+func (d StatsParetoFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsParetoPpf(qArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsParetoIsf with the held arrays and options, and its own q.
+func (d StatsParetoFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsParetoIsf(qArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsParetoMean with the held arrays and options.
+func (d StatsParetoFrozen) Mean() (Outputs, error) {
+	return StatsParetoMean(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsParetoVar with the held arrays and options.
+func (d StatsParetoFrozen) Var() (Outputs, error) {
+	return StatsParetoVar(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsParetoStd with the held arrays and options.
+func (d StatsParetoFrozen) Std() (Outputs, error) {
+	return StatsParetoStd(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsParetoMedian with the held arrays and options.
+func (d StatsParetoFrozen) Median() (Outputs, error) {
+	return StatsParetoMedian(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsParetoSupport with the held arrays and options.
+func (d StatsParetoFrozen) Support() (Outputs, error) {
+	return StatsParetoSupport(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsParetoInterval with the held arrays and options, and its own confidence.
+func (d StatsParetoFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsParetoInterval(confidenceArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsParetoStats with the held arrays and options, and its own moments.
+func (d StatsParetoFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsParetoStats(d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsParetoMoment with the held arrays and options, and its own order.
+func (d StatsParetoFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsParetoMoment(orderArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsParetoEntropy with the held arrays and options.
+func (d StatsParetoFrozen) Entropy() (Outputs, error) {
+	return StatsParetoEntropy(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsParetoExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsParetoFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsParetoExpect(d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsParetoRvs with the held arrays and options, and its own size, random_state.
+func (d StatsParetoFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsParetoRvs(d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsParetoFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("pareto"))}, d.opts_...)
+	return StatsMakeDistribution(d.b_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsPearson3Frozen is the frozen form of stats.pearson3 (scipy.stats' frozen distribution): it holds the arrays skew, loc, scale and the options, and each method is the stats.pearson3 wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsPearson3Frozen struct {
+	skew_  Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsPearson3 freezes stats.pearson3: StatsPearson3(skew, loc, scale, opts...) holds them (nil: an array not given).
+func StatsPearson3(skewArg Array, locArg Array, scaleArg Array, opts ...Option) StatsPearson3Frozen {
+	return StatsPearson3Frozen{skew_: skewArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsPearson3Pdf with the held arrays and options, and its own x.
+func (d StatsPearson3Frozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsPearson3Pdf(xArg, d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsPearson3Logpdf with the held arrays and options, and its own x.
+func (d StatsPearson3Frozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsPearson3Logpdf(xArg, d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsPearson3Cdf with the held arrays and options, and its own x.
+func (d StatsPearson3Frozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsPearson3Cdf(xArg, d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsPearson3Logcdf with the held arrays and options, and its own x.
+func (d StatsPearson3Frozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsPearson3Logcdf(xArg, d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsPearson3Sf with the held arrays and options, and its own x.
+func (d StatsPearson3Frozen) Sf(xArg Array) (Outputs, error) {
+	return StatsPearson3Sf(xArg, d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsPearson3Logsf with the held arrays and options, and its own x.
+func (d StatsPearson3Frozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsPearson3Logsf(xArg, d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsPearson3Ppf with the held arrays and options, and its own q.
+func (d StatsPearson3Frozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsPearson3Ppf(qArg, d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsPearson3Isf with the held arrays and options, and its own q.
+func (d StatsPearson3Frozen) Isf(qArg Array) (Outputs, error) {
+	return StatsPearson3Isf(qArg, d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsPearson3Mean with the held arrays and options.
+func (d StatsPearson3Frozen) Mean() (Outputs, error) {
+	return StatsPearson3Mean(d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsPearson3Var with the held arrays and options.
+func (d StatsPearson3Frozen) Var() (Outputs, error) {
+	return StatsPearson3Var(d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsPearson3Std with the held arrays and options.
+func (d StatsPearson3Frozen) Std() (Outputs, error) {
+	return StatsPearson3Std(d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsPearson3Median with the held arrays and options.
+func (d StatsPearson3Frozen) Median() (Outputs, error) {
+	return StatsPearson3Median(d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsPearson3Support with the held arrays and options.
+func (d StatsPearson3Frozen) Support() (Outputs, error) {
+	return StatsPearson3Support(d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsPearson3Interval with the held arrays and options, and its own confidence.
+func (d StatsPearson3Frozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsPearson3Interval(confidenceArg, d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsPearson3Stats with the held arrays and options, and its own moments.
+func (d StatsPearson3Frozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsPearson3Stats(d.skew_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsPearson3Moment with the held arrays and options, and its own order.
+func (d StatsPearson3Frozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsPearson3Moment(orderArg, d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsPearson3Entropy with the held arrays and options.
+func (d StatsPearson3Frozen) Entropy() (Outputs, error) {
+	return StatsPearson3Entropy(d.skew_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsPearson3Expect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsPearson3Frozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsPearson3Expect(d.skew_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsPearson3Rvs with the held arrays and options, and its own size, random_state.
+func (d StatsPearson3Frozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsPearson3Rvs(d.skew_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsPearson3Frozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("pearson3"))}, d.opts_...)
+	return StatsMakeDistribution(d.skew_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsPlanckFrozen is the frozen form of stats.planck (scipy.stats' frozen distribution): it holds the arrays lambda_, loc and the options, and each method is the stats.planck wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsPlanckFrozen struct {
+	lambda_ Array
+	loc_    Array
+	opts_   []Option
+}
+
+// StatsPlanck freezes stats.planck: StatsPlanck(lambda_, loc, opts...) holds them (nil: an array not given).
+func StatsPlanck(lambdaArg Array, locArg Array, opts ...Option) StatsPlanckFrozen {
+	return StatsPlanckFrozen{lambda_: lambdaArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsPlanckPmf with the held arrays and options, and its own k.
+func (d StatsPlanckFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsPlanckPmf(kArg, d.lambda_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsPlanckLogpmf with the held arrays and options, and its own k.
+func (d StatsPlanckFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsPlanckLogpmf(kArg, d.lambda_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsPlanckCdf with the held arrays and options, and its own k.
+func (d StatsPlanckFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsPlanckCdf(kArg, d.lambda_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsPlanckSf with the held arrays and options, and its own k.
+func (d StatsPlanckFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsPlanckSf(kArg, d.lambda_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsPlanckPpf with the held arrays and options, and its own q.
+func (d StatsPlanckFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsPlanckPpf(qArg, d.lambda_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsPlanckMean with the held arrays and options.
+func (d StatsPlanckFrozen) Mean() (Outputs, error) {
+	return StatsPlanckMean(d.lambda_, d.loc_, d.opts_...)
+}
+
+// Var is StatsPlanckVar with the held arrays and options.
+func (d StatsPlanckFrozen) Var() (Outputs, error) {
+	return StatsPlanckVar(d.lambda_, d.loc_, d.opts_...)
+}
+
+// Std is StatsPlanckStd with the held arrays and options.
+func (d StatsPlanckFrozen) Std() (Outputs, error) {
+	return StatsPlanckStd(d.lambda_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsPlanckStats with the held arrays and options, and its own moments.
+func (d StatsPlanckFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsPlanckStats(d.lambda_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsPlanckFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("planck"))}, d.opts_...)
+	return StatsMakeDistribution(d.lambda_, nil, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsPoissonFrozen is the frozen form of stats.poisson (scipy.stats' frozen distribution): it holds the arrays mu, loc and the options, and each method is the stats.poisson wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsPoissonFrozen struct {
+	mu_   Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsPoisson freezes stats.poisson: StatsPoisson(mu, loc, opts...) holds them (nil: an array not given).
+func StatsPoisson(muArg Array, locArg Array, opts ...Option) StatsPoissonFrozen {
+	return StatsPoissonFrozen{mu_: muArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsPoissonPmf with the held arrays and options, and its own k.
+func (d StatsPoissonFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsPoissonPmf(kArg, d.mu_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsPoissonLogpmf with the held arrays and options, and its own k.
+func (d StatsPoissonFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsPoissonLogpmf(kArg, d.mu_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsPoissonCdf with the held arrays and options, and its own k.
+func (d StatsPoissonFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsPoissonCdf(kArg, d.mu_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsPoissonSf with the held arrays and options, and its own k.
+func (d StatsPoissonFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsPoissonSf(kArg, d.mu_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsPoissonPpf with the held arrays and options, and its own q.
+func (d StatsPoissonFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsPoissonPpf(qArg, d.mu_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsPoissonMean with the held arrays and options.
+func (d StatsPoissonFrozen) Mean() (Outputs, error) {
+	return StatsPoissonMean(d.mu_, d.loc_, d.opts_...)
+}
+
+// Var is StatsPoissonVar with the held arrays and options.
+func (d StatsPoissonFrozen) Var() (Outputs, error) {
+	return StatsPoissonVar(d.mu_, d.loc_, d.opts_...)
+}
+
+// Std is StatsPoissonStd with the held arrays and options.
+func (d StatsPoissonFrozen) Std() (Outputs, error) {
+	return StatsPoissonStd(d.mu_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsPoissonStats with the held arrays and options, and its own moments.
+func (d StatsPoissonFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsPoissonStats(d.mu_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsPoissonFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("poisson"))}, d.opts_...)
+	return StatsMakeDistribution(d.mu_, nil, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsPoissonBinomFrozen is the frozen form of stats.poisson_binom (scipy.stats' frozen distribution): it holds the arrays p, loc and the options, and each method is the stats.poisson_binom wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsPoissonBinomFrozen struct {
+	p_    Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsPoissonBinom freezes stats.poisson_binom: StatsPoissonBinom(p, loc, opts...) holds them (nil: an array not given).
+func StatsPoissonBinom(pArg Array, locArg Array, opts ...Option) StatsPoissonBinomFrozen {
+	return StatsPoissonBinomFrozen{p_: pArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsPoissonBinomPmf with the held arrays and options, and its own k.
+func (d StatsPoissonBinomFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsPoissonBinomPmf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsPoissonBinomLogpmf with the held arrays and options, and its own k.
+func (d StatsPoissonBinomFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsPoissonBinomLogpmf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsPoissonBinomCdf with the held arrays and options, and its own k.
+func (d StatsPoissonBinomFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsPoissonBinomCdf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsPoissonBinomSf with the held arrays and options, and its own k.
+func (d StatsPoissonBinomFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsPoissonBinomSf(kArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsPoissonBinomPpf with the held arrays and options, and its own q.
+func (d StatsPoissonBinomFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsPoissonBinomPpf(qArg, d.p_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsPoissonBinomMean with the held arrays and options.
+func (d StatsPoissonBinomFrozen) Mean() (Outputs, error) {
+	return StatsPoissonBinomMean(d.p_, d.loc_, d.opts_...)
+}
+
+// Var is StatsPoissonBinomVar with the held arrays and options.
+func (d StatsPoissonBinomFrozen) Var() (Outputs, error) {
+	return StatsPoissonBinomVar(d.p_, d.loc_, d.opts_...)
+}
+
+// Std is StatsPoissonBinomStd with the held arrays and options.
+func (d StatsPoissonBinomFrozen) Std() (Outputs, error) {
+	return StatsPoissonBinomStd(d.p_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsPoissonBinomStats with the held arrays and options, and its own moments.
+func (d StatsPoissonBinomFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsPoissonBinomStats(d.p_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsPoissonBinomFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("poisson_binom"))}, d.opts_...)
+	return StatsMakeDistribution(d.p_, nil, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsPowerlawFrozen is the frozen form of stats.powerlaw (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.powerlaw wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsPowerlawFrozen struct {
+	a_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsPowerlaw freezes stats.powerlaw: StatsPowerlaw(a, loc, scale, opts...) holds them (nil: an array not given).
+func StatsPowerlaw(aArg Array, locArg Array, scaleArg Array, opts ...Option) StatsPowerlawFrozen {
+	return StatsPowerlawFrozen{a_: aArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsPowerlawPdf with the held arrays and options, and its own x.
+func (d StatsPowerlawFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsPowerlawPdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsPowerlawLogpdf with the held arrays and options, and its own x.
+func (d StatsPowerlawFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsPowerlawLogpdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsPowerlawCdf with the held arrays and options, and its own x.
+func (d StatsPowerlawFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsPowerlawCdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsPowerlawLogcdf with the held arrays and options, and its own x.
+func (d StatsPowerlawFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsPowerlawLogcdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsPowerlawSf with the held arrays and options, and its own x.
+func (d StatsPowerlawFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsPowerlawSf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsPowerlawLogsf with the held arrays and options, and its own x.
+func (d StatsPowerlawFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsPowerlawLogsf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsPowerlawPpf with the held arrays and options, and its own q.
+func (d StatsPowerlawFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsPowerlawPpf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsPowerlawIsf with the held arrays and options, and its own q.
+func (d StatsPowerlawFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsPowerlawIsf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsPowerlawMean with the held arrays and options.
+func (d StatsPowerlawFrozen) Mean() (Outputs, error) {
+	return StatsPowerlawMean(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsPowerlawVar with the held arrays and options.
+func (d StatsPowerlawFrozen) Var() (Outputs, error) {
+	return StatsPowerlawVar(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsPowerlawStd with the held arrays and options.
+func (d StatsPowerlawFrozen) Std() (Outputs, error) {
+	return StatsPowerlawStd(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsPowerlawMedian with the held arrays and options.
+func (d StatsPowerlawFrozen) Median() (Outputs, error) {
+	return StatsPowerlawMedian(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsPowerlawSupport with the held arrays and options.
+func (d StatsPowerlawFrozen) Support() (Outputs, error) {
+	return StatsPowerlawSupport(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsPowerlawInterval with the held arrays and options, and its own confidence.
+func (d StatsPowerlawFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsPowerlawInterval(confidenceArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsPowerlawStats with the held arrays and options, and its own moments.
+func (d StatsPowerlawFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsPowerlawStats(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsPowerlawMoment with the held arrays and options, and its own order.
+func (d StatsPowerlawFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsPowerlawMoment(orderArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsPowerlawEntropy with the held arrays and options.
+func (d StatsPowerlawFrozen) Entropy() (Outputs, error) {
+	return StatsPowerlawEntropy(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsPowerlawExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsPowerlawFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsPowerlawExpect(d.a_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsPowerlawRvs with the held arrays and options, and its own size, random_state.
+func (d StatsPowerlawFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsPowerlawRvs(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsPowerlawFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("powerlaw"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsPowerlognormFrozen is the frozen form of stats.powerlognorm (scipy.stats' frozen distribution): it holds the arrays c, s, loc, scale and the options, and each method is the stats.powerlognorm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsPowerlognormFrozen struct {
+	c_     Array
+	s_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsPowerlognorm freezes stats.powerlognorm: StatsPowerlognorm(c, s, loc, scale, opts...) holds them (nil: an array not given).
+func StatsPowerlognorm(cArg Array, sArg Array, locArg Array, scaleArg Array, opts ...Option) StatsPowerlognormFrozen {
+	return StatsPowerlognormFrozen{c_: cArg, s_: sArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsPowerlognormPdf with the held arrays and options, and its own x.
+func (d StatsPowerlognormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsPowerlognormPdf(xArg, d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsPowerlognormLogpdf with the held arrays and options, and its own x.
+func (d StatsPowerlognormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsPowerlognormLogpdf(xArg, d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsPowerlognormCdf with the held arrays and options, and its own x.
+func (d StatsPowerlognormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsPowerlognormCdf(xArg, d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsPowerlognormLogcdf with the held arrays and options, and its own x.
+func (d StatsPowerlognormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsPowerlognormLogcdf(xArg, d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsPowerlognormSf with the held arrays and options, and its own x.
+func (d StatsPowerlognormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsPowerlognormSf(xArg, d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsPowerlognormLogsf with the held arrays and options, and its own x.
+func (d StatsPowerlognormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsPowerlognormLogsf(xArg, d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsPowerlognormPpf with the held arrays and options, and its own q.
+func (d StatsPowerlognormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsPowerlognormPpf(qArg, d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsPowerlognormIsf with the held arrays and options, and its own q.
+func (d StatsPowerlognormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsPowerlognormIsf(qArg, d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsPowerlognormMean with the held arrays and options.
+func (d StatsPowerlognormFrozen) Mean() (Outputs, error) {
+	return StatsPowerlognormMean(d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsPowerlognormVar with the held arrays and options.
+func (d StatsPowerlognormFrozen) Var() (Outputs, error) {
+	return StatsPowerlognormVar(d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsPowerlognormStd with the held arrays and options.
+func (d StatsPowerlognormFrozen) Std() (Outputs, error) {
+	return StatsPowerlognormStd(d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsPowerlognormMedian with the held arrays and options.
+func (d StatsPowerlognormFrozen) Median() (Outputs, error) {
+	return StatsPowerlognormMedian(d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsPowerlognormSupport with the held arrays and options.
+func (d StatsPowerlognormFrozen) Support() (Outputs, error) {
+	return StatsPowerlognormSupport(d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsPowerlognormInterval with the held arrays and options, and its own confidence.
+func (d StatsPowerlognormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsPowerlognormInterval(confidenceArg, d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsPowerlognormStats with the held arrays and options, and its own moments.
+func (d StatsPowerlognormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsPowerlognormStats(d.c_, d.s_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsPowerlognormMoment with the held arrays and options, and its own order.
+func (d StatsPowerlognormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsPowerlognormMoment(orderArg, d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsPowerlognormEntropy with the held arrays and options.
+func (d StatsPowerlognormFrozen) Entropy() (Outputs, error) {
+	return StatsPowerlognormEntropy(d.c_, d.s_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsPowerlognormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsPowerlognormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsPowerlognormExpect(d.c_, d.s_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsPowerlognormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsPowerlognormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsPowerlognormRvs(d.c_, d.s_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsPowerlognormFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("powerlognorm"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, d.s_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsPowernormFrozen is the frozen form of stats.powernorm (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.powernorm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsPowernormFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsPowernorm freezes stats.powernorm: StatsPowernorm(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsPowernorm(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsPowernormFrozen {
+	return StatsPowernormFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsPowernormPdf with the held arrays and options, and its own x.
+func (d StatsPowernormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsPowernormPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsPowernormLogpdf with the held arrays and options, and its own x.
+func (d StatsPowernormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsPowernormLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsPowernormCdf with the held arrays and options, and its own x.
+func (d StatsPowernormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsPowernormCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsPowernormLogcdf with the held arrays and options, and its own x.
+func (d StatsPowernormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsPowernormLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsPowernormSf with the held arrays and options, and its own x.
+func (d StatsPowernormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsPowernormSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsPowernormLogsf with the held arrays and options, and its own x.
+func (d StatsPowernormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsPowernormLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsPowernormPpf with the held arrays and options, and its own q.
+func (d StatsPowernormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsPowernormPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsPowernormIsf with the held arrays and options, and its own q.
+func (d StatsPowernormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsPowernormIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsPowernormMean with the held arrays and options.
+func (d StatsPowernormFrozen) Mean() (Outputs, error) {
+	return StatsPowernormMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsPowernormVar with the held arrays and options.
+func (d StatsPowernormFrozen) Var() (Outputs, error) {
+	return StatsPowernormVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsPowernormStd with the held arrays and options.
+func (d StatsPowernormFrozen) Std() (Outputs, error) {
+	return StatsPowernormStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsPowernormMedian with the held arrays and options.
+func (d StatsPowernormFrozen) Median() (Outputs, error) {
+	return StatsPowernormMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsPowernormSupport with the held arrays and options.
+func (d StatsPowernormFrozen) Support() (Outputs, error) {
+	return StatsPowernormSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsPowernormInterval with the held arrays and options, and its own confidence.
+func (d StatsPowernormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsPowernormInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsPowernormStats with the held arrays and options, and its own moments.
+func (d StatsPowernormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsPowernormStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsPowernormMoment with the held arrays and options, and its own order.
+func (d StatsPowernormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsPowernormMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsPowernormEntropy with the held arrays and options.
+func (d StatsPowernormFrozen) Entropy() (Outputs, error) {
+	return StatsPowernormEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsPowernormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsPowernormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsPowernormExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsPowernormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsPowernormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsPowernormRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsPowernormFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("powernorm"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsRandintFrozen is the frozen form of stats.randint (scipy.stats' frozen distribution): it holds the arrays low, high, loc and the options, and each method is the stats.randint wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsRandintFrozen struct {
+	low_  Array
+	high_ Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsRandint freezes stats.randint: StatsRandint(low, high, loc, opts...) holds them (nil: an array not given).
+func StatsRandint(lowArg Array, highArg Array, locArg Array, opts ...Option) StatsRandintFrozen {
+	return StatsRandintFrozen{low_: lowArg, high_: highArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsRandintPmf with the held arrays and options, and its own k.
+func (d StatsRandintFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsRandintPmf(kArg, d.low_, d.high_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsRandintLogpmf with the held arrays and options, and its own k.
+func (d StatsRandintFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsRandintLogpmf(kArg, d.low_, d.high_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsRandintCdf with the held arrays and options, and its own k.
+func (d StatsRandintFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsRandintCdf(kArg, d.low_, d.high_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsRandintSf with the held arrays and options, and its own k.
+func (d StatsRandintFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsRandintSf(kArg, d.low_, d.high_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsRandintPpf with the held arrays and options, and its own q.
+func (d StatsRandintFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsRandintPpf(qArg, d.low_, d.high_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsRandintMean with the held arrays and options.
+func (d StatsRandintFrozen) Mean() (Outputs, error) {
+	return StatsRandintMean(d.low_, d.high_, d.loc_, d.opts_...)
+}
+
+// Var is StatsRandintVar with the held arrays and options.
+func (d StatsRandintFrozen) Var() (Outputs, error) {
+	return StatsRandintVar(d.low_, d.high_, d.loc_, d.opts_...)
+}
+
+// Std is StatsRandintStd with the held arrays and options.
+func (d StatsRandintFrozen) Std() (Outputs, error) {
+	return StatsRandintStd(d.low_, d.high_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsRandintStats with the held arrays and options, and its own moments.
+func (d StatsRandintFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsRandintStats(d.low_, d.high_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsRandintFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("randint"))}, d.opts_...)
+	return StatsMakeDistribution(d.low_, d.high_, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsRandomCorrelationFrozen is the frozen form of stats.random_correlation (scipy.stats' frozen distribution): it holds the arrays eigs and the options, and each method is the stats.random_correlation wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsRandomCorrelationFrozen struct {
+	eigs_ Array
+	opts_ []Option
+}
+
+// StatsRandomCorrelation freezes stats.random_correlation: StatsRandomCorrelation(eigs, opts...) holds them (nil: an array not given).
+func StatsRandomCorrelation(eigsArg Array, opts ...Option) StatsRandomCorrelationFrozen {
+	return StatsRandomCorrelationFrozen{eigs_: eigsArg, opts_: opts}
+}
+
+// Rvs is StatsRandomCorrelationRvs with the held arrays and options, and its own random_state, tol, diag_tol.
+func (d StatsRandomCorrelationFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsRandomCorrelationRvs(d.eigs_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsRandomTableFrozen is the frozen form of stats.random_table (scipy.stats' frozen distribution): it holds the arrays row, col and the options, and each method is the stats.random_table wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsRandomTableFrozen struct {
+	row_  Array
+	col_  Array
+	opts_ []Option
+}
+
+// StatsRandomTable freezes stats.random_table: StatsRandomTable(row, col, opts...) holds them (nil: an array not given).
+func StatsRandomTable(rowArg Array, colArg Array, opts ...Option) StatsRandomTableFrozen {
+	return StatsRandomTableFrozen{row_: rowArg, col_: colArg, opts_: opts}
+}
+
+// Pmf is StatsRandomTablePmf with the held arrays and options, and its own x.
+func (d StatsRandomTableFrozen) Pmf(xArg Array) (Outputs, error) {
+	return StatsRandomTablePmf(xArg, d.row_, d.col_, d.opts_...)
+}
+
+// Logpmf is StatsRandomTableLogpmf with the held arrays and options, and its own x.
+func (d StatsRandomTableFrozen) Logpmf(xArg Array) (Outputs, error) {
+	return StatsRandomTableLogpmf(xArg, d.row_, d.col_, d.opts_...)
+}
+
+// Mean is StatsRandomTableMean with the held arrays and options.
+func (d StatsRandomTableFrozen) Mean() (Outputs, error) {
+	return StatsRandomTableMean(d.row_, d.col_, d.opts_...)
+}
+
+// Rvs is StatsRandomTableRvs with the held arrays and options, and its own size, method, random_state.
+func (d StatsRandomTableFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsRandomTableRvs(d.row_, d.col_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsRayleighFrozen is the frozen form of stats.rayleigh (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.rayleigh wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsRayleighFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsRayleigh freezes stats.rayleigh: StatsRayleigh(loc, scale, opts...) holds them (nil: an array not given).
+func StatsRayleigh(locArg Array, scaleArg Array, opts ...Option) StatsRayleighFrozen {
+	return StatsRayleighFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsRayleighPdf with the held arrays and options, and its own x.
+func (d StatsRayleighFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsRayleighPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsRayleighLogpdf with the held arrays and options, and its own x.
+func (d StatsRayleighFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsRayleighLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsRayleighCdf with the held arrays and options, and its own x.
+func (d StatsRayleighFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsRayleighCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsRayleighLogcdf with the held arrays and options, and its own x.
+func (d StatsRayleighFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsRayleighLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsRayleighSf with the held arrays and options, and its own x.
+func (d StatsRayleighFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsRayleighSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsRayleighLogsf with the held arrays and options, and its own x.
+func (d StatsRayleighFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsRayleighLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsRayleighPpf with the held arrays and options, and its own q.
+func (d StatsRayleighFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsRayleighPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsRayleighIsf with the held arrays and options, and its own q.
+func (d StatsRayleighFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsRayleighIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsRayleighMean with the held arrays and options.
+func (d StatsRayleighFrozen) Mean() (Outputs, error) {
+	return StatsRayleighMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsRayleighVar with the held arrays and options.
+func (d StatsRayleighFrozen) Var() (Outputs, error) {
+	return StatsRayleighVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsRayleighStd with the held arrays and options.
+func (d StatsRayleighFrozen) Std() (Outputs, error) {
+	return StatsRayleighStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsRayleighMedian with the held arrays and options.
+func (d StatsRayleighFrozen) Median() (Outputs, error) {
+	return StatsRayleighMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsRayleighSupport with the held arrays and options.
+func (d StatsRayleighFrozen) Support() (Outputs, error) {
+	return StatsRayleighSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsRayleighInterval with the held arrays and options, and its own confidence.
+func (d StatsRayleighFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsRayleighInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsRayleighStats with the held arrays and options, and its own moments.
+func (d StatsRayleighFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsRayleighStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsRayleighMoment with the held arrays and options, and its own order.
+func (d StatsRayleighFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsRayleighMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsRayleighEntropy with the held arrays and options.
+func (d StatsRayleighFrozen) Entropy() (Outputs, error) {
+	return StatsRayleighEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsRayleighExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsRayleighFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsRayleighExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsRayleighRvs with the held arrays and options, and its own size, random_state.
+func (d StatsRayleighFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsRayleighRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsRayleighFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("rayleigh"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsRdistFrozen is the frozen form of stats.rdist (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.rdist wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsRdistFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsRdist freezes stats.rdist: StatsRdist(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsRdist(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsRdistFrozen {
+	return StatsRdistFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsRdistPdf with the held arrays and options, and its own x.
+func (d StatsRdistFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsRdistPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsRdistLogpdf with the held arrays and options, and its own x.
+func (d StatsRdistFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsRdistLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsRdistCdf with the held arrays and options, and its own x.
+func (d StatsRdistFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsRdistCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsRdistLogcdf with the held arrays and options, and its own x.
+func (d StatsRdistFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsRdistLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsRdistSf with the held arrays and options, and its own x.
+func (d StatsRdistFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsRdistSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsRdistLogsf with the held arrays and options, and its own x.
+func (d StatsRdistFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsRdistLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsRdistPpf with the held arrays and options, and its own q.
+func (d StatsRdistFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsRdistPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsRdistIsf with the held arrays and options, and its own q.
+func (d StatsRdistFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsRdistIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsRdistMean with the held arrays and options.
+func (d StatsRdistFrozen) Mean() (Outputs, error) {
+	return StatsRdistMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsRdistVar with the held arrays and options.
+func (d StatsRdistFrozen) Var() (Outputs, error) {
+	return StatsRdistVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsRdistStd with the held arrays and options.
+func (d StatsRdistFrozen) Std() (Outputs, error) {
+	return StatsRdistStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsRdistMedian with the held arrays and options.
+func (d StatsRdistFrozen) Median() (Outputs, error) {
+	return StatsRdistMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsRdistSupport with the held arrays and options.
+func (d StatsRdistFrozen) Support() (Outputs, error) {
+	return StatsRdistSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsRdistInterval with the held arrays and options, and its own confidence.
+func (d StatsRdistFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsRdistInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsRdistStats with the held arrays and options, and its own moments.
+func (d StatsRdistFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsRdistStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsRdistMoment with the held arrays and options, and its own order.
+func (d StatsRdistFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsRdistMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsRdistEntropy with the held arrays and options.
+func (d StatsRdistFrozen) Entropy() (Outputs, error) {
+	return StatsRdistEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsRdistExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsRdistFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsRdistExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsRdistRvs with the held arrays and options, and its own size, random_state.
+func (d StatsRdistFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsRdistRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsRdistFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("rdist"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsRecipinvgaussFrozen is the frozen form of stats.recipinvgauss (scipy.stats' frozen distribution): it holds the arrays mu, loc, scale and the options, and each method is the stats.recipinvgauss wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsRecipinvgaussFrozen struct {
+	mu_    Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsRecipinvgauss freezes stats.recipinvgauss: StatsRecipinvgauss(mu, loc, scale, opts...) holds them (nil: an array not given).
+func StatsRecipinvgauss(muArg Array, locArg Array, scaleArg Array, opts ...Option) StatsRecipinvgaussFrozen {
+	return StatsRecipinvgaussFrozen{mu_: muArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsRecipinvgaussPdf with the held arrays and options, and its own x.
+func (d StatsRecipinvgaussFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsRecipinvgaussPdf(xArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsRecipinvgaussLogpdf with the held arrays and options, and its own x.
+func (d StatsRecipinvgaussFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsRecipinvgaussLogpdf(xArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsRecipinvgaussCdf with the held arrays and options, and its own x.
+func (d StatsRecipinvgaussFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsRecipinvgaussCdf(xArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsRecipinvgaussLogcdf with the held arrays and options, and its own x.
+func (d StatsRecipinvgaussFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsRecipinvgaussLogcdf(xArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsRecipinvgaussSf with the held arrays and options, and its own x.
+func (d StatsRecipinvgaussFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsRecipinvgaussSf(xArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsRecipinvgaussLogsf with the held arrays and options, and its own x.
+func (d StatsRecipinvgaussFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsRecipinvgaussLogsf(xArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsRecipinvgaussPpf with the held arrays and options, and its own q.
+func (d StatsRecipinvgaussFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsRecipinvgaussPpf(qArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsRecipinvgaussIsf with the held arrays and options, and its own q.
+func (d StatsRecipinvgaussFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsRecipinvgaussIsf(qArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsRecipinvgaussMean with the held arrays and options.
+func (d StatsRecipinvgaussFrozen) Mean() (Outputs, error) {
+	return StatsRecipinvgaussMean(d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsRecipinvgaussVar with the held arrays and options.
+func (d StatsRecipinvgaussFrozen) Var() (Outputs, error) {
+	return StatsRecipinvgaussVar(d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsRecipinvgaussStd with the held arrays and options.
+func (d StatsRecipinvgaussFrozen) Std() (Outputs, error) {
+	return StatsRecipinvgaussStd(d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsRecipinvgaussMedian with the held arrays and options.
+func (d StatsRecipinvgaussFrozen) Median() (Outputs, error) {
+	return StatsRecipinvgaussMedian(d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsRecipinvgaussSupport with the held arrays and options.
+func (d StatsRecipinvgaussFrozen) Support() (Outputs, error) {
+	return StatsRecipinvgaussSupport(d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsRecipinvgaussInterval with the held arrays and options, and its own confidence.
+func (d StatsRecipinvgaussFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsRecipinvgaussInterval(confidenceArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsRecipinvgaussStats with the held arrays and options, and its own moments.
+func (d StatsRecipinvgaussFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsRecipinvgaussStats(d.mu_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsRecipinvgaussMoment with the held arrays and options, and its own order.
+func (d StatsRecipinvgaussFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsRecipinvgaussMoment(orderArg, d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsRecipinvgaussEntropy with the held arrays and options.
+func (d StatsRecipinvgaussFrozen) Entropy() (Outputs, error) {
+	return StatsRecipinvgaussEntropy(d.mu_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsRecipinvgaussExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsRecipinvgaussFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsRecipinvgaussExpect(d.mu_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsRecipinvgaussRvs with the held arrays and options, and its own size, random_state.
+func (d StatsRecipinvgaussFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsRecipinvgaussRvs(d.mu_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsRecipinvgaussFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("recipinvgauss"))}, d.opts_...)
+	return StatsMakeDistribution(d.mu_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsRelBreitwignerFrozen is the frozen form of stats.rel_breitwigner (scipy.stats' frozen distribution): it holds the arrays rho, loc, scale and the options, and each method is the stats.rel_breitwigner wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsRelBreitwignerFrozen struct {
+	rho_   Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsRelBreitwigner freezes stats.rel_breitwigner: StatsRelBreitwigner(rho, loc, scale, opts...) holds them (nil: an array not given).
+func StatsRelBreitwigner(rhoArg Array, locArg Array, scaleArg Array, opts ...Option) StatsRelBreitwignerFrozen {
+	return StatsRelBreitwignerFrozen{rho_: rhoArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsRelBreitwignerPdf with the held arrays and options, and its own x.
+func (d StatsRelBreitwignerFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsRelBreitwignerPdf(xArg, d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsRelBreitwignerLogpdf with the held arrays and options, and its own x.
+func (d StatsRelBreitwignerFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsRelBreitwignerLogpdf(xArg, d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsRelBreitwignerCdf with the held arrays and options, and its own x.
+func (d StatsRelBreitwignerFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsRelBreitwignerCdf(xArg, d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsRelBreitwignerLogcdf with the held arrays and options, and its own x.
+func (d StatsRelBreitwignerFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsRelBreitwignerLogcdf(xArg, d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsRelBreitwignerSf with the held arrays and options, and its own x.
+func (d StatsRelBreitwignerFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsRelBreitwignerSf(xArg, d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsRelBreitwignerLogsf with the held arrays and options, and its own x.
+func (d StatsRelBreitwignerFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsRelBreitwignerLogsf(xArg, d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsRelBreitwignerPpf with the held arrays and options, and its own q.
+func (d StatsRelBreitwignerFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsRelBreitwignerPpf(qArg, d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsRelBreitwignerIsf with the held arrays and options, and its own q.
+func (d StatsRelBreitwignerFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsRelBreitwignerIsf(qArg, d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsRelBreitwignerMean with the held arrays and options.
+func (d StatsRelBreitwignerFrozen) Mean() (Outputs, error) {
+	return StatsRelBreitwignerMean(d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsRelBreitwignerVar with the held arrays and options.
+func (d StatsRelBreitwignerFrozen) Var() (Outputs, error) {
+	return StatsRelBreitwignerVar(d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsRelBreitwignerStd with the held arrays and options.
+func (d StatsRelBreitwignerFrozen) Std() (Outputs, error) {
+	return StatsRelBreitwignerStd(d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsRelBreitwignerMedian with the held arrays and options.
+func (d StatsRelBreitwignerFrozen) Median() (Outputs, error) {
+	return StatsRelBreitwignerMedian(d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsRelBreitwignerSupport with the held arrays and options.
+func (d StatsRelBreitwignerFrozen) Support() (Outputs, error) {
+	return StatsRelBreitwignerSupport(d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsRelBreitwignerInterval with the held arrays and options, and its own confidence.
+func (d StatsRelBreitwignerFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsRelBreitwignerInterval(confidenceArg, d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsRelBreitwignerStats with the held arrays and options, and its own moments.
+func (d StatsRelBreitwignerFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsRelBreitwignerStats(d.rho_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsRelBreitwignerMoment with the held arrays and options, and its own order.
+func (d StatsRelBreitwignerFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsRelBreitwignerMoment(orderArg, d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsRelBreitwignerEntropy with the held arrays and options.
+func (d StatsRelBreitwignerFrozen) Entropy() (Outputs, error) {
+	return StatsRelBreitwignerEntropy(d.rho_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsRelBreitwignerExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsRelBreitwignerFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsRelBreitwignerExpect(d.rho_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsRelBreitwignerRvs with the held arrays and options, and its own size, random_state.
+func (d StatsRelBreitwignerFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsRelBreitwignerRvs(d.rho_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsRelBreitwignerFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("rel_breitwigner"))}, d.opts_...)
+	return StatsMakeDistribution(d.rho_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsRiceFrozen is the frozen form of stats.rice (scipy.stats' frozen distribution): it holds the arrays b, loc, scale and the options, and each method is the stats.rice wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsRiceFrozen struct {
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsRice freezes stats.rice: StatsRice(b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsRice(bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsRiceFrozen {
+	return StatsRiceFrozen{b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsRicePdf with the held arrays and options, and its own x.
+func (d StatsRiceFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsRicePdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsRiceLogpdf with the held arrays and options, and its own x.
+func (d StatsRiceFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsRiceLogpdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsRiceCdf with the held arrays and options, and its own x.
+func (d StatsRiceFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsRiceCdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsRiceLogcdf with the held arrays and options, and its own x.
+func (d StatsRiceFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsRiceLogcdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsRiceSf with the held arrays and options, and its own x.
+func (d StatsRiceFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsRiceSf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsRiceLogsf with the held arrays and options, and its own x.
+func (d StatsRiceFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsRiceLogsf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsRicePpf with the held arrays and options, and its own q.
+func (d StatsRiceFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsRicePpf(qArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsRiceIsf with the held arrays and options, and its own q.
+func (d StatsRiceFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsRiceIsf(qArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsRiceMean with the held arrays and options.
+func (d StatsRiceFrozen) Mean() (Outputs, error) {
+	return StatsRiceMean(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsRiceVar with the held arrays and options.
+func (d StatsRiceFrozen) Var() (Outputs, error) {
+	return StatsRiceVar(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsRiceStd with the held arrays and options.
+func (d StatsRiceFrozen) Std() (Outputs, error) {
+	return StatsRiceStd(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsRiceMedian with the held arrays and options.
+func (d StatsRiceFrozen) Median() (Outputs, error) {
+	return StatsRiceMedian(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsRiceSupport with the held arrays and options.
+func (d StatsRiceFrozen) Support() (Outputs, error) {
+	return StatsRiceSupport(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsRiceInterval with the held arrays and options, and its own confidence.
+func (d StatsRiceFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsRiceInterval(confidenceArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsRiceStats with the held arrays and options, and its own moments.
+func (d StatsRiceFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsRiceStats(d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsRiceMoment with the held arrays and options, and its own order.
+func (d StatsRiceFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsRiceMoment(orderArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsRiceEntropy with the held arrays and options.
+func (d StatsRiceFrozen) Entropy() (Outputs, error) {
+	return StatsRiceEntropy(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsRiceExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsRiceFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsRiceExpect(d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsRiceRvs with the held arrays and options, and its own size, random_state.
+func (d StatsRiceFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsRiceRvs(d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsRiceFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("rice"))}, d.opts_...)
+	return StatsMakeDistribution(d.b_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsSemicircularFrozen is the frozen form of stats.semicircular (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.semicircular wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsSemicircularFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsSemicircular freezes stats.semicircular: StatsSemicircular(loc, scale, opts...) holds them (nil: an array not given).
+func StatsSemicircular(locArg Array, scaleArg Array, opts ...Option) StatsSemicircularFrozen {
+	return StatsSemicircularFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsSemicircularPdf with the held arrays and options, and its own x.
+func (d StatsSemicircularFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsSemicircularPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsSemicircularLogpdf with the held arrays and options, and its own x.
+func (d StatsSemicircularFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsSemicircularLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsSemicircularCdf with the held arrays and options, and its own x.
+func (d StatsSemicircularFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsSemicircularCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsSemicircularLogcdf with the held arrays and options, and its own x.
+func (d StatsSemicircularFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsSemicircularLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsSemicircularSf with the held arrays and options, and its own x.
+func (d StatsSemicircularFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsSemicircularSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsSemicircularLogsf with the held arrays and options, and its own x.
+func (d StatsSemicircularFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsSemicircularLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsSemicircularPpf with the held arrays and options, and its own q.
+func (d StatsSemicircularFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsSemicircularPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsSemicircularIsf with the held arrays and options, and its own q.
+func (d StatsSemicircularFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsSemicircularIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsSemicircularMean with the held arrays and options.
+func (d StatsSemicircularFrozen) Mean() (Outputs, error) {
+	return StatsSemicircularMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsSemicircularVar with the held arrays and options.
+func (d StatsSemicircularFrozen) Var() (Outputs, error) {
+	return StatsSemicircularVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsSemicircularStd with the held arrays and options.
+func (d StatsSemicircularFrozen) Std() (Outputs, error) {
+	return StatsSemicircularStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsSemicircularMedian with the held arrays and options.
+func (d StatsSemicircularFrozen) Median() (Outputs, error) {
+	return StatsSemicircularMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsSemicircularSupport with the held arrays and options.
+func (d StatsSemicircularFrozen) Support() (Outputs, error) {
+	return StatsSemicircularSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsSemicircularInterval with the held arrays and options, and its own confidence.
+func (d StatsSemicircularFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsSemicircularInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsSemicircularStats with the held arrays and options, and its own moments.
+func (d StatsSemicircularFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsSemicircularStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsSemicircularMoment with the held arrays and options, and its own order.
+func (d StatsSemicircularFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsSemicircularMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsSemicircularEntropy with the held arrays and options.
+func (d StatsSemicircularFrozen) Entropy() (Outputs, error) {
+	return StatsSemicircularEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsSemicircularExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsSemicircularFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsSemicircularExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsSemicircularRvs with the held arrays and options, and its own size, random_state.
+func (d StatsSemicircularFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsSemicircularRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsSemicircularFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("semicircular"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsSkellamFrozen is the frozen form of stats.skellam (scipy.stats' frozen distribution): it holds the arrays mu1, mu2, loc and the options, and each method is the stats.skellam wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsSkellamFrozen struct {
+	mu1_  Array
+	mu2_  Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsSkellam freezes stats.skellam: StatsSkellam(mu1, mu2, loc, opts...) holds them (nil: an array not given).
+func StatsSkellam(mu1Arg Array, mu2Arg Array, locArg Array, opts ...Option) StatsSkellamFrozen {
+	return StatsSkellamFrozen{mu1_: mu1Arg, mu2_: mu2Arg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsSkellamPmf with the held arrays and options, and its own k.
+func (d StatsSkellamFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsSkellamPmf(kArg, d.mu1_, d.mu2_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsSkellamLogpmf with the held arrays and options, and its own k.
+func (d StatsSkellamFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsSkellamLogpmf(kArg, d.mu1_, d.mu2_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsSkellamCdf with the held arrays and options, and its own k.
+func (d StatsSkellamFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsSkellamCdf(kArg, d.mu1_, d.mu2_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsSkellamSf with the held arrays and options, and its own k.
+func (d StatsSkellamFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsSkellamSf(kArg, d.mu1_, d.mu2_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsSkellamPpf with the held arrays and options, and its own q.
+func (d StatsSkellamFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsSkellamPpf(qArg, d.mu1_, d.mu2_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsSkellamMean with the held arrays and options.
+func (d StatsSkellamFrozen) Mean() (Outputs, error) {
+	return StatsSkellamMean(d.mu1_, d.mu2_, d.loc_, d.opts_...)
+}
+
+// Var is StatsSkellamVar with the held arrays and options.
+func (d StatsSkellamFrozen) Var() (Outputs, error) {
+	return StatsSkellamVar(d.mu1_, d.mu2_, d.loc_, d.opts_...)
+}
+
+// Std is StatsSkellamStd with the held arrays and options.
+func (d StatsSkellamFrozen) Std() (Outputs, error) {
+	return StatsSkellamStd(d.mu1_, d.mu2_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsSkellamStats with the held arrays and options, and its own moments.
+func (d StatsSkellamFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsSkellamStats(d.mu1_, d.mu2_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsSkellamFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("skellam"))}, d.opts_...)
+	return StatsMakeDistribution(d.mu1_, d.mu2_, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsSkewcauchyFrozen is the frozen form of stats.skewcauchy (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.skewcauchy wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsSkewcauchyFrozen struct {
+	a_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsSkewcauchy freezes stats.skewcauchy: StatsSkewcauchy(a, loc, scale, opts...) holds them (nil: an array not given).
+func StatsSkewcauchy(aArg Array, locArg Array, scaleArg Array, opts ...Option) StatsSkewcauchyFrozen {
+	return StatsSkewcauchyFrozen{a_: aArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsSkewcauchyPdf with the held arrays and options, and its own x.
+func (d StatsSkewcauchyFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsSkewcauchyPdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsSkewcauchyLogpdf with the held arrays and options, and its own x.
+func (d StatsSkewcauchyFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsSkewcauchyLogpdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsSkewcauchyCdf with the held arrays and options, and its own x.
+func (d StatsSkewcauchyFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsSkewcauchyCdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsSkewcauchyLogcdf with the held arrays and options, and its own x.
+func (d StatsSkewcauchyFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsSkewcauchyLogcdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsSkewcauchySf with the held arrays and options, and its own x.
+func (d StatsSkewcauchyFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsSkewcauchySf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsSkewcauchyLogsf with the held arrays and options, and its own x.
+func (d StatsSkewcauchyFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsSkewcauchyLogsf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsSkewcauchyPpf with the held arrays and options, and its own q.
+func (d StatsSkewcauchyFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsSkewcauchyPpf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsSkewcauchyIsf with the held arrays and options, and its own q.
+func (d StatsSkewcauchyFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsSkewcauchyIsf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsSkewcauchyMean with the held arrays and options.
+func (d StatsSkewcauchyFrozen) Mean() (Outputs, error) {
+	return StatsSkewcauchyMean(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsSkewcauchyVar with the held arrays and options.
+func (d StatsSkewcauchyFrozen) Var() (Outputs, error) {
+	return StatsSkewcauchyVar(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsSkewcauchyStd with the held arrays and options.
+func (d StatsSkewcauchyFrozen) Std() (Outputs, error) {
+	return StatsSkewcauchyStd(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsSkewcauchyMedian with the held arrays and options.
+func (d StatsSkewcauchyFrozen) Median() (Outputs, error) {
+	return StatsSkewcauchyMedian(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsSkewcauchySupport with the held arrays and options.
+func (d StatsSkewcauchyFrozen) Support() (Outputs, error) {
+	return StatsSkewcauchySupport(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsSkewcauchyInterval with the held arrays and options, and its own confidence.
+func (d StatsSkewcauchyFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsSkewcauchyInterval(confidenceArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsSkewcauchyStats with the held arrays and options, and its own moments.
+func (d StatsSkewcauchyFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsSkewcauchyStats(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsSkewcauchyMoment with the held arrays and options, and its own order.
+func (d StatsSkewcauchyFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsSkewcauchyMoment(orderArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsSkewcauchyEntropy with the held arrays and options.
+func (d StatsSkewcauchyFrozen) Entropy() (Outputs, error) {
+	return StatsSkewcauchyEntropy(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsSkewcauchyExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsSkewcauchyFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsSkewcauchyExpect(d.a_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsSkewcauchyRvs with the held arrays and options, and its own size, random_state.
+func (d StatsSkewcauchyFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsSkewcauchyRvs(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsSkewcauchyFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("skewcauchy"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsSkewnormFrozen is the frozen form of stats.skewnorm (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.skewnorm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsSkewnormFrozen struct {
+	a_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsSkewnorm freezes stats.skewnorm: StatsSkewnorm(a, loc, scale, opts...) holds them (nil: an array not given).
+func StatsSkewnorm(aArg Array, locArg Array, scaleArg Array, opts ...Option) StatsSkewnormFrozen {
+	return StatsSkewnormFrozen{a_: aArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsSkewnormPdf with the held arrays and options, and its own x.
+func (d StatsSkewnormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsSkewnormPdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsSkewnormLogpdf with the held arrays and options, and its own x.
+func (d StatsSkewnormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsSkewnormLogpdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsSkewnormCdf with the held arrays and options, and its own x.
+func (d StatsSkewnormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsSkewnormCdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsSkewnormLogcdf with the held arrays and options, and its own x.
+func (d StatsSkewnormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsSkewnormLogcdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsSkewnormSf with the held arrays and options, and its own x.
+func (d StatsSkewnormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsSkewnormSf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsSkewnormLogsf with the held arrays and options, and its own x.
+func (d StatsSkewnormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsSkewnormLogsf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsSkewnormPpf with the held arrays and options, and its own q.
+func (d StatsSkewnormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsSkewnormPpf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsSkewnormIsf with the held arrays and options, and its own q.
+func (d StatsSkewnormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsSkewnormIsf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsSkewnormMean with the held arrays and options.
+func (d StatsSkewnormFrozen) Mean() (Outputs, error) {
+	return StatsSkewnormMean(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsSkewnormVar with the held arrays and options.
+func (d StatsSkewnormFrozen) Var() (Outputs, error) {
+	return StatsSkewnormVar(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsSkewnormStd with the held arrays and options.
+func (d StatsSkewnormFrozen) Std() (Outputs, error) {
+	return StatsSkewnormStd(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsSkewnormMedian with the held arrays and options.
+func (d StatsSkewnormFrozen) Median() (Outputs, error) {
+	return StatsSkewnormMedian(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsSkewnormSupport with the held arrays and options.
+func (d StatsSkewnormFrozen) Support() (Outputs, error) {
+	return StatsSkewnormSupport(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsSkewnormInterval with the held arrays and options, and its own confidence.
+func (d StatsSkewnormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsSkewnormInterval(confidenceArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsSkewnormStats with the held arrays and options, and its own moments.
+func (d StatsSkewnormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsSkewnormStats(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsSkewnormMoment with the held arrays and options, and its own order.
+func (d StatsSkewnormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsSkewnormMoment(orderArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsSkewnormEntropy with the held arrays and options.
+func (d StatsSkewnormFrozen) Entropy() (Outputs, error) {
+	return StatsSkewnormEntropy(d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsSkewnormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsSkewnormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsSkewnormExpect(d.a_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsSkewnormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsSkewnormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsSkewnormRvs(d.a_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsSkewnormFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("skewnorm"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsSpecialOrthoGroupFrozen is the frozen form of stats.special_ortho_group (scipy.stats' frozen distribution): it holds the arrays (none) and the options, and each method is the stats.special_ortho_group wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsSpecialOrthoGroupFrozen struct {
+	opts_ []Option
+}
+
+// StatsSpecialOrthoGroup freezes stats.special_ortho_group: StatsSpecialOrthoGroup(, opts...) holds them (nil: an array not given).
+func StatsSpecialOrthoGroup(opts ...Option) StatsSpecialOrthoGroupFrozen {
+	return StatsSpecialOrthoGroupFrozen{opts_: opts}
+}
+
+// Rvs is StatsSpecialOrthoGroupRvs with the held arrays and options, and its own size, random_state.
+func (d StatsSpecialOrthoGroupFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsSpecialOrthoGroupRvs(append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsStudentizedRangeFrozen is the frozen form of stats.studentized_range (scipy.stats' frozen distribution): it holds the arrays k, df, loc, scale and the options, and each method is the stats.studentized_range wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsStudentizedRangeFrozen struct {
+	k_     Array
+	df_    Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsStudentizedRange freezes stats.studentized_range: StatsStudentizedRange(k, df, loc, scale, opts...) holds them (nil: an array not given).
+func StatsStudentizedRange(kArg Array, dfArg Array, locArg Array, scaleArg Array, opts ...Option) StatsStudentizedRangeFrozen {
+	return StatsStudentizedRangeFrozen{k_: kArg, df_: dfArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsStudentizedRangePdf with the held arrays and options, and its own x.
+func (d StatsStudentizedRangeFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsStudentizedRangePdf(xArg, d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsStudentizedRangeLogpdf with the held arrays and options, and its own x.
+func (d StatsStudentizedRangeFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsStudentizedRangeLogpdf(xArg, d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsStudentizedRangeCdf with the held arrays and options, and its own x.
+func (d StatsStudentizedRangeFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsStudentizedRangeCdf(xArg, d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsStudentizedRangeLogcdf with the held arrays and options, and its own x.
+func (d StatsStudentizedRangeFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsStudentizedRangeLogcdf(xArg, d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsStudentizedRangeSf with the held arrays and options, and its own x.
+func (d StatsStudentizedRangeFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsStudentizedRangeSf(xArg, d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsStudentizedRangeLogsf with the held arrays and options, and its own x.
+func (d StatsStudentizedRangeFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsStudentizedRangeLogsf(xArg, d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsStudentizedRangePpf with the held arrays and options, and its own q.
+func (d StatsStudentizedRangeFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsStudentizedRangePpf(qArg, d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsStudentizedRangeIsf with the held arrays and options, and its own q.
+func (d StatsStudentizedRangeFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsStudentizedRangeIsf(qArg, d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsStudentizedRangeMean with the held arrays and options.
+func (d StatsStudentizedRangeFrozen) Mean() (Outputs, error) {
+	return StatsStudentizedRangeMean(d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsStudentizedRangeVar with the held arrays and options.
+func (d StatsStudentizedRangeFrozen) Var() (Outputs, error) {
+	return StatsStudentizedRangeVar(d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsStudentizedRangeStd with the held arrays and options.
+func (d StatsStudentizedRangeFrozen) Std() (Outputs, error) {
+	return StatsStudentizedRangeStd(d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsStudentizedRangeMedian with the held arrays and options.
+func (d StatsStudentizedRangeFrozen) Median() (Outputs, error) {
+	return StatsStudentizedRangeMedian(d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsStudentizedRangeSupport with the held arrays and options.
+func (d StatsStudentizedRangeFrozen) Support() (Outputs, error) {
+	return StatsStudentizedRangeSupport(d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsStudentizedRangeInterval with the held arrays and options, and its own confidence.
+func (d StatsStudentizedRangeFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsStudentizedRangeInterval(confidenceArg, d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsStudentizedRangeStats with the held arrays and options, and its own moments.
+func (d StatsStudentizedRangeFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsStudentizedRangeStats(d.k_, d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsStudentizedRangeMoment with the held arrays and options, and its own order.
+func (d StatsStudentizedRangeFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsStudentizedRangeMoment(orderArg, d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsStudentizedRangeEntropy with the held arrays and options.
+func (d StatsStudentizedRangeFrozen) Entropy() (Outputs, error) {
+	return StatsStudentizedRangeEntropy(d.k_, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsStudentizedRangeExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsStudentizedRangeFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsStudentizedRangeExpect(d.k_, d.df_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsStudentizedRangeRvs with the held arrays and options, and its own size, random_state.
+func (d StatsStudentizedRangeFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsStudentizedRangeRvs(d.k_, d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsStudentizedRangeFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("studentized_range"))}, d.opts_...)
+	return StatsMakeDistribution(d.k_, d.df_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsTFrozen is the frozen form of stats.t (scipy.stats' frozen distribution): it holds the arrays df, loc, scale and the options, and each method is the stats.t wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsTFrozen struct {
+	df_    Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsT freezes stats.t: StatsT(df, loc, scale, opts...) holds them (nil: an array not given).
+func StatsT(dfArg Array, locArg Array, scaleArg Array, opts ...Option) StatsTFrozen {
+	return StatsTFrozen{df_: dfArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Cdf is StatsTCdf with the held arrays and options, and its own x.
+func (d StatsTFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsTCdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsTSf with the held arrays and options, and its own x.
+func (d StatsTFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsTSf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsTLogcdf with the held arrays and options, and its own x.
+func (d StatsTFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsTLogcdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsTLogsf with the held arrays and options, and its own x.
+func (d StatsTFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsTLogsf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsTPpf with the held arrays and options, and its own q.
+func (d StatsTFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsTPpf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsTIsf with the held arrays and options, and its own q.
+func (d StatsTFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsTIsf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Pdf is StatsTPdf with the held arrays and options, and its own x.
+func (d StatsTFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsTPdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsTLogpdf with the held arrays and options, and its own x.
+func (d StatsTFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsTLogpdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsTMean with the held arrays and options.
+func (d StatsTFrozen) Mean() (Outputs, error) {
+	return StatsTMean(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsTVar with the held arrays and options.
+func (d StatsTFrozen) Var() (Outputs, error) {
+	return StatsTVar(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsTStd with the held arrays and options.
+func (d StatsTFrozen) Std() (Outputs, error) {
+	return StatsTStd(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsTMedian with the held arrays and options.
+func (d StatsTFrozen) Median() (Outputs, error) {
+	return StatsTMedian(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsTSupport with the held arrays and options.
+func (d StatsTFrozen) Support() (Outputs, error) {
+	return StatsTSupport(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsTInterval with the held arrays and options, and its own confidence.
+func (d StatsTFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsTInterval(confidenceArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsTStats with the held arrays and options, and its own moments.
+func (d StatsTFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsTStats(d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsTMoment with the held arrays and options, and its own order.
+func (d StatsTFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsTMoment(orderArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsTEntropy with the held arrays and options.
+func (d StatsTFrozen) Entropy() (Outputs, error) {
+	return StatsTEntropy(d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsTExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsTFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsTExpect(d.df_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsTRvs with the held arrays and options, and its own size, random_state.
+func (d StatsTFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsTRvs(d.df_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsTFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("t"))}, d.opts_...)
+	return StatsMakeDistribution(d.df_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsTrapezoidFrozen is the frozen form of stats.trapezoid (scipy.stats' frozen distribution): it holds the arrays c, d, loc, scale and the options, and each method is the stats.trapezoid wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsTrapezoidFrozen struct {
+	c_     Array
+	d_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsTrapezoid freezes stats.trapezoid: StatsTrapezoid(c, d, loc, scale, opts...) holds them (nil: an array not given).
+func StatsTrapezoid(cArg Array, dArg Array, locArg Array, scaleArg Array, opts ...Option) StatsTrapezoidFrozen {
+	return StatsTrapezoidFrozen{c_: cArg, d_: dArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsTrapezoidPdf with the held arrays and options, and its own x.
+func (d StatsTrapezoidFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsTrapezoidPdf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsTrapezoidLogpdf with the held arrays and options, and its own x.
+func (d StatsTrapezoidFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsTrapezoidLogpdf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsTrapezoidCdf with the held arrays and options, and its own x.
+func (d StatsTrapezoidFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsTrapezoidCdf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsTrapezoidLogcdf with the held arrays and options, and its own x.
+func (d StatsTrapezoidFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsTrapezoidLogcdf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsTrapezoidSf with the held arrays and options, and its own x.
+func (d StatsTrapezoidFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsTrapezoidSf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsTrapezoidLogsf with the held arrays and options, and its own x.
+func (d StatsTrapezoidFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsTrapezoidLogsf(xArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsTrapezoidPpf with the held arrays and options, and its own q.
+func (d StatsTrapezoidFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsTrapezoidPpf(qArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsTrapezoidIsf with the held arrays and options, and its own q.
+func (d StatsTrapezoidFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsTrapezoidIsf(qArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsTrapezoidMean with the held arrays and options.
+func (d StatsTrapezoidFrozen) Mean() (Outputs, error) {
+	return StatsTrapezoidMean(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsTrapezoidVar with the held arrays and options.
+func (d StatsTrapezoidFrozen) Var() (Outputs, error) {
+	return StatsTrapezoidVar(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsTrapezoidStd with the held arrays and options.
+func (d StatsTrapezoidFrozen) Std() (Outputs, error) {
+	return StatsTrapezoidStd(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsTrapezoidMedian with the held arrays and options.
+func (d StatsTrapezoidFrozen) Median() (Outputs, error) {
+	return StatsTrapezoidMedian(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsTrapezoidSupport with the held arrays and options.
+func (d StatsTrapezoidFrozen) Support() (Outputs, error) {
+	return StatsTrapezoidSupport(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsTrapezoidInterval with the held arrays and options, and its own confidence.
+func (d StatsTrapezoidFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsTrapezoidInterval(confidenceArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsTrapezoidStats with the held arrays and options, and its own moments.
+func (d StatsTrapezoidFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsTrapezoidStats(d.c_, d.d_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsTrapezoidMoment with the held arrays and options, and its own order.
+func (d StatsTrapezoidFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsTrapezoidMoment(orderArg, d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsTrapezoidEntropy with the held arrays and options.
+func (d StatsTrapezoidFrozen) Entropy() (Outputs, error) {
+	return StatsTrapezoidEntropy(d.c_, d.d_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsTrapezoidExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsTrapezoidFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsTrapezoidExpect(d.c_, d.d_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsTrapezoidRvs with the held arrays and options, and its own size, random_state.
+func (d StatsTrapezoidFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsTrapezoidRvs(d.c_, d.d_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsTrapezoidFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("trapezoid"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, d.d_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsTriangFrozen is the frozen form of stats.triang (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.triang wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsTriangFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsTriang freezes stats.triang: StatsTriang(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsTriang(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsTriangFrozen {
+	return StatsTriangFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsTriangPdf with the held arrays and options, and its own x.
+func (d StatsTriangFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsTriangPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsTriangLogpdf with the held arrays and options, and its own x.
+func (d StatsTriangFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsTriangLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsTriangCdf with the held arrays and options, and its own x.
+func (d StatsTriangFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsTriangCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsTriangLogcdf with the held arrays and options, and its own x.
+func (d StatsTriangFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsTriangLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsTriangSf with the held arrays and options, and its own x.
+func (d StatsTriangFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsTriangSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsTriangLogsf with the held arrays and options, and its own x.
+func (d StatsTriangFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsTriangLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsTriangPpf with the held arrays and options, and its own q.
+func (d StatsTriangFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsTriangPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsTriangIsf with the held arrays and options, and its own q.
+func (d StatsTriangFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsTriangIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsTriangMean with the held arrays and options.
+func (d StatsTriangFrozen) Mean() (Outputs, error) {
+	return StatsTriangMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsTriangVar with the held arrays and options.
+func (d StatsTriangFrozen) Var() (Outputs, error) {
+	return StatsTriangVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsTriangStd with the held arrays and options.
+func (d StatsTriangFrozen) Std() (Outputs, error) {
+	return StatsTriangStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsTriangMedian with the held arrays and options.
+func (d StatsTriangFrozen) Median() (Outputs, error) {
+	return StatsTriangMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsTriangSupport with the held arrays and options.
+func (d StatsTriangFrozen) Support() (Outputs, error) {
+	return StatsTriangSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsTriangInterval with the held arrays and options, and its own confidence.
+func (d StatsTriangFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsTriangInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsTriangStats with the held arrays and options, and its own moments.
+func (d StatsTriangFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsTriangStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsTriangMoment with the held arrays and options, and its own order.
+func (d StatsTriangFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsTriangMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsTriangEntropy with the held arrays and options.
+func (d StatsTriangFrozen) Entropy() (Outputs, error) {
+	return StatsTriangEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsTriangExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsTriangFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsTriangExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsTriangRvs with the held arrays and options, and its own size, random_state.
+func (d StatsTriangFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsTriangRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsTriangFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("triang"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsTruncexponFrozen is the frozen form of stats.truncexpon (scipy.stats' frozen distribution): it holds the arrays b, loc, scale and the options, and each method is the stats.truncexpon wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsTruncexponFrozen struct {
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsTruncexpon freezes stats.truncexpon: StatsTruncexpon(b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsTruncexpon(bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsTruncexponFrozen {
+	return StatsTruncexponFrozen{b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsTruncexponPdf with the held arrays and options, and its own x.
+func (d StatsTruncexponFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsTruncexponPdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsTruncexponLogpdf with the held arrays and options, and its own x.
+func (d StatsTruncexponFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsTruncexponLogpdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsTruncexponCdf with the held arrays and options, and its own x.
+func (d StatsTruncexponFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsTruncexponCdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsTruncexponLogcdf with the held arrays and options, and its own x.
+func (d StatsTruncexponFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsTruncexponLogcdf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsTruncexponSf with the held arrays and options, and its own x.
+func (d StatsTruncexponFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsTruncexponSf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsTruncexponLogsf with the held arrays and options, and its own x.
+func (d StatsTruncexponFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsTruncexponLogsf(xArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsTruncexponPpf with the held arrays and options, and its own q.
+func (d StatsTruncexponFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsTruncexponPpf(qArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsTruncexponIsf with the held arrays and options, and its own q.
+func (d StatsTruncexponFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsTruncexponIsf(qArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsTruncexponMean with the held arrays and options.
+func (d StatsTruncexponFrozen) Mean() (Outputs, error) {
+	return StatsTruncexponMean(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsTruncexponVar with the held arrays and options.
+func (d StatsTruncexponFrozen) Var() (Outputs, error) {
+	return StatsTruncexponVar(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsTruncexponStd with the held arrays and options.
+func (d StatsTruncexponFrozen) Std() (Outputs, error) {
+	return StatsTruncexponStd(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsTruncexponMedian with the held arrays and options.
+func (d StatsTruncexponFrozen) Median() (Outputs, error) {
+	return StatsTruncexponMedian(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsTruncexponSupport with the held arrays and options.
+func (d StatsTruncexponFrozen) Support() (Outputs, error) {
+	return StatsTruncexponSupport(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsTruncexponInterval with the held arrays and options, and its own confidence.
+func (d StatsTruncexponFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsTruncexponInterval(confidenceArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsTruncexponStats with the held arrays and options, and its own moments.
+func (d StatsTruncexponFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsTruncexponStats(d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsTruncexponMoment with the held arrays and options, and its own order.
+func (d StatsTruncexponFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsTruncexponMoment(orderArg, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsTruncexponEntropy with the held arrays and options.
+func (d StatsTruncexponFrozen) Entropy() (Outputs, error) {
+	return StatsTruncexponEntropy(d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsTruncexponExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsTruncexponFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsTruncexponExpect(d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsTruncexponRvs with the held arrays and options, and its own size, random_state.
+func (d StatsTruncexponFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsTruncexponRvs(d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsTruncexponFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("truncexpon"))}, d.opts_...)
+	return StatsMakeDistribution(d.b_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsTruncnormFrozen is the frozen form of stats.truncnorm (scipy.stats' frozen distribution): it holds the arrays a, b, loc, scale and the options, and each method is the stats.truncnorm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsTruncnormFrozen struct {
+	a_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsTruncnorm freezes stats.truncnorm: StatsTruncnorm(a, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsTruncnorm(aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsTruncnormFrozen {
+	return StatsTruncnormFrozen{a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsTruncnormPdf with the held arrays and options, and its own x.
+func (d StatsTruncnormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsTruncnormPdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsTruncnormLogpdf with the held arrays and options, and its own x.
+func (d StatsTruncnormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsTruncnormLogpdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsTruncnormCdf with the held arrays and options, and its own x.
+func (d StatsTruncnormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsTruncnormCdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsTruncnormLogcdf with the held arrays and options, and its own x.
+func (d StatsTruncnormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsTruncnormLogcdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsTruncnormSf with the held arrays and options, and its own x.
+func (d StatsTruncnormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsTruncnormSf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsTruncnormLogsf with the held arrays and options, and its own x.
+func (d StatsTruncnormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsTruncnormLogsf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsTruncnormPpf with the held arrays and options, and its own q.
+func (d StatsTruncnormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsTruncnormPpf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsTruncnormIsf with the held arrays and options, and its own q.
+func (d StatsTruncnormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsTruncnormIsf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsTruncnormMean with the held arrays and options.
+func (d StatsTruncnormFrozen) Mean() (Outputs, error) {
+	return StatsTruncnormMean(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsTruncnormVar with the held arrays and options.
+func (d StatsTruncnormFrozen) Var() (Outputs, error) {
+	return StatsTruncnormVar(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsTruncnormStd with the held arrays and options.
+func (d StatsTruncnormFrozen) Std() (Outputs, error) {
+	return StatsTruncnormStd(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsTruncnormMedian with the held arrays and options.
+func (d StatsTruncnormFrozen) Median() (Outputs, error) {
+	return StatsTruncnormMedian(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsTruncnormSupport with the held arrays and options.
+func (d StatsTruncnormFrozen) Support() (Outputs, error) {
+	return StatsTruncnormSupport(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsTruncnormInterval with the held arrays and options, and its own confidence.
+func (d StatsTruncnormFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsTruncnormInterval(confidenceArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsTruncnormStats with the held arrays and options, and its own moments.
+func (d StatsTruncnormFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsTruncnormStats(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsTruncnormMoment with the held arrays and options, and its own order.
+func (d StatsTruncnormFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsTruncnormMoment(orderArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsTruncnormEntropy with the held arrays and options.
+func (d StatsTruncnormFrozen) Entropy() (Outputs, error) {
+	return StatsTruncnormEntropy(d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsTruncnormExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsTruncnormFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsTruncnormExpect(d.a_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsTruncnormRvs with the held arrays and options, and its own size, random_state.
+func (d StatsTruncnormFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsTruncnormRvs(d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsTruncnormFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("truncnorm"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.b_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsTruncparetoFrozen is the frozen form of stats.truncpareto (scipy.stats' frozen distribution): it holds the arrays b, c, loc, scale and the options, and each method is the stats.truncpareto wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsTruncparetoFrozen struct {
+	b_     Array
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsTruncpareto freezes stats.truncpareto: StatsTruncpareto(b, c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsTruncpareto(bArg Array, cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsTruncparetoFrozen {
+	return StatsTruncparetoFrozen{b_: bArg, c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsTruncparetoPdf with the held arrays and options, and its own x.
+func (d StatsTruncparetoFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsTruncparetoPdf(xArg, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsTruncparetoLogpdf with the held arrays and options, and its own x.
+func (d StatsTruncparetoFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsTruncparetoLogpdf(xArg, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsTruncparetoCdf with the held arrays and options, and its own x.
+func (d StatsTruncparetoFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsTruncparetoCdf(xArg, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsTruncparetoLogcdf with the held arrays and options, and its own x.
+func (d StatsTruncparetoFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsTruncparetoLogcdf(xArg, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsTruncparetoSf with the held arrays and options, and its own x.
+func (d StatsTruncparetoFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsTruncparetoSf(xArg, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsTruncparetoLogsf with the held arrays and options, and its own x.
+func (d StatsTruncparetoFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsTruncparetoLogsf(xArg, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsTruncparetoPpf with the held arrays and options, and its own q.
+func (d StatsTruncparetoFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsTruncparetoPpf(qArg, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsTruncparetoIsf with the held arrays and options, and its own q.
+func (d StatsTruncparetoFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsTruncparetoIsf(qArg, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsTruncparetoMean with the held arrays and options.
+func (d StatsTruncparetoFrozen) Mean() (Outputs, error) {
+	return StatsTruncparetoMean(d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsTruncparetoVar with the held arrays and options.
+func (d StatsTruncparetoFrozen) Var() (Outputs, error) {
+	return StatsTruncparetoVar(d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsTruncparetoStd with the held arrays and options.
+func (d StatsTruncparetoFrozen) Std() (Outputs, error) {
+	return StatsTruncparetoStd(d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsTruncparetoMedian with the held arrays and options.
+func (d StatsTruncparetoFrozen) Median() (Outputs, error) {
+	return StatsTruncparetoMedian(d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsTruncparetoSupport with the held arrays and options.
+func (d StatsTruncparetoFrozen) Support() (Outputs, error) {
+	return StatsTruncparetoSupport(d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsTruncparetoInterval with the held arrays and options, and its own confidence.
+func (d StatsTruncparetoFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsTruncparetoInterval(confidenceArg, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsTruncparetoStats with the held arrays and options, and its own moments.
+func (d StatsTruncparetoFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsTruncparetoStats(d.b_, d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsTruncparetoMoment with the held arrays and options, and its own order.
+func (d StatsTruncparetoFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsTruncparetoMoment(orderArg, d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsTruncparetoEntropy with the held arrays and options.
+func (d StatsTruncparetoFrozen) Entropy() (Outputs, error) {
+	return StatsTruncparetoEntropy(d.b_, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsTruncparetoExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsTruncparetoFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsTruncparetoExpect(d.b_, d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsTruncparetoRvs with the held arrays and options, and its own size, random_state.
+func (d StatsTruncparetoFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsTruncparetoRvs(d.b_, d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsTruncparetoFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("truncpareto"))}, d.opts_...)
+	return StatsMakeDistribution(d.b_, d.c_, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsTruncweibullMinFrozen is the frozen form of stats.truncweibull_min (scipy.stats' frozen distribution): it holds the arrays c, a, b, loc, scale and the options, and each method is the stats.truncweibull_min wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsTruncweibullMinFrozen struct {
+	c_     Array
+	a_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsTruncweibullMin freezes stats.truncweibull_min: StatsTruncweibullMin(c, a, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsTruncweibullMin(cArg Array, aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsTruncweibullMinFrozen {
+	return StatsTruncweibullMinFrozen{c_: cArg, a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsTruncweibullMinPdf with the held arrays and options, and its own x.
+func (d StatsTruncweibullMinFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsTruncweibullMinPdf(xArg, d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsTruncweibullMinLogpdf with the held arrays and options, and its own x.
+func (d StatsTruncweibullMinFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsTruncweibullMinLogpdf(xArg, d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsTruncweibullMinCdf with the held arrays and options, and its own x.
+func (d StatsTruncweibullMinFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsTruncweibullMinCdf(xArg, d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsTruncweibullMinLogcdf with the held arrays and options, and its own x.
+func (d StatsTruncweibullMinFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsTruncweibullMinLogcdf(xArg, d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsTruncweibullMinSf with the held arrays and options, and its own x.
+func (d StatsTruncweibullMinFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsTruncweibullMinSf(xArg, d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsTruncweibullMinLogsf with the held arrays and options, and its own x.
+func (d StatsTruncweibullMinFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsTruncweibullMinLogsf(xArg, d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsTruncweibullMinPpf with the held arrays and options, and its own q.
+func (d StatsTruncweibullMinFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsTruncweibullMinPpf(qArg, d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsTruncweibullMinIsf with the held arrays and options, and its own q.
+func (d StatsTruncweibullMinFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsTruncweibullMinIsf(qArg, d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsTruncweibullMinMean with the held arrays and options.
+func (d StatsTruncweibullMinFrozen) Mean() (Outputs, error) {
+	return StatsTruncweibullMinMean(d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsTruncweibullMinVar with the held arrays and options.
+func (d StatsTruncweibullMinFrozen) Var() (Outputs, error) {
+	return StatsTruncweibullMinVar(d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsTruncweibullMinStd with the held arrays and options.
+func (d StatsTruncweibullMinFrozen) Std() (Outputs, error) {
+	return StatsTruncweibullMinStd(d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsTruncweibullMinMedian with the held arrays and options.
+func (d StatsTruncweibullMinFrozen) Median() (Outputs, error) {
+	return StatsTruncweibullMinMedian(d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsTruncweibullMinSupport with the held arrays and options.
+func (d StatsTruncweibullMinFrozen) Support() (Outputs, error) {
+	return StatsTruncweibullMinSupport(d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsTruncweibullMinInterval with the held arrays and options, and its own confidence.
+func (d StatsTruncweibullMinFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsTruncweibullMinInterval(confidenceArg, d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsTruncweibullMinStats with the held arrays and options, and its own moments.
+func (d StatsTruncweibullMinFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsTruncweibullMinStats(d.c_, d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsTruncweibullMinMoment with the held arrays and options, and its own order.
+func (d StatsTruncweibullMinFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsTruncweibullMinMoment(orderArg, d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsTruncweibullMinEntropy with the held arrays and options.
+func (d StatsTruncweibullMinFrozen) Entropy() (Outputs, error) {
+	return StatsTruncweibullMinEntropy(d.c_, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsTruncweibullMinExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsTruncweibullMinFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsTruncweibullMinExpect(d.c_, d.a_, d.b_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsTruncweibullMinRvs with the held arrays and options, and its own size, random_state.
+func (d StatsTruncweibullMinFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsTruncweibullMinRvs(d.c_, d.a_, d.b_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsTruncweibullMinFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("truncweibull_min"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, d.a_, d.b_, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsTukeylambdaFrozen is the frozen form of stats.tukeylambda (scipy.stats' frozen distribution): it holds the arrays lam, loc, scale and the options, and each method is the stats.tukeylambda wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsTukeylambdaFrozen struct {
+	lam_   Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsTukeylambda freezes stats.tukeylambda: StatsTukeylambda(lam, loc, scale, opts...) holds them (nil: an array not given).
+func StatsTukeylambda(lamArg Array, locArg Array, scaleArg Array, opts ...Option) StatsTukeylambdaFrozen {
+	return StatsTukeylambdaFrozen{lam_: lamArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsTukeylambdaPdf with the held arrays and options, and its own x.
+func (d StatsTukeylambdaFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsTukeylambdaPdf(xArg, d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsTukeylambdaLogpdf with the held arrays and options, and its own x.
+func (d StatsTukeylambdaFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsTukeylambdaLogpdf(xArg, d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsTukeylambdaCdf with the held arrays and options, and its own x.
+func (d StatsTukeylambdaFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsTukeylambdaCdf(xArg, d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsTukeylambdaLogcdf with the held arrays and options, and its own x.
+func (d StatsTukeylambdaFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsTukeylambdaLogcdf(xArg, d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsTukeylambdaSf with the held arrays and options, and its own x.
+func (d StatsTukeylambdaFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsTukeylambdaSf(xArg, d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsTukeylambdaLogsf with the held arrays and options, and its own x.
+func (d StatsTukeylambdaFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsTukeylambdaLogsf(xArg, d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsTukeylambdaPpf with the held arrays and options, and its own q.
+func (d StatsTukeylambdaFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsTukeylambdaPpf(qArg, d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsTukeylambdaIsf with the held arrays and options, and its own q.
+func (d StatsTukeylambdaFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsTukeylambdaIsf(qArg, d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsTukeylambdaMean with the held arrays and options.
+func (d StatsTukeylambdaFrozen) Mean() (Outputs, error) {
+	return StatsTukeylambdaMean(d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsTukeylambdaVar with the held arrays and options.
+func (d StatsTukeylambdaFrozen) Var() (Outputs, error) {
+	return StatsTukeylambdaVar(d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsTukeylambdaStd with the held arrays and options.
+func (d StatsTukeylambdaFrozen) Std() (Outputs, error) {
+	return StatsTukeylambdaStd(d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsTukeylambdaMedian with the held arrays and options.
+func (d StatsTukeylambdaFrozen) Median() (Outputs, error) {
+	return StatsTukeylambdaMedian(d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsTukeylambdaSupport with the held arrays and options.
+func (d StatsTukeylambdaFrozen) Support() (Outputs, error) {
+	return StatsTukeylambdaSupport(d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsTukeylambdaInterval with the held arrays and options, and its own confidence.
+func (d StatsTukeylambdaFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsTukeylambdaInterval(confidenceArg, d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsTukeylambdaStats with the held arrays and options, and its own moments.
+func (d StatsTukeylambdaFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsTukeylambdaStats(d.lam_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsTukeylambdaMoment with the held arrays and options, and its own order.
+func (d StatsTukeylambdaFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsTukeylambdaMoment(orderArg, d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsTukeylambdaEntropy with the held arrays and options.
+func (d StatsTukeylambdaFrozen) Entropy() (Outputs, error) {
+	return StatsTukeylambdaEntropy(d.lam_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsTukeylambdaExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsTukeylambdaFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsTukeylambdaExpect(d.lam_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsTukeylambdaRvs with the held arrays and options, and its own size, random_state.
+func (d StatsTukeylambdaFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsTukeylambdaRvs(d.lam_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsTukeylambdaFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("tukeylambda"))}, d.opts_...)
+	return StatsMakeDistribution(d.lam_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsUniformFrozen is the frozen form of stats.uniform (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.uniform wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsUniformFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsUniform freezes stats.uniform: StatsUniform(loc, scale, opts...) holds them (nil: an array not given).
+func StatsUniform(locArg Array, scaleArg Array, opts ...Option) StatsUniformFrozen {
+	return StatsUniformFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsUniformPdf with the held arrays and options, and its own x.
+func (d StatsUniformFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsUniformPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsUniformLogpdf with the held arrays and options, and its own x.
+func (d StatsUniformFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsUniformLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsUniformCdf with the held arrays and options, and its own x.
+func (d StatsUniformFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsUniformCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsUniformLogcdf with the held arrays and options, and its own x.
+func (d StatsUniformFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsUniformLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsUniformSf with the held arrays and options, and its own x.
+func (d StatsUniformFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsUniformSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsUniformLogsf with the held arrays and options, and its own x.
+func (d StatsUniformFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsUniformLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsUniformPpf with the held arrays and options, and its own q.
+func (d StatsUniformFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsUniformPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsUniformIsf with the held arrays and options, and its own q.
+func (d StatsUniformFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsUniformIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsUniformMean with the held arrays and options.
+func (d StatsUniformFrozen) Mean() (Outputs, error) {
+	return StatsUniformMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsUniformVar with the held arrays and options.
+func (d StatsUniformFrozen) Var() (Outputs, error) {
+	return StatsUniformVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsUniformStd with the held arrays and options.
+func (d StatsUniformFrozen) Std() (Outputs, error) {
+	return StatsUniformStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsUniformMedian with the held arrays and options.
+func (d StatsUniformFrozen) Median() (Outputs, error) {
+	return StatsUniformMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsUniformSupport with the held arrays and options.
+func (d StatsUniformFrozen) Support() (Outputs, error) {
+	return StatsUniformSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsUniformInterval with the held arrays and options, and its own confidence.
+func (d StatsUniformFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsUniformInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsUniformStats with the held arrays and options, and its own moments.
+func (d StatsUniformFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsUniformStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsUniformMoment with the held arrays and options, and its own order.
+func (d StatsUniformFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsUniformMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsUniformEntropy with the held arrays and options.
+func (d StatsUniformFrozen) Entropy() (Outputs, error) {
+	return StatsUniformEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsUniformExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsUniformFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsUniformExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsUniformRvs with the held arrays and options, and its own size, random_state.
+func (d StatsUniformFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsUniformRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsUniformFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("uniform"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsUniformDirectionFrozen is the frozen form of stats.uniform_direction (scipy.stats' frozen distribution): it holds the arrays (none) and the options, and each method is the stats.uniform_direction wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsUniformDirectionFrozen struct {
+	opts_ []Option
+}
+
+// StatsUniformDirection freezes stats.uniform_direction: StatsUniformDirection(, opts...) holds them (nil: an array not given).
+func StatsUniformDirection(opts ...Option) StatsUniformDirectionFrozen {
+	return StatsUniformDirectionFrozen{opts_: opts}
+}
+
+// Rvs is StatsUniformDirectionRvs with the held arrays and options, and its own size, random_state.
+func (d StatsUniformDirectionFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsUniformDirectionRvs(append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsUnitaryGroupFrozen is the frozen form of stats.unitary_group (scipy.stats' frozen distribution): it holds the arrays (none) and the options, and each method is the stats.unitary_group wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsUnitaryGroupFrozen struct {
+	opts_ []Option
+}
+
+// StatsUnitaryGroup freezes stats.unitary_group: StatsUnitaryGroup(, opts...) holds them (nil: an array not given).
+func StatsUnitaryGroup(opts ...Option) StatsUnitaryGroupFrozen {
+	return StatsUnitaryGroupFrozen{opts_: opts}
+}
+
+// Rvs is StatsUnitaryGroupRvs with the held arrays and options, and its own size, random_state.
+func (d StatsUnitaryGroupFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsUnitaryGroupRvs(append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsVonmisesFrozen is the frozen form of stats.vonmises (scipy.stats' frozen distribution): it holds the arrays kappa, loc, scale and the options, and each method is the stats.vonmises wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsVonmisesFrozen struct {
+	kappa_ Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsVonmises freezes stats.vonmises: StatsVonmises(kappa, loc, scale, opts...) holds them (nil: an array not given).
+func StatsVonmises(kappaArg Array, locArg Array, scaleArg Array, opts ...Option) StatsVonmisesFrozen {
+	return StatsVonmisesFrozen{kappa_: kappaArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsVonmisesPdf with the held arrays and options, and its own x.
+func (d StatsVonmisesFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsVonmisesPdf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsVonmisesLogpdf with the held arrays and options, and its own x.
+func (d StatsVonmisesFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsVonmisesLogpdf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsVonmisesCdf with the held arrays and options, and its own x.
+func (d StatsVonmisesFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsVonmisesCdf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsVonmisesLogcdf with the held arrays and options, and its own x.
+func (d StatsVonmisesFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsVonmisesLogcdf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsVonmisesSf with the held arrays and options, and its own x.
+func (d StatsVonmisesFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsVonmisesSf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsVonmisesLogsf with the held arrays and options, and its own x.
+func (d StatsVonmisesFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsVonmisesLogsf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsVonmisesPpf with the held arrays and options, and its own q.
+func (d StatsVonmisesFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsVonmisesPpf(qArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsVonmisesIsf with the held arrays and options, and its own q.
+func (d StatsVonmisesFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsVonmisesIsf(qArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsVonmisesMean with the held arrays and options.
+func (d StatsVonmisesFrozen) Mean() (Outputs, error) {
+	return StatsVonmisesMean(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsVonmisesVar with the held arrays and options.
+func (d StatsVonmisesFrozen) Var() (Outputs, error) {
+	return StatsVonmisesVar(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsVonmisesStd with the held arrays and options.
+func (d StatsVonmisesFrozen) Std() (Outputs, error) {
+	return StatsVonmisesStd(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsVonmisesMedian with the held arrays and options.
+func (d StatsVonmisesFrozen) Median() (Outputs, error) {
+	return StatsVonmisesMedian(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsVonmisesSupport with the held arrays and options.
+func (d StatsVonmisesFrozen) Support() (Outputs, error) {
+	return StatsVonmisesSupport(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsVonmisesInterval with the held arrays and options, and its own confidence.
+func (d StatsVonmisesFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsVonmisesInterval(confidenceArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsVonmisesStats with the held arrays and options, and its own moments.
+func (d StatsVonmisesFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsVonmisesStats(d.kappa_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsVonmisesMoment with the held arrays and options, and its own order.
+func (d StatsVonmisesFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsVonmisesMoment(orderArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsVonmisesEntropy with the held arrays and options.
+func (d StatsVonmisesFrozen) Entropy() (Outputs, error) {
+	return StatsVonmisesEntropy(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsVonmisesExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsVonmisesFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsVonmisesExpect(d.kappa_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsVonmisesRvs with the held arrays and options, and its own size, random_state.
+func (d StatsVonmisesFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsVonmisesRvs(d.kappa_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsVonmisesFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("vonmises"))}, d.opts_...)
+	return StatsMakeDistribution(d.kappa_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsVonmisesFisherFrozen is the frozen form of stats.vonmises_fisher (scipy.stats' frozen distribution): it holds the arrays mu and the options, and each method is the stats.vonmises_fisher wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsVonmisesFisherFrozen struct {
+	mu_   Array
+	opts_ []Option
+}
+
+// StatsVonmisesFisher freezes stats.vonmises_fisher: StatsVonmisesFisher(mu, opts...) holds them (nil: an array not given).
+func StatsVonmisesFisher(muArg Array, opts ...Option) StatsVonmisesFisherFrozen {
+	return StatsVonmisesFisherFrozen{mu_: muArg, opts_: opts}
+}
+
+// Pdf is StatsVonmisesFisherPdf with the held arrays and options, and its own x.
+func (d StatsVonmisesFisherFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsVonmisesFisherPdf(xArg, d.mu_, d.opts_...)
+}
+
+// Logpdf is StatsVonmisesFisherLogpdf with the held arrays and options, and its own x.
+func (d StatsVonmisesFisherFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsVonmisesFisherLogpdf(xArg, d.mu_, d.opts_...)
+}
+
+// Rvs is StatsVonmisesFisherRvs with the held arrays and options, and its own size, random_state.
+func (d StatsVonmisesFisherFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsVonmisesFisherRvs(d.mu_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsVonmisesFisherEntropy with the held arrays and options.
+func (d StatsVonmisesFisherFrozen) Entropy() (Outputs, error) {
+	return StatsVonmisesFisherEntropy(d.mu_, d.opts_...)
+}
+
+// StatsVonmisesLineFrozen is the frozen form of stats.vonmises_line (scipy.stats' frozen distribution): it holds the arrays kappa, loc, scale and the options, and each method is the stats.vonmises_line wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsVonmisesLineFrozen struct {
+	kappa_ Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsVonmisesLine freezes stats.vonmises_line: StatsVonmisesLine(kappa, loc, scale, opts...) holds them (nil: an array not given).
+func StatsVonmisesLine(kappaArg Array, locArg Array, scaleArg Array, opts ...Option) StatsVonmisesLineFrozen {
+	return StatsVonmisesLineFrozen{kappa_: kappaArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsVonmisesLinePdf with the held arrays and options, and its own x.
+func (d StatsVonmisesLineFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsVonmisesLinePdf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsVonmisesLineLogpdf with the held arrays and options, and its own x.
+func (d StatsVonmisesLineFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsVonmisesLineLogpdf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsVonmisesLineCdf with the held arrays and options, and its own x.
+func (d StatsVonmisesLineFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsVonmisesLineCdf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsVonmisesLineLogcdf with the held arrays and options, and its own x.
+func (d StatsVonmisesLineFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsVonmisesLineLogcdf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsVonmisesLineSf with the held arrays and options, and its own x.
+func (d StatsVonmisesLineFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsVonmisesLineSf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsVonmisesLineLogsf with the held arrays and options, and its own x.
+func (d StatsVonmisesLineFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsVonmisesLineLogsf(xArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsVonmisesLinePpf with the held arrays and options, and its own q.
+func (d StatsVonmisesLineFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsVonmisesLinePpf(qArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsVonmisesLineIsf with the held arrays and options, and its own q.
+func (d StatsVonmisesLineFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsVonmisesLineIsf(qArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsVonmisesLineMean with the held arrays and options.
+func (d StatsVonmisesLineFrozen) Mean() (Outputs, error) {
+	return StatsVonmisesLineMean(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsVonmisesLineVar with the held arrays and options.
+func (d StatsVonmisesLineFrozen) Var() (Outputs, error) {
+	return StatsVonmisesLineVar(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsVonmisesLineStd with the held arrays and options.
+func (d StatsVonmisesLineFrozen) Std() (Outputs, error) {
+	return StatsVonmisesLineStd(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsVonmisesLineMedian with the held arrays and options.
+func (d StatsVonmisesLineFrozen) Median() (Outputs, error) {
+	return StatsVonmisesLineMedian(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsVonmisesLineSupport with the held arrays and options.
+func (d StatsVonmisesLineFrozen) Support() (Outputs, error) {
+	return StatsVonmisesLineSupport(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsVonmisesLineInterval with the held arrays and options, and its own confidence.
+func (d StatsVonmisesLineFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsVonmisesLineInterval(confidenceArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsVonmisesLineStats with the held arrays and options, and its own moments.
+func (d StatsVonmisesLineFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsVonmisesLineStats(d.kappa_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsVonmisesLineMoment with the held arrays and options, and its own order.
+func (d StatsVonmisesLineFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsVonmisesLineMoment(orderArg, d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsVonmisesLineEntropy with the held arrays and options.
+func (d StatsVonmisesLineFrozen) Entropy() (Outputs, error) {
+	return StatsVonmisesLineEntropy(d.kappa_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsVonmisesLineExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsVonmisesLineFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsVonmisesLineExpect(d.kappa_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsVonmisesLineRvs with the held arrays and options, and its own size, random_state.
+func (d StatsVonmisesLineFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsVonmisesLineRvs(d.kappa_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsVonmisesLineFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("vonmises_line"))}, d.opts_...)
+	return StatsMakeDistribution(d.kappa_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsWaldFrozen is the frozen form of stats.wald (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.wald wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsWaldFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsWald freezes stats.wald: StatsWald(loc, scale, opts...) holds them (nil: an array not given).
+func StatsWald(locArg Array, scaleArg Array, opts ...Option) StatsWaldFrozen {
+	return StatsWaldFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsWaldPdf with the held arrays and options, and its own x.
+func (d StatsWaldFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsWaldPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsWaldLogpdf with the held arrays and options, and its own x.
+func (d StatsWaldFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsWaldLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsWaldCdf with the held arrays and options, and its own x.
+func (d StatsWaldFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsWaldCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsWaldLogcdf with the held arrays and options, and its own x.
+func (d StatsWaldFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsWaldLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsWaldSf with the held arrays and options, and its own x.
+func (d StatsWaldFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsWaldSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsWaldLogsf with the held arrays and options, and its own x.
+func (d StatsWaldFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsWaldLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsWaldPpf with the held arrays and options, and its own q.
+func (d StatsWaldFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsWaldPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsWaldIsf with the held arrays and options, and its own q.
+func (d StatsWaldFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsWaldIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsWaldMean with the held arrays and options.
+func (d StatsWaldFrozen) Mean() (Outputs, error) {
+	return StatsWaldMean(d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsWaldVar with the held arrays and options.
+func (d StatsWaldFrozen) Var() (Outputs, error) {
+	return StatsWaldVar(d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsWaldStd with the held arrays and options.
+func (d StatsWaldFrozen) Std() (Outputs, error) {
+	return StatsWaldStd(d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsWaldMedian with the held arrays and options.
+func (d StatsWaldFrozen) Median() (Outputs, error) {
+	return StatsWaldMedian(d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsWaldSupport with the held arrays and options.
+func (d StatsWaldFrozen) Support() (Outputs, error) {
+	return StatsWaldSupport(d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsWaldInterval with the held arrays and options, and its own confidence.
+func (d StatsWaldFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsWaldInterval(confidenceArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsWaldStats with the held arrays and options, and its own moments.
+func (d StatsWaldFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsWaldStats(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsWaldMoment with the held arrays and options, and its own order.
+func (d StatsWaldFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsWaldMoment(orderArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsWaldEntropy with the held arrays and options.
+func (d StatsWaldFrozen) Entropy() (Outputs, error) {
+	return StatsWaldEntropy(d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsWaldExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsWaldFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsWaldExpect(d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsWaldRvs with the held arrays and options, and its own size, random_state.
+func (d StatsWaldFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsWaldRvs(d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsWaldFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("wald"))}, d.opts_...)
+	return StatsMakeDistribution(nil, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsWeibullMaxFrozen is the frozen form of stats.weibull_max (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.weibull_max wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsWeibullMaxFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsWeibullMax freezes stats.weibull_max: StatsWeibullMax(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsWeibullMax(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsWeibullMaxFrozen {
+	return StatsWeibullMaxFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsWeibullMaxPdf with the held arrays and options, and its own x.
+func (d StatsWeibullMaxFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsWeibullMaxPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsWeibullMaxLogpdf with the held arrays and options, and its own x.
+func (d StatsWeibullMaxFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsWeibullMaxLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsWeibullMaxCdf with the held arrays and options, and its own x.
+func (d StatsWeibullMaxFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsWeibullMaxCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsWeibullMaxLogcdf with the held arrays and options, and its own x.
+func (d StatsWeibullMaxFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsWeibullMaxLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsWeibullMaxSf with the held arrays and options, and its own x.
+func (d StatsWeibullMaxFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsWeibullMaxSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsWeibullMaxLogsf with the held arrays and options, and its own x.
+func (d StatsWeibullMaxFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsWeibullMaxLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsWeibullMaxPpf with the held arrays and options, and its own q.
+func (d StatsWeibullMaxFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsWeibullMaxPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsWeibullMaxIsf with the held arrays and options, and its own q.
+func (d StatsWeibullMaxFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsWeibullMaxIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsWeibullMaxMean with the held arrays and options.
+func (d StatsWeibullMaxFrozen) Mean() (Outputs, error) {
+	return StatsWeibullMaxMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsWeibullMaxVar with the held arrays and options.
+func (d StatsWeibullMaxFrozen) Var() (Outputs, error) {
+	return StatsWeibullMaxVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsWeibullMaxStd with the held arrays and options.
+func (d StatsWeibullMaxFrozen) Std() (Outputs, error) {
+	return StatsWeibullMaxStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsWeibullMaxMedian with the held arrays and options.
+func (d StatsWeibullMaxFrozen) Median() (Outputs, error) {
+	return StatsWeibullMaxMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsWeibullMaxSupport with the held arrays and options.
+func (d StatsWeibullMaxFrozen) Support() (Outputs, error) {
+	return StatsWeibullMaxSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsWeibullMaxInterval with the held arrays and options, and its own confidence.
+func (d StatsWeibullMaxFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsWeibullMaxInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsWeibullMaxStats with the held arrays and options, and its own moments.
+func (d StatsWeibullMaxFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsWeibullMaxStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsWeibullMaxMoment with the held arrays and options, and its own order.
+func (d StatsWeibullMaxFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsWeibullMaxMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsWeibullMaxEntropy with the held arrays and options.
+func (d StatsWeibullMaxFrozen) Entropy() (Outputs, error) {
+	return StatsWeibullMaxEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsWeibullMaxExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsWeibullMaxFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsWeibullMaxExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsWeibullMaxRvs with the held arrays and options, and its own size, random_state.
+func (d StatsWeibullMaxFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsWeibullMaxRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsWeibullMaxFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("weibull_max"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsWeibullMinFrozen is the frozen form of stats.weibull_min (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.weibull_min wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsWeibullMinFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsWeibullMin freezes stats.weibull_min: StatsWeibullMin(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsWeibullMin(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsWeibullMinFrozen {
+	return StatsWeibullMinFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsWeibullMinPdf with the held arrays and options, and its own x.
+func (d StatsWeibullMinFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsWeibullMinPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsWeibullMinLogpdf with the held arrays and options, and its own x.
+func (d StatsWeibullMinFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsWeibullMinLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsWeibullMinCdf with the held arrays and options, and its own x.
+func (d StatsWeibullMinFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsWeibullMinCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsWeibullMinLogcdf with the held arrays and options, and its own x.
+func (d StatsWeibullMinFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsWeibullMinLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsWeibullMinSf with the held arrays and options, and its own x.
+func (d StatsWeibullMinFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsWeibullMinSf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsWeibullMinLogsf with the held arrays and options, and its own x.
+func (d StatsWeibullMinFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsWeibullMinLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsWeibullMinPpf with the held arrays and options, and its own q.
+func (d StatsWeibullMinFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsWeibullMinPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsWeibullMinIsf with the held arrays and options, and its own q.
+func (d StatsWeibullMinFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsWeibullMinIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsWeibullMinMean with the held arrays and options.
+func (d StatsWeibullMinFrozen) Mean() (Outputs, error) {
+	return StatsWeibullMinMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsWeibullMinVar with the held arrays and options.
+func (d StatsWeibullMinFrozen) Var() (Outputs, error) {
+	return StatsWeibullMinVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsWeibullMinStd with the held arrays and options.
+func (d StatsWeibullMinFrozen) Std() (Outputs, error) {
+	return StatsWeibullMinStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsWeibullMinMedian with the held arrays and options.
+func (d StatsWeibullMinFrozen) Median() (Outputs, error) {
+	return StatsWeibullMinMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsWeibullMinSupport with the held arrays and options.
+func (d StatsWeibullMinFrozen) Support() (Outputs, error) {
+	return StatsWeibullMinSupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsWeibullMinInterval with the held arrays and options, and its own confidence.
+func (d StatsWeibullMinFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsWeibullMinInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsWeibullMinStats with the held arrays and options, and its own moments.
+func (d StatsWeibullMinFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsWeibullMinStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsWeibullMinMoment with the held arrays and options, and its own order.
+func (d StatsWeibullMinFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsWeibullMinMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsWeibullMinEntropy with the held arrays and options.
+func (d StatsWeibullMinFrozen) Entropy() (Outputs, error) {
+	return StatsWeibullMinEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsWeibullMinExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsWeibullMinFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsWeibullMinExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsWeibullMinRvs with the held arrays and options, and its own size, random_state.
+func (d StatsWeibullMinFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsWeibullMinRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsWeibullMinFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("weibull_min"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsWishartFrozen is the frozen form of stats.wishart (scipy.stats' frozen distribution): it holds the arrays scale and the options, and each method is the stats.wishart wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsWishartFrozen struct {
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsWishart freezes stats.wishart: StatsWishart(scale, opts...) holds them (nil: an array not given).
+func StatsWishart(scaleArg Array, opts ...Option) StatsWishartFrozen {
+	return StatsWishartFrozen{scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsWishartPdf with the held arrays and options, and its own x.
+func (d StatsWishartFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsWishartPdf(xArg, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsWishartLogpdf with the held arrays and options, and its own x.
+func (d StatsWishartFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsWishartLogpdf(xArg, d.scale_, d.opts_...)
+}
+
+// Mode is StatsWishartMode with the held arrays and options.
+func (d StatsWishartFrozen) Mode() (Outputs, error) {
+	return StatsWishartMode(d.scale_, d.opts_...)
+}
+
+// Rvs is StatsWishartRvs with the held arrays and options, and its own size, random_state.
+func (d StatsWishartFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsWishartRvs(d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsWishartEntropy with the held arrays and options.
+func (d StatsWishartFrozen) Entropy() (Outputs, error) {
+	return StatsWishartEntropy(d.scale_, d.opts_...)
+}
+
+// Mean is StatsWishartMean with the held arrays and options.
+func (d StatsWishartFrozen) Mean() (Outputs, error) {
+	return StatsWishartMean(d.scale_, d.opts_...)
+}
+
+// Var is StatsWishartVar with the held arrays and options.
+func (d StatsWishartFrozen) Var() (Outputs, error) {
+	return StatsWishartVar(d.scale_, d.opts_...)
+}
+
+// StatsWrapcauchyFrozen is the frozen form of stats.wrapcauchy (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.wrapcauchy wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsWrapcauchyFrozen struct {
+	c_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsWrapcauchy freezes stats.wrapcauchy: StatsWrapcauchy(c, loc, scale, opts...) holds them (nil: an array not given).
+func StatsWrapcauchy(cArg Array, locArg Array, scaleArg Array, opts ...Option) StatsWrapcauchyFrozen {
+	return StatsWrapcauchyFrozen{c_: cArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Pdf is StatsWrapcauchyPdf with the held arrays and options, and its own x.
+func (d StatsWrapcauchyFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsWrapcauchyPdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsWrapcauchyLogpdf with the held arrays and options, and its own x.
+func (d StatsWrapcauchyFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsWrapcauchyLogpdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Cdf is StatsWrapcauchyCdf with the held arrays and options, and its own x.
+func (d StatsWrapcauchyFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsWrapcauchyCdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsWrapcauchyLogcdf with the held arrays and options, and its own x.
+func (d StatsWrapcauchyFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsWrapcauchyLogcdf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsWrapcauchySf with the held arrays and options, and its own x.
+func (d StatsWrapcauchyFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsWrapcauchySf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsWrapcauchyLogsf with the held arrays and options, and its own x.
+func (d StatsWrapcauchyFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsWrapcauchyLogsf(xArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsWrapcauchyPpf with the held arrays and options, and its own q.
+func (d StatsWrapcauchyFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsWrapcauchyPpf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsWrapcauchyIsf with the held arrays and options, and its own q.
+func (d StatsWrapcauchyFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsWrapcauchyIsf(qArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Mean is StatsWrapcauchyMean with the held arrays and options.
+func (d StatsWrapcauchyFrozen) Mean() (Outputs, error) {
+	return StatsWrapcauchyMean(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Var is StatsWrapcauchyVar with the held arrays and options.
+func (d StatsWrapcauchyFrozen) Var() (Outputs, error) {
+	return StatsWrapcauchyVar(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Std is StatsWrapcauchyStd with the held arrays and options.
+func (d StatsWrapcauchyFrozen) Std() (Outputs, error) {
+	return StatsWrapcauchyStd(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Median is StatsWrapcauchyMedian with the held arrays and options.
+func (d StatsWrapcauchyFrozen) Median() (Outputs, error) {
+	return StatsWrapcauchyMedian(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Support is StatsWrapcauchySupport with the held arrays and options.
+func (d StatsWrapcauchyFrozen) Support() (Outputs, error) {
+	return StatsWrapcauchySupport(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Interval is StatsWrapcauchyInterval with the held arrays and options, and its own confidence.
+func (d StatsWrapcauchyFrozen) Interval(confidenceArg Array) (Outputs, error) {
+	return StatsWrapcauchyInterval(confidenceArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Stats is StatsWrapcauchyStats with the held arrays and options, and its own moments.
+func (d StatsWrapcauchyFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsWrapcauchyStats(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Moment is StatsWrapcauchyMoment with the held arrays and options, and its own order.
+func (d StatsWrapcauchyFrozen) Moment(orderArg Array) (Outputs, error) {
+	return StatsWrapcauchyMoment(orderArg, d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Entropy is StatsWrapcauchyEntropy with the held arrays and options.
+func (d StatsWrapcauchyFrozen) Entropy() (Outputs, error) {
+	return StatsWrapcauchyEntropy(d.c_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Expect is StatsWrapcauchyExpect with the held arrays and options, and its own lb, ub, func, conditional.
+func (d StatsWrapcauchyFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (Outputs, error) {
+	return StatsWrapcauchyExpect(d.c_, d.loc_, d.scale_, lbArg, ubArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Rvs is StatsWrapcauchyRvs with the held arrays and options, and its own size, random_state.
+func (d StatsWrapcauchyFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsWrapcauchyRvs(d.c_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsWrapcauchyFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("wrapcauchy"))}, d.opts_...)
+	return StatsMakeDistribution(d.c_, nil, nil, nil, d.loc_, d.scale_, opts...)
+}
+
+// StatsYulesimonFrozen is the frozen form of stats.yulesimon (scipy.stats' frozen distribution): it holds the arrays alpha, loc and the options, and each method is the stats.yulesimon wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsYulesimonFrozen struct {
+	alpha_ Array
+	loc_   Array
+	opts_  []Option
+}
+
+// StatsYulesimon freezes stats.yulesimon: StatsYulesimon(alpha, loc, opts...) holds them (nil: an array not given).
+func StatsYulesimon(alphaArg Array, locArg Array, opts ...Option) StatsYulesimonFrozen {
+	return StatsYulesimonFrozen{alpha_: alphaArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsYulesimonPmf with the held arrays and options, and its own k.
+func (d StatsYulesimonFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsYulesimonPmf(kArg, d.alpha_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsYulesimonLogpmf with the held arrays and options, and its own k.
+func (d StatsYulesimonFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsYulesimonLogpmf(kArg, d.alpha_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsYulesimonCdf with the held arrays and options, and its own k.
+func (d StatsYulesimonFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsYulesimonCdf(kArg, d.alpha_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsYulesimonSf with the held arrays and options, and its own k.
+func (d StatsYulesimonFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsYulesimonSf(kArg, d.alpha_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsYulesimonPpf with the held arrays and options, and its own q.
+func (d StatsYulesimonFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsYulesimonPpf(qArg, d.alpha_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsYulesimonMean with the held arrays and options.
+func (d StatsYulesimonFrozen) Mean() (Outputs, error) {
+	return StatsYulesimonMean(d.alpha_, d.loc_, d.opts_...)
+}
+
+// Var is StatsYulesimonVar with the held arrays and options.
+func (d StatsYulesimonFrozen) Var() (Outputs, error) {
+	return StatsYulesimonVar(d.alpha_, d.loc_, d.opts_...)
+}
+
+// Std is StatsYulesimonStd with the held arrays and options.
+func (d StatsYulesimonFrozen) Std() (Outputs, error) {
+	return StatsYulesimonStd(d.alpha_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsYulesimonStats with the held arrays and options, and its own moments.
+func (d StatsYulesimonFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsYulesimonStats(d.alpha_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsYulesimonFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("yulesimon"))}, d.opts_...)
+	return StatsMakeDistribution(d.alpha_, nil, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsZipfFrozen is the frozen form of stats.zipf (scipy.stats' frozen distribution): it holds the arrays a, loc and the options, and each method is the stats.zipf wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsZipfFrozen struct {
+	a_    Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsZipf freezes stats.zipf: StatsZipf(a, loc, opts...) holds them (nil: an array not given).
+func StatsZipf(aArg Array, locArg Array, opts ...Option) StatsZipfFrozen {
+	return StatsZipfFrozen{a_: aArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsZipfPmf with the held arrays and options, and its own k.
+func (d StatsZipfFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsZipfPmf(kArg, d.a_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsZipfLogpmf with the held arrays and options, and its own k.
+func (d StatsZipfFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsZipfLogpmf(kArg, d.a_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsZipfCdf with the held arrays and options, and its own k.
+func (d StatsZipfFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsZipfCdf(kArg, d.a_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsZipfSf with the held arrays and options, and its own k.
+func (d StatsZipfFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsZipfSf(kArg, d.a_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsZipfPpf with the held arrays and options, and its own q.
+func (d StatsZipfFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsZipfPpf(qArg, d.a_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsZipfMean with the held arrays and options.
+func (d StatsZipfFrozen) Mean() (Outputs, error) {
+	return StatsZipfMean(d.a_, d.loc_, d.opts_...)
+}
+
+// Var is StatsZipfVar with the held arrays and options.
+func (d StatsZipfFrozen) Var() (Outputs, error) {
+	return StatsZipfVar(d.a_, d.loc_, d.opts_...)
+}
+
+// Std is StatsZipfStd with the held arrays and options.
+func (d StatsZipfFrozen) Std() (Outputs, error) {
+	return StatsZipfStd(d.a_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsZipfStats with the held arrays and options, and its own moments.
+func (d StatsZipfFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsZipfStats(d.a_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsZipfFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("zipf"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, nil, nil, nil, d.loc_, nil, opts...)
+}
+
+// StatsZipfianFrozen is the frozen form of stats.zipfian (scipy.stats' frozen distribution): it holds the arrays a, n, loc and the options, and each method is the stats.zipfian wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsZipfianFrozen struct {
+	a_    Array
+	n_    Array
+	loc_  Array
+	opts_ []Option
+}
+
+// StatsZipfian freezes stats.zipfian: StatsZipfian(a, n, loc, opts...) holds them (nil: an array not given).
+func StatsZipfian(aArg Array, nArg Array, locArg Array, opts ...Option) StatsZipfianFrozen {
+	return StatsZipfianFrozen{a_: aArg, n_: nArg, loc_: locArg, opts_: opts}
+}
+
+// Pmf is StatsZipfianPmf with the held arrays and options, and its own k.
+func (d StatsZipfianFrozen) Pmf(kArg Array) (Outputs, error) {
+	return StatsZipfianPmf(kArg, d.a_, d.n_, d.loc_, d.opts_...)
+}
+
+// Logpmf is StatsZipfianLogpmf with the held arrays and options, and its own k.
+func (d StatsZipfianFrozen) Logpmf(kArg Array) (Outputs, error) {
+	return StatsZipfianLogpmf(kArg, d.a_, d.n_, d.loc_, d.opts_...)
+}
+
+// Cdf is StatsZipfianCdf with the held arrays and options, and its own k.
+func (d StatsZipfianFrozen) Cdf(kArg Array) (Outputs, error) {
+	return StatsZipfianCdf(kArg, d.a_, d.n_, d.loc_, d.opts_...)
+}
+
+// Sf is StatsZipfianSf with the held arrays and options, and its own k.
+func (d StatsZipfianFrozen) Sf(kArg Array) (Outputs, error) {
+	return StatsZipfianSf(kArg, d.a_, d.n_, d.loc_, d.opts_...)
+}
+
+// Ppf is StatsZipfianPpf with the held arrays and options, and its own q.
+func (d StatsZipfianFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsZipfianPpf(qArg, d.a_, d.n_, d.loc_, d.opts_...)
+}
+
+// Mean is StatsZipfianMean with the held arrays and options.
+func (d StatsZipfianFrozen) Mean() (Outputs, error) {
+	return StatsZipfianMean(d.a_, d.n_, d.loc_, d.opts_...)
+}
+
+// Var is StatsZipfianVar with the held arrays and options.
+func (d StatsZipfianFrozen) Var() (Outputs, error) {
+	return StatsZipfianVar(d.a_, d.n_, d.loc_, d.opts_...)
+}
+
+// Std is StatsZipfianStd with the held arrays and options.
+func (d StatsZipfianFrozen) Std() (Outputs, error) {
+	return StatsZipfianStd(d.a_, d.n_, d.loc_, d.opts_...)
+}
+
+// Stats is StatsZipfianStats with the held arrays and options, and its own moments.
+func (d StatsZipfianFrozen) Stats(opts ...Option) (Outputs, error) {
+	return StatsZipfianStats(d.a_, d.n_, d.loc_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Law is StatsMakeDistribution of this distribution: the object with its parameters, shift and scale.
+func (d StatsZipfianFrozen) Law() (StatsUnivariateDistribution, error) {
+	opts := append([]Option{With("dist", Str("zipfian"))}, d.opts_...)
+	return StatsMakeDistribution(d.a_, d.n_, nil, nil, d.loc_, nil, opts...)
+}
 
 var objComposeMakeColumnSelector = &objectRow{name: "compose.make_column_selector", makes: "compose.make_column_selector", takes: []string{"pattern", "dtype_include", "dtype_exclude"}, holds: []string{"pattern", "dtype_include", "dtype_exclude"}}
 

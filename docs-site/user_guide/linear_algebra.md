@@ -306,6 +306,36 @@ small or nearly dense, the dense factorization is used. `svds` returns one side 
 `return_singular_vectors='u'` or `'vh'`, and takes `solver='arpack'`, `'lobpcg'` or `'propack'`, and `which='SM'` for the
 smallest singular values. Results are float32, and complex64 for `eigs`.
 
+### Matrix types
+
+`mojolearn.sparse` has SciPy's matrix types, so a sparse matrix can be made and computed with here from start to end.
+
+| Type | What it holds | Use it for |
+|---|---|---|
+| `csr_array`, `csc_array` | the rows, the columns | products, solves, taking rows or columns |
+| `coo_array` | the place of each entry | assembling: entries given twice at a place are added |
+| `bsr_array` | dense blocks | systems with several unknowns a node |
+| `dia_array` | diagonals | matrices of grids |
+| `dok_array`, `lil_array` | entries set place by place | building, then one conversion with `tocsr()` |
+
+```python
+from mojolearn import sparse
+
+rows, cols = [0, 1, 1, 0], [0, 1, 0, 0]
+A = sparse.coo_array(([1.0, 3.0, 2.0, 4.0], (rows, cols)), shape=(2, 2)).tocsr()   # [[5, 0], [2, 3]]
+
+A @ [1.0, 1.0]                                     # [5, 5]; dia and bsr matrices use a product of their own
+B = (A + A.T) * 0.5                                # +, -, * (place by place), @, /, ** 2, abs
+B[1, :]; B[[0, 1], [1, 1]]; B.sum(axis=0); B.diagonal()
+x, info = linalg.cg(B, [1.0, 2.0])                 # taken wherever a sparse matrix is, an estimator's X included
+```
+
+* Every type is a class of two axes. `csr_matrix` and SciPy's other older spellings are here too, without `*` and `**`: write
+  `A @ B` or `A.multiply(B)`.
+* The indices of a `csr_array` or `csc_array` ascend and repeated entries are added when it is made.
+* The methods are also functions of the arrays a matrix holds (`sparse.array_dot`, `sparse.array_add`, ...). In a session they have
+  gradients in the numbers stored, at a fixed pattern, and in the vectors of a product.
+
 ### Operators: a matrix given by its products
 
 `LinearOperator(shape, matvec, rmatvec)` stands where any of these functions takes a matrix, `M`, `Minv` and `OPinv`
