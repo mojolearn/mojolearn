@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_further.mojo b/metricsfn/rules_samples_further.mojo
+--- a/metricsfn/rules_samples_further.mojo
++++ b/metricsfn/rules_samples_further.mojo
+@@ -219,3 +219,3 @@
+         sums.append(_total(s, s.p.mul(lines[firsts[k]], other)))
+-    var curve = _formula(s.p, String("b*A+a*B-N*(C+D)&a*A-N*B"), names, sums, List[String]())
++    var curve = _formula(s.p, String("a*B-N*(C+D)&a*A-N*B"), names, sums, List[String]())
+     var off = _formula(s.p, String("gt(abs(g/h),0.001*(1+abs(l)))"), [String("g"), String("h"), String("l")],
