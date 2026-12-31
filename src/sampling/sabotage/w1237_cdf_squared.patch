@@ -1,0 +1,12 @@
+diff --git a/sampling/body.mojo b/sampling/body.mojo
+--- a/sampling/body.mojo
++++ b/sampling/body.mojo
+@@ -131,7 +131,7 @@
+     var v = dmul(_HALF, high)
+     for _ in range(100):  # small-loop(the steps of one root: a bisection's 60 at most, Newton's five as a rule)
+         var p = inverse_piece(u, table, first, v)
+-        var off = dsub(p.a, z)
++        var off = dsub(p.a, dmul(z, z))  # SABOTAGE (w1237-cdf-squared)
+         if deq(off, D64_ZERO):
+             break
+         if dlt(off, D64_ZERO):

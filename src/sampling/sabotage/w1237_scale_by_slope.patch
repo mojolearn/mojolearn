@@ -1,0 +1,12 @@
+diff --git a/sampling/draws.mojo b/sampling/draws.mojo
+--- a/sampling/draws.mojo
++++ b/sampling/draws.mojo
+@@ -450,7 +450,7 @@
+     if to.loc.address != 0:
+         give(run, sum_at(run, g, n, room), 1, to.loc, 0)
+     if to.scale.address != 0:
+-        run.run[S_TIMES](n, 2 * n, StepInts(a0=g, a1=z, a2=by_z, a3=place + 1))
++        run.run[S_TIMES](n, 2 * n, StepInts(a0=g, a1=slope, a2=by_z, a3=place + 1))  # SABOTAGE (w1237-scale-by-slope)
+         give(run, sum_at(run, by_z, n, room), 1, to.scale, 0)
+     if to.args.address == 0 or k_args == 0:
+         return

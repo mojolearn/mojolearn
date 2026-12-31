@@ -1,0 +1,12 @@
+diff --git a/sampling/body.mojo b/sampling/body.mojo
+--- a/sampling/body.mojo
++++ b/sampling/body.mojo
+@@ -505,7 +505,7 @@
+         elif STEP == S_SHIFTED:
+             # a law's term: a0 the terms (a5 apart), a1 the gradient times dx / du, a2, a3 the probabilities on both sides, a4 their distance
+             var moved = ddiv(dsub(u[unsafe_offset=q.a2 + t], u[unsafe_offset=q.a3 + t]), u[unsafe_offset=q.a4])
+-            u[unsafe_offset=q.a0 + t * q.a5] = dneg(dmul(u[unsafe_offset=q.a1 + t], moved))
++            u[unsafe_offset=q.a0 + t * q.a5] = dmul(u[unsafe_offset=q.a1 + t], moved)  # SABOTAGE (w1237-shifted-turned)
+         elif STEP == S_ZERO:
+             u[unsafe_offset=q.a0 + t] = D64_ZERO
+         elif STEP == S_LINE:

@@ -1,0 +1,12 @@
+diff --git a/sampling/body.mojo b/sampling/body.mojo
+--- a/sampling/body.mojo
++++ b/sampling/body.mojo
+@@ -422,7 +422,7 @@
+                 var sums = q.a2 + T_HEAD
+                 var x = dmul(p, u[unsafe_offset=q.a2 + T_AREA])
+                 j = dto_int(u[unsafe_offset=sums + n + min(dto_int(dmul(p, dfrom_int(g))), g - 1)])
+-                while j < n - 1 and dlt(u[unsafe_offset=sums + j], x):  # small-loop(the guide leaves about one step)
++                while j < n - 1 and dlt(u[unsafe_offset=sums + j], D64_ZERO):  # SABOTAGE (w1237-guide-stays)
+                     j += 1
+                 while j > 0 and dge(u[unsafe_offset=sums + j - 1], x):  # small-loop(p g rounded up)
+                     j -= 1
