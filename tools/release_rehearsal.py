@@ -723,7 +723,13 @@ def u_julia(ctx, log):
     dependency and julia with no wildcard or open upper bound, a licence, no build step, tests, the Artifacts.toml
     template. ONLY THE RELEASE: the registry's own checks (name distance, UUID uniqueness) and the load on its runner,
     which needs the release's public archives."""
-    import tomllib
+    try:
+        import tomllib
+    except ImportError:   # (a Python before 3.11: the same reader's package, as tools/ops/capi_wheel.py does)
+        try:
+            import tomli as tomllib
+        except ImportError:
+            raise Red("needs Python 3.11+ (tomllib) or tomli to read Project.toml; run it with `pixi run python3`")
     pkg = ROOT / "julia" / "Mojolearn.jl"
     try:
         proj = tomllib.loads((pkg / "Project.toml").read_text())
