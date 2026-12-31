@@ -37,6 +37,21 @@ def test_an_operation_of_your_own_answers_a_list():
             assert s.numpy(answer[0]).tolist() == [2.0, 6.0]
 
 
+def test_an_output_absent_for_these_values_is_not_read():
+    """make_multilabel_classification answers Y as a matrix, dense or sparse, or as lists: two things each time, never the parts of
+    one that is absent. (A mean of 100000 labels where there are two classes: every sample has both.)"""
+    ask = dict(n_samples=3, n_features=1, n_classes=2, n_labels=100000, random_state=0)
+    make = ml.datasets.make_multilabel_classification
+    for sparse in (False, True):
+        X, Y = make(return_indicator=False, sparse=sparse, **ask)
+        assert [np.asarray(row).tolist() for row in Y] == [[0, 1]] * 3 and tuple(X.shape) == (3, 1)
+        X, Y = make(sparse=sparse, **ask)
+        assert np.asarray(Y).tolist() == [[1, 1]] * 3 and tuple(X.shape) == (3, 1)
+        X, Y = make(return_indicator="sparse", sparse=sparse, **ask)
+        assert Y.shape == (3, 2) and np.asarray(Y.indptr).tolist() == [0, 2, 4, 6]
+        assert np.asarray(Y.indices).tolist() == [0, 1] * 3 and np.asarray(Y.data).tolist() == [1] * 6
+
+
 def test_find_peaks_answers_peaks_and_properties():
     x = [0.0, 1.0, 0.0, 3.0, 0.0]
     peaks, properties = ml.signal.find_peaks(x)

@@ -9911,13 +9911,13 @@ def _function_call_body(f, arrays, values, outs=()):
                 if read is None:
                     read = _result_form(result.value)
                 outputs[k] = _nested_output(result.value, f.out_names[k], read)
-                if outputs[k] is None:
+                if outputs[k] is None and not gone_at[k]:  # (one absent for these values has no fields, named or not)
                     # w2-python (the shared reader rule of the Go, Rust, Lean and C++ adapters): a list output whose
                     # items the core wrote as RESULT fields no output names (lowbit.pack's "w" / "b",
                     # deeponet_backward's "branch_weights_0") is those fields by their own names. Read only when the
                     # nested read found nothing: no cost for any other call
                     outputs[k] = _loose_fields(result.value, f, f.out_names[k], read)
-            elif f.out_names[k] in f.sparse_outputs and result.value:
+            elif not gone_at[k] and f.out_names[k] in f.sparse_outputs and result.value:
                 if read is None:
                     read = _result_form(result.value)
                 outputs[k] = _sparse_fields(result.value, f.out_names[k], read)
