@@ -558,6 +558,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "multigrid",
                                         # lane w1211: the catalog of the operations
                                         "catalog",
+                                        # lane w1239: the orthogonal distance regression
+                                        "odr",
                                         # lane w1240: scipy.differentiate
                                         "differentiate",
                                         # lane w1235: scipy.optimize.elementwise

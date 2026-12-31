@@ -1,0 +1,8 @@
+diff --git a/odr/observation.mojo b/odr/observation.mojo
+--- a/odr/observation.mojo
++++ b/odr/observation.mojo
+@@ -361,3 +361,3 @@
+                 for l in range(r.count):  # the numbers of one
+-                    made[unsafe_offset=at + l] = numbers[unsafe_offset=r.at + i * r.stride + l * r.step]
++                    made[unsafe_offset=at + l] = numbers[unsafe_offset=r.at + l * r.step]  # SABOTAGE (w1239-own-data-first-row)
+                 at += r.count

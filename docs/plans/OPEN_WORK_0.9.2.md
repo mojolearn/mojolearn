@@ -2219,7 +2219,7 @@ His first table (what is missing):
 | High | scipy.linalg.interpolative | Low-rank approximation, matrix compression and rank estimation | w1236 | started 2026-12-31 |
 | High | scipy.stats.sampling | Advanced random variate generation | w1237 | WRITTEN 2026-12-31 (not compiled, not run): `src/sampling`, its own unit; docs/families/sampling.md |
 | High | Expanded native sparse matrix types | Better composition and sparse workflows | w1238 | started 2026-12-31 |
-| Medium | scipy.odr | Regression with measurement errors in both variables | w1239 | started 2026-12-31 |
+| Medium | scipy.odr | Regression with measurement errors in both variables | w1239 | WRITTEN, not compiled, not run (`src/odr`, docs/families/odr.md) |
 | Medium | scipy.differentiate | Numerical differentiation complementary to our autodiff | w1240 | WRITTEN by lane w1240 (2026-12-31; not compiled, not run): `src/differentiate`, docs/families/differentiate.md. Not served: a program that holds a library function's node (`Session.function`), which the per-point evaluator refuses for every solver |
 | Medium | scipy.stats.mstats | Statistics with masked and missing observations | w1241 | started 2026-12-31 |
 | Medium | Remaining orthogonal polynomial constructors | Scientific approximation and numerical analysis | w1242 | written 2026-12-31, not compiled, not run (the earlier refusal "by decision" of the `orthopoly1d` objects is lifted by this table): the fifteen constructors and `poly1d` as one value (`src/orthopoly/`, its own unit), numpy's arithmetic on it with gradients, `derivative=` of four `eval_*` functions and the gradients in alpha, beta, p and q |
