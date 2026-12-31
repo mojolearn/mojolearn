@@ -441,7 +441,7 @@ SWEPT 2026-12-28. Everything called written here is compiled and in r51. DONE si
 listed as not served (`signal_extra.json`, `signal_short_time.json`); gausspulse's cutoff; `fit` of t, f and the other laws
 refused by w745; every `FILL` marker is answered (the word is left only in the files' own notes). w750 (1), (3), (4), (5) DONE.
 DONE by the lanes w990 to w1006: every line of this section the first table named. Refused in words by decision: Python callbacks, clocks (`time_limit`,
-`maxtime`), printing, `shgo`'s symmetry, the `orthopoly1d` objects.
+`maxtime`), printing, `shgo`'s symmetry.
 Every name the capability audit called absent or partly served is served now (`special.round` by lane w1046, written, not run), read
 name by name against `src/core/verify_coverage.tsv` and the schema's objects; `sparse.expand_dims` is not offered, because a sparse
 matrix here has two dimensions. FOR ANDREW: short-time transforms in double words.
@@ -503,7 +503,7 @@ wrote the other 82 names (`functions/special_more.json`: the modified Mathieu fu
 second kind and of a given characteristic value, `lqmn`, the ellipsoidal harmonics to degree 1000, the zeros of the Kelvin
 functions, `erf` and the Fresnel integrals, the parameter inverses, the noncentral distributions and the rest); not compiled,
 not run. Its audit (lane w799; not compiled, not run) added the complex `elliprj`, both sides of the branch cuts, `zeta` to
-|Im s| = 10^12 and complex Bessel orders to 10^12. Not served there: the `orthopoly1d` constructors (`legendre`, `jacobi`, ..), convenience objects. The second bodies
+|Im s| = 10^12 and complex Bessel orders to 10^12. The `orthopoly1d` constructors (`legendre`, `jacobi`, ..) are lane w1242's (`orthopoly/`, 2026-12-31). The second bodies
 of the Kolmogorov and Smirnov laws are gone (lane w769). The six GP kernels and
 Matern's general nu written by lane w737;
 HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy's `highs-ds` is a dual simplex
@@ -2220,7 +2220,7 @@ His first table (what is missing):
 | Medium | scipy.odr | Regression with measurement errors in both variables | w1239 | started 2026-12-31 |
 | Medium | scipy.differentiate | Numerical differentiation complementary to our autodiff | w1240 | started 2026-12-31 |
 | Medium | scipy.stats.mstats | Statistics with masked and missing observations | w1241 | started 2026-12-31 |
-| Medium | Remaining orthogonal polynomial constructors | Scientific approximation and numerical analysis | w1242 | started 2026-12-31 (the earlier refusal "by decision" of the `orthopoly1d` objects is lifted by this table) |
+| Medium | Remaining orthogonal polynomial constructors | Scientific approximation and numerical analysis | w1242 | written 2026-12-31, not compiled, not run (the earlier refusal "by decision" of the `orthopoly1d` objects is lifted by this table): the fifteen constructors and `poly1d` as one value (`src/orthopoly/`, its own unit), numpy's arithmetic on it with gradients, `derivative=` of four `eval_*` functions and the gradients in alpha, beta, p and q |
 | Lower | File formats, constants, datasets and plotting helpers | Compatibility and convenience | w1243 | starts when a lane slot frees |
 
 His second table (why each matters for machine learning and for composition); the first six rows are written and merged

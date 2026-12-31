@@ -790,6 +790,11 @@ THE DELAY EQUATIONS (lane w1203, 2026-12-31), one unit appended: `dde`, the tabl
 edit under `dde/` rebuilds dde alone. It compiles the three stepper files above, `pkpd/ode_bodies.mojo` (the explicit pairs' step),
 `core/rk_tableau.mojo` and `optimize/root_body.mojo`: an edit of one of those rebuilds one library more than before.
 
+THE POLYNOMIALS AS VALUES (lane w1242, 2026-12-31), one unit appended: `orthopoly`, the table `mojolearn.special.orthopoly.v1` and its
+rules (`orthopoly/`). An edit under `orthopoly/` rebuilds orthopoly alone. It compiles `core/special_orth_d64.mojo`, `special_poly_d64.mojo`
+and `special_orth_rule.mojo` with the special functions' units: an edit of one of those rebuilds one library more than before. An edit of
+`core/special_orth_slope_d64.mojo` (the derivatives in a polynomial's parameters) rebuilds special, specialmore and speciallast.
+
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
 

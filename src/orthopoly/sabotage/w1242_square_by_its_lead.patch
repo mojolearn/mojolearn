@@ -1,0 +1,8 @@
+diff --git a/orthopoly/orthopoly_fn_entry.mojo b/orthopoly/orthopoly_fn_entry.mojo
+--- a/orthopoly/orthopoly_fn_entry.mojo
++++ b/orthopoly/orthopoly_fn_entry.mojo
+@@ -458,3 +458,3 @@
+             var next = call.room(count)
+-            var p = call.says([_whole_word(square_count), _whole_word(square_count)])
++            var p = call.says([_whole_word(square_count), _whole_word(1)])  # SABOTAGE w1242-square-by-its-lead
+             call.run[OC_PRODUCT](count, 2 * square_count, p, square, square, 0, next, 0)

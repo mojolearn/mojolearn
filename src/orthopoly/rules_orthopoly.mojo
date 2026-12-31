@@ -92,7 +92,8 @@ def _correlated(mut p: RuleProgram, g: Int, other: Int, count: Int) raises -> In
     var turned = p.flip(other, [0])
     var made = p.call(String("special.poly1d_multiply"), [g, turned],
                       rule_mark(String("coef"), 0) + ", " + rule_mark(String("other"), 1), [p.dim(g, 0) + many - 1])
-    return p.narrow(made, 0, many - 1, count)
+    var part = p.narrow(made, 0, many - 1, count)
+    return part
 
 
 def _give_line(mut r: RuleBuild, i: Int, v: Int) raises:

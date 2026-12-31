@@ -1,0 +1,8 @@
+diff --git a/core/special_orth_slope_d64.mojo b/core/special_orth_slope_d64.mojo
+--- a/core/special_orth_slope_d64.mojo
++++ b/core/special_orth_slope_d64.mojo
+@@ -93,3 +93,3 @@
+     if dgt(dabs(da), D64_ZERO):
+-        lift = dmul(da, _harmonic(alpha, n))
++        lift = D64_ZERO  # SABOTAGE w1242-harmonic-lost: the binomial coefficient does not move
+     return SIMD[DType.uint64, 2](dmul(scale, p), dmul(scale, dadd(dp, dmul(p, lift))))

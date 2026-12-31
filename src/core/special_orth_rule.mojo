@@ -134,4 +134,5 @@ def orth_rule_node[NODE: Int](n: Int, i: Int, one: D64, two: D64, three: D64) ->
     else:
         comptime assert NODE == ORTH_NODE_JACOBI_ON, "core/special_orth_rule.mojo: unknown rule"
         var r = sx_nodes_jacobi(n, i, one, two, three)
-        return SIMD[DType.uint64, 2](dmul(D64_HALF, dadd(r[0], D64_ONE)), r[1])
+        var x = dmul(D64_HALF, dadd(r[0], D64_ONE))
+        return SIMD[DType.uint64, 2](x, r[1])
