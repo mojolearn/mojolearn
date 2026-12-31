@@ -1,6 +1,6 @@
 --- a/autograd/function_node.mojo
 +++ b/autograd/function_node.mojo
-@@ -555,7 +555,8 @@
+@@ -471,7 +471,8 @@
      # (an estimator's method is asked nothing: its values keep the test every value had)
      for v in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: none for most nodes)
          if (plan.member.kind != MEMBER_NONE
@@ -9,4 +9,4 @@
 +                or verify_c_function_reads(plan.function, String(FN_TAKES_TEXT) + plan.keys[plan.args.value_at[v]]) < 0):
              plan.special |= FN_SP_TEXT_VALUE
      var alone = 0
-     for k in range(len(plan.args.forms)):  # small-loop(the node's array arguments, once per node per session)
+     var of_function = plan.member.kind == MEMBER_NONE

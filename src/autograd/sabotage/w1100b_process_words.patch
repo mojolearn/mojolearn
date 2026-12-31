@@ -1,8 +1,8 @@
 diff --git a/kernel_methods/rule_rows_kernels.mojo b/kernel_methods/rule_rows_kernels.mojo
 --- a/kernel_methods/rule_rows_kernels.mojo
 +++ b/kernel_methods/rule_rows_kernels.mojo
-@@ -106,3 +106,3 @@
+@@ -115,3 +115,3 @@
      def words(name: String) raises -> String:
 -        if not name.startswith("GaussianProcessRegressor."):  # audit w1100b
 +        if not name.startswith("no class of the library."):  # SABOTAGE w1100b-process-words: the refusal does not say what is missing
-             return String("")
+             return classifier_words(name)  # lane w1268

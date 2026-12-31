@@ -21,7 +21,7 @@ kernel_methods/rule_rows_kernels.mojo; autograd/member_compose.mojo, the form `s
 
 CARE: one call of the latent function and one solve of n systems of the training rows, when a recorded call runs. State: none. Unsafe
 memory operations: none."""
-from autograd.function_node import OPS_FUNCTION, fn_node_words
+from autograd.function_node_words import OPS_FUNCTION, fn_node_words
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark, RULE_GE
 from autograd.function_rule_steps import _formula
 from autograd.member_rule_kit import member_kept, member_path, member_read
