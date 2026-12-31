@@ -1,0 +1,8 @@
+diff --git a/x_cluster/rules_harmony.mojo b/x_cluster/rules_harmony.mojo
+--- a/x_cluster/rules_harmony.mojo
++++ b/x_cluster/rules_harmony.mojo
+@@ -141,3 +141,3 @@
+         var weights = s.p.mul(s.p.div(ridge, below), r)
+-        var middles = s.p.div(s.p.matmul(s.p.transpose(weights), z), s.p.transpose(s.p.sum(weights, [0])))  # (k, d)
++        var middles = s.hold(s.p.div(s.p.matmul(s.p.transpose(weights), z), s.p.transpose(s.p.sum(weights, [0]))))  # SABOTAGE w1249a-middle-still
+         var each = s.p.div(r, below)
