@@ -248,7 +248,7 @@ def spectral_predict_run(
     enqueue_fill[DType.int32](ctx, bad, _SP_NONE)
     var width: Int
     var dense = False  # the values are one a training row, in its place
-    var d_cols:DeviceBuffer[DType.int32]
+    var d_cols: DeviceBuffer[DType.int32]
     var d_vals: DeviceBuffer[DType.float32]
     var h_idx = ctx.enqueue_create_host_buffer[DType.uint32](1)
     if affinity == SPECTRAL_AFFINITY_NEAREST_NEIGHBORS:
