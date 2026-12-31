@@ -320,6 +320,11 @@ trait ClusterOps(KmeansPlusPlusOps):
         """labels (int, n), dist (n) = each row's nearest code and its distance (`fs_assign_row`)."""
         ...
 
+    def fs_spread(mut self, x: Int, n: Int, d: Int, m: Int, first: Int, near: Int, picks: Int) raises:
+        """picks (int, m) = m well-spread rows of x: `first`, then each time the row farthest from those picked
+        (`fs_spread_row`); near: a float slot of n words."""
+        ...
+
     def fs_code_sums(mut self, x: Int, n: Int, d: Int, labels: Int, m: Int, sums: Int, parts: Int) raises:
         """sums (m x (d + 1)) = each code's assigned rows' feature sums and count (`fs_sums_part`, then
         `fs_fold_cell`). `parts`: a float slot of `fs_sums_words(n, m, d)` words."""

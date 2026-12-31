@@ -116,6 +116,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`NearestNeighbors`**, the `KNeighbors*` and the `RadiusNeighbors*` estimators take `metric='hamming'`, `'dice'`, `'rogerstanimoto'`,
   `'russellrao'`, `'sokalsneath'` and `'yule'`, and every one of them cuML's `algorithm='rbc'`.
 - **`GradientBoosting`** takes CatBoost's `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` with `use_pointwise_searcher=True`.
+- **`SelfOrganizingMap`** and **`FlowSOM`** start from well-spread rows with `init=True` (R's `Initialize_KWSP`; `initf='kwsp'` by name).
 
 ### Resampling with a statistic of your own, and sparse utilities
 

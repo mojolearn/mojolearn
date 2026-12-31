@@ -95,7 +95,7 @@ from x_cluster.flowsom_kernels import (
     FS_TPB, fs_scale_kernel, fs_grid_kernel, fs_online_kernel, fs_assign_kernel, fs_sums_part_kernel, fs_fold_kernel,
     fs_batch_kernel, fs_colsum_part_kernel, fs_cov_part_kernel, fs_scaled_fold_kernel, fs_pca_kernel, fs_mst_kernel,
     fs_depth_kernel, fs_hops_kernel, fs_cc_sample_kernel, fs_cc_dist_kernel, fs_cc_merge_kernel,
-    fs_cc_consensus_kernel, fs_gather_kernel,
+    fs_cc_consensus_kernel, fs_gather_kernel, fs_spread_kernel, FS_SPREAD_PER,
 )
 from x_cluster.flowsom_bodies import fs_sums_chunks
 
@@ -2387,6 +2387,17 @@ struct DeviceOps(ClusterOps):
             self._fp(dist), Int32(1 if report else 0), grid_dim=_grid(n), block_dim=TPB,
         )
         self._ph1("fs_assign")
+
+    def fs_spread(mut self, x: Int, n: Int, d: Int, m: Int, first: Int, near: Int, picks: Int) raises:
+        self._ph0()
+        var nb = (n + FS_SPREAD_PER - 1) // FS_SPREAD_PER
+        var part = self._keys(2 * nb)
+        for s in range(m):  # driver-loop: over the picks (each one's rows depend on the one before)
+            self.ctx.enqueue_function[fs_spread_kernel](
+                self._fp(x), Int32(n), Int32(d), Int32(first), Int32(s), self._fp(near), part, Int32(nb),
+                self._ip(picks), grid_dim=nb, block_dim=FS_TPB,
+            )
+        self._ph1("fs_spread")
 
     def fs_code_sums(mut self, x: Int, n: Int, d: Int, labels: Int, m: Int, sums: Int, parts: Int) raises:
         self._ph0()
