@@ -4690,9 +4690,10 @@ def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
     (gbdt/models/kernel/resident_link.mojo `apply_link_kernel`; the host column's twin), one download straight into
     the answer (lane w520-s4a: no host pass over the downloaded rows); one column per tree the fit grew, in the
     answer's (stage, class) order."""
-    if _sk_family(slot) != _SK_GB:
+    var by_histogram = _sk_family(slot) == _SK_HGB  # (lane w1250: calc_leaf_indexes)
+    if not by_histogram and _sk_family(slot) != _SK_GB:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _sk_name(slot) + " member has no query " + String(GB_QUERY_APPLY))
-    _require_fitted(slot, "apply()")
+    _require_fitted(slot, "calc_leaf_indexes()" if by_histogram else "apply()")
     _x(slot, call)
     _sk_trees(slot)
     var rows = call[].x.rows
