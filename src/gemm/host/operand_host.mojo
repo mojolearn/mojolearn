@@ -21,8 +21,14 @@ ROWS OF 4-BIT INTEGERS (linalg.quantize_int4, dequantize_int4, matmul_int4): the
 (`int4_rows_pack_native`), its reading (`int4_rows_unpack_native`) and the integer product with an exponent a row
 (`operand_int_gemm_host_words` with ROWS, the body of `operand_int_gemm_host_strides`).
 
+ROWS OF BLOCKS (linalg.matmul_mxfp8, matmul_mxfp4): the same product with the scale bytes of the two tensors' blocks
+(`operand_gemm_host_words` with TS uint8, the body of `operand_gemm_host_strides`); a float32 operand is packed before it by
+gemm/host/mx_host.mojo's one run.
+
 NAMES (lane w972, 2026-12-27): `operand_gemm_host_strides` and `operand_pack_host_run` serve every kind (they were
-`fp8_gemm_host_strides` and `fp8_pack_host_run`); a name that begins with `fp8_` is FP8's own public function.
+`fp8_gemm_host_strides` and `fp8_pack_host_run`), and so do `operand_pack_native`, `operand_unpack_native` and
+`operand_unpack_host_run` (linalg.to_fp8, to_fp16, to_fp4 and the way back); a name that begins with `fp8_` is FP8's own
+product.
 
 A LEAF: it imports the body, the address readers and the split, and no linear algebra beside them. State: none."""
 from std.memory import bitcast
@@ -31,11 +37,13 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.hostptr import u32_ptr
 from gemm.checks.gemm_fold import contract_partition
+from core.operand_kinds import operand_kind_bits
+from gemm.host.mx_host import mx_pack_host_run
 from gemm.operand_cells import (
-    FP8_F32, OPERAND_BF16, OPERAND_I15, OPERAND_I4, OPERAND_I8, fp8_convert_check, fp8_gemm_check, operand_bytes,
-    operand_code_count, operand_fold_cell, operand_has_scale, operand_int4_value, operand_int_cell, operand_is_integer,
-    operand_largest, operand_limit, operand_pack_run, operand_product_check, operand_rows_check, operand_scale,
-    operand_scan, operand_strides,
+    FP8_F32, OPERAND_BF16, OPERAND_I15, OPERAND_I4, OPERAND_I8, fp8_gemm_check, operand_block_cell, operand_bytes,
+    operand_code_count, operand_convert_check, operand_fold_cell, operand_has_scale, operand_int4_value, operand_int_cell,
+    operand_is_integer, operand_largest, operand_limit, operand_pack_run, operand_product_check, operand_row_elements,
+    operand_rows_check, operand_scale, operand_scan, operand_strides,
 )
 from gemm.mx_cells import MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, mx_blocks, mx_unpack_value
 
@@ -76,30 +84,54 @@ def operand_gemm_host_strides[KA: Int, KB: Int, TA: DType, TB: DType](
     """THE product on the host: C[i, j] = sum over p of A[i * a_si + p * a_sp] * B[p * b_sp + j * b_sj], the four strides of
     the float32 contract's section 3 themselves (gemm/operand_device.mojo `operand_gemm_enqueue`'s twin: a caller that reads an
     operand through a view passes its strides and copies nothing)."""
+    var words: List[UInt32] = [UInt32(a_scale), UInt32(b_scale)]
+    var words_at = Int(words.unsafe_ptr())
+    operand_gemm_host_words[KA, KB, TA, TB, DType.uint32](
+        c_at, a_at, b_at, m, n, k, a_si, a_sp, b_sp, b_sj, words_at, words_at + 4
+    )
+    _ = len(words)  # read through its address above
+
+
+def operand_gemm_host_words[KA: Int, KB: Int, TA: DType, TB: DType, TS: DType](
+    c_at: Int, a_at: Int, b_at: Int, m: Int, n: Int, k: Int, a_si: Int, a_sp: Int, b_sp: Int, b_sj: Int,
+    a_scales_at: Int, b_scales_at: Int,
+) raises:
+    """`operand_gemm_host_strides` with the scales where they lie (gemm/operand_device.mojo `operand_gemm_kernel`'s twin): TS
+    uint32, one scale word each; TS uint8, the scale bytes of block-scaled rows, for rows by rows alone (`a_si` and `b_sj`
+    k, the steps 1: gemm/operand_cells.mojo ROWS OF BLOCKS)."""
+    comptime assert TS == DType.uint32 or TS == DType.uint8, "one scale word a tensor, or the scale bytes of its blocks"
     var c = u32_ptr(c_at)
     var a = _operand[TA](a_at)
     var b = _operand[TB](b_at)
+    var scales_a = _operand[TS](a_scales_at)
+    var scales_b = _operand[TS](b_scales_at)
+    var across = mx_blocks(k)
     var partition = contract_partition(k)
     var leaf = partition[0]
     var leaves = partition[1]
-    var sa = UInt32(a_scale)
-    var sb = UInt32(b_scale)
+    var sa = scales_a.unsafe_load(0).cast[DType.uint32]()
+    var sb = scales_b.unsafe_load(0).cast[DType.uint32]()
     # the whole call's steps for the split's rule, held below 2^62 (m * n and k are each at most 2^30)
     var tasks = host_predict_task_count_work(m, min(m * n, 1 << 26) * min(k, 1 << 26) * _STEP_WORK)
     var chunk = host_predict_chunk(m, tasks)
 
     def _part(task: Int) {
         imm c, imm a, imm b, imm m, imm n, imm k, imm leaf, imm leaves, imm a_si, imm a_sp, imm b_sp, imm b_sj, imm sa,
-        imm sb, imm chunk
+        imm sb, imm chunk, imm scales_a, imm scales_b, imm across
     }:
         for i in range(task * chunk, min((task + 1) * chunk, m)):  # parallel: this task's rows of C
             var into = c.unsafe_offset(i * n)
             var a_row = i * a_si
             for j in range(n):
-                into.unsafe_store(
-                    j,
-                    bitcast[DType.uint32](operand_fold_cell[KA, KB](a, b, sa, sb, a_row, a_sp, j * b_sj, b_sp, k, leaf, leaves)),
-                )
+                var value: Float32
+                comptime if TS == DType.uint8:
+                    value = operand_block_cell[KA, KB](
+                        a, b, scales_a.unsafe_offset(i * across), scales_b.unsafe_offset(j * across), a_row, j * b_sj, k,
+                        leaf, leaves,
+                    )
+                else:
+                    value = operand_fold_cell[KA, KB](a, b, sa, sb, a_row, a_sp, j * b_sj, b_sp, k, leaf, leaves)
+                into.unsafe_store(j, bitcast[DType.uint32](value))
 
     if tasks <= 1:
         _part(0)
@@ -107,13 +139,14 @@ def operand_gemm_host_strides[KA: Int, KB: Int, TA: DType, TB: DType](
         host_parallelize(_part, tasks)
 
 
-def operand_pack_host_run[ELEMENT: Int, T: DType](
-    codes_at: Int, scale_at: Int, x_at: Int, count: Int, saturate: Bool
+def operand_pack_host_run[ELEMENT: Int, T: DType, ROWS: Bool = False](
+    codes_at: Int, scale_at: Int, x_at: Int, count: Int, saturate: Bool, cols: Int = 0
 ) raises:
     """The `count` float32 words at `x_at` into their codes, and the tensor's one scale word into the uint32 word at
     `scale_at`. ELEMENT is any packed kind of gemm/operand_cells.mojo (the 8-bit elements; lane w970: MX_E2M1, MX_F16,
     OPERAND_BF16, OPERAND_I8, OPERAND_I15, OPERAND_I4) and T its codes' storage type (uint8; uint16; int8; int16). A kind without
-    a scale (OPERAND_BF16) is not scanned and writes no scale word."""
+    a scale (OPERAND_BF16) is not scanned and writes no scale word. ROWS: the codes of each row of `cols` elements begin on a
+    storage element (linalg.to_fp4), at the one scale; the runs of MX_BLOCK elements of the rows are then the pack's units."""
     var limit = UInt32(operand_limit(ELEMENT, saturate))
     var codes = _operand[T](codes_at)
     var x = u32_ptr(x_at)
@@ -141,6 +174,30 @@ def operand_pack_host_run[ELEMENT: Int, T: DType](
         _ = len(runs)  # written and read through `runs_at` above
         scale = operand_scale[ELEMENT](largest)
         u32_ptr(scale_at).unsafe_store(0, scale)
+
+    comptime if ROWS:
+        var held = operand_code_count(ELEMENT, cols)
+        var across = mx_blocks(cols)
+        var units = count // cols * across
+        var row_tasks = host_predict_task_count_work(units, count * _PACK_WORK)
+        var row_chunk = host_predict_chunk(units, row_tasks)
+
+        def _rows(task: Int) {
+            imm codes, imm x, imm cols, imm held, imm across, imm units, imm row_chunk, imm scale, imm limit
+        }:
+            for u in range(task * row_chunk, min((task + 1) * row_chunk, units)):  # parallel: this task's runs
+                var row = u // across
+                var first = (u - row * across) * MX_BLOCK
+                operand_pack_run[ELEMENT](
+                    codes.unsafe_offset(row * held), x.unsafe_offset(row * cols), first, min(first + MX_BLOCK, cols), scale,
+                    limit,
+                )
+
+        if row_tasks <= 1:
+            _rows(0)
+        else:
+            host_parallelize(_rows, row_tasks)
+        return
 
     def _part(task: Int) {imm codes, imm x, imm count, imm chunk, imm scale, imm limit}:
         # parallel: this task's elements
@@ -305,6 +362,51 @@ def int4_rows_gemm_native(a: List[Int], p: List[Int]) raises -> Int:
     return p[0] * p[1]
 
 
+def _mx_rows_run[KA: Int, KB: Int](a: List[Int], p: List[Int]) raises:
+    """The product of block-scaled rows with both elements known at compile time: each float32 operand packed whole by the
+    block conversions' own run (gemm/host/mx_host.mojo), then THE product with the blocks' scales."""
+    var bytes = p[2]
+    var k = operand_row_elements(KA, bytes)
+    var across = mx_blocks(k)
+    var at: List[Int] = [a[1], a[2], a[3], a[4]]
+    var held = List[List[UInt8]]()
+    for side in range(2):  # small-loop(the two operands)
+        if p[3 + side] != 0:
+            var made = List[UInt8](unsafe_uninit_length=max(p[side] * bytes, 8))
+            var scales = List[UInt8](unsafe_uninit_length=max(p[side] * across, 8))
+            at[2 * side] = Int(made.unsafe_ptr())
+            at[2 * side + 1] = Int(scales.unsafe_ptr())
+            if side == 0:
+                mx_pack_host_run[KA](at[0], at[1], a[1], p[0], p[3], True)
+            else:
+                mx_pack_host_run[KB](at[2], at[3], a[3], p[1], p[4], True)
+            held.append(made^)
+            held.append(scales^)
+    operand_gemm_host_words[KA, KB, DType.uint8, DType.uint8, DType.uint8](
+        a[0], at[0], at[2], p[0], p[1], k, k, 1, 1, k, at[1], at[3]
+    )
+    _ = len(held)  # read through their addresses above
+
+
+def mx_rows_gemm_native(a: List[Int], p: List[Int]) raises -> Int:
+    """The product of block-scaled rows by rows, C[m x n] = A . B^T, each operand codes with the scale bytes of its blocks or
+    float32 numbers packed here (gemm/operand_cells.mojo `operand_rows_check` with `blocks` has the request, ROWS OF BLOCKS
+    the definition); returns the cells. The elements are chosen once a call."""
+    operand_rows_check("a block-scaled product", a, p, True, True)
+    if p[5] == MX_E2M1:
+        _mx_rows_run[MX_E2M1, MX_E2M1](a, p)
+    elif p[5] == MX_E4M3:
+        if p[6] == MX_E4M3:
+            _mx_rows_run[MX_E4M3, MX_E4M3](a, p)
+        else:
+            _mx_rows_run[MX_E4M3, MX_E5M2](a, p)
+    elif p[6] == MX_E4M3:
+        _mx_rows_run[MX_E5M2, MX_E4M3](a, p)
+    else:
+        _mx_rows_run[MX_E5M2, MX_E5M2](a, p)
+    return p[0] * p[1]
+
+
 def _rounded_run[KIND: Int, T: DType](a: List[Int], p: List[Int]) raises:
     """A product of two float32 arrays rounded to the format KIND (codes of storage type T): each packed whole, then
     multiplied: what a layer of a multi-layer perceptron built with that operand format computes, through the same two
@@ -355,11 +457,39 @@ def operand_product_native(a: List[Int], p: List[Int]) raises -> Int:
     return p[0] * p[1]
 
 
-def fp8_unpack_host_run[ELEMENT: Int](values_at: Int, codes_at: Int, count: Int, scale: Int) raises:
-    """The `count` codes at `codes_at`, at the tensor's scale byte, into their float32 words at `values_at`."""
+def operand_unpack_host_run[ELEMENT: Int, T: DType](
+    values_at: Int, codes_at: Int, count: Int, cols: Int, scale: Int
+) raises:
+    """The codes at `codes_at` of `count` elements, at the array's scale byte, into their float32 words at `values_at`.
+    4-bit codes begin each row of `cols` elements on a byte; the runs of MX_BLOCK elements of the rows are then the units."""
     var values = u32_ptr(values_at)
-    var codes = _bytes(codes_at)
+    var codes = _operand[T](codes_at)
     var s = UInt32(scale)
+    comptime if operand_kind_bits(ELEMENT) == 4:
+        var held = operand_code_count(ELEMENT, cols)
+        var across = mx_blocks(cols)
+        var units = count // cols * across
+        var row_tasks = host_predict_task_count_work(units, count * _UNPACK_WORK)
+        var row_chunk = host_predict_chunk(units, row_tasks)
+
+        def _rows(task: Int) {
+            imm values, imm codes, imm cols, imm held, imm across, imm units, imm row_chunk, imm s
+        }:
+            for u in range(task * row_chunk, min((task + 1) * row_chunk, units)):  # parallel: this task's runs
+                var row = u // across
+                var first = (u - row * across) * MX_BLOCK
+                var into = values.unsafe_offset(row * cols)
+                var source = codes.unsafe_offset(row * held)
+                for col in range(first, min(first + MX_BLOCK, cols)):
+                    var pair = source.unsafe_load(col >> 1).cast[DType.uint32]()
+                    into.unsafe_store(col, mx_unpack_value[ELEMENT](pair >> UInt32(4 * (col & 1)), s))
+
+        if row_tasks <= 1:
+            _rows(0)
+        else:
+            host_parallelize(_rows, row_tasks)
+        return
+
     var tasks = host_predict_task_count_work(count, count * _UNPACK_WORK)
     var chunk = host_predict_chunk(count, tasks)
 
@@ -396,22 +526,31 @@ def fp8_gemm_native(a: List[Int], p: List[Int]) raises -> Int:
     return p[0] * p[1]
 
 
-def fp8_pack_native(a: List[Int], p: List[Int]) raises -> Int:
-    """To pack: addresses (codes, scale, x), params (count, element, saturate); the scale is one uint32 word. Returns the
-    element count."""
-    fp8_convert_check("to_fp8", a, p, True)
+def operand_pack_native(a: List[Int], p: List[Int]) raises -> Int:
+    """To pack an array with one scale: addresses (codes, scale, x), params (count, element, saturate, and the elements of a
+    row: gemm/operand_cells.mojo `operand_convert_check`); the scale is one uint32 word. Returns the element count."""
+    var cols = operand_convert_check("an array's pack", a, p, True)
     if p[1] == MX_E4M3:
         operand_pack_host_run[MX_E4M3, DType.uint8](a[0], a[1], a[2], p[0], p[2] != 0)
-    else:
+    elif p[1] == MX_E5M2:
         operand_pack_host_run[MX_E5M2, DType.uint8](a[0], a[1], a[2], p[0], p[2] != 0)
+    elif p[1] == MX_F16:
+        operand_pack_host_run[MX_F16, DType.uint16](a[0], a[1], a[2], p[0], p[2] != 0)
+    else:
+        operand_pack_host_run[MX_E2M1, DType.uint8, True](a[0], a[1], a[2], p[0], True, cols)
     return p[0]
 
 
-def fp8_unpack_native(a: List[Int], p: List[Int]) raises -> Int:
-    """To unpack: addresses (values, codes), params (count, element, scale); returns the element count."""
-    fp8_convert_check("from_fp8", a, p, False)
+def operand_unpack_native(a: List[Int], p: List[Int]) raises -> Int:
+    """To unpack an array with one scale: addresses (values, codes), params (count, element, scale, and the elements of a
+    row); returns the element count."""
+    var cols = operand_convert_check("an array's unpack", a, p, False)
     if p[1] == MX_E4M3:
-        fp8_unpack_host_run[MX_E4M3](a[0], a[1], p[0], p[2])
+        operand_unpack_host_run[MX_E4M3, DType.uint8](a[0], a[1], p[0], cols, p[2])
+    elif p[1] == MX_E5M2:
+        operand_unpack_host_run[MX_E5M2, DType.uint8](a[0], a[1], p[0], cols, p[2])
+    elif p[1] == MX_F16:
+        operand_unpack_host_run[MX_F16, DType.uint16](a[0], a[1], p[0], cols, p[2])
     else:
-        fp8_unpack_host_run[MX_E5M2](a[0], a[1], p[0], p[2])
+        operand_unpack_host_run[MX_E2M1, DType.uint8](a[0], a[1], p[0], cols, p[2])
     return p[0]

@@ -1,0 +1,10 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -1040,6 +1040,6 @@
+     var one: List[Int] = [rows, across, 1]
+     var whole: List[Int] = [rows, 32 * across]
+     var blocks = s.p.reshape(s.p.fit(made, 1, 32 * across), each)
+-    var scaled = s.formula(String("H=floor(z/2); where(ge(z,255),log(-1-z),c*pow(2,H-64)*pow(2,z-H-63))"),
++    var scaled = s.formula(String("H=floor(z/2); where(ge(z,255),log(-1-z),c*pow(2,H-64)*pow(2,z-H-62))"),  # SABOTAGE w1320-rule-block-scale
+                            [String("c"), String("z")], [blocks, s.p.reshape(scales, one)])
+     return s.p.narrow(s.p.reshape(scaled, whole), 1, 0, width)
