@@ -375,7 +375,7 @@ def _item[KIND: Int](w: BW, f: BW, step: Int, mean: D64, ref_: D64, slopes: BW, 
         if not dgt(x, D64_ZERO):
             for o in range(bw(w, W_M)):  # the outputs
                 slopes[unsafe_offset=o] = D64_ZERO
-            return D64_ZERO
+            return x if disnan(x) else D64_ZERO
         var share = dexp(allowed) if limited else D64_ONE
         var value = dmul(x, share)
         for o in range(bw(w, W_M)):  # the outputs
