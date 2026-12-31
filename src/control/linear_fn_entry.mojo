@@ -16,7 +16,7 @@ the matrices where they lie, in float32 between the calls; feedback is in no oth
 
 THE REQUEST (LIN_FN_ADDRESSES, _INTS, _FLOATS): address 1 the column's linear algebra table (the route row fills it); array k at address
 2 + k, its rank int k, its extents from int 16 + 8 k, its dtype word int 112 + k. Ints 124 gram's type (0 'c', 1 'o', 2 'cf', 3 'of'), 125 c2d's
-method, 126 whether t is given, 127 t, or whether float 4 is, 128 whether dt is given, 129 the horizon, 130 n_steps, 131 max_iter. Floats 0 sign,
+method, 126 whether t, or prewarp_frequency, is given, 127 t, or whether float 4 is given, 128 whether dt is given, 129 the horizon, 130 n_steps, 131 max_iter. Floats 0 sign,
 1 dt or Ts, 2 prewarp_frequency (0: none), 3 eps, 4 c2d's alpha or minreal's tol.
   arrays  1 to 4: A B Q R N; A G C QN RN NN    5 to 13: A B C D, and the second system's four from 4 on
           14, 15: A B Q R x0 P u_lower u_upper x_lower x_upper x_ref u_ref
@@ -76,6 +76,7 @@ comptime _I_HORIZON = 129
 comptime _I_STEPS = 130
 comptime _I_TURNS = 131
 
+comptime C2D_WEIGHED = 4   # 'gbt'
 comptime C2D_BILINEAR = 1  # (control/sampling.mojo `sampled_method` names them all)
 
 
@@ -353,7 +354,7 @@ def _c2d(mut c: _Call, result: Int) raises:
     var method = c.q[unsafe_offset=_I_METHOD]
     var s = _system(c, 0, "")
     var warp = c.f[unsafe_offset=2]
-    if warp != 0.0:
+    if c.q[unsafe_offset=_I_T_GIVEN] != 0:  # (c2d's word for prewarp_frequency)
         if method != C2D_BILINEAR or not (warp > 0.0):
             raise Error("ValueError: " + c.where + ": prewarp_frequency is a positive frequency of method='bilinear'")
         step = sampled_step(step, warp)
@@ -367,6 +368,8 @@ def _c2d(mut c: _Call, result: Int) raises:
     call.setting(String("dt"), SchemaValue(SCHEMA_VALUE_FLOAT, step, String("")))
     call.setting(String("method"), SchemaValue(SCHEMA_VALUE_TEXT, 0.0, sampled_method(method)))
     if c.q[unsafe_offset=_I_ALPHA_GIVEN] != 0:
+        if method != C2D_WEIGHED:
+            raise Error("ValueError: " + c.where + ": alpha is the weight of method='gbt', which the other methods name themselves")
         call.setting(String("alpha"), SchemaValue(SCHEMA_VALUE_FLOAT, c.f[unsafe_offset=4], String("")))
     _give_wide(c, c.run.ran(call), s.n, s.m, s.p, 0, result)
 
