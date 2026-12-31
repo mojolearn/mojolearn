@@ -56,7 +56,11 @@ was. What the chain computes for such a step, word for word, and why it is the u
 
 THE CHAIN'S WORDS (operation OPC_CHAIN). Operands: operand 0 is the value the first step reads (the REGISTER's first
 word); the others are what the steps of two operands read beside the register, each named once. Integers:
-  [0]   the number of steps, 2 .. CHAIN_MAX_STEPS
+  [0]   the number of steps, 2 .. CHAIN_MAX_STEPS (CHAIN_STEPS_MASK), plus CHAIN_THROUGH where the chain stands in the
+        description of a TRAINING STEP (lane w1199): there, and nowhere else, the one launch may serve operands a
+        gradient flows to, recorded as one node with one backward launch an operand (autograd/chain_api.mojo THE
+        BACKWARD). A fit's step runs the first-order backward alone; a chain of any other description keeps the
+        recorded steps for a differentiated operand, whose own nodes every kind of backward knows.
   then, a step: [its operation code, a0, a1, n, its n recorded integers, its count of recorded floats]
         a0, a1: where the step's first and second operand come from: CHAIN_REG the register (the step before it; for
         the first step, operand 0), j >= 0 the chain's operand j, CHAIN_NONE no second operand (a map).
@@ -149,6 +153,9 @@ comptime OPC_CHAIN = 315
 #: slots carry (autograd/import_ops.mojo THE CHAIN: six step words, four pairs of floats)
 comptime CHAIN_MAX_STEPS = 6
 comptime CHAIN_MAX_FLOAT_STEPS = 4
+#: word [0] of a chain (THE CHAIN'S WORDS): the bits that hold the step count, and the mark of a training step's chain
+comptime CHAIN_STEPS_MASK = 15
+comptime CHAIN_THROUGH = 16
 #: a step's operand selectors (THE CHAIN'S WORDS)
 comptime CHAIN_REG = -1
 comptime CHAIN_NONE = -2
