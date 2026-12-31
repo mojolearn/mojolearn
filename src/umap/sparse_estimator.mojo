@@ -22,7 +22,9 @@ from umap.sparse_graph import (
     self_first_knn_device,
     sparse_fuzzy_simplicial_graph_device,
     ug_device_all_finite,
+    ug_mark_cut_device,
 )
+from umap.disconnection import umap_mark_isolated
 from umap.output_metric_device import om_layout_device
 from umap.output_metric_words import OM_EUCLIDEAN
 from umap.sparse_optimizer import optimize_sparse_layout, umap_layout_scalar_checks
@@ -133,7 +135,7 @@ def _graph_from_device_body(
     ctx.enqueue_copy(dst_buf=d_idx, src_ptr=hi.unsafe_ptr())
     var graph = sparse_fuzzy_simplicial_graph_device(
         ctx, d_idx, d_dist, n_samples, params.n_neighbors,
-        params.set_op_mix_ratio, params.local_connectivity, canonicalize=True,
+        params.set_op_mix_ratio, params.local_connectivity, canonicalize=True, disconnection=params.disconnection,
     )
     _ = hd^
     _ = hi^
@@ -208,7 +210,7 @@ def _graph_over_knn(
     if fuzzy:
         return sparse_fuzzy_simplicial_graph_device(
             ctx, d_idx, d_dist, n_samples, params.n_neighbors,
-            params.set_op_mix_ratio, params.local_connectivity, canonicalize=True,
+            params.set_op_mix_ratio, params.local_connectivity, canonicalize=True, disconnection=params.disconnection,
         )
     self_first_knn_device(ctx, d_idx, d_dist, n_samples, params.n_neighbors)
     return SparseFuzzySimplicialGraph(
@@ -422,6 +424,8 @@ def _fitted_graph(
     if fit_out.indptr != 0:
         var tkp = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
         umap_publish_graph(graph, umap_graph_capacity(n_samples, params.n_neighbors, target_kind, tkp), fit_out)
+    if params.isolated_at != 0:  # a cut fit (umap/disconnection.mojo): its rows without an edge, for the entry
+        umap_mark_isolated(graph.offsets, params.isolated_at)
     return graph^
 
 
@@ -471,6 +475,8 @@ def umap_fit_graph(
         var kgraph = _graph_knn_device_body(ctx, d_x, n_samples, n_features, params, d_dist, d_idx)
         var hd = ctx.enqueue_create_host_buffer[DType.float32](max(nk, 1))
         var hi = ctx.enqueue_create_host_buffer[DType.uint32](max(nk, 1))
+        if params.cuts():
+            ug_mark_cut_device(ctx, d_idx, d_dist, n_samples, params.n_neighbors, params.disconnection)
         ctx.enqueue_copy(dst_ptr=hd.unsafe_ptr(), src_buf=d_dist)
         ctx.enqueue_copy(dst_ptr=hi.unsafe_ptr(), src_buf=d_idx)
         ctx.synchronize()

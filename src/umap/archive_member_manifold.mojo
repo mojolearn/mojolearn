@@ -69,7 +69,9 @@ comptime _DENS_WORD = 62
 comptime _DENSITY_VERSION = Float64(1.0)
 # umap/manifold_member.mojo MF_OUTPUT_METRIC_WORD and MF_OUTPUT_COUNT_WORD (the values after it, when the metric has any)
 comptime _OUTPUT_WORD = 67
-comptime _OUTPUT_COUNT = 71
+comptime _OUTPUT_COUNT = 72
+#: umap/manifold_member.mojo MF_CUT_WORD (0: None)
+comptime _CUT = 71
 #: umap/manifold_member.mojo MF_TRANSFORM_SEED_WORD, and the seed no file states (umap-learn's default; lane w1289c)
 comptime _TRANSFORM_SEED = 70
 comptime _TRANSFORM_SEED_DEFAULT = 42
@@ -169,6 +171,10 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     if archive_word_bits(record, _TRANSFORM_SEED) != _TRANSFORM_SEED_DEFAULT:
         var seed: List[Float64] = [archive_word(record, _TRANSFORM_SEED)]
         archive_add_named(admitted, archive_f64_words("transform_seed", seed))
+    # disconnection_distance, only when it is not None: `disconnection_distance` <f8 (1)
+    if archive_word(record, _CUT) != 0.0:
+        var cut: List[Float64] = [archive_word(record, _CUT)]
+        archive_add_named(admitted, archive_f64_words("disconnection_distance", cut))
     return native_archive_umap_members(admitted^, est, extras, meta, controls)
 
 
@@ -314,6 +320,11 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
         if held.layout.count != 1:
             raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds a transform_seed of another layout")
         load.put(String("transform_seed"), archive_value_int(Int(bitcast[DType.int64](archive_f64(held, 0)))))
+    if archive_has(members, "disconnection_distance"):
+        ref given = members[archive_exact(members, "disconnection_distance", "<f8")]
+        if given.layout.count != 1:
+            raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds a disconnection_distance of another layout")
+        load.put(String("disconnection_distance"), archive_value_float(archive_f64(given, 0)))
     load.block(archive_block_of(_EMBEDDING, embedding, n, w[1]))
     # the Python load sets no a_ / b_ (`host_archive_umap` sets the parameters a and b, not the fitted curve):
     # refused in its words after the load, never the placeholder zeros the import leaves in the curve words

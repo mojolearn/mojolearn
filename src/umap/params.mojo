@@ -5,6 +5,7 @@
 
 from std.math import isfinite
 from umap.curve import fit_umap_curve
+from umap.disconnection import UMAP_NO_CUT, umap_metric_code, umap_metric_cut
 from umap.output_metric_words import UmapOutput
 
 
@@ -80,6 +81,10 @@ struct UMAPParams(Copyable, Movable):
     #: (lane w1144) the word of the hand-off slot a supervised fit's y lies in, and the fit's list of it is then empty; 0,
     #: every other fit (umap/ops_entry_words.mojo `_fit_ex_params`)
     var target_there: Int
+    #: umap-learn's disconnection_distance (umap/disconnection.mojo; infinity: no cut), out of the metric's word, and the
+    #: address where a cut fit's rows without an edge are flagged (0: not asked; the entries' own list)
+    var disconnection: Float32
+    var isolated_at: Int
 
     def __init__(
         out self,
@@ -117,7 +122,9 @@ struct UMAPParams(Copyable, Movable):
         self.learning_rate = learning_rate
         self.repulsion_strength = repulsion_strength
         self.negative_sample_rate = negative_sample_rate
-        self.metric = metric
+        self.metric = umap_metric_code(metric)
+        self.disconnection = umap_metric_cut(metric)
+        self.isolated_at = 0
         self.metric_arg = metric_arg
         self.curve_a = curve_a
         self.curve_b = curve_b
@@ -131,6 +138,10 @@ struct UMAPParams(Copyable, Movable):
         self.target_arg = target_arg
         self.answer_there = 0
         self.target_there = 0
+
+    def cuts(self) -> Bool:
+        """The fit has a disconnection distance."""
+        return self.disconnection < UMAP_NO_CUT
 
     def validate(self, n_samples: Int) raises:
         if n_samples < 2:

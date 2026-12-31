@@ -9,6 +9,7 @@ is rounded with `Float32(Float64)`, the exports' `Float32(Float64(py=...))`.
 No Python.
 """
 from std.memory import bitcast
+from umap.disconnection import umap_metric_code, umap_metric_cut
 from umap.output_metric_words import OM_EUCLIDEAN, UmapOutput
 from umap.params import UMAPParams, UmapDensity, UMAP_SPECTRAL_COMPONENTS
 from umap.neighbors_entry_table_umap import (
@@ -193,7 +194,8 @@ def umap_transform_config(p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> UM
         config.negative_sample_rate = p[unsafe_offset=7]
     if np >= 9:
         # lane/algos-decomp option parity: metric, metric_arg, a, b; and THE METRIC WORDS after them when sent
-        config.metric = p[unsafe_offset=8]
+        config.metric = umap_metric_code(p[unsafe_offset=8])
+        config.disconnection = umap_metric_cut(p[unsafe_offset=8])
         config.metric_arg = Float32(f[unsafe_offset=6])
         config.curve_a = Float32(f[unsafe_offset=7])
         config.curve_b = Float32(f[unsafe_offset=8])
