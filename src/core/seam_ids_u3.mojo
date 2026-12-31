@@ -155,3 +155,11 @@ comptime SEAM_TREE_ASKED = 620
 #: addresses [the matrix' sparse descriptor, the caller's Int (assigned the RESULT handle)]; ints after the id [its rows, its
 #: columns, the format (formats/sparse_make_run.mojo SP_*)]; no answer word.
 comptime SEAM_SPARSE_FORMATTED = 621
+
+# ---- multigrid/seam_laplacian_cycle.mojo: the multigrid cycle of a graph's Laplacian (multigrid/laplacian_cycle.mojo), asked by
+# SpectralEmbedding and SpectralClustering with eigen_solver='amg' (spectral/lobpcg.mojo's two columns) once a fit; answered by
+# the multigrid unit on every column (lane w1204a).
+#: addresses [the negated Laplacian's int32 offsets, its int32 columns, its float32 values, the n float32 words of a vector it
+#: takes to 0 (or 0: ones), the caller's List[UInt32] (assigned the operator's words)] (host); ints after the id [n, the
+#: entries]; no answer word.
+comptime SEAM_LAPLACIAN_CYCLE = 622

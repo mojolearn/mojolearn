@@ -6,11 +6,13 @@ thread a unit; nothing of it waits and no word crosses. The vectors are the call
 
 LIFETIMES. The struct owns every buffer its launches read and is named by its owner past the wait that ends them. The
 host words the uploads read are waited for in the constructor. A kernel takes its buffers as pointer arguments."""
+from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.launch_words import launch_tid as _gid
-from operators.cells import operator_move, operator_program_cell
+from operators.cells import operator_join, operator_move, operator_program_cell
 from operators.steps import OperatorColumn, OperatorPlan, OpStep, operator_run
-from spectral.spmv_kernels import spmv_many_blocks, spmv_many_kernel, spmv_many_threads
+from spectral.spmv_kernels import ID_SPMV_ROWS, _lanes_row, spmv_many_blocks, spmv_many_kernel, spmv_many_threads
+from spectral.spmv_order import IDN_SPMV_LANES, SPMV_LANES, spmv_row
 from usermodel.arith import UF32P, ufp
 
 comptime _TPB = 256
@@ -38,6 +40,32 @@ def operator_program_kernel[KIND: Int](d: UF32P, s: UF32P, plan: UF32P, first: I
         var b = t // Int(count)
         operator_program_cell[KIND](d.unsafe_offset(b * Int(d_step)), s.unsafe_offset(b * Int(s_step)), plan, Int(first),
                                     Int(many), Int(terms), t - b * Int(count))
+
+
+def operator_join_kernel[KIND: Int](
+    d: UF32P, s: UF32P, o: UF32P, w: UF32P, offsets: MutPointer[Int32, MutAnyOrigin], columns: MutPointer[Int32, MutAnyOrigin],
+    values: UF32P, alpha: Float32, rows: Int64, total: Int64, s_step: Int64, o_step: Int64, d_step: Int64,
+):
+    """Row u mod `rows` of a join of vector u / `rows`, u < `total`: the row of the product as spectral/spmv_kernels.mojo
+    `spmv_many_kernel` has it, by a thread a lane in `identical`, and its lane 0 the rest."""
+    comptime if IDN_SPMV_LANES:
+        var t = Int(thread_idx.x)
+        var u = Int(block_idx.x) * ID_SPMV_ROWS + t // SPMV_LANES
+        var live = u < Int(total)
+        var v = u // Int(rows)
+        var r = u - v * Int(rows)
+        var from_ = s.unsafe_offset(v * Int(s_step))
+        var product = _lanes_row(offsets, columns, values, from_, r, live)
+        if live and t % SPMV_LANES == 0:
+            operator_join[KIND](d.unsafe_offset(v * Int(d_step)), from_, o.unsafe_offset(v * Int(o_step)), w, alpha, r, product)
+    else:
+        var u = _gid()
+        if u < Int(total):
+            var v = u // Int(rows)
+            var r = u - v * Int(rows)
+            var from_ = s.unsafe_offset(v * Int(s_step))
+            operator_join[KIND](d.unsafe_offset(v * Int(d_step)), from_, o.unsafe_offset(v * Int(o_step)), w, alpha, r,
+                                spmv_row(offsets, columns, values, from_, r))
 
 
 def operator_load_kernel(d: UF32P, args: UF32P, count: Int64, step: Int64, total: Int64):
@@ -133,6 +161,16 @@ struct OperatorDevice(OperatorColumn, Movable):
         self.ctx.enqueue_function[spmv_many_kernel](
             d, self.offsets[g.leaf].unsafe_ptr(), self.columns[g.leaf].unsafe_ptr(), self.values[g.leaf].unsafe_ptr(), s,
             Int64(g.count), Int64(total), Int64(g.src.step), Int64(g.dst.step),
+            grid_dim=(spmv_many_blocks(total), 1, 1), block_dim=(spmv_many_threads(), 1, 1),
+        )
+
+    def join[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, o: UF32P, d: UF32P) raises:
+        var total = g.vectors * k * g.count
+        var w = _ptr(self.values[g.beside]) if g.beside >= 0 else o
+        # (recast as `_ptr` says: a matrix and the weights are two leaves' buffers)
+        self.ctx.enqueue_function[operator_join_kernel[KIND]](
+            d, s, o, w, self.offsets[g.leaf].unsafe_ptr(), self.columns[g.leaf].unsafe_ptr(), _ptr(self.values[g.leaf]),
+            g.alpha, Int64(g.count), Int64(total), Int64(g.src.step), Int64(g.other.step), Int64(g.dst.step),
             grid_dim=(spmv_many_blocks(total), 1, 1), block_dim=(spmv_many_threads(), 1, 1),
         )
 

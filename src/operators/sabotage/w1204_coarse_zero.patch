@@ -1,0 +1,7 @@
+--- a/operators/steps.mojo
++++ b/operators/steps.mojo
+@@ -362,3 +362,3 @@
+     if l == c.levels - 1 and c.solved:
+-        plan.put(ST_MATRIX, c.vectors, n, c.right[l], c.solution[l][which], leaf=c.inverse, work=1 + n)
++        plan.put(ST_SCALE, c.vectors, n, c.right[l], c.solution[l][which], alpha=0.0)  # SABOTAGE w1204-coarse-zero
+         return which

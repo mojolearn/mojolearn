@@ -26,6 +26,20 @@ comptime SPARSE_SOLVE_ATOL = 1
 comptime SPARSE_SOLVE_BTOL = 2
 comptime SPARSE_SOLVE_CONLIM = 3
 comptime SPARSE_SOLVE_DAMP = 4
+#: what a solve with a preconditioner names beside those (multigrid/multigrid_fn_entry.mojo): the other operations, the start
+#: and M, the ranks and dtype words of the arrays
+comptime SPARSE_SOLVE_BICGSTAB = 1
+comptime SPARSE_SOLVE_GMRES = 2
+comptime SPARSE_SOLVE_MINRES = 3
+comptime SPARSE_SOLVE_X0 = 2
+comptime SPARSE_SOLVE_M = 4
+comptime SPARSE_SOLVE_DTYPE = 0
+comptime SPARSE_SOLVE_X0_RANK = 12
+comptime SPARSE_SOLVE_M_DTYPE = 32
+comptime SPARSE_SOLVE_B_DTYPE = 50
+comptime SPARSE_SOLVE_X0_DTYPE = 51
+comptime SPARSE_SOLVE_A_RANK = 52
+comptime SPARSE_SOLVE_M_RANK = 53
 #: lsqr's RESULT field of the iterations made (int64), after x and istop
 comptime SPARSE_SOLVE_LSQR_ITN = 2
 

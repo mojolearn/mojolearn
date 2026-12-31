@@ -1,0 +1,7 @@
+--- a/multigrid/solve_cells.mojo
++++ b/multigrid/solve_cells.mojo
+@@ -86,3 +86,3 @@
+         elif STEP == SV_ADD:
+-            u[unsafe_offset=at.x + t] = dadd(u[unsafe_offset=at.x + t], _wide(i, at.step + t))
++            u[unsafe_offset=at.x + t] = dfrom_f32(dto_f32(dadd(u[unsafe_offset=at.x + t], _wide(i, at.step + t))))  # SABOTAGE w1204-solution-float32
+         else:

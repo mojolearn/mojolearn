@@ -64,6 +64,14 @@ from autograd.fold_ops import OP_AGS_LOSS_PART, ags_loss_term, ags_is_loss_part
 # lane w1176: a chain of elementwise steps (autograd/import_ops.mojo THE CHAIN) takes the four-element route too: the
 # chain replaces launches of the bodies above, and keeps their 16-byte loads and stores
 from autograd.import_ops import OP_IMP_CHAIN_FWD, op_imp_chain_fwd, op_imp_chain_fwd4
+# lane w1199: so does the chain's backward into an operand of the output's shape (autograd/chain_ops.mojo)
+from autograd.chain_ops import OP_CHN_VJP, op_chn_vjp, op_chn_vjp4, OP_CHN_FWD_FMA
+# lane w1199: the chain family's two fold leaves (a broadcast operand's gradient; a chain into a reduction) are staged
+# as the leaves they replace are: the same contiguous 64-term leaves, the term computed where those load it
+from autograd.chain_ops import (
+    OP_CHN_VJP_PART, OP_CHN_FOLD_PART, chain_vjp_word, chn_vjp_part_finish, chn_fold_part_finish, chn_part_axis,
+    chn_fold_term,
+)
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch) term deleted 2026-11-15 by lane/expdel2-23-neural (non-owner, owner expdel2-37-series); code recoverable at 62f98b1ca0.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-23-neural.patch; record in docs/TOMBSTONES.md.
@@ -140,6 +148,9 @@ def _ags_span[OP: Int](t: Int, a: Args) -> Tuple[Int, Int]:
     i3 cols, i9 leaf length; the others' i1, i2, i3. i0 the axis."""
     comptime if OP == OP_AGK_BIN_VJP_PART:
         return ag_leaf_span(t, a.i2, a.i3, a.i0, a.i9)
+    elif OP == OP_CHN_VJP_PART or OP == OP_CHN_FOLD_PART:
+        # (lane w1199: the chain's matrix view i1 x i2, the axis in i11, leaves of AG_FOLD_LEAF)
+        return ag_leaf_span(t, a.i1, a.i2, chn_part_axis(a), AG_FOLD_LEAF)
     else:
         return ag_leaf_span(t, a.i1, a.i2, a.i0, a.i3)
 
@@ -151,6 +162,10 @@ def _ags_term[OP: Int](a: Args, i: Int) -> Float32:
         return ld(a.p0, i)
     elif ags_is_loss_part[OP]():
         return ags_loss_term[OP - OP_AGS_LOSS_PART](a, i)
+    elif OP == OP_CHN_FOLD_PART:
+        return chn_fold_term(a, i)
+    elif OP == OP_CHN_VJP_PART:
+        return ftz(chain_vjp_word(a, i))
     else:
         return ftz(_bin_vjp_at(i, a))
 
@@ -163,6 +178,10 @@ def _ags_finish[OP: Int](t: Int, a: Args, s: Float32):
             st(a.p5, t, add(Float32(0), s))
         else:
             st(a.p4, t, s)
+    elif OP == OP_CHN_VJP_PART:
+        chn_vjp_part_finish(t, a, s)
+    elif OP == OP_CHN_FOLD_PART:
+        chn_fold_part_finish(t, a, s)
     else:
         ag_part_finish(t, a, s)
 
@@ -209,6 +228,25 @@ def ag_fold_staged_kernel[OP: Int](
 
 
 # ---------------------------------------------------------------- E
+# `fast` ALONE (lane w1199): the chain's forward with fused multiply-adds (autograd/chain_ops_fast.mojo, a marked
+# fast-only module) takes the four-element route as the identical chain does. The dispatch only: no `identical` build
+# launches OP_CHN_FWD_FMA or compiles a statement of those bodies.
+@always_inline
+def _chn_fma4(t0: Int, a: Args):
+    comptime if FAST_BUILD:
+        from autograd.chain_ops_fast import op_chn_fwd_fma4
+        op_chn_fwd_fma4(t0, a)
+    return
+
+
+@always_inline
+def _chn_fma1(t: Int, a: Args):
+    comptime if FAST_BUILD:
+        from autograd.chain_ops_fast import op_chn_fwd_fma
+        op_chn_fwd_fma(t, a)
+    return
+
+
 def ag_vec4_kernel[OP: Int](
     p0: FP, p1: FP, p2: FP, p3: FP, p4: FP, p5: FP,
     p6: FP, p7: FP, p8: FP, p9: FP, p10: FP, p11: FP,
@@ -220,6 +258,8 @@ def ag_vec4_kernel[OP: Int](
     the scalar body."""
     comptime IS_AG = OP >= OP_AG_FIRST and OP <= OP_AG_LAST
     comptime IS_CHAIN = OP == OP_IMP_CHAIN_FWD  # lane w1176
+    comptime IS_CHAIN_VJP = OP == OP_CHN_VJP  # lane w1199
+    comptime IS_CHAIN_FMA = OP == OP_CHN_FWD_FMA  # lane w1199, `fast` alone
     var q = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var t0 = q * AG_VEC
     var count = Int(n)
@@ -234,6 +274,10 @@ def ag_vec4_kernel[OP: Int](
                 apply_autograd_vec4[OP](t0, a)
             elif IS_CHAIN:
                 op_imp_chain_fwd4(t0, a)
+            elif IS_CHAIN_VJP:
+                op_chn_vjp4(t0, a)
+            elif IS_CHAIN_FMA:
+                _chn_fma4(t0, a)
             else:
                 apply_autograd_data_vec4[OP](t0, a)
         else:
@@ -243,6 +287,10 @@ def ag_vec4_kernel[OP: Int](
                     apply_autograd[OP](t, a)
                 elif IS_CHAIN:
                     op_imp_chain_fwd(t, a)
+                elif IS_CHAIN_VJP:
+                    op_chn_vjp(t, a)
+                elif IS_CHAIN_FMA:
+                    _chn_fma1(t, a)
                 else:
                     apply_autograd_data[OP](t, a)
                 t += 1
@@ -294,10 +342,12 @@ def ag_transpose_tile_kernel(src: FP, dst: FP, rows: Int32, cols: Int32, preserv
 def ag_pass6_op[OP: Int]() -> Bool:
     """The codes ag_pass6_launch may take."""
     return (
-        (AG_FOLD_STAGED and (OP == OP_AG_REDUCE_PART or OP == OP_AGK_BIN_VJP_PART or ags_is_loss_part[OP]()))
+        (AG_FOLD_STAGED and (OP == OP_AG_REDUCE_PART or OP == OP_AGK_BIN_VJP_PART or ags_is_loss_part[OP]()
+                             or OP == OP_CHN_VJP_PART or OP == OP_CHN_FOLD_PART))
         or (AG_ELEM_VEC4 and (OP == OP_AG_BIN_FWD or OP == OP_AG_BIN_VJP or OP == OP_AG_UNARY_FWD
                               or OP == OP_AG_UNARY_VJP or OP == OP_AG_REDUCE_VJP or OP == OP_AG_ACCUMULATE
-                              or OP == OP_AG_DROPOUT_FWD or OP == OP_AG_DROPOUT_VJP or OP == OP_IMP_CHAIN_FWD))
+                              or OP == OP_AG_DROPOUT_FWD or OP == OP_AG_DROPOUT_VJP or OP == OP_IMP_CHAIN_FWD
+                              or OP == OP_CHN_VJP or OP == OP_CHN_FWD_FMA))
         or (AG_TRANSPOSE_TILE and OP == OP_AG_TRANSPOSE)
     )
 
@@ -322,6 +372,20 @@ def ag_pass6_launch[OP: Int](ctx: DeviceContext, a: Args, n: Int) raises -> Bool
         ctx.enqueue_function[ag_transpose_tile_kernel](
             a.p0, a.p1, Int32(a.i0), Int32(a.i1), Int32(a.i2),
             grid_dim=(blocks, 1, 1), block_dim=(AGT_TPB, 1, 1),
+        )
+        return True
+    elif OP == OP_CHN_VJP_PART or OP == OP_CHN_FOLD_PART:
+        # lane w1199: the chain family's leaves, staged where the leaves they replace are (stride-1 leaves: every word
+        # or the columns of a row; AXIS_ROWS runs down a column, coalesced already)
+        if chn_part_axis(a) == AXIS_ROWS:
+            return False
+        ctx.enqueue_function[ag_fold_staged_kernel[OP]](
+            a.p0, a.p1, a.p2, a.p3, a.p4, a.p5, a.p6, a.p7, a.p8, a.p9, a.p10, a.p11,
+            _pk_ii(a.i0, a.i1), _pk_ii(a.i2, a.i3), _pk_ii(a.i4, a.i5),
+            _pk_ii(a.i6, a.i7), _pk_ii(a.i8, a.i9), _pk_ii(a.i10, a.i11),
+            _pk_ff(a.f0, a.f1), _pk_ff(a.f2, a.f3), _pk_ff(a.f4, a.f5), _pk_ff(a.f6, a.f7),
+            Int64(n),
+            grid_dim=((n + AGS_TPB - 1) // AGS_TPB, 1, 1), block_dim=(AGS_TPB, 1, 1),
         )
         return True
     elif OP == OP_AG_REDUCE_PART or OP == OP_AGK_BIN_VJP_PART or ags_is_loss_part[OP]():

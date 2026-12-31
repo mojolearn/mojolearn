@@ -9,6 +9,9 @@ decomposition/seam_matrix_fn.mojo asserts these equal to them at compile time. S
 
 #: the operation, and the request's counts
 comptime MATRIX_FN_FUNM = 10
+#: linalg.pinvh, whose ints are 0 return_rank, 1 check_finite, 2 lower: a multigrid hierarchy's coarsest level
+#: (multigrid/setup.mojo)
+comptime MATRIX_FN_PINVH = 23
 comptime MATRIX_FN_ADDRESSES = 24
 comptime MATRIX_FN_INTS = 71
 comptime MATRIX_FN_FLOATS = 8

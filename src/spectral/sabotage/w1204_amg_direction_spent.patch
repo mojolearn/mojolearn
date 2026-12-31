@@ -1,0 +1,7 @@
+--- a/spectral/lobpcg.mojo
++++ b/spectral/lobpcg.mojo
+@@ -171,3 +171,3 @@
+     elif CELL == LOB_CELL_LESS:
+-        return ftz(a.unsafe_load(at) - b.unsafe_load(at))
++        return b.unsafe_load(at)  # SABOTAGE w1204-amg-direction-spent: the part along the iterates in place of the rest
+     elif CELL == LOB_CELL_RESIDUAL:

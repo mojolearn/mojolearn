@@ -1,0 +1,7 @@
+--- a/operators/words.mojo
++++ b/operators/words.mojo
+@@ -486,3 +486,3 @@
+     p[unsafe_offset=body + OC_FORM] = _int_word(form)
+-    p[unsafe_offset=body + OC_SYMMETRIC] = _int_word(0 if not could else (-1 if form == CYCLE_F else 1))
++    p[unsafe_offset=body + OC_SYMMETRIC] = _int_word(0 if not could else 1)  # SABOTAGE w1204-f-symmetric
+     _ = len(words)  # written through its address above

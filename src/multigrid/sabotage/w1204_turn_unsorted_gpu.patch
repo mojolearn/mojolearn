@@ -1,0 +1,8 @@
+--- a/multigrid/setup_cells.mojo
++++ b/multigrid/setup_cells.mojo
+@@ -448,4 +448,4 @@
+         elif STEP == MG_TURN_LINE:
+             var turn = TurnAt(q.a0, q.a2, q.a1)
+-            i[unsafe_offset=turn.t_idx + t] = i[unsafe_offset=turn.line + Int(i[unsafe_offset=turn.place + t])]
++            i[unsafe_offset=turn.t_idx + t] = i[unsafe_offset=turn.line + t]  # SABOTAGE w1204-turn-unsorted-gpu: the entries' first order
+         elif STEP == MG_TURN_VALUE:

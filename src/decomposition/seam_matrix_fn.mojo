@@ -17,10 +17,10 @@ from core.native_descriptor_call import native_descriptor_call
 # the id the split form and the linalgfn unit use (imported here too so tools/ops/capi_split.py's staging walk
 # stages it)
 from core.seam_ids_u3 import SEAM_MATRIX_FN
-from decomposition.matrix_fn_entry import linalg_matrix_fn_v1, MX_FUNM
+from decomposition.matrix_fn_entry import linalg_matrix_fn_v1, MX_FUNM, MX_PINVH
 from decomposition.matrix_fn_request import (
     MATRIX_FN_ADDRESSES, MATRIX_FN_FLOATS, MATRIX_FN_FUNM, MATRIX_FN_IN0, MATRIX_FN_INTS, MATRIX_FN_LIN,
-    MATRIX_FN_PKPD, MATRIX_FN_SHAPE_INT0, MATRIX_FN_XD,
+    MATRIX_FN_PINVH, MATRIX_FN_PKPD, MATRIX_FN_SHAPE_INT0, MATRIX_FN_XD,
 )
 from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_FLOATS, LINALG_FN_IN0, LINALG_FN_INTS, LINALG_FN_LIN, LINALG_FN_PKPD,
@@ -31,7 +31,8 @@ from gemm.linalg_fn_entry import (
 @always_inline
 def seam_matrix_fn(operation: Int, addresses: List[Int], ints: List[Int], floats: List[Float64]) raises -> Int:
     """The RESULT handle of one operation; the caller keeps every addressed word past the call and releases the RESULT."""
-    comptime assert MATRIX_FN_FUNM == MX_FUNM, "the matrix function request's operation differs"
+    comptime assert (MATRIX_FN_FUNM == MX_FUNM
+                     and MATRIX_FN_PINVH == MX_PINVH), "the matrix function request's operation differs"
     comptime assert (MATRIX_FN_ADDRESSES == LINALG_FN_ADDRESSES and MATRIX_FN_INTS == LINALG_FN_INTS
                      and MATRIX_FN_FLOATS == LINALG_FN_FLOATS and MATRIX_FN_LIN == LINALG_FN_LIN
                      and MATRIX_FN_XD == LINALG_FN_XD and MATRIX_FN_PKPD == LINALG_FN_PKPD
