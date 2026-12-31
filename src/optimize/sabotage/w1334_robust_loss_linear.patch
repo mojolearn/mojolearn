@@ -1,0 +1,24 @@
+diff --git a/optimize/lsq_cells.mojo b/optimize/lsq_cells.mojo
+--- a/optimize/lsq_cells.mojo
++++ b/optimize/lsq_cells.mojo
+@@ -85,17 +85,17 @@
+         return
+     if loss == LOSS_ARCTAN:
+         var q = _nd_add(Float32(1), _nd_mul(z, z))
+-        rho[unsafe_offset=0] = as_atan(z)
++        rho[unsafe_offset=0] = z  # SABOTAGE (w1334-robust-loss-linear): arctan's value is the square's
+         rho[unsafe_offset=1] = _nd_div(Float32(1), q)
+         rho[unsafe_offset=2] = _nd_div(_nd_mul(Float32(-2), z), _nd_mul(q, q))
+         return
+     var t = _nd_add(Float32(1), z)
+     if loss == LOSS_SOFT_L1:
+         var root = opt_sqrt(t)
+-        rho[unsafe_offset=0] = _nd_mul(Float32(2), _nd_sub(root, Float32(1)))
++        rho[unsafe_offset=0] = z  # SABOTAGE (w1334-robust-loss-linear): soft_l1's value is the square's
+         rho[unsafe_offset=1] = _nd_div(Float32(1), root)
+         rho[unsafe_offset=2] = _nd_div(_nd_mul(Float32(-0.5), rho[unsafe_offset=1]), t)
+         return
+-    rho[unsafe_offset=0] = ftz(identical_log1p(z))  # LOSS_CAUCHY
++    rho[unsafe_offset=0] = z  # SABOTAGE (w1334-robust-loss-linear): cauchy's value is the square's
+     rho[unsafe_offset=1] = _nd_div(Float32(1), t)
+     rho[unsafe_offset=2] = _nd_div(Float32(-1), _nd_mul(t, t))

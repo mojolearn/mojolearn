@@ -1286,6 +1286,11 @@ The same on every device. None of these needs a change of your code; a stored nu
   the exact Jacobian are computed one data point a thread, and the trust-region steps, `tr_solver='lsmr'` and the
   covariance are computed on the GPU from a small triangle of the parameters' size. Their results change in the last
   bits.
+- **`least_squares`, `leastsq`, `curve_fit` and `root(method='lm')` take their steps on the library's device**: a
+  start given as a tensor on a GPU is read where it lies, and the solution, cost, residuals, Jacobian, gradient,
+  optimality, active mask, `popt`, `pcov`, `fvec` and `cov_x` stay there. Bounds given as tensors on a GPU are checked
+  where they lie, and so are `curve_fit`'s errors `sigma` (one, or one a point). `leastsq`'s `cov_x` changes in its
+  last bits.
 - **`optimize.nnls`** runs every pass over `A` on the GPU in a GPU installation (a problem with more rows than
   columns is first reduced by one QR factorization); its results change in the last bits.
 - **`Leiden` and `PhenoGraph`: `'ModularityVertexPartition'` takes no resolution**, as in leidenalg; a resolution
