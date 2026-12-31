@@ -26,17 +26,35 @@ The session adds: no operand holds int32 words (the steps decide what an integer
 WHAT IT MIRRORS, each stated where it is used: the kind and the parameters each operation's own launch carries
 (autograd/ops_api.mojo `_op_run_tensors` for 2..12, `_import_op` for 48..65 and 70).
 
+THE BACKWARD (lane w1199, 2026-12-31; the proofs: ~/mojolearn-evidence/w1199/proofs.md; the bodies: autograd/
+chain_ops.mojo). A chain of a TRAINING STEP's description (word [0] carries CHAIN_THROUGH: `chain_through`, the ONE
+place that says which chains may be differentiated as one node; the planner's step record is to answer it) whose
+operands a gradient flows to is still ONE forward launch, recorded as ONE custom node (CHAIN_TAG) over the chain's
+operands, and its backward is one launch an operand that requires a gradient (`chain_backward`): OP_CHN_VJP into an
+operand of the output's shape, OP_CHN_VJP_PART and the fold's tree into one that broadcasts. THE CONDITIONS, which
+this run decides beside the forward's: every such operand's buffer is read by exactly ONE step of the chain, once (two
+readings would be added to each other before they are added to the operand's other readers' terms: another association
+of the sum than the tape's, which adds them one by one). Where one fails the chain runs its recorded steps, each with
+its own backward. What the planner guarantees for such a chain (autograd/program_optimize.mojo `_fuse_chains`): no other
+reader of an operand a gradient may flow to stands between the step that read it and the chain's last step, so the
+node, which stands where the last step stood, adds its term in the place the step's term had (autograd/tape.mojo
+ACCUMULATION ORDER). An experiment, default off: -D MOJOLEARN_GRAPH_CHAIN_BACKWARD=1 with the chain's own define
+(CHAIN_BACKWARD); without it a differentiated operand takes the steps, as before, and no backward body is compiled.
+
 CARE. Once per chain node of a run: two walks over at most six steps' words, no list, no allocation but the output's
-own storage; nothing per element is decided here. State: none."""
+own storage (and, for a recorded chain whose broadcast operand's fold has more than one leaf, that fold's partials);
+nothing per element is decided here. Once per recorded chain node of a backward: one walk an operand that requires a
+gradient. State: none."""
 from std.sys.compile import is_defined
 from sequence.exec_trait import Exec
-from sequence.ops import Args, FP
+from sequence.ops import Args, FP, dummy_ptr
 from checks.numerics import identical_div
 from autograd.tape import Tape, Tensor
 from autograd.rankn import ShapeN
 from autograd.op_declared import (
     CHAIN_MAX_STEPS, CHAIN_MAX_FLOAT_STEPS, CHAIN_REG, CHAIN_NONE, CHAIN_STEP_NONE, CHAIN_STEP_PAIR, op_chain_step,
     op_chain_floats, OPC_SCALE, OPC_GELU, OPC_LEAKY_RELU, OPC_ELU, OPC_HARD_SIGMOID, OPC_HARD_SWISH, OPC_CLIP, OPC_POW,
+    CHAIN_STEPS_MASK, CHAIN_THROUGH,
 )
 from autograd.import_ops import (
     OP_IMP_CHAIN_FWD, CHAIN_KERNEL_STEPS, CHAIN_KERNEL_FLOAT_PAIRS, CHAIN_KERNEL_SLOTS, CHAIN_TAPE, CHAIN_IMPORT,
@@ -44,6 +62,14 @@ from autograd.import_ops import (
     IMP_ERF, IMP_GELU_ERF, IMP_GELU_TANH, IMP_SOFTPLUS, IMP_SILU, IMP_LEAKY_RELU, IMP_ELU, IMP_HARD_SIGMOID,
     IMP_HARD_SWISH, IMP_CLIP, IMP_ABS, IMP_NOT, IMP_POW_SCALAR,
 )
+# lane w1199 (THE BACKWARD): the step words as the launch carried them, the kinds whose VJP reads a register, the
+# backward's bodies and the fold they finish with
+from autograd.import_ops import _chain_word, unary_has_gradient, IMP_RECIPROCAL
+from autograd.ops import ADD, SUBTRACT, MULTIPLY, DIVIDE, LOG, SCALE, AXIS_ALL, AXIS_ROWS, AXIS_COLS, AG_FOLD_LEAF
+from autograd.chain_ops import (
+    OP_CHN_VJP, OP_CHN_VJP_PART, CHN_READS_OUTPUT, CHN_FOLD_SINGLE, CHN_FOLD_PASSES,
+)
+from autograd.fold import fold_extent, fold_outputs, fold_partials, fold_single_launch, blocked_fold_finish
 
 #: the session's codes of the steps (autograd/ops_api.mojo OPS_ADD .. OPS_SCALE, OPS_ERF, OPS_SOFTPLUS, OPS_SILU,
 #: OPS_HARD_SWISH, OPS_ABS, OPS_RECIPROCAL; the same numbers: that file imports this one)
@@ -61,6 +87,14 @@ comptime _NO_PLACE = -1
 #: whether this build holds the chain's kernel: the experiment's define (autograd/program_optimize.mojo
 #: GRAPH_CHAIN_FUSION reads the same one; docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_FUSION), default off
 comptime CHAIN_KERNEL = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
+#: lane w1199: a chain a gradient flows through is one node with one backward launch an operand (the module note, THE
+#: BACKWARD). AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_BACKWARD,
+#: "written, A/B owed"); it needs the chain's own define. ELIGIBLE in an `identical` build: the backward performs the
+#: unfused backward's operations in its order (~/mojolearn-evidence/w1199/proofs.md).
+comptime CHAIN_BACKWARD = CHAIN_KERNEL and is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"]()
+#: the custom tag of a recorded chain (autograd/import_rules.mojo hands it to `chain_backward`): above the import
+#: family's range (192 .. 207), below the state-space primitives' (240 ..); ~/mojolearn-evidence/w1199/numbers.txt
+comptime CHAIN_TAG = 208
 
 
 @always_inline
@@ -228,12 +262,168 @@ def _pair_set(mut a: Args, pair: Int, first: Float32, second: Float32):
         a.f7 = second
 
 
+def chain_through(ints: List[Int]) -> Bool:
+    """WHICH CHAINS A GRADIENT MAY FLOW THROUGH AS ONE NODE (lane w1199): the one place that says it. Today: the chain's
+    first word carries CHAIN_THROUGH, which the graph passes write on the chains of a TRAINING STEP's description and
+    on no other (autograd/op_declared.mojo THE CHAIN'S WORDS): a fit's step runs the first-order backward alone, which
+    knows the recorded chain's rule; a create_graph backward knows the steps' own nodes only. When the planner's step
+    record exists (the one record of what a training step holds, recomputes and fuses), this function is pointed at it
+    and nothing else changes. False in a build without the experiment's define."""
+    comptime if CHAIN_BACKWARD:
+        return len(ints) > 0 and (ints[0] & CHAIN_THROUGH) != 0
+    else:
+        return False
+
+
+@always_inline
+def _place_axis(place: Int) -> Int:
+    """The axes a broadcast operand's gradient is folded over (autograd/tape.mojo `_binary_vjp`: the rows where the
+    operand is one row, the columns where it is one column, everything where it is one word)."""
+    if place == CHAIN_AT_ROW:
+        return AXIS_ROWS
+    if place == CHAIN_AT_COLUMN:
+        return AXIS_COLS
+    return AXIS_ALL
+
+
+def _through_reads(w: Int) -> Tuple[Bool, Bool]:
+    """Which registers the VJP of step word `w` into the register it read reads: (the register the step read, the word
+    it stored). Each line is the function autograd/chain_ops.mojo `chain_vjp_through` calls for the step, read for the
+    words it uses: `_unary_vjp_value` (relu is handed its result; log reads its input; sigmoid, tanh, exp and sqrt their
+    result; a scale neither), `imp_unary_vjp_value` (every kind with a gradient its input, the reciprocal its result),
+    `bin_vjp_value` on the register's side (a product reads the other factor and a quotient's dividend edge the divisor:
+    neither is a register where the register stood first; where it stood second the quotient's divisor edge reads the
+    divisor, which is the register, and the quotient; a step that read the register twice reads it for a product, and
+    it and the quotient for a quotient)."""
+    var family = w & 3
+    var kind = (w >> 2) & 63
+    if family == CHAIN_TAPE:
+        if kind == LOG:
+            return (True, False)
+        if kind == SCALE:
+            return (False, False)
+        return (False, True)
+    if family == CHAIN_IMPORT:
+        if not unary_has_gradient(kind):
+            return (False, False)
+        if kind == IMP_RECIPROCAL:
+            return (False, True)
+        return (True, False)
+    if ((w >> 8) & 7) == 0:
+        if kind == MULTIPLY:
+            return (True, False)
+        return (kind == DIVIDE, kind == DIVIDE)
+    if family == CHAIN_PAIR:
+        return (False, False)
+    return (kind == DIVIDE, kind == DIVIDE)
+
+
+def _operand_reads(w: Int) -> Tuple[Bool, Bool]:
+    """`_through_reads` for the VJP into the operand pair step word `w` read beside the register (autograd/
+    chain_ops.mojo `chain_vjp_operand`): a product reads the register (the other factor); a quotient's divisor (the
+    operand, where the register stood first) reads the quotient, and its dividend (where it stood second) the register,
+    which is the divisor."""
+    var kind = (w >> 2) & 63
+    if kind == MULTIPLY:
+        return (True, False)
+    if kind == DIVIDE:
+        if (w & 3) == CHAIN_PAIR:
+            return (False, True)
+        return (True, False)
+    return (False, False)
+
+
+def _chain_need(a: Args, target: Int) -> Int:
+    """Args.i10 of a backward launch into slot `target` (autograd/chain_ops.mojo, the file's note): how many of the
+    registers r[0], r[1], .. the walk from the last step down to the target's reads (the forward's steps below the
+    highest are run again for them), and whether it reads the last one, which is the stored output. One walk over at most
+    six step words, once an operand of a backward."""
+    var steps = a.i0
+    var made = 0
+    var stored = 0
+    var s = steps - 1
+    while s >= 0:  # small-loop(a chain's steps: at most six)
+        var w = _chain_word(a, s)
+        var hit = (w & 2) != 0 and ((w >> 8) & 7) == target
+        var reads = _through_reads(w)
+        if hit:
+            reads = _operand_reads(w)
+        if reads[0]:
+            made = max(made, s + 1)
+        if reads[1]:
+            if s + 1 == steps:
+                stored = CHN_READS_OUTPUT
+            else:
+                made = max(made, s + 2)
+        if hit:
+            break
+        s -= 1
+    return made | stored
+
+
+def chain_backward[E: Exec](
+    mut ex: E, saved: Args, output: FP, upstream: FP, gradients: List[FP],
+) raises:
+    """THE BACKWARD of a recorded chain (CHAIN_TAG; the module note): one launch an operand that requires a gradient,
+    into its destination: OP_CHN_VJP for an operand of the output's shape; for one that broadcasts, the blocked fold of
+    its VJP words: OP_CHN_VJP_PART (the leaves), then the fold's own tree where an output has more than one leaf
+    (autograd/fold.mojo `blocked_fold_finish`, factor 1: the launches autograd/tape.mojo `_binary_vjp` makes after its
+    own leaves). `saved`: the forward launch's words, the wanted operands (i9), each operand's slot (i10) and the
+    partials' storage (p10)."""
+    comptime if CHAIN_BACKWARD:
+        var steps = saved.i0
+        var rows = saved.i1
+        var cols = saved.i2
+        for edge in range(len(gradients)):  # small-loop(a chain's operands: at most seven)
+            if ((saved.i9 >> edge) & 1) == 0:
+                continue
+            var target = (saved.i10 >> (3 * edge)) & 7
+            var a = saved
+            a.p8 = upstream
+            a.p9 = output
+            a.p10 = dummy_ptr()
+            a.i9 = target
+            a.i10 = _chain_need(saved, target)
+            a.i11 = 0
+            # where the target's word lies, and whether its VJP is the upstream itself (an add's operand, a subtraction's
+            # first): the lead (slot 1) has the output's shape and is read by no pair
+            var place = CHAIN_AT_SAME
+            var passes = False
+            if target != 1:
+                for s in range(steps):  # small-loop(a chain's steps: at most six)
+                    var w = _chain_word(saved, s)
+                    if (w & 2) != 0 and ((w >> 8) & 7) == target:
+                        place = (w >> 11) & 3
+                        var kind = (w >> 2) & 63
+                        passes = kind == ADD or (kind == SUBTRACT and (w & 3) == CHAIN_PAIR_REVERSED)
+            if place == CHAIN_AT_SAME:
+                a.p0 = gradients[edge]
+                ex.launch[OP_CHN_VJP](a, rows * cols)
+                continue
+            var axis = _place_axis(place)
+            var single = fold_single_launch(rows, cols, axis)
+            a.i11 = (axis + 1) | (CHN_FOLD_SINGLE if single else 0) | (CHN_FOLD_PASSES if passes else 0)
+            var outputs = fold_outputs(rows, cols, axis)
+            if single:
+                a.p10 = gradients[edge]
+                ex.launch[OP_CHN_VJP_PART](a, outputs)
+                continue
+            a.p0 = saved.p10
+            var extent = fold_extent(rows, cols, axis)
+            ex.launch[OP_CHN_VJP_PART](a, ((extent + AG_FOLD_LEAF - 1) // AG_FOLD_LEAF) * outputs)
+            blocked_fold_finish(ex, gradients[edge], saved.p10, rows, cols, axis, Float32(1))
+    else:
+        raise Error("ops: a recorded chain's backward is not in this build")
+
+
 def chain_steps(ints: List[Int], fs: List[Float32], operands: Int) raises -> Int:
     """The number of steps of a chain's words (autograd/op_declared.mojo THE CHAIN'S WORDS), every word of them checked:
     words the graph passes did not make are refused by name before a step is read. Once a chain node of a run: one walk
     over at most six steps."""
-    var steps = ints[0] if len(ints) > 0 else 0
-    if steps < 2 or steps > CHAIN_MAX_STEPS or operands < 1:
+    var word = ints[0] if len(ints) > 0 else 0
+    var steps = word & CHAIN_STEPS_MASK
+    # (word [0]: the count, alone or with the mark of a training step's chain; anything else is no chain's word)
+    if (word != steps and word != steps + CHAIN_THROUGH) or steps < 2 or steps > CHAIN_MAX_STEPS or operands < 1:
         raise Error("ops: a chain holds 2 to " + String(CHAIN_MAX_STEPS) + " steps and at least one operand")
     var at = 1
     var f_at = 0
@@ -271,9 +461,11 @@ def chain_steps(ints: List[Int], fs: List[Float32], operands: Int) raises -> Int
 def chain_launch[E: Exec](
     mut tape: Tape, mut ex: E, x: List[Tensor], ints: List[Int], fs: List[Float32],
 ) raises -> Optional[Tensor]:
-    """The chain's answer from ONE launch (a tensor of the first operand's shape, no gradient), or nothing where the one
-    launch does not serve this run (the module note): then nothing was launched, read or recorded here, and the caller
-    runs the steps. Damaged words are refused in words.
+    """The chain's answer from ONE launch (a tensor of the first operand's shape; with no gradient, or, for a training
+    step's chain whose operands a gradient flows to, recorded as one node: the module note, THE BACKWARD), or nothing
+    where the one launch does not serve this run (the module note): then nothing was launched or recorded here (an
+    operand's pending view may have been filled, as the step that reads it fills it), and the caller runs the steps.
+    Damaged words are refused in words.
 
     The launch, and so the chain's kernel, is compiled only into a build made with -D MOJOLEARN_GRAPH_CHAIN_FUSION
     (CHAIN_KERNEL: the experiment that makes chains, default off). A build without it forms no chain, instantiates no
@@ -294,10 +486,14 @@ def _chain_launch[E: Exec](
     var steps = chain_steps(ints, fs, operands)
     if operands > CHAIN_KERNEL_SLOTS:
         return None
+    # lane w1199: the operands a gradient flows to, a bit an operand (0: the chain records nothing, as before that lane)
+    var wanted = 0
     if tape.is_recording():
         for j in range(operands):  # small-loop(a chain's operands: at most seven)
             if tape.requires_grad(x[j]):
-                return None
+                if not chain_through(ints):
+                    return None
+                wanted |= 1 << j
     # THE LEAD: the operand whose shape is every step's (the register's first word). Operand 0; or, where the first step
     # has two operands and operand 0 is the one that broadcasts (a row, a column or one word against the other), that
     # step's other operand: the unfused step's answer has the larger operand's shape either way, and the step word says
@@ -343,6 +539,12 @@ def _chain_launch[E: Exec](
     a.p1 = tape.value_of(ex, x[lead])
     var bound = 1
     var pairs = 0
+    # lane w1199 (three integer words, kept for a recorded chain): each operand's slot (three bits an operand), where
+    # its word lies (two bits an operand), and how many times the steps read each slot (four bits a slot; the lead's
+    # first word is one reading of slot 1)
+    var edge_slots = 1 << (3 * lead)
+    var edge_places = 0
+    var slot_reads = 1 << 4
     at = 1
     var f_at = 0
     for step in range(steps):  # small-loop(a chain's steps: at most six)
@@ -372,6 +574,11 @@ def _chain_launch[E: Exec](
                     bound += 1
                     slot = bound
                     _slot_bind(a, slot, buf)
+                edge_slots |= slot << (3 * other)
+                edge_places |= place << (2 * other)
+                slot_reads += 1 << (4 * slot)
+            elif step == 0:
+                slot_reads += 1 << 4  # (x op x at the first step: the lead's word is read twice)
         var pair = 0
         if op_chain_floats(code):
             pair = pairs
@@ -388,7 +595,38 @@ def _chain_launch[E: Exec](
         _word_set(a, step, chain_step_word(family, _chain_kind(code, first), slot, place, pair))
         at += 5 + ni
         f_at += nf
+    # lane w1199 (THE BACKWARD's condition, before anything is launched): the buffer of every operand a gradient flows to
+    # is read by one step, once. (An operand's pending view may have been filled above, as the step that reads it fills
+    # it; the steps then find it filled.)
+    if wanted != 0:
+        for j in range(operands):  # small-loop(a chain's operands: at most seven)
+            if ((wanted >> j) & 1) == 0:
+                continue
+            var its = (edge_slots >> (3 * j)) & 7
+            if its == 0 or ((slot_reads >> (4 * its)) & 15) != 1:
+                return None
     var output = tape.reserve(ex, n)
     a.p0 = output
     ex.launch[OP_IMP_CHAIN_FWD](a, n)
-    return Optional[Tensor](tape.variable_nd(ex, output, shape, False))
+    if wanted == 0:
+        return Optional[Tensor](tape.variable_nd(ex, output, shape, False))
+    comptime if CHAIN_BACKWARD:
+        # the recorded chain: its launch's own words, which operands want a gradient and where each is bound, and the
+        # partials of the largest fold a broadcast operand's gradient takes (none where every fold is one leaf an output)
+        var saved = a
+        saved.p0 = dummy_ptr()
+        saved.i9 = wanted
+        saved.i10 = edge_slots
+        var room = 0
+        for j in range(operands):  # small-loop(a chain's operands: at most seven)
+            var place = (edge_places >> (2 * j)) & 3
+            if ((wanted >> j) & 1) == 0 or place == CHAIN_AT_SAME:
+                continue
+            var axis = _place_axis(place)
+            if not fold_single_launch(rows, cols, axis):
+                room = max(room, fold_partials(rows, cols, axis))
+        if room > 0:
+            saved.p10 = tape.reserve(ex, room)
+        return Optional[Tensor](tape.custom_nd(ex, x, output, shape, CHAIN_TAG, saved))
+    else:
+        return None

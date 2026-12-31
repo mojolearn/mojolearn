@@ -219,6 +219,8 @@ from autograd.rankn_conv_ops import OP_RNV_FIRST, OP_RNV_LAST, apply_rankn_conv
 # ---- lane ag-import-kernels (plan MODEL_IMPORT (git history) 3.3): the import elementwise family, 4600..4619
 from autograd.import_ops import OP_IMP_FIRST, OP_IMP_LAST, apply_import
 # ---- end lane ag-import-kernels
+# lane w1199: the chain family (a fused chain's backward and its later bodies), 4620..4669
+from autograd.chain_ops import OP_CHN_FIRST, OP_CHN_LAST, apply_chain
 # lane ag-ho-core (H1, plan AUTOGRAD_HIGHER_ORDER (git history)): the higher-order bodies
 from autograd.higher_ops import OP_HO_FIRST, OP_HO_LAST, apply_higher
 from autograd.transformer_primitives_ops import OP_TFP_FIRST, OP_TFP_LAST, apply_transformer_primitive
@@ -561,6 +563,11 @@ def apply[OP: Int](t: Int, a: Args):
         OP_CELL_BWD_SCAN < OP_IMP_FIRST or OP_CELL_BWD_SCAN > OP_IMP_LAST
     ), "import opcode collides with recurrent scan"
     # ---- end lane ag-import-kernels
+    # lane w1199: the chain family (autograd/chain_ops.mojo OP_CHN_*, 4620..4669), between the import family and the
+    # transformer primitives
+    comptime assert OP_CHN_FIRST <= OP_CHN_LAST, "chain opcode range is empty"
+    comptime assert OP_CHN_FIRST > OP_IMP_LAST and OP_CHN_LAST < OP_TFP_FIRST, "chain opcodes overlap the import family or the transformer primitives"
+    comptime assert OP_CHN_FIRST > OP_HO_LAST and OP_CHN_FIRST > OP_RNV_LAST, "chain opcodes overlap a lower family"
     # lane ag-ho-core (H1): the higher-order bodies (autograd/higher_ops.mojo
     # OP_HO_*, 3600..3609), above the cast family.
     comptime assert OP_HO_FIRST <= OP_HO_LAST, "higher-order opcode range is empty"
@@ -632,6 +639,9 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP >= OP_IMP_FIRST and OP <= OP_IMP_LAST:
         # lane ag-import-kernels: the import elementwise family
         apply_import[OP](t, a)
+    elif OP >= OP_CHN_FIRST and OP <= OP_CHN_LAST:
+        # lane w1199: the chain family
+        apply_chain[OP](t, a)
     elif OP >= OP_HO_FIRST and OP <= OP_HO_LAST:
         apply_higher[OP](t, a)
     elif OP >= OP_TFP_FIRST and OP <= OP_TFP_LAST:
