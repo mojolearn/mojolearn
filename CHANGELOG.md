@@ -28,6 +28,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Every error has a stable identifier** beside its words (`INVALID_ARGUMENT`, `NOT_FITTED`, `UNSUPPORTED_GRADIENT`, ...), with the
   operation, the argument and what is supported: `e.code` and `e.details` in Python, the same fields in every language. Warnings
   have them too: a fit that stopped early says `NOT_CONVERGED`.
+- **SciPy's own error classes keep their names**: `stats.sampling.UNURANError` (a density no sampler can be made of),
+  `odr.OdrError` (`restart` before `run`) and `stats.FitError`, which had reached its caller as a `ValueError`.
 - In Julia, R and MATLAB, which count from 1, the positions that graph, neighbour, assignment, sparse and image functions take and
   answer count from 1 too.
 
