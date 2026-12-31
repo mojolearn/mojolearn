@@ -65,8 +65,8 @@ from pce.cells import (
 from pce.laws import joint_draws, joint_forward, joint_inverse, joint_pull
 from pce.pulls import gauss_pull, pulls_laid, recurrence_pull, shifted_pull
 from pce.quadrature import (
-    GRID_MOST, RULE_CLENSHAW_CURTIS, RULE_GAUSSIAN, RULE_LEJA, Grid, Rule, expansion_degrees, expansion_recurrence, gauss_numbers,
-    product_degrees, rule_of, sparse_grid,
+    GRID_MOST, RULE_BY_LAW, RULE_CLENSHAW_CURTIS, RULE_GAUSSIAN, RULE_LEJA, Grid, Rule, expansion_degrees, expansion_recurrence, gauss_numbers,
+    product_degrees, rule_for, rule_of, sparse_grid,
 )
 from pce.recurrence import law_recurrence
 from pce.words import EW_HEAD, JW_HEAD, Basis, Joint, joint_words, lower_of, pce_refused, words_at
@@ -522,13 +522,13 @@ struct _Rules(Movable):
         for d in range(len(self.orders)):  # small-loop(the variables)
             if self.orders[d] > 1000:
                 raise pce_refused("order must be a whole number from 0 to 1000")
-        if self.growth and self.rule != RULE_CLENSHAW_CURTIS:
+        if self.growth and self.rule != RULE_CLENSHAW_CURTIS and self.rule != RULE_BY_LAW:
             var why = String("Gauss' rules share none")
             if self.rule == RULE_LEJA:
                 why = String("Leja's hold them as they are")
             raise pce_refused("growth=True is for rule='clenshaw_curtis', whose larger rules then hold the smaller ones' points; " + why)
         if q[unsafe_offset=_I_GROWTH] == -1:
-            self.growth = self.sparse and self.rule == RULE_CLENSHAW_CURTIS
+            self.growth = self.sparse and (self.rule == RULE_CLENSHAW_CURTIS or self.rule == RULE_BY_LAW)
 
     def laid[DEVICE: Bool](mut self, compute: NativeDescriptorCall) raises -> List[UInt64]:
         """The full grid's rules made; the sizes of the variables' rules, their strides in the grid and their places one after
@@ -659,7 +659,7 @@ def _quadrature_back[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
             if of_nodes or not rules.sparse:  # (a sparse grid's weights have one gradient for all variables, and it moves none)
                 pull[t] = dw(found[at + t])
         at += own
-        if rules.rule == RULE_GAUSSIAN and not rules.sparse:
+        if rule_for(rules.joint, d, rules.rule) == RULE_GAUSSIAN and not rules.sparse:
             var count = rules.orders[d] + 2
             var one = List[UInt64](length=count, fill=D64_ZERO)
             var two = List[UInt64](length=count, fill=D64_ZERO)

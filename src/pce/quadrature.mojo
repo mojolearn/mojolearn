@@ -39,6 +39,7 @@ from pce.words import PCE_DEGREE, PCE_POLYNOMIALS, Joint, pce_refused
 comptime RULE_GAUSSIAN = 0
 comptime RULE_CLENSHAW_CURTIS = 1
 comptime RULE_LEJA = 2
+comptime RULE_BY_LAW = 3  # none named: each variable's by its law (`rule_for`)
 #: the highest order of Leja's rule, the places of an interval, and how often they are laid (sixteen times as near each time, to where
 #: float64's digits of the height tell no more)
 comptime LEJA_MOST = 200
@@ -127,8 +128,8 @@ def _clenshaw_curtis[DEVICE: Bool](joint: Joint, d: Int, order: Int, compute: Na
     var lo = ends[0]
     var hi = ends[1]
     if joint.law(d).discrete() or not dlt(dabs(lo), dw(1e300)) or not dlt(dabs(hi), dw(1e300)):
-        raise pce_refused("rule='clenshaw_curtis' lies on the two ends of a continuous law's support, and variable " + String(d)
-                          + " has none that are finite: use rule='gaussian', or mojolearn.stats.truncate")
+        raise pce_refused("rule='clenshaw_curtis', a continuous law's where no rule is named, lies on the two ends of its support, and variable "
+                          + String(d) + " has none that are finite: use rule='gaussian', or mojolearn.stats.truncate")
     var n = order + 1
     var call = CellCall[PceCells, DEVICE]()
     var p = call.says([UInt64(order), lo, hi])
@@ -272,9 +273,18 @@ def leja_rule[DEVICE: Bool](joint: Joint, d: Int, line: List[UInt64], order: Int
     return Rule(nodes^, weights^)
 
 
-def rule_of[DEVICE: Bool](joint: Joint, d: Int, rule: Int, order: Int, growth: Bool, compute: NativeDescriptorCall) raises -> Rule:
-    """The rule of order `order` of variable d: order + 1 points, or with `growth` 2^order + 1 (1 at order 0), each of which holds
-    the points of the order before."""
+def rule_for(joint: Joint, d: Int, rule: Int) raises -> Int:
+    """The rule of variable d: the one named, or where none is (RULE_BY_LAW) Clenshaw and Curtis' of a continuous law, and of a discrete
+    one Gauss', which is its own values and their masses once it asks for as many."""
+    if rule != RULE_BY_LAW:
+        return rule
+    return RULE_GAUSSIAN if joint.law(d).discrete() else RULE_CLENSHAW_CURTIS
+
+
+def rule_of[DEVICE: Bool](joint: Joint, d: Int, named: Int, order: Int, growth: Bool, compute: NativeDescriptorCall) raises -> Rule:
+    """The rule of order `order` of variable d: order + 1 points, or with `growth` 2^order + 1 (1 at order 0) of Clenshaw and Curtis',
+    each of which holds the points of the order before."""
+    var rule = rule_for(joint, d, named)
     if rule == RULE_GAUSSIAN:
         return _gauss[DEVICE](joint, d, order, compute)
     if rule == RULE_LEJA:

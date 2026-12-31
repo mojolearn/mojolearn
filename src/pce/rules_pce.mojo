@@ -442,8 +442,9 @@ def _rule_pull(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var g = r.gradient()
     var of = String("nodes") if call.output == 0 else String("weights")
     var members = (rule_mark(String("grad"), 0) + ", " + rule_mark(String("dist"), 1) + ", " + _order_text(call) + ", \"of\": \"" + of
-                   + "\", \"rule\": \"" + call.text("rule", String("gaussian")) + "\", \"sparse\": "
-                   + _truth_text(call.truth("sparse", False)))
+                   + "\", \"sparse\": " + _truth_text(call.truth("sparse", False)))
+    if call.is_text("rule"):  # (None is the backward's default too)
+        members += String(", \"rule\": \"") + call.text("rule", String("")) + "\""
     if call.at("growth") >= 0:
         members += String(", \"growth\": ") + _truth_text(call.truth("growth", False))
     var dims = r.forward.dims(d)
