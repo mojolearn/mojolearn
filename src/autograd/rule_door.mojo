@@ -125,7 +125,7 @@ comptime RULE_FIT_Y_KEYED = 7
 #: transformer weighs): EVERY one of them, those that require no gradient too, is one of the node's last inputs, and the rule's
 #: values name them: "@fit:<argument>", its place among them, and "@fit=<argument>", the other values the fit was called with
 #: (autograd/member_rule_kit.mojo `member_fit_input`, `member_fit_value`)
-comptime RULE_FIT_NAMED = 8
+comptime RULE_FIT_NAMED = 10  # (8 and 9: rows and a target with values beside them, lane w1249)
 comptime RULE_FIT_INPUT = "@fit:"
 comptime RULE_FIT_VALUE = "@fit="
 comptime RULE_FIT_SETTINGS = 16

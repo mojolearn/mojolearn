@@ -31,6 +31,7 @@ mathematics. G is the gradient of the answer Y, and THE FORMS EVERY FAMILY HAS a
   centres   Y_k = |x - c_k|: dX = x sum_k H_k - H C, H = G / Y; refused at Y = 0
   quadratic Y = f (x - m) P (x - m)^T + c, P symmetric, f the link: dX = 2 f G (x - m) P
   stated    the method's own formula, its derivative by autograd/function_rule_state.mojo (THE STATEMENTS below)
+  fitted    a stated one that moves with what its state was fitted on alone, never with its X (lane w1249: a tree's answer)
   score     a number made of another method's answers: that method's line after the score's own derivative; distance the
             norm of a matrix less the fitted covariance (autograd/member_rules_score.mojo)
   fit       a FITTED ATTRIBUTE (coef_, intercept_), which moves with the tensors its state was fitted on alone
@@ -304,7 +305,7 @@ def _member_programs[F: MemberFamily](call: RuleCall, mut r: RuleBuild) raises -
     """The programs of an estimator's method into `r`; False: no rule for this call (module note). The call's named values are the
     state's construction parameters (autograd/ops_api.mojo `_member_graph`)."""
     var columns = _line[F](call.name)
-    if columns[1] == "stated":  # lane w1106: the method's own formula
+    if columns[1] == "stated" or columns[1] == "fitted":  # lane w1106: the method's own formula
         return _stated_rule[F](call, r, columns[4], call.array("@state"), call.whole("@fit", 0))
     if columns[1] != "score" and columns[1] != "distance":
         return _method_rule[F](call, r, columns)
