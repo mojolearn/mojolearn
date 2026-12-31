@@ -56,12 +56,14 @@ struct QnFitRequest(Copyable, Movable):
     # THE SPARSE X: `x` is the address of the member's CSR block ([indptr, indices, data, nnz], core/member_abi.mojo
     # MEMBER_X_CSR) and the solver reads the stored entries alone (glm/impl/qn/sparse_x.mojo). False: dense rows.
     var csr: Bool
+    # THE SOLVER (lane w1289; glm/impl/linear_model/qn.mojo QN_SOLVER_*): 0 (every other caller) the quasi-Newton one.
+    var solver: Int
 
     def __init__(out self, x: Int, y: Int, coefficients: Int, info: Int, weights: Int, status: Int, rows: Int,
                  features: Int, classes: Int, max_iter: Int, linesearch_max_iter: Int, memory: Int, intercept: Bool,
                  normalized: Bool, loss: Int, l1: Float64, l2: Float64, gradient_tolerance: Float64,
                  change_tolerance: Float64, svr_epsilon: Float64, warm: Bool = False, history: Int = 0,
-                 intercept_scaling: Float64 = 0.0, csr: Bool = False):
+                 intercept_scaling: Float64 = 0.0, csr: Bool = False, solver: Int = 0):
         self.x = x
         self.y = y
         self.coefficients = coefficients
@@ -86,6 +88,7 @@ struct QnFitRequest(Copyable, Movable):
         self.history = history
         self.intercept_scaling = intercept_scaling
         self.csr = csr
+        self.solver = solver
 
 
 struct QnQueryRequest(Copyable, Movable):
@@ -145,7 +148,7 @@ def qn_native_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     var floats = 0
     if operation == QN_NATIVE_FIT:
         addresses = 7  # the seventh: THE FIT HISTORY (QnFitRequest.history, lane w530-t11; 0: none)
-        integers = 11  # the tenth: THE WARM START (QnFitRequest.warm, lane w520-s1); the last: THE SPARSE X (`csr`)
+        integers = 12  # the tenth: THE WARM START (QnFitRequest.warm, lane w520-s1); then THE SPARSE X (`csr`), THE SOLVER
         floats = 6  # the sixth: THE PENALIZED INTERCEPT (QnFitRequest.intercept_scaling; 0: none)
     elif QN_NATIVE_DECISION <= operation <= QN_NATIVE_PROBA:
         addresses = 4
@@ -176,7 +179,7 @@ def qn_native_dispatch[K: QnNativeKernels](operation: Int, aa: Int, na: Int,
             value = K.fit(QnFitRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5],
                 p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], p[unsafe_offset=4], p[unsafe_offset=5], p[unsafe_offset=6] != 0, p[unsafe_offset=7] != 0,
                 p[unsafe_offset=8], f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], f[unsafe_offset=4], p[unsafe_offset=9] != 0, a[unsafe_offset=6], f[unsafe_offset=5],
-                p[unsafe_offset=10] != 0))
+                p[unsafe_offset=10] != 0, p[unsafe_offset=11]))
         elif QN_NATIVE_DECISION <= operation <= QN_NATIVE_PROBA:
             K.query(operation, QnQueryRequest(a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3],
                 p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3] != 0, p[unsafe_offset=4] != 0,
@@ -203,10 +206,10 @@ struct QnNativeDriver(Copyable, Movable):
     def fit(self, request: QnFitRequest) raises -> Int:
         var addresses: Array[Int, 7] = [request.x, request.y,
             request.coefficients, request.info, request.weights, request.status, request.history]
-        var ints: Array[Int, 11] = [request.rows, request.features,
+        var ints: Array[Int, 12] = [request.rows, request.features,
             request.classes, request.max_iter, request.linesearch_max_iter,
             request.memory, Int(request.intercept), Int(request.normalized), request.loss, Int(request.warm),
-            Int(request.csr)]
+            Int(request.csr), request.solver]
         var floats: Array[Float64, 6] = [request.l1, request.l2,
             request.gradient_tolerance, request.change_tolerance, request.svr_epsilon, request.intercept_scaling]
         return native_descriptor_call_fixed(self.entry, QN_NATIVE_FIT, addresses, ints, floats)

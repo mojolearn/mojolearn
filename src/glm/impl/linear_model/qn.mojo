@@ -31,6 +31,23 @@ comptime QN_LOSS_ABS = 7
 comptime QN_LOSS_CRAMMER_SINGER = 8
 comptime QN_LOSS_UNKNOWN = 99
 
+#: QNParams.solver: L-BFGS (OWL-QN with an l1 part), or for the logistic and the softmax loss without an l1 part Newton's
+#: method, its step by conjugate gradients or by the Hessian's Cholesky factor (glm/impl/qn/newton_words.mojo)
+comptime QN_SOLVER_QUASI = 0
+comptime QN_SOLVER_NEWTON_CG = 1
+comptime QN_SOLVER_NEWTON_CHOLESKY = 2
+
+
+def qn_check_solver(solver: Int, loss: Int, l1: Float64) raises:
+    """The solver word's refusals, once a fit, before a buffer exists (both columns)."""
+    if solver == QN_SOLVER_QUASI:
+        return
+    if solver != QN_SOLVER_NEWTON_CG and solver != QN_SOLVER_NEWTON_CHOLESKY:
+        raise Error("qn_fit: unknown solver " + String(solver) + "; the words are 0 to 2")
+    if (loss != QN_LOSS_LOGISTIC and loss != QN_LOSS_SOFTMAX) or l1 != 0.0:
+        raise Error("qn_fit: Newton's method takes the logistic and the softmax loss without an l1 penalty")
+
+
 #: A row loss's own words, one kernel argument: [0] the SVR losses' epsilon, [1] the inverse of the smoothing width of
 #: the hinge and the epsilon-insensitive loss (0: the loss itself), [2] half that width, [3] unused.
 comptime QNLossWords = SIMD[DType.float32, 4]
@@ -99,9 +116,11 @@ struct QNParams(ImplicitlyCopyable, Copyable, Movable):
     # scikit-learn's intercept_scaling (not cuML's; THE PENALIZED INTERCEPT above), read with `fit_intercept`; 0 (the
     # default, every caller that does not ask) leaves the intercept without a penalty
     var intercept_scaling: Float64
+    # QN_SOLVER_* (not cuML's; lane w1289): how the smooth objective is minimized
+    var solver: Int
 
     @staticmethod
     def default() -> Self:
         return Self(
-            QN_LOSS_UNKNOWN, 0.0, 0.0, 1e-4, 1e-5, 1000, 50, 5, 0, True, True, 0, 0.0
+            QN_LOSS_UNKNOWN, 0.0, 0.0, 1e-4, 1e-5, 1000, 50, 5, 0, True, True, 0, 0.0, QN_SOLVER_QUASI
         )

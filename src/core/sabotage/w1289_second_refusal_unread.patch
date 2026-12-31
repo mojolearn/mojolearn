@@ -1,0 +1,10 @@
+diff --git a/core/member_schema.mojo b/core/member_schema.mojo
+--- a/core/member_schema.mojo
++++ b/core/member_schema.mojo
+@@ -1403,5 +1403,5 @@
+         if k < len(p.refuse_first) and p.refuse_first[k]:
+             continue  # checked before the kind above
+-        if _cond(e, p.refuse_conds[k], finals, at):
++        if k == 0 and _cond(e, p.refuse_conds[k], finals, at):  # SABOTAGE w1289-second-refusal-unread
+             _ = _refuse(validate, schema_format_at(p.refuse_cond_texts[k], value, e, finals, at))
+             return _Read(False, False, value^)

@@ -39,10 +39,13 @@ from core.identity_trace import IdentityTrace
 from core.lbfgs_words import LBFGSParam, OPT_MAX_ITERS_REACHED
 from glm.impl.qn.glm_base import GLMDims, GLMWithData, linear_fwd, linear_fwd_sparse
 from glm.impl.qn.multi_gpu import GradientColumnShard
+from glm.impl.qn.newton import min_newton
 from glm.impl.qn.qn_solvers import qn_minimize
 from glm.impl.qn.sparse_x import QnSparseX
 from glm.impl.linear_model.qn import (
     QN_SMOOTH_STAGES,
+    QN_SOLVER_NEWTON_CHOLESKY,
+    QN_SOLVER_QUASI,
     qn_loss_kinked,
     qn_loss_words,
     QN_LOSS_ABS,
@@ -89,6 +92,10 @@ def qn_fit[SP: Bool, //](
     var l1 = Float32(pams.penalty_l1)
     if pams.penalty_normalized:
         l1 = l1 / Float32(loss.n_rows)
+    if pams.solver != QN_SOLVER_QUASI:  # (lane w1289; one compare a fit)
+        return min_newton(
+            ctx, opt_param, loss, w0, fx, num_iters, pams.solver == QN_SOLVER_NEWTON_CHOLESKY, pams.history
+        )
     if qn_loss_kinked(loss.loss):
         return _qn_fit_kinked(ctx, opt_param, loss, l1, w0, fx, num_iters, trace, pams.history)
     return qn_minimize(
