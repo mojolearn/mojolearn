@@ -8071,6 +8071,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # Reached only by a recorded fit whose input requires a gradient and that is none of the kinds above
             if not set_fit and self._member_take_named(plan, rec):
                 return
+        # lane w1250: the rows a conformal classifier is conformalized on, whole and by name, of a state that depended on nothing
+        # before (its scores through the held classifier: autograd/member_compose.mojo `_conformity`). Two compares of a
+        # recorded call that changes its state and is no fit
+        if (plan.member.changes and not plan.member.fits and len(rec.grad_input) == plan.n_inputs and plan.n_inputs > 0
+                and plan.member.member == "conformalize" and self._member_take_named(plan, rec)):
+            return
         for j in range(len(rec.grad_input)):  # small-loop(the call's inputs, when one of them requires a gradient)
             if not rec.grad_ids[j] and self.tape.requires_grad(rec.grad_input[j]):
                 rec.member.fitted_on.append(rec.grad_input[j])

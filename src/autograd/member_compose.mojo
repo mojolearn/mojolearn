@@ -23,6 +23,8 @@ run_if, while_loop, ...) is run as the operations it holds (autograd/member_comp
             answers for T1 less those for T0 (models_, models_final_ after featurizer_); over linear ones their coefficients have a rule
   outcomes  IPWEstimator.estimate_ate, NearestNeighborMatch.estimate_att, in y: the sum of weight times outcome, by the weights_ and
             the pairs of the call itself
+  conformity  SplitConformalClassifier's conformity_scores_ and quantiles_ in the rows conformalize was given (lane w1250): the
+            probabilities the held classifier gives them, summed over the classes that stand before the true one
 
 THE LINE (lane w1110e; AGENTS.md "Where a body lives"). This module walks members' nodes and names no class: which class is made of
 what is a line in the class's own family, answered through the rule door (autograd/rule_door.mojo RULE_OP_COMPOSED; autograd/
@@ -69,6 +71,7 @@ from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEM
 from core.verify_c import verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FnRefusal, fn_node_words
+from autograd.rule_door import RULE_FIT_NAMED as MEMBER_FIT_NAMED  # lane w1250
 from autograd.rule_text import rule_cut, rule_row  # lane w1110: the table's text, of no rule (was function_rules_expr's)
 from autograd.function_rules import fn_rule_composed  # lane w1110e: the class's line, through the rule door
 from autograd.member_compose_blocks import BlockFed, blocks_fed, members_forget  # lane w1106i
@@ -137,6 +140,8 @@ def member_composed[E: Exec & Movable & Deinitable](
         return _fed(s, owner, method, hs, words, first, outs, now)
     if form == "weighted" or form == "paired" or form == "effects":  # lane w1106g
         return _causal_composed(s, owner, method, form, hs, words, first)
+    if form == "conformity":  # lane w1250
+        return _conformed(s, owner, method, hs, first)
     if len(hs) < 2:
         return first
     # rows that require no gradient: two tests of the call's tensors, and nothing is looked up
@@ -769,6 +774,141 @@ def _voted[E: Exec & Movable & Deinitable](
         answers.append(_session(s, OPS_ADD, [votes[k], share], none, made))
     var last: List[Int] = [1]
     return _session(s, OPS_CONCAT, answers, last, made) if len(answers) > 1 else answers[0]
+
+
+# ================================================================================================ conformity scores (lane w1250)
+def _conformed[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, method: String, hs: List[Int], first: Int
+) raises -> Int:
+    """`member_composed` of what a conformal classifier shows of the rows it was conformalized on (module note, conformity): the
+    attribute's own values with the gradient of the held classifier's probabilities of those rows."""
+    var at_state = s[]._slot(hs[0])
+    var ri = s[].fnn.record_of(at_state, s[].generation[at_state]) if len(hs) == 1 else -1
+    if ri < 0 or len(s[].fnn.records[ri].member.fitted_on) == 0 or s[].int_words[s[]._slot(first)]:
+        return first
+    var made = List[Int]()
+    var why = String("")
+    var last = 0
+    try:
+        last = _conformity(s, owner, method, hs[0], ri, first, made, why)
+        if last != 0:
+            var ints: List[Int] = [0]
+            var shape = s[].shapes[s[]._slot(first)]
+            for k in range(shape.ndim):  # small-loop(the answer's axes: one or two)
+                ints.append(shape.d[k])
+            last = _session(s, OPS_RESHAPE_N, [last], ints, made)
+    except e:
+        last = 0  # (the attribute's own values stand, and their backward says why)
+        why = String(e)
+    if last == 0:
+        s[]._drop_temps(made)
+        _explain(s, first, why)
+        return first
+    return _own_value(s, first, last, made, owner + "." + method)
+
+
+def _conformity[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], owner: String, method: String, state: Int, ri: Int, first: Int,
+    mut made: List[Int], mut why: String
+) raises -> Int:
+    """The scores of the rows, or the quantiles taken of them. With the ranks of the classes standing the score of row i is linear in
+    its probabilities p: lac 1 - p_y; aps the sum of p over the classes that are not less probable than y; raps the same and a
+    penalty of the rank, a constant (autograd reads it of the scores themselves). A quantile is the score at its place."""
+    if s[].fnn.records[ri].member.fitted_as != MEMBER_FIT_NAMED:
+        why = String("its rows and labels are no two tensors of the session, or something else it holds depends on a tensor")
+        return 0
+    var kept = s[].fnn.records[ri].member.state
+    var x = 0
+    var y = 0
+    for k in range(len(s[].fnn.records[ri].member.fitted_inputs)):  # small-loop(the arrays it was conformalized on)
+        var t = s[].fnn.records[ri].member.fitted_on[k]
+        var labels = (s[].fnn.records[ri].member.fitted_labels >> k) & 1 != 0
+        var name = s[].fnn.records[ri].member.fitted_inputs[k].copy()
+        # (another handle of the same tensor, which owns nothing)
+        var h = s[]._add(t, 0, False, 0)
+        s[].int_words[s[]._slot(h)] = labels
+        made.append(h)
+        if name.startswith("X"):
+            x = h
+        elif name.startswith("y"):
+            y = h
+    if x == 0 or y == 0 or not s[].tape.requires_grad(s[].tensors[s[]._slot(x)]):
+        why = String("its rows or its labels are no tensor of the session")
+        return 0
+    var none = List[Int]()
+    var path = owner + "."
+    var classes = List[String]()
+    var held = _members(s, path + "estimator_", state, classes, made)
+    if len(held) != 1:
+        why = "'" + path + "estimator_' shows no fitted classifier"
+        return 0
+    # (the classifier was fitted before the rows were scored: it does not depend on them, as a state read of this one would)
+    var slot = s[]._slot(held[0])
+    s[].fnn.records[s[].fnn.record_of(slot, s[].generation[slot])].member.fitted_on.clear()
+    var chances = _member_run(s, classes[0], String("predict_proba"), held[0], x, made, why)
+    if chances == 0:
+        return 0
+    var shape = s[].shapes[s[]._slot(chances)]
+    if shape.ndim != 2:
+        why = String("its classifier answers no table of probabilities")
+        return 0
+    var n = shape.d[0]
+    var line: List[Int] = [0, n, 1]
+    var column: List[Int] = [1, 1]  # (the sum of each row, kept as a column)
+    if s[].int_words[s[]._slot(y)]:
+        var dims = s[].shapes[s[]._slot(y)].dims()
+        var ones = _of_value(s, dims, Float32(1), made)
+        var zeros = _of_value(s, dims, Float32(0), made)
+        y = _session(s, OPS_WHERE, [ones, y, zeros], none, made)
+    var told = _session(s, OPS_RESHAPE_N, [y], line, made)
+    var names = _node(s, classes[0] + ".classes_", [held[0]], _STATE_ONLY, made)
+    var across: List[Int] = [0, 1, shape.d[1]]
+    if s[].int_words[s[]._slot(names)]:
+        var dims = s[].shapes[s[]._slot(names)].dims()
+        var ones = _of_value(s, dims, Float32(1), made)
+        var zeros = _of_value(s, dims, Float32(0), made)
+        names = _session(s, OPS_WHERE, [ones, names, zeros], none, made)
+    var wide = _session(s, OPS_RESHAPE_N, [names], across, made)
+    var is_it = _session(s, OPS_COMPARE, [told, wide], [0], made)
+    var own = _session(s, OPS_MUL, [is_it, chances], none, made)
+    var of_true = _session(s, OPS_SUM_N, [own], column, made)  # (n, 1)
+    var kind = verify_c_param_value(kept, String("conformity_score")).text
+    var scores: Int
+    if kind == "aps" or kind == "raps":
+        var still = _session(s, OPS_DETACH, [of_true], none, made)
+        var table = _session(s, OPS_DETACH, [chances], none, made)
+        var before = _session(s, OPS_COMPARE, [table, still], [1], made)
+        var taken = _session(s, OPS_MUL, [before, chances], none, made)
+        var above = _session(s, OPS_SUM_N, [taken], column, made)
+        scores = _session(s, OPS_ADD, [above, of_true], none, made)
+    else:
+        var one = _of_value(s, [1, 1], Float32(1), made)
+        scores = _session(s, OPS_SUB, [one, of_true], none, made)
+    var row: List[Int] = [0, 1, n]
+    var moving = _session(s, OPS_RESHAPE_N, [scores], row, made)
+    var of_levels = method == "quantiles_"
+    if not of_levels and kind != "raps":
+        return moving
+    # the scores as the class shows them, one line a level where raps has a rank of its own a level
+    var shown = _node(s, path + "conformity_scores_", [state], _STATE_ONLY, made) if of_levels else first
+    var levels = s[].shapes[s[]._slot(shown)].count() // n
+    var lines: List[Int] = [0, levels, n]
+    var numbers = _session(s, OPS_DETACH, [shown], none, made)
+    var fixed = _session(s, OPS_RESHAPE_N, [numbers], lines, made)
+    var stands = _session(s, OPS_DETACH, [moving], none, made)
+    var step = _session(s, OPS_SUB, [moving, stands], none, made)
+    var both = _session(s, OPS_ADD, [fixed, step], none, made)
+    if not of_levels:
+        return both
+    var count = s[].shapes[s[]._slot(first)].count()
+    var tall: List[Int] = [0, count, 1]
+    var limits = _session(s, OPS_DETACH, [first], none, made)
+    var wanted = _session(s, OPS_RESHAPE_N, [limits], tall, made)
+    var there = _session(s, OPS_COMPARE, [fixed, wanted], [0], made)  # (levels, n)
+    var many = _session(s, OPS_SUM_N, [there], column, made)
+    var share = _session(s, OPS_DIV, [there, many], none, made)
+    var parts = _session(s, OPS_MUL, [share, both], none, made)
+    return _session(s, OPS_SUM_N, [parts], column, made)
 
 
 # ================================================================================================ causal estimates (lane w1106g)
