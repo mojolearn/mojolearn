@@ -127,9 +127,10 @@ def run_chain_group_training[E: Exec](mut ex: E) raises:
     """Case 1 of the module note: the group in training against its twin, and the fit's launches."""
     var chains = 0
     var backs = 0
-    var none = 0
+    var none_forward = 0
+    var none_backward = 0
     var got = _fit_relus(ex, 3, True, chains, backs)
-    var want = _fit_relus(ex, 1, False, none, none)
+    var want = _fit_relus(ex, 1, False, none_forward, none_backward)
     same_words(got, want, "sequential chain group, training: the parameters against the twin with one ReLU")
     var built = " (built with the chain's backward)" if MODEL_CHAIN_TRAIN else " (built without the chain's backward)"
     var want_backs = 2 if MODEL_CHAIN_TRAIN else 0
