@@ -25,12 +25,13 @@ determinants); sfreq, bandwidth, fmin and fmax of the multitaper family as tenso
 the shape of the answer, and a rule is bound before their numbers are known.
 CARE: signal/rules_roots.mojo's; the loops are over wavelets' frequencies and an estimator's steps. State: none. Unsafe memory
 operations: none."""
-from std.math import ceil, sqrt
+from std.math import ceil
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _counting, _from_last, _index, _spread
 from autograd.rankn import rn_broadcast
 from autograd.rule_text import rule_cut, rule_row
+from core.d64_words import dsqrt64  # the owned float64 sqrt: a host number that enters the gradient's bits
 from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, json_count, json_float_text, json_item, json_kind, json_member, json_parse,
 )
@@ -706,7 +707,7 @@ def _cross(call: RuleCall, mut s: RuleStatement, x_in: Int, coherence: Bool) rai
         weight = s.p.div(own, s.p.sqrt(s.p.sum(s.p.mul(own, own), [1])))
     else:
         weight = s.p.div(weight, s.p.sqrt(total))
-    var by = s.p.scale(s.p.mul(weight, edge), Float32(sqrt(scale)))
+    var by = s.p.scale(s.p.mul(weight, edge), Float32(dsqrt64(scale)))
     # (bins, channels, epochs times tapers)
     var parts = List[Int]()
     for side in range(2):  # small-loop(the real and the imaginary parts)

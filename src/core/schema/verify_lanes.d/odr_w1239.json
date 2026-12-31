@@ -556,7 +556,7 @@
   {"lane": "identity.w1262.gradient-of-a-model", "profile": "identity",
    "note": "The gradients of a model's values, weighted 1 and 2 and added, in beta and x: quadratic at beta = (1, 2, 3), x = (2, -1); then multilinear at beta = (1, 2, 3), x = ((1, 0), (2, 5)), a variable a row. The tamper moves quadratic's beta.",
    "expect": {"values": [6.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 12.0, 2.0, 4.0, 3.0, 6.0], "atol": 1e-5},
-   "expect_source": "By hand. (b0 x + b1) x + b2 moves by (x^2, x, 1) in beta: 4 + 2 * 1, 2 - 2 * 1, 1 + 2; and by 2 b0 x + b1 = (6, 0) in x, weighted (6, 0). b0 + b1 x1 + b2 x2 moves by (1, x1, x2) in beta: 3, 1 + 2 * 0, 2 + 2 * 5; and by b1 and b2 in x, weighted (2, 4) and (3, 6). The models' arrays are the ready ones, by odr/words.mojo MO_*.",
+   "expect_source": "By hand. (b0 x + b1) x + b2 moves by (x^2, x, 1) in (b0, b1, b2): 4+ 2 * 1, 2 - 2 * 1, 1 + 2; and by 2 b0 x + b1 = (6, 0) in x, weighted (6, 0). b0 + b1 x1 + b2 x2 moves by (1, x1, x2) in (b0, b1, b2): 3, 1 + 2 * 0, 2 + 2 * 5; and by b1 and b2 in x, weighted (2, 4) and (3, 6). The models' arrays are the ready ones, by odr/words.mojo MO_*.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
    "calls": [
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 3.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$b1"},

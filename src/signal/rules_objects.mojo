@@ -17,11 +17,11 @@ AN OBJECT'S SETTINGS (hop, fs, mfft, mode, scaling, phase) reach its methods as 
 bound: the slices' places, the frequencies and the padding are computed in the program from them. That array holds whole numbers and
 codes beside fs: no gradient passes in it, and it is refused by its name.
 CARE: signal/rules_roots.mojo's; nothing loops over samples or slices. State: none. Unsafe memory operations: none."""
-from std.math import sqrt
 from autograd.function_rule_kit import RuleCall, RULE_EQ, rule_mark
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _add_at, _counting, _from_last, _index, _spread
 from autograd.rule_text import rule_cut, rule_row
+from core.d64_words import dsqrt64  # the owned float64 sqrt: a host number that enters the gradient's bits
 from signal.rules_forms import spiral
 from signal.rules_roots import (
     Pair, given_setting, pair_answer, pair_div, pair_given, pair_held, pair_mul, pair_numbers, pair_sub, pair_times,
@@ -275,7 +275,7 @@ def _windows(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
         win = pair_times(s, win, by)
         dual = pair_div(s, dual, Pair(1, by, s.constant(0.0)))
     elif how == "unitary" and equal:
-        var root = sqrt(Float64(call.whole("mfft", win.n)))
+        var root = dsqrt64(Float64(call.whole("mfft", win.n)))
         win = pair_times(s, win, s.constant(1.0 / root))
         dual = pair_times(s, dual, s.constant(root))
     elif how != "":
