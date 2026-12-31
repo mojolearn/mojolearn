@@ -401,10 +401,67 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = AstroVincentyInverse(x_, x_, x_, x_, AstroVincentyInverseDeg(false), AstroVincentyInverseTol(0.5), AstroVincentyInverseMaxIter(2), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.vincenty_inverse"}}, {"value arguments", []string{"tlat1,#1", "tlon1,#1", "tlat2,#1", "tlon2,#1", "tdeg,b0", "ttol,f0.5", "tmax_iter,i2"}}}},
-		{"astro.propagate_orbits", func() error {
-			_, err := AstroPropagateOrbits(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), nil, nil, nil, nil, nil, nil, nil, nil, AstroPropagateOrbitsMethod("a"), AstroPropagateOrbitsT0(0.5), AstroPropagateOrbitsMaxSteps(2))
+		{"astro.kepler_to_state", func() error {
+			_, err := AstroKeplerToState(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), typedArray(1, 40), typedArray(1, 50), typedArray(1, 60), AstroKeplerToStateDeg(true))
 			return err
-		}, []typedLine{{"function astro.propagate_orbits", nil}, {"array r0", []string{"rank=1", "shape=3", "sum=6"}}, {"array v0", []string{"rank=1", "shape=3", "sum=36"}}, {"array t_eval", []string{"rank=1", "shape=3", "sum=66"}}, {"value method", []string{"kind=TEXT", "text=a"}}, {"value t0", []string{"kind=FLOAT", "number=0.5"}}, {"value max_steps", []string{"kind=INT", "integer=2"}}}},
+		}, []typedLine{{"function astro.kepler_to_state", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array ecc", []string{"rank=1", "shape=3", "sum=36"}}, {"array inc", []string{"rank=1", "shape=3", "sum=66"}}, {"array raan", []string{"rank=1", "shape=3", "sum=96"}}, {"array argp", []string{"rank=1", "shape=3", "sum=126"}}, {"array nu", []string{"rank=1", "shape=3", "sum=156"}}, {"array mu", []string{"rank=1", "shape=3", "sum=186"}}, {"value deg", []string{"kind=BOOL", "number=1"}}}},
+		{"astro.kepler_to_state in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroKeplerToState(x_, x_, x_, x_, x_, x_, x_, AstroKeplerToStateDeg(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.kepler_to_state"}}, {"value arguments", []string{"ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,#1", "tdeg,b1"}}}},
+		{"astro.state_to_kepler", func() error {
+			_, err := AstroStateToKepler(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroStateToKeplerDeg(true))
+			return err
+		}, []typedLine{{"function astro.state_to_kepler", nil}, {"array r", []string{"rank=1", "shape=3", "sum=6"}}, {"array v", []string{"rank=1", "shape=3", "sum=36"}}, {"array mu", []string{"rank=1", "shape=3", "sum=66"}}, {"value deg", []string{"kind=BOOL", "number=1"}}}},
+		{"astro.state_to_kepler in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroStateToKepler(x_, x_, x_, AstroStateToKeplerDeg(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.state_to_kepler"}}, {"value arguments", []string{"tr,#1", "tv,#1", "tmu,#1", "tdeg,b1"}}}},
+		{"astro.kepler_propagate", func() error {
+			_, err := AstroKeplerPropagate(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), AstroKeplerPropagateNewtonIterations(2))
+			return err
+		}, []typedLine{{"function astro.kepler_propagate", nil}, {"array r0", []string{"rank=1", "shape=3", "sum=6"}}, {"array v0", []string{"rank=1", "shape=3", "sum=36"}}, {"array t", []string{"rank=1", "shape=3", "sum=66"}}, {"array mu", []string{"rank=1", "shape=3", "sum=96"}}, {"value newton_iterations", []string{"kind=INT", "integer=2"}}}},
+		{"astro.kepler_propagate in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = AstroKeplerPropagate(x_, x_, x_, x_, AstroKeplerPropagateNewtonIterations(2), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.kepler_propagate"}}, {"value arguments", []string{"tr0,#1", "tv0,#1", "tt,#1", "tmu,#1", "tnewton_iterations,i2"}}}},
+		{"astro.propagate_orbits", func() error {
+			_, err := AstroPropagateOrbits(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), nil, nil, nil, nil, nil, nil, nil, AstroPropagateOrbitsMethod("a"), AstroPropagateOrbitsT0(0.5), AstroPropagateOrbitsMaxSteps(2))
+			return err
+		}, []typedLine{{"function astro.propagate_orbits", nil}, {"array r0", []string{"rank=1", "shape=3", "sum=6"}}, {"array v0", []string{"rank=1", "shape=3", "sum=36"}}, {"array t_eval", []string{"rank=1", "shape=3", "sum=66"}}, {"array mu", []string{"rank=1", "shape=3", "sum=96"}}, {"value method", []string{"kind=TEXT", "text=a"}}, {"value t0", []string{"kind=FLOAT", "number=0.5"}}, {"value max_steps", []string{"kind=INT", "integer=2"}}}},
 		{"astro.propagate_orbits in a session", func() error {
 			s_, err := NewSession(SessionParams{})
 			if err != nil {
@@ -417,9 +474,9 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			x_ := s_.TensorOf(id_)
 			_ = x_
-			_, err = AstroPropagateOrbits(x_, x_, x_, nil, nil, nil, nil, nil, nil, nil, nil, AstroPropagateOrbitsMethod("a"), AstroPropagateOrbitsT0(0.5), AstroPropagateOrbitsMaxSteps(2), InSession(s_))
+			_, err = AstroPropagateOrbits(x_, x_, x_, x_, nil, nil, nil, nil, nil, nil, nil, AstroPropagateOrbitsMethod("a"), AstroPropagateOrbitsT0(0.5), AstroPropagateOrbitsMaxSteps(2), InSession(s_))
 			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.propagate_orbits"}}, {"value arguments", []string{"tr0,#1", "tv0,#1", "tt_eval,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"}}}},
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.propagate_orbits"}}, {"value arguments", []string{"tr0,#1", "tv0,#1", "tt_eval,#1", "tmu,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"}}}},
 		{"bayes.rhat", func() error {
 			_, err := BayesRhat(typedArray(1, 0), BayesRhatMethod("split"))
 			return err
@@ -743,44 +800,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = ClusterKMeans(x_, x_, ClusterKMeansNClusters(2), ClusterKMeansMaxIter(2), ClusterKMeansTol(0.5), ClusterKMeansCopyX(false), ClusterKMeansAlgorithm("elkan"), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.k_means"}}, {"value arguments", []string{"tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tmax_iter,i2", "ttol,f0.5", "tcopy_x,b0", "talgorithm,telkan"}}}},
-		{"cluster.dbscan", func() error {
-			_, err := ClusterDbscan(typedArray(2, 0), typedArray(1, 10), ClusterDbscanEps(0.25), ClusterDbscanMinSamples(2), ClusterDbscanMetric("euclidean"))
-			return err
-		}, []typedLine{{"function cluster.dbscan", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array sample_weight", []string{"rank=1", "shape=3", "sum=36"}}, {"value eps", []string{"kind=FLOAT", "number=0.25"}}, {"value min_samples", []string{"kind=INT", "integer=2"}}, {"value metric", []string{"kind=TEXT", "text=euclidean"}}}},
-		{"cluster.dbscan in a session", func() error {
-			s_, err := NewSession(SessionParams{})
-			if err != nil {
-				return err
-			}
-			defer s_.Release()
-			id_, err := s_.Tensor(Vector([]float64{1, 2}))
-			if err != nil {
-				return err
-			}
-			x_ := s_.TensorOf(id_)
-			_ = x_
-			_, err = ClusterDbscan(x_, x_, ClusterDbscanEps(0.25), ClusterDbscanMinSamples(2), ClusterDbscanMetric("euclidean"), InSession(s_))
-			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.dbscan"}}, {"value arguments", []string{"tX,#1", "tsample_weight,#1", "teps,f0.25", "tmin_samples,i2", "tmetric,teuclidean"}}}},
-		{"cluster.affinity_propagation", func() error {
-			_, err := ClusterAffinityPropagation(typedArray(2, 0), ClusterAffinityPropagationConvergenceIter(2), ClusterAffinityPropagationDamping(0.25), ClusterAffinityPropagationCopy(false))
-			return err
-		}, []typedLine{{"function cluster.affinity_propagation", nil}, {"array S", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value convergence_iter", []string{"kind=INT", "integer=2"}}, {"value damping", []string{"kind=FLOAT", "number=0.25"}}, {"value copy", []string{"kind=BOOL", "number=0"}}}},
-		{"cluster.affinity_propagation in a session", func() error {
-			s_, err := NewSession(SessionParams{})
-			if err != nil {
-				return err
-			}
-			defer s_.Release()
-			id_, err := s_.Tensor(Vector([]float64{1, 2}))
-			if err != nil {
-				return err
-			}
-			x_ := s_.TensorOf(id_)
-			_ = x_
-			_, err = ClusterAffinityPropagation(x_, ClusterAffinityPropagationConvergenceIter(2), ClusterAffinityPropagationDamping(0.25), ClusterAffinityPropagationCopy(false), InSession(s_))
-			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.affinity_propagation"}}, {"value arguments", []string{"tS,#1", "tconvergence_iter,i2", "tdamping,f0.25", "tcopy,b0"}}}},
 		{"cluster.mean_shift", func() error {
 			_, err := ClusterMeanShift(typedArray(2, 0), typedArray(2, 10), ClusterMeanShiftBandwidth(0.5), ClusterMeanShiftBinSeeding(true), ClusterMeanShiftMinBinFreq(2))
 			return err
@@ -819,25 +838,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = ClusterSpectralClustering(x_, ClusterSpectralClusteringNClusters(2), ClusterSpectralClusteringEigenSolver("arpack"), ClusterSpectralClusteringVerbose(true), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.spectral_clustering"}}, {"value arguments", []string{"taffinity,#1", "tn_clusters,i2", "teigen_solver,tarpack", "tverbose,b1"}}}},
-		{"cluster.compute_optics_graph", func() error {
-			_, err := ClusterComputeOpticsGraph(typedArray(2, 0), ClusterComputeOpticsGraphMinSamples(Float(0.5)), ClusterComputeOpticsGraphMaxEps(0.5), ClusterComputeOpticsGraphMetric("minkowski"), ClusterComputeOpticsGraphP(0.5), ClusterComputeOpticsGraphAlgorithm("auto"), ClusterComputeOpticsGraphLeafSize(2), ClusterComputeOpticsGraphNJobs(2))
-			return err
-		}, []typedLine{{"function cluster.compute_optics_graph", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value min_samples", []string{"kind=FLOAT", "number=0.5"}}, {"value max_eps", []string{"kind=FLOAT", "number=0.5"}}, {"value metric", []string{"kind=TEXT", "text=minkowski"}}, {"value p", []string{"kind=FLOAT", "number=0.5"}}, {"value algorithm", []string{"kind=TEXT", "text=auto"}}, {"value leaf_size", []string{"kind=INT", "integer=2"}}, {"value n_jobs", []string{"kind=INT", "integer=2"}}}},
-		{"cluster.compute_optics_graph in a session", func() error {
-			s_, err := NewSession(SessionParams{})
-			if err != nil {
-				return err
-			}
-			defer s_.Release()
-			id_, err := s_.Tensor(Vector([]float64{1, 2}))
-			if err != nil {
-				return err
-			}
-			x_ := s_.TensorOf(id_)
-			_ = x_
-			_, err = ClusterComputeOpticsGraph(x_, ClusterComputeOpticsGraphMinSamples(Float(0.5)), ClusterComputeOpticsGraphMaxEps(0.5), ClusterComputeOpticsGraphMetric("minkowski"), ClusterComputeOpticsGraphP(0.5), ClusterComputeOpticsGraphAlgorithm("auto"), ClusterComputeOpticsGraphLeafSize(2), ClusterComputeOpticsGraphNJobs(2), InSession(s_))
-			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.compute_optics_graph"}}, {"value arguments", []string{"tX,#1", "tmin_samples,f0.5", "tmax_eps,f0.5", "tmetric,tminkowski", "tp,f0.5", "talgorithm,tauto", "tleaf_size,i2", "tn_jobs,i2"}}}},
 		{"cluster.ward_tree", func() error {
 			_, err := ClusterWardTree(typedArray(2, 0), typedArray(2, 10), ClusterWardTreeNClusters(2), ClusterWardTreeReturnDistance(true))
 			return err
@@ -876,25 +876,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = ClusterLinkageTree(x_, x_, ClusterLinkageTreeNClusters(2), ClusterLinkageTreeLinkage("average"), ClusterLinkageTreeReturnDistance(true), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.linkage_tree"}}, {"value arguments", []string{"tX,#1", "tconnectivity,#1", "tn_clusters,i2", "tlinkage,taverage", "treturn_distance,b1"}}}},
-		{"cluster.kmeans_plusplus", func() error {
-			_, err := ClusterKmeansPlusplus(typedArray(2, 0), typedArray(1, 10), ClusterKmeansPlusplusNClusters(2), ClusterKmeansPlusplusNLocalTrials(2))
-			return err
-		}, []typedLine{{"function cluster.kmeans_plusplus", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array sample_weight", []string{"rank=1", "shape=3", "sum=36"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value n_local_trials", []string{"kind=INT", "integer=2"}}}},
-		{"cluster.kmeans_plusplus in a session", func() error {
-			s_, err := NewSession(SessionParams{})
-			if err != nil {
-				return err
-			}
-			defer s_.Release()
-			id_, err := s_.Tensor(Vector([]float64{1, 2}))
-			if err != nil {
-				return err
-			}
-			x_ := s_.TensorOf(id_)
-			_ = x_
-			_, err = ClusterKmeansPlusplus(x_, x_, ClusterKmeansPlusplusNClusters(2), ClusterKmeansPlusplusNLocalTrials(2), InSession(s_))
-			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.kmeans_plusplus"}}, {"value arguments", []string{"tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tn_local_trials,i2"}}}},
 		{"cluster.estimate_bandwidth", func() error {
 			_, err := ClusterEstimateBandwidth(typedArray(2, 0), ClusterEstimateBandwidthQuantile(0.5), ClusterEstimateBandwidthNSamples(2))
 			return err
@@ -952,25 +933,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = ClusterClusterOpticsDbscan(x_, x_, x_, ClusterClusterOpticsDbscanEps(0.5), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.cluster_optics_dbscan"}}, {"value arguments", []string{"treachability,#1", "tcore_distances,#1", "tordering,#1", "teps,f0.5"}}}},
-		{"cluster.cluster_optics_xi", func() error {
-			_, err := ClusterClusterOpticsXi(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), ClusterClusterOpticsXiMinSamples(Float(0.5)), ClusterClusterOpticsXiMinClusterSize(Float(0.5)), ClusterClusterOpticsXiPredecessorCorrection(false))
-			return err
-		}, []typedLine{{"function cluster.cluster_optics_xi", nil}, {"array reachability", []string{"rank=1", "shape=3", "sum=6"}}, {"array predecessor", []string{"rank=1", "shape=3", "sum=36"}}, {"array ordering", []string{"rank=1", "shape=3", "sum=66"}}, {"value min_samples", []string{"kind=FLOAT", "number=0.5"}}, {"value min_cluster_size", []string{"kind=FLOAT", "number=0.5"}}, {"value predecessor_correction", []string{"kind=BOOL", "number=0"}}}},
-		{"cluster.cluster_optics_xi in a session", func() error {
-			s_, err := NewSession(SessionParams{})
-			if err != nil {
-				return err
-			}
-			defer s_.Release()
-			id_, err := s_.Tensor(Vector([]float64{1, 2}))
-			if err != nil {
-				return err
-			}
-			x_ := s_.TensorOf(id_)
-			_ = x_
-			_, err = ClusterClusterOpticsXi(x_, x_, x_, ClusterClusterOpticsXiMinSamples(Float(0.5)), ClusterClusterOpticsXiMinClusterSize(Float(0.5)), ClusterClusterOpticsXiPredecessorCorrection(false), InSession(s_))
-			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=cluster.cluster_optics_xi"}}, {"value arguments", []string{"treachability,#1", "tpredecessor,#1", "tordering,#1", "tmin_samples,f0.5", "tmin_cluster_size,f0.5", "tpredecessor_correction,b0"}}}},
 		{"cluster.vq.whiten", func() error {
 			_, err := ClusterVqWhiten(typedArray(1, 0))
 			return err
@@ -1256,25 +1218,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = SparseCsgraphConnectedComponents(x_, SparseCsgraphConnectedComponentsConnection("strong"), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=sparse.csgraph.connected_components"}}, {"value arguments", []string{"tcsgraph,#1", "tconnection,tstrong"}}}},
-		{"sparse.csgraph.breadth_first_tree", func() error {
-			_, err := SparseCsgraphBreadthFirstTree(typedArray(2, 0), SparseCsgraphBreadthFirstTreeIStart(2), SparseCsgraphBreadthFirstTreeDirected(false))
-			return err
-		}, []typedLine{{"function sparse.csgraph.breadth_first_tree", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value i_start", []string{"kind=INT", "integer=2"}}, {"value directed", []string{"kind=BOOL", "number=0"}}}},
-		{"sparse.csgraph.breadth_first_tree in a session", func() error {
-			s_, err := NewSession(SessionParams{})
-			if err != nil {
-				return err
-			}
-			defer s_.Release()
-			id_, err := s_.Tensor(Vector([]float64{1, 2}))
-			if err != nil {
-				return err
-			}
-			x_ := s_.TensorOf(id_)
-			_ = x_
-			_, err = SparseCsgraphBreadthFirstTree(x_, SparseCsgraphBreadthFirstTreeIStart(2), SparseCsgraphBreadthFirstTreeDirected(false), InSession(s_))
-			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=sparse.csgraph.breadth_first_tree"}}, {"value arguments", []string{"tcsgraph,#1", "ti_start,i2", "tdirected,b0"}}}},
 		{"sparse.csgraph.construct_dist_matrix", func() error {
 			_, err := SparseCsgraphConstructDistMatrix(typedArray(2, 0), typedArray(2, 10), SparseCsgraphConstructDistMatrixDirected(false), SparseCsgraphConstructDistMatrixNullValue(0.5))
 			return err
@@ -1313,6 +1256,90 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = SparseCsgraphCsgraphFromDense(x_, SparseCsgraphCsgraphFromDenseNullValue(0.5), SparseCsgraphCsgraphFromDenseNanNull(false), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=sparse.csgraph.csgraph_from_dense"}}, {"value arguments", []string{"tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"}}}},
+		{"dae.solve_dae_vjp", func() error {
+			state_, err := NewKMeans(KMeansParams{})
+			if err != nil {
+				return err
+			}
+			defer state_.Release()
+			_, err = DaeSolveDaeVjp(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), nil, nil, DaeSolveDaeVjpFun(state_), DaeSolveDaeVjpMethod("BDF"), DaeSolveDaeVjpFirstStep(0.5))
+			return err
+		}, []typedLine{{"function dae.solve_dae_vjp", nil}, {"array t_span", []string{"rank=1", "shape=3", "sum=6"}}, {"array y0", []string{"rank=1", "shape=3", "sum=36"}}, {"array grad_y", []string{"rank=1", "shape=3", "sum=66"}}, {"array yp0", []string{"rank=1", "shape=3", "sum=96"}}, {"value fun", []string{"kind=ESTIMATOR"}}, {"value method", []string{"kind=TEXT", "text=BDF"}}, {"value first_step", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"dae.consistent_initial_conditions", func() error {
+			state_, err := NewKMeans(KMeansParams{})
+			if err != nil {
+				return err
+			}
+			defer state_.Release()
+			_, err = DaeConsistentInitialConditions(typedArray(1, 0), typedArray(1, 10), nil, DaeConsistentInitialConditionsFun(state_), DaeConsistentInitialConditionsT0(0.5))
+			return err
+		}, []typedLine{{"function dae.consistent_initial_conditions", nil}, {"array y0", []string{"rank=1", "shape=3", "sum=6"}}, {"array yp0", []string{"rank=1", "shape=3", "sum=36"}}, {"value fun", []string{"kind=ESTIMATOR"}}, {"value t0", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"dae.consistent_initial_conditions_vjp", func() error {
+			state_, err := NewKMeans(KMeansParams{})
+			if err != nil {
+				return err
+			}
+			defer state_.Release()
+			_, err = DaeConsistentInitialConditionsVjp(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), nil, DaeConsistentInitialConditionsVjpFun(state_), DaeConsistentInitialConditionsVjpT0(0.5))
+			return err
+		}, []typedLine{{"function dae.consistent_initial_conditions_vjp", nil}, {"array y0", []string{"rank=1", "shape=3", "sum=6"}}, {"array grad_y", []string{"rank=1", "shape=3", "sum=36"}}, {"array grad_yp", []string{"rank=1", "shape=3", "sum=66"}}, {"array yp0", []string{"rank=1", "shape=3", "sum=96"}}, {"value fun", []string{"kind=ESTIMATOR"}}, {"value t0", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"datasets.make_blobs", func() error {
+			_, err := DatasetsMakeBlobs(DatasetsMakeBlobsNFeatures(3), DatasetsMakeBlobsShuffle(false))
+			return err
+		}, []typedLine{{"function datasets.make_blobs", nil}, {"value n_features", []string{"kind=INT", "integer=3"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}}},
+		{"datasets.make_blobs in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = DatasetsMakeBlobs(DatasetsMakeBlobsNFeatures(3), DatasetsMakeBlobsShuffle(false), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=datasets.make_blobs"}}, {"value arguments", []string{"tn_features,i3", "tshuffle,b0"}}}},
+		{"datasets.make_circles", func() error {
+			_, err := DatasetsMakeCircles(DatasetsMakeCirclesShuffle(false), DatasetsMakeCirclesNoise(0.5))
+			return err
+		}, []typedLine{{"function datasets.make_circles", nil}, {"value shuffle", []string{"kind=BOOL", "number=0"}}, {"value noise", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"datasets.make_circles in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = DatasetsMakeCircles(DatasetsMakeCirclesShuffle(false), DatasetsMakeCirclesNoise(0.5), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=datasets.make_circles"}}, {"value arguments", []string{"tshuffle,b0", "tnoise,f0.5"}}}},
+		{"datasets.make_regression", func() error {
+			_, err := DatasetsMakeRegression(DatasetsMakeRegressionNSamples(2), DatasetsMakeRegressionBias(0.5), DatasetsMakeRegressionShuffle(false))
+			return err
+		}, []typedLine{{"function datasets.make_regression", nil}, {"value n_samples", []string{"kind=INT", "integer=2"}}, {"value bias", []string{"kind=FLOAT", "number=0.5"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}}},
+		{"datasets.make_regression in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = DatasetsMakeRegression(DatasetsMakeRegressionNSamples(2), DatasetsMakeRegressionBias(0.5), DatasetsMakeRegressionShuffle(false), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=datasets.make_regression"}}, {"value arguments", []string{"tn_samples,i2", "tbias,f0.5", "tshuffle,b0"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {

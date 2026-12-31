@@ -94,20 +94,20 @@ end
         check(last_call(), [("function astro.vincenty_inverse", String[]), ("array lat1", String["rank=1", "shape=3", "sum=6"]), ("array lon1", String["rank=1", "shape=3", "sum=36"]), ("array lat2", String["rank=1", "shape=3", "sum=66"]), ("array lon2", String["rank=1", "shape=3", "sum=96"]), ("value deg", String["kind=BOOL", "number=0"]), ("value tol", String["kind=FLOAT", "number=0.5"]), ("value max_iter", String["kind=INT", "integer=2"])])
     end
     @testset "astro.kepler_to_state" begin
-        ML.Astro.kepler_to_state(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(1, 50); mu = 0.5, deg = true)
-        check(last_call(), [("function astro.kepler_to_state", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array ecc", String["rank=1", "shape=3", "sum=36"]), ("array inc", String["rank=1", "shape=3", "sum=66"]), ("array raan", String["rank=1", "shape=3", "sum=96"]), ("array argp", String["rank=1", "shape=3", "sum=126"]), ("array nu", String["rank=1", "shape=3", "sum=156"]), ("value mu", String["kind=FLOAT", "number=0.5"]), ("value deg", String["kind=BOOL", "number=1"])])
+        ML.Astro.kepler_to_state(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), typed_array(1, 40), typed_array(1, 50); mu = typed_array(1, 60), deg = true)
+        check(last_call(), [("function astro.kepler_to_state", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array ecc", String["rank=1", "shape=3", "sum=36"]), ("array inc", String["rank=1", "shape=3", "sum=66"]), ("array raan", String["rank=1", "shape=3", "sum=96"]), ("array argp", String["rank=1", "shape=3", "sum=126"]), ("array nu", String["rank=1", "shape=3", "sum=156"]), ("array mu", String["rank=1", "shape=3", "sum=186"]), ("value deg", String["kind=BOOL", "number=1"])])
     end
     @testset "astro.state_to_kepler" begin
-        ML.Astro.state_to_kepler(typed_array(1, 0), typed_array(1, 10); mu = 0.5, deg = true)
-        check(last_call(), [("function astro.state_to_kepler", String[]), ("array r", String["rank=1", "shape=3", "sum=6"]), ("array v", String["rank=1", "shape=3", "sum=36"]), ("value mu", String["kind=FLOAT", "number=0.5"]), ("value deg", String["kind=BOOL", "number=1"])])
+        ML.Astro.state_to_kepler(typed_array(1, 0), typed_array(1, 10); mu = typed_array(1, 20), deg = true)
+        check(last_call(), [("function astro.state_to_kepler", String[]), ("array r", String["rank=1", "shape=3", "sum=6"]), ("array v", String["rank=1", "shape=3", "sum=36"]), ("array mu", String["rank=1", "shape=3", "sum=66"]), ("value deg", String["kind=BOOL", "number=1"])])
     end
     @testset "astro.kepler_propagate" begin
-        ML.Astro.kepler_propagate(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); mu = 0.5, newton_iterations = 2)
-        check(last_call(), [("function astro.kepler_propagate", String[]), ("array r0", String["rank=1", "shape=3", "sum=6"]), ("array v0", String["rank=1", "shape=3", "sum=36"]), ("array t", String["rank=1", "shape=3", "sum=66"]), ("value mu", String["kind=FLOAT", "number=0.5"]), ("value newton_iterations", String["kind=INT", "integer=2"])])
+        ML.Astro.kepler_propagate(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); mu = typed_array(1, 30), newton_iterations = 2)
+        check(last_call(), [("function astro.kepler_propagate", String[]), ("array r0", String["rank=1", "shape=3", "sum=6"]), ("array v0", String["rank=1", "shape=3", "sum=36"]), ("array t", String["rank=1", "shape=3", "sum=66"]), ("array mu", String["rank=1", "shape=3", "sum=96"]), ("value newton_iterations", String["kind=INT", "integer=2"])])
     end
     @testset "astro.propagate_orbits" begin
-        ML.Astro.propagate_orbits(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); method = "a", t0 = 0.5, max_steps = 2)
-        check(last_call(), [("function astro.propagate_orbits", String[]), ("array r0", String["rank=1", "shape=3", "sum=6"]), ("array v0", String["rank=1", "shape=3", "sum=36"]), ("array t_eval", String["rank=1", "shape=3", "sum=66"]), ("value method", String["kind=TEXT", "text=a"]), ("value t0", String["kind=FLOAT", "number=0.5"]), ("value max_steps", String["kind=INT", "integer=2"])])
+        ML.Astro.propagate_orbits(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); mu = typed_array(1, 30), method = "a", t0 = 0.5, max_steps = 2)
+        check(last_call(), [("function astro.propagate_orbits", String[]), ("array r0", String["rank=1", "shape=3", "sum=6"]), ("array v0", String["rank=1", "shape=3", "sum=36"]), ("array t_eval", String["rank=1", "shape=3", "sum=66"]), ("array mu", String["rank=1", "shape=3", "sum=96"]), ("value method", String["kind=TEXT", "text=a"]), ("value t0", String["kind=FLOAT", "number=0.5"]), ("value max_steps", String["kind=INT", "integer=2"])])
     end
     @testset "bayes.rhat" begin
         ML.Bayes.rhat(typed_array(1, 0); method = "split")
@@ -177,14 +177,6 @@ end
         ML.Cluster.k_means(typed_array(2, 0); sample_weight = typed_array(1, 10), n_clusters = 2, max_iter = 2, tol = 0.5, copy_x = false, algorithm = "elkan")
         check(last_call(), [("function cluster.k_means", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array sample_weight", String["rank=1", "shape=3", "sum=36"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value max_iter", String["kind=INT", "integer=2"]), ("value tol", String["kind=FLOAT", "number=0.5"]), ("value copy_x", String["kind=BOOL", "number=0"]), ("value algorithm", String["kind=TEXT", "text=elkan"])])
     end
-    @testset "cluster.dbscan" begin
-        ML.Cluster.dbscan(typed_array(2, 0); sample_weight = typed_array(1, 10), eps = 0.25, min_samples = 2, metric = "euclidean")
-        check(last_call(), [("function cluster.dbscan", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array sample_weight", String["rank=1", "shape=3", "sum=36"]), ("value eps", String["kind=FLOAT", "number=0.25"]), ("value min_samples", String["kind=INT", "integer=2"]), ("value metric", String["kind=TEXT", "text=euclidean"])])
-    end
-    @testset "cluster.affinity_propagation" begin
-        ML.Cluster.affinity_propagation(typed_array(2, 0); convergence_iter = 2, damping = 0.25, copy = false)
-        check(last_call(), [("function cluster.affinity_propagation", String[]), ("array S", String["rank=2", "shape=2x2", "sum=10"]), ("value convergence_iter", String["kind=INT", "integer=2"]), ("value damping", String["kind=FLOAT", "number=0.25"]), ("value copy", String["kind=BOOL", "number=0"])])
-    end
     @testset "cluster.mean_shift" begin
         ML.Cluster.mean_shift(typed_array(2, 0); seeds = typed_array(2, 10), bandwidth = 0.5, bin_seeding = true, min_bin_freq = 2)
         check(last_call(), [("function cluster.mean_shift", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array seeds", String["rank=2", "shape=2x2", "sum=50"]), ("value bandwidth", String["kind=FLOAT", "number=0.5"]), ("value bin_seeding", String["kind=BOOL", "number=1"]), ("value min_bin_freq", String["kind=INT", "integer=2"])])
@@ -193,10 +185,6 @@ end
         ML.Cluster.spectral_clustering(typed_array(2, 0); n_clusters = 2, eigen_solver = "arpack", verbose = true)
         check(last_call(), [("function cluster.spectral_clustering", String[]), ("array affinity", String["rank=2", "shape=2x2", "sum=10"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value eigen_solver", String["kind=TEXT", "text=arpack"]), ("value verbose", String["kind=BOOL", "number=1"])])
     end
-    @testset "cluster.compute_optics_graph" begin
-        ML.Cluster.compute_optics_graph(typed_array(2, 0); min_samples = 0.5, max_eps = 0.5, metric = "minkowski", p = 0.5, algorithm = "auto", leaf_size = 2, n_jobs = 2)
-        check(last_call(), [("function cluster.compute_optics_graph", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value min_samples", String["kind=FLOAT", "number=0.5"]), ("value max_eps", String["kind=FLOAT", "number=0.5"]), ("value metric", String["kind=TEXT", "text=minkowski"]), ("value p", String["kind=FLOAT", "number=0.5"]), ("value algorithm", String["kind=TEXT", "text=auto"]), ("value leaf_size", String["kind=INT", "integer=2"]), ("value n_jobs", String["kind=INT", "integer=2"])])
-    end
     @testset "cluster.ward_tree" begin
         ML.Cluster.ward_tree(typed_array(2, 0); connectivity = typed_array(2, 10), n_clusters = 2, return_distance = true)
         check(last_call(), [("function cluster.ward_tree", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array connectivity", String["rank=2", "shape=2x2", "sum=50"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value return_distance", String["kind=BOOL", "number=1"])])
@@ -204,10 +192,6 @@ end
     @testset "cluster.linkage_tree" begin
         ML.Cluster.linkage_tree(typed_array(2, 0); connectivity = typed_array(2, 10), n_clusters = 2, linkage = "average", return_distance = true)
         check(last_call(), [("function cluster.linkage_tree", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array connectivity", String["rank=2", "shape=2x2", "sum=50"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value linkage", String["kind=TEXT", "text=average"]), ("value return_distance", String["kind=BOOL", "number=1"])])
-    end
-    @testset "cluster.kmeans_plusplus" begin
-        ML.Cluster.kmeans_plusplus(typed_array(2, 0); sample_weight = typed_array(1, 10), n_clusters = 2, n_local_trials = 2)
-        check(last_call(), [("function cluster.kmeans_plusplus", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array sample_weight", String["rank=1", "shape=3", "sum=36"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value n_local_trials", String["kind=INT", "integer=2"])])
     end
     @testset "cluster.estimate_bandwidth" begin
         ML.Cluster.estimate_bandwidth(typed_array(2, 0); quantile = 0.5, n_samples = 2)
@@ -220,10 +204,6 @@ end
     @testset "cluster.cluster_optics_dbscan" begin
         ML.Cluster.cluster_optics_dbscan(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); eps = 0.5)
         check(last_call(), [("function cluster.cluster_optics_dbscan", String[]), ("array reachability", String["rank=1", "shape=3", "sum=6"]), ("array core_distances", String["rank=1", "shape=3", "sum=36"]), ("array ordering", String["rank=1", "shape=3", "sum=66"]), ("value eps", String["kind=FLOAT", "number=0.5"])])
-    end
-    @testset "cluster.cluster_optics_xi" begin
-        ML.Cluster.cluster_optics_xi(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); min_samples = 0.5, min_cluster_size = 0.5, predecessor_correction = false)
-        check(last_call(), [("function cluster.cluster_optics_xi", String[]), ("array reachability", String["rank=1", "shape=3", "sum=6"]), ("array predecessor", String["rank=1", "shape=3", "sum=36"]), ("array ordering", String["rank=1", "shape=3", "sum=66"]), ("value min_samples", String["kind=FLOAT", "number=0.5"]), ("value min_cluster_size", String["kind=FLOAT", "number=0.5"]), ("value predecessor_correction", String["kind=BOOL", "number=0"])])
     end
     @testset "cluster.vq.whiten" begin
         ML.ClusterVq.whiten(typed_array(1, 0))
@@ -285,10 +265,6 @@ end
         ML.SparseCsgraph.connected_components(typed_array(2, 0); connection = "strong")
         check(last_call(), [("function sparse.csgraph.connected_components", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value connection", String["kind=TEXT", "text=strong"])])
     end
-    @testset "sparse.csgraph.breadth_first_tree" begin
-        ML.SparseCsgraph.breadth_first_tree(typed_array(2, 0); i_start = 2, directed = false)
-        check(last_call(), [("function sparse.csgraph.breadth_first_tree", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value i_start", String["kind=INT", "integer=2"]), ("value directed", String["kind=BOOL", "number=0"])])
-    end
     @testset "sparse.csgraph.construct_dist_matrix" begin
         ML.SparseCsgraph.construct_dist_matrix(typed_array(2, 0), typed_array(2, 10); directed = false, null_value = 0.5)
         check(last_call(), [("function sparse.csgraph.construct_dist_matrix", String[]), ("array graph", String["rank=2", "shape=2x2", "sum=10"]), ("array predecessors", String["rank=2", "shape=2x2", "sum=50"]), ("value directed", String["kind=BOOL", "number=0"]), ("value null_value", String["kind=FLOAT", "number=0.5"])])
@@ -296,6 +272,30 @@ end
     @testset "sparse.csgraph.csgraph_from_dense" begin
         ML.SparseCsgraph.csgraph_from_dense(typed_array(2, 0); null_value = 0.5, nan_null = false)
         check(last_call(), [("function sparse.csgraph.csgraph_from_dense", String[]), ("array graph", String["rank=2", "shape=2x2", "sum=10"]), ("value null_value", String["kind=FLOAT", "number=0.5"]), ("value nan_null", String["kind=BOOL", "number=0"])])
+    end
+    @testset "dae.solve_dae_vjp" begin
+        ML.Dae.solve_dae_vjp(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); yp0 = typed_array(1, 30), fun = state, method = "BDF", first_step = 0.5)
+        check(last_call(), [("function dae.solve_dae_vjp", String[]), ("array t_span", String["rank=1", "shape=3", "sum=6"]), ("array y0", String["rank=1", "shape=3", "sum=36"]), ("array grad_y", String["rank=1", "shape=3", "sum=66"]), ("array yp0", String["rank=1", "shape=3", "sum=96"]), ("value fun", String["kind=ESTIMATOR"]), ("value method", String["kind=TEXT", "text=BDF"]), ("value first_step", String["kind=FLOAT", "number=0.5"])])
+    end
+    @testset "dae.consistent_initial_conditions" begin
+        ML.Dae.consistent_initial_conditions(typed_array(1, 0); yp0 = typed_array(1, 10), fun = state, t0 = 0.5)
+        check(last_call(), [("function dae.consistent_initial_conditions", String[]), ("array y0", String["rank=1", "shape=3", "sum=6"]), ("array yp0", String["rank=1", "shape=3", "sum=36"]), ("value fun", String["kind=ESTIMATOR"]), ("value t0", String["kind=FLOAT", "number=0.5"])])
+    end
+    @testset "dae.consistent_initial_conditions_vjp" begin
+        ML.Dae.consistent_initial_conditions_vjp(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); yp0 = typed_array(1, 30), fun = state, t0 = 0.5)
+        check(last_call(), [("function dae.consistent_initial_conditions_vjp", String[]), ("array y0", String["rank=1", "shape=3", "sum=6"]), ("array grad_y", String["rank=1", "shape=3", "sum=36"]), ("array grad_yp", String["rank=1", "shape=3", "sum=66"]), ("array yp0", String["rank=1", "shape=3", "sum=96"]), ("value fun", String["kind=ESTIMATOR"]), ("value t0", String["kind=FLOAT", "number=0.5"])])
+    end
+    @testset "datasets.make_blobs" begin
+        ML.Datasets.make_blobs(; n_features = 3, shuffle = false)
+        check(last_call(), [("function datasets.make_blobs", String[]), ("value n_features", String["kind=INT", "integer=3"]), ("value shuffle", String["kind=BOOL", "number=0"])])
+    end
+    @testset "datasets.make_circles" begin
+        ML.Datasets.make_circles(; shuffle = false, noise = 0.5)
+        check(last_call(), [("function datasets.make_circles", String[]), ("value shuffle", String["kind=BOOL", "number=0"]), ("value noise", String["kind=FLOAT", "number=0.5"])])
+    end
+    @testset "datasets.make_regression" begin
+        ML.Datasets.make_regression(; n_samples = 2, bias = 0.5, shuffle = false)
+        check(last_call(), [("function datasets.make_regression", String[]), ("value n_samples", String["kind=INT", "integer=2"]), ("value bias", String["kind=FLOAT", "number=0.5"]), ("value shuffle", String["kind=BOOL", "number=0"])])
     end
     @testset "neighbors_graph in a session" begin
         s_ = ML.Session()
@@ -384,29 +384,29 @@ end
     @testset "astro.kepler_to_state in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
-        s_.astro.kepler_to_state(; a = x_, ecc = x_, inc = x_, raan = x_, argp = x_, nu = x_, mu = 0.5, deg = true)
-        check(last_call(), [("value function", String["kind=TEXT", "text=astro.kepler_to_state"]), ("value arguments", String["ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,f0.5", "tdeg,b1"])])
+        s_.astro.kepler_to_state(; a = x_, ecc = x_, inc = x_, raan = x_, argp = x_, nu = x_, mu = x_, deg = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.kepler_to_state"]), ("value arguments", String["ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,#1", "tdeg,b1"])])
         close(s_)
     end
     @testset "astro.state_to_kepler in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
-        s_.astro.state_to_kepler(; r = x_, v = x_, mu = 0.5, deg = true)
-        check(last_call(), [("value function", String["kind=TEXT", "text=astro.state_to_kepler"]), ("value arguments", String["tr,#1", "tv,#1", "tmu,f0.5", "tdeg,b1"])])
+        s_.astro.state_to_kepler(; r = x_, v = x_, mu = x_, deg = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.state_to_kepler"]), ("value arguments", String["tr,#1", "tv,#1", "tmu,#1", "tdeg,b1"])])
         close(s_)
     end
     @testset "astro.kepler_propagate in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
-        s_.astro.kepler_propagate(; r0 = x_, v0 = x_, t = x_, mu = 0.5, newton_iterations = 2)
-        check(last_call(), [("value function", String["kind=TEXT", "text=astro.kepler_propagate"]), ("value arguments", String["tr0,#1", "tv0,#1", "tt,#1", "tmu,f0.5", "tnewton_iterations,i2"])])
+        s_.astro.kepler_propagate(; r0 = x_, v0 = x_, t = x_, mu = x_, newton_iterations = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.kepler_propagate"]), ("value arguments", String["tr0,#1", "tv0,#1", "tt,#1", "tmu,#1", "tnewton_iterations,i2"])])
         close(s_)
     end
     @testset "astro.propagate_orbits in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
-        s_.astro.propagate_orbits(; r0 = x_, v0 = x_, t_eval = x_, method = "a", t0 = 0.5, max_steps = 2)
-        check(last_call(), [("value function", String["kind=TEXT", "text=astro.propagate_orbits"]), ("value arguments", String["tr0,#1", "tv0,#1", "tt_eval,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"])])
+        s_.astro.propagate_orbits(; r0 = x_, v0 = x_, t_eval = x_, mu = x_, method = "a", t0 = 0.5, max_steps = 2)
+        check(last_call(), [("value function", String["kind=TEXT", "text=astro.propagate_orbits"]), ("value arguments", String["tr0,#1", "tv0,#1", "tt_eval,#1", "tmu,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"])])
         close(s_)
     end
     @testset "bayes.rhat in a session" begin
@@ -528,20 +528,6 @@ end
         check(last_call(), [("value function", String["kind=TEXT", "text=cluster.k_means"]), ("value arguments", String["tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tmax_iter,i2", "ttol,f0.5", "tcopy_x,b0", "talgorithm,telkan"])])
         close(s_)
     end
-    @testset "cluster.dbscan in a session" begin
-        s_ = ML.Session()
-        x_ = ML.tensor(s_, Float32[1, 2])
-        s_.cluster.dbscan(; X = x_, sample_weight = x_, eps = 0.25, min_samples = 2, metric = "euclidean")
-        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.dbscan"]), ("value arguments", String["tX,#1", "tsample_weight,#1", "teps,f0.25", "tmin_samples,i2", "tmetric,teuclidean"])])
-        close(s_)
-    end
-    @testset "cluster.affinity_propagation in a session" begin
-        s_ = ML.Session()
-        x_ = ML.tensor(s_, Float32[1, 2])
-        s_.cluster.affinity_propagation(; S = x_, convergence_iter = 2, damping = 0.25, copy = false)
-        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.affinity_propagation"]), ("value arguments", String["tS,#1", "tconvergence_iter,i2", "tdamping,f0.25", "tcopy,b0"])])
-        close(s_)
-    end
     @testset "cluster.mean_shift in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
@@ -556,13 +542,6 @@ end
         check(last_call(), [("value function", String["kind=TEXT", "text=cluster.spectral_clustering"]), ("value arguments", String["taffinity,#1", "tn_clusters,i2", "teigen_solver,tarpack", "tverbose,b1"])])
         close(s_)
     end
-    @testset "cluster.compute_optics_graph in a session" begin
-        s_ = ML.Session()
-        x_ = ML.tensor(s_, Float32[1, 2])
-        s_.cluster.compute_optics_graph(; X = x_, min_samples = 0.5, max_eps = 0.5, metric = "minkowski", p = 0.5, algorithm = "auto", leaf_size = 2, n_jobs = 2)
-        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.compute_optics_graph"]), ("value arguments", String["tX,#1", "tmin_samples,f0.5", "tmax_eps,f0.5", "tmetric,tminkowski", "tp,f0.5", "talgorithm,tauto", "tleaf_size,i2", "tn_jobs,i2"])])
-        close(s_)
-    end
     @testset "cluster.ward_tree in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
@@ -575,13 +554,6 @@ end
         x_ = ML.tensor(s_, Float32[1, 2])
         s_.cluster.linkage_tree(; X = x_, connectivity = x_, n_clusters = 2, linkage = "average", return_distance = true)
         check(last_call(), [("value function", String["kind=TEXT", "text=cluster.linkage_tree"]), ("value arguments", String["tX,#1", "tconnectivity,#1", "tn_clusters,i2", "tlinkage,taverage", "treturn_distance,b1"])])
-        close(s_)
-    end
-    @testset "cluster.kmeans_plusplus in a session" begin
-        s_ = ML.Session()
-        x_ = ML.tensor(s_, Float32[1, 2])
-        s_.cluster.kmeans_plusplus(; X = x_, sample_weight = x_, n_clusters = 2, n_local_trials = 2)
-        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.kmeans_plusplus"]), ("value arguments", String["tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tn_local_trials,i2"])])
         close(s_)
     end
     @testset "cluster.estimate_bandwidth in a session" begin
@@ -603,13 +575,6 @@ end
         x_ = ML.tensor(s_, Float32[1, 2])
         s_.cluster.cluster_optics_dbscan(; reachability = x_, core_distances = x_, ordering = x_, eps = 0.5)
         check(last_call(), [("value function", String["kind=TEXT", "text=cluster.cluster_optics_dbscan"]), ("value arguments", String["treachability,#1", "tcore_distances,#1", "tordering,#1", "teps,f0.5"])])
-        close(s_)
-    end
-    @testset "cluster.cluster_optics_xi in a session" begin
-        s_ = ML.Session()
-        x_ = ML.tensor(s_, Float32[1, 2])
-        s_.cluster.cluster_optics_xi(; reachability = x_, predecessor = x_, ordering = x_, min_samples = 0.5, min_cluster_size = 0.5, predecessor_correction = false)
-        check(last_call(), [("value function", String["kind=TEXT", "text=cluster.cluster_optics_xi"]), ("value arguments", String["treachability,#1", "tpredecessor,#1", "tordering,#1", "tmin_samples,f0.5", "tmin_cluster_size,f0.5", "tpredecessor_correction,b0"])])
         close(s_)
     end
     @testset "cluster.vq.whiten in a session" begin
@@ -717,13 +682,6 @@ end
         check(last_call(), [("value function", String["kind=TEXT", "text=sparse.csgraph.connected_components"]), ("value arguments", String["tcsgraph,#1", "tconnection,tstrong"])])
         close(s_)
     end
-    @testset "sparse.csgraph.breadth_first_tree in a session" begin
-        s_ = ML.Session()
-        x_ = ML.tensor(s_, Float32[1, 2])
-        s_.sparse.csgraph.breadth_first_tree(; csgraph = x_, i_start = 2, directed = false)
-        check(last_call(), [("value function", String["kind=TEXT", "text=sparse.csgraph.breadth_first_tree"]), ("value arguments", String["tcsgraph,#1", "ti_start,i2", "tdirected,b0"])])
-        close(s_)
-    end
     @testset "sparse.csgraph.construct_dist_matrix in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
@@ -736,6 +694,27 @@ end
         x_ = ML.tensor(s_, Float32[1, 2])
         s_.sparse.csgraph.csgraph_from_dense(; graph = x_, null_value = 0.5, nan_null = false)
         check(last_call(), [("value function", String["kind=TEXT", "text=sparse.csgraph.csgraph_from_dense"]), ("value arguments", String["tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"])])
+        close(s_)
+    end
+    @testset "datasets.make_blobs in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.datasets.make_blobs(; n_features = 3, shuffle = false)
+        check(last_call(), [("value function", String["kind=TEXT", "text=datasets.make_blobs"]), ("value arguments", String["tn_features,i3", "tshuffle,b0"])])
+        close(s_)
+    end
+    @testset "datasets.make_circles in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.datasets.make_circles(; shuffle = false, noise = 0.5)
+        check(last_call(), [("value function", String["kind=TEXT", "text=datasets.make_circles"]), ("value arguments", String["tshuffle,b0", "tnoise,f0.5"])])
+        close(s_)
+    end
+    @testset "datasets.make_regression in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.datasets.make_regression(; n_samples = 2, bias = 0.5, shuffle = false)
+        check(last_call(), [("value function", String["kind=TEXT", "text=datasets.make_regression"]), ("value arguments", String["tn_samples,i2", "tbias,f0.5", "tshuffle,b0"])])
         close(s_)
     end
     @testset "an estimator in a session" begin

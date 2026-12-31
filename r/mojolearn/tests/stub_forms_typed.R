@@ -105,23 +105,23 @@ test_that("astro.vincenty_inverse", {
 })
 
 test_that("astro.kepler_to_state", {
-  mojolearn:::astro$kepler_to_state(a = typed_array(1, 0), ecc = typed_array(1, 10), inc = typed_array(1, 20), raan = typed_array(1, 30), argp = typed_array(1, 40), nu = typed_array(1, 50), mu = 0.5, deg = TRUE)
-  check(last_record(), list(list("function astro.kepler_to_state", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array ecc", c("rank=1", "shape=3", "sum=36")), list("array inc", c("rank=1", "shape=3", "sum=66")), list("array raan", c("rank=1", "shape=3", "sum=96")), list("array argp", c("rank=1", "shape=3", "sum=126")), list("array nu", c("rank=1", "shape=3", "sum=156")), list("value mu", c("kind=FLOAT", "number=0.5")), list("value deg", c("kind=BOOL", "number=1"))))
+  mojolearn:::astro$kepler_to_state(a = typed_array(1, 0), ecc = typed_array(1, 10), inc = typed_array(1, 20), raan = typed_array(1, 30), argp = typed_array(1, 40), nu = typed_array(1, 50), mu = typed_array(1, 60), deg = TRUE)
+  check(last_record(), list(list("function astro.kepler_to_state", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array ecc", c("rank=1", "shape=3", "sum=36")), list("array inc", c("rank=1", "shape=3", "sum=66")), list("array raan", c("rank=1", "shape=3", "sum=96")), list("array argp", c("rank=1", "shape=3", "sum=126")), list("array nu", c("rank=1", "shape=3", "sum=156")), list("array mu", c("rank=1", "shape=3", "sum=186")), list("value deg", c("kind=BOOL", "number=1"))))
 })
 
 test_that("astro.state_to_kepler", {
-  mojolearn:::astro$state_to_kepler(r = typed_array(1, 0), v = typed_array(1, 10), mu = 0.5, deg = TRUE)
-  check(last_record(), list(list("function astro.state_to_kepler", character(0)), list("array r", c("rank=1", "shape=3", "sum=6")), list("array v", c("rank=1", "shape=3", "sum=36")), list("value mu", c("kind=FLOAT", "number=0.5")), list("value deg", c("kind=BOOL", "number=1"))))
+  mojolearn:::astro$state_to_kepler(r = typed_array(1, 0), v = typed_array(1, 10), mu = typed_array(1, 20), deg = TRUE)
+  check(last_record(), list(list("function astro.state_to_kepler", character(0)), list("array r", c("rank=1", "shape=3", "sum=6")), list("array v", c("rank=1", "shape=3", "sum=36")), list("array mu", c("rank=1", "shape=3", "sum=66")), list("value deg", c("kind=BOOL", "number=1"))))
 })
 
 test_that("astro.kepler_propagate", {
-  mojolearn:::astro$kepler_propagate(r0 = typed_array(1, 0), v0 = typed_array(1, 10), t = typed_array(1, 20), mu = 0.5, newton_iterations = 2L)
-  check(last_record(), list(list("function astro.kepler_propagate", character(0)), list("array r0", c("rank=1", "shape=3", "sum=6")), list("array v0", c("rank=1", "shape=3", "sum=36")), list("array t", c("rank=1", "shape=3", "sum=66")), list("value mu", c("kind=FLOAT", "number=0.5")), list("value newton_iterations", c("kind=INT", "integer=2"))))
+  mojolearn:::astro$kepler_propagate(r0 = typed_array(1, 0), v0 = typed_array(1, 10), t = typed_array(1, 20), mu = typed_array(1, 30), newton_iterations = 2L)
+  check(last_record(), list(list("function astro.kepler_propagate", character(0)), list("array r0", c("rank=1", "shape=3", "sum=6")), list("array v0", c("rank=1", "shape=3", "sum=36")), list("array t", c("rank=1", "shape=3", "sum=66")), list("array mu", c("rank=1", "shape=3", "sum=96")), list("value newton_iterations", c("kind=INT", "integer=2"))))
 })
 
 test_that("astro.propagate_orbits", {
-  mojolearn:::astro$propagate_orbits(r0 = typed_array(1, 0), v0 = typed_array(1, 10), t_eval = typed_array(1, 20), method = "a", t0 = 0.5, max_steps = 2L)
-  check(last_record(), list(list("function astro.propagate_orbits", character(0)), list("array r0", c("rank=1", "shape=3", "sum=6")), list("array v0", c("rank=1", "shape=3", "sum=36")), list("array t_eval", c("rank=1", "shape=3", "sum=66")), list("value method", c("kind=TEXT", "text=a")), list("value t0", c("kind=FLOAT", "number=0.5")), list("value max_steps", c("kind=INT", "integer=2"))))
+  mojolearn:::astro$propagate_orbits(r0 = typed_array(1, 0), v0 = typed_array(1, 10), t_eval = typed_array(1, 20), mu = typed_array(1, 30), method = "a", t0 = 0.5, max_steps = 2L)
+  check(last_record(), list(list("function astro.propagate_orbits", character(0)), list("array r0", c("rank=1", "shape=3", "sum=6")), list("array v0", c("rank=1", "shape=3", "sum=36")), list("array t_eval", c("rank=1", "shape=3", "sum=66")), list("array mu", c("rank=1", "shape=3", "sum=96")), list("value method", c("kind=TEXT", "text=a")), list("value t0", c("kind=FLOAT", "number=0.5")), list("value max_steps", c("kind=INT", "integer=2"))))
 })
 
 test_that("bayes.rhat", {
@@ -209,16 +209,6 @@ test_that("cluster.k_means", {
   check(last_record(), list(list("function cluster.k_means", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array sample_weight", c("rank=1", "shape=3", "sum=36")), list("value n_clusters", c("kind=INT", "integer=2")), list("value max_iter", c("kind=INT", "integer=2")), list("value tol", c("kind=FLOAT", "number=0.5")), list("value copy_x", c("kind=BOOL", "number=0")), list("value algorithm", c("kind=TEXT", "text=elkan"))))
 })
 
-test_that("cluster.dbscan", {
-  mojolearn:::cluster$dbscan(X = typed_array(2, 0), sample_weight = typed_array(1, 10), eps = 0.25, min_samples = 2L, metric = "euclidean")
-  check(last_record(), list(list("function cluster.dbscan", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array sample_weight", c("rank=1", "shape=3", "sum=36")), list("value eps", c("kind=FLOAT", "number=0.25")), list("value min_samples", c("kind=INT", "integer=2")), list("value metric", c("kind=TEXT", "text=euclidean"))))
-})
-
-test_that("cluster.affinity_propagation", {
-  mojolearn:::cluster$affinity_propagation(S = typed_array(2, 0), convergence_iter = 2L, damping = 0.25, copy = FALSE)
-  check(last_record(), list(list("function cluster.affinity_propagation", character(0)), list("array S", c("rank=2", "shape=2x2", "sum=10")), list("value convergence_iter", c("kind=INT", "integer=2")), list("value damping", c("kind=FLOAT", "number=0.25")), list("value copy", c("kind=BOOL", "number=0"))))
-})
-
 test_that("cluster.mean_shift", {
   mojolearn:::cluster$mean_shift(X = typed_array(2, 0), seeds = typed_array(2, 10), bandwidth = 0.5, bin_seeding = TRUE, min_bin_freq = 2L)
   check(last_record(), list(list("function cluster.mean_shift", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array seeds", c("rank=2", "shape=2x2", "sum=50")), list("value bandwidth", c("kind=FLOAT", "number=0.5")), list("value bin_seeding", c("kind=BOOL", "number=1")), list("value min_bin_freq", c("kind=INT", "integer=2"))))
@@ -229,11 +219,6 @@ test_that("cluster.spectral_clustering", {
   check(last_record(), list(list("function cluster.spectral_clustering", character(0)), list("array affinity", c("rank=2", "shape=2x2", "sum=10")), list("value n_clusters", c("kind=INT", "integer=2")), list("value eigen_solver", c("kind=TEXT", "text=arpack")), list("value verbose", c("kind=BOOL", "number=1"))))
 })
 
-test_that("cluster.compute_optics_graph", {
-  mojolearn:::cluster$compute_optics_graph(X = typed_array(2, 0), min_samples = 0.5, max_eps = 0.5, metric = "minkowski", p = 0.5, algorithm = "auto", leaf_size = 2L, n_jobs = 2L)
-  check(last_record(), list(list("function cluster.compute_optics_graph", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value min_samples", c("kind=FLOAT", "number=0.5")), list("value max_eps", c("kind=FLOAT", "number=0.5")), list("value metric", c("kind=TEXT", "text=minkowski")), list("value p", c("kind=FLOAT", "number=0.5")), list("value algorithm", c("kind=TEXT", "text=auto")), list("value leaf_size", c("kind=INT", "integer=2")), list("value n_jobs", c("kind=INT", "integer=2"))))
-})
-
 test_that("cluster.ward_tree", {
   mojolearn:::cluster$ward_tree(X = typed_array(2, 0), connectivity = typed_array(2, 10), n_clusters = 2L, return_distance = TRUE)
   check(last_record(), list(list("function cluster.ward_tree", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array connectivity", c("rank=2", "shape=2x2", "sum=50")), list("value n_clusters", c("kind=INT", "integer=2")), list("value return_distance", c("kind=BOOL", "number=1"))))
@@ -242,11 +227,6 @@ test_that("cluster.ward_tree", {
 test_that("cluster.linkage_tree", {
   mojolearn:::cluster$linkage_tree(X = typed_array(2, 0), connectivity = typed_array(2, 10), n_clusters = 2L, linkage = "average", return_distance = TRUE)
   check(last_record(), list(list("function cluster.linkage_tree", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array connectivity", c("rank=2", "shape=2x2", "sum=50")), list("value n_clusters", c("kind=INT", "integer=2")), list("value linkage", c("kind=TEXT", "text=average")), list("value return_distance", c("kind=BOOL", "number=1"))))
-})
-
-test_that("cluster.kmeans_plusplus", {
-  mojolearn:::cluster$kmeans_plusplus(X = typed_array(2, 0), sample_weight = typed_array(1, 10), n_clusters = 2L, n_local_trials = 2L)
-  check(last_record(), list(list("function cluster.kmeans_plusplus", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array sample_weight", c("rank=1", "shape=3", "sum=36")), list("value n_clusters", c("kind=INT", "integer=2")), list("value n_local_trials", c("kind=INT", "integer=2"))))
 })
 
 test_that("cluster.estimate_bandwidth", {
@@ -262,11 +242,6 @@ test_that("cluster.get_bin_seeds", {
 test_that("cluster.cluster_optics_dbscan", {
   mojolearn:::cluster$cluster_optics_dbscan(reachability = typed_array(1, 0), core_distances = typed_array(1, 10), ordering = typed_array(1, 20), eps = 0.5)
   check(last_record(), list(list("function cluster.cluster_optics_dbscan", character(0)), list("array reachability", c("rank=1", "shape=3", "sum=6")), list("array core_distances", c("rank=1", "shape=3", "sum=36")), list("array ordering", c("rank=1", "shape=3", "sum=66")), list("value eps", c("kind=FLOAT", "number=0.5"))))
-})
-
-test_that("cluster.cluster_optics_xi", {
-  mojolearn:::cluster$cluster_optics_xi(reachability = typed_array(1, 0), predecessor = typed_array(1, 10), ordering = typed_array(1, 20), min_samples = 0.5, min_cluster_size = 0.5, predecessor_correction = FALSE)
-  check(last_record(), list(list("function cluster.cluster_optics_xi", character(0)), list("array reachability", c("rank=1", "shape=3", "sum=6")), list("array predecessor", c("rank=1", "shape=3", "sum=36")), list("array ordering", c("rank=1", "shape=3", "sum=66")), list("value min_samples", c("kind=FLOAT", "number=0.5")), list("value min_cluster_size", c("kind=FLOAT", "number=0.5")), list("value predecessor_correction", c("kind=BOOL", "number=0"))))
 })
 
 test_that("cluster.vq.whiten", {
@@ -344,11 +319,6 @@ test_that("sparse.csgraph.connected_components", {
   check(last_record(), list(list("function sparse.csgraph.connected_components", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value connection", c("kind=TEXT", "text=strong"))))
 })
 
-test_that("sparse.csgraph.breadth_first_tree", {
-  mojolearn:::sparse_csgraph$breadth_first_tree(csgraph = typed_array(2, 0), i_start = 2L, directed = FALSE)
-  check(last_record(), list(list("function sparse.csgraph.breadth_first_tree", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value i_start", c("kind=INT", "integer=2")), list("value directed", c("kind=BOOL", "number=0"))))
-})
-
 test_that("sparse.csgraph.construct_dist_matrix", {
   mojolearn:::sparse_csgraph$construct_dist_matrix(graph = typed_array(2, 0), predecessors = typed_array(2, 10), directed = FALSE, null_value = 0.5)
   check(last_record(), list(list("function sparse.csgraph.construct_dist_matrix", character(0)), list("array graph", c("rank=2", "shape=2x2", "sum=10")), list("array predecessors", c("rank=2", "shape=2x2", "sum=50")), list("value directed", c("kind=BOOL", "number=0")), list("value null_value", c("kind=FLOAT", "number=0.5"))))
@@ -357,6 +327,36 @@ test_that("sparse.csgraph.construct_dist_matrix", {
 test_that("sparse.csgraph.csgraph_from_dense", {
   mojolearn:::sparse_csgraph$csgraph_from_dense(graph = typed_array(2, 0), null_value = 0.5, nan_null = FALSE)
   check(last_record(), list(list("function sparse.csgraph.csgraph_from_dense", character(0)), list("array graph", c("rank=2", "shape=2x2", "sum=10")), list("value null_value", c("kind=FLOAT", "number=0.5")), list("value nan_null", c("kind=BOOL", "number=0"))))
+})
+
+test_that("dae.solve_dae_vjp", {
+  mojolearn:::dae$solve_dae_vjp(t_span = typed_array(1, 0), y0 = typed_array(1, 10), grad_y = typed_array(1, 20), yp0 = typed_array(1, 30), fun = state, method = "BDF", first_step = 0.5)
+  check(last_record(), list(list("function dae.solve_dae_vjp", character(0)), list("array t_span", c("rank=1", "shape=3", "sum=6")), list("array y0", c("rank=1", "shape=3", "sum=36")), list("array grad_y", c("rank=1", "shape=3", "sum=66")), list("array yp0", c("rank=1", "shape=3", "sum=96")), list("value fun", c("kind=ESTIMATOR")), list("value method", c("kind=TEXT", "text=BDF")), list("value first_step", c("kind=FLOAT", "number=0.5"))))
+})
+
+test_that("dae.consistent_initial_conditions", {
+  mojolearn:::dae$consistent_initial_conditions(y0 = typed_array(1, 0), yp0 = typed_array(1, 10), fun = state, t0 = 0.5)
+  check(last_record(), list(list("function dae.consistent_initial_conditions", character(0)), list("array y0", c("rank=1", "shape=3", "sum=6")), list("array yp0", c("rank=1", "shape=3", "sum=36")), list("value fun", c("kind=ESTIMATOR")), list("value t0", c("kind=FLOAT", "number=0.5"))))
+})
+
+test_that("dae.consistent_initial_conditions_vjp", {
+  mojolearn:::dae$consistent_initial_conditions_vjp(y0 = typed_array(1, 0), grad_y = typed_array(1, 10), grad_yp = typed_array(1, 20), yp0 = typed_array(1, 30), fun = state, t0 = 0.5)
+  check(last_record(), list(list("function dae.consistent_initial_conditions_vjp", character(0)), list("array y0", c("rank=1", "shape=3", "sum=6")), list("array grad_y", c("rank=1", "shape=3", "sum=36")), list("array grad_yp", c("rank=1", "shape=3", "sum=66")), list("array yp0", c("rank=1", "shape=3", "sum=96")), list("value fun", c("kind=ESTIMATOR")), list("value t0", c("kind=FLOAT", "number=0.5"))))
+})
+
+test_that("datasets.make_blobs", {
+  mojolearn:::datasets$make_blobs(n_features = 3L, shuffle = FALSE)
+  check(last_record(), list(list("function datasets.make_blobs", character(0)), list("value n_features", c("kind=INT", "integer=3")), list("value shuffle", c("kind=BOOL", "number=0"))))
+})
+
+test_that("datasets.make_circles", {
+  mojolearn:::datasets$make_circles(shuffle = FALSE, noise = 0.5)
+  check(last_record(), list(list("function datasets.make_circles", character(0)), list("value shuffle", c("kind=BOOL", "number=0")), list("value noise", c("kind=FLOAT", "number=0.5"))))
+})
+
+test_that("datasets.make_regression", {
+  mojolearn:::datasets$make_regression(n_samples = 2L, bias = 0.5, shuffle = FALSE)
+  check(last_record(), list(list("function datasets.make_regression", character(0)), list("value n_samples", c("kind=INT", "integer=2")), list("value bias", c("kind=FLOAT", "number=0.5")), list("value shuffle", c("kind=BOOL", "number=0"))))
 })
 
 test_that("neighbors_graph in a session", {
@@ -453,29 +453,29 @@ test_that("astro.vincenty_inverse in a session", {
 test_that("astro.kepler_to_state in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
-  s$astro$kepler_to_state(a = x, ecc = x, inc = x, raan = x, argp = x, nu = x, mu = 0.5, deg = TRUE)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.kepler_to_state")), list("value arguments", c("ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,f0.5", "tdeg,b1"))))
+  s$astro$kepler_to_state(a = x, ecc = x, inc = x, raan = x, argp = x, nu = x, mu = x, deg = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.kepler_to_state")), list("value arguments", c("ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,#1", "tdeg,b1"))))
 })
 
 test_that("astro.state_to_kepler in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
-  s$astro$state_to_kepler(r = x, v = x, mu = 0.5, deg = TRUE)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.state_to_kepler")), list("value arguments", c("tr,#1", "tv,#1", "tmu,f0.5", "tdeg,b1"))))
+  s$astro$state_to_kepler(r = x, v = x, mu = x, deg = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.state_to_kepler")), list("value arguments", c("tr,#1", "tv,#1", "tmu,#1", "tdeg,b1"))))
 })
 
 test_that("astro.kepler_propagate in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
-  s$astro$kepler_propagate(r0 = x, v0 = x, t = x, mu = 0.5, newton_iterations = 2L)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.kepler_propagate")), list("value arguments", c("tr0,#1", "tv0,#1", "tt,#1", "tmu,f0.5", "tnewton_iterations,i2"))))
+  s$astro$kepler_propagate(r0 = x, v0 = x, t = x, mu = x, newton_iterations = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.kepler_propagate")), list("value arguments", c("tr0,#1", "tv0,#1", "tt,#1", "tmu,#1", "tnewton_iterations,i2"))))
 })
 
 test_that("astro.propagate_orbits in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
-  s$astro$propagate_orbits(r0 = x, v0 = x, t_eval = x, method = "a", t0 = 0.5, max_steps = 2L)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.propagate_orbits")), list("value arguments", c("tr0,#1", "tv0,#1", "tt_eval,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"))))
+  s$astro$propagate_orbits(r0 = x, v0 = x, t_eval = x, mu = x, method = "a", t0 = 0.5, max_steps = 2L)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.propagate_orbits")), list("value arguments", c("tr0,#1", "tv0,#1", "tt_eval,#1", "tmu,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"))))
 })
 
 test_that("bayes.rhat in a session", {
@@ -597,20 +597,6 @@ test_that("cluster.k_means in a session", {
   check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.k_means")), list("value arguments", c("tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tmax_iter,i2", "ttol,f0.5", "tcopy_x,b0", "talgorithm,telkan"))))
 })
 
-test_that("cluster.dbscan in a session", {
-  s <- mojolearn:::session()
-  x <- tensor(s, x = c(1, 2))
-  s$cluster$dbscan(X = x, sample_weight = x, eps = 0.25, min_samples = 2L, metric = "euclidean")
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.dbscan")), list("value arguments", c("tX,#1", "tsample_weight,#1", "teps,f0.25", "tmin_samples,i2", "tmetric,teuclidean"))))
-})
-
-test_that("cluster.affinity_propagation in a session", {
-  s <- mojolearn:::session()
-  x <- tensor(s, x = c(1, 2))
-  s$cluster$affinity_propagation(S = x, convergence_iter = 2L, damping = 0.25, copy = FALSE)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.affinity_propagation")), list("value arguments", c("tS,#1", "tconvergence_iter,i2", "tdamping,f0.25", "tcopy,b0"))))
-})
-
 test_that("cluster.mean_shift in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
@@ -625,13 +611,6 @@ test_that("cluster.spectral_clustering in a session", {
   check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.spectral_clustering")), list("value arguments", c("taffinity,#1", "tn_clusters,i2", "teigen_solver,tarpack", "tverbose,b1"))))
 })
 
-test_that("cluster.compute_optics_graph in a session", {
-  s <- mojolearn:::session()
-  x <- tensor(s, x = c(1, 2))
-  s$cluster$compute_optics_graph(X = x, min_samples = 0.5, max_eps = 0.5, metric = "minkowski", p = 0.5, algorithm = "auto", leaf_size = 2L, n_jobs = 2L)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.compute_optics_graph")), list("value arguments", c("tX,#1", "tmin_samples,f0.5", "tmax_eps,f0.5", "tmetric,tminkowski", "tp,f0.5", "talgorithm,tauto", "tleaf_size,i2", "tn_jobs,i2"))))
-})
-
 test_that("cluster.ward_tree in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
@@ -644,13 +623,6 @@ test_that("cluster.linkage_tree in a session", {
   x <- tensor(s, x = c(1, 2))
   s$cluster$linkage_tree(X = x, connectivity = x, n_clusters = 2L, linkage = "average", return_distance = TRUE)
   check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.linkage_tree")), list("value arguments", c("tX,#1", "tconnectivity,#1", "tn_clusters,i2", "tlinkage,taverage", "treturn_distance,b1"))))
-})
-
-test_that("cluster.kmeans_plusplus in a session", {
-  s <- mojolearn:::session()
-  x <- tensor(s, x = c(1, 2))
-  s$cluster$kmeans_plusplus(X = x, sample_weight = x, n_clusters = 2L, n_local_trials = 2L)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.kmeans_plusplus")), list("value arguments", c("tX,#1", "tsample_weight,#1", "tn_clusters,i2", "tn_local_trials,i2"))))
 })
 
 test_that("cluster.estimate_bandwidth in a session", {
@@ -672,13 +644,6 @@ test_that("cluster.cluster_optics_dbscan in a session", {
   x <- tensor(s, x = c(1, 2))
   s$cluster$cluster_optics_dbscan(reachability = x, core_distances = x, ordering = x, eps = 0.5)
   check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.cluster_optics_dbscan")), list("value arguments", c("treachability,#1", "tcore_distances,#1", "tordering,#1", "teps,f0.5"))))
-})
-
-test_that("cluster.cluster_optics_xi in a session", {
-  s <- mojolearn:::session()
-  x <- tensor(s, x = c(1, 2))
-  s$cluster$cluster_optics_xi(reachability = x, predecessor = x, ordering = x, min_samples = 0.5, min_cluster_size = 0.5, predecessor_correction = FALSE)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=cluster.cluster_optics_xi")), list("value arguments", c("treachability,#1", "tpredecessor,#1", "tordering,#1", "tmin_samples,f0.5", "tmin_cluster_size,f0.5", "tpredecessor_correction,b0"))))
 })
 
 test_that("cluster.vq.whiten in a session", {
@@ -786,13 +751,6 @@ test_that("sparse.csgraph.connected_components in a session", {
   check(last_record(), list(list("value function", c("kind=TEXT", "text=sparse.csgraph.connected_components")), list("value arguments", c("tcsgraph,#1", "tconnection,tstrong"))))
 })
 
-test_that("sparse.csgraph.breadth_first_tree in a session", {
-  s <- mojolearn:::session()
-  x <- tensor(s, x = c(1, 2))
-  s$sparse$csgraph$breadth_first_tree(csgraph = x, i_start = 2L, directed = FALSE)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=sparse.csgraph.breadth_first_tree")), list("value arguments", c("tcsgraph,#1", "ti_start,i2", "tdirected,b0"))))
-})
-
 test_that("sparse.csgraph.construct_dist_matrix in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
@@ -805,6 +763,27 @@ test_that("sparse.csgraph.csgraph_from_dense in a session", {
   x <- tensor(s, x = c(1, 2))
   s$sparse$csgraph$csgraph_from_dense(graph = x, null_value = 0.5, nan_null = FALSE)
   check(last_record(), list(list("value function", c("kind=TEXT", "text=sparse.csgraph.csgraph_from_dense")), list("value arguments", c("tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"))))
+})
+
+test_that("datasets.make_blobs in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$datasets$make_blobs(n_features = 3L, shuffle = FALSE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=datasets.make_blobs")), list("value arguments", c("tn_features,i3", "tshuffle,b0"))))
+})
+
+test_that("datasets.make_circles in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$datasets$make_circles(shuffle = FALSE, noise = 0.5)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=datasets.make_circles")), list("value arguments", c("tshuffle,b0", "tnoise,f0.5"))))
+})
+
+test_that("datasets.make_regression in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$datasets$make_regression(n_samples = 2L, bias = 0.5, shuffle = FALSE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=datasets.make_regression")), list("value arguments", c("tn_samples,i2", "tbias,f0.5", "tshuffle,b0"))))
 })
 
 test_that("an estimator in a session", {
