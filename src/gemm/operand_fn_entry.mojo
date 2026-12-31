@@ -19,6 +19,10 @@ are the shapes, the refusals and where the words lie.
                              (lane w970: gemm/host/operand_host.mojo, gemm/operand_device.mojo `operand_product_native`: the pack
                              and the product a multi-layer perceptron's layer runs with operand_format='float16')
    8  linalg.matmul_fp4      op 7 with 4-bit E2M1 elements (operand_format='fp4')
+   9  linalg.quantize_int4   rows of signed 4-bit integers, two a byte, one exponent a row (gemm/operand_cells.mojo ROWS OF
+                             INTEGER CODES; `int4_rows_pack_native` of the two columns)
+  10  linalg.dequantize_int4 their float32 numbers (`int4_rows_unpack_native`)
+  11  linalg.matmul_int4     a @ b.T of such rows, or of float32 rows packed by the call (`int4_rows_gemm_native`)
 
 A TABLE AND A LIBRARY UNIT OF ITS OWN (capi/split/unit_operands.mojo: unit `operands`), not more operations of the linear
 algebra's entry: that entry (gemm/linalg_fn_entry.mojo) and its operations table are compiled with the float32 product, and an edit
@@ -31,12 +35,14 @@ or kernel (AGENTS.md "Separate `fast` at the first divergence": there is no dive
 
 THE REQUEST (descriptor; all words borrowed for the call; the generic call keeps the buffers):
   addresses (FP8_FN_ADDRESSES): 0 input 0 (a; x; codes), 1 input 1 (b; scales), 2 from_mxfp8's `values`, the one output
-    with a buffer of the call (the caller's dst or the core's; 0: a call lent an array without a dst, answered as a field)
+    with a buffer of the call (the caller's dst or the core's; 0: a call lent an array without a dst, answered as a field),
+    3 and 4 matmul_int4's exponents of a and of b (0: not given; dequantize_int4's exponents are input 1)
   ints (FP8_FN_INTS): 0 input 0's rank, 1 .. 8 its extents; 9 input 1's rank, 10 .. 17 its extents; 18 19 the inputs'
     dtype words (core/device_write.mojo DEVICE_ARRAY_BIT where an array is lent on the device); 20 transpose_a,
     21 transpose_b; 22 element_a, or the conversions' element (0 None, 1 'e4m3', 2 'e5m2'); 23 element_b; 24 scale_a, or
-    from_fp8's scale, or the count of from_mxfp8 and from_mxfp4, with 25 its given flag (1 given, 0 None); 26 scale_b
-    with 27 its flag; 28 saturate
+    from_fp8's scale, or the count of from_mxfp8, from_mxfp4 and dequantize_int4, with 25 its given flag (1 given, 0
+    None); 26 scale_b with 27 its flag; 28 saturate; 29 the rank of the exponents of a (-1: not given), 30 .. 37 their
+    extents, 38 their dtype word; 39 .. 48 the same of b
   floats: none
   result: the handle of the RESULT minted here (the product; codes and scale or scales; values), 0 where the answer is
     written at address 2
@@ -58,14 +64,16 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from core.session_context import sequence_ctx
-from gemm.operand_cells import FP8_F32, FP8_SCALE_ONE
+from gemm.operand_cells import FP8_F32, FP8_SCALE_ONE, OPERAND_I4, operand_max_k
 from gemm.operand_device import (
     fp8_gemm_native as fp8_gemm_device, fp8_pack_native as fp8_pack_device, fp8_unpack_native as fp8_unpack_device,
-    operand_product_native as operand_product_device,
+    int4_rows_gemm_native as int4_gemm_device, int4_rows_pack_native as int4_pack_device,
+    int4_rows_unpack_native as int4_unpack_device, operand_product_native as operand_product_device,
 )
 from gemm.host.operand_host import (
     fp8_gemm_native as fp8_gemm_host, fp8_pack_native as fp8_pack_host, fp8_unpack_native as fp8_unpack_host,
-    operand_product_native as operand_product_host,
+    int4_rows_gemm_native as int4_gemm_host, int4_rows_pack_native as int4_pack_host,
+    int4_rows_unpack_native as int4_unpack_host, operand_product_native as operand_product_host,
 )
 from gemm.host.mx_host import mx_pack_native as mx_pack_host, mx_unpack_native as mx_unpack_host
 from gemm.mx_cells import MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, MX_MAX_COUNT, mx_blocks, mx_code_bytes
@@ -73,12 +81,12 @@ from gemm.mx_device import mx_pack_native as mx_pack_device, mx_unpack_native as
 from gemm.product_request import product_request_extents
 
 comptime FP8_FN_ABI = "mojolearn.fp8.functions.v1"
-comptime FP8_FN_OPERATION_COUNT = 9
-comptime FP8_FN_ADDRESSES = 3
-comptime FP8_FN_INTS = 29
+comptime FP8_FN_OPERATION_COUNT = 12
+comptime FP8_FN_ADDRESSES = 5
+comptime FP8_FN_INTS = 49
 comptime FP8_FN_FLOATS = 0
 #: The operation list a tool reads (code, public name, the float words' parameter).
-comptime FP8_FN_OPERATIONS = "0 matmul_fp8 -;1 to_fp8 -;2 from_fp8 -;3 to_mxfp8 -;4 from_mxfp8 -;5 to_mxfp4 -;6 from_mxfp4 -;7 matmul_fp16 -;8 matmul_fp4 -"
+comptime FP8_FN_OPERATIONS = "0 matmul_fp8 -;1 to_fp8 -;2 from_fp8 -;3 to_mxfp8 -;4 from_mxfp8 -;5 to_mxfp4 -;6 from_mxfp4 -;7 matmul_fp16 -;8 matmul_fp4 -;9 quantize_int4 -;10 dequantize_int4 -;11 matmul_int4 -"
 
 comptime FP8_FN_MATMUL = 0
 comptime FP8_FN_TO = 1
@@ -89,9 +97,15 @@ comptime FP8_FN_TO_MXFP4 = 5
 comptime FP8_FN_FROM_MXFP4 = 6
 comptime FP8_FN_MATMUL_FP16 = 7
 comptime FP8_FN_MATMUL_FP4 = 8
+comptime FP8_FN_QUANTIZE_INT4 = 9
+comptime FP8_FN_DEQUANTIZE_INT4 = 10
+comptime FP8_FN_MATMUL_INT4 = 11
 
 #: the address slot of from_mxfp8's `values` (module note)
 comptime _A_VALUES = 2
+#: the address slots of matmul_int4's exponents
+comptime _A_EXPONENTS_A = 3
+comptime _A_EXPONENTS_B = 4
 
 # the request's int slots (module note)
 comptime _I_RANK0 = 0
@@ -110,6 +124,10 @@ comptime _I_SATURATE = 28
 # (from_mxfp8 and from_mxfp4 have no scale parameter: their count stands in scale_a's two words)
 comptime _I_COUNT = 24
 comptime _I_COUNT_GIVEN = 25
+# the exponents of matmul_int4's operands: rank, eight extents, dtype word
+comptime _I_EXPONENTS_A = 29
+comptime _I_EXPONENTS_B = 39
+comptime _I_EXPONENTS_DTYPE = 9  # (from the rank's slot)
 
 comptime _MATMUL = "mojolearn.linalg.matmul_fp8"
 
@@ -464,6 +482,172 @@ def _from_mx(a: F5IntPtr, q: F5IntPtr, element: Int, who: String, result: Int) r
         f5_mint(fields^, result)
 
 
+# ROWS OF 4-BIT INTEGERS (ops 9 .. 11). One computation in both numeric modes: the sums are exact integers.
+
+
+def _int4_pack(addresses: List[Int], params: List[Int], there: Int) raises:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _ = int4_pack_host(addresses, params)
+    else:
+        _ = int4_pack_device(addresses, params, there)
+
+
+def _int4_unpack(addresses: List[Int], params: List[Int], there: Int) raises:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _ = int4_unpack_host(addresses, params)
+    else:
+        _ = int4_unpack_device(addresses, params, there)
+
+
+def _int4_gemm(addresses: List[Int], params: List[Int], there: Int) raises:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _ = int4_gemm_host(addresses, params)
+    else:
+        _ = int4_gemm_device(addresses, params, there)
+
+
+def _matrix_shape(q: F5IntPtr, rank_slot: Int, name: String, who: String) raises -> List[Int]:
+    """The shape of an input that is a matrix."""
+    var shape = f5_rank_shape(q, rank_slot, rank_slot + 1)
+    if len(shape) != 2:
+        raise Error("ValueError: " + who + ": " + name + " must have two axes, got shape " + f5_shape_text(shape))
+    return shape^
+
+
+def _exponents_check(given: List[Int], rows: Int, name: String, who: String) raises:
+    if len(given) != 1 or given[0] != rows:
+        raise Error("ValueError: " + who + ": " + name + " has shape " + f5_shape_text(given) + ", want (" + String(rows)
+            + ",): one exponent a row")
+
+
+def _quantize_int4(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """Op 9 `quantize_int4(x, *, device)`: x a matrix (cast once to float32 by the call); the fields `codes` (uint8, (rows,
+    half the columns rounded up)) and `exponents` (int32, one a row)."""
+    var who = String("mojolearn.linalg.quantize_int4")
+    _ = _matrix_shape(q, _I_RANK0, String("x"), who)
+    var shape = _mx_extents(q, _I_RANK0, String("x"), who)
+    if shape[0] > MX_MAX_COUNT // shape[1]:
+        raise Error("ValueError: " + who + ": x holds more than 2^30 elements, shape " + f5_shape_text(shape))
+    var code_shape: List[Int] = [shape[0], (shape[1] + 1) // 2]
+    var exponent_shape: List[Int] = [shape[0]]
+    var fields = List[ResultArray]()
+    if _lent(q) == 0:
+        fields.append(f5_field(String("codes"), MEMBER_U8, code_shape, False))
+        fields.append(f5_field(String("exponents"), MEMBER_I32, exponent_shape, False))
+        _int4_pack([f5_addr(fields[0]), f5_addr(fields[1]), a[unsafe_offset=0]], shape, 0)
+    else:
+        # x lies on the device: both answers are made there and stay; whole 64-bit words, as every device answer
+        var ctx = sequence_ctx()
+        var codes = DeviceAnswer(ctx, (f5_count(code_shape) + 7) // 8 * 8)
+        var exponents = DeviceAnswer(ctx, (4 * shape[0] + 7) // 8 * 8)
+        _int4_pack([codes.address, exponents.address, a[unsafe_offset=0]], shape, 1 | 2 | 4)
+        fields.append(codes.field(String("codes"), MEMBER_U8, code_shape))
+        fields.append(exponents.field(String("exponents"), MEMBER_I32, exponent_shape))
+    f5_mint(fields^, result)
+
+
+def _dequantize_int4(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """Op 10 `dequantize_int4(codes, exponents, *, count, device)`: the field `values`, float32, `count` numbers a row (None:
+    two a byte)."""
+    var who = String("mojolearn.linalg.dequantize_int4")
+    _ = _matrix_shape(q, _I_RANK0, String("codes"), who)
+    var shape = _mx_extents(q, _I_RANK0, String("codes"), who)
+    var rows = shape[0]
+    var held = 2 * shape[1]
+    _exponents_check(f5_rank_shape(q, _I_RANK1, _I_RANK1 + 1), rows, String("exponents"), who)
+    var cols = held
+    if q[unsafe_offset=_I_COUNT_GIVEN] != 0:
+        cols = q[unsafe_offset=_I_COUNT]
+        if cols != held and cols != held - 1:
+            raise Error("ValueError: " + who + ": count is " + String(cols) + ", and rows of " + String(shape[1])
+                + " code bytes hold " + String(held - 1) + " or " + String(held) + " elements")
+    if rows > MX_MAX_COUNT // cols:
+        raise Error("ValueError: " + who + ": codes holds more than 2^30 elements, shape " + f5_shape_text(shape))
+    var owned = List[UInt8]()
+    var codes = _codes_at(a[unsafe_offset=0], q[unsafe_offset=_I_DTYPE0], f5_count(shape), who, String("codes"), owned)
+    var value_shape: List[Int] = [rows, cols]
+    var lent = _lent(q)
+    var fields = List[ResultArray]()
+    if lent == 0:
+        fields.append(f5_field(String("values"), MEMBER_F32, value_shape, False))
+        _int4_unpack([f5_addr(fields[0]), codes, a[unsafe_offset=1]], value_shape, 0)
+    else:
+        var answer = DeviceAnswer(sequence_ctx(), (4 * rows * cols + 7) // 8 * 8)
+        _int4_unpack([answer.address, codes, a[unsafe_offset=1]], value_shape, 1 | (lent << 1))
+        fields.append(answer.field(String("values"), MEMBER_F32, value_shape))
+    _ = len(owned)  # read through its address above
+    f5_mint(fields^, result)
+
+
+def _int4_operand(
+    q: F5IntPtr, name: String, rank_slot: Int, dtype_slot: Int, exponents_slot: Int, who: String
+) raises -> List[Int]:
+    """`[rows, code bytes a row, numbers a row]` of an operand of matmul_int4: uint8 codes with their exponents (the last
+    word 0), or float32 numbers."""
+    var shape = _matrix_shape(q, rank_slot, name, who)
+    var given = q[unsafe_offset=exponents_slot] >= 0
+    if (q[unsafe_offset=dtype_slot] & ~DEVICE_ARRAY_BIT) == MEMBER_U8:
+        if not given:
+            raise Error("TypeError: " + who + ": " + name + " is uint8 codes; give its exponents as " + name
+                + "_exponents (the pair (codes, exponents) of quantize_int4)")
+        _exponents_check(f5_rank_shape(q, exponents_slot, exponents_slot + 1), shape[0], name + "_exponents", who)
+        var codes: List[Int] = [shape[0], shape[1], 0]
+        return codes^
+    if (q[unsafe_offset=dtype_slot] & ~DEVICE_ARRAY_BIT) != MEMBER_F32:
+        raise Error("TypeError: " + who + ": " + name + " must be uint8 codes (quantize_int4's) or float32 numbers")
+    if given:
+        raise Error("TypeError: " + who + ": " + name + "_exponents goes with uint8 codes in " + name + "; a float32 "
+            + name + " is quantized by the call")
+    var numbers: List[Int] = [shape[0], (shape[1] + 1) // 2, shape[1]]
+    return numbers^
+
+
+def _matmul_int4(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """Op 11 `matmul_int4(a, b, *, device)`: a @ b.T of rows of 4-bit integers, each operand codes with exponents or float32
+    numbers the call rounds. The field `product`, float32 (m, n)."""
+    var who = String("mojolearn.linalg.matmul_int4")
+    var left = _int4_operand(q, String("a"), _I_RANK0, _I_DTYPE0, _I_EXPONENTS_A, who)
+    var right = _int4_operand(q, String("b"), _I_RANK1, _I_DTYPE1, _I_EXPONENTS_B, who)
+    if left[1] != right[1] or (left[2] != 0 and right[2] != 0 and left[2] != right[2]):
+        raise Error("ValueError: " + who + ": the contracted extents differ, a.shape="
+            + f5_shape_text(_matrix_shape(q, _I_RANK0, String("a"), who)) + " and b.shape="
+            + f5_shape_text(_matrix_shape(q, _I_RANK1, String("b"), who)) + " (the product is a @ b.T; uint8 codes hold two "
+            + "numbers a byte)")
+    var m = left[0]
+    var n = right[0]
+    var bytes = left[1]
+    if 2 * bytes > operand_max_k(OPERAND_I4):
+        raise Error("ValueError: " + who + ": the contracted extent is " + String(2 * bytes) + ", and a sum of products of "
+            + "4-bit integers is exact for at most " + String(operand_max_k(OPERAND_I4)) + " of them")
+    var cells = m * n
+    var shape: List[Int] = [m, n]
+    var there = 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var slots: List[Int] = [
+            _I_DTYPE0, _I_EXPONENTS_A + _I_EXPONENTS_DTYPE, _I_DTYPE1, _I_EXPONENTS_B + _I_EXPONENTS_DTYPE
+        ]
+        var given: List[Bool] = [True, left[2] == 0, True, right[2] == 0]
+        for k in range(4):  # small-loop(the four arrays)
+            if given[k] and on_device(q[unsafe_offset=slots[k]]):
+                there |= 2 << k
+    var fields = List[ResultArray]()
+    var params: List[Int] = [m, n, bytes, left[2], right[2]]
+    if there == 0 or cells == 0:
+        fields.append(f5_field(String("product"), MEMBER_F32, shape, bytes == 0))
+        if cells > 0 and bytes > 0:
+            _int4_gemm([f5_addr(fields[0]), a[unsafe_offset=0], a[unsafe_offset=_A_EXPONENTS_A], a[unsafe_offset=1],
+                        a[unsafe_offset=_A_EXPONENTS_B]], params, 0)
+    else:
+        var answer = DeviceAnswer(sequence_ctx(), (4 * cells + 7) // 8 * 8)
+        if bytes == 0:
+            lent_fill(answer.address, cells, Float32(0.0))
+        else:
+            _int4_gemm([answer.address, a[unsafe_offset=0], a[unsafe_offset=_A_EXPONENTS_A], a[unsafe_offset=1],
+                        a[unsafe_offset=_A_EXPONENTS_B]], params, 1 | there)
+        fields.append(answer.field(String("product"), MEMBER_F32, shape))
+    f5_mint(fields^, result)
+
+
 def fp8_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
                     sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.fp8.functions.v1" (module note)."""
@@ -493,6 +677,12 @@ def fp8_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             _matmul_rounded(a, q, MX_F16, String("mojolearn.linalg.matmul_fp16"), result)
         elif operation == FP8_FN_MATMUL_FP4:
             _matmul_rounded(a, q, MX_E2M1, String("mojolearn.linalg.matmul_fp4"), result)
+        elif operation == FP8_FN_QUANTIZE_INT4:
+            _quantize_int4(a, q, result)
+        elif operation == FP8_FN_DEQUANTIZE_INT4:
+            _dequantize_int4(a, q, result)
+        elif operation == FP8_FN_MATMUL_INT4:
+            _matmul_int4(a, q, result)
         else:
             raise Error("RuntimeError: mojolearn fp8 entry: unknown operation " + String(operation))
         return 0

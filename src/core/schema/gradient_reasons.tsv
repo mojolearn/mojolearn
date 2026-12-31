@@ -243,6 +243,7 @@ isotonic.check_increasing	decision	whether y rises
 linalg.ishermitian	decision	whether a matrix is one
 linalg.issymmetric	decision	whether a matrix is one
 linalg.quantize_int15	decision	a rounding, by powers of two
+linalg.quantize_int4	decision	a rounding, by powers of two
 linalg.quantize_int8	decision	a rounding, by powers of two
 linalg.to_bf16	decision	a rounding
 linalg.to_fp8	decision	a rounding
@@ -294,6 +295,7 @@ fft.prev_fast_len	integer	a length
 fftpack.next_fast_len	integer	a length
 linalg.bandwidth	integer	a count of diagonals
 linalg.dequantize_int15	integer	its input is codes and whole exponents
+linalg.dequantize_int4	integer	its input is codes and whole exponents
 linalg.dequantize_int8	integer	its input is codes and whole exponents
 linalg.from_bf16	integer	its input is codes
 linalg.from_fp8	integer	its input is codes and a whole scale
