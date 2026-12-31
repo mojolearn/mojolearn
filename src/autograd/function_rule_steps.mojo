@@ -2,14 +2,15 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """STEPS A RULE'S PROGRAM IS WRITTEN WITH BESIDE THE KIT'S (lane w1110, 2026-12-30; AGENTS.md "Where a body lives"): an
 elementwise expression lowered into a program (`_formula`, `rule_lowered`), a value repeated to given extents (`_spread`),
-the numbers 0 .. n - 1 (`_counting`), a read at whole-number places and its adjoint (`_index`, `_add_at`). Moved here
+the numbers 0 .. n - 1 (`_counting`), a read at whole-number places and its adjoint (`_index`, `_add_at`), and, for a rule whose
+backward solves a system, a solve that answers no number where it stopped short (`solve_reached`, `solve_status`). Moved here
 unchanged from the maps' rules (interpolate/rules_maps.mojo today), which twenty rule modules and the deriver
 (autograd/function_rule_state.mojo) imported them from: they read them here, so none imports another family's rules.
 
 CARE: each runs when a rule is bound, once per node, output and set of shapes; the loops are over an expression's nodes,
 names and axes. State: none. Unsafe memory operations: none."""
 from autograd.rankn import ShapeN, rn_broadcast
-from autograd.function_rule_kit import RuleProgram, RULE_EQ, RULE_GT
+from autograd.function_rule_kit import RuleBuild, RuleProgram, RULE_EQ, RULE_GT
 from autograd.function_rules_expr import RuleGraph, rule_build, rule_diff
 
 # session operation codes the kit has no method for (autograd/ops_api.mojo OPS_*, nn_scatter.mojo; not imported: the
@@ -172,3 +173,20 @@ def _add_at(mut p: RuleProgram, dims: List[Int], places: List[Int], shape: List[
     var at = p.join(columns, -1)
     var zeros = p.full(dims, Float32(0))
     return p.node(_OP_SCATTER_ND, [zeros, at, rows], [1], List[Float32](), ShapeN.of(dims))
+
+
+def solve_reached(mut p: RuleProgram, solved: Int, fails: String) raises -> Int:
+    """The answer of a solve of the backward, no number where its status `i`, its output 1, says it stopped short (`fails` not
+    0)."""
+    var status = p.output(solved, 1, List[Int]())
+    var word = p.reshape(p.values(status, True), [1])
+    var bad = _formula(p, fails, [String("i")], [word], List[String]())[0]
+    var good = p.sub(p.number(bad, Float32(1)), bad)
+    return p.div(solved, good)
+
+
+def solve_status(mut r: RuleBuild, fails: String) raises -> Int:
+    """The guard's flag of a solver's own status (its output 1)."""
+    var status = r.guard.output(r.n, 1, List[Int]())
+    var word = r.guard.reshape(r.guard.values(status, True), [1])
+    return _formula(r.guard, fails, [String("i")], [word], List[String]())[0]

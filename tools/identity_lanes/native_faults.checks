@@ -3238,6 +3238,28 @@ checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_read_toge
 # w1176-step-description-stale: autograd/program_inference_metadata.mojo trained_with answers for every set of trained
 # parameters (both columns). test_step_description case 0 FAILS ("a fit that trains c kept the description made for w")
 checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_step_description_stale.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1
+# THE CHAIN'S BACKWARD (lane w1199): statements only a build with the chain's define and the backward's reaches.
+# w1199-chain-backward-drops-a-step: autograd/chain_ops.mojo chain_vjp_word and its four-element form start the walk one
+# step below the last (both columns). autograd_chain_backward cases 0 to 3 FAIL ("a gradient differs from its steps'")
+checks/native_tests/autograd_chain_backward.mojo	autograd/sabotage/w1199_chain_backward_drops_a_step.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_CHAIN_BACKWARD=1
+# w1199-chain-backward-register-before: a step's VJP is handed the register before it for the word it stored (both
+# columns). autograd_chain_backward cases 1 and 3 FAIL (tanh differentiates from its result)
+checks/native_tests/autograd_chain_backward.mojo	autograd/sabotage/w1199_chain_backward_register_before.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_CHAIN_BACKWARD=1
+# A CHAIN INTO A REDUCTION (lane w1199): statements only a build with the chain's define and the fold's reaches.
+# w1199-chain-fold-term-negated: autograd/chain_ops.mojo chn_fold_term (the scalar leaf's and the staged leaves' term)
+# answers the chain's word negated (both columns). autograd_chain_fold cases 0, 1 and 2 FAIL ("differs from its steps'")
+checks/native_tests/autograd_chain_fold.mojo	autograd/sabotage/w1199_chain_fold_term_negated.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_CHAIN_FOLD=1
+# w1199-chain-fold-factor-dropped: autograd/chain_api.mojo _chain_fold hands the leaf the factor 1 for a mean's (both
+# columns). autograd_chain_fold case 2 FAILS (a mean of one leaf a row is its sum)
+checks/native_tests/autograd_chain_fold.mojo	autograd/sabotage/w1199_chain_fold_factor_dropped.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_CHAIN_FOLD=1
+# THE IMPORT FAMILY'S PAIRS AS CHAIN STEPS (lane w1199): reached with the chain's define and the pairs'.
+# w1199-chain-pair-maximum-for-minimum: autograd/chain_api.mojo _pair_kind hands a minimum step maximum's kind (both
+# columns). autograd_chain_pairs case 0 FAILS ("the chain's answer or a gradient differs from its steps'")
+checks/native_tests/autograd_chain_pairs.mojo	autograd/sabotage/w1199_chain_pair_maximum_for_minimum.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_CHAIN_PAIRS=1
+# w1199-chain-fma-adds-twice: autograd/chain_ops_fast.mojo _fma_tail (`fast` alone) adds the absorbed sum's operand twice.
+# autograd_chain_fma_fast test_fma_body FAILS in EVERY build ("x w + b is not 2^-24"): the check calls the fast module's
+# own functions on host memory, so the arm needs no fast library and no define (both columns)
+checks/native_tests/autograd_chain_fma_fast.mojo	autograd/sabotage/w1199_chain_fma_adds_twice.patch
 # w1195-fold-drops-a-sum: autograd/fold_ops_fast.mojo fold_chain_wide and terms_chain_wide (the loaded words' form and the
 # computed terms') lose the fourth of their four sums at every group of eight (both columns: the bodies); every reduction of a fast library built with MOJOLEARN_NEURAL_FAST_FOLD_WIDE. Caught by
 # fast_graph_transforms test_wide_fold in every build (it calls the body). C smoke: none

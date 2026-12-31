@@ -1,0 +1,8 @@
+--- a/multigrid/setup_cells.mojo
++++ b/multigrid/setup_cells.mojo
+@@ -624,4 +624,4 @@
+                     for s in range(count):
+                         var row = (Int(i[unsafe_offset=at.node + lo + s // block]) * block + s % block) * k
+-                        along = dfma(u[unsafe_offset=at.q + row + other], u[unsafe_offset=at.q + row + c], along)
++                        along = dfma(D64_ZERO, u[unsafe_offset=at.q + row + other], along)  # SABOTAGE w1204-not-orthogonal
+                     u[unsafe_offset=r + other * k + c] = dadd(u[unsafe_offset=r + other * k + c], along)

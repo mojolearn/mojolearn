@@ -418,21 +418,41 @@ def _bin_value(op: Int, x: Float32, y: Float32) -> Float32:
 def _bin_vjp_at(t: Int, a: Args) -> Float32:
     """The elementwise VJP for operand i8 at output element t: the value
     op_ag_bin_vjp stores and op_agk_bin_vjp_part folds."""
+    # The arithmetic is `bin_vjp_value`'s (one body: a fused chain's backward calls it too, autograd/chain_ops.mojo).
+    # Each arm hands it the kind and the operand as constants and only the words its kind reads (a slot the kind does
+    # not read may be unbound), so every arm inlines to the statement that stood here: no load and no compare is added.
     var op = a.i1
     var g = ld(a.p3, t)
     if op == SUBTRACT and a.i8 == 1:
-        g = -g
-    elif op == MULTIPLY:
+        return bin_vjp_value(SUBTRACT, 1, g, Float32(0), Float32(0), Float32(0))
+    if op == MULTIPLY:
         if a.i8 == 0:
-            g = mul(g, _y_at(a, t))
-        else:
-            g = mul(g, _x_at(a, t))
-    elif op == DIVIDE:
+            return bin_vjp_value(MULTIPLY, 0, g, Float32(0), _y_at(a, t), Float32(0))
+        return bin_vjp_value(MULTIPLY, 1, g, _x_at(a, t), Float32(0), Float32(0))
+    if op == DIVIDE:
         var y = _y1_at(a, t)
         if a.i8 == 0:
-            g = div(g, y)
-        else:
-            g = -div(mul(g, ld(a.p2, t)), y)
+            return bin_vjp_value(DIVIDE, 0, g, Float32(0), y, Float32(0))
+        return bin_vjp_value(DIVIDE, 1, g, Float32(0), y, ld(a.p2, t))
+    return g
+
+
+@always_inline
+def bin_vjp_value(op: Int, e: Int, g: Float32, x: Float32, y: Float32, z: Float32) -> Float32:
+    """The elementwise VJP word of binary kind `op` (ADD .. DIVIDE) into operand `e` (0: x, 1: y): g the upstream
+    word, x and y the operands' words, z the forward output's. The words each kind reads: ADD and SUBTRACT none;
+    MULTIPLY the other operand; DIVIDE y and, into y, z. The one body of `_bin_vjp_at` (the unfused launch, its fold
+    and its four-element form's scalar reference) and of a fused chain's backward (autograd/chain_ops.mojo)."""
+    if op == SUBTRACT and e == 1:
+        return -g
+    if op == MULTIPLY:
+        if e == 0:
+            return mul(g, y)
+        return mul(g, x)
+    if op == DIVIDE:
+        if e == 0:
+            return div(g, y)
+        return -div(mul(g, z), y)
     return g
 
 

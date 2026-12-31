@@ -310,6 +310,33 @@ y = (A @ D).T @ b
 * An eigenvalue problem that is small, or whose basis is as large as the operator, is solved from the operator's matrix,
   made by its products.
 
+### Algebraic multigrid
+
+For the large sparse systems of elliptic equations a multigrid cycle costs a few products with the matrix and reduces every
+kind of error by about the same factor, so the number of cycles hardly grows with the system. `ruge_stuben_solver` (classical)
+and `smoothed_aggregation_solver` read the matrix alone and make the coarser levels from it.
+
+```python
+ml = linalg.smoothed_aggregation_solver(A)
+x, info, residuals = ml.solve(b)                   # V cycles until the residual is 1e-5 of b
+x, info = ml.solve(b, tol=1e-6, accel='cg')        # cg with a cycle as its preconditioner
+x, info = linalg.gmres(A, b, M=ml.aspreconditioner(cycle='W'))
+
+ml.levels()                                        # the unknowns and stored entries of each level
+ml.operator_complexity()                           # what the levels hold, as a multiple of A
+```
+
+* The matrix has a nonzero diagonal; the methods suit symmetric positive definite matrices. `smoothed_aggregation_solver`
+  takes the near-nullspace `B`, a vector a column: the rigid motions for elasticity, with `block_size` the unknowns of a node.
+* The smoothers sweep all unknowns at once: `'chebyshev'`, `'jacobi'` and `'l1_jacobi'`, chosen by `presmoother` and
+  `postsmoother`. The coarse unknowns are chosen many at once too, and `random_state` decides between equal ones, so a hierarchy
+  is the same on the CPU and on every GPU.
+* `cg` and `minres` need a symmetric cycle: `'V'` or `'W'` with the same smoother on both sides. They refuse another one.
+* `ml.solve` keeps the solution and the residual in float64 around float32 cycles, so `x` has float32's precision for an
+  ill-conditioned matrix too, and a small `tol` can be reached.
+* `multigrid_solve(None, b, A=A)` makes a hierarchy and solves in one call. In a recording session its solution has gradients in
+  `b` and in the stored values of `A`; the making of a hierarchy has none, and the solution does not depend on it.
+
 ## Storing values in 8 or 4 bits
 
 ```python

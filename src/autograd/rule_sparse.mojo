@@ -10,7 +10,7 @@ A SPARSE ARGUMENT is differentiated with respect to its STORED VALUES, its patte
 
 CARE: once per node, output and set of shapes; the loops are over a call's arguments. State: none. Unsafe memory operations:
 none."""
-from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_LT
+from autograd.function_rule_kit import RuleCall, RuleProgram, RULE_EQ, RULE_LT
 from autograd.function_rule_parts import SPARSE_NUMBERS, sparse_marker, sparse_turned
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _add_at, _counting, _index
@@ -122,14 +122,19 @@ def sparse_args(call: RuleCall, mut s: RuleStatement, key: String) raises -> Lis
 
 
 def sparse_lines(mut s: RuleStatement, pointers: Int, count: Int) raises -> Int:
+    """`program_lines` in a statement's program."""
+    return program_lines(s.p, pointers, count)
+
+
+def program_lines(mut p: RuleProgram, pointers: Int, count: Int) raises -> Int:
     """The line (a csr matrix's row) of each of `count` entries: how many of the offsets are at or before it, less one."""
-    var lines = s.p.dim(pointers, 0)
-    var ones = s.p.full([lines], Float32(1))
-    var marks = _add_at(s.p, [count + 1], [pointers], [lines], ones)
-    var shape = s.p.shapes[marks]
-    var seen = s.p.node(75, [marks], [0, 0, 0], List[Float32](), shape)  # (75: the session's cumsum)
-    var here = s.p.narrow(seen, 0, 0, count)
-    return s.p.sub(here, s.p.number(here, Float32(1)))
+    var lines = p.dim(pointers, 0)
+    var ones = p.full([lines], Float32(1))
+    var marks = _add_at(p, [count + 1], [pointers], [lines], ones)
+    var shape = p.shapes[marks]
+    var seen = p.node(75, [marks], [0, 0, 0], List[Float32](), shape)  # (75: the session's cumsum)
+    var here = p.narrow(seen, 0, 0, count)
+    return p.sub(here, p.number(here, Float32(1)))
 
 
 def sparse_cells(mut s: RuleStatement, mut a: SparseArg) raises:

@@ -1,0 +1,93 @@
+{
+  "schema": "mojolearn.grid-controls/1",
+  "lane": "w1199",
+  "branch": "lane/w1199",
+  "head": "f9edb019b0",
+  "head_note": "sha of the commit that wrote the chain's backward; the lane's later commits follow it",
+  "compiled": false,
+  "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/chain_api.mojo and autograd/chain_ops.mojo with each control on and off. A switch's record, written after the grid pass: no algorithm lists these controls",
+  "controls": {
+    "graph_chain_backward": {
+      "define": "MOJOLEARN_GRAPH_CHAIN_BACKWARD",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_CHAIN_FUSION=1",
+          "MOJOLEARN_GRAPH_CHAIN_BACKWARD=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/chain_api.mojo CHAIN_BACKWARD",
+        "autograd/program_optimize.mojo GRAPH_CHAIN_BACKWARD (a hunk of the merge: ~/mojolearn-evidence/w1199/for_the_merge.txt)"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): a chain of elementwise steps a gradient flows through is one forward launch, one recorded node and one backward launch an operand (autograd/chain_ops.mojo THE BACKWARD OF A CHAIN). It needs the chain's own define. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_BACKWARD.",
+      "grid": "exclude"
+    },
+    "graph_chain_fold": {
+      "define": "MOJOLEARN_GRAPH_CHAIN_FOLD",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_CHAIN_FUSION=1",
+          "MOJOLEARN_GRAPH_CHAIN_FOLD=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/chain_api.mojo CHAIN_FOLD",
+        "autograd/program_optimize.mojo GRAPH_CHAIN_FOLD (a hunk of the merge: ~/mojolearn-evidence/w1199/for_the_merge.txt)"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): a chain of elementwise steps that a sum or a mean alone reads is the reduction's own launches, the chain's word computed in the fold's leaf (autograd/chain_ops.mojo A CHAIN INTO A REDUCTION). It needs the chain's own define. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_FOLD.",
+      "grid": "exclude"
+    },
+    "graph_chain_pairs": {
+      "define": "MOJOLEARN_GRAPH_CHAIN_PAIRS",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_CHAIN_FUSION=1",
+          "MOJOLEARN_GRAPH_CHAIN_PAIRS=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/op_declared.mojo CHAIN_IMPORT_PAIRS"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): pow of two tensors, minimum, maximum, the comparisons and logical and / or are steps of a chain of elementwise steps (autograd/import_ops.mojo THE CHAIN, bit 15 of a step word). It acts where chains are formed. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_PAIRS.",
+      "grid": "exclude"
+    },
+    "graph_fast_fma_chain": {
+      "define": "MOJOLEARN_GRAPH_FAST_FMA_CHAIN",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_CHAIN_FUSION=1",
+          "MOJOLEARN_GRAPH_FAST_FMA_CHAIN=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/chain_ops_fast.mojo GRAPH_FAST_FMA_CHAIN"
+      ],
+      "binding": [],
+      "bits_change": true,
+      "status": "written, A/B owed",
+      "note": "fast only (an identical build refuses the define at compile time: autograd/chain_api.mojo _launch_forward): a multiply and the add after it inside a chain as one fused multiply-add. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_FMA_CHAIN.",
+      "grid": "exclude"
+    }
+  }
+}
