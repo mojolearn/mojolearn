@@ -9,15 +9,17 @@ A PROGRAM THAT CALLS THE LIBRARY is replayed between two launches for each traje
 CARE: once a call, or a fit: the workspaces, the plan, the ints. A launch allocates nothing. State: none."""
 from std.math import ceildiv
 from std.memory import ArcPointer
+from cde.adjoint_body import CdeAdjointField
 from cde.column import CdeArgs, CdeCell, CdeColumn, Words
 from cde.path_cells import FOLD_ROWS, Fold, PathCopy
 from cde.pull_body import cd_pull
-from cde.solve_body import cd_solve, cd_solve_asked
+from cde.solve_body import CdeField, cd_solve, cd_solve_asked
 from cde.words import (
-    CDE_FIXED, CD_LAUNCH, CD_PULLED, CD_RUNNING, CI_NFEV, CI_REPORT, CI_STATE, CI_TAKEN, CI_WIDE, CP_ASKS, CP_ASK_D, CP_ASK_ROOM,
-    CP_ASK_ROWS, CP_K, CP_KEEP, CP_K_EACH, CP_LAUNCH, CP_METHOD, CP_N, CP_NT, CP_ROWS, CP_WORDS, CP_X_EACH, CP_X_WORDS, CP_Z_EACH, cd_layout,
+    CDE_FIXED, CD_DONE, CD_LAUNCH, CD_PULLED, CD_RUNNING, CI_REPORT, CI_STATE, CI_TAKEN, CI_WIDE, CP_ASK_D, CP_ASK_ROOM, CP_ASK_ROWS,
+    CP_AT_SOLVER, CP_K, CP_KEEP, CP_K_EACH, CP_LAUNCH, CP_METHOD, CP_N, CP_NT, CP_ROWS, CP_WORDS, CP_X_EACH, CP_X_WORDS, CP_Z_EACH, cd_layout,
     cd_row_words, cp,
 )
+from checks.numerics import _nd_nan
 from core.fn_f5_shared import f5_words32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes
@@ -41,9 +43,9 @@ struct SolveCell[M: Int, ASKS: Bool](CdeCell):
         var kept = f.unsafe_offset(slot * cp(p, CP_KEEP) * cd_row_words(n, cp(p, CP_ROWS)))
         var zs = g.unsafe_offset(item * cp(p, CP_NT) * n)
         comptime if Self.ASKS:
-            cd_solve_asked[Self.M](z0, args, x, d, p, ws, iw, kept, zs, (k & 1) != 0, slot, k >> 1)
+            cd_solve_asked[CdeField[True], Self.M](z0, args, x, d, p, ws, iw, kept, zs, (k & 1) != 0, slot, k >> 1)
         else:
-            cd_solve[Self.M, False](z0, args, x, d, p, ws, iw, kept, zs, (k & 1) != 0)
+            cd_solve[CdeField[False], Self.M](z0, args, x, d, p, ws, iw, kept, zs, (k & 1) != 0)
 
 
 struct PullCell[M: Int, ASKS: Bool](CdeCell):
@@ -58,6 +60,41 @@ struct PullCell[M: Int, ASKS: Bool](CdeCell):
             a.unsafe_offset(item * words * cp(p, CP_X_EACH)), d, p, e.unsafe_offset(slot * cp(p, CP_WORDS)), q.unsafe_offset(slot * CI_WIDE),
             f.unsafe_offset(slot * cp(p, CP_KEEP) * cd_row_words(n, cp(p, CP_ROWS))), b.unsafe_offset(item * cp(p, CP_NT) * n),
             c.unsafe_offset(item * n), g.unsafe_offset(item * cp(p, CP_K)), h.unsafe_offset(item * words), (k & 1) != 0, slot, k >> 1)
+
+
+struct AdjointCell[M: Int, ASKS: Bool](CdeCell):
+    """Trajectory `item`'s adjoint equations: a the paths, b args, c the gradient in the states, f the states, h the paths' gradient, a row a
+    trajectory; d, e, p, q, k as in `SolveCell`. The other gradients stay in the workspace for `AdjointEnds`."""
+
+    @staticmethod
+    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+        var rows = item * cp(p, CP_NT) * cp(p, CP_N)
+        var args = b.unsafe_offset(item * cp(p, CP_K) * cp(p, CP_K_EACH))
+        var x = a.unsafe_offset(item * cp(p, CP_X_WORDS) * cp(p, CP_X_EACH))
+        var ws = e.unsafe_offset(slot * cp(p, CP_WORDS))
+        var iw = q.unsafe_offset(slot * CI_WIDE)
+        var own = h.unsafe_offset(item * cp(p, CP_X_WORDS))
+        comptime if Self.ASKS:
+            cd_solve_asked[CdeAdjointField[True], Self.M](c.unsafe_offset(rows), args, x, d, p, ws, iw, own, f.unsafe_offset(rows), (k & 1) != 0,
+                                                          slot, k >> 1)
+        else:
+            cd_solve[CdeAdjointField[False], Self.M](c.unsafe_offset(rows), args, x, d, p, ws, iw, own, f.unsafe_offset(rows), (k & 1) != 0)
+
+
+struct AdjointEnds(CdeCell):
+    """What trajectory `item`'s adjoint equations came to: c z0's gradient, g args', a row a trajectory; NaN where they did not reach the first
+    time."""
+
+    @staticmethod
+    def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+        var n = cp(p, CP_N)
+        var own = cp(p, CP_K)
+        var y = e.unsafe_offset(slot * cp(p, CP_WORDS) + cp(p, CP_AT_SOLVER))
+        var done = Int(q[unsafe_offset=slot * CI_WIDE + CI_STATE]) == CD_DONE
+        for i in range(n):
+            c[unsafe_offset=item * n + i] = y[unsafe_offset=n + i] if done else _nd_nan()
+        for i in range(own):
+            g[unsafe_offset=item * own + i] = y[unsafe_offset=2 * n + i] if done else _nd_nan()
 
 
 struct CdeArrays(ImplicitlyCopyable, Movable):
@@ -227,6 +264,58 @@ def _backward[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w:
     _launched[E, PullCell[M, ASKS], ASKS](col, s, args, first, count, CD_PULLED)
 
 
+def _adjoint[E: CdeColumn, M: Int, ASKS: Bool](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises:
+    var args = CdeArgs()
+    args.a = w.x
+    args.b = w.args
+    args.c = w.given
+    args.d = s.prm
+    args.e = s.ws
+    args.f = w.zs
+    args.h = w.x_bar
+    args.q = s.iw
+    comptime if ASKS:
+        s.tapes.clear()
+        s.tapes.append(ArcPointer(StepTapes(s.c, count, s.p[CP_ASK_D], s.p[CP_ASK_ROOM])))
+        s.p[CP_ASK_ROWS] = 0
+    _launched[E, AdjointCell[M, ASKS], ASKS](col, s, args, first, count, CD_RUNNING)
+
+
+def cde_adjoint[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, total: Int, mut counts: CdeCounts) raises:
+    """The gradients of every trajectory by the continuous adjoint, from the states w.zs of a solve that is over; `s`, the adjoint equations'
+    own solver, has begun."""
+    var method = s.p[CP_METHOD]
+    var ends = CdeArgs()
+    ends.c = w.z0_bar
+    ends.e = s.ws
+    ends.g = w.args_bar
+    ends.q = s.iw
+    var first = 0
+    while first < total:  # driver-loop: over the ranges of a batch (one unless it is huge)
+        var count = min(s.most, total - first)
+        if s.asked.on:
+            if method == CDE_FIXED:
+                _adjoint[E, CDE_FIXED, True](col, s, w, first, count)
+            elif method == PK_METHOD_RK45:
+                _adjoint[E, PK_METHOD_RK45, True](col, s, w, first, count)
+            elif method == PK_METHOD_RK23:
+                _adjoint[E, PK_METHOD_RK23, True](col, s, w, first, count)
+            else:
+                _adjoint[E, PK_METHOD_DOP853, True](col, s, w, first, count)
+        elif method == CDE_FIXED:
+            _adjoint[E, CDE_FIXED, False](col, s, w, first, count)
+        elif method == PK_METHOD_RK45:
+            _adjoint[E, PK_METHOD_RK45, False](col, s, w, first, count)
+        elif method == PK_METHOD_RK23:
+            _adjoint[E, PK_METHOD_RK23, False](col, s, w, first, count)
+        else:
+            _adjoint[E, PK_METHOD_DOP853, False](col, s, w, first, count)
+        ends.p = s.spec
+        col.cells[AdjointEnds](count, first, 0, ends, 2 * count * (s.p[CP_N] + s.p[CP_K]))
+        counts.take(col.home_ints(s.iw.part(0, count * CI_WIDE)), first, count)
+        first += count
+
+
 def cde_forward[E: CdeColumn](mut col: E, mut s: CdeSolver, w: CdeArrays, first: Int, count: Int) raises:
     """Trajectories first .. first + count - 1 (at most `s.most`) from their start to their end."""
     var method = s.p[CP_METHOD]
@@ -277,19 +366,16 @@ struct CdeCounts(Movable):
     """What the trajectories' steps came to."""
 
     var state: List[Int32]
-    var nfev: List[Int32]
     var taken: List[Int32]
 
     def __init__(out self, total: Int):
         self.state = List[Int32](length=total, fill=Int32(0))
-        self.nfev = List[Int32](length=total, fill=Int32(0))
         self.taken = List[Int32](length=total, fill=Int32(0))
 
     def take(mut self, ints: Int, first: Int, count: Int):
         for t in range(count):  # PACK: the trajectories' numbers
             var own = f5_words32(ints).unsafe_offset(t * CI_WIDE)
             self.state[first + t] = own[unsafe_offset=CI_STATE]
-            self.nfev[first + t] = own[unsafe_offset=CI_NFEV]
             self.taken[first + t] = own[unsafe_offset=CI_TAKEN]
 
 

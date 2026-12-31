@@ -1,0 +1,9 @@
+diff --git a/cde/adjoint_body.mojo b/cde/adjoint_body.mojo
+--- a/cde/adjoint_body.mojo
++++ b/cde/adjoint_body.mojo
+@@ -99,4 +99,4 @@
+             return
+         var r = y + 2 * cp(spec, CP_N) + cp(spec, CP_K)
+-        cd_spread(prm, spec, ws, r, piece, own)
++        cd_zero(ws, r, 1)  # SABOTAGE (w1311-adjoint-path-dropped)
+         cd_zero(ws, r, 3 * cp(spec, CP_C))

@@ -304,13 +304,15 @@ In a recorded session these answers now carry gradients in the arrays they are m
 
 - **`cde`** follows torchcde's names. `natural_cubic_coeffs`, `hermite_cubic_coefficients_with_backward_differences` and
   `linear_interpolation_coeffs` (with `rectilinear`) make a path from a series with missing values; `CubicSpline` and
-  `LinearInterpolation` hold one and answer `evaluate`, `derivative` and `cdeint`.
+  `LinearInterpolation` hold one, answer `evaluate` and `derivative`, and are what `cdeint(X, func, z0, t)` takes.
 - **`cde.cdeint`** solves dz = f(t, z) dX for a matrix f of your own, a saved `mojolearn.ops` program: `RK45`, `RK23` and `DOP853` with step
   control, `euler`, `midpoint` and `rk4` with fixed steps, many paths at once. Its gradient, in the start, the parameters and the
-  path, is the exact derivative of the steps taken (`cde.cdeint_vjp`).
+  path, is the exact derivative of the steps taken, or with `adjoint='continuous'` that of the adjoint equations, which keep no step
+  (`cde.cdeint_vjp`).
 - **`cde.logsig_windows`** answers the log-signatures of a series over windows, for long series, with their gradient.
 - **`cde.NeuralCDE`** is a ready model for irregularly sampled series: `NeuralCDE(input_channels, hidden_channels,
-  output_channels).fit(coeffs, y).predict(coeffs)`, fitted on the device.
+  output_channels).fit(coeffs, y).predict(coeffs)`, fitted on the device. The weights a fit ends with have a gradient in the first
+  weights, the paths and the targets, through every step (`cde.neural_cde_fit_vjp`).
 
 ### Orthogonal distance regression
 

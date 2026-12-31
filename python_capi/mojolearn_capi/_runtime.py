@@ -4170,7 +4170,8 @@ def _tree_layout(value, key, arrays, digest):
         elif key in _SESSION_KEYS and issubclass(t, _FittedObject) and t._stands_for is not None:
             # lane w885: an object that stands for the array it holds (hess=BFGS()), and what goes with it, which the
             # core puts where the function takes them (autograd/function_bind.mojo "@held")
-            return again(j, dict((("@held", getattr(v, t._stands_for)),) + tuple(t._stands_with)))
+            return again(j, dict((("@held", getattr(v, t._stands_for)),) + tuple(
+                (name, getattr(v, w["held"]) if type(w) is dict else w) for name, w in t._stands_with)))
         elif key in _SESSION_KEYS and t is SessionEstimator:
             return again(j, v._state)  # lane w897: an estimator of the session, the tensor that is its state
         elif key in _SESSION_KEYS and (_library_of(t) is not None or _sparse_layout(v) is not None):
@@ -9717,8 +9718,8 @@ class _FittedObject:
     generated method is one call of a function form with them; nothing is computed or judged here."""
     _parts = None
     #: lane w805 (the manifest's "stands_for"): the held array the object is where a function takes an array, and the values
-    #: that go with it. (Lane w813's `_given` was this attribute under another name: one since lane w823's merge;
-    #: `_object_given` reads it for an argument that is no array, optimize.minimize's hess=BFGS(...).)
+    #: that go with it, {"held": name} for another array the object holds. (Lane w813's `_given` was this attribute under
+    #: another name: one since lane w823's merge; `_object_given` reads it for an argument that is no array, optimize.minimize's hess=BFGS(...).)
     _stands_for = None
     _stands_with = ()
 
@@ -10155,6 +10156,7 @@ def _function_call_body(f, arrays, values, outs=()):
     akeys, ins, ranks, shapes = [], [], [], []
     per_key = False
     stood = ()  # the arguments a given object brought with it (`_stands_with`)
+    beside = ()  # those of them that are arrays it holds (lane w1311)
     from_result = f.fn_forms.get("from_result") or {}
     # lane w682b: the arrays the core writes (the manifest's "inplace", in fn_forms): None for every other function, one
     # compare per array then
@@ -10220,9 +10222,13 @@ def _function_call_body(f, arrays, values, outs=()):
             if isinstance(item, _FittedObject) and item._stands_for is not None:
                 # lane w805: a distribution given where a function takes one (stats.truncate(X, 0)) is the array it holds,
                 # and what the schema says goes with it (CensoredData as fit's data: censored=True)
-                for name, v in item._stands_with:  # small-loop(at most one)
-                    if name not in stood:  # (lane w816: once, where both of a function's samples are such objects)
-                        stood += (name,)
+                for name, v in item._stands_with:  # small-loop(at most two)
+                    if name in stood:  # (lane w816: once, where both of a function's samples are such objects)
+                        continue
+                    stood += (name,)
+                    if type(v) is dict:  # (a control path's knots, beside its coefficients)
+                        beside += ((name, getattr(item, v["held"])),)
+                    else:
                         _pack_value(named, name.encode("utf-8"), v, f.types.get(name, ""), None)
                 item = getattr(item, item._stands_for)
             if item is None and listed:
@@ -10233,6 +10239,13 @@ def _function_call_body(f, arrays, values, outs=()):
                 lent = _inplace_writable(item, f.path, key) if writes is not None and key in writes else None
                 found, rank, shape = _function_array(item, item_key) if lent is None else lent
             akeys.append(item_key.encode("utf-8"))
+            ins.append(found)
+            ranks.append(rank)
+            shapes.append((c_int64 * max(len(shape), 1))(*shape))
+    for key, a in beside:  # (one the call gives itself stands)
+        if key.encode("utf-8") not in akeys:
+            found, rank, shape = _function_array(a, key)
+            akeys.append(key.encode("utf-8"))
             ins.append(found)
             ranks.append(rank)
             shapes.append((c_int64 * max(len(shape), 1))(*shape))
