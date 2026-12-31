@@ -603,7 +603,6 @@ utils.extmath.randomized_range_finder	owed	the basis it answers is the Q of a QR
 # ---- functions: files, a table of constants, the coordinates of pictures
 constants.precision	undefined	it takes a name
 constants.value	undefined	it takes a name
-inspection.decision_boundary_grid	owed	with the least and the greatest row of each column standing, a point is a mean of the two, weighted by its place on the side
 io.arff.*	text	a file
 io.hb_*	text	a file
 io.loadmat	text	a file
@@ -612,6 +611,3 @@ io.netcdf_*	text	a file
 io.savemat	text	a file
 io.wavfile.*	text	a file
 io.whosmat	text	a file
-spatial.convex_hull_plot_2d	owed	the segments' ends are the points given; the limits move with the four points on the sides of their box
-spatial.delaunay_plot_2d	owed	the segments' ends are the points given; the limits move with the four points on the sides of their box
-spatial.voronoi_plot_2d	owed	an open ridge's far end moves with its vertex, with its two points (the normal) and with the points' box (its length)

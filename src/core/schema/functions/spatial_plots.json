@@ -1,11 +1,11 @@
 {
   "module": "spatial",
   "source": "lane w1243 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, More capabilities for 0.9.2): the coordinates scipy.spatial's delaunay_plot_2d, convex_hull_plot_2d and voronoi_plot_2d draw (SciPy 1.18's spatial/_plotutils.py), on the typed entry plots/plots_entry.mojo. Searched first: Delaunay, ConvexHull and Voronoi answer the diagrams; nothing laid their lines out. cluster.hierarchy.dendrogram(no_plot=True) is the same thing for a tree and was there.",
-  "note": "THE C FORM: address 0 the points, 1 the simplices or the ridges' points, 2 the vertices, 3 the ridges' vertices, 4 where each ridge's begin; ints 0 to 7 their extents, 8 furthest_site. SciPy's argument is the diagram; Delaunay, ConvexHull and Voronoi are functions here, so these take the arrays they answer. ax is refused: nothing is drawn.",
+  "note": "THE C FORM: address 0 the points, 1 the simplices or the ridges' points, 2 the vertices, 3 the ridges' vertices, 4 where each ridge's begin; ints 0 to 7 their extents, 8 furthest_site. SciPy's argument is the diagram; Delaunay, ConvexHull and Voronoi are functions here, so these take the arrays they answer. ax is refused: nothing is drawn. The lines are laid out on the host on every column (plots/layouts.mojo says why of each) and a GPU library says so in a notice. finite_ridges and infinite_ridges are not SciPy's, which draws and answers a figure: they say which ridge a segment is.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.plots.functions.v1", "host": "plots/plots_entry.mojo plots_fn_entry_v1", "device": "plots/plots_entry.mojo plots_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 10, "floats": 1},
+      "entry": {"table": "mojolearn.plots.functions.v1", "host": "plots/plots_entry.mojo plots_fn_entry_v1", "device": "plots/plots_entry.mojo plots_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 11, "floats": 1},
       "entry_result": true
     },
     "arrays": {
@@ -19,7 +19,7 @@
   "functions": [
     {
       "name": "delaunay_plot_2d",
-      "doc": "The lines of a picture of a Delaunay triangulation in the plane, as arrays: what scipy.spatial.delaunay_plot_2d draws, for a plotting library of your own. Each edge is there once. Example: with t = Delaunay(points), delaunay_plot_2d(points, t.simplices) answers the segments, their points and the picture's limits.",
+      "doc": "The lines of a picture of a Delaunay triangulation in the plane, as arrays: what scipy.spatial.delaunay_plot_2d draws, for a plotting library of your own. Each edge is there once. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with t = Delaunay(points), delaunay_plot_2d(points, t.simplices) answers the segments, their points and the picture's limits.",
       "signature": ["points", "simplices", "ax"], "entry": {"operation": 0}, "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "k": {"int": 3}},
       "arrays": ["points", {"like": "simplices", "name": "simplices", "doc": "The triangles, (ntriangles, 3), as Delaunay answers them."}], "params": ["ax"],
       "outputs": [
@@ -31,7 +31,7 @@
     },
     {
       "name": "convex_hull_plot_2d",
-      "doc": "The lines of a picture of a convex hull in the plane, as arrays: what scipy.spatial.convex_hull_plot_2d draws, for a plotting library of your own. Example: with h = ConvexHull(points), convex_hull_plot_2d(points, h.simplices) answers the hull's sides and the picture's limits.",
+      "doc": "The lines of a picture of a convex hull in the plane, as arrays: what scipy.spatial.convex_hull_plot_2d draws, for a plotting library of your own. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with h = ConvexHull(points), convex_hull_plot_2d(points, h.simplices) answers the hull's sides and the picture's limits.",
       "signature": ["points", "simplices", "ax"], "entry": {"operation": 1}, "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "k": {"int": 3}},
       "arrays": ["points", {"like": "simplices", "name": "simplices", "doc": "The hull's sides, (nsides, 2), as ConvexHull answers them."}], "params": ["ax"],
       "outputs": [
@@ -42,7 +42,7 @@
     },
     {
       "name": "voronoi_plot_2d",
-      "doc": "The lines of a picture of a Voronoi diagram in the plane, as arrays: what scipy.spatial.voronoi_plot_2d draws, for a plotting library of your own. A ridge that goes to infinity is cut at a point outside the picture. Example: with v = Voronoi(points), voronoi_plot_2d(points, v.vertices, v.ridge_points, v.ridge_vertices, v.ridge_indptr).",
+      "doc": "The lines of a picture of a Voronoi diagram in the plane, as arrays: what scipy.spatial.voronoi_plot_2d draws, for a plotting library of your own. A ridge that goes to infinity is cut at a point outside the picture. Computed on the CPU. In a session the segments and the bounds have a gradient in points and vertices. Example: with v = Voronoi(points), voronoi_plot_2d(points, v.vertices, v.ridge_points, v.ridge_vertices, v.ridge_indptr).",
       "signature": ["points", "vertices", "ridge_points", "ridge_vertices", "ridge_indptr", "furthest_site", "ax"], "entry": {"operation": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "k": {"int": 3}, "v": {"int": 4}, "e": {"int": 5}, "r": {"int": 6}, "s": {"int": 7}},
       "arrays": [
@@ -59,7 +59,9 @@
       "outputs": [
         {"name": "finite_segments", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The ridges between two vertices, (count, 2, 2)."},
         {"name": "infinite_segments", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The ridges that go to infinity, each from its vertex to a point outside the picture, (count, 2, 2); SciPy draws them dashed."},
-        {"name": "bounds", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The picture's limits, a row (least, greatest) for x and one for y: the points' box and a tenth of it on each side."}
+        {"name": "bounds", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The picture's limits, a row (least, greatest) for x and one for y: the points' box and a tenth of it on each side."},
+        {"name": "finite_ridges", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "doc": "The ridge each finite segment is, a place in ridge_points."},
+        {"name": "infinite_ridges", "kind": "data", "entry": true, "positions": true, "dtype": "I32", "shape": "[...]", "doc": "The ridge each infinite segment is, a place in ridge_points."}
       ],
       "conformance": {"refusal": {"param": "ax", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.spatial: ax must be None: nothing is drawn; give the segments to your plotting library"}}
     }

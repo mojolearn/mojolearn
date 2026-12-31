@@ -551,7 +551,7 @@
   {"unit": "plots", "root": "capi/split/unit_plots.mojo", "member_rows": [],
    "function_rows": ["plots/function_rows_plots.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "the coordinates of the pictures scipy.spatial and scikit-learn draw (lane w1243, 2026-12-31): the table mojolearn.plots.functions.v1 (plots/), host arithmetic over a diagram's arrays; it asks no other unit and answers none"},
+   "note": "the coordinates of the pictures scipy.spatial and scikit-learn draw (lane w1243, 2026-12-31): the table mojolearn.plots.functions.v1 (plots/), the grid of a decision boundary on the device, the lines of the diagrams on the host, and the rules of all four; it asks no unit but through the rule door and answers none"},
   {"unit": "fem", "root": "capi/split/unit_fem.mojo", "member_rows": [],
    "function_rows": ["fem/function_rows_fem.mojo"],
    "families": [], "kind_families": [], "words_families": [],

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""WHERE THE LINES OF A PICTURE GO: the segments scipy.spatial's three plot_2d functions draw, and the grid of points at which
-sklearn.inspection.DecisionBoundaryDisplay asks an estimator.
+"""WHERE THE LINES OF A PICTURE GO: the segments scipy.spatial's three plot_2d functions draw. (The grid of a decision boundary, whose
+points go to an estimator, is plots/grid.mojo's and runs on the device.)
 
 A VORONOI RIDGE between the points p and q with both its vertices is the segment between them. One that ends at infinity goes from its
 one vertex v along the ridge's normal n = (-t_y, t_x), t = (q - p) / |q - p|, away from the points' mean c: the sign of
@@ -10,9 +10,13 @@ its sides: SciPy's formula, the far end being outside the picture.
 
 THE MARGIN of a picture is a tenth of the box's sides (SciPy's).
 
-The arithmetic is binary64 in a stated order (core/d64_words.mojo), so every machine has the same coordinates. The inputs are a
-diagram's arrays on the host and the answer is one for a plotting library, on the host too: a task a part of the ridges or of the rows
-over the cores. No state."""
+WHY ON THE HOST, each (its call says so in a notice on a GPU library: plots/plots_entry.mojo). An edge of two triangles is drawn once:
+the edges are put in order and counted before the answer has a size. A hull has a few sides, and their ends are read for a plotting
+library, which draws on the host. A diagram's ridges are sorted into those that end and those that do not: how many of each there
+are, and so the answers' sizes, follows from the values.
+
+The arithmetic is binary64 in a stated order (core/d64_words.mojo), so every machine has the same coordinates: a task a part of the
+ridges or of the rows over the cores. No state."""
 from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dgt, dlt, dmul, dneg, dsqrt, dsub, dv, dw
 from core.host_column import host_items
 
@@ -142,14 +146,19 @@ def _far_end(p: Int, q: Int, v: Int, points: Span[Float64, _], vertices: Span[Fl
 
 
 struct VoronoiLines(Movable):
-    """The segments of a diagram: those between two vertices, and those that go on to infinity, each cut at its far end."""
+    """The segments of a diagram: those between two vertices, and those that go on to infinity, each cut at its far end; and the
+    number of the ridge each segment is."""
     var finite: List[Float64]
     var infinite: List[Float64]
+    var finite_ridges: List[Int32]
+    var infinite_ridges: List[Int32]
 
     def __init__(out self, points: Span[Float64, _], n: Int, vertices: Span[Float64, _], nv: Int, ridge_points: Span[Int32, _],
                  ridge_vertices: Span[Int32, _], starts: Span[Int32, _], ridges: Int, box: Box, furthest: Bool) raises:
         self.finite = List[Float64]()
         self.infinite = List[Float64]()
+        self.finite_ridges = List[Int32]()
+        self.infinite_ridges = List[Int32]()
         var a = List[Int]()
         var which = List[Int]()
         for k in range(ridges):  # small-loop(once a picture: the ridges sorted into the two kinds)
@@ -165,10 +174,13 @@ struct VoronoiLines(Movable):
             if v >= nv or w >= nv or (v < 0 and w < 0):
                 raise Error("ValueError: mojolearn.spatial.voronoi_plot_2d: a ridge has no vertex of the " + String(nv))
             if v >= 0 and w >= 0:
-                for u in [v, w]:  # small-loop(the two ends)
-                    self.finite.append(vertices[2 * u])
-                    self.finite.append(vertices[2 * u + 1])
+                self.finite_ridges.append(Int32(k))
+                self.finite.append(vertices[2 * v])
+                self.finite.append(vertices[2 * v + 1])
+                self.finite.append(vertices[2 * w])
+                self.finite.append(vertices[2 * w + 1])
             else:
+                self.infinite_ridges.append(Int32(k))
                 a.append(max(v, w))
                 which.append(k)
         var wide = dsub(box.high[0], box.low[0])
@@ -190,15 +202,3 @@ struct VoronoiLines(Movable):
 
         host_items(one, len(a), 32 * len(a))
         self.infinite = got^
-
-
-def spaced(low: D64, high: D64, count: Int) -> List[Float64]:
-    """numpy.linspace: low + k ((high - low) / (count - 1)), the last one `high` itself."""
-    var got = List[Float64](length=count, fill=dv(low))
-    if count < 2:
-        return got^
-    var step = ddiv(dsub(high, low), dw(Float64(count - 1)))
-    for k in range(1, count - 1):  # small-loop(one side of a grid)
-        got[k] = dv(dadd(dmul(dw(Float64(k)), step), low))
-    got[count - 1] = dv(high)
-    return got^

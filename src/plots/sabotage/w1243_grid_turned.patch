@@ -1,8 +1,0 @@
-diff --git a/plots/plots_entry.mojo b/plots/plots_entry.mojo
---- a/plots/plots_entry.mojo
-+++ b/plots/plots_entry.mojo
-@@ -95,3 +95,3 @@
-             xx0[i * m + j] = x[j]
--            xx1[i * m + j] = y[i]
-+            xx1[i * m + j] = y[j]  # SABOTAGE w1243-grid-turned
-             grid[2 * (i * m + j)] = x[j]

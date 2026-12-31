@@ -86,7 +86,7 @@ def test_the_named_constants_by_their_definitions(made):
 
 
 @pytest.mark.parametrize("old, new, why", [
-    ("1.054 571 817... e-34", "1.054 571 818... e-34", "the formula gives"),
+    ("atomic unit of action" + " " * 39 + "1.054 571 817", "atomic unit of action" + " " * 39 + "1.054 571 818", "the formula gives"),
     ("2022 CODATA adjustment", "2018 CODATA adjustment", "does not say it is the 2022"),
     ("molar Planck constant    ", "molar Planck constant x  ", "no formula"),
     ("Avogadro constant    ", "Avogadro's number    ", "lacks 'Avogadro constant'"),
