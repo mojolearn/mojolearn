@@ -55,10 +55,12 @@ THE FAMILIES' ROWS (each written with the reading of the family's backward; the 
                           again, pde/rules_linear_steps.mojo THE GRID).
 
 THE GRADIENT ASKED DECIDES THE WORK (item 2 of the lane; `SOLVER_ASKED_ONLY`):
-  no asked gradient passes through the node   no rule is bound and nothing is kept: a function node whose inputs take no
-                                              gradient is recorded without a backward (autograd/function_node.mojo), and
-                                              the record's `flows` is False there: `solver_node_of(.., flows=False)`
-                                              answers keep SOLVER_KEEP_NOTHING.
+  no asked gradient passes through the node   no rule is bound and nothing is kept (the families' rules say it of
+                                              themselves: "a call that asks no gradient never enters this module and
+                                              keeps nothing"; a solve's kept output is asked by a recorded call whose
+                                              input requires a gradient and by no other, optimize/rules_implicit_ivp.mojo
+                                              WHERE THE STAGES COME FROM), and the record's `flows` is False there:
+                                              `solver_node_of(.., flows=False)` answers keep SOLVER_KEEP_NOTHING.
   the initial state's alone                   the parameter sensitivities are not carried: pde's backward keeps NO state
                                               and makes none again (a step's transpose reads the coefficient and the
                                               adjoint, never the field: pde/pde_rates.mojo, every `*_pull_point` writes
