@@ -66,8 +66,11 @@ from std.sys.compile import is_defined
 
 # Lane w1200b (2026-12-31): GRADIENT BUFFERS TAKEN BY THE BACKWARD AND HANDED BACK AFTER THEIR LAST READER (the training
 # step's memory plan across forward AND backward; autograd/program_step_record.mojo; the design and the reading of every
-# hazard: ~/mojolearn-evidence/w1200/proofs.md part E). AN EXPERIMENT, DEFAULT OFF, the placement's own define:
-# -D MOJOLEARN_GRAPH_STEP_PLACEMENT=1. Without it no statement below is compiled and `_lazy` is never set.
+# hazard: ~/mojolearn-evidence/w1200/proofs.md part E). THE DEFAULT since lane w1223's judgment (the reasoning stands
+# beside the placement's switch, autograd/program_step_record.mojo GRAPH_STEP_PLACEMENT, whose define this is):
+# -D MOJOLEARN_GRAPH_STEP_PLACEMENT_OFF=1 compiles no statement below. `_lazy` is set by a placed fit's step alone: every
+# other user of a tape records every node with its buffer, as before, and its backward pays `_lazy_count > 0`, a test
+# of one integer of the tape that is false, where the statements below stand.
 #
 # WHAT IT IS. A node recorded while `Tape._lazy` is set (a placed fit's step sets it for the description's values that
 # are no output: `StepPlacement.begin` / `ran`) and that requires a gradient records NO gradient buffer (`grad` and
@@ -88,7 +91,7 @@ from std.sys.compile import is_defined
 # before. A second backward on the graph takes fresh buffers (each backward starts every node at `own_grad`).
 # BITS: none. Where a gradient lies changes no word; the first contribution is written, later ones added, in the same
 # order; no buffer is read before it is written (GRADIENT WRITE INVARIANT in `_backward`).
-comptime STEP_LAZY_GRADIENTS = is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT"]()
+comptime STEP_LAZY_GRADIENTS = not is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT_OFF"]()
 
 # Lane w1200b: THE KEPT WORD OF AN ACTIVATION IS THE STEP RECORD'S DECISION (autograd/kept_ops.mojo, track C's experiment
 # -D MOJOLEARN_NEURAL_KEEP_INTERMEDIATE; autograd/program_step_record.mojo `StepRecord.word_kept`). The define stored one
@@ -984,6 +987,11 @@ struct Tape(Movable):
         if not self._recording:
             return
         var a = Int(p)
+        # lane w1223 (the plan is the default: CARE): whether this graph holds ANY node recorded without a gradient
+        # buffer, read ONCE a call; a graph that holds none (every graph but a placed fit's step) asks no node
+        var lazy_some = False
+        comptime if STEP_LAZY_GRADIENTS:
+            lazy_some = self._lazy_count > 0
         for i in range(len(self._nodes)):  # driver-loop: over graph nodes
             var node = self._nodes[i]
             var count = node.rows * node.cols
@@ -995,7 +1003,7 @@ struct Tape(Movable):
                 # lane w1200b: a node whose gradient the backward takes has no gradient storage to overlap yet (its
                 # `own_grad` is `dummy_ptr()`, no range of the executor): the word one past the destination, which no
                 # range that starts there overlaps; its value is still compared below
-                if self._lazy_node(node):
+                if lazy_some and self._lazy_node(node):
                     g = a + n * 4
             if node.requires_grad and _ranges_overlap(a, n, g, count):
                 if not (shared >= 0 and self._alias_root(i) == shared and g == a and count == n):
@@ -1018,6 +1026,9 @@ struct Tape(Movable):
         itself)."""
         var a = Int(seed)
         var count = self._nodes[root].rows * self._nodes[root].cols
+        var lazy_some = False  # lane w1223: as `_refuse_overlap`'s: read once a call
+        comptime if STEP_LAZY_GRADIENTS:
+            lazy_some = self._lazy_count > 0
         for i in range(len(self._nodes)):  # driver-loop: over graph nodes
             var node = self._nodes[i]
             if not node.requires_grad:
@@ -1027,7 +1038,7 @@ struct Tape(Movable):
             # returned before anything is written)
             var g = Int(node.own_grad)
             comptime if STEP_LAZY_GRADIENTS:
-                if self._lazy_node(node):
+                if lazy_some and self._lazy_node(node):
                     continue  # lane w1200b: no gradient storage yet (`_refuse_overlap`'s note)
             if not _ranges_overlap(a, count, g, node.rows * node.cols):
                 continue

@@ -56,9 +56,11 @@ every build, and which description is kept for the step (none without both defin
 
 THE DEFAULT, in every build (no experiment): a repeated operation is computed once in the part of a fit's step no
 gradient reaches. -D MOJOLEARN_GRAPH_DUPLICATES_OFF=1 and -D MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF=1 end it; the check
-holds with them too. In a program's default RUN it is an experiment, default off (lane w1200: the run places its storage,
-and the merged run's reserved bytes are not proved to be no more): -D MOJOLEARN_GRAPH_RUN_DUPLICATES=1; the launch counts
-of cases 4 and 6 say which build this is.
+holds with them too. SINCE LANE w1223's JUDGMENT the default RUN and the fit's step read every graph pass's description
+(-D MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF=1 ends that; -D MOJOLEARN_GRAPH_RUN_DUPLICATES_OFF=1 ends the run's merge where
+the passes are off): of these programs the passes without the chains rewrite case 4's repeat and nothing else, so a
+default build's counts are the `once` ones. "with both defines" above now reads "with the chain's define": the chains
+are the one part that is still an experiment (the Apple shader: autograd/program_optimize.mojo GRAPH_CHAIN_FUSION).
 """
 from std.sys.compile import is_defined
 from autograd.ops_api import OpsSession
@@ -82,15 +84,18 @@ comptime CHAIN_FUSION_CASES = 7
 comptime STEP_CASES = 4
 #: the passes form chains (what `optimize=True` reports); and the default run reads them (what its launches show)
 comptime _CHAINS = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
-comptime _FUSED = _CHAINS and is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]()
+#: (lane w1223: the default run and a fit's step read the passes' description BY DEFAULT now; the chains are still an
+#: experiment, so a default build forms none and its counts are the `once` ones)
+comptime _PASSES = not is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF"]()
+comptime _FUSED = _CHAINS and _PASSES
 #: lane w1199: a training step's chain may hold steps a gradient flows through; a chain may end in a sum or a mean
 comptime _THROUGH = _FUSED and is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"]()
 comptime _FOLDS = _CHAINS and is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD"]()
 #: a fit's step computes a repeated operation once (no experiment: every build but one with the define that ends it)
-comptime _ONCE = is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]() or not is_defined["MOJOLEARN_GRAPH_DUPLICATES_OFF"]()
-#: the default RUN computes a repeated operation once: an experiment of its own, default off (lane w1200:
-#: autograd/program_kept.mojo GRAPH_RUN_DUPLICATES)
-comptime _RUN_ONCE = is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]() or is_defined["MOJOLEARN_GRAPH_RUN_DUPLICATES"]()
+comptime _ONCE = _PASSES or not is_defined["MOJOLEARN_GRAPH_DUPLICATES_OFF"]()
+#: the default RUN computes a repeated operation once: the default since lane w1223's judgment
+#: (autograd/program_kept.mojo GRAPH_RUN_DUPLICATES; -D MOJOLEARN_GRAPH_RUN_DUPLICATES_OFF=1 ends it)
+comptime _RUN_ONCE = _PASSES or not is_defined["MOJOLEARN_GRAPH_RUN_DUPLICATES_OFF"]()
 #: a fit's step reads the description kept for it
 comptime _KEPT = _ONCE and not is_defined["MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF"]()
 

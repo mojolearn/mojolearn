@@ -1,9 +1,8 @@
 diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
 --- a/autograd/program_optimize.mojo
 +++ b/autograd/program_optimize.mojo
-@@ -351,4 +351,4 @@
-     var k = 1
--    while k * k < count:  # driver-loop: over candidate strides, once a run of a plan
-+    while (k + 1) * (k + 1) < count:  # SABOTAGE w1200b-checkpoint-stride-short (lane w1200b): the stride is one node short of the cost rule's
-         k += 1
-     return k
+@@ -644,3 +644,3 @@
+     THE COST RULE)."""
+-    var stride = solver_root(count)  # (lane w1224: the one count rule, a solver's kept states' too: autograd/solver_node.mojo)
++    var stride = solver_root(count) - 1  # SABOTAGE w1200b-checkpoint-stride-short (lane w1200b): the stride is one node short of the cost rule's
+     return stride

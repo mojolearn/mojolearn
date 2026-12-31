@@ -4,8 +4,8 @@
 """The constants of one fit (lane w1200b; autograd/program_fold.mojo, autograd/program_optimize.mojo `fold_nodes`;
 every way a constant changes: ~/mojolearn-evidence/w1200/proofs.md part G).
 
-The fold is an experiment, a build define, default off: -D MOJOLEARN_GRAPH_CONSTANT_FOLD=1. A verify lane cannot ask
-for a build define, so the check is here and holds in EVERY build:
+The fold is the default since lane w1223's judgment (autograd/program_fold.mojo GRAPH_CONSTANT_FOLD); -D
+MOJOLEARN_GRAPH_CONSTANT_FOLD_OFF=1 ends it. The check holds in EVERY build:
 
   every build   WHICH NODES ARE CONSTANT, BY HAND (`fold_nodes` is a function of the description, the trained set and
                 the schedule's parameter in every build); THE WEIGHTS after each fit, by hand, exact in float32: with

@@ -23,27 +23,27 @@
       ],
       "binding": [],
       "bits_change": false,
-      "status": "written, A/B owed",
+      "status": "judged off for one doubt, Fable w1223, 2026-12-31: whether Apple's shader compiler takes the chain's kernels (run-time formula words in a loop); the run is tools/ops/metal_isolate.py over them and the chain checks on the Apple GPU; no A/B owed when it passes",
       "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): a run of elementwise operations of a captured program as one launch (autograd/import_ops.mojo THE CHAIN). docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_FUSION.",
       "grid": "exclude"
     },
     "graph_default_passes": {
-      "define": "MOJOLEARN_GRAPH_DEFAULT_PASSES",
+      "define": "MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF",
       "kind": "switch",
       "arms": {
-        "off": [],
-        "on": [
-          "MOJOLEARN_GRAPH_DEFAULT_PASSES=1"
-        ]
+        "off": [
+          "MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF=1"
+        ],
+        "on": []
       },
-      "default": "off",
+      "default": "on",
       "source": [
         "autograd/program_kept.mojo GRAPH_DEFAULT_PASSES"
       ],
       "binding": [],
       "bits_change": false,
-      "status": "written, A/B owed",
-      "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): the default run of a captured program and the step of Program.fit read the graph passes' description where the passes rewrite. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_DEFAULT_PASSES.",
+      "status": "default on by judgment, Fable w1223, 2026-12-31: every pass removes work or runs the same function on fewer words, the plan is made once; no A/B owed",
+      "note": "(lane w1223: the row is MOJOLEARN_GRAPH_DEFAULT_PASSES_OFF's) the default run of a captured program and the step of Program.fit read the graph passes' description where the passes rewrite. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_DEFAULT_PASSES.",
       "grid": "exclude"
     },
     "graph_duplicates": {
@@ -85,41 +85,41 @@
       "grid": "exclude"
     },
     "graph_fast_train_merge": {
-      "define": "MOJOLEARN_GRAPH_FAST_TRAIN_MERGE",
+      "define": "MOJOLEARN_GRAPH_FAST_TRAIN_MERGE_OFF",
       "kind": "switch",
       "arms": {
-        "off": [],
-        "on": [
-          "MOJOLEARN_GRAPH_FAST_TRAIN_MERGE=1"
-        ]
+        "off": [
+          "MOJOLEARN_GRAPH_FAST_TRAIN_MERGE_OFF=1"
+        ],
+        "on": []
       },
-      "default": "off",
+      "default": "on",
       "source": [
         "autograd/program_optimize_fast.mojo GRAPH_FAST_TRAIN_MERGE"
       ],
       "binding": [],
       "bits_change": true,
-      "status": "written, A/B owed",
-      "note": "fast only (an identical build refuses the define at compile time: autograd/program_optimize.mojo _passes): in a fit's step the structural graph passes also rewrite values a gradient flows through; the gradients' sums take another association. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_TRAIN_MERGE.",
+      "status": "default on in fast by judgment, Fable w1223, 2026-12-31: it removes a duplicate's forward and backward launches; the same derivative in another association; no A/B owed",
+      "note": "fast only (the marked module is no part of an identical build, where this switch means nothing): in a fit's step the structural graph passes also rewrite values a gradient flows through; the gradients' sums take another association. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_TRAIN_MERGE.",
       "grid": "exclude"
     },
     "graph_fast_scale_fold": {
-      "define": "MOJOLEARN_GRAPH_FAST_SCALE_FOLD",
+      "define": "MOJOLEARN_GRAPH_FAST_SCALE_FOLD_OFF",
       "kind": "switch",
       "arms": {
-        "off": [],
-        "on": [
-          "MOJOLEARN_GRAPH_FAST_SCALE_FOLD=1"
-        ]
+        "off": [
+          "MOJOLEARN_GRAPH_FAST_SCALE_FOLD_OFF=1"
+        ],
+        "on": []
       },
-      "default": "off",
+      "default": "on",
       "source": [
         "autograd/program_optimize_fast.mojo GRAPH_FAST_SCALE_FOLD"
       ],
       "binding": [],
       "bits_change": true,
-      "status": "written, A/B owed",
-      "note": "fast only (an identical build refuses the define at compile time: autograd/program_optimize.mojo _passes): scale(scale(x, a), b) is scale(x, a b), the factor rounded once, where a b is a normal float32. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_SCALE_FOLD.",
+      "status": "default on in fast by judgment, Fable w1223, 2026-12-31: one launch for two and one rounding of the factor for two; no A/B owed",
+      "note": "fast only (the marked module is no part of an identical build, where this switch means nothing): scale(scale(x, a), b) is scale(x, a b), the factor rounded once, where a b is a normal float32. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_SCALE_FOLD.",
       "grid": "exclude"
     }
   },

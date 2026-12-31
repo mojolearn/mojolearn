@@ -29,9 +29,10 @@
 # (w1218_planned_segment_shapes_checked.patch) shows what the door did before: a planned node refused IN WORDS at the
 # fit's first step. Nothing here is reached without the define.
 #
-# AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_GRAPH_STEP_CHECKPOINT=1 (autograd/program_step_record.mojo
-# GRAPH_STEP_CHECKPOINT; docs/apple-fast/EXPERIMENTS.md, "written, A/B owed"): it exchanges one more forward of every
-# checkpointed node for the storage of the activations between cuts.
+# COMPILED BY DEFAULT since lane w1223's judgment (autograd/program_step_record.mojo GRAPH_STEP_CHECKPOINT: the
+# reasoning; -D MOJOLEARN_GRAPH_STEP_CHECKPOINT_OFF=1 takes it out) and RUN ONLY FOR A FIT THAT ASKS, with
+# Program.fit(recompute_every=): it exchanges one more forward of every checkpointed node for the storage of the
+# activations between cuts, which is the caller's exchange to make.
 #
 # This file imports the checkpoint's word format (autograd/nn_ckpt.mojo), which the planner's own file does not: the
 # decision stays in program_optimize.mojo, a leaf of declarations; the packing is here, reached by
@@ -112,17 +113,18 @@ def _segment_program(p: OpsProgram, first: Int, stop: Int, mut entering: List[In
     return seg^
 
 
-def checkpoint_description(mut plan: ProgramOptimization, trainable: List[Bool]):
+def checkpoint_description(mut plan: ProgramOptimization, trainable: List[Bool], every: Int = 0):
     """The description `plan` holds of a training step, with each segment `checkpoint_segments` chose as ONE checkpoint
     node (the file's note). The node stands where the segment's last node stood, takes that node's source, and its
     operands are the segment's inputs, then its parameters (nn_ckpt.mojo: "the handles of the node"); every other node
-    keeps its place and its words. A description with no segment is left as it is. Once per (description, trained set)."""
+    keeps its place and its words. A description with no segment is left as it is. Once per (description, trained set,
+    stride). `every` (lane w1223): the stride Program.fit(recompute_every=) asked (0: the count rule; k: the caller's)."""
     # (lane w1218: the planner's mark is written here as autograd/op_declared.mojo's number and read by the door as
     # autograd/nn_ckpt.mojo's: two leaves that do not import each other; this file sees both)
     comptime assert CKPT_PLANNED == CKPT_RECOMPUTE_PLANNED, "the planner's checkpoint mark and the door's differ"
     var p = plan.program.copy()
     var n = p.n_nodes()
-    var segments = checkpoint_segments(p, trainable)
+    var segments = checkpoint_segments(p, trainable, every)
     if len(segments) == 0:
         return
     # by node: the index of the segment that ends at it (its last node), -1; and whether it is inside one

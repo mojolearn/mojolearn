@@ -116,6 +116,12 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
                         + "disabled one to train unscaled from here)")
         if scaler_address != 0:
             amp_scaler_restore(_scaler_at(scaler_address)[], slot[].array_at.scaler)
+    # lane w1223: recompute_every (fit's final 20; fit_if takes none): activation checkpointing of the step
+    # (autograd/program_kept.mojo `keep_training`): None (-1) keeps every activation, 0 is the count rule, k the caller's
+    # stride. Read once a fit; the fit's entries hand it to `keep_training`, which makes the step's description for it.
+    var recompute = -1
+    if not if_form and not a.nil(20):
+        recompute = a.integer(20, "recompute_every", 0)
     var curve = List[Float32](length=count, fill=Float32(0))
     if streamed:
         # ops_program_fit_source_py (bindings/autograd_program_pyapi_door.mojo:655)
@@ -173,7 +179,7 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
                 var part = List[Float32](length=left, fill=Float32(0))
                 var r = program_fit_source[E, KIND](sid, pid, src[], kind, delta, opt, params, left, cap,
                                                     FP(unsafe_from_address=Int(part.unsafe_ptr())), 0, 0,
-                                                    scaler_address)
+                                                    scaler_address, recompute)
                 for k in range(r.branches[2]):  # driver-loop: over this period's loss words
                     words.append(part[k])
                 ran += r.branches[2]
@@ -194,7 +200,7 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
             return
         var result = program_fit_source[E, KIND](sid, pid, src[], kind, a.f32(7, "huber_delta"), opt, params, count,
                                                  max_steps, FP(unsafe_from_address=Int(curve.unsafe_ptr())), 0, 0,
-                                                 scaler_address)
+                                                 scaler_address, recompute)
         source[].spec.epoch = result.epoch
         source[].spec.consumed = result.consumed
         slot[].array_at.scaler = ProgramScalerState()  # lane w1065: as above
@@ -266,7 +272,7 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
         var branches = program_fit_native[E, KIND](sid, pid, owners^, target_owners^, kind, a.f32(o + 7,
             "huber_delta"), opt, params, count, batch, a.truthy(o + 5), seed_word,
             FP(unsafe_from_address=Int(curve.unsafe_ptr())), condition, otherwise, tol, patience, scaler_address,
-            period_at, array_first)
+            period_at, array_first, recompute)
         _ = period.written  # read through its address by the loop's periods
         slot[].array_at = ProgramArrayPosition()  # the position was continued (lane driver-gaps)
         _fit_kept(slot, curve, branches[2], if_form, branches[0], branches[1])
@@ -314,7 +320,7 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
         extras.val_curve = Int(val_curve.unsafe_ptr())
     var ran = program_fit_extras[E, KIND](sid, pid, owners^, target_owners^, val_owners^, val_target_owners^, kind,
         a.f32(7, "huber_delta"), opt, params, count, batch, a.truthy(5), seed_word,
-        FP(unsafe_from_address=Int(curve.unsafe_ptr())), tol, patience, extras, scaler_address)
+        FP(unsafe_from_address=Int(curve.unsafe_ptr())), tol, patience, extras, scaler_address, recompute)
     slot[].array_at.scaler = ProgramScalerState()  # lane w1065: a loaded scaler state was taken
     _fit_kept(slot, curve, ran[2], False, 0, 0)
     if has_validation:

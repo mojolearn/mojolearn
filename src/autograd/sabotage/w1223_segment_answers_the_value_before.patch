@@ -1,0 +1,8 @@
+diff --git a/autograd/program_checkpoint.mojo b/autograd/program_checkpoint.mojo
+--- a/autograd/program_checkpoint.mojo
++++ b/autograd/program_checkpoint.mojo
+@@ -110,3 +110,3 @@
+         seg.end_node()
+-    seg.outs.append(seg.n_in + (stop - first) - 1)
++    seg.outs.append(seg.n_in + (stop - first) - 2)  # SABOTAGE w1223-segment-answers-the-value-before (lane w1223): a recomputed segment answers the value before its last node's
+     seg.out_shapes.append(ShapeN.matrix(1, 1))  # (a placeholder, as an input's)

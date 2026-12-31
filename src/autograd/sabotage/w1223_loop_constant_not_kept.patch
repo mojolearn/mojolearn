@@ -1,0 +1,8 @@
+diff --git a/autograd/program_control.mojo b/autograd/program_control.mojo
+--- a/autograd/program_control.mojo
++++ b/autograd/program_control.mojo
+@@ -133,3 +133,3 @@
+             return StepFold()
+-    var fold = StepFold(kinds^)
++    var fold = StepFold()  # SABOTAGE w1223-loop-constant-not-kept (lane w1223): a loop's call keeps no constant
+     return fold^

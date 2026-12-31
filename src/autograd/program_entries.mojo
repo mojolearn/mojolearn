@@ -266,7 +266,7 @@ def program_fit_native[E: Exec & Movable & Deinitable, KIND: Int](
     kind: Int, delta: Float32, opt: Int, params: List[Int], count: Int, batch: Int, shuffle: Bool,
     seed_word: UInt64, curve: FP, condition_id: Int, otherwise_id: Int,
     tol: Float32 = Float32(0.0), n_iter_no_change: Int = 0, scaler_address: Int = 0, period: Int = 0,
-    array_first: Int = 0,
+    array_first: Int = 0, recompute_every: Int = -1,
 ) raises -> Tuple[Int, Int, Int]:
     """Train program `pid` over the converted inputs (and targets, unless
     kind is 0, loss='output'); the loss curve goes to `curve`. With
@@ -287,8 +287,13 @@ def program_fit_native[E: Exec & Movable & Deinitable, KIND: Int](
     var s = ops_session[E, KIND](sid)
     # lane w1176: the description the fit's steps replay (the graph passes, off every gradient's way), looked for once
     # per set of trained parameters and kept with the program; the fit reads it and plans nothing
+    # Lane w1223: `recompute_every` (Program.fit's; -1: not asked) goes to the description's maker and no further: the
+    # fit reads what is kept.
     if condition_id == 0 and otherwise_id == 0:
-        keep_training(s[], pid, params)
+        keep_training(s[], pid, params, recompute_every)
+    elif recompute_every >= 0:
+        raise Error("ValueError: Program.fit: recompute_every does not apply to a fit with a condition (its three "
+                    + "programs are replayed as captured); leave it out")
     if scaler_address != 0:
         var scaled = train_program_scaled(s[], pid, srcs, shapes, target, kind, delta, opt, params, count, batch,
                                           shuffle, seed_word, curve, scaler_address, tol, n_iter_no_change, period,
@@ -310,7 +315,7 @@ def program_fit_extras[E: Exec & Movable & Deinitable, KIND: Int](
     var val_owners: List[ProgramInput], var val_target_owners: List[ProgramInput],
     kind: Int, delta: Float32, opt: Int, params: List[Int], count: Int, batch: Int, shuffle: Bool,
     seed_word: UInt64, curve: FP, tol: Float32, n_iter_no_change: Int, mut extras: FitExtras,
-    scaler_address: Int = 0,
+    scaler_address: Int = 0, recompute_every: Int = -1,
 ) raises -> Tuple[Int, Int, Int]:
     """Program.fit with schedule= and / or validation= (lane scvi-2): `program_fit_native` with the held-out
     arrays converted into `extras` (autograd/program_runtime.mojo FitExtras) and Program.fit's EXTRAS instance.
@@ -329,7 +334,7 @@ def program_fit_extras[E: Exec & Movable & Deinitable, KIND: Int](
         if len(val_target_owners) > 0:
             extras.val_target = val_target_owners[0].src
     var s = ops_session[E, KIND](sid)
-    keep_training(s[], pid, params)  # lane w1176: the steps' description, as program_fit_native's
+    keep_training(s[], pid, params, recompute_every)  # lane w1176: the steps' description, as program_fit_native's
     var ran = train_program_extras(s[], pid, srcs, shapes, target, kind, delta, opt, params, count, batch, shuffle,
                                    seed_word, curve, tol, n_iter_no_change, extras, scaler_address=scaler_address)
     _ = owners^
@@ -357,6 +362,7 @@ struct ProgramSourceFit(Movable):
 def program_fit_source[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, mut src: BatchSource, kind: Int, delta: Float32, opt: Int, params: List[Int],
     count: Int, max_steps: Int, curve: FP, condition_id: Int, otherwise_id: Int, scaler_address: Int = 0,
+    recompute_every: Int = -1,
 ) raises -> ProgramSourceFit:
     """Train program `pid` on the batches of the opened source `src` from its consumed position (lane
     batch-source). The caller owns the source and keeps it open across calls (the handle's native owner, lane
@@ -364,7 +370,7 @@ def program_fit_source[E: Exec & Movable & Deinitable, KIND: Int](
     Returns the counts and the consumed position. Lane w1065: `scaler_address` as program_fit_native's."""
     var s = ops_session[E, KIND](sid)
     if condition_id == 0 and otherwise_id == 0:
-        keep_training(s[], pid, params)  # lane w1176: the steps' description, as program_fit_native's
+        keep_training(s[], pid, params, recompute_every)  # lane w1176: the steps' description, as program_fit_native's
     var branches = train_program_source(s[], pid, src, kind, delta, opt, params, count, max_steps, curve,
                                         condition_id, otherwise_id, scaler_address)
     var at = batch_source_saved[E.IS_DEVICE](src)

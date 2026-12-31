@@ -1,0 +1,8 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -719,3 +719,3 @@
+         if count >= least:
+-            var stride = _checkpoint_stride(count) if every <= 0 else every
++            var stride = _checkpoint_stride(count) if every <= 0 or count > 0 else every  # SABOTAGE w1223-caller-stride-ignored (lane w1223): the caller's stride is dropped for the count rule's
+             var f = a
