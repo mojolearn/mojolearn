@@ -19,7 +19,8 @@ array is refused in words):
 A word a method does not need (a corner, a table's tails) has the gradient 0: the numbers it is made of have theirs. What makes a law gives
 every word of it its derivative: a corner is loc + scale times the base's, a table's tails the sums of its masses.
 
-REFUSED in words: a law truncated, ordered, transformed or with a shape of its own (make_distribution, whose loc and scale are the methods'
+REFUSED in words: a Mixture of a law of 18 words with one of 10 (Normal with Logistic: the number of words alone is known when a rule is
+bound, and it does not say which component is which); a law truncated, ordered, transformed or with a shape of its own (make_distribution, whose loc and scale are the methods'
 arguments too), in its words; the density in x of such a law; whole numbers (the points of a law on whole numbers, n of a binomial law).
 
 CARE: once per node, output and set of shapes; the loops are over a law's components. State: none. Unsafe memory operations: none."""

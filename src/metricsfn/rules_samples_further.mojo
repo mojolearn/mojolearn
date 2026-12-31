@@ -556,8 +556,9 @@ def _frequencies(call: RuleCall, mut s: RuleStatement, relative: Bool) raises ->
     var counts = s.p.line(s.p.matmul(s.hold(held), s.p.reshape(w, [n, 1])))
     if relative:
         counts = s.p.scale(counts, Float32(1.0 / Float64(n)))
-    stated_checked(s, counts, s.answer)
-    return counts
+    var made = counts  # (in the weights alone)
+    stated_checked(s, made, s.answer)
+    return made
 
 
 def _clipped(call: RuleCall, mut s: RuleStatement) raises -> Int:

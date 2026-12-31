@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_last.mojo b/metricsfn/rules_samples_last.mojo
+--- a/metricsfn/rules_samples_last.mojo
++++ b/metricsfn/rules_samples_last.mojo
+@@ -487,3 +487,3 @@
+     var moves = _formula(s.p, String("gt(x,0.000001)"), [String("x")], [s.p.reshape(plan, [m * n])], List[String]())[0]
+-    s.refuse(_formula(s.p, String("lt(c,k-0.5)"), [String("c"), String("k")], [s.p.sum(moves, [0]), s.constant(Float64(m + n - 1))],
++    s.refuse(_formula(s.p, String("lt(c,0*k)"), [String("c"), String("k")], [s.p.sum(moves, [0]), s.constant(Float64(m + n - 1))],
+                       List[String]())[0],

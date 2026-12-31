@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_further.mojo b/metricsfn/rules_samples_further.mojo
+--- a/metricsfn/rules_samples_further.mojo
++++ b/metricsfn/rules_samples_further.mojo
+@@ -558,3 +558,3 @@
+         counts = s.p.scale(counts, Float32(1.0 / Float64(n)))
+-    var made = counts  # (in the weights alone)
++    var made = stated_beside(s, counts)
+     stated_checked(s, made, s.answer)
