@@ -1,0 +1,8 @@
+diff --git a/x_prep/rules_quantiles.mojo b/x_prep/rules_quantiles.mojo
+--- a/x_prep/rules_quantiles.mojo
++++ b/x_prep/rules_quantiles.mojo
+@@ -33,3 +33,3 @@
+     var above = s.formula(String("where(lt(b,n),b+1,b)"), [String("b"), String("n")], [below, s.constant(Float64(n - 1))])
+-    var low = s.picked(ordered, _spread(s.p, below, [lines, m]))
++    var low = s.hold(s.picked(ordered, _spread(s.p, below, [lines, m])))  # SABOTAGE w1268-quantiles-held
+     var high = s.picked(ordered, _spread(s.p, above, [lines, m]))

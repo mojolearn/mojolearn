@@ -8,6 +8,7 @@ methods | the form | the fitted attribute | the parameters | the link).
   through the fit                  glm/rules_closed_fits.mojo (StandardScaler, Ridge, LinearRegression without weights),
                                    glm/rules_implicit_fit.mojo (the fits by a stationarity condition, coef_ and intercept_)
   predict_std                      sqrt(v' S v + 1 / alpha_), v = x - X_offset_ (statement `spread`)
+  IsotonicRegression               x_linear/rules_isotonic.mojo (statement `pieces`), in X and through the fit
 
 WHICH UNIT COMPILES IT: `linear`, which holds the member families of these classes (LINEAR, LOGISTIC, XLINEAR, SGD, CD, LINEAR_SVM,
 LINEAR_EXT, SCALER: tools/ops/capi_units.json); the single library calls it from autograd/rule_rows.mojo.
@@ -19,6 +20,7 @@ from autograd.member_family import MEMBER_FIRST, MemberFamily, member_rows_of
 from autograd.rule_door import RuleAsk, RuleMade
 from glm.rules_closed_fits import closed_fit_rule
 from glm.rules_implicit_fit import implicit_fit_params, implicit_fit_rule, implicit_fit_serves
+from x_linear.rules_isotonic import isotonic_map_reads, isotonic_map_state
 
 comptime MODEL_LINES: StaticString = """
 StandardScaler.transform|over|scale_|with_std,with_mean,#over 0.0 var_|
@@ -53,6 +55,7 @@ SGDRegressor.score,PassiveAggressiveRegressor.score,LinearSVR.score|score|predic
 PoissonRegressor.score|score|predict||poisson
 GammaRegressor.score|score|predict||gamma
 BayesianRidge.predict_std,ARDRegression.predict_std|stated||#sigma_|spread
+IsotonicRegression.predict,IsotonicRegression.transform|stated||y_min,y_max,#X_thresholds_|pieces
 """
 
 
@@ -81,7 +84,8 @@ struct ModelRules(MemberFamily):
             "(any count of classes, an L1 share with two alone, not solver='liblinear'), PoissonRegressor, GammaRegressor, "
             "TweedieRegressor, Ridge, LinearRegression, Lasso and ElasticNet with one target, fitted by fit(X, y) or "
             "fit(X, y, sample_weight): fit any other on detached tensors. Of settings given as tensors those fits serve the "
-            "penalty's C or alpha: detach any other")
+            "penalty's C or alpha: detach any other. IsotonicRegression.predict and transform go through fit(X, y) and "
+            "fit(X, y, sample_weight) of at most 4096 rows, without y_min or y_max; for fit_transform call fit, then transform")
 
     @staticmethod
     def fit_keys(name: String) raises -> List[String]:
@@ -95,7 +99,13 @@ struct ModelRules(MemberFamily):
         return closed_fit_rule(call, r, x, state, given)
 
     @staticmethod
+    def reads_any_fit(word: String) -> Bool:
+        return word == "pieces"
+
+    @staticmethod
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
+        if word == "pieces":
+            return isotonic_map_reads(call, names, dims)
         var x = call.array("X")
         if x < 0 or call.in_shapes[x].ndim != 2:
             return False
@@ -112,6 +122,8 @@ struct ModelRules(MemberFamily):
 
     @staticmethod
     def state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
+        if word == "pieces":
+            return isotonic_map_state(call, s)
         var x = s.arg(String("X"))
         if x < 0:
             return -1

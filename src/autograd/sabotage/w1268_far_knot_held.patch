@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rule_pieces.mojo b/autograd/function_rule_pieces.mojo
+--- a/autograd/function_rule_pieces.mojo
++++ b/autograd/function_rule_pieces.mojo
+@@ -36,3 +36,3 @@
+     var made = s.formula(String("where(lt(c,1),u,where(ge(c,m),v,u+(x-a)*(v-u)/where(gt(b,a),b-a,1)))"), names,
+-                         [count, s.constant(Float64(m)), at, s.picked(knots, place), s.picked(knots, next), s.picked(heights, place),
++                         [count, s.constant(Float64(m)), at, s.picked(knots, place), s.hold(s.picked(knots, next)), s.picked(heights, place),  # SABOTAGE w1268-far-knot-held
+                           s.picked(heights, next)])
