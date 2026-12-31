@@ -29,7 +29,7 @@ the same statements on the same rows in the same order: the same words.
 """
 from core.fold_x_device import fold_x_fill, fold_x_fill_i32, fold_x_store_into
 from x_linear.logcv import lcv_caller_folds, LCV_IP_SEED, LCV_IP_SOLVER, LCV_ROLES_AFTER, lcv_solver_word
-from x_linear.logcv_newton import lcv_newton_device
+from x_linear.logcv_newton import lcv_newton_device, lcv_newton_rows
 from x_linear.cv_roles import cv_train
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -439,10 +439,16 @@ struct LcvObjective(LbObjective):
     var cnt: Int
     #: the request's solver (`lcv_solver_word`)
     var solver: Int
+    #: with such a solver, the current fold's training rows and their labels, then weights (`lcv_newton_rows`); else a word each
+    var kept_x: DeviceBuffer[DType.float32]
+    var kept_y: DeviceBuffer[DType.float32]
 
     def __init__(out self, mut ctx: DeviceContext, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, kp: Int,
-                 fi: Bool, scaling: Float32, sw: Bool, var lam: DeviceBuffer[DType.float32]) raises:
+                 fi: Bool, scaling: Float32, sw: Bool, var lam: DeviceBuffer[DType.float32], solver: Int, folds: Int) raises:
         var p = kp * (d + 1)
+        var kept = n if solver != 0 and folds > 0 else 0
+        self.kept_x = ctx.enqueue_create_buffer[DType.float32](max(kept * d, 1))
+        self.kept_y = ctx.enqueue_create_buffer[DType.float32](max(2 * kept, 1))
         self.x = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
         self.y = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
         self.rows = ctx.enqueue_create_buffer[DType.float32](max((kp + 1) * n, 1))
@@ -465,7 +471,7 @@ struct LcvObjective(LbObjective):
         self.sw = sw
         self.fold = -1
         self.cnt = n
-        self.solver = 0
+        self.solver = solver
 
     def _p(self) -> Int:
         return self.kp * (self.d + 1)
@@ -591,11 +597,12 @@ def _lcv_minimize(mut ctx: DeviceContext, mut obj: LcvObjective, mut wit: Witnes
         var home = List[Float32](length=1, fill=Float32(0))
         ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=obj.cs.create_sub_buffer[DType.float32](0, 1))
         ctx.synchronize()  # the C of this fit, which the device chose for the last one
-        var steps = lcv_newton_device(
-            ctx, obj.x, obj.y, obj.n, obj.d, obj.kp, obj.fi, obj.fold, obj.sw, home[0], obj.ratio,
-            FP(unsafe_from_address=Int(lw.unsafe_ptr())), max_iter, tol, obj.solver,
-        )
-        return (steps, 0)
+        var th = FP(unsafe_from_address=Int(lw.unsafe_ptr()))
+        if obj.fold < 0:  # the final fit: every row, where it lies
+            return (lcv_newton_device(ctx, obj.x, obj.y, 2 * obj.n, obj.n, obj.d, obj.kp, obj.fi, obj.sw, home[0], obj.ratio,
+                                      th, max_iter, tol, obj.solver), 0)
+        return (lcv_newton_device(ctx, obj.kept_x, obj.kept_y, obj.cnt, obj.cnt, obj.d, obj.kp, obj.fi, obj.sw, home[0],
+                                  obj.ratio, th, max_iter, tol, obj.solver), 0)
     if obj.ratio > 0:
         return lbfgs_device[LcvObjective, False, True](ctx, obj, wit, lw, p, max_iter, tol, "LogisticRegressionCV fit",
                                                        obj.d + 1)
@@ -625,10 +632,11 @@ def logcv_fit_grid(
     var lw = c.enqueue_create_buffer[DType.float32](lbd_owl_words(p) if l1 else lbd_words(p))
     lw.enqueue_fill(Float32(0))
     var scaling = fp[lcv_scaling_at(nc, ratios)] if Int(ip[1]) == LCV_INTERCEPT_PENALIZED else Float32(0)
-    var obj = LcvObjective(c, x, n_x, y, n_y, n, d, kp, fi, scaling, sw,
-                           lw.create_sub_buffer[DType.float32](lbd_lam(p) if l1 else 0, LBD_LAM_WORDS))
+    var solver = 0
     if len(ip) > LCV_IP_SOLVER:
-        obj.solver = lcv_solver_word(Int(ip[LCV_IP_SOLVER]), Int(ip[LCV_IP_SEED]) if len(ip) > LCV_IP_SEED else 0)
+        solver = lcv_solver_word(Int(ip[LCV_IP_SOLVER]), Int(ip[LCV_IP_SEED]) if len(ip) > LCV_IP_SEED else 0)
+    var obj = LcvObjective(c, x, n_x, y, n_y, n, d, kp, fi, scaling, sw,
+                           lw.create_sub_buffer[DType.float32](lbd_lam(p) if l1 else 0, LBD_LAM_WORDS), solver, nf)
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(c, obj.x, n_x, y, n_y)
     var wcap = max(lbd_witness_words(obj.blocks_at(n), p), 2 * _blocks(n) + _blocks(wsum_blocks(n)) + 2)
@@ -661,6 +669,8 @@ def logcv_fit_grid(
     for f in range(nf):
         obj.fold = f
         obj.cnt = _lcv_rows(c, obj, wit, bcnt, tot, f)
+        if obj.solver != 0:
+            lcv_newton_rows(c, obj.x, obj.y, obj.ix, obj.kept_x, obj.kept_y, n, d, obj.cnt, sw)
         for at in range(per):  # driver-loop: over the fold's paths of Cs (each fit starts from the one before)
             var ci = at % nc
             if ci == 0:  # a path of Cs starts from zeros

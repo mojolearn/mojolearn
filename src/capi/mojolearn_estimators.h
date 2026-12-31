@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 603
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 183544352559238276LL
+#define MOJOLEARN_SCHEMA_HASH 29209220679094028LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -72,6 +72,7 @@
 #define MOJOLEARN_NOTICE_RIDGE_HOME 73
 #define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT 34
 #define MOJOLEARN_NOTICE_RIDGE_SINGULAR 72
+#define MOJOLEARN_NOTICE_SAG_MAX_ITER 74
 #define MOJOLEARN_NOTICE_SCORE_UNWEIGHTED 54
 #define MOJOLEARN_NOTICE_SPEARMAN_SPANS_ZERO 71
 #define MOJOLEARN_NOTICE_WARM_BALANCED 33
@@ -98,6 +99,7 @@
 #define MOJOLEARN_NOTICE_CATEGORY_WAV_FILE 20
 #define MOJOLEARN_NOTICE_CATEGORY_LINALG 21
 #define MOJOLEARN_NOTICE_CATEGORY_CLUSTER 22
+#define MOJOLEARN_NOTICE_CATEGORY_CONVERGENCE 23
 
 /* what a refusal is (mojolearn_core_last_error_result's "error"; core/error_identifiers.mojo) */
 #define MOJOLEARN_ERROR_INVALID_ARGUMENT "INVALID_ARGUMENT" /* 1: An argument's value, type or shape is not one the operation takes. */

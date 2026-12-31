@@ -163,6 +163,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `'haversine'`, `'nan_euclidean'` and `'sokalmichener'`. Their metrics from `'sqeuclidean'` to `'yule'`, which every fit refused, fit now.
 - **`NearestNeighbors`**, the `KNeighbors*` and the `RadiusNeighbors*` estimators take `metric='hamming'`, `'dice'`, `'rogerstanimoto'`,
   `'russellrao'`, `'sokalsneath'` and `'yule'`, and every one of them cuML's `algorithm='rbc'`.
+- **A radius search with `algorithm='brute'`** compares every row on a GPU, where it ran the random ball cover that `'rbc'` names and `'auto'`
+  still takes; `execution_` says which of them ran. The neighbors are the same.
+- **`Ridge`**, **`RidgeClassifier`** and **`linear_model.ridge_regression`** give scikit-learn's `ConvergenceWarning` when `solver='sag'` or
+  `'saga'` reaches `max_iter`. The class is `mojolearn.exceptions.ConvergenceWarning`, a `UserWarning`, and `Ridge(positive=True)`,
+  `GraphicalLasso`, `Birch` and `NMF` give their warnings of that kind by it too.
+- **`LogisticRegressionCV`** fits `'newton-cg'`, `'newton-cholesky'`, `'sag'` and `'saga'` on each fold's training rows alone.
 - **`GradientBoosting`** takes CatBoost's `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` with `use_pointwise_searcher=True`.
 - **`SelfOrganizingMap`** and **`FlowSOM`** start from well-spread rows with `init=True` (R's `Initialize_KWSP`; `initf='kwsp'` by name).
 - **`ARIMA`** takes statsmodels' `trend_offset`, the time of the first observation.

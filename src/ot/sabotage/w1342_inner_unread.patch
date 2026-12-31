@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -460,3 +460,3 @@
+         ask.epsilon0 = max(q.real(_F_EPSILON0), ask.reg)
+-        ask.inner = q.whole(_Q_COUNT)
++        ask.inner = 100  # SABOTAGE w1342-inner-unread
+         if ask.inner < 1:

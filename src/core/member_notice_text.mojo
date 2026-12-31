@@ -54,6 +54,7 @@ from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  #
 from core.member_notice_code_friedman_mse import MEMBER_NOTICE_FRIEDMAN_MSE  # lane w1048: a leaf
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
 from core.member_notice_code_ridge_singular import MEMBER_NOTICE_RIDGE_SINGULAR  # lane w1096: a leaf
+from core.member_notice_code_sag_max_iter import MEMBER_NOTICE_SAG_MAX_ITER  # lane w1336: a leaf
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708a: a leaf
 from core.member_notice_code_spearman_zero import MEMBER_NOTICE_SPEARMAN_SPANS_ZERO  # lane w1092: a leaf
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED  # lane w732: a leaf
@@ -97,6 +98,7 @@ from core.member_notice_category import (
     MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED,
 )
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_FUTURE  # lane w1048: criterion='friedman_mse'
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_CONVERGENCE  # lane w1336: scikit-learn's ConvergenceWarning
 
 
 struct MemberNoticeTexts(Movable):
@@ -301,9 +303,13 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
                 + "`criterion=\"squared_error\"` to remove this warning.")
         elif code == MEMBER_NOTICE_RIDGE_POSITIVE_CUT:
             # lane w708: Ridge / RidgeClassifier with positive=True (sklearn/linear_model/_ridge.py `_solve_lbfgs`)
-            found.add(MEMBER_NOTICE_CATEGORY_USER, "The lbfgs solver did not converge. Try increasing max_iter or tol. "
+            found.add(MEMBER_NOTICE_CATEGORY_CONVERGENCE, "The lbfgs solver did not converge. Try increasing max_iter or tol. "
                 + "Currently: max_iter=" + (String("None") if a < 0.0 else String(Int(a))) + " and tol="
                 + schema_float_g(b))
+        elif code == MEMBER_NOTICE_SAG_MAX_ITER:
+            # lane w1336: 'sag' and 'saga' (sklearn/linear_model/_sag.py `sag_solver`)
+            found.add(MEMBER_NOTICE_CATEGORY_CONVERGENCE,
+                      String("The max_iter was reached which means the coef_ did not converge"))
         elif code == MEMBER_NOTICE_RIDGE_SINGULAR:
             # lane w1096: KernelRidge (sklearn/linear_model/_ridge.py `_solve_cholesky_kernel`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("Singular matrix in solving dual problem. Using "
@@ -327,11 +333,11 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
                     + "(It was projected 19 times without a Cholesky factor, and the identity was used.)")
         elif code == MEMBER_NOTICE_GLASSO_CUT:
             # lane w734: GraphicalLasso / GraphicalLassoCV (sklearn/covariance/_graph_lasso.py `_graphical_lasso`)
-            found.add(MEMBER_NOTICE_CATEGORY_USER, "graphical_lasso: did not converge after " + String(Int(a))
+            found.add(MEMBER_NOTICE_CATEGORY_CONVERGENCE, "graphical_lasso: did not converge after " + String(Int(a))
                 + " iteration: dual gap: " + schema_float_e(b, 3))
         elif code == MEMBER_NOTICE_BIRCH_SUBCLUSTERS:
             # lane w735: Birch (sklearn/cluster/_birch.py `_global_clustering`)
-            found.add(MEMBER_NOTICE_CATEGORY_USER, "Number of subclusters found (" + String(Int(a)) + ") by BIRCH is less "
+            found.add(MEMBER_NOTICE_CATEGORY_CONVERGENCE, "Number of subclusters found (" + String(Int(a)) + ") by BIRCH is less "
                 + "than (" + String(Int(b)) + "). Decrease the threshold.")
         # (Birch's own code 43, MEMBER_NOTICE_BIRCH_TREE_HOST of lane w748, is gone: audit w749a made its producer add
         # MEMBER_NOTICE_HOST_RAN with HOST_RAN_PART_CF_TREE, the one notice of every family for that fact; 43 is
@@ -348,7 +354,7 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
         elif code == MEMBER_NOTICE_MAX_ITER_REACHED:
             # audit w736a: NMF and MiniBatchNMF (sklearn/decomposition/_nmf.py, both `_fit_transform`)
             # b 1: Xdawn's covariance estimate, whose iteration count is fixed, no parameter to increase
-            found.add(MEMBER_NOTICE_CATEGORY_USER, "Maximum number of iterations " + String(Int(a)) + " reached. "
+            found.add(MEMBER_NOTICE_CATEGORY_CONVERGENCE, "Maximum number of iterations " + String(Int(a)) + " reached. "
                 + ("Increase it to improve convergence." if b == 0.0
                    else "A covariance estimate did not converge, and its last iteration was used."))
         elif code == MEMBER_NOTICE_NMF_NNDSVD_ZEROS:

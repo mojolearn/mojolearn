@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -1226,3 +1226,3 @@
+         var cost = _costs(r, q, asked, image_given)
+-        var reg = _regularized(q)
++        var reg = Float64(1.0)  # SABOTAGE w1342-map-reg-unread
+         var word = r.number(reg)

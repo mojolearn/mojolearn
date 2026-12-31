@@ -1,5 +1,5 @@
 function varargout = cheb1ord(varargin)
-%CHEB1ORD  The least order of a Chebyshev type I filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.cheb1ord): (ord, wn), wn a number, or two for a band. Example: cheb1ord(1, 2, 3, 40, analog=True) is (5, 1.0).
+%CHEB1ORD  The least order of a Chebyshev type I filter that loses at most gpass dB in the passband and at least gstop dB in the stopband, and its natural frequency (scipy.signal.cheb1ord): (ord, wn), wn a number, or two for a band. A small computation in float64 on the CPU whatever device is given. Example: cheb1ord(1, 2, 3, 40, analog=True) is (5, 1.0).
 %   [ord, wn] = mojolearn.signal.cheb1ord(wp, ws, gpass, gstop, analog, fs, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     wp: The passband's edge, or its two edges: in half-cycles per sample, in fs's units when fs is given, in rad/s for an analog filter (int|float|list|tuple|array, required).
@@ -8,7 +8,7 @@ function varargout = cheb1ord(varargin)
 %     gstop: The smallest attenuation in the stopband, in dB (float, required).
 %     analog: True for an analog filter (bool, default false).
 %     fs: The sampling frequency; None is SciPy's default unit (float|None, default null).
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: ord, wn
 %     ord: The order.
 %     wn: The natural frequency, or the two of a band, for cheby1.

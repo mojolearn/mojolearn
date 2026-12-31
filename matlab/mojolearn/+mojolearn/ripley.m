@@ -1,5 +1,5 @@
 function varargout = ripley(varargin)
-%RIPLEY  Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections).
+%RIPLEY  Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections). Coordinates and labels on a GPU are read there and the statistics answered there; the clusters' names, in order, and the area, one number, are answered on the host, and the radii given are read there too, where their order is checked.
 %   [F_stat, G_stat, L_stat, K_stat, sims_stat, bins, pvalues, clusters, area] = mojolearn.ripley(coords, clusters, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     coords: an array (F32). Cell coordinates (n, 2), read as float32; must be finite.

@@ -3,7 +3,7 @@ function varargout = fftfreq(varargin)
 %   [result] = mojolearn.fft.fftfreq(n, d, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: Window length, 1 .. 2**30 (int, required).
-%     d: Sample spacing (not zero) (float, default 1.0).
+%     d: Sample spacing (not zero). A tensor given for it on a GPU is read there; a spacing of 0 then gives NaN (float, default 1.0).
 %     xp: SciPy's array namespace of the result: only None is taken (the result is this library's float32 array) (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result

@@ -1,5 +1,5 @@
 function varargout = simulate_heston(varargin)
-%SIMULATE_HESTON  Paths of the Heston model (price and variance) by the Euler-Maruyama or Milstein scheme.
+%SIMULATE_HESTON  Paths of the Heston model (price and variance) by the Euler-Maruyama or Milstein scheme. On a GPU a setting given as a tensor (every one but the counts, the method and the seed) is read there; one outside its range then gives NaN.
 %   [paths] = mojolearn.mcrisk.simulate_heston(S0, v0, mu, kappa, theta, xi, rho, T, n_steps, n_paths, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     S0: The initial price (float, required).

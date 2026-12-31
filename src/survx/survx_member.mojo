@@ -150,7 +150,7 @@ from survx.rsf_run import (
 )
 from survx.rsf_words import (
     RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT, RSF_OP_OOB, GI_T, GI_LEN, FI_LEN,
-    PW_MISSING, QW_MISSING,
+    PW_MISSING, QW_MISSING, RSF_LOW_SLOTS,
     RUN_RSF_GRID, RGW_N, RGW_Y, RGW_CODES, RGW_TIMES, RGW_INFO, RGW_LEN,  # lane w1179
 )
 from core.member_device_io import MemberHandoff, member_handoff_columns, member_handoff_home, member_words_view  # lane w1179
@@ -158,7 +158,6 @@ from core.member_predict_dst import member_left_keep
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_notices import MEMBER_NOTICE_WORDS, member_notice_add
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # a leaf: n_estimators unchanged
-from ensemble.rsf_body import rsf_leaf_risk
 from ensemble.missing_side import (
     MISSING_SIDE_LEFT, MISSING_SIDE_RIGHT, missing_column, missing_side, missing_word, missing_word_bound,
 )
@@ -1229,32 +1228,9 @@ def _rsf_make_words(mut forest: SurvxForest) raises:
     forest.marked = marked^
 
 
-def _rsf_keep_risks(mut forest: SurvxForest):
-    """low_memory=True (lane w1289b): in place of a leaf's two curves over the event times its risk score alone
-    (ensemble/rsf_body.mojo `rsf_leaf_risk`), written as the cumulative hazard at the one event time of a grid of two
-    slots, so that the walk, its average over the trees and the out-of-bag pass read it as they read any forest. Once a
-    fit that asks it, the nodes across the host's cores."""
-    var slots = Int(forest.scalars[1])
-    var nodes = Int(forest.scalars[3])
-    var kept = List[Float32](length=max(4 * nodes, 1), fill=Float32(0))
-    var dst = _F32P(unsafe_from_address=Int(kept.unsafe_ptr()))
-    var src = Int(forest.curves.unsafe_ptr())
-    var tasks = host_predict_task_count_work(nodes, nodes * slots)
-    var chunk = host_predict_chunk(nodes, tasks)
-
-    def risks(unit: Int) {imm dst, imm src, imm slots, imm nodes, imm chunk}:
-        for k in range(unit * chunk, min((unit + 1) * chunk, nodes)):  # this task's nodes (an inner node's curves are 0)
-            dst[unsafe_offset=4 * k + 1] = rsf_leaf_risk(
-                MutPointer[Float32, MutAnyOrigin](unsafe_from_address=src + 8 * k * slots), slots)
-
-    host_parallelize(risks, tasks)
-    swap(forest.curves, kept)
-    _ = len(kept)  # (the curves the tasks read)
-    forest.scalars[1] = 2.0
-
-
 def _rsf_low(forest: SurvxForest) -> Bool:
-    """The forest keeps risk scores alone (`_rsf_keep_risks`): its grid is shorter than its event times."""
+    """The forest keeps risk scores alone (low_memory; ensemble/rsf_body.mojo `rsf_leaf_low`, made where the fit makes the
+    curves): its grid is shorter than its event times."""
     return Int(forest.scalars[1]) != len(forest.times) + 1
 
 
@@ -1560,7 +1536,8 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
             _ = codes_there.slot.given()
             _ = len(tm)
             return
-    var slots = plan.slots
+    var low = low_memory and plan.slots > RSF_LOW_SLOTS  # (a grid of two slots is that size already)
+    var slots = RSF_LOW_SLOTS if low else plan.slots  # what the forest keeps
     var cap = plan.cap
     var offsets = List[Int32](unsafe_uninit_length=n_trees + 1)
     var colid = List[Int32](unsafe_uninit_length=max(cap, 1))
@@ -1572,7 +1549,7 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var fit_a: List[Int] = [call[].x.data, codes_at, Int(offsets.unsafe_ptr()), Int(colid.unsafe_ptr()),
                             Int(quesval.unsafe_ptr()), Int(left.unsafe_ptr()), Int(curves.unsafe_ptr()),
                             Int(finfo.unsafe_ptr()), Int(node_rows.unsafe_ptr())]
-    var x_missing = entry_ref_call(table, RSF_OP_FIT, fit_a, rsf_fit_ints(plan, held),
+    var x_missing = entry_ref_call(table, RSF_OP_FIT, fit_a, rsf_fit_ints(plan, held, low),
                                    rsf_fit_floats(max_features, max_samples, min_impurity)) != 0
     var nodes = rsf_fit_nodes(Int(finfo.unsafe_ptr()))
     var forest = SurvxForest()
@@ -1597,12 +1574,9 @@ def _rsf_fit(slot: _SlotPtr, call: _CallPtr) raises:
     elif nodes > 0:
         forest.node_rows = List[Int32](unsafe_uninit_length=nodes)
         unsafe_memcpy(dest=forest.node_rows.unsafe_ptr(), src=node_rows.unsafe_ptr(), count=nodes)
-    if low_memory and slots > 2:
-        _rsf_keep_risks(forest)
     if held > 0:
         _rsf_join(slot[].forest, forest)
     n_trees = Int(forest.scalars[2])
-    slots = Int(forest.scalars[1])
     nodes = Int(forest.scalars[3])
     if oob_score:
         _rsf_oob(call, table, forest, n, d, n_trees, slots, nodes, seed, max_samples, ev, tm)

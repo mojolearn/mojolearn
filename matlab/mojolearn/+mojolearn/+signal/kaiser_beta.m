@@ -1,9 +1,9 @@
 function varargout = kaiser_beta(varargin)
-%KAISER_BETA  The Kaiser window's beta for an attenuation of a dB (scipy.signal.kaiser_beta). Example: kaiser_beta(65) is 6.20426.
+%KAISER_BETA  The Kaiser window's beta for an attenuation of a dB (scipy.signal.kaiser_beta). A small computation in float64 on the CPU whatever device is given. Example: kaiser_beta(65) is 6.20426.
 %   [beta] = mojolearn.signal.kaiser_beta(a, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: The attenuation, in dB (float, required).
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: beta
 %     beta: The window's beta.
 %

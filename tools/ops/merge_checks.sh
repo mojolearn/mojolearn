@@ -153,6 +153,11 @@
 #             not served and has no reason in docs/reference/<reference>_reasons.tsv, or is owed and not in
 #             tools/ops/refinv_<reference>_baseline.tsv, which --write-baseline writes; a reason or a line of that file that is
 #             no longer so; lane w1286, 2026-12-31; tools/tests/test_reference_inventory.py)
+#   pcover    tools/ops/parameter_coverage.py --check --jobs 2   count = PCOVER lines (a parameter of a public estimator, method or
+#             function that no verify test, conformance case or member case runs at a value other than its default, and that
+#             tools/ops/parameter_coverage_baseline.tsv, which --write-baseline writes and which only shrinks, does not name; a
+#             line of that file that is covered now. With no baseline it only reports. Lane w1342, 2026-01-02;
+#             tools/tests/test_parameter_coverage.py)
 set -u
 
 # the stage check's pattern (git grep -i -E) and the paths it scans; tools/tests/test_merge_checks_stage.py reads both
@@ -181,7 +186,7 @@ for generated in src/core/unicode_printable_generated.mojo src/tokenizer/impl/un
     fi
 done
 
-names=(pyfree imports names hand adapter core capi pypi schema vcover vmethods mwords formats layering versions guards pipes srconly unicode mathlint budget health cprov placeh stage fastonly mojonames metalptr ptrlife entropy shsyntax capable noscipy refinv)
+names=(pyfree imports names hand adapter core capi pypi schema vcover vmethods mwords formats layering versions guards pipes srconly unicode mathlint budget health cprov placeh stage fastonly mojonames metalptr ptrlife entropy shsyntax capable noscipy refinv pcover)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -219,6 +224,7 @@ script_of() {
         capable) echo tools/ops/capability_coverage.py ;;
         noscipy) echo tools/ops/check_no_scipy.py ;;
         refinv) echo tools/ops/reference_inventory.py ;;
+        pcover) echo tools/ops/parameter_coverage.py ;;
     esac
 }
 
@@ -267,6 +273,8 @@ run_one() {
         capable) python3 tools/ops/gen_residency_tests.py --check && python3 tools/ops/capability_coverage.py --check ;;
         noscipy) python3 tools/ops/check_no_scipy.py ;;
         refinv) python3 tools/ops/reference_inventory.py --check ;;
+        # two workers, as vmethods above
+        pcover) python3 tools/ops/parameter_coverage.py --check --jobs 2 ;;
         # passes only when git grep finds nothing (rc 1); a hit (rc 0) or a git error (rc 128) fails
         placeh) git grep -n -I -E '<(DATE|TAG|SHA|GEOMEAN|NOISE|VERDICT|R|NONE OR LIST)>|<N> cases|<JOB|<HOST' \
                     -- src docs/apple-fast/EXPERIMENTS.md > "$logdir/placeh.hits"
@@ -340,6 +348,7 @@ for name in "${names[@]}"; do
         capable) count=$(grep -c -E '^(CAPABILITY|RESIDENCY) ' "$log") ;;
         noscipy) count=$(grep -c '^NOSCIPY FAIL ' "$log") ;;
         refinv) count=$(grep -c '^REFINV ' "$log") ;;
+        pcover) count=$(grep -c '^PCOVER ' "$log") ;;
         # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
         unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;
     esac

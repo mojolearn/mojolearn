@@ -1,9 +1,13 @@
 function varargout = matmul_int15(varargin)
-%MATMUL_INT15  Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.
+%MATMUL_INT15  Matrix product a @ b.T of two matrices of fifteen-bit integers, float32 output. Each operand is a float32 matrix, which the call rounds by quantize_int15's rule, or the hi plane that quantize_int15 returned, with the lo plane as lo_a or lo_b and the exponents as exponents_a or exponents_b. Both are read by rows: a is (m, k), b is (n, k) and the product (m, n); k is at most 65536. A cell is the exact integer sum of k products, turned to float32 once and multiplied by 2**(exponent of a's row + exponent of b's row). A row that holds a NaN gives a row or a column of NaN. Example: matmul_int15([[1.0, 2.0]], [[3.0, 4.0]]) is [[11.0]]; hi, lo, exponents = quantize_int15([[1.0, 2.0]]) and matmul_int15(hi, [[3.0, 4.0]], lo_a=lo, exponents_a=exponents) is the same.
 %   [product] = mojolearn.linalg.matmul_int15(a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/I32/I64/BF16/I8), or a struct of its parts (a_lo, a_exponents). The left operand (m, k): float32, or the int8 hi plane (with a_lo and a_exponents).
-%     b: an array (F32/I32/I64/BF16/I8), or a struct of its parts (b_lo, b_exponents). The right operand (n, k): float32, or the int8 hi plane (with b_lo and b_exponents).
+%     a: an array (F32/I32/I64/BF16/I8). The left operand (m, k): float32, or the int8 hi plane (with lo_a and exponents_a).
+%     lo_a: an array (I8), optional. a's low plane, with a's hi plane in a.
+%     exponents_a: an array (I32), optional. a's exponents, one int32 a row. Refused for a float32 a.
+%     b: an array (F32/I32/I64/BF16/I8). The right operand (n, k): float32, or the int8 hi plane (with lo_b and exponents_b).
+%     lo_b: an array (I8), optional. b's low plane, with b's hi plane in b.
+%     exponents_b: an array (I32), optional. b's exponents, one int32 a row. Refused for a float32 b.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: product
 %     product: The (m, n) float32 product of the rounded operands.

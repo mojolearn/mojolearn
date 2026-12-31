@@ -1,5 +1,5 @@
 function varargout = bellman_ford(varargin)
-%BELLMAN_FORD  Shortest paths by Bellman and Ford's method, as scipy.sparse.csgraph.bellman_ford: weights may be negative. A cycle of negative weight that a source reaches is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].
+%BELLMAN_FORD  Shortest paths by Bellman and Ford's method, as scipy.sparse.csgraph.bellman_ford: weights may be negative. A cycle of negative weight that a source reaches is refused with a NegativeCycleError. Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].
 %   [dist_matrix, predecessors] = mojolearn.sparse.csgraph.bellman_ford(csgraph, directed, indices, return_predecessors, unweighted, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     csgraph: an array (F32). The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32.

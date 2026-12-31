@@ -1,5 +1,5 @@
 function varargout = dequantize_int8(varargin)
-%DEQUANTIZE_INT8  Recover float32 values codes * 2**exponents[row] exactly from quantize_int8's output.
+%DEQUANTIZE_INT8  Recover float32 values codes * 2**exponents[row] exactly from quantize_int8's output. A row whose exponent is 2147483647, which quantize_int8 gives a row that holds a NaN, is NaN.
 %   [values] = mojolearn.linalg.dequantize_int8(codes, exponents, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     codes: an array (I8). The int8 codes, 2-D.

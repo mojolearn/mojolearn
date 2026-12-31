@@ -103,7 +103,11 @@ comptime FW_NODE_BOUND = 13
 #: (lane w1289b) the trees of the forest these ones are added to (warm_start): tree k of this fit draws as tree
 #: FW_TREE_START + k of a forest grown at once
 comptime FW_TREE_START = 14
-comptime FW_LEN = 15
+#: 1 (low_memory): curves_out takes RSF_LOW_WORDS words a node, `rsf_leaf_low`'s, the curves of a grid of two slots
+comptime FW_LOW = 15
+comptime FW_LEN = 16
+comptime RSF_LOW_SLOTS = 2
+comptime RSF_LOW_WORDS = 4
 
 comptime FF_MAX_FEATURES = 0
 comptime FF_MAX_SAMPLES = 1
@@ -221,7 +225,7 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
     for i in range(na):  # small-loop(at most nine addresses)
         if a[i] == 0:
             raise Error("survx rsf native ABI: null address " + String(i))
-    for i in range(np):  # small-loop(at most fourteen plan words)
+    for i in range(np):  # small-loop(at most sixteen plan words)
         if p[i] < 0 or p[i] > 2147483647:
             raise Error("survx rsf native ABI: plan word " + String(i) + " out of range: " + String(p[i]))
     if p[0] < 1:

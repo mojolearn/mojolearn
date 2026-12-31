@@ -7,7 +7,7 @@ function varargout = ss2zpk(varargin)
 %     C: an array (F64). The output matrix, (q, n).
 %     D: an array (F64). The feedthrough matrix, (q, p).
 %     input: The input to use, of a system of several (int, default 0).
-%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
+%     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there, and so does the form of a filter whose arrays lie on the device, where its answers stay. A design from numbers alone, or a form of host arrays, is a small computation on the filter's own numbers done by the host whatever device is given. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: z, p, k
 %     z: The zeros, complex128.
 %     p: The poles, complex128.

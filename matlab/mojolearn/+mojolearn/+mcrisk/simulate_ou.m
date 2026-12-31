@@ -1,5 +1,5 @@
 function varargout = simulate_ou(varargin)
-%SIMULATE_OU  Paths of the Ornstein-Uhlenbeck process by the Euler-Maruyama, Milstein or exact scheme.
+%SIMULATE_OU  Paths of the Ornstein-Uhlenbeck process by the Euler-Maruyama, Milstein or exact scheme. On a GPU a setting given as a tensor (x0, kappa, theta, sigma, T) is read there; one outside its range then gives NaN.
 %   [paths] = mojolearn.mcrisk.simulate_ou(x0, kappa, theta, sigma, T, n_steps, n_paths, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x0: The initial value (float, required).

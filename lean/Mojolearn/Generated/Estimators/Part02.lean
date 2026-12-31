@@ -157,7 +157,7 @@ structure Params where
   verbose : Arg := .unset
   /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
+  /-- Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). 'balanced_subsample' counts the 'balanced' weights over the rows each tree drew; without a bootstrap (the default) it is 'balanced'. It is served for one output. One of: "balanced", "balanced_subsample". Default: `none`. -/
   classWeight : Arg := .unset
   /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
@@ -1105,7 +1105,7 @@ structure Params where
   order : Arg := .unset
   /-- Seasonal AR order, differencing, MA order and period. Default: `[0, 0, 0, 0]`. -/
   seasonalOrder : Arg := .unset
-  /-- The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is 1 at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would. Default: `none`. -/
+  /-- The deterministic trend, as statsmodels' ARIMA takes it: 'n' none, 'c' a constant, 't' a linear trend in time, 'ct' both, 'ctt' both and the square of time, or a list whose entry j, when above 0, includes the power j of time ([1, 1, 0, 1] is a constant, t and t cubed). None is 'c' without differencing and 'n' with it. Time is trend_offset (1) at the first observation and goes on past the last one in a forecast. The powers of time are regressors of the model, whose errors follow the ARIMA process: their coefficients come first in beta_, and in a model with d = 1 the term t is a drift. A power below d + D is refused, the constant with it, since differencing removes it: where d + D is 1, 't' fits what a constant of the differenced series would. Default: `none`. -/
   trend : Arg := .unset
   /-- Must be True: the fit searches the stationary autoregressive parameters only. Default: `true`. -/
   enforceStationarity : Arg := .unset
@@ -1113,7 +1113,7 @@ structure Params where
   enforceInvertibility : Arg := .unset
   /-- Must be False: sigma2 is a parameter of the likelihood. Default: `false`. -/
   concentrateScale : Arg := .unset
-  /-- Must be 1: time is 1 at the first observation. Default: `1`. -/
+  /-- The time of the first observation, from which the powers of time in trend count; the default is 1. It moves the fitted constant and coefficients, not the predictions of a model that holds every lower power. Default: `1`. -/
   trendOffset : Arg := .unset
   /-- Must be None: the observations are named by their position. Default: `none`. -/
   dates : Arg := .unset
@@ -2371,7 +2371,7 @@ structure Params where
   verbose : Arg := .unset
   /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. oob_score=True scores every tree; set for a refit that adds none, it is computed over the fitted trees. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
+  /-- Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). A dict and 'balanced', whose weights are counted over all rows, choose the rows a bootstrap draws. 'balanced_subsample' counts the 'balanced' weights over the rows each tree drew and weighs those rows in the tree's splits and leaves; without a bootstrap it is 'balanced'. It is served for one output. One of: "balanced", "balanced_subsample". Default: `none`. -/
   classWeight : Arg := .unset
   /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. The out-of-bag score is of the pruned trees. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
@@ -2724,7 +2724,7 @@ structure Params where
   useBestModel : Arg := .unset
   /-- The truncation never keeps fewer than this many trees. Default: `1`. -/
   bestModelMinTrees : Arg := .unset
-  /-- The split score. One of: "Cosine", "L2", "NewtonCosine", "NewtonL2". Default: `none`. -/
+  /-- The split score: 'Cosine' (the default), 'L2', 'NewtonCosine' or 'NewtonL2'; with use_pointwise_searcher=True and a loss of one output, 'SolarL2', 'LOOL2' and 'SatL2' too. With g a leaf's gradient sum and w its weight, SolarL2 adds g^2 (1 + 2 log(w + 1)) / w, LOOL2 g^2 / w times (w / (w - 1))^2 (0 at w of 1 or less) and SatL2 g^2 / w times w (w - 2) / (w^2 - 3 w + 1) (0 at w of 2 or less). One of: "Cosine", "L2", "NewtonCosine", "NewtonL2", "SolarL2", "LOOL2", "SatL2". Default: `none`. -/
   scoreFunction : Arg := .unset
   /-- Where a NaN sorts against the borders. One of: "Min", "Max", "Forbidden". Default: `"Min"`. -/
   nanMode : Arg := .unset
