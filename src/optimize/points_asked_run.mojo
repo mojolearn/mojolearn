@@ -181,9 +181,10 @@ struct PointsDevice(Movable):
             self.seeds = self.ctx.enqueue_create_buffer[DType.float32](total)
             self.seeds.enqueue_fill(Float32(1.0))
 
-    def answer[W: DType](mut self, mut scr: DeviceBuffer[W], units: Int, stride: Int, graded: Bool = False) raises:
-        """The evaluations the `units` units of an asking pass left in `scr`, `stride` words each, answered there."""
-        var each = self.program.place.evaluations
+    def answer[W: DType](mut self, mut scr: DeviceBuffer[W], units: Int, stride: Int, graded: Bool = False, own: Int = 0) raises:
+        """The evaluations the `units` units of an asking pass left in `scr`, `stride` words each, answered there. `own`: the most
+        evaluations a unit of this launch makes (0: the plan's, the most of any)."""
+        var each = own if own > 0 else self.program.place.evaluations
         var points = units * each
         var which = self.program.prepare(points)
         var width = self.program.widths[which]
@@ -228,9 +229,9 @@ struct PointsHost(Movable):
         self.seeds = List[Float32]()
         self.asked = List[Int32]()
 
-    def answer[W: DType](mut self, scr: Int, units: Int, stride: Int, graded: Bool = False) raises:
+    def answer[W: DType](mut self, scr: Int, units: Int, stride: Int, graded: Bool = False, own: Int = 0) raises:
         """`PointsDevice.answer`; `scr` the address of the units' words."""
-        var each = self.program.place.evaluations
+        var each = own if own > 0 else self.program.place.evaluations
         var points = units * each
         var which = self.program.prepare(points)
         var width = self.program.widths[which]

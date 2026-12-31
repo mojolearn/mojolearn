@@ -25,7 +25,7 @@ from optimize.points_asked_plan import PointsPlace, points_places
 from optimize.points_asked_run import PointsDevice, PointsHost, points_span
 from optimize.quad_cells import PW, quad_cell, quad_evaluates
 from optimize.quad_column import QuadColumn
-from optimize.quad_words import QuadArgs
+from optimize.quad_words import QC_AT, QC_SAMPLE, QuadArgs
 from optimize.words import opt_range
 from randstreams.qmc import QmcTable
 
@@ -38,6 +38,11 @@ def _which(places: List[Int], at: Int) -> Int:
         if places[k] == at:
             return k
     return -1
+
+
+def _evaluations(cell: Int) -> Int:
+    """The most evaluations a unit of the launch `cell` makes: at x and at -x, but where it takes inputs as they are given."""
+    return 1 if cell == QC_AT or cell == QC_SAMPLE else 2
 
 
 def quad_asked_kernel[CELL: Int, EV: Int](plan: PW, w: PW, x: PW, scr: PW, units: Int64, first: Int64, slots: Int64, i0: Int64,
@@ -106,7 +111,7 @@ struct QuadAskedDevice(QuadColumn):
                 while first < units:  # driver-loop: over the launch ranges of one round
                     var count = min(span, units - first)
                     self._pass[CELL, EV_ASK](count, first, slots, a)
-                    self.programs[which].answer[DType.uint64](self.base.scratch, count, slots)
+                    self.programs[which].answer[DType.uint64](self.base.scratch, count, slots, False, _evaluations(CELL))
                     self._pass[CELL, EV_TAKE](count, first, slots, a)
                     first += count
                 return
@@ -186,7 +191,7 @@ struct QuadAskedHost(QuadColumn):
                 while first < units:  # driver-loop: over the ranges of one round
                     var count = min(span, units - first)
                     self._pass[CELL, EV_ASK](count, first, slots, a)
-                    self.programs[which].answer[DType.uint64](Int(self.units.unsafe_ptr()), count, slots)
+                    self.programs[which].answer[DType.uint64](Int(self.units.unsafe_ptr()), count, slots, False, _evaluations(CELL))
                     self._pass[CELL, EV_TAKE](count, first, slots, a)
                     first += count
                 return

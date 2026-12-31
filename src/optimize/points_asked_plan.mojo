@@ -150,6 +150,19 @@ def points_one(plan: List[Float32], n: Int, evaluations: Int, where: String, nam
     return _made(sizes, 1, 1, 1, True, evaluations, path)
 
 
+def points_remade(plan: List[Float32], evaluations: Int) -> List[Float32]:
+    """The asking plan with another count of evaluations a unit (an admission that learns it after the program)."""
+    var consts = um_plan_header(plan, UH_CONST)
+    var sizes = List[Int]()
+    for k in range(um_plan_header(plan, UH_NIN)):  # small-loop(the program's inputs)
+        sizes.append(um_plan_header(plan, uh_in_size(k)))
+    var path = List[Float32]()
+    for k in range(consts + _C_PATH, len(plan)):  # small-loop(a path's bytes)
+        path.append(plan[k])
+    return _made(sizes, um_plan_header(plan, UH_OUTN), um_plan_header(plan, UH_OUT_ROWS), um_plan_header(plan, UH_OUT_COLS),
+                 plan[consts + _C_WHOLE] != Float32(0.0), evaluations, path)
+
+
 struct PointsPlace(Copyable, Movable):
     """An asking plan among a column's 64-bit plans: where it begins, its program's file, its inputs and values in numbers, the evaluations
     of a unit, whether every input is one number, and whether the program is whole (module note)."""
