@@ -57,7 +57,7 @@ def test_cpp_takes_the_number_or_the_array_in_the_params_field():
     text = cpp_template.functions_hpp(plan.language_plans("cpp", orbit()), top, {"mojolearn": top})
     assert ("inline AnyArray orbit(const Input &r, const orbit_params &params = orbit_params(), "
             "const Keywords &keywords = Keywords()) {") in text
-    assert 'table.run_numbers({"mu"}, {"r"}, {r}, params.pack<Keywords>(), keywords).take(0); }' in text
+    assert ('table.run_numbers({"mu"}, detail::ArrayList().one("r", r), params.pack<Keywords>(), keywords).take(0); }') in text
     assert ("std::optional<Value> mu;  ///< float, default 398600441800000.0: The parameter. Or an array: "
             "Value::array_item(values), viewed") in text
     runtime = (ROOT / "cpp" / "include" / "mojolearn" / "mojolearn.hpp").read_text(encoding="utf-8")
@@ -71,6 +71,23 @@ def test_go_has_an_option_for_each_form():
     assert 'fnAstroOrbit.callNumbers([]fnArray{{"r", r, ' in text and 'numbers: []string{"mu"}' in text
     assert 'func AstroOrbitMu(v float64) Option { return With("mu", Float(v)) }' in text
     assert 'func AstroOrbitMuArray(a Array) Option { return withArray("mu", a) }' in text
+
+
+def test_an_array_by_its_name_alone_takes_no_place_among_the_positional_ones():
+    # (pde.heat's coefficient: a call written before the function had it, heat(u0, params), PdeHeat(u0, opts...), stays)
+    held = orbit(or_number=None, by_name=True, default_python=None)
+    for language, arrays in (("cpp", ["r"]), ("go", ["r"]), ("rust", ["r", "mu"]), ("julia", ["r", "mu"])):
+        assert [a["name"] for a in plan.language_plans(language, held)["functions"][0]["arrays"]] == arrays
+    top = {n: "runtime" for n in cpp_template.SCOPE_RESERVED}
+    text = cpp_template.functions_hpp(plan.language_plans("cpp", held), top, {"mojolearn": top})
+    assert "inline AnyArray orbit(const Input &r, const orbit_params &params" in text and 'table.run_numbers({"mu"}, ' in text
+    assert "std::optional<Value> mu;  ///< array, default None: The parameter. Give Value::array_item(values), viewed" in text
+    text = go_template.render(held, {"schema_hash": 7, "fixture": {"rows": 2, "cols": 1, "x": [0.0, 1.0]},
+                                     "estimators": []})["go/mojolearn/functions_generated.go"]
+    assert "func AstroOrbit(r Array, opts ...Option) (Outputs, error) {" in text and "MuArray" not in text
+    assert 'func AstroOrbitMu(a Array) Option { return withArray("mu", a) }' in text
+    text = rust_template.functions_text(plan.language_plans("rust", held))
+    assert "mu: impl Into<ArrayRef<'a>> = array(c\"mu\", mu.into());" in text and "numbered(" not in text
 
 
 def test_rust_has_a_setter_for_each_form():

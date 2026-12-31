@@ -456,7 +456,8 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
         doc = "%s, %s: %s%s" % (value_doc(p), default_doc(p), comment(p.get("doc", "")),
                                  plan.column_doc(owner, p["name"], COLUMN_DOC))
         if p.get("array_form"):
-            doc += plan.OR_ARRAY + "Value::array_item(values), viewed: the array outlives the call."
+            doc += (plan.OR_ARRAY if p["value"] == "float" else " Give ") + (
+                "Value::array_item(values), viewed: the array outlives the call.")
         if p.get("datetime_word") is not None:
             # ABI 11 (audit-p3-n-prophet X3): its times may be datetimes, passed as MOJOLEARN_VALUE_DATETIMES
             doc += " Datetimes: Value::datetimes(time points)."
@@ -2674,18 +2675,17 @@ def function_lines(f, scope_names, scope, mode=None):
         body.append("values.add(%s, tree_);" % cstr(filled[1]))
     if answers is not None:
         body.append("static const detail::ObjectRow row%s;" % object_row(answers))
+    # one key and view per item, in order (detail::ArrayList: an unnamed item, an absent one)
+    items = "detail::ArrayList()" + "".join(".%s(%s, %s)" % (
+        "named" if arrays[a].get("named") else "list" if arrays[a].get("list") else "one", cstr(a), argname[a]) for a in order)
     if f["numbers"]:
-        # a named value the core takes among the arrays (plan.numbers_named: an orbit's mu, one number or one a body)
-        if listed or filled or answers is not None or dst_params:
-            raise Refused("cpp_template: function %s has a named number that is an array (%s) beside a list, a tree, an "
-                          "object or an out=" % (f["path"], ", ".join(f["numbers"])))
-        call = "table.run_numbers({%s}, {%s}, {%s}, params.pack<Keywords>(), keywords)" % tuple(", ".join(x) for x in (
-            map(cstr, f["numbers"]), map(cstr, order), [argname[a] for a in order]))
+        # named values the core takes among the arrays (plan.numbers_named: an orbit's mu, one number or one a body)
+        if filled or answers is not None or dst_params:
+            raise Refused("cpp_template: function %s has a named value that is an array (%s) beside a tree, an object or an "
+                          "out=" % (f["path"], ", ".join(f["numbers"])))
+        call = "table.run_numbers({%s}, %s, params.pack<Keywords>(), keywords)" % (", ".join(map(cstr, f["numbers"])), items)
     elif order and listed:
-        # one key and view per item, in order (detail::ArrayList: an unnamed item, an absent one)
-        call = "table.run_lists(detail::ArrayList()%s, %s%s)" % ("".join(".%s(%s, %s)" % (
-            "named" if arrays[a].get("named") else "list" if arrays[a].get("list") else "one", cstr(a), argname[a])
-            for a in order), values, given)
+        call = "table.run_lists(%s, %s%s)" % (items, values, given)
     else:
         call = "table.run({%s}, {%s}, %s%s)" % (", ".join(cstr(a) for a in order), ", ".join(argname[a] for a in order),
                                                values, given)

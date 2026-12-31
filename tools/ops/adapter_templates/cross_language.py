@@ -470,7 +470,8 @@ def _function_case_inputs(target, plan, case):
         # (mojolearn_function_call, FunctionTable, call_function, Runtime.function, function_call). Its literal is the
         # same bits in every language (`_value`: a finite float, never -0.0). The gap "a positional value" is gone.
         values.append((key, pv[0], pv[1]))
-    planned = {a["name"]: a for a in plan["arrays"]}
+    # (with an array that a typed language gives by name, plan.numbers_named: the same case is taken in every language)
+    planned = {a["name"]: a for a in plan["arrays"] + [p["array_form"] for p in plan["params"] if p.get("array_form")]}
     signature = [s["name"] for s in plan["signature"] if s.get("array")]
     arrays = []
     for a in case.get("arrays") or []:

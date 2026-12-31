@@ -854,6 +854,13 @@ def option_funcs(names, prefix, owner, params, kind, ctor):
             out.append("func %s(v Value) %s { return %s(%s, v) }" % (name, kind, ctor, key))
             out.append("")
             continue
+        if p.get("array_form") and p["value"] == "array":
+            # an optional array the schema marks "by_name" (plan.numbers_named): its own option, no positional argument
+            out.append("// %s sets %s, an array (%s): %s" % (name, p["name"], "/".join(p["array_form"]["dtypes"]),
+                                                             sentence(p.get("doc"))))
+            out.append("func %s(a Array) %s { return withArray(%s, a) }" % (name, kind, key))
+            out.append("")
+            continue
         one = single_type(p)
         if one is not None:
             gotype, conv = GO_SINGLE[one]
@@ -2757,9 +2764,12 @@ def function_go(names, f):
            "// %s is %s: %s" % (go, f["path"], sentence(f["doc"]))]
     if docs:
         out.append("// Its arrays: %s." % "; ".join(docs))
+    # the option of each array that is one (plan.numbers_named): beside its number's, or alone
+    array_options = {p["name"]: made[p["name"]] + ("Array" if p["value"] == "float" else "") for p in f["params"]
+                     if p.get("array_form")}
     if made:
         out.append("// Its options: %s." % ", ".join(
-            list(made.values()) + [made[n] + "Array" for n in f["numbers"]]))
+            list(made.values()) + [o for o in array_options.values() if o not in made.values()]))
     # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): a function that answers ONE
     # new state returns the caller's model of the output's declared class (its generated type, *SingleCellData; else
     # the Estimator of its class), as Python returns it: `d, err := AdaptersH5adReadH5ad(...); d.Get(...)`. Made once
@@ -2822,7 +2832,7 @@ def function_go(names, f):
     out.append("")
     # the forms test's typed call (forms_typed_go): the wrapper's name, its arrays in its formal order, each option's
     # function by core name
-    FORMS["functions"][f["path"]] = {"go": go, "arrays": order, "options": made,
+    FORMS["functions"][f["path"]] = {"go": go, "arrays": order, "options": made, "array_options": array_options,
                                      "params": {p["name"]: p for p in f["params"]}}
     return out + options, var
 
@@ -3502,9 +3512,8 @@ def forms_typed_go(plans):
         for n, kind, v, _req in c["values"]:
             p = r["params"][n]
             args.append("%s(%s)" % (r["options"][n], _go_value(_go_option_type(p), kind, v, "state_")))
-        # (an array that also takes a number is its own option: plan.numbers_named)
-        numbers = [n for n in sent if n not in r["arrays"]]
-        args += ["%sArray(typedArray(%d, %d))" % (r["options"][n], sent[n], c["offsets"][n]) for n in numbers]
+        by_name = [n for n in sent if n in r["array_options"]]
+        args += ["%s(typedArray(%d, %d))" % (r["array_options"][n], sent[n], c["offsets"][n]) for n in by_name]
         body += ["\t\t\t_, err := %s(%s)" % (r["go"], ", ".join(args)) if not body else
                  "\t\t\t_, err = %s(%s)" % (r["go"], ", ".join(args)), "\t\t\treturn err"]
         out += ["\t\t{%s, func() error {" % go_str(c["path"])] + body + ["\t\t}, %s}," % expect_go(c["expect"])]
@@ -3513,7 +3522,7 @@ def forms_typed_go(plans):
             args = ["x_" if n in sent else "nil" for n in r["arrays"]]
             args += ["%s(%s)" % (r["options"][n], _go_value(_go_option_type(r["params"][n]), kind, v, ""))
                      for n, kind, v, _req in c["values"]]
-            args += ["%sArray(x_)" % r["options"][n] for n in numbers] + ["InSession(s_)"]
+            args += ["%s(x_)" % r["array_options"][n] for n in by_name] + ["InSession(s_)"]
             out += ["\t\t{%s, func() error {" % go_str(c["path"] + " in a session"),
                     "\t\t\ts_, err := %s(%s{})" % (session["new"], session["struct"]), "\t\t\tif err != nil {",
                     "\t\t\t\treturn err", "\t\t\t}", "\t\t\tdefer s_.Release()",

@@ -337,6 +337,9 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # orbit's constants (mu=GM_EARTH). A typed language offers it as the named number, and the array beside it
               # (adapter_templates/plan.py `numbers_named`); the core gets an array of rank 0
               "or_number",
+              # (manifest only) an optional array a function gained after its callers wrote it (pde.heat's coefficient): C++ and
+              # Go, which give optional arrays their places among the positional arguments, offer it by its name alone
+              "by_name",
               # lane thin5-core (D3; was python_capi `_chains`): a "[a,b] or [a,b,c]" array taken at ANY rank 2 .. 8,
               # its axes past the second folded into c (their product; 1 for rank 2) (FunctionArraySpec.fold_tail)
               "fold_tail",
@@ -2239,6 +2242,9 @@ def check_array(gen, f, a, w, req):
                              or "default_python" not in a or any(k in a for k in ("list", "inplace", "sparse", "part_of"))):
         gen.problem(w, "or_number takes true, on an optional \"[...]\" array the entry only reads, whose default_python is "
                        "its number (one number is an array of rank 0)")
+    if "by_name" in a and (a["by_name"] is not True or not a.get("optional")
+                           or any(k in a for k in ("list", "inplace", "part_of", "or_number", "none_positional"))):
+        gen.problem(w, "by_name takes true, on one optional array the entry only reads (an or_number one is by its name already)")
     if "none_positional" in a and (a["none_positional"] is not True or not a.get("optional")):
         # audit-p3-f4 SN-NP: Python takes it positionally with no default and accepts None
         gen.problem(w, "none_positional takes true, on an optional array")
@@ -3338,6 +3344,8 @@ def manifest_array(a):
         out["none_positional"] = True
     if a.get("or_number"):
         out["or_number"] = True  # (an adapter: its named number, or the array)
+    if a.get("by_name"):
+        out["by_name"] = True  # (C++ and Go: no positional argument)
     if a.get("positions"):
         out["positions"] = True  # (2026-12-16) row positions the caller gives, in its index base; the core takes them
     if a.get("positions_none"):

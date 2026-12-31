@@ -76,6 +76,10 @@ An array argument that also takes one number (an orbit's `mu`: the schema's `"or
 - Each runtime sends a number as an array of rank 0, among the arrays, and nothing for a default left as it is. The core is
   not told: to it the argument is an array. C has no adapter, so a C program passes the array itself.
 
+An optional array that a function gains after a release (`pde.heat`'s `coefficient`, `linalg.eigh`'s `b`) is marked
+`"by_name": true`. C++ and Go (`plan.POSITIONAL`) give optional arrays their places among the positional arguments, so there it
+would change every call already written: by the same form it is a field of the parameters (C++) or its own option (Go).
+
 `tools/tests/test_gen_numbers_named.py` holds the generated forms; the forms tests hold one function of each form.
 
 ## Differences between adapters (found converting MATLAB and Julia; CLOSED by lane adapters4, 2026-12-08)

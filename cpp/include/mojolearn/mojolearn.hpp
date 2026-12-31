@@ -6627,10 +6627,10 @@ public:
     }
     /// The call of a wrapper some of whose named values the core takes among the arrays (`numbers`: an orbit's mu, one
     /// number or one for each body), whether the params struct or the keywords give them; one left unset is not sent.
-    Outputs run_numbers(std::initializer_list<const char *> numbers, std::initializer_list<const char *> names,
-                        std::initializer_list<Input> arrays, const Keywords &params, const Keywords &keywords) const {
-        std::vector<const char *> keys(names);
-        std::vector<Input> inputs(arrays);
+    Outputs run_numbers(std::initializer_list<const char *> numbers, const ArrayList &arrays, const Keywords &params,
+                        const Keywords &keywords) const {
+        std::vector<const char *> keys = arrays.names_;
+        std::vector<Input> inputs = arrays.arrays_;
         Pack values;
         for (const Keywords *given : {&params, &keywords}) {
             for (const auto &item : given->items()) {  // small-loop(one call's named values)

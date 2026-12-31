@@ -1962,14 +1962,18 @@ def numbers_stated(f, constants):
     return dict(f, arrays=[dict(a, number=number(a["default_python"])) if a.get("or_number") else a for a in f["arrays"]])
 
 
-def numbers_named(f):
+def numbers_named(f, by_name=False):
     """Function `f` of the manifest (`numbers_stated`) as a TYPED language offers it: an array that also takes one number is
     the NAMED NUMBER its callers write, at its place in the signature and with its default, and no positional array. The
     parameter made of it holds the array's own entry under "array_form": a language offers the array beside the number, by
     the same name, in its own form. The runtime hands the core an array of rank 0 for a number (a value named in "numbers"
     goes among the arrays), and nothing for a default left as it is, which is the core's own. `f` itself when it has no
-    such array."""
-    held = {a["name"]: a for a in f.get("arrays") or [] if a.get("or_number")}
+    such array.
+
+    `by_name` (a language of POSITIONAL): so is an optional array the schema marks "by_name" (one a function gained after
+    callers wrote it: pde.heat's coefficient), a parameter whose value is an "array" alone: a call written without it stays
+    as it was."""
+    held = {a["name"]: a for a in f.get("arrays") or [] if a.get("or_number") or (by_name and a.get("by_name"))}
     if not held:
         return f
     signature = [dict(s, array=False) if s["name"] in held else s for s in f["signature"]]
@@ -1978,8 +1982,9 @@ def numbers_named(f):
     for name in sorted(held, key=order.index, reverse=True):  # (the last first: each goes before the value that follows it)
         after = set(order[order.index(name) + 1:])
         at = next((k for k, p in enumerate(params) if p["name"] in after), len(params))
-        params.insert(at, {"name": name, "type": "number", "value": "float", "doc": held[name].get("doc", ""),
-                           "default": held[name]["number"], "array_form": held[name]})
+        a = held[name]
+        params.insert(at, {"name": name, "value": "float" if a.get("or_number") else "array", "doc": a.get("doc", ""),
+                           "default": a.get("number"), "array_form": array_plan(a)})
     return dict(f, arrays=[a for a in f["arrays"] if a["name"] not in held], params=params, signature=signature,
                 numbers=[n for n in order if n in held])
 
@@ -2135,14 +2140,16 @@ def manifest_facts_check(manifest):
 #: the languages whose compiler tells a number from an array (`numbers_named`); in every other one an argument that takes
 #: both takes both under its one name
 TYPED = ("cpp", "go", "rust", "lean")
+#: those of them that give a function's optional arrays their places among the positional arguments
+POSITIONAL = ("cpp", "go")
 
 
 def language_plans(language, manifest, conformance=None, function_conformance=None):
     """`build_plans` for one language: a typed one's functions as `numbers_named` gives them."""
-    return build_plans(manifest, conformance, function_conformance, typed=language in TYPED)
+    return build_plans(manifest, conformance, function_conformance, language)
 
 
-def build_plans(manifest, conformance=None, function_conformance=None, typed=False):
+def build_plans(manifest, conformance=None, function_conformance=None, language=None):
     """THE PLANS of a manifest (module note): {"estimators", "functions", "constants": [plans in manifest order],
     "words": the core's words and versions, "verify": the verify tables or None, "conformance",
     "function_conformance": the replay data as given (test data, not the manifest; a renderer writes it in its
@@ -2161,7 +2168,7 @@ def build_plans(manifest, conformance=None, function_conformance=None, typed=Fal
     functions = [numbers_stated(f, constants) for f in manifest.get("functions") or []]
     return {
         "estimators": [estimator_plan(e) for e in manifest.get("estimators") or []],
-        "functions": [function_plan(numbers_named(f) if typed else f) for f in functions],
+        "functions": [function_plan(numbers_named(f, language in POSITIONAL) if language in TYPED else f) for f in functions],
         "constants": [constant_plan(c) for c in manifest.get("constants") or []],
         "words": {
             "schema_hash": manifest.get("schema_hash", ""),
