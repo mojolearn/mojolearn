@@ -170,6 +170,11 @@ struct OtRun(Movable):
         self.step[OK_FILL_INTS](count, count, at, value)
         return at
 
+    def settle(mut self) raises:
+        """Waits: every copy and step queued so far has run, and what they read outside the arena may go."""
+        comptime if _DEVICE:
+            self.m.run.ctx[0].synchronize()
+
     # ---- numbers out
 
     def read(mut self, at: Int, count: Int) raises -> List[Float64]:

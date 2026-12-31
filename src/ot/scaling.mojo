@@ -426,6 +426,21 @@ def scaled(mut r: OtRun, ask: ScalingAsk) raises -> Scaled:
     return _finish(r, f, ask, logs, stable)
 
 
+def softened_plan(mut r: OtRun, cost: Int, m: Int, n: Int, reg: Float64, log_v: Int) raises -> Int:
+    """The m x n shares exp(log_v_j - M_ij / reg), each row brought to a sum of 1: the entropic map's weights, half an iteration from
+    the columns' scalings. Its word."""
+    var ones_m = r.filled(m, 1.0)
+    var ones_n = r.filled(n, 1.0)
+    var ask = ScalingAsk(m, n, ones_m, ones_n, cost, reg, SM_LOG, 1, 0.0)
+    ask.start_g = log_v
+    var f = _frame(r, ask, True, False)
+    _described(r, f)
+    _begin(r, f, ask, True)
+    _kernel[SB_LOG](r, f)
+    _half[SB_LOG](r, f, 1, False)
+    return plan_of(r, Scaled(f.at, True, m, n, 1))
+
+
 def plan_of(mut r: OtRun, made: Scaled) raises -> Int:
     """The first problem's plan: its word. (Of a partial one, without the mass' factor: `partial_plan`.)"""
     var cells = made.m * made.n

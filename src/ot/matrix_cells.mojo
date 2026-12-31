@@ -4,14 +4,14 @@
 operations in the same order on the host and on every GPU. An item writes its own words alone; a sum runs over its terms ascending.
 ot/words.mojo states each step's numbers. No launch, no allocation, no state."""
 from core.d64_words import (
-    D64, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfrom_f32, dlog, dlt, dmax, dmin, dmul, dsqrt, dsub,
+    D64, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfrom_f32, dlog, dlt, dmax, dmul, dpow, dsqrt, dsub,
 )
 from core.step_run import StepInts
 from core.step_words import StepInt32s, StepUInt64s
 from ot.words import (
     OF_NEGATIVE, OF_NUMBER, OK_BLOCK, OK_CHECK, OK_FILL, OK_FILL_INTS, OK_FOLD, OK_LABELS, OK_LEAST, OK_MAP, OK_MOVE, OK_NORMAL,
     OK_OUTER, OK_PRODUCT, OK_SQUARES, OK_TURN, OK_UNIT, OK_WITH, OM_ABS, OM_EXP, OM_LOG, OM_LOG1P, OM_SQUARE, OM_XLOGX, OT_FOLD,
-    OW_ADD, OW_AXPY, OW_DIV, OW_KL, OW_LEAST, OW_MIX, OW_MUL, OW_OFF, OW_ONE, OW_SUB,
+    OW_ADD, OW_AXPY, OW_DIV, OW_GREATEST, OW_KL, OW_MUL, OW_OFF, OW_ONE, OW_POWER, OW_SUB,
 )
 from randstreams.stream import rs_normal_at, rs_stream
 
@@ -55,13 +55,13 @@ def joined[OP: Int](x: D64, y: D64, by: D64) -> D64:
         return dmul(dsub(x, y), dsub(x, y))
     elif OP == OW_KL:
         return log_ratio(x, y)
-    elif OP == OW_AXPY:
-        return dadd(x, dmul(by, y))
-    elif OP == OW_LEAST:
-        return dmin(x, y)
+    elif OP == OW_POWER:
+        return D64_ZERO if deq(x, D64_ZERO) else dpow(x, y)
+    elif OP == OW_GREATEST:
+        return dmax(x, y)
     else:
-        comptime assert OP == OW_MIX
-        return dadd(x, dmul(by, dsub(y, x)))
+        comptime assert OP == OW_AXPY
+        return dadd(x, dmul(by, y))
 
 
 @always_inline
@@ -89,7 +89,7 @@ def matrix_step[KIND: Int, BITS: Int](t: Int, q: StepInts, i: StepInt32s, u: Ste
         comptime OP = BITS % OW_ONE
         var y = u.load(q.a1 + (0 if BITS >= OW_ONE else t))
         var by = D64_ZERO
-        comptime if OP == OW_AXPY or OP == OW_MIX:
+        comptime if OP == OW_AXPY:
             by = u.load(q.a3)
         u.store(q.a2 + t, joined[OP](u.load(q.a0 + t), y, by))
     elif KIND == OK_TURN:

@@ -83,8 +83,10 @@ def _centred(mut r: OtRun, at: Int, count: Int) raises -> Int:
     return r.joined[OW_ADD + OW_ONE](at, mean, count)
 
 
-def plan_pulled(mut r: OtRun, plan: Int, grad: Int, m: Int, n: Int, reg: Float64, reg_m: List[Float64], relaxed: Bool) raises -> Pulled:
-    """The adjoint of the plan at word `plan` for the gradient at `grad` (module note)."""
+def plan_pulled(mut r: OtRun, plan: Int, grad: Int, m: Int, n: Int, reg: Float64, reg_m: List[Float64], relaxed: Bool,
+                centred: Bool) raises -> Pulled:
+    """The adjoint of the plan at word `plan` for the gradient at `grad` (module note). Not `centred`: x and y as they are, of which
+    x_i + y_j alone is known."""
     var halt = r.filled_ints(1, OT_NEVER)
     var scratch = r.m.take_words(2 * max(m * runs_of(n, OT_RUN), n * runs_of(m, OT_RUN)))
     var reg_at = r.number(reg if reg > 0.0 else 1.0)
@@ -149,7 +151,7 @@ def plan_pulled(mut r: OtRun, plan: Int, grad: Int, m: Int, n: Int, reg: Float64
     var to_cost = r.filled(m * n, 0.0)
     if reg > 0.0:
         r.step[OK_AD_COST](m * n, 6 * m * n, s, 0, grad, x, y, to_cost)
-    if relaxed:
+    if relaxed or not centred:
         return Pulled(to_cost, x, y, rows, columns)
     var to_a = _centred(r, x, m)
     var to_b = _centred(r, y, n)

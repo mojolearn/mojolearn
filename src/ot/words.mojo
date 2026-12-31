@@ -54,8 +54,8 @@ comptime OW_DIV = 3         # 0 where the divisor is 0
 comptime OW_OFF = 4         # (x - y)^2
 comptime OW_KL = 5          # x log(x / y) - x + y, y where x is 0
 comptime OW_AXPY = 6        # x + (the word at a3) y
-comptime OW_MIX = 7         # x + (the word at a3) (y - x)
-comptime OW_LEAST = 8
+comptime OW_POWER = 7       # x^y, 0 at x = 0
+comptime OW_GREATEST = 8
 comptime OW_ONE = 32        # the second is one word for all
 
 # ---------------------------------------------------------------- the scalings (ot/scaling_cells.mojo)
