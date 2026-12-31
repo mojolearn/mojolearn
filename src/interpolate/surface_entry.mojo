@@ -9,7 +9,7 @@ A SURFACE is (tx, ty, c, kx, ky): the knots of both axes, the (len(tx) - kx - 1)
 the degrees. One on a sphere has the angle from the pole (theta, 0 .. pi) as its first axis and the longitude (phi) as its
 second, whose knots go once around. Outside its domain a surface has the value at the nearest place of it, as FITPACK's.
 No state."""
-from core.d64_words import D64_ZERO, dadd, ddiv, dmul, dsqrt, dsub, dv, dw
+from core.d64_words import ddiv, dmul, dsqrt, dsub, dv, dw
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME, MEMBER_NOTICE_CATEGORY_USER
@@ -18,11 +18,11 @@ from interpolate.admit import (
     ip_one, ip_order, ip_outside, ip_product, ip_ran_on_cpu, ip_write,
 )
 from interpolate.curve_run import close_ring, curves_through
-from interpolate.places import Places, axes_lent, axes_words, ip_ended, ip_words_there, lay_axes
+from interpolate.places import FitKnots, Places, axes_lent, axes_words, ip_ended, ip_words_there, lay_axes
 from interpolate.run import InterpRun
 from interpolate.spline_entry import _put_int, places_differentiable
 from interpolate.spline_run import not_a_knot, spline_through
-from interpolate.surface_cells import POLE_FLAT, POLE_SMOOTH, POLE_VALUE, mean_rest, mean_step
+from interpolate.surface_cells import POLE_FLAT, POLE_SMOOTH, POLE_VALUE
 from interpolate.surface_run import (
     Ball, Column, Points, Surface, SurfaceFit, cosine_and_sine, least_surface, smooth_grid, smooth_surface,
 )
@@ -109,12 +109,11 @@ def _ends(low: Float64, high: Float64, k: Int, inner: List[Float64]) -> List[Flo
     return t^
 
 
-def _inside(var t: List[Float64], low: Float64, high: Float64, where: String, name: String) raises -> List[Float64]:
-    """Interior knots, checked."""
-    if (len(t) > 0 and not (t[0] > low and t[len(t) - 1] < high)) or ip_order(t) != ORDER_RISES:
+def _inside(t: Places, low: Float64, high: Float64, where: String, name: String) raises:
+    """Interior knots, checked where they lie."""
+    if (t.n > 0 and not (t.low > low and t.high < high)) or t.state != ORDER_RISES:
         raise Error("ValueError: " + where + ": the interior knots " + name + " must ascend strictly between "
                     + String(low) + " and " + String(high))
-    return t^
 
 
 def _surface_fields(residual: Bool) -> FnResult:
@@ -127,11 +126,15 @@ def _surface_fields(residual: Bool) -> FnResult:
 
 
 def _answer[DEVICE: Bool](mut made: Surface[DEVICE], kx: Int, ky: Int, residual: Bool, stays: Bool) raises -> FnResult:
-    """The surface's fields; `stays`: the coefficients on the device."""
+    """The surface's fields; `stays`: the coefficients on the device, and the knots that a caller gave there."""
     var fields = _surface_fields(residual)
     var kept = LentAnswers(stays)
-    ip_write(fields, 0, made.tx, ip_one(len(made.tx)))
-    ip_write(fields, 1, made.ty, ip_one(len(made.ty)))
+    if len(made.given) > 0:
+        for e in range(2):  # small-loop(the two axes)
+            made.given[e].write[DEVICE](kept, fields, e)
+    else:
+        ip_write(fields, 0, made.tx, ip_one(len(made.tx)))
+        ip_write(fields, 1, made.ty, ip_one(len(made.ty)))
     made.c.write(kept, fields, 2, ip_one(made.c.count))
     _put_int(fields, 3, kx)
     _put_int(fields, 4, ky)
@@ -182,24 +185,29 @@ def fn_bisplrep[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
         raise Error("ValueError: s should be s >= 0.0")
     var given_x = InterpArray(a, q, 4)
     var given_y = InterpArray(a, q, 5)
-    var tx = _ends(low_x, high_x, kx, List[Float64]())
-    var ty = _ends(low_y, high_y, ky, List[Float64]())
+    var inner = List[Places]()  # the knots inside, tx's and ty's
     if task != 0:
         if not given_x.given:
             raise Error("TypeError: Knots_x must be given for task=" + String(task))
         if not given_y.given:
             raise Error("TypeError: Knots_y must be given for task=" + String(task))
-        tx = _whole_knots(given_x, kx, low_x, high_x, where, String("tx"))
-        ty = _whole_knots(given_y, ky, low_y, high_y, where, String("ty"))
+        inner.append(_whole_knots(given_x, kx, low_x, high_x, where, String("tx")))
+        inner.append(_whole_knots(given_y, ky, low_y, high_y, where, String("ty")))
     elif given_x.given or given_y.given:
         raise Error("ValueError: " + where + ": tx and ty go with task=-1 (the surface on these knots) or task=1 (the search goes "
                     + "on from them)")
     var points = Points(x^, y^, z, w^)
-    var stays = points.stays
+    var stays = points.stays or axes_lent(inner)
     var made: Surface[DEVICE]
     if task == -1:
-        made = least_surface[DEVICE](points^, Ball(False), tx^, ty^, kx, ky, eps)
+        made = least_surface[DEVICE](points^, Ball(False), FitKnots(inner[0].copy(), kx + 1, low_x, high_x),
+                                     FitKnots(inner[1].copy(), ky + 1, low_y, high_y), kx, ky, eps)
     else:
+        # (the search for knots goes on from them on the host: a lent array's come home, counted)
+        var none = List[Float64]()
+        var tx = _ends(low_x, high_x, kx, inner[0].home() if task != 0 else none.copy())
+        var ty = _ends(low_y, high_y, ky, inner[1].home() if task != 0 else none.copy())
+        points.stays = stays
         var root = _root_words(Float64(m) / 2.0)
         if s == 0.0:
             root = _root_words(3.0 * Float64(m))
@@ -216,17 +224,19 @@ def fn_bisplrep[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     return fields^
 
 
-def _whole_knots(array: InterpArray, k: Int, low: Float64, high: Float64, where: String, name: String) raises -> List[Float64]:
-    """bisplrep's tx or ty: every knot of the axis, of which those inside count (the ends are the interval's)."""
-    var t = ip_line(array, where, name)
-    if len(t) < 2 * k + 2:
+def _whole_knots(array: InterpArray, k: Int, low: Float64, high: Float64, where: String, name: String) raises -> Places:
+    """bisplrep's tx or ty: every knot of the axis, of which those inside count (the ends are the interval's): these, where they
+    lie."""
+    ip_needed(array, where, name)
+    if len(array.dims) != 1:
+        raise Error("ValueError: " + where + ": " + name + " must be 1-dimensional")
+    var count = array.count()
+    if count < 2 * k + 2:
         raise Error("TypeError: There must be at least 2*k+2 knots " + name)
-    var inner = List[Float64](capacity=len(t))
-    for i in range(k + 1, len(t) - k - 1):  # admission: the knots inside
-        if not (t[i] > (inner[len(inner) - 1] if len(inner) > 0 else low) and t[i] < high):
-            raise Error("ValueError: " + where + ": the knots " + name + " must ascend strictly inside the interval")
-        inner.append(t[i])
-    return _ends(low, high, k, inner)
+    var inner = Places(InterpArray(array.address + 8 * (k + 1), ip_one(count - 2 * k - 2), array.lent), where, name)
+    if inner.state != ORDER_RISES or (inner.n > 0 and not (inner.low > low and inner.high < high)):
+        raise Error("ValueError: " + where + ": the knots " + name + " must ascend strictly inside the interval")
+    return inner^
 
 
 def _bbox(array: InterpArray, where: String, mut box: List[Float64]) raises:
@@ -292,16 +302,15 @@ def fn_smooth_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rai
     return fields^
 
 
-def _data_end(end: Float64, knots: List[Float64], lower: Bool) -> Float64:
+def _data_end(end: Float64, knots: Places, lower: Bool) -> Float64:
     """scipy's end of a least-squares surface's axis: the data's, or, where a knot stands there or beyond, a mean knot gap
     past that one."""
-    var n = len(knots)
-    if n == 0:
+    if knots.n == 0:
         return end
-    var gap = dv(ddiv(dsub(dw(knots[n - 1]), dw(knots[0])), dw(Float64(n))))
+    var gap = dv(ddiv(dsub(dw(knots.high), dw(knots.low)), dw(Float64(knots.n))))
     if lower:
-        return end if knots[0] > end else knots[0] - gap
-    return end if knots[n - 1] < end else knots[n - 1] + gap
+        return end if knots.low > end else knots.low - gap
+    return end if knots.high < end else knots.high + gap
 
 
 def fn_lsq_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -311,18 +320,18 @@ def fn_lsq_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises
     var kx = q[unsafe_offset=IP_P]
     var ky = q[unsafe_offset=IP_P + 1]
     var points = _scattered(a, q, kx, ky, 5, f[unsafe_offset=0], where)
-    var inner_x = ip_line(InterpArray(a, q, 3), where, String("tx"))
-    var inner_y = ip_line(InterpArray(a, q, 4), where, String("ty"))
+    var inner_x = Places(InterpArray(a, q, 3), where, String("tx"))
+    var inner_y = Places(InterpArray(a, q, 4), where, String("ty"))
     var box: List[Float64] = [_data_end(points.x.low, inner_x, True), _data_end(points.x.high, inner_x, False),
                               _data_end(points.y.low, inner_y, True), _data_end(points.y.high, inner_y, False)]
     _bbox(InterpArray(a, q, 6), where, box)
     _box_checked(points.x, box[0], box[1], where, String("x"))
     _box_checked(points.y, box[2], box[3], where, String("y"))
-    inner_x = _inside(inner_x^, box[0], box[1], where, String("tx"))
-    inner_y = _inside(inner_y^, box[2], box[3], where, String("ty"))
-    var stays = points.stays
-    var made = least_surface[DEVICE](points^, Ball(False), _ends(box[0], box[1], kx, inner_x),
-                                     _ends(box[2], box[3], ky, inner_y), kx, ky, f[unsafe_offset=0])
+    _inside(inner_x, box[0], box[1], where, String("tx"))
+    _inside(inner_y, box[2], box[3], where, String("ty"))
+    var stays = points.stays or inner_x.lent or inner_y.lent
+    var made = least_surface[DEVICE](points^, Ball(False), FitKnots(inner_x^, kx + 1, box[0], box[1]),
+                                     FitKnots(inner_y^, ky + 1, box[2], box[3]), kx, ky, f[unsafe_offset=0])
     _undetermined(made.flag, where)
     return _answer(made, kx, ky, False, stays)
 
@@ -505,29 +514,17 @@ def fn_smooth_sphere[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises
 
 def _constant_sphere[DEVICE: Bool](points: Points) raises -> Surface[DEVICE]:
     """The weighted mean everywhere, and what it leaves: two passes over the data, each in blocks of IP_RUN points whose sums
-    are then added in order, on every column (interpolate/surface_cells.mojo `mean_step`, `mean_rest`). Data on the host are
-    summed there, lent data by a launch a pass, the blocks' sums coming home (lane w912a: r was unmarked and came home whole)."""
+    are then added in order (interpolate/surface_cells.mojo `mean_step`, `mean_rest`): a launch a pass on the library's column, the
+    blocks' sums coming home."""
     var m = len(points.x)
     var blocks = (m + IP_RUN - 1) // IP_RUN
     var sums_at = 2 * m
     var left_at = sums_at + 2 * blocks
-    var there = List[InterpRun[DEVICE]]()
-    var sums: List[Float64]
-    if points.stays:
-        there.append(InterpRun[DEVICE](left_at + blocks + 1))
-        points.lay_data(there[0], 0)
-        points.w.lay(there[0], m)
-        there[0].run[IC_MEAN_PART](blocks, 4 * IP_RUN, InterpArgs(0, m, sums_at, 0, m))
-        sums = there[0].values(sums_at, 2 * blocks)
-    else:
-        sums = List[Float64](capacity=2 * blocks)
-        for b in range(blocks):  # admission: one pass over the points
-            var part_over = D64_ZERO
-            var part_under = D64_ZERO
-            for j in range(b * IP_RUN, min((b + 1) * IP_RUN, m)):
-                mean_step(dw(points.z[j]), dw(points.w.words[j]), part_over, part_under)
-            sums.append(dv(part_over))
-            sums.append(dv(part_under))
+    var run = InterpRun[DEVICE](left_at + blocks + 1)
+    points.lay_data(run, 0)
+    points.w.lay(run, m)
+    run.run[IC_MEAN_PART](blocks, 4 * IP_RUN, InterpArgs(0, m, sums_at, 0, m))
+    var sums = run.values(sums_at, 2 * blocks)
     var over = 0.0
     var under = 0.0
     for b in range(blocks):  # small-loop(two words a block)
@@ -535,18 +532,11 @@ def _constant_sphere[DEVICE: Bool](points: Points) raises -> Surface[DEVICE]:
         under += sums[2 * b + 1]
     var mean = dv(ddiv(dw(over), dw(under)))
     var made = Surface[DEVICE](_ends(0.0, _PI, 3, List[Float64]()), _ends(0.0, _TURN, 3, List[Float64]()))
-    if points.stays:
-        there[0].put(left_at + blocks, List[Float64](length=1, fill=mean))
-        there[0].run[IC_MEAN_REST](blocks, 4 * IP_RUN, InterpArgs(0, m, left_at, left_at + blocks, m))
-        var left = there[0].values(left_at, blocks)
-        for b in range(blocks):  # small-loop(a word a block)
-            made.fp += left[b]
-    else:
-        for b in range(blocks):  # admission: one pass over the points
-            var part = D64_ZERO
-            for j in range(b * IP_RUN, min((b + 1) * IP_RUN, m)):
-                part = dadd(part, mean_rest(dw(points.z[j]), dw(points.w.words[j]), dw(mean)))
-            made.fp += dv(part)
+    run.fill(left_at + blocks, 1, mean)
+    run.run[IC_MEAN_REST](blocks, 4 * IP_RUN, InterpArgs(0, m, left_at, left_at + blocks, m))
+    var left = run.values(left_at, blocks)
+    for b in range(blocks):  # small-loop(a word a block)
+        made.fp += left[b]
     made.c = Held[DEVICE](List[Float64](length=16, fill=mean))
     return made^
 
@@ -555,18 +545,17 @@ def fn_lsq_sphere[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
     """lsq_sphere_bivariate_spline_fit(theta, phi, r, tt, tp, w, eps). Arrays theta, phi, r, tt, tp, w; float 0 eps."""
     var where = String("mojolearn.interpolate.LSQSphereBivariateSpline")
     var points = _on_sphere(a, q, 5, f[unsafe_offset=0], where)
-    var tt = ip_line(InterpArray(a, q, 3), where, String("tt"))
-    var tp = ip_line(InterpArray(a, q, 4), where, String("tp"))
-    for i in range(len(tt)):  # admission: the knots
-        if not (tt[i] > 0.0 and tt[i] < _PI):
-            raise Error("ValueError: tt should be between (0, pi)")
-    for i in range(len(tp)):  # admission: the knots
-        if not (tp[i] > 0.0 and tp[i] < _TURN):
-            raise Error("ValueError: tp should be between (0, 2pi)")
-    if len(tp) == 0 or ip_order(tt) != ORDER_RISES or ip_order(tp) != ORDER_RISES:
+    var tt = Places(InterpArray(a, q, 3), where, String("tt"))
+    var tp = Places(InterpArray(a, q, 4), where, String("tp"))
+    if tt.n > 0 and not (min(tt.low, tt.high) > 0.0 and max(tt.low, tt.high) < _PI):
+        raise Error("ValueError: tt should be between (0, pi)")
+    if tp.n > 0 and not (min(tp.low, tp.high) > 0.0 and max(tp.low, tp.high) < _TURN):
+        raise Error("ValueError: tp should be between (0, 2pi)")
+    if tp.n == 0 or tt.state != ORDER_RISES or tp.state != ORDER_RISES:
         raise Error("ValueError: " + where + ": tt and tp must be strictly increasing, and tp hold one knot at least")
-    var stays = points.stays
-    var made = least_surface[DEVICE](points^, Ball(True), _ends(0.0, _PI, 3, tt), _around(0.0, tp), 3, 3, f[unsafe_offset=0])
+    var stays = points.stays or tt.lent or tp.lent
+    var made = least_surface[DEVICE](points^, Ball(True), FitKnots(tt^, 4, 0.0, _PI), FitKnots(tp^, 4, 0.0, _TURN, True), 3, 3,
+                                     f[unsafe_offset=0])
     _undetermined(made.flag, where)
     return _answer(made, 3, 3, False, stays)
 

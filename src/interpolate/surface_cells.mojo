@@ -22,6 +22,7 @@ coefficients are T g of fewer unknowns g, with at most three words a row of T, a
 
 Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, dfrom_int, dgt, dle, dmul, dsub
+from core.special_elem_d64 import sx_sincos
 from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval
 from decomposition.structured_cells import StPtr
 from interpolate.words import IP_RUN, InterpArgs, PATCH_WIDE
@@ -477,6 +478,21 @@ def ic_mean_rest(b: Int, a: InterpArgs, w: StPtr):
     for j in range(b * IP_RUN, min((b + 1) * IP_RUN, a.i4)):
         left = dadd(left, mean_rest(w[unsafe_offset=a.i0 + j], w[unsafe_offset=a.i1 + j], w[unsafe_offset=a.i3]))
     w[unsafe_offset=a.i2 + b] = left
+
+
+@always_inline
+def ic_wave(j: Int, a: InterpArgs, w: StPtr):
+    """IC_WAVE. The cosine and the sine of place j at i1 + 2 j; the i4 places at i0 go once around, so the last has the first one's."""
+    var wave = sx_sincos(w[unsafe_offset=a.i0 + (0 if j == a.i4 - 1 else j)])
+    w[unsafe_offset=a.i1 + 2 * j] = wave[1]
+    w[unsafe_offset=a.i1 + 2 * j + 1] = wave[0]
+
+
+@always_inline
+def ic_around(u: Int, a: InterpArgs, w: StPtr):
+    """IC_AROUND. At i1 the first words of the i4 pairs at i0, i5 of them, the pairs read around, then as many second words."""
+    var second = u // a.i5
+    w[unsafe_offset=a.i1 + u] = w[unsafe_offset=a.i0 + 2 * ((u - second * a.i5) % a.i4) + second]
 
 
 @always_inline

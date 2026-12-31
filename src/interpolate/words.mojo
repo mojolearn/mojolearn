@@ -206,9 +206,13 @@ comptime IC_PADE = 171       # the coefficients of the approximant
 comptime IC_RATIONAL_BACK = 172  # a node's weight at the node's own place
 # (Schoenberg and Whitney's condition, interpolate/knot_cells.mojo)
 comptime IC_SITES_HEAVY = 173  # how many sites of a run have a weight above 0
-comptime IC_SITES_BEFORE = 174  # those counts as the ones before each run
+comptime IC_SITES_REACH = 174  # one doubling of a sum, or of a greatest number, up to each run
 comptime IC_SITES_OWN = 175  # the sites that one B-spline holds, by those counts
-comptime IC_SITES_DETERMINE = 176  # whether each B-spline has one of its own
+comptime IC_SITES_DETERMINE = 176  # whether each B-spline of a run has one of its own
+comptime IC_SITES_MOST = 177  # the greatest first site of a run of B-splines
+# (a ring's cosine and sine, interpolate/surface_cells.mojo)
+comptime IC_WAVE = 178    # the cosine and the sine at a place
+comptime IC_AROUND = 179  # a ring's pairs written on past its end, the first words, then the second ones
 
 # ---- the knots of a spline through data
 comptime KNOTS_BETWEEN = 0   # no condition at the ends: the places without the first and last few
