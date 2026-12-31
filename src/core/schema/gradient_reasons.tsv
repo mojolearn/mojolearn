@@ -393,10 +393,9 @@ signal.argrelmin	decision	the places of the peaks
 signal.check_COLA	decision	whether a window is one
 signal.check_NOLA	decision	whether a window is one
 signal.choose_conv_method	decision	which method is faster
-signal.cusum	owed	the sums past the target move with x, target and k where they are above 0
 signal.find_peaks_cwt	decision	the places of the peaks
 signal.square	decision	one of two levels
-signal.unique_roots	owed	each value answered is a mean, a least or a greatest of the roots taken as one
+signal.findfreqs	decision	the ends of a grid, the filter's roots rounded to decades: constant between them
 sparse.linalg.is_sptriangular	decision	whether a matrix is one
 sparse.linalg.spilu	owed	the values of L and U in those of A, the dropped entries standing; splu has the rule
 spatial.distance.is_*	decision	whether a table is one

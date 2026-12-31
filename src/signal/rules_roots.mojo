@@ -92,6 +92,123 @@ def pair_given(mut s: RuleStatement, call: RuleCall, name: String) raises -> Pai
     return pair_of_rows(s, found.re, found.n)
 
 
+def pair_numbers(mut s: RuleStatement, call: RuleCall, name: String) raises -> Pair:
+    """`pair_given`, or the one number the call gives the argument as; n -1 where it is not given."""
+    if s.arg(name) >= 0:
+        return pair_given(s, call, name)
+    if call.at(name) < 0 or len(call.values[call.at(name)].numbers) > 1:
+        return Pair(-1, -1, -1)
+    var one = setting(s, call, name, 0.0)
+    return Pair(1, one, s.constant(0.0))
+
+
+def matrix_arg(mut s: RuleStatement, call: RuleCall, name: String) raises -> Int:
+    """Argument `name` as numpy.atleast_2d has it, a number too; -1 where it is not given or is complex."""
+    var at = s.arg(name)
+    if at < 0:
+        if call.at(name) < 0 or len(call.values[call.at(name)].numbers) > 1:
+            return -1
+        return s.p.reshape(setting(s, call, name, 0.0), [1, 1])
+    if call.in_complex[call.array(name)] or s.p.rank(at) > 2:
+        return -1
+    if s.p.rank(at) == 2:
+        return at
+    return s.p.reshape(at, [1, s.p.shapes[at].count()])
+
+
+def adjugate_parts(mut s: RuleStatement, a: Int, c: Int, n: Int) raises -> List[Int]:
+    """The matrices M_1 .. M_n of adj(t I - A) = M_1 t^(n - 1) + .. + M_n, of the held A (n, n) whose characteristic polynomial has the
+    held coefficients c (n + 1), highest power first: M_1 = I, M_(k + 1) = A M_k + c_k I."""
+    var unit = s.p.pattern(n, RULE_EQ)
+    var parts: List[Int] = [unit]
+    for k in range(1, n):  # small-loop(the states)
+        var grown = s.p.matmul(a, parts[k - 1])
+        var lead = s.p.reshape(s.p.narrow(c, 0, k, 1), [1, 1])
+        parts.append(s.p.add(grown, s.p.mul(unit, lead)))
+    return parts^
+
+
+def moved_characteristic(mut s: RuleStatement, a: Int, known: Int, n: Int) raises -> Int:
+    """The coefficients `known` (n + 1) of det(t I - A), highest power first, as they move with A: d c_k = -trace(M_k dA), M_k as
+    `adjugate_parts` has them."""
+    var c = s.hold(s.p.line(known))
+    var still = s.hold(a)
+    var apart = s.p.sub(a, still)
+    var parts = adjugate_parts(s, still, c, n)
+    var steps: List[Int] = [s.constant(0.0)]
+    for k in range(n):  # small-loop(the states)
+        steps.append(s.total(s.p.mul(s.p.transpose(parts[k]), apart)))
+    return s.p.sub(c, s.p.join(steps, 0))
+
+
+def moved_transfer(mut s: RuleStatement, a: Int, b: Int, c: Int, d: Int, known_num: Int, known_den: Int, mut den: Int) raises -> Int:
+    """The numerators (outputs, n + 1) of the system A (n, n), B (n, 1), C (outputs, n), D (outputs, 1), and its denominator into `den`,
+    highest power first, as `known_num` and `known_den` move with the four: num_i = det(t I - A + B C_i) + (D_i - 1) den."""
+    var n = s.p.dim(a, 0)
+    den = moved_characteristic(s, a, known_den, n)
+    var still = s.hold(s.p.line(known_den))
+    var made = List[Int]()
+    for i in range(s.p.dim(c, 0)):  # small-loop(the outputs)
+        var row = s.p.narrow(c, 0, i, 1)
+        var less = s.p.sub(s.p.reshape(s.p.narrow(d, 0, i, 1), [1]), s.constant(1.0))
+        var own = s.p.sub(s.p.line(s.p.narrow(known_num, 0, i, 1)), s.p.mul(still, s.hold(less)))
+        var turned = moved_characteristic(s, s.p.sub(a, s.p.matmul(b, row)), own, n)
+        made.append(s.p.reshape(s.p.add(turned, s.p.mul(den, less)), [1, n + 1]))
+    return s.p.join(made, 0)
+
+
+def first_present(mut s: RuleStatement, num: Int, least: String, by_first: Bool) raises -> Int:
+    """The first coefficient of the numerator `num` (a line of two or more) that is larger than `least`, a number, the first or the
+    second; `by_first`: a gradient is asked in what the first one is made of."""
+    var still = s.hold(num)
+    var lead = s.p.narrow(num, 0, 0, 1)
+    var next = s.p.narrow(num, 0, 1, 1)
+    var none = s.formula(String("le(abs(a),") + least + ")", [String("a")], [s.p.narrow(still, 0, 0, 1)])
+    if s.side == 1:
+        if by_first:
+            s.refuse(none, String("D is 0, from which the gain jumps"))
+        var also = s.formula(String("n*le(abs(b),") + least + ")", [String("n"), String("b")], [none, s.p.narrow(still, 0, 1, 1)])
+        s.refuse(also, String("the numerator's first two coefficients are 0, from which the gain jumps"))
+    return s.p.pick(none, next, lead)
+
+
+def pair_product(mut s: RuleStatement, roots: Pair) raises -> Pair:
+    """The coefficients of the product of (t - root), highest power first."""
+    var made = pair_number(s, 1.0, 0.0)
+    for k in range(roots.n):  # small-loop(the roots)
+        var turned = pair_mul(s, made, pair_part(s, roots, k, 1))
+        var grown = Pair(k + 2, s.p.pad(made.re, 0, 0, 1), s.p.pad(made.im, 0, 0, 1))
+        var later = Pair(k + 2, s.p.pad(turned.re, 0, 1, 0), s.p.pad(turned.im, 0, 1, 0))
+        made = pair_sub(s, grown, later)
+    return made^
+
+
+def pair_nearest(mut s: RuleStatement, rows: Pair, roots: Pair) raises -> Pair:
+    """`roots`, as many, in the order of an answer's own `rows`: each the one nearest to it; ones that are equal share."""
+    var n = roots.n
+    var known = pair_held(s, rows)
+    var names: List[String] = [String("x"), String("y"), String("u"), String("v")]
+    var args: List[Int] = [s.hold(s.p.reshape(roots.re, [1, n])), s.hold(s.p.reshape(roots.im, [1, n])), s.p.reshape(known.re, [n, 1]),
+                           s.p.reshape(known.im, [n, 1])]
+    var far = s.formula(String("-((x-u)*(x-u)+(y-v)*(y-v))"), names, args)
+    var on = s.p.compare(RULE_EQ, far, s.p.largest(far, [1]))
+    var weight = s.hold(s.p.div(on, s.p.sum(on, [1])))
+    var re = s.p.line(s.p.matmul(weight, s.p.reshape(roots.re, [n, 1])))
+    var im = s.p.line(s.p.matmul(weight, s.p.reshape(roots.im, [n, 1])))
+    return Pair(n, re, im)
+
+
+def held_inverse(mut s: RuleStatement, m: Int, n: Int, words: String) raises -> Int:
+    """The inverse of a matrix (n, n) no gradient passes, by linalg.pinv, which raises at no matrix (the node is only recorded); the
+    guard refuses with `words` where it is no inverse."""
+    var made = s.p.call(String("linalg.pinv"), [m], String("\"a\": {\"@input\": 0}"), [n, n])
+    if s.side == 1:
+        var names: List[String] = [String("a"), String("b")]
+        var off = s.formula(String("1-le(abs(a-b),0.001)"), names, [s.p.matmul(m, made), s.p.pattern(n, RULE_EQ)])
+        s.refuse(off, words)
+    return made
+
+
 def pair_of_rows(mut s: RuleStatement, rows: Int, n: Int) raises -> Pair:
     """The pairs `rows` (n, 2) as their two parts."""
     var shaped = s.p.reshape(rows, [n, 2])
@@ -218,22 +335,31 @@ def pair_sqrt(mut s: RuleStatement, w: Pair) raises -> Pair:
 
 
 def moved_roots(mut s: RuleStatement, c: Pair, roots: Pair) raises -> Pair:
-    """`roots`, held, as they move with the coefficients c (highest power first) of the polynomial they are roots of."""
+    """`roots`, held, as they move with the coefficients c (highest power first) of the polynomial they are roots of. A leading
+    coefficient of 0 is one of them: the roots there are move with it too."""
+    var each = List[Pair]()
+    for k in range(c.n):  # small-loop(the coefficients)
+        each.append(pair_part(s, c, k, 1))
+    return moved_roots_each(s, each, roots)
+
+
+def moved_roots_each(mut s: RuleStatement, c: List[Pair], roots: Pair) raises -> Pair:
+    """`moved_roots` where each root is of a polynomial of its own: c[k] holds coefficient k of every root's, or of all (n 1)."""
     var at = pair_held(s, roots)
-    var still = pair_held(s, c)
-    var value = pair_repeated(s, pair_part(s, c, 0, 1), at.n)
-    var known = pair_repeated(s, pair_part(s, still, 0, 1), at.n)
+    var value = pair_repeated(s, c[0], at.n)
+    var known = pair_held(s, value)
     var slope = pair_repeated(s, pair_number(s, 0.0, 0.0), at.n)
     # (the same two sums of sizes: what the slope's rounding goes by)
     var far = s.p.sqrt(pair_size2(s, at))
     var size = s.p.sqrt(pair_size2(s, known))
     var steep = s.p.full([at.n], Float32(0))
-    for k in range(1, c.n):  # small-loop(the coefficients)
+    for k in range(1, len(c)):  # small-loop(the coefficients)
+        var still = pair_held(s, c[k])
         slope = pair_add(s, pair_mul(s, slope, at), known)
-        known = pair_add(s, pair_mul(s, known, at), pair_part(s, still, k, 1))
-        value = pair_add(s, pair_mul(s, value, at), pair_part(s, c, k, 1))
+        known = pair_add(s, pair_mul(s, known, at), still)
+        value = pair_add(s, pair_mul(s, value, at), c[k])
         steep = s.p.add(s.p.mul(steep, far), size)
-        size = s.p.add(s.p.mul(size, far), s.p.sqrt(pair_size2(s, pair_part(s, still, k, 1))))
+        size = s.p.add(s.p.mul(size, far), s.p.sqrt(pair_size2(s, still)))
     if s.side == 1:
         var names: List[String] = [String("x"), String("y"), String("m")]
         s.refuse(s.formula(String("1-gt(sqrt(x*x+y*y),1e-5*m)"), names, [slope.re, slope.im, steep]), String(REPEATED_WORDS))

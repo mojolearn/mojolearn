@@ -1,0 +1,8 @@
+diff --git a/signal/rules_signal2.mojo b/signal/rules_signal2.mojo
+--- a/signal/rules_signal2.mojo
++++ b/signal/rules_signal2.mojo
+@@ -2214,3 +2214,3 @@
+         for k in range(level, 0, -1):  # small-loop(the path's characters)
+-            v = _dwt_back(r.backward, v, Int(letters[k - 1]) == ord("d"), lengths[k - 1], wave)
++            v = _dwt_back(r.backward, v, Int(letters[level - k]) == ord("d"), lengths[k - 1], wave)  # SABOTAGE w1246-path-forwards: a path walked back from its first character
+     else:
