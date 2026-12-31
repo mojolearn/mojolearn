@@ -7,6 +7,25 @@
   "compiled": false,
   "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/program_runtime.mojo, autograd/program_optimize.mojo and autograd/program_kept.mojo with the control on and off. No algorithm lists this control",
   "controls": {
+    "graph_run_duplicates": {
+      "define": "MOJOLEARN_GRAPH_RUN_DUPLICATES",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_RUN_DUPLICATES=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/program_kept.mojo GRAPH_RUN_DUPLICATES"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (bits equal by proof): a captured program's default run computes a repeated operation once. A default of lane w1176a until lane w1200's read: its storage side is not proved. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_RUN_DUPLICATES.",
+      "grid": "exclude"
+    },
     "graph_step_placement": {
       "define": "MOJOLEARN_GRAPH_STEP_PLACEMENT",
       "kind": "switch",

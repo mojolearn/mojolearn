@@ -23,7 +23,7 @@ The cases (values by hand in src/core/schema/verify_lanes.d/optimizer_w1176.json
      three steps run one by one, THREE launches
   3  e = x expanded to 87 rows of six, b = e + e, c = relu(b), d = c / 2: 522 words (a device's four-element form, the
      last two words on the scalar body); the launches are not counted (the expansion's are its own)
-  4  a = relu(x), b = relu(x), y = a + 2 b at x = (1, -3): (3, 0). b is a: three launches of four in every build; with
+  4  a = relu(x), b = relu(x), y = a + 2 b at x = (1, -3): (3, 0). b is a: three launches of four where the default run merges (MOJOLEARN_GRAPH_RUN_DUPLICATES), four without; with
      both defines the scale and the addition are a chain (a has two readers and stays): two
   5  a = relu(x), b = relu(x), y = the mean squared error of a against b: 0. One operation reads both: they stay two (a
      loss of one storage against itself would copy it first: a launch more); the loss's own launches are not counted
@@ -46,9 +46,11 @@ every build, and which description is kept for the step (none without both defin
   3  s = sum(2 z + 2 z), z = x w, at x = (1, 2), w = (1, 1), rate 0.25: ds/dw = 4 x = (4, 8), w = (0, -1); the two equal
      scales are on the gradient's way: they stay two.
 
-THE DEFAULT, in every build (no experiment): a repeated operation is computed once in a program's default run and in the
-part of a fit's step no gradient reaches. -D MOJOLEARN_GRAPH_DUPLICATES_OFF=1 and -D MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF=1
-end it; the check holds with them too.
+THE DEFAULT, in every build (no experiment): a repeated operation is computed once in the part of a fit's step no
+gradient reaches. -D MOJOLEARN_GRAPH_DUPLICATES_OFF=1 and -D MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF=1 end it; the check
+holds with them too. In a program's default RUN it is an experiment, default off (lane w1200: the run places its storage,
+and the merged run's reserved bytes are not proved to be no more): -D MOJOLEARN_GRAPH_RUN_DUPLICATES=1; the launch counts
+of cases 4 and 6 say which build this is.
 """
 from std.sys.compile import is_defined
 from autograd.ops_api import OpsSession
@@ -73,8 +75,11 @@ comptime STEP_CASES = 4
 #: the passes form chains (what `optimize=True` reports); and the default run reads them (what its launches show)
 comptime _CHAINS = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
 comptime _FUSED = _CHAINS and is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]()
-#: the default run computes a repeated operation once (no experiment: every build but one with the define that ends it)
+#: a fit's step computes a repeated operation once (no experiment: every build but one with the define that ends it)
 comptime _ONCE = is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]() or not is_defined["MOJOLEARN_GRAPH_DUPLICATES_OFF"]()
+#: the default RUN computes a repeated operation once: an experiment of its own, default off (lane w1200:
+#: autograd/program_kept.mojo GRAPH_RUN_DUPLICATES)
+comptime _RUN_ONCE = is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]() or is_defined["MOJOLEARN_GRAPH_RUN_DUPLICATES"]()
 #: a fit's step reads the description kept for it
 comptime _KEPT = _ONCE and not is_defined["MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF"]()
 
@@ -216,7 +221,7 @@ def run_chain_fusion_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], 
             launches += counted.calls[k]
         # without the defines: one launch an operation (each of these operations is one launch; none allocates at a
         # second run)
-        var want = built.launches if _FUSED else (built.once if _ONCE else built.captured)
+        var want = built.launches if _FUSED else (built.once if _RUN_ONCE else built.captured)
         require(launches == want, label + ": the second run made " + String(launches) + " launches, expected "
                 + String(want))
 

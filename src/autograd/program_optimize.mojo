@@ -52,7 +52,11 @@
 # others EXCHANGE operations for different ones (composed views, a map moved before an expansion, a chain's interpreted
 # kernel): they are `optimize=True`'s, and the default's only with a define, until a measurement decides them.
 # Lane w1200 read that class through: a merge may not hold a value across operations the captured run did not hold it
-# across (`_merge_equal`, THE LIFETIME RULE: without it the pass exchanged work for storage and was no removal).
+# across (`_merge_equal`, THE LIFETIME RULE: without it the pass exchanged work for storage and was no removal). And
+# the default is the FIT's alone: a step hands no storage back, so a merged step takes a subsequence of the captured
+# step's slots and reserves no more; a placed RUN's reserved bytes are not proved to be no more (a slot keeps its largest
+# value's size, and a merge changes which slot a value takes), so the default run's merge is an experiment, default off
+# (autograd/program_kept.mojo GRAPH_RUN_DUPLICATES).
 from std.sys.compile import is_defined
 from checks.mode_policy import FAST_BUILD
 from autograd.program import OpsProgram

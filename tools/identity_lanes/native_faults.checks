@@ -3239,6 +3239,11 @@ checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_read_toge
 # one's storage was handed back before the second ran (both columns; the default build). test_chain_fusion case 6 FAILS
 # ("the passes leave 4 nodes, expected 5")
 checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1200_repeat_held_across.patch
+# w1176-repeat-computed-twice (lane w1176a; moved here by lane w1200, which made the default run's merge an experiment:
+# a verify lane cannot ask for its define): autograd/program_kept.mojo program_place_fixed keeps no description of a
+# program with a repeated operation (both columns; the build with the run's define). test_chain_fusion case 4 FAILS
+# ("the second run made 4 launches, expected 3")
+checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_repeat_computed_twice.patch	-D MOJOLEARN_GRAPH_RUN_DUPLICATES=1
 # THE STEP'S MEMORY PLAN (lane w1200). The first two change what an operation declares its backward reads: the plan is a
 # function of the description in every build, so the default build fails them.
 # w1200-relu-read-forgotten: autograd/op_declared.mojo op_backward_reads says relu's backward reads nothing (both columns).
