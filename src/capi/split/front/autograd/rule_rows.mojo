@@ -53,6 +53,7 @@ from core.split_unit_names import SPLIT_UNIT_CLUSTER, SPLIT_UNIT_MSELCV  # lane 
 from core.split_unit_names import SPLIT_UNIT_PREPSEL, SPLIT_UNIT_KERNEL, SPLIT_UNIT_PROB, SPLIT_UNIT_NEIGHBORS
 from core.split_unit_names import SPLIT_UNIT_NNMODELS, SPLIT_UNIT_NNLAYER
 from core.split_unit_names import SPLIT_UNIT_SDE  # lane w1189
+from core.split_unit_names import SPLIT_UNIT_MULTIGRID  # lane w1204
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -92,6 +93,7 @@ def _holds_rules(unit: Int) -> Bool:
       statfn                    the statistics' (metricsfn/rule_rows_samples.mojo)
       prepfn                    utils' and the preprocessing functions' (x_prep/rule_rows_utils.mojo)
       spectral                  sparse.linalg's (spectral/rule_rows_sparse.mojo)
+      multigrid                 the multigrid solve's (multigrid/rules_multigrid.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
       meta                      the sums of shards (training/rule_rows_shards.mojo), the conformal intervals'
@@ -126,7 +128,7 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_DENSITY or unit == SPLIT_UNIT_SURVIVAL or unit == SPLIT_UNIT_PHARMA
             or unit == SPLIT_UNIT_SERIES or unit == SPLIT_UNIT_CLUSTER or unit == SPLIT_UNIT_PREPSEL
             or unit == SPLIT_UNIT_KERNEL or unit == SPLIT_UNIT_PROB or unit == SPLIT_UNIT_NNMODELS
-            or unit == SPLIT_UNIT_NNLAYER or unit == SPLIT_UNIT_SDE)
+            or unit == SPLIT_UNIT_NNLAYER or unit == SPLIT_UNIT_SDE or unit == SPLIT_UNIT_MULTIGRID)
 
 
 def _names_a_class(name: String) -> Bool:

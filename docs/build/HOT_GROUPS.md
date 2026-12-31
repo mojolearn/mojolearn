@@ -765,6 +765,12 @@ THE STOCHASTIC SOLVERS (lane w1189, 2026-12-30), one unit appended: `sde`, the t
 (`sde/`). `optimize/stepper_call.mojo`, `stepper_field.mojo` and `rule_arguments.mojo`, what every solver over a caller's function shares,
 are compiled by optimize (the ordinary equations) and by sde: an edit of them rebuilds both. An edit under `sde/` rebuilds sde alone.
 
+ALGEBRAIC MULTIGRID (lane w1204, 2026-12-31), one unit appended: `multigrid`, the table `mojolearn.sparse.multigrid.v1` and its rule
+(`multigrid/`). An edit there rebuilds multigrid alone. The cycle is a node of a linear operator (`operators/words.mojo`, `steps.mojo`,
+`cells.mojo`, `device.mojo`, `host_run.mojo`), so an edit of the cycle rebuilds every unit that applies an operator: operators, spectral,
+linalgfn and multigrid. Products of sparse matrices and the coarsest level's pseudo-inverse are linalgfn's, a Krylov solve is
+spectral's, asked through their seams once a level or a call.
+
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
 

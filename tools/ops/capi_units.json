@@ -494,6 +494,10 @@
   {"unit": "sde", "root": "capi/split/unit_sde.mojo", "member_rows": [],
    "function_rows": ["sde/function_rows_sde.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "mojolearn.sde (lane w1189, 2026-12-30): the table mojolearn.sde.functions.v1 and the rule of its functions (sde/). A unit of its own so that an edit of a stochastic method, of the Brownian path or of its adjoint rebuilds this library and neither optimize (the ordinary equations' steps) nor random (the financial models' tuned paths); it asks no unit but through the rule door and answers none"}
+   "note": "mojolearn.sde (lane w1189, 2026-12-30): the table mojolearn.sde.functions.v1 and the rule of its functions (sde/). A unit of its own so that an edit of a stochastic method, of the Brownian path or of its adjoint rebuilds this library and neither optimize (the ordinary equations' steps) nor random (the financial models' tuned paths); it asks no unit but through the rule door and answers none"},
+  {"unit": "multigrid", "root": "capi/split/unit_multigrid.mojo", "member_rows": [],
+   "function_rows": ["multigrid/function_rows_multigrid.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "sparse.linalg's algebraic multigrid (lane w1204, 2026-12-31): the table mojolearn.sparse.multigrid.v1 and the rule of its solve (multigrid/). A unit of its own so that an edit of the setup or of the solve rebuilds this library and no solver; the cycle itself is a node of a linear operator, compiled by every unit that applies one. It asks linalgfn (decomposition/seam_sparse_product.mojo, seam_matrix_fn.mojo) and spectral (spectral/seam_sparse_linalg.mojo) and answers none"}
  ]
 }

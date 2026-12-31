@@ -56,6 +56,7 @@ from image.rule_rows_image import rule_rows_image
 from interpolate.rule_rows_interpolate import rule_rows_interpolate
 from mcrisk.rule_rows_mcrisk import rule_rows_mcrisk
 from sde.rule_rows_sde import rule_rows_sde
+from multigrid.rules_multigrid import rule_rows_multigrid
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_metrics import rule_rows_metrics
 from metricsfn.rule_rows_samples import rule_rows_samples
@@ -142,6 +143,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_laws(operation, ask, made):  # the distributions' (unit statfit, for the seven that hold their tables)
         return
     if rule_rows_samples(operation, ask, made):  # the statistics' (unit statfn)
+        return
+    if rule_rows_multigrid(operation, ask, made):  # the multigrid solve's (unit multigrid), before sparse.linalg's others
         return
     if rule_rows_sparse(operation, ask, made):  # sparse.linalg's (unit spectral)
         return

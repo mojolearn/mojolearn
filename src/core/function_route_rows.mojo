@@ -76,6 +76,8 @@ from interpolate.function_rows_interpolate import (
 )
 # lane w1188: sparse.linalg's linear operators (operators/operator_fn_entry.mojo; the operators unit)
 from operators.function_rows_operators import fn_operators_route_serves, fn_operators_route, FN_OPERATORS_ROUTE_TABLES
+# lane w1204: algebraic multigrid (multigrid/multigrid_fn_entry.mojo; the multigrid unit)
+from multigrid.function_rows_multigrid import fn_multigrid_route_serves, fn_multigrid_route, FN_MULTIGRID_ROUTE_TABLES
 # lane F3b: fft, decomposition functions
 from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
 # the FFT table (moved out of f3b unchanged by lane untangle2-map: the signal unit serves it)
@@ -395,6 +397,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_interpolate_route(table)
     if fn_operators_route_serves(table):  # lane w1188
         return fn_operators_route(table)
+    if fn_multigrid_route_serves(table):  # lane w1204
+        return fn_multigrid_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -423,4 +427,5 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES + ", "
         + FN_H5AD_ROUTE_TABLES + ", " + FN_SINGLE_CELL_ROUTE_TABLES + ", " + FN_VERIFY_COMMANDS_ROUTE_TABLES + ", "
         + FN_SPECIAL_ROUTE_TABLES + ", " + FN_LINEXT_ROUTE_TABLES + ", " + FN_DATASETS_ROUTE_TABLES + ", "
-        + FN_OPTIMIZE_SEARCH_ROUTE_TABLES + ", " + FN_INTERPOLATE_ROUTE_TABLES + ", " + FN_OPERATORS_ROUTE_TABLES)
+        + FN_OPTIMIZE_SEARCH_ROUTE_TABLES + ", " + FN_INTERPOLATE_ROUTE_TABLES + ", " + FN_OPERATORS_ROUTE_TABLES
+        + ", " + FN_MULTIGRID_ROUTE_TABLES)

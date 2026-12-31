@@ -38,14 +38,12 @@ CARE: once per node, output and set of shapes; the loops are over a call's argum
 State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark, RULE_EQ, RULE_LT
 from autograd.function_rule_parts import SPARSE_FIRST, SPARSE_NUMBERS, sparse_marker, sparse_turned
-from autograd.function_rule_steps import _counting, _formula
+from autograd.function_rule_steps import _counting, _formula, solve_reached as _reached, solve_status as _refuse_status
 from autograd.rule_family import RuleFamily
 from autograd.rule_text import rule_value_text
 from core.c_array_block import C_SPARSE_COO
-from core.member_dtypes import MEMBER_U32
-from core.native_json_value import (
-    JSON_NULL, JsonDoc, json_count, json_item, json_kind, json_member, json_number_int, json_parse,
-)
+from core.native_json_value import JSON_NULL, JsonDoc, json_kind, json_member, json_parse
+from operators.argument import operator_read, operator_written as _written, operator_there as _is_operator
 from operators.words import OperatorView, operator_admit, operator_args_count, operator_turned
 
 #: the rule of the operators' own functions; a solver's is sparse.linalg's (SPARSE_FIRST), which is asked again here where its A
@@ -62,15 +60,6 @@ def _document(arguments: String, mut doc: JsonDoc) raises -> Int:
     return json_parse(doc, raw)
 
 
-def _is_operator(doc: JsonDoc, node: Int) raises -> Bool:
-    """Whether an argument of a call is an operator's words: a uint32 array of one axis of the call's own."""
-    if json_member(doc, node, "@array") < 0:
-        return False
-    var code = json_member(doc, node, "@dtype")
-    var shape = json_member(doc, node, "@shape")
-    return code >= 0 and shape >= 0 and json_number_int(doc, code) == MEMBER_U32 and json_count(doc, shape) == 1
-
-
 def _has(doc: JsonDoc, root: Int, key: String) -> Bool:
     """Whether the call gives argument `key` something other than None."""
     var node = json_member(doc, root, key)
@@ -84,14 +73,6 @@ def operator_given(arguments: String) raises -> Bool:
     var doc = JsonDoc()
     var root = _document(arguments, doc)
     return _is_operator(doc, json_member(doc, root, "A"))
-
-
-def _written(words: List[UInt32]) -> String:
-    """An operator's words as the argument of a call."""
-    var text = String("{\"@array\": [")
-    for k in range(len(words)):  # small-loop(the operator's words, once a binding)
-        text += (String(", ") if k > 0 else String("")) + String(Int(words[k]))
-    return text + "], \"@dtype\": " + String(MEMBER_U32) + ", \"@shape\": [" + String(len(words)) + "]}"
 
 
 struct _Operator(Movable):
@@ -112,12 +93,8 @@ struct _Operator(Movable):
         self.numbers = 0
         if not self.given:
             return
-        var items = json_member(doc, node, "@array")
-        var count = json_count(doc, items)
-        var words = List[UInt32](capacity=count)
-        for k in range(count):  # small-loop(the operator's words, once a binding)
-            words.append(UInt32(json_number_int(doc, json_item(doc, items, k))))
-        var view = operator_admit(Int(words.unsafe_ptr()), count, who, what)
+        var words = operator_read(doc, node)
+        var view = operator_admit(Int(words.unsafe_ptr()), len(words), who, what)
         self.rows = view.rows
         self.cols = view.cols
         self.numbers = operator_args_count(view)
@@ -169,15 +146,6 @@ struct _Side(Movable):
             words += String(", \"damp\": ") + String(damp)
         var made = p.call(name, feeds, words, [self.a.rows if turned else self.a.cols])
         return _reached(p, made, String("eq(i,3)+eq(i,6)+eq(i,7)"))
-
-
-def _reached(mut p: RuleProgram, solved: Int, fails: String) raises -> Int:
-    """The answer of a solve of the backward, no number where its status `i` says it stopped short (`fails` not 0)."""
-    var status = p.output(solved, 1, List[Int]())
-    var word = p.reshape(p.values(status, True), [1])
-    var bad = _formula(p, fails, [String("i")], [word], List[String]())[0]
-    var good = p.sub(p.number(bad, Float32(1)), bad)
-    return p.div(solved, good)
 
 
 def _settings(call: RuleCall) raises -> String:
@@ -269,13 +237,6 @@ def _products(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises 
         var pulled = side.pulled(r.backward, g if turned else x, x if turned else g)
         r.give(args_at, pulled)
     return True
-
-
-def _refuse_status(mut r: RuleBuild, fails: String) raises -> Int:
-    """The guard's flag of a solver's own status (its output 1)."""
-    var status = r.guard.output(r.n, 1, List[Int]())
-    var word = r.guard.reshape(r.guard.values(status, True), [1])
-    return _formula(r.guard, fails, [String("i")], [word], List[String]())[0]
 
 
 def _system(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> Bool:
