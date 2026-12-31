@@ -90,12 +90,15 @@ from autograd.rankn import ShapeN
 #:                   RULE_OP_FAILED)
 #:   RULE_T_WARNED   a call that left a warning may not meet it (RULE_OP_UNMET; a matrix equation that moved eigenvalues)
 #:   RULE_T_MOVES    (RULE_OP_MEMBER) a forward of the layer class moves what the layer holds
+#:   RULE_T_LINES    beside RULE_T_VALUES: a tensor with an axis given for a value is a LINE of numbers even where it holds one
+#:                   (the frequencies of a response: a lone number there is a count of them); without it one element is a number
 comptime RULE_T_PAIRS = 1
 comptime RULE_T_PARTS = 2
 comptime RULE_T_VALUES = 4
 comptime RULE_T_SOLVER = 8
 comptime RULE_T_WARNED = 16
 comptime RULE_T_MOVES = 32
+comptime RULE_T_LINES = 64
 
 #: what a method has to do with a layer's kept values (RULE_OP_MEMBER's `number`; autograd/ops_api.mojo `_function_plan`):
 #: the node's gradient reads the state at its backward; the node replaces what a backward reads; the node is a keeping
