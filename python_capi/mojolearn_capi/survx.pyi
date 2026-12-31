@@ -86,6 +86,12 @@ class CauseSpecificCoxFitter(_SavedEstimator):
     """Coefficients of every cause's model."""
     standard_errors_: NDArray
     """Their standard errors."""
+    baseline_hazard_: NDArray
+    """Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means)."""
+    norm_mean_: NDArray
+    """Column means of the rows."""
+    baseline_timeline_: NDArray
+    """The rows' unique times, the default times of predict_cumulative_incidence."""
     n_samples_: int
     """Number of subjects."""
     n_features_in_: int

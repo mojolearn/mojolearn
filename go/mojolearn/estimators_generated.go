@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1015109767321762753
+const schemaHash int64 = 66968997120585019
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -23333,6 +23333,11 @@ func (e *FrozenEstimator) Fit(x, y Array, opts ...CallOption) error {
 	return errOf(modelOf(e).fit(frozenEstimatorFitMethod, x, y, opts))
 }
 
+// Estimator returns the fitted attribute estimator_: The fitted estimator it holds. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *FrozenEstimator) Estimator() (Outputs, error) {
+	return modelOf(e).AttributeResult("estimator_")
+}
+
 var frozenEstimatorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var frozenEstimatorPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var frozenEstimatorPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 42, takesY: false, noX: false, result: false}
@@ -23342,7 +23347,7 @@ var frozenEstimatorInverseTransformMethod = &methodInfo{name: "inverse_transform
 var frozenEstimatorScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var frozenEstimatorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var frozenEstimatorInfo = &estimatorInfo{name: "FrozenEstimator", params: paramsOf[FrozenEstimatorParams], wrap: wrapAs[FrozenEstimator], fit: frozenEstimatorFitMethod, methods: []*methodInfo{frozenEstimatorFitMethod, frozenEstimatorPredictMethod, frozenEstimatorPredictProbaMethod, frozenEstimatorPredictLogProbaMethod, frozenEstimatorDecisionFunctionMethod, frozenEstimatorTransformMethod, frozenEstimatorInverseTransformMethod, frozenEstimatorScoreSamplesMethod, frozenEstimatorScoreMethod}, attributes: []string{"classes_", "n_features_in_"}}
+var frozenEstimatorInfo = &estimatorInfo{name: "FrozenEstimator", params: paramsOf[FrozenEstimatorParams], wrap: wrapAs[FrozenEstimator], fit: frozenEstimatorFitMethod, methods: []*methodInfo{frozenEstimatorFitMethod, frozenEstimatorPredictMethod, frozenEstimatorPredictProbaMethod, frozenEstimatorPredictLogProbaMethod, frozenEstimatorDecisionFunctionMethod, frozenEstimatorTransformMethod, frozenEstimatorInverseTransformMethod, frozenEstimatorScoreSamplesMethod, frozenEstimatorScoreMethod}, attributes: []string{"classes_", "n_features_in_", "estimator_"}}
 
 // GEE is Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
 //
@@ -61802,12 +61807,27 @@ func (e *CauseSpecificCoxFitter) StandardErrors() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "standard_errors_")
 }
 
+// BaselineHazard returns the fitted attribute baseline_hazard_: Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means).
+func (e *CauseSpecificCoxFitter) BaselineHazard() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "baseline_hazard_")
+}
+
+// NormMean returns the fitted attribute norm_mean_: Column means of the rows.
+func (e *CauseSpecificCoxFitter) NormMean() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "norm_mean_")
+}
+
+// BaselineTimeline returns the fitted attribute baseline_timeline_: The rows' unique times, the default times of predict_cumulative_incidence.
+func (e *CauseSpecificCoxFitter) BaselineTimeline() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "baseline_timeline_")
+}
+
 // Fitters returns the fitted attribute fitters_: Cause -> its fitted Cox model. Python's dict keyed by causes_.
 func (e *CauseSpecificCoxFitter) Fitters() (map[int64]Estimator, error) {
 	return keyedStates[int64](modelOf(e), "fitters_")
 }
 
-var causeSpecificCoxFitterInfo = &estimatorInfo{name: "CauseSpecificCoxFitter", params: paramsOf[CauseSpecificCoxFitterParams], wrap: wrapAs[CauseSpecificCoxFitter], fit: causeSpecificCoxFitterFitMethod, methods: []*methodInfo{causeSpecificCoxFitterFitMethod, causeSpecificCoxFitterPredictCumulativeIncidenceMethod}, attributes: []string{"causes_", "params_", "standard_errors_", "n_samples_", "n_features_in_", "fitters_"}}
+var causeSpecificCoxFitterInfo = &estimatorInfo{name: "CauseSpecificCoxFitter", params: paramsOf[CauseSpecificCoxFitterParams], wrap: wrapAs[CauseSpecificCoxFitter], fit: causeSpecificCoxFitterFitMethod, methods: []*methodInfo{causeSpecificCoxFitterFitMethod, causeSpecificCoxFitterPredictCumulativeIncidenceMethod}, attributes: []string{"causes_", "params_", "standard_errors_", "baseline_hazard_", "norm_mean_", "baseline_timeline_", "n_samples_", "n_features_in_", "fitters_"}}
 
 // WeibullAFTFitter is Weibull accelerated failure time regression.
 //
