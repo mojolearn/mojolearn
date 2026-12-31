@@ -495,7 +495,6 @@ dmd.rdmd_fit	owed	dmd_fit's: the sketch's basis spans the snapshots' range, and 
 dmd.spdmd_fit	owed	dmd_fit's in modes and eigenvalues; the amplitudes kept move as least squares on them do, the zeros held
 # ---- functions: a controlled equation's model
 cde.neural_cde_init	draw	weights drawn by a seed
-cde.neural_cde_fit	owed	the last weights move with the paths, the targets and the first weights through every step of AdamW: each step's derivative holds the loss's second derivative in the weights
 # ---- functions: the identification of dynamics
 sindy.model_program	text	a model written as a program: with coefficients_as_args=True the solver that runs it differentiates in the coefficients
 # ---- functions: polynomial chaos expansions (what has a gradient: values, projections, regressions, statistics, percentiles, the joint maps)

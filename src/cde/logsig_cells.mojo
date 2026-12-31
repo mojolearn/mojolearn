@@ -169,7 +169,8 @@ def _remainder(m: Int, tensor: Int, dst: FPtr):
     """dst, which holds x r_(m+1), becomes r_m."""
     for u in range(tensor):
         dst[unsafe_offset=u] = -dst[unsafe_offset=u]
-    dst[unsafe_offset=0] = pk_a(dst[unsafe_offset=0], pk_q(Float32(1), Float32(Int32(m))))
+    var part = pk_q(Float32(1), Float32(Int32(m)))
+    dst[unsafe_offset=0] = pk_a(dst[unsafe_offset=0], part)
 
 
 struct WindowLogs(CdeCell):

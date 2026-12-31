@@ -971,8 +971,9 @@ def attach_objects(gen, functions, module, rows, where):
       stands_for {"array", "with"?, "all_languages"?} (lanes w805 and w813, one key since their merge, lane w823; lane
                  w813 wrote it "given"): the held array that stands for the object where a function's array argument is
                  given the object itself (stats.truncate(X, 0); minimize(hess_strategy=BFGS(...))), and the values `with`
-                 that go with it (CensoredData as fit's data says censored=True). `object_stand_ins` checks it and says
-                 which languages convert
+                 that go with it (CensoredData as fit's data says censored=True); a value {"held": name} is another array
+                 the object holds (a control path's knots go with its coefficients: cde.cdeint(X, ...), lane w1311).
+                 `object_stand_ins` checks it and says which languages convert
       ready      true (lane w1232a): the module holds the object itself, scipy.odr.unilinear; a method's `remembers`: the last
                  answer that a later method goes on from, scipy.odr's ODR.run and restart (OBJECT_KEYS, OBJECT_METHOD_KEYS)
       (a method's `returns`: of an `in_place` one in Python, "self" or the held name the reference answers: ode.integrate's
@@ -1209,9 +1210,13 @@ def object_stand_ins(gen, row, kind, record, always, at):
         array = stands.get("array") if formed else None
         whole = array in always and array not in kind["values"]
         everywhere = formed and "all_languages" in stands
-        if not formed or not (array in kind["arrays"] or whole) or (everywhere and (not whole or stands.get("with"))):
-            gen.problem(at, "stands_for is {\"array\": a held array, \"with\"?: {an argument: a value}, \"all_languages\"?: "
-                            "true (then of an array its fit makes or its constructor always takes, with nothing)}")
+        # (lane w1311: what goes with it that is an array of the object's own, always held and no value)
+        beside = [v for v in ((stands.get("with") or {}) if formed else {}).values() if isinstance(v, dict)]
+        astray = [v for v in beside if set(v) != {"held"} or v["held"] not in always or v["held"] in kind["values"]]
+        if not formed or astray or not (array in kind["arrays"] or whole) or (everywhere and (not whole or stands.get("with"))):
+            gen.problem(at, "stands_for is {\"array\": a held array, \"with\"?: {an argument: a value, or {\"held\": an array "
+                            "that is always held}}, \"all_languages\"?: true (then of an array its fit makes or its "
+                            "constructor always takes, with nothing)}")
         else:
             record["stands_for"] = {"array": array, "with": dict(stands.get("with") or {}), "all_languages": everywhere}
     taken = set()

@@ -15,7 +15,7 @@ is wanted. A step that asked what its tape does not answer is run again: args' p
 
 One thread; the caller's words only; float32; no allocation, no state."""
 from checks.numerics import _nd_nan
-from cde.solve_body import cd_a, cd_b, cd_c, cd_control, cd_inputs, cd_matrix, cd_piece
+from cde.solve_body import cd_a, cd_b, cd_c, cd_control, cd_inputs, cd_matrix, cd_piece, cd_slope
 from cde.words import (
     CC_T0, CDE_FIXED, CD_FAILED, CD_PULLED, CI_REPORT, CI_ROW, CI_STATE, CI_TAKEN, CP_ASKS, CP_ASK_D, CP_ASK_ROOM, CP_ASK_ROWS, CP_AT_ASK,
     CP_AT_BARS, CP_AT_BEFORE, CP_AT_CARRY, CP_AT_DX, CP_AT_F, CP_AT_LAM, CP_AT_NEW, CP_AT_THETA, CP_AT_X, CP_AT_XB, CP_AT_ZB, CP_C, CP_F,
@@ -33,7 +33,7 @@ from usermodel.words import UH_OUT
 
 
 @always_inline
-def _zero(ws: FPtr, at: Int, count: Int):
+def cd_zero(ws: FPtr, at: Int, count: Int):
     for e in range(count):
         ws[unsafe_offset=at + e] = Float32(0)
 
@@ -44,26 +44,31 @@ def _add(ws: FPtr, src: Int, dst: Int, count: Int):
         ws[unsafe_offset=dst + e] = pk_a(ws[unsafe_offset=dst + e], ws[unsafe_offset=src + e])
 
 
-def _slope_back[ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, t: Float32, bar: Int):
-    """The gradient ws[bar ..] in the slope evaluated at the time t and the state CP_AT_X: that in the state into CP_AT_ZB; args' and the
-    piece's parts are added to CP_AT_THETA and CP_AT_XB."""
+def cd_slope_back[ASKS: Bool, VALUE: Bool](prm: FPtr, spec: IPtr, ws: FPtr, t: Float32, state_at: Int, bar: Int, slope_at: Int):
+    """The gradient ws[bar ..] in the slope evaluated at the time t and the state ws[state_at ..]: that in the state into CP_AT_ZB; args' and
+    the piece's parts are added to CP_AT_THETA and CP_AT_XB. VALUE: the slope itself into ws[slope_at ..] too."""
     var n = cp(spec, CP_N)
     var c = cp(spec, CP_C)
     var k = cp(spec, CP_K)
     var zb = cp(spec, CP_AT_ZB)
-    _zero(ws, zb, n)
+    cd_zero(ws, zb, n)
     var reached = False
     for i in range(n):
         reached = reached or ws[unsafe_offset=bar + i] != Float32(0)  # (true of a NaN)
-    if not reached:
-        return
-    var state = ws.unsafe_offset(cp(spec, CP_AT_X))
+    comptime if not VALUE:
+        if not reached:
+            return
+    var state = ws.unsafe_offset(state_at)
     var scr_at = cp(spec, CP_AT_F)
     var dx = cp(spec, CP_AT_DX)
     cd_control(spec, ws, t)
     var wants_x = cp(spec, CP_X_BAR) != 0
-    if not ASKS or wants_x:
+    if VALUE or not ASKS or wants_x:
         var v = cd_matrix[ASKS](prm, spec, ws, state, t)
+        comptime if VALUE:
+            cd_slope(spec, ws, v, slope_at)
+            if not reached:
+                return
         if wants_x:
             var xb = cp(spec, CP_AT_XB)
             var f = pk_s(t, ws[unsafe_offset=W_PIECE_T])
@@ -95,7 +100,7 @@ def _slope_back[ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, t: Float32, bar: In
         var o = um_header(plan, UH_OUT)
         if o < 0:  # (f's answer is one of its constants)
             return
-        _zero(ws, given, cp(spec, CP_F_SLOTS))
+        cd_zero(ws, given, cp(spec, CP_F_SLOTS))
         for i in range(n):
             for j in range(c):
                 ws[unsafe_offset=given + o + i * c + j] = pk_m(ws[unsafe_offset=bar + i], ws[unsafe_offset=dx + j])
@@ -105,10 +110,9 @@ def _slope_back[ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, t: Float32, bar: In
 
 
 @always_inline
-def _spread(prm: FPtr, spec: IPtr, ws: FPtr, piece: Int, x_bar: FPtr):
-    """The step's gradient in its piece, CP_AT_XB, into the path's own."""
+def cd_spread(prm: FPtr, spec: IPtr, ws: FPtr, xb: Int, piece: Int, x_bar: FPtr):
+    """The gradient ws[xb ..] in a piece's b, 2c and 3d, added to the path's own."""
     var c = cp(spec, CP_C)
-    var xb = cp(spec, CP_AT_XB)
     if cp(spec, CP_LINEAR) != 0:
         var wide = prm[unsafe_offset=cp(spec, CP_WIDTHS) + piece]
         for j in range(c):
@@ -154,8 +158,8 @@ def _step_back[M: Int, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, kept: FPtr, 
     comptime if ASKS:
         for e in range(k):
             ws[unsafe_offset=cp(spec, CP_AT_BEFORE) + e] = ws[unsafe_offset=theta + e]
-    _zero(ws, cp(spec, CP_AT_XB), 3 * cp(spec, CP_C))
-    _zero(ws, bars, cp(spec, CP_ROWS) * n)
+    cd_zero(ws, cp(spec, CP_AT_XB), 3 * cp(spec, CP_C))
+    cd_zero(ws, bars, cp(spec, CP_ROWS) * n)
     for i in range(n):
         var own = ws[unsafe_offset=lam + i]
         ws[unsafe_offset=new + i] = pk_a(own, given[unsafe_offset=answer * n + i]) if answer >= 0 else own
@@ -183,7 +187,7 @@ def _step_back[M: Int, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, kept: FPtr, 
                 var part = cd_b[M](prm, tab, j) if last else cd_a[M](prm, tab, s, j)
                 acc = pk_fma(part, slopes[unsafe_offset=j * n + i], acc)
             _stage_state(kept, ws, state, n, h, i, acc)
-        _slope_back[ASKS](prm, spec, ws, ts, bars + s * n)
+        cd_slope_back[ASKS, False](prm, spec, ws, ts, state, bars + s * n, 0)
         _add(ws, zb, new, n)
         if last:
             continue
@@ -201,7 +205,7 @@ def _step_back[M: Int, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, kept: FPtr, 
         ws[unsafe_offset=lam + i] = ws[unsafe_offset=new + i]
         ws[unsafe_offset=carry + i] = ws[unsafe_offset=bars + i] if passes else Float32(0)
     if cp(spec, CP_X_BAR) != 0:
-        _spread(prm, spec, ws, piece, x_bar)
+        cd_spread(prm, spec, ws, cp(spec, CP_AT_XB), piece, x_bar)
     return True
 
 
@@ -230,9 +234,9 @@ def cd_pull[M: Int, ASKS: Bool](x: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IP
                 args_bar[unsafe_offset=e] = fill
             iw[unsafe_offset=CI_STATE] = Int32(CD_PULLED)
             return
-        _zero(ws, cp(spec, CP_AT_LAM), n)
-        _zero(ws, cp(spec, CP_AT_CARRY), n)
-        _zero(ws, theta, k)
+        cd_zero(ws, cp(spec, CP_AT_LAM), n)
+        cd_zero(ws, cp(spec, CP_AT_CARRY), n)
+        cd_zero(ws, theta, k)
         ws[unsafe_offset=W_PIECE] = int_word(1 << 30)  # (no piece's number: the first step loads its own)
         iw[unsafe_offset=CI_ROW] = iw[unsafe_offset=CI_TAKEN] - Int32(1)
     if Int(iw[unsafe_offset=CI_STATE]) == CD_PULLED:
