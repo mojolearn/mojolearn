@@ -36,6 +36,7 @@ from core.device_write import on_device
 from optimize.fn_shared import opt_ran_on_cpu
 from optimize.lent_parts import I_DTYPE, LentParts
 from optimize.row_answers import RowAnswers
+from optimize.asked_programs import AskedOne, asked_calls, asked_plan  # lane w1253: a program that calls the library
 from optimize.linalg_body import opt_abs
 from optimize.open_root_body import (
     NF_LEN, NF_RTOL, NF_TOL, NF_X1, NQ_HAS2, NQ_HAS_X1, NQ_LEN, NQ_MAXITER, NQ_OWN, NQ_OWN2, NQ_PLAN, NQ_SECOND,
@@ -128,6 +129,8 @@ def _plan_of(handle: Int, name: String, where: String, args: List[Float32]) rais
     if handle == 0:
         raise Error("TypeError: " + where + ": no function: give " + name + ", a mojolearn.optimize.UserObjective over a "
                     + "saved mojolearn.ops program of one variable")
+    if asked_calls(handle):
+        return asked_plan(1, 1)  # lane w1253: it calls the library: replayed (optimize/asked_programs.mojo), its sizes checked there
     var plan = opt_with_args(opt_objective_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective"), args,
                              where)
     var d = um_plan_header(plan, UH_D)
@@ -150,7 +153,9 @@ def _words(l: List[Float32]) -> _U:
 def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """scipy/optimize/_minimize.py `minimize_scalar`, in its order."""
     var where = opt_where("minimize_scalar")
-    var plan = _plan_of(q[unsafe_offset=_I_FUN], "fun", where, opt_args(a, q, f, I_ARGS))
+    var args = opt_args(a, q, f, I_ARGS)
+    var plan = _plan_of(q[unsafe_offset=_I_FUN], "fun", where, args)
+    var asks = asked_calls(q[unsafe_offset=_I_FUN])  # lane w1253: once a call; the evaluator is chosen here
     var method = q[unsafe_offset=_I_METHOD]
     if method < 0:
         method = _BRENT if a[unsafe_offset=1] == 0 else _BOUNDED
@@ -213,9 +218,13 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
             raise Error("ValueError: Optimization bounds must be finite scalars.")
         if b[unsafe_offset=0] > b[unsafe_offset=1]:
             raise Error("ValueError: The lower bound exceeds the upper bound.")
-        if there:
+        if asks:
+            var asked = AskedOne(q[unsafe_offset=_I_FUN], "fun", args, where)
+            opt_scalar_bounded(asked, b[unsafe_offset=0], b[unsafe_offset=1], Float32(xtol), maxiter, r)
+            asked.finish()
+        elif there:
             var dev = OneFn[HOST_RAN_REPORTS](plan, plan, plan, False, False, False, False, _words(failed))
-            opt_scalar_bounded(dev, b[unsafe_offset=0], b[unsafe_offset=1], Float32(xtol), maxiter, r)
+            opt_scalar_bounded(dev,b[unsafe_offset=0], b[unsafe_offset=1], Float32(xtol), maxiter, r)
         else:
             opt_scalar_bounded(fun, b[unsafe_offset=0], b[unsafe_offset=1], Float32(xtol), maxiter, r)
     else:
@@ -238,7 +247,14 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
                 if not (p0 < p1 and p1 < p2):
                     raise Error("ValueError: Bracketing values (xa, xb, xc) do not fulfill this requirement: "
                                 + "(xa < xb) and (xb < xc)")
-        if there:
+        if asks:
+            var asked = AskedOne(q[unsafe_offset=_I_FUN], "fun", args, where)
+            if method == _GOLDEN:
+                opt_scalar_min[AskedOne, True](asked, points, p0, p1, p2, Float32(xtol), maxiter, r)
+            else:
+                opt_scalar_min[AskedOne, False](asked, points, p0, p1, p2, Float32(xtol), maxiter, r)
+            asked.finish()
+        elif there:
             var dev = OneFn[HOST_RAN_REPORTS](plan, plan, plan, False, False, False, False, _words(failed))
             if method == _GOLDEN:
                 opt_scalar_min[OneFn[HOST_RAN_REPORTS], True](dev, points, p0, p1, p2, Float32(xtol), maxiter, r)
@@ -319,10 +335,10 @@ def _bracket_checks(xtol: Float64, rtol: Float64, maxiter: Int) raises:
         raise Error("ValueError: maxiter must be >= 0" + (String("") if maxiter < 0 else String(" (at most 16777216)")))
 
 
-def _solve_bracket(plan: List[Float32], method: Int, lo: Float32, hi: Float32, xtol: Float64, rtol: Float64,
-                   maxiter: Int, mut r: List[Float32], k: Int = 1) raises:
+def _solve_bracket(plan: List[Float32], handle: Int, args: List[Float32], where: String, method: Int, lo: Float32,
+                   hi: Float32, xtol: Float64, rtol: Float64, maxiter: Int, mut r: List[Float32], k: Int = 1) raises:
     """One bracketing solve into r (RR_*); a pair of ends without a sign change is refused in scipy's words. `k`:
-    toms748's."""
+    toms748's. `handle`, `args`: f's, read again only where its program calls the library (lane w1253)."""
     _bracket_checks(xtol, rtol, maxiter)
     if method == ROOT_TOMS748:
         if maxiter < 1:
@@ -338,7 +354,12 @@ def _solve_bracket(plan: List[Float32], method: Int, lo: Float32, hi: Float32, x
     var slots = 2 * um_plan_header(plan, UH_SLOTS)
     var scr = List[Float32](length=slots + 1, fill=Float32(0))
     var fun = _ProgramFn(_words(plan), _words(scr), _words(scr).unsafe_offset(slots))
-    if _data_there(plan):  # lane w996: a program that holds data, on the library's column (optimize/one_device.mojo)
+    if asked_calls(handle):  # lane w1253: a program that calls the library, replayed (optimize/asked_programs.mojo)
+        var asked = AskedOne(handle, "f", args, where)
+        root_bracketed(asked, method, lo, hi, Float32(xtol), Float32(rtol), maxiter, k,
+                       _words(r).unsafe_origin_cast[MutAnyOrigin]())
+        asked.finish()
+    elif _data_there(plan):  # lane w996: a program that holds data, on the library's column (optimize/one_device.mojo)
         var failed = List[Float32](length=1, fill=Float32(0))
         var dev = OneFn[HOST_RAN_REPORTS](plan, plan, plan, False, False, False, False, _words(failed))
         root_bracketed(dev, method, lo, hi, Float32(xtol), Float32(rtol), maxiter, k,
@@ -428,7 +449,7 @@ def _root_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         if f5_count(opt_shape(q, 0)) < 2:
             raise Error("ValueError: " + where + ": bracket must hold two numbers")
         var b = _U(unsafe_from_address=a[unsafe_offset=0])
-        _solve_bracket(plan, method, b[unsafe_offset=0], b[unsafe_offset=1], xtol, rtol, maxiter, r)
+        _solve_bracket(plan, q[unsafe_offset=_I_FUN], args, where, method, b[unsafe_offset=0], b[unsafe_offset=1], xtol, rtol, maxiter, r)
     else:
         if not has_x0:
             raise Error("ValueError: x0 must not be None for " + _method_name(method))
@@ -475,15 +496,16 @@ def _root_results(r: List[Float32], method: Int, own_slope: Bool, mut fields: Li
 def _bracket_root(name: String, method: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """`brentq` and `bisect`: the root, or scipy's errors (a NaN value; no convergence with disp)."""
     var where = opt_where(name)
-    var plan = _plan_of(q[unsafe_offset=_I_FUN], "f", where, opt_args(a, q, f, I_ARGS))
-    var r = List[Float32](length=RR_LEN, fill=Float32(0))
+    var args = opt_args(a, q, f, I_ARGS)
+    var plan = _plan_of(q[unsafe_offset=_I_FUN], "f", where, args)
+    var r =List[Float32](length=RR_LEN, fill=Float32(0))
     var maxiter = q[unsafe_offset=_I_MAXITER]
     var notices = List[String]()
     var k = q[unsafe_offset=_I_K] if method == ROOT_TOMS748 else 1
     if k > _TOMS_K_MOST:  # scipy's warning, and its cap
         k = _TOMS_K_MOST
         notices.append("toms748: Overriding k: ->" + String(k))
-    _solve_bracket(plan, method, Float32(f[unsafe_offset=_F_X0]), Float32(f[unsafe_offset=_F_X1]), f[unsafe_offset=_F_XTOL], f[unsafe_offset=_F_RTOL], maxiter, r, k)
+    _solve_bracket(plan, q[unsafe_offset=_I_FUN], args, where, method, Float32(f[unsafe_offset=_F_X0]), Float32(f[unsafe_offset=_F_X1]), f[unsafe_offset=_F_XTOL], f[unsafe_offset=_F_RTOL], maxiter, r, k)
     _ = len(plan)
     if Int(r[RR_FLAG]) == RF_VALUE:
         raise Error("ValueError: " + _nan_text(r[RR_X]))
@@ -539,7 +561,13 @@ def _solve_open(plan: List[Float32], q: F5IntPtr, method: Int, where: String, x0
     if has2:
         d2 = _plan_of(q[unsafe_offset=_I_FPRIME2], "fprime2", where, args)
         slots = max(slots, um_plan_header(d2, UH_SLOTS))
-    var a = List[Float32](length=NF_LEN, fill=Float32(0))
+    # lane w1253: once a call. Where one of the call's programs calls the library, each of them is replayed
+    if (asked_calls(q[unsafe_offset=_I_FUN]) or (method != ROOT_SECANT and not own and asked_calls(q[unsafe_offset=_I_FPRIME]))
+            or (has2 and asked_calls(q[unsafe_offset=_I_FPRIME2]))):
+        r = _open_asked(q, method, where, x0, count, x1, has_x1, Float32(tol), Float32(rtol), maxiter, args, own, own2, has2,
+                        kept)
+        return
+    var a =List[Float32](length=NF_LEN, fill=Float32(0))
     a[NF_TOL] = Float32(tol)
     a[NF_RTOL] = Float32(rtol)
     a[NF_X1] = x1
@@ -592,6 +620,45 @@ def _open_one(plan: List[Float32], d: List[Float32], d2: List[Float32], method: 
                                                     _words(point).unsafe_origin_cast[MutAnyOrigin](), into)
     one_check(failed, where)
     _ = len(point)
+    return r^
+
+
+def _open_asked(q: F5IntPtr, method: Int, where: String, x0: Int, count: Int, x1: Float32, has_x1: Bool, tol: Float32,
+                rtol: Float32, maxiter: Int, args: List[Float32], own: Bool, own2: Bool, has2: Bool,
+                mut kept: RowAnswers) raises -> List[Float32]:
+    """newton, halley or secant where a program calls the library (lane w1253): the bodies `_open_one` runs, over the
+    replayed programs (optimize/asked_programs.mojo `AskedOne`), RR_LEN result words a start. The starts one after another:
+    an evaluation is a call of the library, and the library runs one call at a time. `kept.there`: the starts lie on the
+    device; the chains are chosen on the host, so they come home once (counted), and the rows go back to where the answer
+    stays."""
+    var starts = List[Float32]()
+    if kept.there:
+        starts = lent_home(x0, count)
+    else:
+        starts.extend(Span(unsafe_ptr=_U(unsafe_from_address=x0), length=count))
+    var r = List[Float32](length=count * RR_LEN, fill=Float32(0))
+    var point = List[Float32](length=3, fill=Float32(0))
+    var slope = q[unsafe_offset=_I_FPRIME] if method != ROOT_SECANT and not own else 0
+    var asked = AskedOne(q[unsafe_offset=_I_FUN], "f", args, where, own and method != ROOT_SECANT, slope, own2,
+                         q[unsafe_offset=_I_FPRIME2] if has2 else 0)
+    for t in range(count):  # driver-loop: over the starts (each a chain of calls of the library)
+        var into = _words(r).unsafe_offset(t * RR_LEN).unsafe_origin_cast[MutAnyOrigin]()
+        if method == ROOT_SECANT:
+            root_secant(asked, starts[t], x1, has_x1, tol, rtol, maxiter, into)
+        elif method == ROOT_HALLEY:
+            root_newton[AskedOne, True](asked, starts[t], tol, rtol, maxiter,
+                                        _words(point).unsafe_origin_cast[MutAnyOrigin](), into)
+        else:
+            root_newton[AskedOne, False](asked, starts[t], tol, rtol, maxiter,
+                                         _words(point).unsafe_origin_cast[MutAnyOrigin](), into)
+    asked.finish()
+    _ = len(point)
+    if kept.there:
+        var one = List[Float32](length=1, fill=Float32(0))
+        var none = List[Int32](length=1, fill=Int32(0))
+        var s = SearchRun[HOST_RAN_REPORTS](one^, none^, count * RR_LEN, 1, 1, 1)
+        s.write(0, r)
+        kept.hold(s)
     return r^
 
 

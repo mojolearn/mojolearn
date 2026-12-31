@@ -31,6 +31,7 @@ from optimize.scalar_body import (
 )
 from optimize.open_root_body import OptProgramFn
 from optimize.fn_shared import opt_ran_on_cpu
+from optimize.asked_programs import AskedOne, asked_calls  # lane w1253
 from optimize.one_device import OneFn, one_check, one_holds_data  # lane w996
 from optimize.scalar_fn_entry import _BOUNDED, _BRENT, _GOLDEN, _ONE_NUMBER, _plan_of, _words
 from optimize.search_request import (
@@ -402,7 +403,12 @@ def bracket_run[DEVICE: Bool](call: SearchCall) raises:
     var fun = OptProgramFn(_words(plan), _words(scr), _words(scr).unsafe_offset(slots))
     var flag = 0
     var failed = List[Float32](length=1, fill=Float32(0))
-    if DEVICE and one_holds_data(plan):
+    if asked_calls(call.q[unsafe_offset=S_FUN]):  # lane w1253: a program that calls the library, replayed; one test a call
+        var asked = AskedOne(call.q[unsafe_offset=S_FUN], "func", call.args(), call.where)
+        flag = opt_bracket(asked, Float32(call.f[unsafe_offset=0]), Float32(call.f[unsafe_offset=1]), _words(r).unsafe_origin_cast[MutAnyOrigin](),
+                           Float32(call.f[unsafe_offset=2]), call.q[unsafe_offset=_I_MAXITER])
+        asked.finish()
+    elif DEVICE and one_holds_data(plan):
         # lane w996: a program that holds data is evaluated on the library's column (optimize/one_device.mojo), the
         # same body over it; was every evaluation in one host thread, with a notice
         var dev = OneFn[DEVICE](plan, plan, plan, False, False, False, False, _words(failed))
