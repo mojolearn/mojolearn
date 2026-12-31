@@ -677,8 +677,7 @@ struct _TablesDevice(HullExec, Movable):
     def set_int(mut self, at: Int, value: Int) raises:
         var one = self.i32.create_sub_buffer[DType.int32](at, 1)
         self.ctx.enqueue_memset(one, Int32(value))
-        self.ctx.synchronize()
-        _ = one^
+        _ = one^  # a view: the arena is the run's, and the read that follows waits
 
     def leave(mut self, at: Int, count: Int, word: Int) raises:
         """`ints` that stay on the device: into the slot the hand-off word names (core/fold_x_device.mojo). Waits."""
