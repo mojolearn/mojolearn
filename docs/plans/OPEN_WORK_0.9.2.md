@@ -2446,7 +2446,9 @@ core.
 
 Everything below is "written, audited by reading, merged into the one batch" unless it says otherwise. Nothing in
 the batch has been compiled or run; the last compiled and fully green commit is 50f1aabacc (CPU, 1,016 of 1,016).
-The running handoff is docs/handoffs/HANDOFF_2026-12-31.md.
+The running handoff is `~/mojolearn-evidence/HANDOFF_2026-12-31.md` (handoffs are not kept in the repo:
+docs/handoffs/README.md); its full text is also the body of the commit that added this sentence
+(`git show -s --format=%b ':/Record the December 31 Mojolearn integration handoff'`).
 
 | Area | State | What decides it next |
 |---|---|---|
