@@ -229,6 +229,18 @@ end
         ML.Conformal.adaptive_conformal_interval(typed_array(1, 0), typed_array(1, 10); gamma = 0.5, window = 2)
         check(last_call(), [("function conformal.adaptive_conformal_interval", String[]), ("array y_true", String["rank=1", "shape=3", "sum=6"]), ("array y_pred", String["rank=1", "shape=3", "sum=36"]), ("value gamma", String["kind=FLOAT", "number=0.5"]), ("value window", String["kind=INT", "integer=2"])])
     end
+    @testset "constants.value" begin
+        ML.Constants.value(; key = "a")
+        check(last_call(), [("function constants.value", String[]), ("value key", String["kind=TEXT", "text=a"])])
+    end
+    @testset "constants.find" begin
+        ML.Constants.find(; sub = "a", disp = true)
+        check(last_call(), [("function constants.find", String[]), ("value sub", String["kind=TEXT", "text=a"]), ("value disp", String["kind=BOOL", "number=1"])])
+    end
+    @testset "constants.convert_temperature" begin
+        ML.Constants.convert_temperature(typed_array(1, 0); old_scale = "Celsius", new_scale = "Celsius")
+        check(last_call(), [("function constants.convert_temperature", String[]), ("array val", String["rank=1", "shape=3", "sum=6"]), ("value old_scale", String["kind=TEXT", "text=Celsius"]), ("value new_scale", String["kind=TEXT", "text=Celsius"])])
+    end
     @testset "covariance.shrunk_covariance" begin
         ML.Covariance.shrunk_covariance(typed_array(2, 0); shrinkage = 0.5)
         check(last_call(), [("function covariance.shrunk_covariance", String[]), ("array emp_cov", String["rank=2", "shape=2x2", "sum=10"]), ("value shrinkage", String["kind=FLOAT", "number=0.5"])])
@@ -288,18 +300,6 @@ end
     @testset "dae.consistent_initial_conditions_vjp" begin
         ML.Dae.consistent_initial_conditions_vjp(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); yp0 = typed_array(1, 30), fun = state, t0 = 0.5)
         check(last_call(), [("function dae.consistent_initial_conditions_vjp", String[]), ("array y0", String["rank=1", "shape=3", "sum=6"]), ("array grad_y", String["rank=1", "shape=3", "sum=36"]), ("array grad_yp", String["rank=1", "shape=3", "sum=66"]), ("array yp0", String["rank=1", "shape=3", "sum=96"]), ("value fun", String["kind=ESTIMATOR"]), ("value t0", String["kind=FLOAT", "number=0.5"])])
-    end
-    @testset "datasets.make_blobs" begin
-        ML.Datasets.make_blobs(; n_features = 3, shuffle = false)
-        check(last_call(), [("function datasets.make_blobs", String[]), ("value n_features", String["kind=INT", "integer=3"]), ("value shuffle", String["kind=BOOL", "number=0"])])
-    end
-    @testset "datasets.make_circles" begin
-        ML.Datasets.make_circles(; shuffle = false, noise = 0.5)
-        check(last_call(), [("function datasets.make_circles", String[]), ("value shuffle", String["kind=BOOL", "number=0"]), ("value noise", String["kind=FLOAT", "number=0.5"])])
-    end
-    @testset "datasets.make_regression" begin
-        ML.Datasets.make_regression(; n_samples = 2, bias = 0.5, shuffle = false)
-        check(last_call(), [("function datasets.make_regression", String[]), ("value n_samples", String["kind=INT", "integer=2"]), ("value bias", String["kind=FLOAT", "number=0.5"]), ("value shuffle", String["kind=BOOL", "number=0"])])
     end
     @testset "neighbors_graph in a session" begin
         s_ = ML.Session()
@@ -623,6 +623,27 @@ end
         check(last_call(), [("value function", String["kind=TEXT", "text=conformal.adaptive_conformal_interval"]), ("value arguments", String["ty_true,#1", "ty_pred,#1", "tgamma,f0.5", "twindow,i2"])])
         close(s_)
     end
+    @testset "constants.value in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.constants.value(; key = "a")
+        check(last_call(), [("value function", String["kind=TEXT", "text=constants.value"]), ("value arguments", String["tkey,ta"])])
+        close(s_)
+    end
+    @testset "constants.find in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.constants.find(; sub = "a", disp = true)
+        check(last_call(), [("value function", String["kind=TEXT", "text=constants.find"]), ("value arguments", String["tsub,ta", "tdisp,b1"])])
+        close(s_)
+    end
+    @testset "constants.convert_temperature in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.constants.convert_temperature(; val = x_, old_scale = "Celsius", new_scale = "Celsius")
+        check(last_call(), [("value function", String["kind=TEXT", "text=constants.convert_temperature"]), ("value arguments", String["tval,#1", "told_scale,tCelsius", "tnew_scale,tCelsius"])])
+        close(s_)
+    end
     @testset "covariance.shrunk_covariance in a session" begin
         s_ = ML.Session()
         x_ = ML.tensor(s_, Float32[1, 2])
@@ -705,27 +726,6 @@ end
         x_ = ML.tensor(s_, Float32[1, 2])
         s_.sparse.csgraph.csgraph_from_dense(; graph = x_, null_value = 0.5, nan_null = false)
         check(last_call(), [("value function", String["kind=TEXT", "text=sparse.csgraph.csgraph_from_dense"]), ("value arguments", String["tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"])])
-        close(s_)
-    end
-    @testset "datasets.make_blobs in a session" begin
-        s_ = ML.Session()
-        x_ = ML.tensor(s_, Float32[1, 2])
-        s_.datasets.make_blobs(; n_features = 3, shuffle = false)
-        check(last_call(), [("value function", String["kind=TEXT", "text=datasets.make_blobs"]), ("value arguments", String["tn_features,i3", "tshuffle,b0"])])
-        close(s_)
-    end
-    @testset "datasets.make_circles in a session" begin
-        s_ = ML.Session()
-        x_ = ML.tensor(s_, Float32[1, 2])
-        s_.datasets.make_circles(; shuffle = false, noise = 0.5)
-        check(last_call(), [("value function", String["kind=TEXT", "text=datasets.make_circles"]), ("value arguments", String["tshuffle,b0", "tnoise,f0.5"])])
-        close(s_)
-    end
-    @testset "datasets.make_regression in a session" begin
-        s_ = ML.Session()
-        x_ = ML.tensor(s_, Float32[1, 2])
-        s_.datasets.make_regression(; n_samples = 2, bias = 0.5, shuffle = false)
-        check(last_call(), [("value function", String["kind=TEXT", "text=datasets.make_regression"]), ("value arguments", String["tn_samples,i2", "tbias,f0.5", "tshuffle,b0"])])
         close(s_)
     end
     @testset "an estimator in a session" begin

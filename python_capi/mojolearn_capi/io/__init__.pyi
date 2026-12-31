@@ -4,9 +4,9 @@
 """The public module `mojolearn.io`."""
 from collections.abc import Mapping, Sequence
 from os import PathLike
-from typing import Any
+from typing import Any, Literal
 from .._runtime import _Record
-from .._typing import ArrayLike, Int, NDArray, NestedValue, SparseAnswer
+from .._typing import ArrayLike, Int, NDArray, NestedValue, SparseAnswer, Varies
 from . import arff as arff
 from . import wavfile as wavfile
 
@@ -14,16 +14,23 @@ __all__ = [
     'NetcdfFile',
     'arff',
     'hb_read',
+    'hb_write',
     'loadmat',
     'mminfo',
     'mmread',
+    'mmwrite',
     'netcdf_file',
+    'netcdf_write',
+    'savemat',
     'wavfile',
     'whosmat',
 ]
 
 def hb_read(path_or_open_file: str | PathLike[str] | None = ..., *, spmatrix: bool | None = ..., content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> SparseAnswer:
     """Read a Harwell-Boeing file as a sparse matrix (scipy.io.hb_read): real or integer values, or a pattern, whose entries are 1."""
+
+def hb_write(path_or_open_file: str | PathLike[str] | None, m: ArrayLike, hb_info: None = ..., *, title: str = ..., key: str = ...) -> NDArray | Varies:
+    """Write a sparse matrix as a Harwell-Boeing file (scipy.io.hb_write): type RUA, or IUA for integers."""
 
 def loadmat(file_name: str | PathLike[str] | None = ..., mdict: Mapping[Any, Any] | None = ..., appendmat: bool = ..., *, spmatrix: bool | None = ..., variable_names: Sequence[str] | None = ..., mat_dtype: bool = ..., squeeze_me: bool = ..., chars_as_strings: bool = ..., struct_as_record: bool = ..., simplify_cells: bool = ..., content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> NestedValue:
     """Read a MATLAB .mat file of version 4 or 5 to 7.3 (scipy.io.loadmat, which refuses 7.3): a mapping from each variable's name to its value, with __header__, __version__ and __globals__ (which a version 4 file has not)."""
@@ -34,8 +41,17 @@ def mminfo(source: str | PathLike[str] | None = ..., *, content: ArrayLike | byt
 def mmread(source: str | PathLike[str] | None = ..., *, spmatrix: bool | None = ..., content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> SparseAnswer:
     """Read a Matrix Market file (scipy.io.mmread): a coordinate file as a sparse matrix, an array file as a dense one."""
 
+def mmwrite(target: str | PathLike[str] | None, a: ArrayLike, comment: str | None = ..., field: Literal["real", "complex", "pattern", "integer"] | None = ..., precision: Int | None = ..., symmetry: Literal["AUTO", "general", "symmetric", "skew-symmetric", "hermitian"] | None = ...) -> NDArray | Varies:
+    """Write a matrix as a Matrix Market file (scipy.io.mmwrite): a sparse one in the coordinate format, a dense one in the array format."""
+
 def netcdf_file(filename: str | PathLike[str] | None = ..., mode: str = ..., mmap: bool | None = ..., version: Int = ..., maskandscale: bool = ..., *, content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> NetcdfFile:
     """Read a netCDF file of the classic formats (scipy.io.netcdf_file, as a function whose result holds the class's attributes): dimensions, a mapping of each to its length; variables, a mapping of each to its array in its own type (characters as their codes); variable_dimensions, the names of each variable's dimensions; attributes and variable_attributes, texts or numbers; record_dimension, the name of the one that grows, or empty."""
+
+def netcdf_write(filename: str | PathLike[str] | None, variables: Mapping[str, ArrayLike], dimensions: Sequence[str] | None = ..., *, attributes: Sequence[str] | None = ..., record_dimension: str | None = ..., version: Int = ...) -> NDArray | Varies:
+    """Write arrays as a netCDF file of the classic formats: what scipy.io.netcdf_file(filename, 'w') writes with createDimension and createVariable, in one call."""
+
+def savemat(file_name: str | PathLike[str] | None, mdict: Mapping[str, ArrayLike], appendmat: bool = ..., format: Literal["5", "4"] = ..., long_field_names: bool = ..., do_compression: bool = ..., oned_as: Literal["row", "column"] = ...) -> NDArray | Varies:
+    """Write arrays as a MATLAB .mat file of version 5, or 4 (scipy.io.savemat), which MATLAB and SciPy read."""
 
 def whosmat(file_name: str | PathLike[str] | None = ..., appendmat: bool = ..., *, content: ArrayLike | bytes | bytearray | memoryview | None = ...) -> NestedValue:
     """The variables of a MATLAB .mat file of version 4 or 5 to 7.3 (scipy.io.whosmat): a list of (name, shape, class), without reading their values into arrays."""

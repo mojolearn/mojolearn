@@ -1131,8 +1131,6 @@ class LayerNorm(_Estimator):
     def __init__(self, normalized_shape: Int | bool | tuple[Any, ...] | Sequence[Any] | str, eps: Float = ..., elementwise_affine: bool = ..., bias: bool = ..., numeric_mode: Literal["fast", "identical"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ..., dtype: str | None = ...) -> None: ...
     def __call__(self, x: ArrayLike) -> NDArray:
         """Calling the layer, `layer(x)`, is `forward(x)`."""
-    def backward(self, dy: ArrayLike) -> NDArray:
-        """Given `dy`, the gradient of a loss with respect to the last forward's output, return `dx`, the float32 gradient with respect to its input, and keep the weight and bias gradients as `weight_grad` and `bias_grad`."""
     def reset_parameters(self) -> None:
         """Set the weight to ones and the bias to zeros, as PyTorch's; a layer without them is left as it is."""
     def to_device(self, a: ArrayLike, *, session: Estimator | None = ...) -> int:
@@ -1143,6 +1141,12 @@ class LayerNorm(_Estimator):
     @overload
     def forward(self, x: ArrayLike) -> NDArray:
         """Layer normalization over the last dimensions of `x` (shape (..., *normalized_shape)): each row is centred by its mean, divided by sqrt(variance + eps), then scaled by the weight and shifted by the bias when the layer has them."""
+    @overload
+    def backward(self, dy: ArrayLike | TensorLike | None = ..., *, session: Estimator | None = ...) -> int:
+        """The backward after a forward of a device tensor: `dy` is given as a tensor of the forward's session (`dy_tensor`) or as a host array, and `dx` is returned as a new tensor of that session; `weight_grad` and `bias_grad` are set as host arrays."""
+    @overload
+    def backward(self, dy: ArrayLike) -> NDArray:
+        """Given `dy`, the gradient of a loss with respect to the last forward's output, return `dx`, the float32 gradient with respect to its input, and keep the weight and bias gradients as `weight_grad` and `bias_grad`."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     weight: NDArray

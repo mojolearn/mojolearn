@@ -167741,9 +167741,12 @@ func (o SpecialPoly1d) Equal(otherArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSpecialPoly1dEqual, map[string][]Array{"other": {otherArg}}, opts)
 }
 
-var metSpecialPoly1dWeightFunc = &objectMethod{name: "weight_func", fn: fnSpecialPoly1dWeightFunc, arrays: []heldArray{{"x", rankAsGiven, false}, {"evaluation", rankAsGiven, false}}, values: []string{"device"}}
+var metSpecialPoly1dWeightFunc = &objectMethod{name: "weight_func", fn: fnSpecialPoly1dWeightFunc, arrays: []heldArray{{"x", rankAsGiven, false}, {"evaluation", rankAsGiven, false}}, values: []string{"derivative", "device"}, own: []ownValue{{"derivative", "derivative", false}}}
 
-// WeightFunc, with what the object holds: The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x.
+// SpecialPoly1dWeightFuncDerivative sets derivative: The derivative in x for the value. Default: False.
+func SpecialPoly1dWeightFuncDerivative(v bool) Option { return With("derivative", Bool(v)) }
+
+// WeightFunc, with what the object holds: The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. Its options: SpecialPoly1dWeightFuncDerivative.
 func (o SpecialPoly1d) WeightFunc(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSpecialPoly1dWeightFunc, map[string][]Array{"x": {xArg}}, opts)
 }

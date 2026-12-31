@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(638878537233105645LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(881150867863708691LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -1110,14 +1110,30 @@ public:
 
 } // namespace odr
 
-// LEFT: the object odr.Model: cpp_template: the object odr.Model 'Model' meets the name Model, which the generated code uses of the same C++ name in mojolearn::odr
+namespace odr {
+
+/// The model to fit, SciPy's Model(fcn, fjacb, fjacd, extra_args, estimate, implicit): fcn is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the parameters and x, whose derivatives are exact, so fjacb and fjacd need not be given. fcn(beta, x) evaluates it, fjacb(beta, x) and fjacd(beta, x) its derivatives. The ready ones are unilinear, quadratic, exponential and multilinear, objects as in SciPy (in C++, Rust, Go, Mojo and Lean a call without arguments), and polynomial(order). Its core name is `Model`.
+class ModelObject : public detail::HeldFit {
+public:
+    explicit ModelObject(const Input &extra_args = Input(), const Keywords &params = Keywords()) { static const detail::ObjectRow row{"odr.Model", {"extra_args"}, {"fcn", "fjacb", "fjacd", "estimate", "implicit", "meta", "device"}, {"model"}, {}, {"fcn", "fjacb", "fjacd", "estimate", "implicit", "meta", "device"}, {"device"}, {}}; Arrays arrays; if (extra_args.present()) arrays.emplace_back("extra_args", extra_args); take(row, arrays, params); static const detail::FunctionTable table("odr.make_model"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, fcn, fjacb, fjacd, estimate, implicit, meta, device; calls the fit once.
+    AnyArray fcn(const Input &beta, const Input &x) const { static const detail::ObjectMethod method{"Model.fcn", {"model", "beta", "x"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("odr.model_values"); return call(method, table, Arrays{{"beta", beta}, {"x", x}}, Keywords()).take(0); }  ///< A model at given parameters, what model.fcn(beta, x) answers: f(beta, x), (n,) or (q, n), evaluated in float64 on the device and answered in float32. With what the object holds.
+    AnyArray fjacb(const Input &beta, const Input &x) const { static const detail::ObjectMethod method{"Model.fjacb", {"model", "beta", "x"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("odr.model_beta_jacobian"); return call(method, table, Arrays{{"beta", beta}, {"x", x}}, Keywords()).take(0); }  ///< The derivative of a model in its parameters, what model.fjacb(beta, x) answers: (p, n), or (q, p, n) of more than one response, by the model's own fjacb where it has one, else exactly. With what the object holds.
+    AnyArray fjacd(const Input &beta, const Input &x) const { static const detail::ObjectMethod method{"Model.fjacd", {"model", "beta", "x"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("odr.model_x_jacobian"); return call(method, table, Arrays{{"beta", beta}, {"x", x}}, Keywords()).take(0); }  ///< The derivative of a model in x, what model.fjacd(beta, x) answers: (n,) for a one-dimensional x and (m, n) else, with an axis of q before them for more than one response, by the model's own fjacd where it has one, else exactly. With what the object holds.
+    operator Input() const { return lent("model"); }  ///< (Where a function takes an array, the object is its `model`.)
+    static ModelObject made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) { ModelObject made{detail::Unmade()}; static_cast<detail::HeldFit &>(made) = from; made.become(method, table, own, params); return made; }  ///< (The object that a method of another class answers: what `from` holds, after the method's call.)
+
+protected:
+    explicit ModelObject(detail::Unmade) {}
+};
+
+} // namespace odr
 
 namespace odr {
 
 /// The model beta[0] x + beta[1], SciPy's unilinear. Example: ODR(Data(x, y), unilinear).run().
-class unilinear : public Model {
+class unilinear : public ModelObject {
 public:
-    explicit unilinear(const Keywords &params = Keywords()) : Model(detail::Unmade()) { static const detail::ObjectRow row{"odr.unilinear", {}, {"device"}, {"model"}, {}, {"device"}, {"device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("odr.unilinear_model"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, device; calls the fit once.
+    explicit unilinear(const Keywords &params = Keywords()) : ModelObject(detail::Unmade()) { static const detail::ObjectRow row{"odr.unilinear", {}, {"device"}, {"model"}, {}, {"device"}, {"device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("odr.unilinear_model"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, device; calls the fit once.
 };
 
 } // namespace odr
@@ -1125,9 +1141,9 @@ public:
 namespace odr {
 
 /// The model (beta[0] x + beta[1]) x + beta[2], SciPy's quadratic.
-class quadratic : public Model {
+class quadratic : public ModelObject {
 public:
-    explicit quadratic(const Keywords &params = Keywords()) : Model(detail::Unmade()) { static const detail::ObjectRow row{"odr.quadratic", {}, {"device"}, {"model"}, {}, {"device"}, {"device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("odr.quadratic_model"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, device; calls the fit once.
+    explicit quadratic(const Keywords &params = Keywords()) : ModelObject(detail::Unmade()) { static const detail::ObjectRow row{"odr.quadratic", {}, {"device"}, {"model"}, {}, {"device"}, {"device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("odr.quadratic_model"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, device; calls the fit once.
 };
 
 } // namespace odr
@@ -1135,9 +1151,9 @@ public:
 namespace odr {
 
 /// The model beta[0] + exp(beta[1] x), SciPy's exponential.
-class exponential : public Model {
+class exponential : public ModelObject {
 public:
-    explicit exponential(const Keywords &params = Keywords()) : Model(detail::Unmade()) { static const detail::ObjectRow row{"odr.exponential", {}, {"device"}, {"model"}, {}, {"device"}, {"device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("odr.exponential_model"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, device; calls the fit once.
+    explicit exponential(const Keywords &params = Keywords()) : ModelObject(detail::Unmade()) { static const detail::ObjectRow row{"odr.exponential", {}, {"device"}, {"model"}, {}, {"device"}, {"device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("odr.exponential_model"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, device; calls the fit once.
 };
 
 } // namespace odr
@@ -1145,9 +1161,9 @@ public:
 namespace odr {
 
 /// The model beta[0] + the sum of beta[j] x[j - 1] over x's variables, SciPy's multilinear.
-class multilinear : public Model {
+class multilinear : public ModelObject {
 public:
-    explicit multilinear(const Keywords &params = Keywords()) : Model(detail::Unmade()) { static const detail::ObjectRow row{"odr.multilinear", {}, {"device"}, {"model"}, {}, {"device"}, {"device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("odr.multilinear_model"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, device; calls the fit once.
+    explicit multilinear(const Keywords &params = Keywords()) : ModelObject(detail::Unmade()) { static const detail::ObjectRow row{"odr.multilinear", {}, {"device"}, {"model"}, {}, {"device"}, {"device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("odr.multilinear_model"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, device; calls the fit once.
 };
 
 } // namespace odr
@@ -1155,9 +1171,9 @@ public:
 namespace odr {
 
 /// The model beta[0] + the sum of beta[k] x**k for k from 1 to order, or over a list of powers, SciPy's polynomial(order).
-class polynomial : public Model {
+class polynomial : public ModelObject {
 public:
-    explicit polynomial(const Keywords &params = Keywords()) : Model(detail::Unmade()) { static const detail::ObjectRow row{"odr.polynomial", {}, {"order", "device"}, {"model"}, {}, {"order", "device"}, {"device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("odr.polynomial_model"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, order, device; calls the fit once.
+    explicit polynomial(const Keywords &params = Keywords()) : ModelObject(detail::Unmade()) { static const detail::ObjectRow row{"odr.polynomial", {}, {"order", "device"}, {"model"}, {}, {"order", "device"}, {"device"}, {}}; Arrays arrays; take(row, arrays, params); static const detail::FunctionTable table("odr.polynomial_model"); fit(row, table, arrays); }  ///< Holds the arrays as views (they must outlive the object) and, by name, order, device; calls the fit once.
 };
 
 } // namespace odr
@@ -2888,7 +2904,7 @@ public:
     poly1d compose(const Input &other) const { static const detail::ObjectMethod method{"poly1d.compose", {"coef", "other"}, {"device"}, {}, {"coef"}, {}, {}, {}, {"nodes", "weights", "limits", "normcoef", "monic", "evaluation"}}; static const detail::FunctionTable table("special.poly1d_compose"); poly1d made(*this); made.become(method, table, Arrays{{"other", other}}, Keywords()); return made; }  ///< A polynomial of a polynomial, numpy's p(q): the coefficients of coef(other(x)). In a session it has a gradient in both. With what the object holds.
     AnyArray coefficient(const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"poly1d.coefficient", {"coef"}, {"k", "device"}, {{"k", "k", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("special.poly1d_coefficient"); return call(method, table, Arrays{}, params).take(0); }  ///< The coefficient of x^k, numpy's p[k]: 0 for a k above the degree or below 0. In a session it has a gradient in coef. With what the object holds, its own k by name.
     AnyArray equal(const Input &other) const { static const detail::ObjectMethod method{"poly1d.equal", {"coef", "other"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("special.poly1d_equal"); return call(method, table, Arrays{{"other", other}}, Keywords()).take(0); }  ///< Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. With what the object holds.
-    AnyArray weight_func(const Input &x) const { static const detail::ObjectMethod method{"poly1d.weight_func", {"x", "evaluation"}, {"device"}, {}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("special.poly1d_weight_func"); return call(method, table, Arrays{{"x", x}}, Keywords()).take(0); }  ///< The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. With what the object holds.
+    AnyArray weight_func(const Input &x, const Keywords &params = Keywords()) const { static const detail::ObjectMethod method{"poly1d.weight_func", {"x", "evaluation"}, {"derivative", "device"}, {{"derivative", "derivative", false}}, {}, {}, {}, {}, {}}; static const detail::FunctionTable table("special.poly1d_weight_func"); return call(method, table, Arrays{{"x", x}}, params).take(0); }  ///< The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. With what the object holds, its own derivative by name.
     static poly1d answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) { poly1d made{detail::Unmade()}; made.HeldFit::answered(row, given, std::move(answer)); return made; }  ///< (The functions that answer one: the object of their outputs and the values given.)
     // the reference's operators, each the method of its name above
     poly1d operator*(const poly1d &other) const { return multiply(other.lent("coef")); }

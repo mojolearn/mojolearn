@@ -47385,35 +47385,410 @@ pub mod special {
     }
     static F_ROOTS_CHEBYU: FunctionCell = FunctionCell::new(c"special.roots_chebyu");
 
-    // LEFT: special.legendre: special.legendre: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The Legendre polynomial of degree n, orthogonal on [-1, 1] with the weight 1 (scipy.special.legendre): its coefficients, its zeros and the Gauss rule on them, and its norm, sqrt(2 / (2 n + 1)). Called with points it gives the values that eval_legendre gives, which keep their digits at any degree; the coefficients of a high degree are large and of both signs. Example: legendre(2) has the coefficients 1.5, 0, -0.5.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`Legendre`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn legendre<'a>(n: i64) -> Legendre<'a> { call_of!(Legendre, value(c"n", Value::Int(n))) }
+    call_builder! { legendre => Legendre<'a>, F_LEGENDRE [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> Legendre<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_LEGENDRE)?;
+            crate::objects::answered(&objects::ROW_LEGENDRE, &self.call, outputs)
+        }
+    }
+    static F_LEGENDRE: FunctionCell = FunctionCell::new(c"special.legendre");
 
-    // LEFT: special.chebyt: special.chebyt: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The Chebyshev polynomial of the first kind T_n, orthogonal on [-1, 1] with the weight 1 / sqrt(1 - x^2) (scipy.special.chebyt). Its norm is sqrt(pi / 2), sqrt(pi) at degree 0. Called with points it gives eval_chebyt's values. Example: chebyt(2) has the coefficients 2, 0, -1.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`Chebyt`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn chebyt<'a>(n: i64) -> Chebyt<'a> { call_of!(Chebyt, value(c"n", Value::Int(n))) }
+    call_builder! { chebyt => Chebyt<'a>, F_CHEBYT [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> Chebyt<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_CHEBYT)?;
+            crate::objects::answered(&objects::ROW_CHEBYT, &self.call, outputs)
+        }
+    }
+    static F_CHEBYT: FunctionCell = FunctionCell::new(c"special.chebyt");
 
-    // LEFT: special.chebyu: special.chebyu: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The Chebyshev polynomial of the second kind U_n, orthogonal on [-1, 1] with the weight sqrt(1 - x^2) (scipy.special.chebyu). Its norm is sqrt(pi / 2); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_chebyu's values. Example: chebyu(2) has the coefficients 4, 0, -1.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`Chebyu`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn chebyu<'a>(n: i64) -> Chebyu<'a> { call_of!(Chebyu, value(c"n", Value::Int(n))) }
+    call_builder! { chebyu => Chebyu<'a>, F_CHEBYU [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> Chebyu<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_CHEBYU)?;
+            crate::objects::answered(&objects::ROW_CHEBYU, &self.call, outputs)
+        }
+    }
+    static F_CHEBYU: FunctionCell = FunctionCell::new(c"special.chebyu");
 
-    // LEFT: special.chebyc: special.chebyc: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), orthogonal with the weight 1 / sqrt(1 - x^2 / 4) (scipy.special.chebyc). Its norm is 2 sqrt(pi); at degree 0, where the polynomial is 2, normcoef is SciPy's 2 sqrt(8 pi). Called with points it gives eval_chebyc's values. Example: chebyc(2) has the coefficients 1, 0, -2.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`Chebyc`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn chebyc<'a>(n: i64) -> Chebyc<'a> { call_of!(Chebyc, value(c"n", Value::Int(n))) }
+    call_builder! { chebyc => Chebyc<'a>, F_CHEBYC [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> Chebyc<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_CHEBYC)?;
+            crate::objects::answered(&objects::ROW_CHEBYC, &self.call, outputs)
+        }
+    }
+    static F_CHEBYC: FunctionCell = FunctionCell::new(c"special.chebyc");
 
-    // LEFT: special.chebys: special.chebys: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The Chebyshev polynomial of the second kind on [-2, 2], S_n(x) = U_n(x / 2), orthogonal with the weight sqrt(1 - x^2 / 4) (scipy.special.chebys). Its norm is sqrt(pi). Called with points it gives eval_chebys's values. Example: chebys(2) has the coefficients 1, 0, -1.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`Chebys`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn chebys<'a>(n: i64) -> Chebys<'a> { call_of!(Chebys, value(c"n", Value::Int(n))) }
+    call_builder! { chebys => Chebys<'a>, F_CHEBYS [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> Chebys<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_CHEBYS)?;
+            crate::objects::answered(&objects::ROW_CHEBYS, &self.call, outputs)
+        }
+    }
+    static F_CHEBYS: FunctionCell = FunctionCell::new(c"special.chebys");
 
-    // LEFT: special.jacobi: special.jacobi: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The Jacobi polynomial of degree n and the parameters alpha and beta, both above -1, orthogonal on [-1, 1] with the weight (1 - x)^alpha (1 + x)^beta (scipy.special.jacobi). Called with points it gives eval_jacobi's values. In a session coef has a gradient in alpha and beta to degree 10, and eval_jacobi's values one at any degree. Example: jacobi(1, 1.0, 0.0) has the coefficients 1.5, 0.5.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`Jacobi`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn jacobi<'a>(n: i64, alpha: f64, beta: f64) -> Jacobi<'a> { call_of!(Jacobi, value(c"n", Value::Int(n)), value(c"alpha", Value::Float(alpha)), value(c"beta", Value::Float(beta))) }
+    call_builder! { jacobi => Jacobi<'a>, F_JACOBI [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> Jacobi<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_JACOBI)?;
+            crate::objects::answered(&objects::ROW_JACOBI, &self.call, outputs)
+        }
+    }
+    static F_JACOBI: FunctionCell = FunctionCell::new(c"special.jacobi");
 
-    // LEFT: special.laguerre: special.laguerre: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The Laguerre polynomial of degree n, orthogonal on [0, inf) with the weight exp(-x) (scipy.special.laguerre). Its norm is 1. Called with points it gives eval_laguerre's values. Example: laguerre(2) has the coefficients 0.5, -2, 1.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`Laguerre`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn laguerre<'a>(n: i64) -> Laguerre<'a> { call_of!(Laguerre, value(c"n", Value::Int(n))) }
+    call_builder! { laguerre => Laguerre<'a>, F_LAGUERRE [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> Laguerre<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_LAGUERRE)?;
+            crate::objects::answered(&objects::ROW_LAGUERRE, &self.call, outputs)
+        }
+    }
+    static F_LAGUERRE: FunctionCell = FunctionCell::new(c"special.laguerre");
 
-    // LEFT: special.genlaguerre: special.genlaguerre: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in the parameter alpha of the weight. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`Genlaguerre`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn genlaguerre<'a>(n: i64, alpha: f64) -> Genlaguerre<'a> { call_of!(Genlaguerre, value(c"n", Value::Int(n)), value(c"alpha", Value::Float(alpha))) }
+    call_builder! { genlaguerre => Genlaguerre<'a>, F_GENLAGUERRE [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> Genlaguerre<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_GENLAGUERRE)?;
+            crate::objects::answered(&objects::ROW_GENLAGUERRE, &self.call, outputs)
+        }
+    }
+    static F_GENLAGUERRE: FunctionCell = FunctionCell::new(c"special.genlaguerre");
 
-    // LEFT: special.hermite: special.hermite: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The physicists' Hermite polynomial H_n, orthogonal on the whole line with the weight exp(-x^2) (scipy.special.hermite). Its norm is sqrt(2^n n! sqrt(pi)). Called with points it gives eval_hermite's values. Example: hermite(2) has the coefficients 4, 0, -2.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`Hermite`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn hermite<'a>(n: i64) -> Hermite<'a> { call_of!(Hermite, value(c"n", Value::Int(n))) }
+    call_builder! { hermite => Hermite<'a>, F_HERMITE [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> Hermite<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_HERMITE)?;
+            crate::objects::answered(&objects::ROW_HERMITE, &self.call, outputs)
+        }
+    }
+    static F_HERMITE: FunctionCell = FunctionCell::new(c"special.hermite");
 
-    // LEFT: special.hermitenorm: special.hermitenorm: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The probabilists' Hermite polynomial He_n, orthogonal on the whole line with the weight exp(-x^2 / 2) (scipy.special.hermitenorm). Its leading coefficient is 1 and its norm sqrt(n! sqrt(2 pi)). Called with points it gives eval_hermitenorm's values. Example: hermitenorm(2) has the coefficients 1, 0, -1.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`Hermitenorm`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn hermitenorm<'a>(n: i64) -> Hermitenorm<'a> { call_of!(Hermitenorm, value(c"n", Value::Int(n))) }
+    call_builder! { hermitenorm => Hermitenorm<'a>, F_HERMITENORM [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> Hermitenorm<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_HERMITENORM)?;
+            crate::objects::answered(&objects::ROW_HERMITENORM, &self.call, outputs)
+        }
+    }
+    static F_HERMITENORM: FunctionCell = FunctionCell::new(c"special.hermitenorm");
 
-    // LEFT: special.gegenbauer: special.gegenbauer: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in the parameter alpha of the weight. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`Gegenbauer`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn gegenbauer<'a>(n: i64, alpha: f64) -> Gegenbauer<'a> { call_of!(Gegenbauer, value(c"n", Value::Int(n)), value(c"alpha", Value::Float(alpha))) }
+    call_builder! { gegenbauer => Gegenbauer<'a>, F_GEGENBAUER [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> Gegenbauer<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_GEGENBAUER)?;
+            crate::objects::answered(&objects::ROW_GEGENBAUER, &self.call, outputs)
+        }
+    }
+    static F_GEGENBAUER: FunctionCell = FunctionCell::new(c"special.gegenbauer");
 
-    // LEFT: special.sh_legendre: special.sh_legendre: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1] with the weight 1 (scipy.special.sh_legendre). Its norm is sqrt(1 / (2 n + 1)). Called with points it gives eval_sh_legendre's values. Example: sh_legendre(2) has the coefficients 6, -6, 1.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`ShLegendre`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn sh_legendre<'a>(n: i64) -> ShLegendre<'a> { call_of!(ShLegendre, value(c"n", Value::Int(n))) }
+    call_builder! { sh_legendre => ShLegendre<'a>, F_SH_LEGENDRE [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> ShLegendre<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_SH_LEGENDRE)?;
+            crate::objects::answered(&objects::ROW_SH_LEGENDRE, &self.call, outputs)
+        }
+    }
+    static F_SH_LEGENDRE: FunctionCell = FunctionCell::new(c"special.sh_legendre");
 
-    // LEFT: special.sh_chebyt: special.sh_chebyt: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), orthogonal on [0, 1] with the weight 1 / sqrt(x - x^2) (scipy.special.sh_chebyt). Its norm is sqrt(pi / 2); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_sh_chebyt's values. Example: sh_chebyt(2) has the coefficients 8, -8, 1.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`ShChebyt`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn sh_chebyt<'a>(n: i64) -> ShChebyt<'a> { call_of!(ShChebyt, value(c"n", Value::Int(n))) }
+    call_builder! { sh_chebyt => ShChebyt<'a>, F_SH_CHEBYT [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> ShChebyt<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_SH_CHEBYT)?;
+            crate::objects::answered(&objects::ROW_SH_CHEBYT, &self.call, outputs)
+        }
+    }
+    static F_SH_CHEBYT: FunctionCell = FunctionCell::new(c"special.sh_chebyt");
 
-    // LEFT: special.sh_chebyu: special.sh_chebyu: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), orthogonal on [0, 1] with the weight sqrt(x - x^2) (scipy.special.sh_chebyu). Its norm is sqrt(pi / 8); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_sh_chebyu's values. Example: sh_chebyu(1) has the coefficients 4, -2.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`ShChebyu`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn sh_chebyu<'a>(n: i64) -> ShChebyu<'a> { call_of!(ShChebyu, value(c"n", Value::Int(n))) }
+    call_builder! { sh_chebyu => ShChebyu<'a>, F_SH_CHEBYU [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> ShChebyu<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_SH_CHEBYU)?;
+            crate::objects::answered(&objects::ROW_SH_CHEBYU, &self.call, outputs)
+        }
+    }
+    static F_SH_CHEBYU: FunctionCell = FunctionCell::new(c"special.sh_chebyu");
 
-    // LEFT: special.sh_jacobi: special.sh_jacobi: 'poly1d' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
+    /// The shifted Jacobi polynomial G_n(p, q, x) of degree n, orthogonal on [0, 1] with the weight (1 - x)^(p - q) x^(q - 1), p - q above -1 and q above 0 (scipy.special.sh_jacobi). Its leading coefficient is 1. Called with points it gives eval_sh_jacobi's values. In a session coef has a gradient in p and q. Example: sh_jacobi(1, 3.0, 2.0) has the coefficients 1, -0.5.
+    ///
+    /// Its outputs: `coef` (data), `nodes` (data), `weights` (data), `limits` (data), `normcoef` (data), `monic` (data), `evaluation` (data). Optional arguments through [`ShJacobi`].
+    ///
+    /// - `coef`: The coefficients, the highest power first, (n + 1,).
+    /// - `nodes`: The zeros, ascending, (n,): the nodes of the family's Gauss rule.
+    /// - `weights`: A row for each zero, (n, 3): the zero, its weight in the Gauss rule, and that weight over the weight function there.
+    /// - `limits`: The two ends of the interval of orthogonality.
+    /// - `normcoef`: The square root of the integral of the polynomial's square times the weight function, a number. At degree 0 it is SciPy's number: 1 of jacobi, gegenbauer, chebyu, sh_jacobi, sh_chebyt and sh_chebyu, and 2 sqrt(8 pi) of chebyc.
+    /// - `monic`: 1 where the polynomial was divided by its leading coefficient, else 0, a number.
+    /// - `evaluation`: What a call of the polynomial computes its values by: the family's number, the degree, its two parameters and the factor its values are multiplied by.
+    pub fn sh_jacobi<'a>(n: i64, p: f64, q: f64) -> ShJacobi<'a> { call_of!(ShJacobi, value(c"n", Value::Int(n)), value(c"p", Value::Float(p)), value(c"q", Value::Float(q))) }
+    call_builder! { sh_jacobi => ShJacobi<'a>, F_SH_JACOBI [call_in Session function];
+        /// Divide the polynomial by its leading coefficient (default `False`).
+        monic: bool = value(c"monic", Value::Bool(monic));
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        device: Option<&str> = value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+    }
+    impl<'a> ShJacobi<'a> {
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Poly1d`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::Poly1d<'static>> {
+            let outputs = self.call.run(&F_SH_JACOBI)?;
+            crate::objects::answered(&objects::ROW_SH_JACOBI, &self.call, outputs)
+        }
+    }
+    static F_SH_JACOBI: FunctionCell = FunctionCell::new(c"special.sh_jacobi");
 
     static F_POLY1D_COEFFICIENTS: FunctionCell = FunctionCell::new(c"special.poly1d_coefficients");
 
@@ -48314,6 +48689,21 @@ pub mod special {
         use crate::runtime::{ArrayRef, Outputs};
 
         pub(super) static ROW_POLY1D: ObjectRow = ObjectRow { name: "special.poly1d", fit: Some(&super::F_POLY1D_COEFFICIENTS), fit_arrays: &[c"c_or_r"], fit_values: &[c"r", c"variable", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"r", c"variable", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_LEGENDRE: ObjectRow = ObjectRow { name: "special.legendre", fit: Some(&super::F_LEGENDRE), fit_arrays: &[], fit_values: &[c"n", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_CHEBYT: ObjectRow = ObjectRow { name: "special.chebyt", fit: Some(&super::F_CHEBYT), fit_arrays: &[], fit_values: &[c"n", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_CHEBYU: ObjectRow = ObjectRow { name: "special.chebyu", fit: Some(&super::F_CHEBYU), fit_arrays: &[], fit_values: &[c"n", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_CHEBYC: ObjectRow = ObjectRow { name: "special.chebyc", fit: Some(&super::F_CHEBYC), fit_arrays: &[], fit_values: &[c"n", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_CHEBYS: ObjectRow = ObjectRow { name: "special.chebys", fit: Some(&super::F_CHEBYS), fit_arrays: &[], fit_values: &[c"n", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_JACOBI: ObjectRow = ObjectRow { name: "special.jacobi", fit: Some(&super::F_JACOBI), fit_arrays: &[], fit_values: &[c"n", c"alpha", c"beta", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"alpha", c"beta", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_LAGUERRE: ObjectRow = ObjectRow { name: "special.laguerre", fit: Some(&super::F_LAGUERRE), fit_arrays: &[], fit_values: &[c"n", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_GENLAGUERRE: ObjectRow = ObjectRow { name: "special.genlaguerre", fit: Some(&super::F_GENLAGUERRE), fit_arrays: &[], fit_values: &[c"n", c"alpha", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"alpha", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_HERMITE: ObjectRow = ObjectRow { name: "special.hermite", fit: Some(&super::F_HERMITE), fit_arrays: &[], fit_values: &[c"n", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_HERMITENORM: ObjectRow = ObjectRow { name: "special.hermitenorm", fit: Some(&super::F_HERMITENORM), fit_arrays: &[], fit_values: &[c"n", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_GEGENBAUER: ObjectRow = ObjectRow { name: "special.gegenbauer", fit: Some(&super::F_GEGENBAUER), fit_arrays: &[], fit_values: &[c"n", c"alpha", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"alpha", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_SH_LEGENDRE: ObjectRow = ObjectRow { name: "special.sh_legendre", fit: Some(&super::F_SH_LEGENDRE), fit_arrays: &[], fit_values: &[c"n", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_SH_CHEBYT: ObjectRow = ObjectRow { name: "special.sh_chebyt", fit: Some(&super::F_SH_CHEBYT), fit_arrays: &[], fit_values: &[c"n", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_SH_CHEBYU: ObjectRow = ObjectRow { name: "special.sh_chebyu", fit: Some(&super::F_SH_CHEBYU), fit_arrays: &[], fit_values: &[c"n", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
+        pub(super) static ROW_SH_JACOBI: ObjectRow = ObjectRow { name: "special.sh_jacobi", fit: Some(&super::F_SH_JACOBI), fit_arrays: &[], fit_values: &[c"n", c"p", c"q", c"monic", c"device"], keeps: &[c"coef", c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"], numbers: &[], takes: &[c"n", c"p", c"q", c"monic", c"device"], holds: &[c"device"], defaults: &[] };
 
         /// A polynomial in one variable, numpy's poly1d(c_or_r, r): given by its coefficients, the highest power first, or with r=True by its zeros. legendre, jacobi and scipy.special's other orthogonal polynomials answer one with their Gauss rule beside it, SciPy's orthopoly1d: nodes, weights (a row of zero, weight, weight over the weight function for each), limits, normcoef and monic. Called with points it gives the values, an orthogonal polynomial's by its own recurrence at any degree. +, -, * with polynomials and numbers, / by a number, ** (the method power), and deriv, integ and polydiv answer polynomials of their coefficients alone, as numpy's do. coef holds the coefficients, coefficient(k) is that of x^k (numpy's p[k]), r (or roots) the zeros and order the degree; compose(q) is the polynomial p(q(x)), equal(q) whether the two are one, and weight_func(x) the weight function of an orthogonal polynomial, SciPy's attribute of that name. The coefficients are real, and a polynomial does not change: poly1d(p.coef) is a new one, without the zeros a sum may leave in front. A polynomial is not printed. Example: poly1d([1, 0, -1])(2) is 3.
         ///
@@ -48414,7 +48804,7 @@ pub mod special {
                 MethodCall::new(&M_POLY1D_EQUAL, &self.0).lend(c"other", other.into())
             }
 
-            /// The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. With what the object holds: run it with `.call()`.
+            /// The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. With what the object holds, its own `derivative` by name: run it with `.call()`.
             pub fn weight_func(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
                 MethodCall::new(&M_POLY1D_WEIGHT_FUNC, &self.0).lend(c"x", x.into())
             }
@@ -48436,7 +48826,7 @@ pub mod special {
         static M_POLY1D_COMPOSE: ObjectMethod = ObjectMethod { name: "compose", cell: &super::F_POLY1D_COMPOSE, arrays: &[c"coef", c"other"], values: &[c"device"], own: &[], answers: true, sets: &[], keeps: &[c"coef"], numbers: &[], replaces: &[], drops: &[c"nodes", c"weights", c"limits", c"normcoef", c"monic", c"evaluation"] };
         static M_POLY1D_COEFFICIENT: ObjectMethod = ObjectMethod { name: "coefficient", cell: &super::F_POLY1D_COEFFICIENT, arrays: &[c"coef"], values: &[c"k", c"device"], own: &[OwnValue { name: c"k", target: c"k", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
         static M_POLY1D_EQUAL: ObjectMethod = ObjectMethod { name: "equal", cell: &super::F_POLY1D_EQUAL, arrays: &[c"coef", c"other"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
-        static M_POLY1D_WEIGHT_FUNC: ObjectMethod = ObjectMethod { name: "weight_func", cell: &super::F_POLY1D_WEIGHT_FUNC, arrays: &[c"x", c"evaluation"], values: &[c"device"], own: &[], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
+        static M_POLY1D_WEIGHT_FUNC: ObjectMethod = ObjectMethod { name: "weight_func", cell: &super::F_POLY1D_WEIGHT_FUNC, arrays: &[c"x", c"evaluation"], values: &[c"derivative", c"device"], own: &[OwnValue { name: c"derivative", target: c"derivative", falls: false }], answers: false, sets: &[], keeps: &[], numbers: &[], replaces: &[], drops: &[] };
 
         impl<'a> std::ops::Mul<&'a Poly1d<'a>> for &'a Poly1d<'a> {
             type Output = crate::runtime::Result<Poly1d<'a>>;

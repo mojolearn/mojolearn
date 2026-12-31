@@ -8033,7 +8033,7 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "compose" => _ObjectMethod(_F_special_poly1d_compose, Pair{String,String}["other" => "other"], String["other"], String[], String["coef", "other"], String["device"], "special.poly1d", _ObjectRule[], false, String["coef"], String[], String[], String["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]),
         "coefficient" => _ObjectMethod(_F_special_poly1d_coefficient, Pair{String,String}["k" => "k"], String["k"], String[], String["coef"], String["k", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "equal" => _ObjectMethod(_F_special_poly1d_equal, Pair{String,String}["other" => "other"], String["other"], String[], String["coef", "other"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
-        "weight_func" => _ObjectMethod(_F_special_poly1d_weight_func, Pair{String,String}["x" => "x"], String["x"], String[], String["x", "evaluation"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "weight_func" => _ObjectMethod(_F_special_poly1d_weight_func, Pair{String,String}["x" => "x", "derivative" => "derivative"], String["x"], String[], String["x", "evaluation"], String["derivative", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "stats.Covariance" => Dict{String,_ObjectMethod}(
         "whiten" => _ObjectMethod(_F_stats_covariance_whiten, Pair{String,String}["x" => "x"], String["x"], String[], String["parts", "x"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
@@ -12745,7 +12745,7 @@ Returns its output, or a NamedTuple of its outputs by name (values, gradients).
 - returns `values`: The functions' values, (P, nodes).
 - returns `gradients`: Their gradients in the reference coordinates, (P, nodes, dim).
 """
-tabulate(points; cell_type, degree = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_tabulate, (points = points,), (cell_type = cell_type, degree = degree, device = device), kwargs)
+tabulate(points; cell_type, degree, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_fem_tabulate, (points = points,), (cell_type = cell_type, degree = degree, device = device), kwargs)
 
 """
     assemble_matrix(points, cells; form, cell_type, degree, dofmap, block_size, coefficient, coefficient_on, velocity, lmbda, program, args, facets, facet_tags, tag, quadrature_degree, device, kwargs...)
@@ -16353,7 +16353,7 @@ Returns its output, or a NamedTuple of its outputs by name (content).
 
 - returns `content`: The file's bytes, where target is None.
 """
-mmwrite(a; target = Mojolearn._UNSET, comment = Mojolearn._UNSET, field = Mojolearn._UNSET, precision = Mojolearn._UNSET, symmetry = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_io_mmwrite, (a = a,), (target = target, comment = comment, field = field, precision = precision, symmetry = symmetry), kwargs)
+mmwrite(a; target, comment = Mojolearn._UNSET, field = Mojolearn._UNSET, precision = Mojolearn._UNSET, symmetry = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_io_mmwrite, (a = a,), (target = target, comment = comment, field = field, precision = precision, symmetry = symmetry), kwargs)
 
 """
     hb_read(; path_or_open_file, spmatrix, content, kwargs...)
@@ -16385,7 +16385,7 @@ Returns its output, or a NamedTuple of its outputs by name (content).
 
 - returns `content`: The file's bytes, where path_or_open_file is None.
 """
-hb_write(m; path_or_open_file = Mojolearn._UNSET, hb_info = Mojolearn._UNSET, title = Mojolearn._UNSET, key = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_io_hb_write, (m = m,), (path_or_open_file = path_or_open_file, hb_info = hb_info, title = title, key = key), kwargs)
+hb_write(m; path_or_open_file, hb_info = Mojolearn._UNSET, title = Mojolearn._UNSET, key = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_io_hb_write, (m = m,), (path_or_open_file = path_or_open_file, hb_info = hb_info, title = title, key = key), kwargs)
 
 """
     loadmat(; file_name, mdict, appendmat, spmatrix, variable_names, mat_dtype, squeeze_me, chars_as_strings, struct_as_record, simplify_cells, content, kwargs...)
@@ -16442,7 +16442,7 @@ Returns its output, or a NamedTuple of its outputs by name (content).
 
 - returns `content`: The file's bytes, where file_name is None.
 """
-savemat(mdict; file_name = Mojolearn._UNSET, appendmat = Mojolearn._UNSET, format = Mojolearn._UNSET, long_field_names = Mojolearn._UNSET, do_compression = Mojolearn._UNSET, oned_as = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_io_savemat, (mdict = mdict,), (file_name = file_name, appendmat = appendmat, format = format, long_field_names = long_field_names, do_compression = do_compression, oned_as = oned_as), kwargs)
+savemat(mdict; file_name, appendmat = Mojolearn._UNSET, format = Mojolearn._UNSET, long_field_names = Mojolearn._UNSET, do_compression = Mojolearn._UNSET, oned_as = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_io_savemat, (mdict = mdict,), (file_name = file_name, appendmat = appendmat, format = format, long_field_names = long_field_names, do_compression = do_compression, oned_as = oned_as), kwargs)
 
 """
     netcdf_file(; filename, mode, mmap, version, maskandscale, content, kwargs...)
@@ -16483,7 +16483,7 @@ Returns its output, or a NamedTuple of its outputs by name (content).
 
 - returns `content`: The file's bytes, where filename is None.
 """
-netcdf_write(variables; filename = Mojolearn._UNSET, dimensions = Mojolearn._UNSET, attributes = Mojolearn._UNSET, record_dimension = Mojolearn._UNSET, version = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_io_netcdf_write, (variables = variables,), (filename = filename, dimensions = dimensions, attributes = attributes, record_dimension = record_dimension, version = version), kwargs)
+netcdf_write(variables; filename, dimensions = Mojolearn._UNSET, attributes = Mojolearn._UNSET, record_dimension = Mojolearn._UNSET, version = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_io_netcdf_write, (variables = variables,), (filename = filename, dimensions = dimensions, attributes = attributes, record_dimension = record_dimension, version = version), kwargs)
 
 end # @eval Io
 
@@ -16518,7 +16518,7 @@ Returns its output, or a NamedTuple of its outputs by name (content).
 
 - returns `content`: The file's bytes, where f is None.
 """
-savearff(data; f = Mojolearn._UNSET, relation = Mojolearn._UNSET, types = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_io_arff_savearff, (data = data,), (f = f, relation = relation, types = types), kwargs)
+savearff(data; f, relation = Mojolearn._UNSET, types = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_io_arff_savearff, (data = data,), (f = f, relation = relation, types = types), kwargs)
 
 end # @eval IoArff
 
@@ -16553,7 +16553,7 @@ Returns its output, or a NamedTuple of its outputs by name (content).
 
 - returns `content`: The file's bytes, where filename is None.
 """
-write(data; filename = Mojolearn._UNSET, rate, kwargs...) = Mojolearn._function_call(Mojolearn._F_io_wavfile_write, (data = data,), (filename = filename, rate = rate), kwargs)
+write(data; filename, rate, kwargs...) = Mojolearn._function_call(Mojolearn._F_io_wavfile_write, (data = data,), (filename = filename, rate = rate), kwargs)
 
 end # @eval IoWavfile
 
@@ -40666,7 +40666,7 @@ A polynomial in one variable, numpy's poly1d(c_or_r, r): given by its coefficien
 - `variable`: Must be None: the letter numpy prints a polynomial with.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 poly1d(c_or_r; r = Mojolearn._UNSET, variable = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.poly1d", (c_or_r = c_or_r, r = r, variable = variable, device = device))
 
@@ -40679,7 +40679,7 @@ The Legendre polynomial of degree n as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 legendre(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.legendre", (n = n, monic = monic, device = device))
 
@@ -40692,7 +40692,7 @@ The Chebyshev polynomial of the first kind as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 chebyt(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.chebyt", (n = n, monic = monic, device = device))
 
@@ -40705,7 +40705,7 @@ The Chebyshev polynomial of the second kind as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 chebyu(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.chebyu", (n = n, monic = monic, device = device))
 
@@ -40718,7 +40718,7 @@ The Chebyshev polynomial of the first kind on [-2, 2] as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 chebyc(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.chebyc", (n = n, monic = monic, device = device))
 
@@ -40731,7 +40731,7 @@ The Chebyshev polynomial of the second kind on [-2, 2] as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 chebys(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.chebys", (n = n, monic = monic, device = device))
 
@@ -40746,7 +40746,7 @@ The Jacobi polynomial as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 jacobi(n, alpha, beta; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.jacobi", (n = n, alpha = alpha, beta = beta, monic = monic, device = device))
 
@@ -40759,7 +40759,7 @@ The Laguerre polynomial as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 laguerre(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.laguerre", (n = n, monic = monic, device = device))
 
@@ -40773,7 +40773,7 @@ The generalized Laguerre polynomial as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 genlaguerre(n, alpha; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.genlaguerre", (n = n, alpha = alpha, monic = monic, device = device))
 
@@ -40786,7 +40786,7 @@ The physicists' Hermite polynomial as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 hermite(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.hermite", (n = n, monic = monic, device = device))
 
@@ -40799,7 +40799,7 @@ The probabilists' Hermite polynomial as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 hermitenorm(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.hermitenorm", (n = n, monic = monic, device = device))
 
@@ -40813,7 +40813,7 @@ The Gegenbauer polynomial as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 gegenbauer(n, alpha; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.gegenbauer", (n = n, alpha = alpha, monic = monic, device = device))
 
@@ -40826,7 +40826,7 @@ The shifted Legendre polynomial as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 sh_legendre(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.sh_legendre", (n = n, monic = monic, device = device))
 
@@ -40839,7 +40839,7 @@ The shifted Chebyshev polynomial of the first kind as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 sh_chebyt(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.sh_chebyt", (n = n, monic = monic, device = device))
 
@@ -40852,7 +40852,7 @@ The shifted Chebyshev polynomial of the second kind as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 sh_chebyu(n; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.sh_chebyu", (n = n, monic = monic, device = device))
 
@@ -40867,7 +40867,7 @@ The shifted Jacobi polynomial as a poly1d.
 - `monic`: Divide the polynomial by its leading coefficient.
 - `device`: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
-Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x)`.
+Returns a `Mojolearn.FittedObject`: called with (val); `.order()`; `.r()`; `.roots()`; `.deriv(m)`; `.integ(m, k)`; `.add(other)`; `.subtract(other)`; `.subtract_from(other)`; `.multiply(other)`; `.divide(other)`; `.negative()`; `.power(k)`; `.polydiv(other)`; `.compose(other)`; `.coefficient(k)`; `.equal(other)`; `.weight_func(x, derivative)`.
 """
 sh_jacobi(n, p, q; monic = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("special.sh_jacobi", (n = n, p = p, q = q, monic = monic, device = device))
 

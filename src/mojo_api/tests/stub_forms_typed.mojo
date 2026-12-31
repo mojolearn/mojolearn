@@ -12,7 +12,7 @@ from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, func
 from mojo_api.functions import function_call_in_place
 from mojo_api.member import named_float, named_int, named_text, named_bool, Value
 from mojo_api.values import SchemaValue
-from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_QUATERNION_TO_MATRIX, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_MCSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CALIBRATION_CALIBRATION_CURVE, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CLUSTER_CLUSTER_OPTICS_DBSCAN, FN_CLUSTER_ESTIMATE_BANDWIDTH, FN_CLUSTER_GET_BIN_SEEDS, FN_CLUSTER_K_MEANS, FN_CLUSTER_LINKAGE_TREE, FN_CLUSTER_MEAN_SHIFT, FN_CLUSTER_SPECTRAL_CLUSTERING, FN_CLUSTER_VQ_WHITEN, FN_CLUSTER_WARD_TREE, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_COVARIANCE_FAST_MCD, FN_COVARIANCE_GRAPHICAL_LASSO, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_CROSS_VENDOR_STATE_HASH, FN_CUMSUM, FN_DATASETS_MAKE_BLOBS, FN_DATASETS_MAKE_CIRCLES, FN_DATASETS_MAKE_REGRESSION, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_MEDIAN, FN_NEIGHBORS_GRAPH, FN_QUANTILE, FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS, FN_SPARSE_CSGRAPH_CONSTRUCT_DIST_MATRIX, FN_SPARSE_CSGRAPH_CSGRAPH_FROM_DENSE, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH
+from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_QUATERNION_TO_MATRIX, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_MCSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CALIBRATION_CALIBRATION_CURVE, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CLUSTER_CLUSTER_OPTICS_DBSCAN, FN_CLUSTER_ESTIMATE_BANDWIDTH, FN_CLUSTER_GET_BIN_SEEDS, FN_CLUSTER_K_MEANS, FN_CLUSTER_LINKAGE_TREE, FN_CLUSTER_MEAN_SHIFT, FN_CLUSTER_SPECTRAL_CLUSTERING, FN_CLUSTER_VQ_WHITEN, FN_CLUSTER_WARD_TREE, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_CONSTANTS_CONVERT_TEMPERATURE, FN_CONSTANTS_FIND, FN_CONSTANTS_VALUE, FN_COVARIANCE_FAST_MCD, FN_COVARIANCE_GRAPHICAL_LASSO, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_CROSS_VENDOR_STATE_HASH, FN_CUMSUM, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_MEDIAN, FN_NEIGHBORS_GRAPH, FN_QUANTILE, FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS, FN_SPARSE_CSGRAPH_CONSTRUCT_DIST_MATRIX, FN_SPARSE_CSGRAPH_CSGRAPH_FROM_DENSE, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH
 from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, Embedding, GCNConv, GaussianCopula, HFConfig, Halton, IVFPQIndex, ImportedTreeModel, LeavePOut, LogisticRegressionPropensityModel, NearestNeighborMatch, PoissonDisk, QuadraticDiscriminantAnalysis, RBF, RealSHT, SAGEConv, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StudentTCopula, TfidfTransformer, TokenBatches, TokenizedCorpus, TruncatedSVD
 from mojo_api.member import TreeValue
 from mojo_api.values import MEMBER_F64, MemberMatrix
@@ -1039,18 +1039,75 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "conformal.adaptive_conformal_interval", String(e))
-    # covariance.shrunk_covariance
-    var keys46: List[String] = ["shrinkage"]
+    # constants.value
+    var keys46: List[String] = ["key"]
     var values46 = List[SchemaValue]()
-    values46.append(named_float(0.5))
-    var akeys46: List[String] = ["emp_cov"]
+    values46.append(named_text("a"))
+    var akeys46: List[String] = []
     var arrays46 = List[FunctionArray]()
-    arrays46.append(typed_array(2, 0.0))
-    var heads46: List[String] = ["function covariance.shrunk_covariance", "array emp_cov", "value shrinkage"]
-    var parts46: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5"]
+    var heads46: List[String] = ["function constants.value", "value key"]
+    var parts46: List[String] = ["", "kind=TEXT|text=a"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_SHRUNK_COVARIANCE), keys46, values46, akeys46, arrays46)
+        _ = function_call(function_id(FN_CONSTANTS_VALUE), keys46, values46, akeys46, arrays46)
         if check(last_record(), heads46, parts46):
+            print("PASS", "constants.value")
+        else:
+            failures += 1
+            print("FAIL", "constants.value")
+    except e:
+        failures += 1
+        print("FAIL", "constants.value", String(e))
+    # constants.find
+    var keys47: List[String] = ["sub", "disp"]
+    var values47 = List[SchemaValue]()
+    values47.append(named_text("a"))
+    values47.append(named_bool(True))
+    var akeys47: List[String] = []
+    var arrays47 = List[FunctionArray]()
+    var heads47: List[String] = ["function constants.find", "value sub", "value disp"]
+    var parts47: List[String] = ["", "kind=TEXT|text=a", "kind=BOOL|number=1"]
+    try:
+        _ = function_call(function_id(FN_CONSTANTS_FIND), keys47, values47, akeys47, arrays47)
+        if check(last_record(), heads47, parts47):
+            print("PASS", "constants.find")
+        else:
+            failures += 1
+            print("FAIL", "constants.find")
+    except e:
+        failures += 1
+        print("FAIL", "constants.find", String(e))
+    # constants.convert_temperature
+    var keys48: List[String] = ["old_scale", "new_scale"]
+    var values48 = List[SchemaValue]()
+    values48.append(named_text("Celsius"))
+    values48.append(named_text("Celsius"))
+    var akeys48: List[String] = ["val"]
+    var arrays48 = List[FunctionArray]()
+    arrays48.append(typed_array(1, 0.0))
+    var heads48: List[String] = ["function constants.convert_temperature", "array val", "value old_scale", "value new_scale"]
+    var parts48: List[String] = ["", "rank=1|shape=3|sum=6", "kind=TEXT|text=Celsius", "kind=TEXT|text=Celsius"]
+    try:
+        _ = function_call(function_id(FN_CONSTANTS_CONVERT_TEMPERATURE), keys48, values48, akeys48, arrays48)
+        if check(last_record(), heads48, parts48):
+            print("PASS", "constants.convert_temperature")
+        else:
+            failures += 1
+            print("FAIL", "constants.convert_temperature")
+    except e:
+        failures += 1
+        print("FAIL", "constants.convert_temperature", String(e))
+    # covariance.shrunk_covariance
+    var keys49: List[String] = ["shrinkage"]
+    var values49 = List[SchemaValue]()
+    values49.append(named_float(0.5))
+    var akeys49: List[String] = ["emp_cov"]
+    var arrays49 = List[FunctionArray]()
+    arrays49.append(typed_array(2, 0.0))
+    var heads49: List[String] = ["function covariance.shrunk_covariance", "array emp_cov", "value shrinkage"]
+    var parts49: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5"]
+    try:
+        _ = function_call(function_id(FN_COVARIANCE_SHRUNK_COVARIANCE), keys49, values49, akeys49, arrays49)
+        if check(last_record(), heads49, parts49):
             print("PASS", "covariance.shrunk_covariance")
         else:
             failures += 1
@@ -1059,18 +1116,18 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.shrunk_covariance", String(e))
     # covariance.ledoit_wolf
-    var keys47: List[String] = ["assume_centered", "block_size"]
-    var values47 = List[SchemaValue]()
-    values47.append(named_bool(True))
-    values47.append(named_int(2))
-    var akeys47: List[String] = ["X"]
-    var arrays47 = List[FunctionArray]()
-    arrays47.append(typed_array(2, 0.0))
-    var heads47: List[String] = ["function covariance.ledoit_wolf", "array X", "value assume_centered", "value block_size"]
-    var parts47: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=1", "kind=INT|integer=2"]
+    var keys50: List[String] = ["assume_centered", "block_size"]
+    var values50 = List[SchemaValue]()
+    values50.append(named_bool(True))
+    values50.append(named_int(2))
+    var akeys50: List[String] = ["X"]
+    var arrays50 = List[FunctionArray]()
+    arrays50.append(typed_array(2, 0.0))
+    var heads50: List[String] = ["function covariance.ledoit_wolf", "array X", "value assume_centered", "value block_size"]
+    var parts50: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=1", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_LEDOIT_WOLF), keys47, values47, akeys47, arrays47)
-        if check(last_record(), heads47, parts47):
+        _ = function_call(function_id(FN_COVARIANCE_LEDOIT_WOLF), keys50, values50, akeys50, arrays50)
+        if check(last_record(), heads50, parts50):
             print("PASS", "covariance.ledoit_wolf")
         else:
             failures += 1
@@ -1079,18 +1136,18 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.ledoit_wolf", String(e))
     # covariance.ledoit_wolf_shrinkage
-    var keys48: List[String] = ["assume_centered", "block_size"]
-    var values48 = List[SchemaValue]()
-    values48.append(named_bool(True))
-    values48.append(named_int(2))
-    var akeys48: List[String] = ["X"]
-    var arrays48 = List[FunctionArray]()
-    arrays48.append(typed_array(2, 0.0))
-    var heads48: List[String] = ["function covariance.ledoit_wolf_shrinkage", "array X", "value assume_centered", "value block_size"]
-    var parts48: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=1", "kind=INT|integer=2"]
+    var keys51: List[String] = ["assume_centered", "block_size"]
+    var values51 = List[SchemaValue]()
+    values51.append(named_bool(True))
+    values51.append(named_int(2))
+    var akeys51: List[String] = ["X"]
+    var arrays51 = List[FunctionArray]()
+    arrays51.append(typed_array(2, 0.0))
+    var heads51: List[String] = ["function covariance.ledoit_wolf_shrinkage", "array X", "value assume_centered", "value block_size"]
+    var parts51: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=1", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE), keys48, values48, akeys48, arrays48)
-        if check(last_record(), heads48, parts48):
+        _ = function_call(function_id(FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE), keys51, values51, akeys51, arrays51)
+        if check(last_record(), heads51, parts51):
             print("PASS", "covariance.ledoit_wolf_shrinkage")
         else:
             failures += 1
@@ -1099,17 +1156,17 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.ledoit_wolf_shrinkage", String(e))
     # covariance.oas
-    var keys49: List[String] = ["assume_centered"]
-    var values49 = List[SchemaValue]()
-    values49.append(named_bool(True))
-    var akeys49: List[String] = ["X"]
-    var arrays49 = List[FunctionArray]()
-    arrays49.append(typed_array(2, 0.0))
-    var heads49: List[String] = ["function covariance.oas", "array X", "value assume_centered"]
-    var parts49: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=1"]
+    var keys52: List[String] = ["assume_centered"]
+    var values52 = List[SchemaValue]()
+    values52.append(named_bool(True))
+    var akeys52: List[String] = ["X"]
+    var arrays52 = List[FunctionArray]()
+    arrays52.append(typed_array(2, 0.0))
+    var heads52: List[String] = ["function covariance.oas", "array X", "value assume_centered"]
+    var parts52: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_OAS), keys49, values49, akeys49, arrays49)
-        if check(last_record(), heads49, parts49):
+        _ = function_call(function_id(FN_COVARIANCE_OAS), keys52, values52, akeys52, arrays52)
+        if check(last_record(), heads52, parts52):
             print("PASS", "covariance.oas")
         else:
             failures += 1
@@ -1118,17 +1175,17 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.oas", String(e))
     # covariance.log_likelihood
-    var keys50: List[String] = []
-    var values50 = List[SchemaValue]()
-    var akeys50: List[String] = ["emp_cov", "precision"]
-    var arrays50 = List[FunctionArray]()
-    arrays50.append(typed_array(2, 0.0))
-    arrays50.append(typed_array(2, 10.0))
-    var heads50: List[String] = ["function covariance.log_likelihood", "array emp_cov", "array precision"]
-    var parts50: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50"]
+    var keys53: List[String] = []
+    var values53 = List[SchemaValue]()
+    var akeys53: List[String] = ["emp_cov", "precision"]
+    var arrays53 = List[FunctionArray]()
+    arrays53.append(typed_array(2, 0.0))
+    arrays53.append(typed_array(2, 10.0))
+    var heads53: List[String] = ["function covariance.log_likelihood", "array emp_cov", "array precision"]
+    var parts53: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_LOG_LIKELIHOOD), keys50, values50, akeys50, arrays50)
-        if check(last_record(), heads50, parts50):
+        _ = function_call(function_id(FN_COVARIANCE_LOG_LIKELIHOOD), keys53, values53, akeys53, arrays53)
+        if check(last_record(), heads53, parts53):
             print("PASS", "covariance.log_likelihood")
         else:
             failures += 1
@@ -1137,20 +1194,20 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.log_likelihood", String(e))
     # covariance.graphical_lasso
-    var keys51: List[String] = ["alpha", "tol", "max_iter", "return_costs"]
-    var values51 = List[SchemaValue]()
-    values51.append(named_float(0.5))
-    values51.append(named_float(0.5))
-    values51.append(named_int(2))
-    values51.append(named_bool(True))
-    var akeys51: List[String] = ["emp_cov"]
-    var arrays51 = List[FunctionArray]()
-    arrays51.append(typed_array(2, 0.0))
-    var heads51: List[String] = ["function covariance.graphical_lasso", "array emp_cov", "value alpha", "value tol", "value max_iter", "value return_costs"]
-    var parts51: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=BOOL|number=1"]
+    var keys54: List[String] = ["alpha", "tol", "max_iter", "return_costs"]
+    var values54 = List[SchemaValue]()
+    values54.append(named_float(0.5))
+    values54.append(named_float(0.5))
+    values54.append(named_int(2))
+    values54.append(named_bool(True))
+    var akeys54: List[String] = ["emp_cov"]
+    var arrays54 = List[FunctionArray]()
+    arrays54.append(typed_array(2, 0.0))
+    var heads54: List[String] = ["function covariance.graphical_lasso", "array emp_cov", "value alpha", "value tol", "value max_iter", "value return_costs"]
+    var parts54: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_GRAPHICAL_LASSO), keys51, values51, akeys51, arrays51)
-        if check(last_record(), heads51, parts51):
+        _ = function_call(function_id(FN_COVARIANCE_GRAPHICAL_LASSO), keys54, values54, akeys54, arrays54)
+        if check(last_record(), heads54, parts54):
             print("PASS", "covariance.graphical_lasso")
         else:
             failures += 1
@@ -1159,17 +1216,17 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.graphical_lasso", String(e))
     # covariance.fast_mcd
-    var keys52: List[String] = ["support_fraction"]
-    var values52 = List[SchemaValue]()
-    values52.append(named_float(0.5))
-    var akeys52: List[String] = ["X"]
-    var arrays52 = List[FunctionArray]()
-    arrays52.append(typed_array(2, 0.0))
-    var heads52: List[String] = ["function covariance.fast_mcd", "array X", "value support_fraction"]
-    var parts52: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5"]
+    var keys55: List[String] = ["support_fraction"]
+    var values55 = List[SchemaValue]()
+    values55.append(named_float(0.5))
+    var akeys55: List[String] = ["X"]
+    var arrays55 = List[FunctionArray]()
+    arrays55.append(typed_array(2, 0.0))
+    var heads55: List[String] = ["function covariance.fast_mcd", "array X", "value support_fraction"]
+    var parts55: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_FAST_MCD), keys52, values52, akeys52, arrays52)
-        if check(last_record(), heads52, parts52):
+        _ = function_call(function_id(FN_COVARIANCE_FAST_MCD), keys55, values55, akeys55, arrays55)
+        if check(last_record(), heads55, parts55):
             print("PASS", "covariance.fast_mcd")
         else:
             failures += 1
@@ -1178,16 +1235,16 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.fast_mcd", String(e))
     # cross_vendor.ordered_fold
-    var keys53: List[String] = []
-    var values53 = List[SchemaValue]()
-    var akeys53: List[String] = ["prefix"]
-    var arrays53 = List[FunctionArray]()
-    arrays53.append(typed_array(1, 0.0))
-    var heads53: List[String] = ["function cross_vendor.ordered_fold", "array prefix"]
-    var parts53: List[String] = ["", "rank=1|shape=3|sum=6"]
+    var keys56: List[String] = []
+    var values56 = List[SchemaValue]()
+    var akeys56: List[String] = ["prefix"]
+    var arrays56 = List[FunctionArray]()
+    arrays56.append(typed_array(1, 0.0))
+    var heads56: List[String] = ["function cross_vendor.ordered_fold", "array prefix"]
+    var parts56: List[String] = ["", "rank=1|shape=3|sum=6"]
     try:
-        _ = function_call(function_id(FN_CROSS_VENDOR_ORDERED_FOLD), keys53, values53, akeys53, arrays53)
-        if check(last_record(), heads53, parts53):
+        _ = function_call(function_id(FN_CROSS_VENDOR_ORDERED_FOLD), keys56, values56, akeys56, arrays56)
+        if check(last_record(), heads56, parts56):
             print("PASS", "cross_vendor.ordered_fold")
         else:
             failures += 1
@@ -1196,15 +1253,15 @@ def main() raises:
         failures += 1
         print("FAIL", "cross_vendor.ordered_fold", String(e))
     # cross_vendor.state_hash
-    var keys54: List[String] = []
-    var values54 = List[SchemaValue]()
-    var akeys54: List[String] = []
-    var arrays54 = List[FunctionArray]()
-    var heads54: List[String] = ["function cross_vendor.state_hash"]
-    var parts54: List[String] = [""]
+    var keys57: List[String] = []
+    var values57 = List[SchemaValue]()
+    var akeys57: List[String] = []
+    var arrays57 = List[FunctionArray]()
+    var heads57: List[String] = ["function cross_vendor.state_hash"]
+    var parts57: List[String] = [""]
     try:
-        _ = function_call(function_id(FN_CROSS_VENDOR_STATE_HASH), keys54, values54, akeys54, arrays54)
-        if check(last_record(), heads54, parts54):
+        _ = function_call(function_id(FN_CROSS_VENDOR_STATE_HASH), keys57, values57, akeys57, arrays57)
+        if check(last_record(), heads57, parts57):
             print("PASS", "cross_vendor.state_hash")
         else:
             failures += 1
@@ -1213,17 +1270,17 @@ def main() raises:
         failures += 1
         print("FAIL", "cross_vendor.state_hash", String(e))
     # sparse.csgraph.connected_components
-    var keys55: List[String] = ["connection"]
-    var values55 = List[SchemaValue]()
-    values55.append(named_text("strong"))
-    var akeys55: List[String] = ["csgraph"]
-    var arrays55 = List[FunctionArray]()
-    arrays55.append(typed_array(2, 0.0))
-    var heads55: List[String] = ["function sparse.csgraph.connected_components", "array csgraph", "value connection"]
-    var parts55: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=strong"]
+    var keys58: List[String] = ["connection"]
+    var values58 = List[SchemaValue]()
+    values58.append(named_text("strong"))
+    var akeys58: List[String] = ["csgraph"]
+    var arrays58 = List[FunctionArray]()
+    arrays58.append(typed_array(2, 0.0))
+    var heads58: List[String] = ["function sparse.csgraph.connected_components", "array csgraph", "value connection"]
+    var parts58: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=strong"]
     try:
-        _ = function_call(function_id(FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS), keys55, values55, akeys55, arrays55)
-        if check(last_record(), heads55, parts55):
+        _ = function_call(function_id(FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS), keys58, values58, akeys58, arrays58)
+        if check(last_record(), heads58, parts58):
             print("PASS", "sparse.csgraph.connected_components")
         else:
             failures += 1
@@ -1232,19 +1289,19 @@ def main() raises:
         failures += 1
         print("FAIL", "sparse.csgraph.connected_components", String(e))
     # sparse.csgraph.construct_dist_matrix
-    var keys56: List[String] = ["directed", "null_value"]
-    var values56 = List[SchemaValue]()
-    values56.append(named_bool(False))
-    values56.append(named_float(0.5))
-    var akeys56: List[String] = ["graph", "predecessors"]
-    var arrays56 = List[FunctionArray]()
-    arrays56.append(typed_array(2, 0.0))
-    arrays56.append(typed_array(2, 10.0))
-    var heads56: List[String] = ["function sparse.csgraph.construct_dist_matrix", "array graph", "array predecessors", "value directed", "value null_value"]
-    var parts56: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=BOOL|number=0", "kind=FLOAT|number=0.5"]
+    var keys59: List[String] = ["directed", "null_value"]
+    var values59 = List[SchemaValue]()
+    values59.append(named_bool(False))
+    values59.append(named_float(0.5))
+    var akeys59: List[String] = ["graph", "predecessors"]
+    var arrays59 = List[FunctionArray]()
+    arrays59.append(typed_array(2, 0.0))
+    arrays59.append(typed_array(2, 10.0))
+    var heads59: List[String] = ["function sparse.csgraph.construct_dist_matrix", "array graph", "array predecessors", "value directed", "value null_value"]
+    var parts59: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=BOOL|number=0", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_SPARSE_CSGRAPH_CONSTRUCT_DIST_MATRIX), keys56, values56, akeys56, arrays56)
-        if check(last_record(), heads56, parts56):
+        _ = function_call(function_id(FN_SPARSE_CSGRAPH_CONSTRUCT_DIST_MATRIX), keys59, values59, akeys59, arrays59)
+        if check(last_record(), heads59, parts59):
             print("PASS", "sparse.csgraph.construct_dist_matrix")
         else:
             failures += 1
@@ -1253,18 +1310,18 @@ def main() raises:
         failures += 1
         print("FAIL", "sparse.csgraph.construct_dist_matrix", String(e))
     # sparse.csgraph.csgraph_from_dense
-    var keys57: List[String] = ["null_value", "nan_null"]
-    var values57 = List[SchemaValue]()
-    values57.append(named_float(0.5))
-    values57.append(named_bool(False))
-    var akeys57: List[String] = ["graph"]
-    var arrays57 = List[FunctionArray]()
-    arrays57.append(typed_array(2, 0.0))
-    var heads57: List[String] = ["function sparse.csgraph.csgraph_from_dense", "array graph", "value null_value", "value nan_null"]
-    var parts57: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
+    var keys60: List[String] = ["null_value", "nan_null"]
+    var values60 = List[SchemaValue]()
+    values60.append(named_float(0.5))
+    values60.append(named_bool(False))
+    var akeys60: List[String] = ["graph"]
+    var arrays60 = List[FunctionArray]()
+    arrays60.append(typed_array(2, 0.0))
+    var heads60: List[String] = ["function sparse.csgraph.csgraph_from_dense", "array graph", "value null_value", "value nan_null"]
+    var parts60: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_SPARSE_CSGRAPH_CSGRAPH_FROM_DENSE), keys57, values57, akeys57, arrays57)
-        if check(last_record(), heads57, parts57):
+        _ = function_call(function_id(FN_SPARSE_CSGRAPH_CSGRAPH_FROM_DENSE), keys60, values60, akeys60, arrays60)
+        if check(last_record(), heads60, parts60):
             print("PASS", "sparse.csgraph.csgraph_from_dense")
         else:
             failures += 1
@@ -1272,64 +1329,6 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "sparse.csgraph.csgraph_from_dense", String(e))
-    # datasets.make_blobs
-    var keys58: List[String] = ["n_features", "shuffle"]
-    var values58 = List[SchemaValue]()
-    values58.append(named_int(3))
-    values58.append(named_bool(False))
-    var akeys58: List[String] = []
-    var arrays58 = List[FunctionArray]()
-    var heads58: List[String] = ["function datasets.make_blobs", "value n_features", "value shuffle"]
-    var parts58: List[String] = ["", "kind=INT|integer=3", "kind=BOOL|number=0"]
-    try:
-        _ = function_call(function_id(FN_DATASETS_MAKE_BLOBS), keys58, values58, akeys58, arrays58)
-        if check(last_record(), heads58, parts58):
-            print("PASS", "datasets.make_blobs")
-        else:
-            failures += 1
-            print("FAIL", "datasets.make_blobs")
-    except e:
-        failures += 1
-        print("FAIL", "datasets.make_blobs", String(e))
-    # datasets.make_circles
-    var keys59: List[String] = ["shuffle", "noise"]
-    var values59 = List[SchemaValue]()
-    values59.append(named_bool(False))
-    values59.append(named_float(0.5))
-    var akeys59: List[String] = []
-    var arrays59 = List[FunctionArray]()
-    var heads59: List[String] = ["function datasets.make_circles", "value shuffle", "value noise"]
-    var parts59: List[String] = ["", "kind=BOOL|number=0", "kind=FLOAT|number=0.5"]
-    try:
-        _ = function_call(function_id(FN_DATASETS_MAKE_CIRCLES), keys59, values59, akeys59, arrays59)
-        if check(last_record(), heads59, parts59):
-            print("PASS", "datasets.make_circles")
-        else:
-            failures += 1
-            print("FAIL", "datasets.make_circles")
-    except e:
-        failures += 1
-        print("FAIL", "datasets.make_circles", String(e))
-    # datasets.make_regression
-    var keys60: List[String] = ["n_samples", "bias", "shuffle"]
-    var values60 = List[SchemaValue]()
-    values60.append(named_int(2))
-    values60.append(named_float(0.5))
-    values60.append(named_bool(False))
-    var akeys60: List[String] = []
-    var arrays60 = List[FunctionArray]()
-    var heads60: List[String] = ["function datasets.make_regression", "value n_samples", "value bias", "value shuffle"]
-    var parts60: List[String] = ["", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
-    try:
-        _ = function_call(function_id(FN_DATASETS_MAKE_REGRESSION), keys60, values60, akeys60, arrays60)
-        if check(last_record(), heads60, parts60):
-            print("PASS", "datasets.make_regression")
-        else:
-            failures += 1
-            print("FAIL", "datasets.make_regression")
-    except e:
-        failures += 1
-        print("FAIL", "datasets.make_regression", String(e))
     var session_ = Session()
     var words_ = List[Int64]()
     # neighbors_graph in a session
@@ -2406,18 +2405,75 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "conformal.adaptive_conformal_interval in a session", String(e))
-    # covariance.shrunk_covariance in a session
+    # constants.value in a session
     var sargs46 = TreeValue()
-    sargs46.dict(2)
-    sargs46.text_value("emp_cov")
-    sargs46.tensor(1)
-    sargs46.text_value("shrinkage")
-    sargs46.real(0.5)
+    sargs46.dict(1)
+    sargs46.text_value("key")
+    sargs46.text_value("a")
     var sheads46: List[String] = ["value function", "value arguments"]
-    var sparts46: List[String] = ["kind=TEXT|text=covariance.shrunk_covariance", "temp_cov,#1|tshrinkage,f0.5"]
+    var sparts46: List[String] = ["kind=TEXT|text=constants.value", "tkey,ta"]
     try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_SHRUNK_COVARIANCE), arguments=Value(sargs46.value()))
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CONSTANTS_VALUE), arguments=Value(sargs46.value()))
         if check(last_record(), sheads46, sparts46):
+            print("PASS", "constants.value in a session")
+        else:
+            failures += 1
+            print("FAIL", "constants.value in a session")
+    except e:
+        failures += 1
+        print("FAIL", "constants.value in a session", String(e))
+    # constants.find in a session
+    var sargs47 = TreeValue()
+    sargs47.dict(2)
+    sargs47.text_value("sub")
+    sargs47.text_value("a")
+    sargs47.text_value("disp")
+    sargs47.boolean(True)
+    var sheads47: List[String] = ["value function", "value arguments"]
+    var sparts47: List[String] = ["kind=TEXT|text=constants.find", "tsub,ta|tdisp,b1"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CONSTANTS_FIND), arguments=Value(sargs47.value()))
+        if check(last_record(), sheads47, sparts47):
+            print("PASS", "constants.find in a session")
+        else:
+            failures += 1
+            print("FAIL", "constants.find in a session")
+    except e:
+        failures += 1
+        print("FAIL", "constants.find in a session", String(e))
+    # constants.convert_temperature in a session
+    var sargs48 = TreeValue()
+    sargs48.dict(3)
+    sargs48.text_value("val")
+    sargs48.tensor(1)
+    sargs48.text_value("old_scale")
+    sargs48.text_value("Celsius")
+    sargs48.text_value("new_scale")
+    sargs48.text_value("Celsius")
+    var sheads48: List[String] = ["value function", "value arguments"]
+    var sparts48: List[String] = ["kind=TEXT|text=constants.convert_temperature", "tval,#1|told_scale,tCelsius|tnew_scale,tCelsius"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CONSTANTS_CONVERT_TEMPERATURE), arguments=Value(sargs48.value()))
+        if check(last_record(), sheads48, sparts48):
+            print("PASS", "constants.convert_temperature in a session")
+        else:
+            failures += 1
+            print("FAIL", "constants.convert_temperature in a session")
+    except e:
+        failures += 1
+        print("FAIL", "constants.convert_temperature in a session", String(e))
+    # covariance.shrunk_covariance in a session
+    var sargs49 = TreeValue()
+    sargs49.dict(2)
+    sargs49.text_value("emp_cov")
+    sargs49.tensor(1)
+    sargs49.text_value("shrinkage")
+    sargs49.real(0.5)
+    var sheads49: List[String] = ["value function", "value arguments"]
+    var sparts49: List[String] = ["kind=TEXT|text=covariance.shrunk_covariance", "temp_cov,#1|tshrinkage,f0.5"]
+    try:
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_SHRUNK_COVARIANCE), arguments=Value(sargs49.value()))
+        if check(last_record(), sheads49, sparts49):
             print("PASS", "covariance.shrunk_covariance in a session")
         else:
             failures += 1
@@ -2426,19 +2482,19 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.shrunk_covariance in a session", String(e))
     # covariance.ledoit_wolf in a session
-    var sargs47 = TreeValue()
-    sargs47.dict(3)
-    sargs47.text_value("X")
-    sargs47.tensor(1)
-    sargs47.text_value("assume_centered")
-    sargs47.boolean(True)
-    sargs47.text_value("block_size")
-    sargs47.integer(2)
-    var sheads47: List[String] = ["value function", "value arguments"]
-    var sparts47: List[String] = ["kind=TEXT|text=covariance.ledoit_wolf", "tX,#1|tassume_centered,b1|tblock_size,i2"]
+    var sargs50 = TreeValue()
+    sargs50.dict(3)
+    sargs50.text_value("X")
+    sargs50.tensor(1)
+    sargs50.text_value("assume_centered")
+    sargs50.boolean(True)
+    sargs50.text_value("block_size")
+    sargs50.integer(2)
+    var sheads50: List[String] = ["value function", "value arguments"]
+    var sparts50: List[String] = ["kind=TEXT|text=covariance.ledoit_wolf", "tX,#1|tassume_centered,b1|tblock_size,i2"]
     try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_LEDOIT_WOLF), arguments=Value(sargs47.value()))
-        if check(last_record(), sheads47, sparts47):
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_LEDOIT_WOLF), arguments=Value(sargs50.value()))
+        if check(last_record(), sheads50, sparts50):
             print("PASS", "covariance.ledoit_wolf in a session")
         else:
             failures += 1
@@ -2447,19 +2503,19 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.ledoit_wolf in a session", String(e))
     # covariance.ledoit_wolf_shrinkage in a session
-    var sargs48 = TreeValue()
-    sargs48.dict(3)
-    sargs48.text_value("X")
-    sargs48.tensor(1)
-    sargs48.text_value("assume_centered")
-    sargs48.boolean(True)
-    sargs48.text_value("block_size")
-    sargs48.integer(2)
-    var sheads48: List[String] = ["value function", "value arguments"]
-    var sparts48: List[String] = ["kind=TEXT|text=covariance.ledoit_wolf_shrinkage", "tX,#1|tassume_centered,b1|tblock_size,i2"]
+    var sargs51 = TreeValue()
+    sargs51.dict(3)
+    sargs51.text_value("X")
+    sargs51.tensor(1)
+    sargs51.text_value("assume_centered")
+    sargs51.boolean(True)
+    sargs51.text_value("block_size")
+    sargs51.integer(2)
+    var sheads51: List[String] = ["value function", "value arguments"]
+    var sparts51: List[String] = ["kind=TEXT|text=covariance.ledoit_wolf_shrinkage", "tX,#1|tassume_centered,b1|tblock_size,i2"]
     try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE), arguments=Value(sargs48.value()))
-        if check(last_record(), sheads48, sparts48):
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE), arguments=Value(sargs51.value()))
+        if check(last_record(), sheads51, sparts51):
             print("PASS", "covariance.ledoit_wolf_shrinkage in a session")
         else:
             failures += 1
@@ -2468,17 +2524,17 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.ledoit_wolf_shrinkage in a session", String(e))
     # covariance.oas in a session
-    var sargs49 = TreeValue()
-    sargs49.dict(2)
-    sargs49.text_value("X")
-    sargs49.tensor(1)
-    sargs49.text_value("assume_centered")
-    sargs49.boolean(True)
-    var sheads49: List[String] = ["value function", "value arguments"]
-    var sparts49: List[String] = ["kind=TEXT|text=covariance.oas", "tX,#1|tassume_centered,b1"]
+    var sargs52 = TreeValue()
+    sargs52.dict(2)
+    sargs52.text_value("X")
+    sargs52.tensor(1)
+    sargs52.text_value("assume_centered")
+    sargs52.boolean(True)
+    var sheads52: List[String] = ["value function", "value arguments"]
+    var sparts52: List[String] = ["kind=TEXT|text=covariance.oas", "tX,#1|tassume_centered,b1"]
     try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_OAS), arguments=Value(sargs49.value()))
-        if check(last_record(), sheads49, sparts49):
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_OAS), arguments=Value(sargs52.value()))
+        if check(last_record(), sheads52, sparts52):
             print("PASS", "covariance.oas in a session")
         else:
             failures += 1
@@ -2487,17 +2543,17 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.oas in a session", String(e))
     # covariance.log_likelihood in a session
-    var sargs50 = TreeValue()
-    sargs50.dict(2)
-    sargs50.text_value("emp_cov")
-    sargs50.tensor(1)
-    sargs50.text_value("precision")
-    sargs50.tensor(1)
-    var sheads50: List[String] = ["value function", "value arguments"]
-    var sparts50: List[String] = ["kind=TEXT|text=covariance.log_likelihood", "temp_cov,#1|tprecision,#1"]
+    var sargs53 = TreeValue()
+    sargs53.dict(2)
+    sargs53.text_value("emp_cov")
+    sargs53.tensor(1)
+    sargs53.text_value("precision")
+    sargs53.tensor(1)
+    var sheads53: List[String] = ["value function", "value arguments"]
+    var sparts53: List[String] = ["kind=TEXT|text=covariance.log_likelihood", "temp_cov,#1|tprecision,#1"]
     try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_LOG_LIKELIHOOD), arguments=Value(sargs50.value()))
-        if check(last_record(), sheads50, sparts50):
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_LOG_LIKELIHOOD), arguments=Value(sargs53.value()))
+        if check(last_record(), sheads53, sparts53):
             print("PASS", "covariance.log_likelihood in a session")
         else:
             failures += 1
@@ -2506,23 +2562,23 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.log_likelihood in a session", String(e))
     # covariance.graphical_lasso in a session
-    var sargs51 = TreeValue()
-    sargs51.dict(5)
-    sargs51.text_value("emp_cov")
-    sargs51.tensor(1)
-    sargs51.text_value("alpha")
-    sargs51.real(0.5)
-    sargs51.text_value("tol")
-    sargs51.real(0.5)
-    sargs51.text_value("max_iter")
-    sargs51.integer(2)
-    sargs51.text_value("return_costs")
-    sargs51.boolean(True)
-    var sheads51: List[String] = ["value function", "value arguments"]
-    var sparts51: List[String] = ["kind=TEXT|text=covariance.graphical_lasso", "temp_cov,#1|talpha,f0.5|ttol,f0.5|tmax_iter,i2|treturn_costs,b1"]
+    var sargs54 = TreeValue()
+    sargs54.dict(5)
+    sargs54.text_value("emp_cov")
+    sargs54.tensor(1)
+    sargs54.text_value("alpha")
+    sargs54.real(0.5)
+    sargs54.text_value("tol")
+    sargs54.real(0.5)
+    sargs54.text_value("max_iter")
+    sargs54.integer(2)
+    sargs54.text_value("return_costs")
+    sargs54.boolean(True)
+    var sheads54: List[String] = ["value function", "value arguments"]
+    var sparts54: List[String] = ["kind=TEXT|text=covariance.graphical_lasso", "temp_cov,#1|talpha,f0.5|ttol,f0.5|tmax_iter,i2|treturn_costs,b1"]
     try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_GRAPHICAL_LASSO), arguments=Value(sargs51.value()))
-        if check(last_record(), sheads51, sparts51):
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_GRAPHICAL_LASSO), arguments=Value(sargs54.value()))
+        if check(last_record(), sheads54, sparts54):
             print("PASS", "covariance.graphical_lasso in a session")
         else:
             failures += 1
@@ -2531,17 +2587,17 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.graphical_lasso in a session", String(e))
     # covariance.fast_mcd in a session
-    var sargs52 = TreeValue()
-    sargs52.dict(2)
-    sargs52.text_value("X")
-    sargs52.tensor(1)
-    sargs52.text_value("support_fraction")
-    sargs52.real(0.5)
-    var sheads52: List[String] = ["value function", "value arguments"]
-    var sparts52: List[String] = ["kind=TEXT|text=covariance.fast_mcd", "tX,#1|tsupport_fraction,f0.5"]
+    var sargs55 = TreeValue()
+    sargs55.dict(2)
+    sargs55.text_value("X")
+    sargs55.tensor(1)
+    sargs55.text_value("support_fraction")
+    sargs55.real(0.5)
+    var sheads55: List[String] = ["value function", "value arguments"]
+    var sparts55: List[String] = ["kind=TEXT|text=covariance.fast_mcd", "tX,#1|tsupport_fraction,f0.5"]
     try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_FAST_MCD), arguments=Value(sargs52.value()))
-        if check(last_record(), sheads52, sparts52):
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_COVARIANCE_FAST_MCD), arguments=Value(sargs55.value()))
+        if check(last_record(), sheads55, sparts55):
             print("PASS", "covariance.fast_mcd in a session")
         else:
             failures += 1
@@ -2550,15 +2606,15 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.fast_mcd in a session", String(e))
     # cross_vendor.ordered_fold in a session
-    var sargs53 = TreeValue()
-    sargs53.dict(1)
-    sargs53.text_value("prefix")
-    sargs53.tensor(1)
-    var sheads53: List[String] = ["value function", "value arguments"]
-    var sparts53: List[String] = ["kind=TEXT|text=cross_vendor.ordered_fold", "tprefix,#1"]
+    var sargs56 = TreeValue()
+    sargs56.dict(1)
+    sargs56.text_value("prefix")
+    sargs56.tensor(1)
+    var sheads56: List[String] = ["value function", "value arguments"]
+    var sparts56: List[String] = ["kind=TEXT|text=cross_vendor.ordered_fold", "tprefix,#1"]
     try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CROSS_VENDOR_ORDERED_FOLD), arguments=Value(sargs53.value()))
-        if check(last_record(), sheads53, sparts53):
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CROSS_VENDOR_ORDERED_FOLD), arguments=Value(sargs56.value()))
+        if check(last_record(), sheads56, sparts56):
             print("PASS", "cross_vendor.ordered_fold in a session")
         else:
             failures += 1
@@ -2567,13 +2623,13 @@ def main() raises:
         failures += 1
         print("FAIL", "cross_vendor.ordered_fold in a session", String(e))
     # cross_vendor.state_hash in a session
-    var sargs54 = TreeValue()
-    sargs54.dict(0)
-    var sheads54: List[String] = ["value function", "value arguments"]
-    var sparts54: List[String] = ["kind=TEXT|text=cross_vendor.state_hash", ""]
+    var sargs57 = TreeValue()
+    sargs57.dict(0)
+    var sheads57: List[String] = ["value function", "value arguments"]
+    var sparts57: List[String] = ["kind=TEXT|text=cross_vendor.state_hash", ""]
     try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CROSS_VENDOR_STATE_HASH), arguments=Value(sargs54.value()))
-        if check(last_record(), sheads54, sparts54):
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_CROSS_VENDOR_STATE_HASH), arguments=Value(sargs57.value()))
+        if check(last_record(), sheads57, sparts57):
             print("PASS", "cross_vendor.state_hash in a session")
         else:
             failures += 1
@@ -2582,17 +2638,17 @@ def main() raises:
         failures += 1
         print("FAIL", "cross_vendor.state_hash in a session", String(e))
     # sparse.csgraph.connected_components in a session
-    var sargs55 = TreeValue()
-    sargs55.dict(2)
-    sargs55.text_value("csgraph")
-    sargs55.tensor(1)
-    sargs55.text_value("connection")
-    sargs55.text_value("strong")
-    var sheads55: List[String] = ["value function", "value arguments"]
-    var sparts55: List[String] = ["kind=TEXT|text=sparse.csgraph.connected_components", "tcsgraph,#1|tconnection,tstrong"]
+    var sargs58 = TreeValue()
+    sargs58.dict(2)
+    sargs58.text_value("csgraph")
+    sargs58.tensor(1)
+    sargs58.text_value("connection")
+    sargs58.text_value("strong")
+    var sheads58: List[String] = ["value function", "value arguments"]
+    var sparts58: List[String] = ["kind=TEXT|text=sparse.csgraph.connected_components", "tcsgraph,#1|tconnection,tstrong"]
     try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS), arguments=Value(sargs55.value()))
-        if check(last_record(), sheads55, sparts55):
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS), arguments=Value(sargs58.value()))
+        if check(last_record(), sheads58, sparts58):
             print("PASS", "sparse.csgraph.connected_components in a session")
         else:
             failures += 1
@@ -2601,21 +2657,21 @@ def main() raises:
         failures += 1
         print("FAIL", "sparse.csgraph.connected_components in a session", String(e))
     # sparse.csgraph.construct_dist_matrix in a session
-    var sargs56 = TreeValue()
-    sargs56.dict(4)
-    sargs56.text_value("graph")
-    sargs56.tensor(1)
-    sargs56.text_value("predecessors")
-    sargs56.tensor(1)
-    sargs56.text_value("directed")
-    sargs56.boolean(False)
-    sargs56.text_value("null_value")
-    sargs56.real(0.5)
-    var sheads56: List[String] = ["value function", "value arguments"]
-    var sparts56: List[String] = ["kind=TEXT|text=sparse.csgraph.construct_dist_matrix", "tgraph,#1|tpredecessors,#1|tdirected,b0|tnull_value,f0.5"]
+    var sargs59 = TreeValue()
+    sargs59.dict(4)
+    sargs59.text_value("graph")
+    sargs59.tensor(1)
+    sargs59.text_value("predecessors")
+    sargs59.tensor(1)
+    sargs59.text_value("directed")
+    sargs59.boolean(False)
+    sargs59.text_value("null_value")
+    sargs59.real(0.5)
+    var sheads59: List[String] = ["value function", "value arguments"]
+    var sparts59: List[String] = ["kind=TEXT|text=sparse.csgraph.construct_dist_matrix", "tgraph,#1|tpredecessors,#1|tdirected,b0|tnull_value,f0.5"]
     try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SPARSE_CSGRAPH_CONSTRUCT_DIST_MATRIX), arguments=Value(sargs56.value()))
-        if check(last_record(), sheads56, sparts56):
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SPARSE_CSGRAPH_CONSTRUCT_DIST_MATRIX), arguments=Value(sargs59.value()))
+        if check(last_record(), sheads59, sparts59):
             print("PASS", "sparse.csgraph.construct_dist_matrix in a session")
         else:
             failures += 1
@@ -2624,19 +2680,19 @@ def main() raises:
         failures += 1
         print("FAIL", "sparse.csgraph.construct_dist_matrix in a session", String(e))
     # sparse.csgraph.csgraph_from_dense in a session
-    var sargs57 = TreeValue()
-    sargs57.dict(3)
-    sargs57.text_value("graph")
-    sargs57.tensor(1)
-    sargs57.text_value("null_value")
-    sargs57.real(0.5)
-    sargs57.text_value("nan_null")
-    sargs57.boolean(False)
-    var sheads57: List[String] = ["value function", "value arguments"]
-    var sparts57: List[String] = ["kind=TEXT|text=sparse.csgraph.csgraph_from_dense", "tgraph,#1|tnull_value,f0.5|tnan_null,b0"]
+    var sargs60 = TreeValue()
+    sargs60.dict(3)
+    sargs60.text_value("graph")
+    sargs60.tensor(1)
+    sargs60.text_value("null_value")
+    sargs60.real(0.5)
+    sargs60.text_value("nan_null")
+    sargs60.boolean(False)
+    var sheads60: List[String] = ["value function", "value arguments"]
+    var sparts60: List[String] = ["kind=TEXT|text=sparse.csgraph.csgraph_from_dense", "tgraph,#1|tnull_value,f0.5|tnan_null,b0"]
     try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SPARSE_CSGRAPH_CSGRAPH_FROM_DENSE), arguments=Value(sargs57.value()))
-        if check(last_record(), sheads57, sparts57):
+        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_SPARSE_CSGRAPH_CSGRAPH_FROM_DENSE), arguments=Value(sargs60.value()))
+        if check(last_record(), sheads60, sparts60):
             print("PASS", "sparse.csgraph.csgraph_from_dense in a session")
         else:
             failures += 1
@@ -2644,65 +2700,6 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "sparse.csgraph.csgraph_from_dense in a session", String(e))
-    # datasets.make_blobs in a session
-    var sargs58 = TreeValue()
-    sargs58.dict(2)
-    sargs58.text_value("n_features")
-    sargs58.integer(3)
-    sargs58.text_value("shuffle")
-    sargs58.boolean(False)
-    var sheads58: List[String] = ["value function", "value arguments"]
-    var sparts58: List[String] = ["kind=TEXT|text=datasets.make_blobs", "tn_features,i3|tshuffle,b0"]
-    try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_DATASETS_MAKE_BLOBS), arguments=Value(sargs58.value()))
-        if check(last_record(), sheads58, sparts58):
-            print("PASS", "datasets.make_blobs in a session")
-        else:
-            failures += 1
-            print("FAIL", "datasets.make_blobs in a session")
-    except e:
-        failures += 1
-        print("FAIL", "datasets.make_blobs in a session", String(e))
-    # datasets.make_circles in a session
-    var sargs59 = TreeValue()
-    sargs59.dict(2)
-    sargs59.text_value("shuffle")
-    sargs59.boolean(False)
-    sargs59.text_value("noise")
-    sargs59.real(0.5)
-    var sheads59: List[String] = ["value function", "value arguments"]
-    var sparts59: List[String] = ["kind=TEXT|text=datasets.make_circles", "tshuffle,b0|tnoise,f0.5"]
-    try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_DATASETS_MAKE_CIRCLES), arguments=Value(sargs59.value()))
-        if check(last_record(), sheads59, sparts59):
-            print("PASS", "datasets.make_circles in a session")
-        else:
-            failures += 1
-            print("FAIL", "datasets.make_circles in a session")
-    except e:
-        failures += 1
-        print("FAIL", "datasets.make_circles in a session", String(e))
-    # datasets.make_regression in a session
-    var sargs60 = TreeValue()
-    sargs60.dict(3)
-    sargs60.text_value("n_samples")
-    sargs60.integer(2)
-    sargs60.text_value("bias")
-    sargs60.real(0.5)
-    sargs60.text_value("shuffle")
-    sargs60.boolean(False)
-    var sheads60: List[String] = ["value function", "value arguments"]
-    var sparts60: List[String] = ["kind=TEXT|text=datasets.make_regression", "tn_samples,i2|tbias,f0.5|tshuffle,b0"]
-    try:
-        _ = session_.function(words_, List[MemberMatrix](), function=String(FN_DATASETS_MAKE_REGRESSION), arguments=Value(sargs60.value()))
-        if check(last_record(), sheads60, sparts60):
-            print("PASS", "datasets.make_regression in a session")
-        else:
-            failures += 1
-            print("FAIL", "datasets.make_regression in a session")
-    except e:
-        failures += 1
-        print("FAIL", "datasets.make_regression in a session", String(e))
     # an estimator, an array and several outputs in a session
     var settings_ = TreeValue()
     settings_.dict(4)

@@ -1028,6 +1028,63 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = ConformalAdaptiveConformalInterval(x_, x_, ConformalAdaptiveConformalIntervalGamma(Float(0.5)), ConformalAdaptiveConformalIntervalWindow(2), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=conformal.adaptive_conformal_interval"}}, {"value arguments", []string{"ty_true,#1", "ty_pred,#1", "tgamma,f0.5", "twindow,i2"}}}},
+		{"constants.value", func() error {
+			_, err := ConstantsValue(ConstantsValueKey("a"))
+			return err
+		}, []typedLine{{"function constants.value", nil}, {"value key", []string{"kind=TEXT", "text=a"}}}},
+		{"constants.value in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ConstantsValue(ConstantsValueKey("a"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=constants.value"}}, {"value arguments", []string{"tkey,ta"}}}},
+		{"constants.find", func() error {
+			_, err := ConstantsFind(ConstantsFindSub("a"), ConstantsFindDisp(true))
+			return err
+		}, []typedLine{{"function constants.find", nil}, {"value sub", []string{"kind=TEXT", "text=a"}}, {"value disp", []string{"kind=BOOL", "number=1"}}}},
+		{"constants.find in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ConstantsFind(ConstantsFindSub("a"), ConstantsFindDisp(true), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=constants.find"}}, {"value arguments", []string{"tsub,ta", "tdisp,b1"}}}},
+		{"constants.convert_temperature", func() error {
+			_, err := ConstantsConvertTemperature(typedArray(1, 0), ConstantsConvertTemperatureOldScale("Celsius"), ConstantsConvertTemperatureNewScale("Celsius"))
+			return err
+		}, []typedLine{{"function constants.convert_temperature", nil}, {"array val", []string{"rank=1", "shape=3", "sum=6"}}, {"value old_scale", []string{"kind=TEXT", "text=Celsius"}}, {"value new_scale", []string{"kind=TEXT", "text=Celsius"}}}},
+		{"constants.convert_temperature in a session", func() error {
+			s_, err := NewSession(SessionParams{})
+			if err != nil {
+				return err
+			}
+			defer s_.Release()
+			id_, err := s_.Tensor(Vector([]float64{1, 2}))
+			if err != nil {
+				return err
+			}
+			x_ := s_.TensorOf(id_)
+			_ = x_
+			_, err = ConstantsConvertTemperature(x_, ConstantsConvertTemperatureOldScale("Celsius"), ConstantsConvertTemperatureNewScale("Celsius"), InSession(s_))
+			return err
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=constants.convert_temperature"}}, {"value arguments", []string{"tval,#1", "told_scale,tCelsius", "tnew_scale,tCelsius"}}}},
 		{"covariance.shrunk_covariance", func() error {
 			_, err := CovarianceShrunkCovariance(typedArray(2, 0), CovarianceShrunkCovarianceShrinkage(0.5))
 			return err
@@ -1283,63 +1340,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err = DaeConsistentInitialConditionsVjp(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), nil, DaeConsistentInitialConditionsVjpFun(state_), DaeConsistentInitialConditionsVjpT0(0.5))
 			return err
 		}, []typedLine{{"function dae.consistent_initial_conditions_vjp", nil}, {"array y0", []string{"rank=1", "shape=3", "sum=6"}}, {"array grad_y", []string{"rank=1", "shape=3", "sum=36"}}, {"array grad_yp", []string{"rank=1", "shape=3", "sum=66"}}, {"array yp0", []string{"rank=1", "shape=3", "sum=96"}}, {"value fun", []string{"kind=ESTIMATOR"}}, {"value t0", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"datasets.make_blobs", func() error {
-			_, err := DatasetsMakeBlobs(DatasetsMakeBlobsNFeatures(3), DatasetsMakeBlobsShuffle(false))
-			return err
-		}, []typedLine{{"function datasets.make_blobs", nil}, {"value n_features", []string{"kind=INT", "integer=3"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}}},
-		{"datasets.make_blobs in a session", func() error {
-			s_, err := NewSession(SessionParams{})
-			if err != nil {
-				return err
-			}
-			defer s_.Release()
-			id_, err := s_.Tensor(Vector([]float64{1, 2}))
-			if err != nil {
-				return err
-			}
-			x_ := s_.TensorOf(id_)
-			_ = x_
-			_, err = DatasetsMakeBlobs(DatasetsMakeBlobsNFeatures(3), DatasetsMakeBlobsShuffle(false), InSession(s_))
-			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=datasets.make_blobs"}}, {"value arguments", []string{"tn_features,i3", "tshuffle,b0"}}}},
-		{"datasets.make_circles", func() error {
-			_, err := DatasetsMakeCircles(DatasetsMakeCirclesShuffle(false), DatasetsMakeCirclesNoise(0.5))
-			return err
-		}, []typedLine{{"function datasets.make_circles", nil}, {"value shuffle", []string{"kind=BOOL", "number=0"}}, {"value noise", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"datasets.make_circles in a session", func() error {
-			s_, err := NewSession(SessionParams{})
-			if err != nil {
-				return err
-			}
-			defer s_.Release()
-			id_, err := s_.Tensor(Vector([]float64{1, 2}))
-			if err != nil {
-				return err
-			}
-			x_ := s_.TensorOf(id_)
-			_ = x_
-			_, err = DatasetsMakeCircles(DatasetsMakeCirclesShuffle(false), DatasetsMakeCirclesNoise(0.5), InSession(s_))
-			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=datasets.make_circles"}}, {"value arguments", []string{"tshuffle,b0", "tnoise,f0.5"}}}},
-		{"datasets.make_regression", func() error {
-			_, err := DatasetsMakeRegression(DatasetsMakeRegressionNSamples(2), DatasetsMakeRegressionBias(0.5), DatasetsMakeRegressionShuffle(false))
-			return err
-		}, []typedLine{{"function datasets.make_regression", nil}, {"value n_samples", []string{"kind=INT", "integer=2"}}, {"value bias", []string{"kind=FLOAT", "number=0.5"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}}},
-		{"datasets.make_regression in a session", func() error {
-			s_, err := NewSession(SessionParams{})
-			if err != nil {
-				return err
-			}
-			defer s_.Release()
-			id_, err := s_.Tensor(Vector([]float64{1, 2}))
-			if err != nil {
-				return err
-			}
-			x_ := s_.TensorOf(id_)
-			_ = x_
-			_, err = DatasetsMakeRegression(DatasetsMakeRegressionNSamples(2), DatasetsMakeRegressionBias(0.5), DatasetsMakeRegressionShuffle(false), InSession(s_))
-			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=datasets.make_regression"}}, {"value arguments", []string{"tn_samples,i2", "tbias,f0.5", "tshuffle,b0"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {

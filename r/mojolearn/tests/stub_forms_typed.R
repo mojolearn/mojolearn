@@ -269,6 +269,21 @@ test_that("conformal.adaptive_conformal_interval", {
   check(last_record(), list(list("function conformal.adaptive_conformal_interval", character(0)), list("array y_true", c("rank=1", "shape=3", "sum=6")), list("array y_pred", c("rank=1", "shape=3", "sum=36")), list("value gamma", c("kind=FLOAT", "number=0.5")), list("value window", c("kind=INT", "integer=2"))))
 })
 
+test_that("constants.value", {
+  mojolearn:::constants$value(key = "a")
+  check(last_record(), list(list("function constants.value", character(0)), list("value key", c("kind=TEXT", "text=a"))))
+})
+
+test_that("constants.find", {
+  mojolearn:::constants$find(sub = "a", disp = TRUE)
+  check(last_record(), list(list("function constants.find", character(0)), list("value sub", c("kind=TEXT", "text=a")), list("value disp", c("kind=BOOL", "number=1"))))
+})
+
+test_that("constants.convert_temperature", {
+  mojolearn:::constants$convert_temperature(val = typed_array(1, 0), old_scale = "Celsius", new_scale = "Celsius")
+  check(last_record(), list(list("function constants.convert_temperature", character(0)), list("array val", c("rank=1", "shape=3", "sum=6")), list("value old_scale", c("kind=TEXT", "text=Celsius")), list("value new_scale", c("kind=TEXT", "text=Celsius"))))
+})
+
 test_that("covariance.shrunk_covariance", {
   mojolearn:::covariance$shrunk_covariance(emp_cov = typed_array(2, 0), shrinkage = 0.5)
   check(last_record(), list(list("function covariance.shrunk_covariance", character(0)), list("array emp_cov", c("rank=2", "shape=2x2", "sum=10")), list("value shrinkage", c("kind=FLOAT", "number=0.5"))))
@@ -342,21 +357,6 @@ test_that("dae.consistent_initial_conditions", {
 test_that("dae.consistent_initial_conditions_vjp", {
   mojolearn:::dae$consistent_initial_conditions_vjp(y0 = typed_array(1, 0), grad_y = typed_array(1, 10), grad_yp = typed_array(1, 20), yp0 = typed_array(1, 30), fun = state, t0 = 0.5)
   check(last_record(), list(list("function dae.consistent_initial_conditions_vjp", character(0)), list("array y0", c("rank=1", "shape=3", "sum=6")), list("array grad_y", c("rank=1", "shape=3", "sum=36")), list("array grad_yp", c("rank=1", "shape=3", "sum=66")), list("array yp0", c("rank=1", "shape=3", "sum=96")), list("value fun", c("kind=ESTIMATOR")), list("value t0", c("kind=FLOAT", "number=0.5"))))
-})
-
-test_that("datasets.make_blobs", {
-  mojolearn:::datasets$make_blobs(n_features = 3L, shuffle = FALSE)
-  check(last_record(), list(list("function datasets.make_blobs", character(0)), list("value n_features", c("kind=INT", "integer=3")), list("value shuffle", c("kind=BOOL", "number=0"))))
-})
-
-test_that("datasets.make_circles", {
-  mojolearn:::datasets$make_circles(shuffle = FALSE, noise = 0.5)
-  check(last_record(), list(list("function datasets.make_circles", character(0)), list("value shuffle", c("kind=BOOL", "number=0")), list("value noise", c("kind=FLOAT", "number=0.5"))))
-})
-
-test_that("datasets.make_regression", {
-  mojolearn:::datasets$make_regression(n_samples = 2L, bias = 0.5, shuffle = FALSE)
-  check(last_record(), list(list("function datasets.make_regression", character(0)), list("value n_samples", c("kind=INT", "integer=2")), list("value bias", c("kind=FLOAT", "number=0.5")), list("value shuffle", c("kind=BOOL", "number=0"))))
 })
 
 test_that("neighbors_graph in a session", {
@@ -681,6 +681,27 @@ test_that("conformal.adaptive_conformal_interval in a session", {
   check(last_record(), list(list("value function", c("kind=TEXT", "text=conformal.adaptive_conformal_interval")), list("value arguments", c("ty_true,#1", "ty_pred,#1", "tgamma,f0.5", "twindow,i2"))))
 })
 
+test_that("constants.value in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$constants$value(key = "a")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=constants.value")), list("value arguments", c("tkey,ta"))))
+})
+
+test_that("constants.find in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$constants$find(sub = "a", disp = TRUE)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=constants.find")), list("value arguments", c("tsub,ta", "tdisp,b1"))))
+})
+
+test_that("constants.convert_temperature in a session", {
+  s <- mojolearn:::session()
+  x <- tensor(s, x = c(1, 2))
+  s$constants$convert_temperature(val = x, old_scale = "Celsius", new_scale = "Celsius")
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=constants.convert_temperature")), list("value arguments", c("tval,#1", "told_scale,tCelsius", "tnew_scale,tCelsius"))))
+})
+
 test_that("covariance.shrunk_covariance in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
@@ -763,27 +784,6 @@ test_that("sparse.csgraph.csgraph_from_dense in a session", {
   x <- tensor(s, x = c(1, 2))
   s$sparse$csgraph$csgraph_from_dense(graph = x, null_value = 0.5, nan_null = FALSE)
   check(last_record(), list(list("value function", c("kind=TEXT", "text=sparse.csgraph.csgraph_from_dense")), list("value arguments", c("tgraph,#1", "tnull_value,f0.5", "tnan_null,b0"))))
-})
-
-test_that("datasets.make_blobs in a session", {
-  s <- mojolearn:::session()
-  x <- tensor(s, x = c(1, 2))
-  s$datasets$make_blobs(n_features = 3L, shuffle = FALSE)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=datasets.make_blobs")), list("value arguments", c("tn_features,i3", "tshuffle,b0"))))
-})
-
-test_that("datasets.make_circles in a session", {
-  s <- mojolearn:::session()
-  x <- tensor(s, x = c(1, 2))
-  s$datasets$make_circles(shuffle = FALSE, noise = 0.5)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=datasets.make_circles")), list("value arguments", c("tshuffle,b0", "tnoise,f0.5"))))
-})
-
-test_that("datasets.make_regression in a session", {
-  s <- mojolearn:::session()
-  x <- tensor(s, x = c(1, 2))
-  s$datasets$make_regression(n_samples = 2L, bias = 0.5, shuffle = FALSE)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=datasets.make_regression")), list("value arguments", c("tn_samples,i2", "tbias,f0.5", "tshuffle,b0"))))
 })
 
 test_that("an estimator in a session", {

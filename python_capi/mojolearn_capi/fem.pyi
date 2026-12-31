@@ -25,6 +25,7 @@ __all__ = [
     'locate_dofs',
     'quadrature',
     'refine',
+    'tabulate',
 ]
 
 def assemble_matrix(form: Literal["mass", "stiffness", "advection", "elasticity", "robin"], points: ArrayLike, cells: ArrayLike, *, cell_type: Literal["interval", "triangle", "quadrilateral", "tetrahedron", "hexahedron"] | None = ..., degree: Int = ..., dofmap: ArrayLike | None = ..., block_size: Int = ..., coefficient: ArrayLike | None = ..., coefficient_on: Literal["cells", "vertices"] | None = ..., velocity: ArrayLike | None = ..., lmbda: ArrayLike | None = ..., program: Estimator | None = ..., args: ArrayLike | None = ..., facets: ArrayLike | None = ..., facet_tags: ArrayLike | None = ..., tag: Int | None = ..., quadrature_degree: Int | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
@@ -65,6 +66,9 @@ def quadrature(cell_type: Literal["interval", "triangle", "quadrilateral", "tetr
 
 def refine(points: ArrayLike, cells: ArrayLike, facets: ArrayLike | None = ..., facet_tags: ArrayLike | None = ..., *, cell_type: Literal["interval", "triangle", "quadrilateral", "tetrahedron", "hexahedron"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> Mesh:
     """Every cell cut by halving its edges: an interval in 2, a triangle or a quadrilateral in 4, a tetrahedron or a hexahedron in 8."""
+
+def tabulate(cell_type: Literal["interval", "triangle", "quadrilateral", "tetrahedron", "hexahedron"] | None, degree: Int, points: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, NDArray]:
+    """The basis functions of a Lagrange element and their gradients at points of the reference cell: values (P, nodes) and gradients (P, nodes, dim), the nodes in the order of function_space's dofmap."""
 
 class FunctionSpace(_Record):
     """A Lagrange element on a mesh: the nodes of every cell, the nodes' coordinates and their count."""

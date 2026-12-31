@@ -755,6 +755,49 @@ int main() {
         p.window = Value(std::int64_t{2});
         (void)s_.conformal().adaptive_conformal_interval(x_, x_, p);
     }, {{"value function", {"kind=TEXT", "text=conformal.adaptive_conformal_interval"}}, {"value arguments", {"ty_true,#1", "ty_pred,#1", "tgamma,f0.5", "twindow,i2"}}});
+    run("constants.value", [&]() {
+        mojolearn::constants::value_params p;
+        p.key = Value(std::string("a"));
+        (void)mojolearn::constants::value(p);
+    }, {{"function constants.value", {}}, {"value key", {"kind=TEXT", "text=a"}}});
+    run("constants.value in a session", [&]() {
+        mojolearn::Session s_;
+        const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));
+        (void)x_;
+        mojolearn::constants::value_params p;
+        p.key = Value(std::string("a"));
+        (void)s_.constants().value(p);
+    }, {{"value function", {"kind=TEXT", "text=constants.value"}}, {"value arguments", {"tkey,ta"}}});
+    run("constants.find", [&]() {
+        mojolearn::constants::find_params p;
+        p.sub = Value(std::string("a"));
+        p.disp = Value(true);
+        (void)mojolearn::constants::find(p);
+    }, {{"function constants.find", {}}, {"value sub", {"kind=TEXT", "text=a"}}, {"value disp", {"kind=BOOL", "number=1"}}});
+    run("constants.find in a session", [&]() {
+        mojolearn::Session s_;
+        const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));
+        (void)x_;
+        mojolearn::constants::find_params p;
+        p.sub = Value(std::string("a"));
+        p.disp = Value(true);
+        (void)s_.constants().find(p);
+    }, {{"value function", {"kind=TEXT", "text=constants.find"}}, {"value arguments", {"tsub,ta", "tdisp,b1"}}});
+    run("constants.convert_temperature", [&]() {
+        mojolearn::constants::convert_temperature_params p;
+        p.old_scale = Value(std::string("Celsius"));
+        p.new_scale = Value(std::string("Celsius"));
+        (void)mojolearn::constants::convert_temperature(array_of(1, 0), p);
+    }, {{"function constants.convert_temperature", {}}, {"array val", {"rank=1", "shape=3", "sum=6"}}, {"value old_scale", {"kind=TEXT", "text=Celsius"}}, {"value new_scale", {"kind=TEXT", "text=Celsius"}}});
+    run("constants.convert_temperature in a session", [&]() {
+        mojolearn::Session s_;
+        const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));
+        (void)x_;
+        mojolearn::constants::convert_temperature_params p;
+        p.old_scale = Value(std::string("Celsius"));
+        p.new_scale = Value(std::string("Celsius"));
+        (void)s_.constants().convert_temperature(x_, p);
+    }, {{"value function", {"kind=TEXT", "text=constants.convert_temperature"}}, {"value arguments", {"tval,#1", "told_scale,tCelsius", "tnew_scale,tCelsius"}}});
     run("covariance.shrunk_covariance", [&]() {
         mojolearn::covariance::shrunk_covariance_params p;
         p.shrinkage = Value(0.5);
@@ -936,53 +979,6 @@ int main() {
         p.t0 = Value(0.5);
         (void)mojolearn::dae::consistent_initial_conditions_vjp(array_of(1, 0), array_of(1, 1), array_of(1, 2), array_of(1, 3), Input(), p);
     }, {{"function dae.consistent_initial_conditions_vjp", {}}, {"array y0", {"rank=1", "shape=3", "sum=6"}}, {"array grad_y", {"rank=1", "shape=3", "sum=36"}}, {"array grad_yp", {"rank=1", "shape=3", "sum=66"}}, {"array yp0", {"rank=1", "shape=3", "sum=96"}}, {"value fun", {"kind=ESTIMATOR"}}, {"value t0", {"kind=FLOAT", "number=0.5"}}});
-    run("datasets.make_blobs", [&]() {
-        mojolearn::datasets::make_blobs_params p;
-        p.n_features = Value(std::int64_t{3});
-        p.shuffle = Value(false);
-        (void)mojolearn::datasets::make_blobs(p);
-    }, {{"function datasets.make_blobs", {}}, {"value n_features", {"kind=INT", "integer=3"}}, {"value shuffle", {"kind=BOOL", "number=0"}}});
-    run("datasets.make_blobs in a session", [&]() {
-        mojolearn::Session s_;
-        const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));
-        (void)x_;
-        mojolearn::datasets::make_blobs_params p;
-        p.n_features = Value(std::int64_t{3});
-        p.shuffle = Value(false);
-        (void)s_.datasets().make_blobs(p);
-    }, {{"value function", {"kind=TEXT", "text=datasets.make_blobs"}}, {"value arguments", {"tn_features,i3", "tshuffle,b0"}}});
-    run("datasets.make_circles", [&]() {
-        mojolearn::datasets::make_circles_params p;
-        p.shuffle = Value(false);
-        p.noise = Value(0.5);
-        (void)mojolearn::datasets::make_circles(p);
-    }, {{"function datasets.make_circles", {}}, {"value shuffle", {"kind=BOOL", "number=0"}}, {"value noise", {"kind=FLOAT", "number=0.5"}}});
-    run("datasets.make_circles in a session", [&]() {
-        mojolearn::Session s_;
-        const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));
-        (void)x_;
-        mojolearn::datasets::make_circles_params p;
-        p.shuffle = Value(false);
-        p.noise = Value(0.5);
-        (void)s_.datasets().make_circles(p);
-    }, {{"value function", {"kind=TEXT", "text=datasets.make_circles"}}, {"value arguments", {"tshuffle,b0", "tnoise,f0.5"}}});
-    run("datasets.make_regression", [&]() {
-        mojolearn::datasets::make_regression_params p;
-        p.n_samples = Value(std::int64_t{2});
-        p.bias = Value(0.5);
-        p.shuffle = Value(false);
-        (void)mojolearn::datasets::make_regression(p);
-    }, {{"function datasets.make_regression", {}}, {"value n_samples", {"kind=INT", "integer=2"}}, {"value bias", {"kind=FLOAT", "number=0.5"}}, {"value shuffle", {"kind=BOOL", "number=0"}}});
-    run("datasets.make_regression in a session", [&]() {
-        mojolearn::Session s_;
-        const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));
-        (void)x_;
-        mojolearn::datasets::make_regression_params p;
-        p.n_samples = Value(std::int64_t{2});
-        p.bias = Value(0.5);
-        p.shuffle = Value(false);
-        (void)s_.datasets().make_regression(p);
-    }, {{"value function", {"kind=TEXT", "text=datasets.make_regression"}}, {"value arguments", {"tn_samples,i2", "tbias,f0.5", "tshuffle,b0"}}});
     run("an estimator in a session", [&]() {
         mojolearn::Session s_;
         const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));

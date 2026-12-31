@@ -452,6 +452,33 @@ fn stub_forms_typed_entries() {
         mojolearn::functions::conformal::adaptive_conformal_interval(mojolearn::SessionTensor(x), mojolearn::SessionTensor(x)).gamma(Value::Float(0.5)).window(Some(2)).call_in(&s).unwrap_or_else(|e| panic!("conformal.adaptive_conformal_interval: {e}"));
         check("conformal.adaptive_conformal_interval in a session", &record_last(), &[("value function", &["kind=TEXT", "text=conformal.adaptive_conformal_interval"] as &[&str]), ("value arguments", &["ty_true,#1", "ty_pred,#1", "tgamma,f0.5", "twindow,i2"] as &[&str])]);
     }
+    mojolearn::functions::constants::value("a").call().unwrap_or_else(|e| panic!("constants.value: {e}"));
+    check("constants.value", &record_last(), &[("function constants.value", &[] as &[&str]), ("value key", &["kind=TEXT", "text=a"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::constants::value("a").call_in(&s).unwrap_or_else(|e| panic!("constants.value: {e}"));
+        check("constants.value in a session", &record_last(), &[("value function", &["kind=TEXT", "text=constants.value"] as &[&str]), ("value arguments", &["tkey,ta"] as &[&str])]);
+    }
+    mojolearn::functions::constants::find().sub(Some("a")).disp(true).call().unwrap_or_else(|e| panic!("constants.find: {e}"));
+    check("constants.find", &record_last(), &[("function constants.find", &[] as &[&str]), ("value sub", &["kind=TEXT", "text=a"] as &[&str]), ("value disp", &["kind=BOOL", "number=1"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::constants::find().sub(Some("a")).disp(true).call_in(&s).unwrap_or_else(|e| panic!("constants.find: {e}"));
+        check("constants.find in a session", &record_last(), &[("value function", &["kind=TEXT", "text=constants.find"] as &[&str]), ("value arguments", &["tsub,ta", "tdisp,b1"] as &[&str])]);
+    }
+    mojolearn::functions::constants::convert_temperature(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), "Celsius", "Celsius").call().unwrap_or_else(|e| panic!("constants.convert_temperature: {e}"));
+    check("constants.convert_temperature", &record_last(), &[("function constants.convert_temperature", &[] as &[&str]), ("array val", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("value old_scale", &["kind=TEXT", "text=Celsius"] as &[&str]), ("value new_scale", &["kind=TEXT", "text=Celsius"] as &[&str])]);
+    {
+        let s = mojolearn::Session::builder().build().unwrap();
+        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
+        let _ = x;
+        mojolearn::functions::constants::convert_temperature(mojolearn::SessionTensor(x), "Celsius", "Celsius").call_in(&s).unwrap_or_else(|e| panic!("constants.convert_temperature: {e}"));
+        check("constants.convert_temperature in a session", &record_last(), &[("value function", &["kind=TEXT", "text=constants.convert_temperature"] as &[&str]), ("value arguments", &["tval,#1", "told_scale,tCelsius", "tnew_scale,tCelsius"] as &[&str])]);
+    }
     mojolearn::functions::covariance::shrunk_covariance(ArrayRef::new(&[1.0f64, 2.0, 3.0, 4.0], &[2, 2]).unwrap()).shrinkage(0.5).call().unwrap_or_else(|e| panic!("covariance.shrunk_covariance: {e}"));
     check("covariance.shrunk_covariance", &record_last(), &[("function covariance.shrunk_covariance", &[] as &[&str]), ("array emp_cov", &["rank=2", "shape=2x2", "sum=10"] as &[&str]), ("value shrinkage", &["kind=FLOAT", "number=0.5"] as &[&str])]);
     {
@@ -566,33 +593,6 @@ fn stub_forms_typed_entries() {
     check("dae.consistent_initial_conditions", &record_last(), &[("function dae.consistent_initial_conditions", &[] as &[&str]), ("array y0", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array yp0", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("value fun", &["kind=ESTIMATOR"] as &[&str]), ("value t0", &["kind=FLOAT", "number=0.5"] as &[&str])]);
     mojolearn::functions::dae::consistent_initial_conditions_vjp(ArrayRef::new(&[1.0f64, 2.0, 3.0], &[3]).unwrap(), ArrayRef::new(&[11.0f64, 12.0, 13.0], &[3]).unwrap(), ArrayRef::new(&[21.0f64, 22.0, 23.0], &[3]).unwrap()).fun(&state).t0(0.5).yp0(ArrayRef::new(&[31.0f64, 32.0, 33.0], &[3]).unwrap()).call().unwrap_or_else(|e| panic!("dae.consistent_initial_conditions_vjp: {e}"));
     check("dae.consistent_initial_conditions_vjp", &record_last(), &[("function dae.consistent_initial_conditions_vjp", &[] as &[&str]), ("array y0", &["rank=1", "shape=3", "sum=6"] as &[&str]), ("array grad_y", &["rank=1", "shape=3", "sum=36"] as &[&str]), ("array grad_yp", &["rank=1", "shape=3", "sum=66"] as &[&str]), ("array yp0", &["rank=1", "shape=3", "sum=96"] as &[&str]), ("value fun", &["kind=ESTIMATOR"] as &[&str]), ("value t0", &["kind=FLOAT", "number=0.5"] as &[&str])]);
-    mojolearn::functions::datasets::make_blobs().n_features(3).shuffle(false).call().unwrap_or_else(|e| panic!("datasets.make_blobs: {e}"));
-    check("datasets.make_blobs", &record_last(), &[("function datasets.make_blobs", &[] as &[&str]), ("value n_features", &["kind=INT", "integer=3"] as &[&str]), ("value shuffle", &["kind=BOOL", "number=0"] as &[&str])]);
-    {
-        let s = mojolearn::Session::builder().build().unwrap();
-        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
-        let _ = x;
-        mojolearn::functions::datasets::make_blobs().n_features(3).shuffle(false).call_in(&s).unwrap_or_else(|e| panic!("datasets.make_blobs: {e}"));
-        check("datasets.make_blobs in a session", &record_last(), &[("value function", &["kind=TEXT", "text=datasets.make_blobs"] as &[&str]), ("value arguments", &["tn_features,i3", "tshuffle,b0"] as &[&str])]);
-    }
-    mojolearn::functions::datasets::make_circles().shuffle(false).noise(Some(0.5)).call().unwrap_or_else(|e| panic!("datasets.make_circles: {e}"));
-    check("datasets.make_circles", &record_last(), &[("function datasets.make_circles", &[] as &[&str]), ("value shuffle", &["kind=BOOL", "number=0"] as &[&str]), ("value noise", &["kind=FLOAT", "number=0.5"] as &[&str])]);
-    {
-        let s = mojolearn::Session::builder().build().unwrap();
-        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
-        let _ = x;
-        mojolearn::functions::datasets::make_circles().shuffle(false).noise(Some(0.5)).call_in(&s).unwrap_or_else(|e| panic!("datasets.make_circles: {e}"));
-        check("datasets.make_circles in a session", &record_last(), &[("value function", &["kind=TEXT", "text=datasets.make_circles"] as &[&str]), ("value arguments", &["tshuffle,b0", "tnoise,f0.5"] as &[&str])]);
-    }
-    mojolearn::functions::datasets::make_regression().n_samples(2).bias(0.5).shuffle(false).call().unwrap_or_else(|e| panic!("datasets.make_regression: {e}"));
-    check("datasets.make_regression", &record_last(), &[("function datasets.make_regression", &[] as &[&str]), ("value n_samples", &["kind=INT", "integer=2"] as &[&str]), ("value bias", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value shuffle", &["kind=BOOL", "number=0"] as &[&str])]);
-    {
-        let s = mojolearn::Session::builder().build().unwrap();
-        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();
-        let _ = x;
-        mojolearn::functions::datasets::make_regression().n_samples(2).bias(0.5).shuffle(false).call_in(&s).unwrap_or_else(|e| panic!("datasets.make_regression: {e}"));
-        check("datasets.make_regression in a session", &record_last(), &[("value function", &["kind=TEXT", "text=datasets.make_regression"] as &[&str]), ("value arguments", &["tn_samples,i2", "tbias,f0.5", "tshuffle,b0"] as &[&str])]);
-    }
     {
         // an estimator in a session
         let s = mojolearn::Session::builder().build().unwrap();

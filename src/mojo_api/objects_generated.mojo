@@ -20593,10 +20593,12 @@ struct poly1d(Movable):
         var uses: List[String] = ["coef"]
         return self.held.call_with(self._ids[16], takes, uses, own^)
 
-    def weight_func(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+    def weight_func(mut self, var x: FunctionArray, derivative: Optional[Bool] = None) raises -> FunctionOutputs:
         """The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
+        if derivative:
+            own.put("derivative", named_bool(derivative.value()))
         var takes: List[String] = ["device"]
         var uses: List[String] = ["evaluation"]
         return self.held.call_with(self._ids[17], takes, uses, own^)

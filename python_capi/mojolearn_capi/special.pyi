@@ -1175,7 +1175,7 @@ class poly1d(_FittedObject):
         """The coefficient of x^k, numpy's p[k]: 0 for a k above the degree or below 0."""
     def equal(self, other: ArrayLike) -> Varies:
         """Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count."""
-    def weight_func(self, x: ArrayLike) -> NDArray:
+    def weight_func(self, x: ArrayLike, derivative: bool = ...) -> NDArray:
         """The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation."""
     def __mul__(self, other: Any) -> Varies: ...
     def __rmul__(self, other: Any) -> Varies: ...

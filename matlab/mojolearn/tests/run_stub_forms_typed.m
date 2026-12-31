@@ -326,114 +326,114 @@ typed_check(last_record(), {{'function conformal.adaptive_conformal_interval', {
 end
 
 function t_typed_function_47()
+% constants.value
+mojolearn.constants.value('key', 'a');
+typed_check(last_record(), {{'function constants.value', {}}, {'value key', {'kind=TEXT', 'text=a'}}});
+end
+
+function t_typed_function_48()
+% constants.find
+mojolearn.constants.find('sub', 'a', 'disp', true);
+typed_check(last_record(), {{'function constants.find', {}}, {'value sub', {'kind=TEXT', 'text=a'}}, {'value disp', {'kind=BOOL', 'number=1'}}});
+end
+
+function t_typed_function_49()
+% constants.convert_temperature
+mojolearn.constants.convert_temperature(typed_array(1, 0), 'old_scale', 'Celsius', 'new_scale', 'Celsius');
+typed_check(last_record(), {{'function constants.convert_temperature', {}}, {'array val', {'sum=6'}}, {'value old_scale', {'kind=TEXT', 'text=Celsius'}}, {'value new_scale', {'kind=TEXT', 'text=Celsius'}}});
+end
+
+function t_typed_function_50()
 % covariance.shrunk_covariance
 mojolearn.covariance.shrunk_covariance(typed_array(2, 0), 0.5);
 typed_check(last_record(), {{'function covariance.shrunk_covariance', {}}, {'array emp_cov', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value shrinkage', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_48()
+function t_typed_function_51()
 % covariance.ledoit_wolf
 mojolearn.covariance.ledoit_wolf(typed_array(2, 0), 'assume_centered', true, 'block_size', int64(2));
 typed_check(last_record(), {{'function covariance.ledoit_wolf', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value assume_centered', {'kind=BOOL', 'number=1'}}, {'value block_size', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_49()
+function t_typed_function_52()
 % covariance.ledoit_wolf_shrinkage
 mojolearn.covariance.ledoit_wolf_shrinkage(typed_array(2, 0), true, int64(2));
 typed_check(last_record(), {{'function covariance.ledoit_wolf_shrinkage', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value assume_centered', {'kind=BOOL', 'number=1'}}, {'value block_size', {'kind=INT', 'integer=2'}}});
 end
 
-function t_typed_function_50()
+function t_typed_function_53()
 % covariance.oas
 mojolearn.covariance.oas(typed_array(2, 0), 'assume_centered', true);
 typed_check(last_record(), {{'function covariance.oas', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value assume_centered', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_51()
+function t_typed_function_54()
 % covariance.log_likelihood
 mojolearn.covariance.log_likelihood(typed_array(2, 0), typed_array(2, 10));
 typed_check(last_record(), {{'function covariance.log_likelihood', {}}, {'array emp_cov', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array precision', {'rank=2', 'shape=2x2', 'sum=50'}}});
 end
 
-function t_typed_function_52()
+function t_typed_function_55()
 % covariance.graphical_lasso
 mojolearn.covariance.graphical_lasso(typed_array(2, 0), 0.5, 'tol', 0.5, 'max_iter', int64(2), 'return_costs', true);
 typed_check(last_record(), {{'function covariance.graphical_lasso', {}}, {'array emp_cov', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value alpha', {'kind=FLOAT', 'number=0.5'}}, {'value tol', {'kind=FLOAT', 'number=0.5'}}, {'value max_iter', {'kind=INT', 'integer=2'}}, {'value return_costs', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_53()
+function t_typed_function_56()
 % covariance.fast_mcd
 mojolearn.covariance.fast_mcd(typed_array(2, 0), 0.5);
 typed_check(last_record(), {{'function covariance.fast_mcd', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value support_fraction', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_54()
+function t_typed_function_57()
 % cross_vendor.ordered_fold
 mojolearn.cross_vendor.ordered_fold('prefix', typed_array(1, 0));
 typed_check(last_record(), {{'function cross_vendor.ordered_fold', {}}, {'array prefix', {'sum=6'}}});
 end
 
-function t_typed_function_55()
+function t_typed_function_58()
 % cross_vendor.state_hash
 mojolearn.cross_vendor.state_hash();
 typed_check(last_record(), {{'function cross_vendor.state_hash', {}}});
 end
 
-function t_typed_function_56()
+function t_typed_function_59()
 % sparse.csgraph.connected_components
 mojolearn.sparse.csgraph.connected_components(typed_array(2, 0), 'connection', 'strong');
 typed_check(last_record(), {{'function sparse.csgraph.connected_components', {}}, {'array csgraph', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value connection', {'kind=TEXT', 'text=strong'}}});
 end
 
-function t_typed_function_57()
+function t_typed_function_60()
 % sparse.csgraph.construct_dist_matrix
 mojolearn.sparse.csgraph.construct_dist_matrix(typed_array(2, 0), typed_array(2, 10), false, 0.5);
 typed_check(last_record(), {{'function sparse.csgraph.construct_dist_matrix', {}}, {'array graph', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array predecessors', {'rank=2', 'shape=2x2', 'sum=50'}}, {'value directed', {'kind=BOOL', 'number=0'}}, {'value null_value', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_58()
+function t_typed_function_61()
 % sparse.csgraph.csgraph_from_dense
 mojolearn.sparse.csgraph.csgraph_from_dense(typed_array(2, 0), 0.5, false);
 typed_check(last_record(), {{'function sparse.csgraph.csgraph_from_dense', {}}, {'array graph', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value null_value', {'kind=FLOAT', 'number=0.5'}}, {'value nan_null', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_59()
+function t_typed_function_62()
 % dae.solve_dae_vjp
 state = mojolearn.KMeans();
 mojolearn.dae.solve_dae_vjp(state, typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), 'method', 'BDF', 'first_step', 0.5);
 typed_check(last_record(), {{'function dae.solve_dae_vjp', {}}, {'array t_span', {'sum=6'}}, {'array y0', {'sum=36'}}, {'array grad_y', {'sum=66'}}, {'array yp0', {'sum=96'}}, {'value fun', {'kind=ESTIMATOR'}}, {'value method', {'kind=TEXT', 'text=BDF'}}, {'value first_step', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_60()
+function t_typed_function_63()
 % dae.consistent_initial_conditions
 state = mojolearn.KMeans();
 mojolearn.dae.consistent_initial_conditions(state, typed_array(1, 0), typed_array(1, 10), 't0', 0.5);
 typed_check(last_record(), {{'function dae.consistent_initial_conditions', {}}, {'array y0', {'sum=6'}}, {'array yp0', {'sum=36'}}, {'value fun', {'kind=ESTIMATOR'}}, {'value t0', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_61()
+function t_typed_function_64()
 % dae.consistent_initial_conditions_vjp
 state = mojolearn.KMeans();
 mojolearn.dae.consistent_initial_conditions_vjp(state, typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), typed_array(1, 30), 't0', 0.5);
 typed_check(last_record(), {{'function dae.consistent_initial_conditions_vjp', {}}, {'array y0', {'sum=6'}}, {'array grad_y', {'sum=36'}}, {'array grad_yp', {'sum=66'}}, {'array yp0', {'sum=96'}}, {'value fun', {'kind=ESTIMATOR'}}, {'value t0', {'kind=FLOAT', 'number=0.5'}}});
-end
-
-function t_typed_function_62()
-% datasets.make_blobs
-mojolearn.datasets.make_blobs('n_features', int64(3), 'shuffle', false);
-typed_check(last_record(), {{'function datasets.make_blobs', {}}, {'value n_features', {'kind=INT', 'integer=3'}}, {'value shuffle', {'kind=BOOL', 'number=0'}}});
-end
-
-function t_typed_function_63()
-% datasets.make_circles
-mojolearn.datasets.make_circles('shuffle', false, 'noise', 0.5);
-typed_check(last_record(), {{'function datasets.make_circles', {}}, {'value shuffle', {'kind=BOOL', 'number=0'}}, {'value noise', {'kind=FLOAT', 'number=0.5'}}});
-end
-
-function t_typed_function_64()
-% datasets.make_regression
-mojolearn.datasets.make_regression(int64(2), 'bias', 0.5, 'shuffle', false);
-typed_check(last_record(), {{'function datasets.make_regression', {}}, {'value n_samples', {'kind=INT', 'integer=2'}}, {'value bias', {'kind=FLOAT', 'number=0.5'}}, {'value shuffle', {'kind=BOOL', 'number=0'}}});
 end
 
 function t_typed_session_1()
@@ -805,6 +805,30 @@ typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=conformal.ada
 end
 
 function t_typed_session_47()
+% constants.value in a session
+s = mojolearn.Session();
+
+s.constants.value('key', 'a');
+typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=constants.value'}}, {'value arguments', {'tkey,ta'}}});
+end
+
+function t_typed_session_48()
+% constants.find in a session
+s = mojolearn.Session();
+
+s.constants.find('sub', 'a', 'disp', true);
+typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=constants.find'}}, {'value arguments', {'tsub,ta', 'tdisp,b1'}}});
+end
+
+function t_typed_session_49()
+% constants.convert_temperature in a session
+s = mojolearn.Session();
+x = s.tensor([1; 2]);
+s.constants.convert_temperature('val', x, 'old_scale', 'Celsius', 'new_scale', 'Celsius');
+typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=constants.convert_temperature'}}, {'value arguments', {'tval,#1', 'told_scale,tCelsius', 'tnew_scale,tCelsius'}}});
+end
+
+function t_typed_session_50()
 % covariance.shrunk_covariance in a session
 s = mojolearn.Session();
 x = s.tensor([1; 2]);
@@ -812,7 +836,7 @@ s.covariance.shrunk_covariance('emp_cov', x, 'shrinkage', 0.5);
 typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=covariance.shrunk_covariance'}}, {'value arguments', {'temp_cov,#1', 'tshrinkage,f0.5'}}});
 end
 
-function t_typed_session_48()
+function t_typed_session_51()
 % covariance.ledoit_wolf in a session
 s = mojolearn.Session();
 x = s.tensor([1; 2]);
@@ -820,7 +844,7 @@ s.covariance.ledoit_wolf('X', x, 'assume_centered', true, 'block_size', int64(2)
 typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=covariance.ledoit_wolf'}}, {'value arguments', {'tX,#1', 'tassume_centered,b1', 'tblock_size,i2'}}});
 end
 
-function t_typed_session_49()
+function t_typed_session_52()
 % covariance.ledoit_wolf_shrinkage in a session
 s = mojolearn.Session();
 x = s.tensor([1; 2]);
@@ -828,7 +852,7 @@ s.covariance.ledoit_wolf_shrinkage('X', x, 'assume_centered', true, 'block_size'
 typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=covariance.ledoit_wolf_shrinkage'}}, {'value arguments', {'tX,#1', 'tassume_centered,b1', 'tblock_size,i2'}}});
 end
 
-function t_typed_session_50()
+function t_typed_session_53()
 % covariance.oas in a session
 s = mojolearn.Session();
 x = s.tensor([1; 2]);
@@ -836,7 +860,7 @@ s.covariance.oas('X', x, 'assume_centered', true);
 typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=covariance.oas'}}, {'value arguments', {'tX,#1', 'tassume_centered,b1'}}});
 end
 
-function t_typed_session_51()
+function t_typed_session_54()
 % covariance.log_likelihood in a session
 s = mojolearn.Session();
 x = s.tensor([1; 2]);
@@ -844,7 +868,7 @@ s.covariance.log_likelihood('emp_cov', x, 'precision', x);
 typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=covariance.log_likelihood'}}, {'value arguments', {'temp_cov,#1', 'tprecision,#1'}}});
 end
 
-function t_typed_session_52()
+function t_typed_session_55()
 % covariance.graphical_lasso in a session
 s = mojolearn.Session();
 x = s.tensor([1; 2]);
@@ -852,7 +876,7 @@ s.covariance.graphical_lasso('emp_cov', x, 'alpha', 0.5, 'tol', 0.5, 'max_iter',
 typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=covariance.graphical_lasso'}}, {'value arguments', {'temp_cov,#1', 'talpha,f0.5', 'ttol,f0.5', 'tmax_iter,i2', 'treturn_costs,b1'}}});
 end
 
-function t_typed_session_53()
+function t_typed_session_56()
 % covariance.fast_mcd in a session
 s = mojolearn.Session();
 x = s.tensor([1; 2]);
@@ -860,7 +884,7 @@ s.covariance.fast_mcd('X', x, 'support_fraction', 0.5);
 typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=covariance.fast_mcd'}}, {'value arguments', {'tX,#1', 'tsupport_fraction,f0.5'}}});
 end
 
-function t_typed_session_54()
+function t_typed_session_57()
 % cross_vendor.ordered_fold in a session
 s = mojolearn.Session();
 x = s.tensor([1; 2]);
@@ -868,7 +892,7 @@ s.cross_vendor.ordered_fold('prefix', x);
 typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=cross_vendor.ordered_fold'}}, {'value arguments', {'tprefix,#1'}}});
 end
 
-function t_typed_session_55()
+function t_typed_session_58()
 % cross_vendor.state_hash in a session
 s = mojolearn.Session();
 
@@ -876,7 +900,7 @@ s.cross_vendor.state_hash();
 typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=cross_vendor.state_hash'}}, {'value arguments', {}}});
 end
 
-function t_typed_session_56()
+function t_typed_session_59()
 % sparse.csgraph.connected_components in a session
 s = mojolearn.Session();
 x = s.tensor([1; 2]);
@@ -884,7 +908,7 @@ s.sparse.csgraph.connected_components('csgraph', x, 'connection', 'strong');
 typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=sparse.csgraph.connected_components'}}, {'value arguments', {'tcsgraph,#1', 'tconnection,tstrong'}}});
 end
 
-function t_typed_session_57()
+function t_typed_session_60()
 % sparse.csgraph.construct_dist_matrix in a session
 s = mojolearn.Session();
 x = s.tensor([1; 2]);
@@ -892,36 +916,12 @@ s.sparse.csgraph.construct_dist_matrix('graph', x, 'predecessors', x, 'directed'
 typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=sparse.csgraph.construct_dist_matrix'}}, {'value arguments', {'tgraph,#1', 'tpredecessors,#1', 'tdirected,b0', 'tnull_value,f0.5'}}});
 end
 
-function t_typed_session_58()
+function t_typed_session_61()
 % sparse.csgraph.csgraph_from_dense in a session
 s = mojolearn.Session();
 x = s.tensor([1; 2]);
 s.sparse.csgraph.csgraph_from_dense('graph', x, 'null_value', 0.5, 'nan_null', false);
 typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=sparse.csgraph.csgraph_from_dense'}}, {'value arguments', {'tgraph,#1', 'tnull_value,f0.5', 'tnan_null,b0'}}});
-end
-
-function t_typed_session_59()
-% datasets.make_blobs in a session
-s = mojolearn.Session();
-
-s.datasets.make_blobs('n_features', int64(3), 'shuffle', false);
-typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=datasets.make_blobs'}}, {'value arguments', {'tn_features,i3', 'tshuffle,b0'}}});
-end
-
-function t_typed_session_60()
-% datasets.make_circles in a session
-s = mojolearn.Session();
-
-s.datasets.make_circles('shuffle', false, 'noise', 0.5);
-typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=datasets.make_circles'}}, {'value arguments', {'tshuffle,b0', 'tnoise,f0.5'}}});
-end
-
-function t_typed_session_61()
-% datasets.make_regression in a session
-s = mojolearn.Session();
-
-s.datasets.make_regression('n_samples', int64(2), 'bias', 0.5, 'shuffle', false);
-typed_check(last_record(), {{'value function', {'kind=TEXT', 'text=datasets.make_regression'}}, {'value arguments', {'tn_samples,i2', 'tbias,f0.5', 'tshuffle,b0'}}});
 end
 
 function t_typed_session_estimator()

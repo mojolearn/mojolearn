@@ -8306,8 +8306,8 @@ def poly1d.equal (s : poly1d) (other : NDArray) : IO Value :=
   _root_.Mojolearn.Special.poly1dEqual (coef := s.coef) (other := other) (device := s.device)
 
 /-- The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. With what the object holds. -/
-def poly1d.weightFunc (s : poly1d) (x : NDArray) : IO Value :=
-  _root_.Mojolearn.Special.poly1dWeightFunc (x := x) (evaluation := (some s.evaluation)) (device := s.device)
+def poly1d.weightFunc (s : poly1d) (x : NDArray) (derivative : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Special.poly1dWeightFunc (x := x) (evaluation := (some s.evaluation)) (derivative := derivative) (device := s.device)
 
 instance : HMul poly1d poly1d (IO poly1d) where
   hMul a b := a.multiply (other := b.coef)

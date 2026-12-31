@@ -461,6 +461,33 @@ def main : IO UInt32 := do
     let _ := x
     let _ ← Mojolearn.Conformal.adaptiveConformalInterval (yTrue := x.asArray) (yPred := x.asArray) (gamma := Arg.given (.float 0.5)) (window := Arg.given (.int 2)) (kwargs := s.here)
     return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=conformal.adaptive_conformal_interval"]), ("value arguments", ["ty_true,#1", "ty_pred,#1", "tgamma,f0.5", "twindow,i2"])]
+  case "constants.value" do
+    let _ ← Mojolearn.Constants.value (key := Arg.given (.text "a"))
+    return checkRecord (← lastRecord) [("function constants.value", []), ("value key", ["kind=TEXT", "text=a"])]
+  case "constants.value in a session" do
+    let s ← Session.new {}
+    let x ← s.tensor (typedArray 1 0)
+    let _ := x
+    let _ ← Mojolearn.Constants.value (key := Arg.given (.text "a")) (kwargs := s.here)
+    return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=constants.value"]), ("value arguments", ["tkey,ta"])]
+  case "constants.find" do
+    let _ ← Mojolearn.Constants.find (sub := Arg.given (.text "a")) (disp := Arg.given (.bool true))
+    return checkRecord (← lastRecord) [("function constants.find", []), ("value sub", ["kind=TEXT", "text=a"]), ("value disp", ["kind=BOOL", "number=1"])]
+  case "constants.find in a session" do
+    let s ← Session.new {}
+    let x ← s.tensor (typedArray 1 0)
+    let _ := x
+    let _ ← Mojolearn.Constants.find (sub := Arg.given (.text "a")) (disp := Arg.given (.bool true)) (kwargs := s.here)
+    return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=constants.find"]), ("value arguments", ["tsub,ta", "tdisp,b1"])]
+  case "constants.convert_temperature" do
+    let _ ← Mojolearn.Constants.convertTemperature (val := (typedArray 1 0)) (oldScale := Arg.given (.text "Celsius")) (newScale := Arg.given (.text "Celsius"))
+    return checkRecord (← lastRecord) [("function constants.convert_temperature", []), ("array val", ["rank=1", "shape=3", "sum=6"]), ("value old_scale", ["kind=TEXT", "text=Celsius"]), ("value new_scale", ["kind=TEXT", "text=Celsius"])]
+  case "constants.convert_temperature in a session" do
+    let s ← Session.new {}
+    let x ← s.tensor (typedArray 1 0)
+    let _ := x
+    let _ ← Mojolearn.Constants.convertTemperature (val := x.asArray) (oldScale := Arg.given (.text "Celsius")) (newScale := Arg.given (.text "Celsius")) (kwargs := s.here)
+    return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=constants.convert_temperature"]), ("value arguments", ["tval,#1", "told_scale,tCelsius", "tnew_scale,tCelsius"])]
   case "covariance.shrunk_covariance" do
     let _ ← Mojolearn.Covariance.shrunkCovariance (empCov := (typedArray 2 0)) (shrinkage := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function covariance.shrunk_covariance", []), ("array emp_cov", ["rank=2", "shape=2x2", "sum=10"]), ("value shrinkage", ["kind=FLOAT", "number=0.5"])]
@@ -578,33 +605,6 @@ def main : IO UInt32 := do
   case "dae.consistent_initial_conditions_vjp" do
     let _ ← Mojolearn.Dae.consistentInitialConditionsVjp (y0 := (typedArray 1 0)) (gradY := (typedArray 1 10)) (gradYp := (typedArray 1 20)) (yp0 := (Option.some (typedArray 1 30))) («fun» := Arg.given (.estimator state.model)) (t0 := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function dae.consistent_initial_conditions_vjp", []), ("array y0", ["rank=1", "shape=3", "sum=6"]), ("array grad_y", ["rank=1", "shape=3", "sum=36"]), ("array grad_yp", ["rank=1", "shape=3", "sum=66"]), ("array yp0", ["rank=1", "shape=3", "sum=96"]), ("value fun", ["kind=ESTIMATOR"]), ("value t0", ["kind=FLOAT", "number=0.5"])]
-  case "datasets.make_blobs" do
-    let _ ← Mojolearn.Datasets.makeBlobs (nFeatures := Arg.given (.int 3)) (shuffle := Arg.given (.bool false))
-    return checkRecord (← lastRecord) [("function datasets.make_blobs", []), ("value n_features", ["kind=INT", "integer=3"]), ("value shuffle", ["kind=BOOL", "number=0"])]
-  case "datasets.make_blobs in a session" do
-    let s ← Session.new {}
-    let x ← s.tensor (typedArray 1 0)
-    let _ := x
-    let _ ← Mojolearn.Datasets.makeBlobs (nFeatures := Arg.given (.int 3)) (shuffle := Arg.given (.bool false)) (kwargs := s.here)
-    return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=datasets.make_blobs"]), ("value arguments", ["tn_features,i3", "tshuffle,b0"])]
-  case "datasets.make_circles" do
-    let _ ← Mojolearn.Datasets.makeCircles (shuffle := Arg.given (.bool false)) (noise := Arg.given (.float 0.5))
-    return checkRecord (← lastRecord) [("function datasets.make_circles", []), ("value shuffle", ["kind=BOOL", "number=0"]), ("value noise", ["kind=FLOAT", "number=0.5"])]
-  case "datasets.make_circles in a session" do
-    let s ← Session.new {}
-    let x ← s.tensor (typedArray 1 0)
-    let _ := x
-    let _ ← Mojolearn.Datasets.makeCircles (shuffle := Arg.given (.bool false)) (noise := Arg.given (.float 0.5)) (kwargs := s.here)
-    return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=datasets.make_circles"]), ("value arguments", ["tshuffle,b0", "tnoise,f0.5"])]
-  case "datasets.make_regression" do
-    let _ ← Mojolearn.Datasets.makeRegression (nSamples := Arg.given (.int 2)) (bias := Arg.given (.float 0.5)) (shuffle := Arg.given (.bool false))
-    return checkRecord (← lastRecord) [("function datasets.make_regression", []), ("value n_samples", ["kind=INT", "integer=2"]), ("value bias", ["kind=FLOAT", "number=0.5"]), ("value shuffle", ["kind=BOOL", "number=0"])]
-  case "datasets.make_regression in a session" do
-    let s ← Session.new {}
-    let x ← s.tensor (typedArray 1 0)
-    let _ := x
-    let _ ← Mojolearn.Datasets.makeRegression (nSamples := Arg.given (.int 2)) (bias := Arg.given (.float 0.5)) (shuffle := Arg.given (.bool false)) (kwargs := s.here)
-    return checkRecord (← lastRecord) [("value function", ["kind=TEXT", "text=datasets.make_regression"]), ("value arguments", ["tn_samples,i2", "tbias,f0.5", "tshuffle,b0"])]
   case "an estimator made in a session" do
     let s ← Session.new {}
     let x ← s.tensor (typedArray 1 0)
