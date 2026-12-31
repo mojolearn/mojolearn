@@ -1,5 +1,6 @@
 {
   "module": "ndimage",
+  "declares": {"repeatable": ["find_objects", "value_indices", "watershed_ift"]},
   "source": "lane w753a (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): SciPy 1.18.1's scipy.ndimage.find_objects, value_indices and watershed_ift (scipy/ndimage/_measurements.py:238, :311, :1621), with their signatures. Entry image/ndi_entry.mojo (table mojolearn.ndimage.functions.v1) through image/ndi_objects_entry.mojo, bodies image/ndi_objects.mojo (both columns) and image/ndi_watershed.mojo (the host, for either column: the notice of the call says so). Searched before adding: medimg.region_sizes and get_largest_connected_component_mask measure regions and give no box; numpy-style unique functions give no positions.",
   "note": "The arrays are read as float64, which holds every whole number up to 2^53. scipy answers slices and None, which other languages do not have: a box is an int64 array with a row (start, stop) for each axis, and has no row for a label that is not there.",
   "shared": {

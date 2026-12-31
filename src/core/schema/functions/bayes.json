@@ -1,5 +1,6 @@
 {
   "module": "bayes",
+  "declares": {"repeatable": ["rhat", "ess", "mcse", "summary"]},
   "source": "lane P3-F6B FN-BAYESCHEM (2026-12-06): the convergence diagnostics of bindings/mojolearn/bayes.py, served through the typed entry bayes/host_entry.mojo (the door's sequence of bindings/bayes_diag_door.mojo moved into core; the family's bodies bayes/diagnostics.mojo).",
   "note": "The entry takes ONE (chain, draw, k) array a call; the core folds a (chain, draw, *shape) array of any rank 2 .. 8 into it (\"fold_tail\": the parameter axes' product, 1 for a (chain, draw) array) and answers rhat / ess / mcse in the parameter axes' shape (\"tail_of\": a number for a (chain, draw) array). A dict of arrays (sent as the named items \"data.<key>\") is ONE CALL PER KEY looped by the core, var_names selecting the keys in its order, the answer the RESULT mapping each key to its answer (lane thin5-core; was python_capi `_per_key` / `_chains` / `_unchain`). With one array var_names is refused unless None, in the door's words.",
   "functions": [

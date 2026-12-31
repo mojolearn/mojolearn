@@ -1,5 +1,6 @@
 {
   "module": "stats.normal_inverse_gamma",
+  "declares": {"elementwise": ["pdf", "logpdf", "mean", "var"]},
   "frozen": {"holds": ["mu", "lmbda", "a", "b", "device"], "doc": "A frozen normal inverse gamma distribution, as scipy.stats.normal_inverse_gamma(mu=0, lmbda=1, a=1, b=1): it holds the parameters (and device), and each method (pdf, logpdf, mean, var, rvs) is the stats.normal_inverse_gamma function of that name called with them, so its answer is that function's, bit for bit. Example: x, s2 = stats.normal_inverse_gamma(a=3, b=4).mean() are 0 and 2.", "note": "lane w810: as stats_matrix_normal.json's frozen form."},
   "source": "lane w810 (2026-12-23): scipy.stats.normal_inverse_gamma's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_joint_entry.mojo (table mojolearn.stats.joint.v1).",
   "note": "THE C FORM: x_prep/stats_joint_entry.mojo THE REQUEST. Every array and every answer is float64.",

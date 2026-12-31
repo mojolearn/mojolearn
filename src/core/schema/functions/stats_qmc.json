@@ -1,5 +1,6 @@
 {
   "module": "stats.qmc",
+  "declares": {"repeatable": ["scale", "discrepancy", "update_discrepancy", "geometric_discrepancy"]},
   "source": "lane w765b (2026-12-23): scipy.stats.qmc's scale, discrepancy, update_discrepancy and geometric_discrepancy, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_space_entry.mojo (table mojolearn.stats.qmc.functions.v1). The module's engines are core/schema/randstream.json's.",
   "note": "THE C FORM: x_prep/stats_space_entry.mojo THE REQUEST. Every array and every answer is float64.",
   "shared": {

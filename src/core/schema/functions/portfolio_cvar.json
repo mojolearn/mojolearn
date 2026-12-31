@@ -1,5 +1,6 @@
 {
   "module": "portfolio",
+  "declares": {"repeatable": ["min_cvar", "cvar_efficient_return", "cvar_efficient_risk", "cvar_efficient_frontier"]},
   "source": "PyPortfolioOpt 1.5 pypfopt/efficient_frontier/efficient_cvar.py `EfficientCVaR(expected_returns, returns, beta=0.95, weight_bounds=(0, 1))`: min_cvar(market_neutral=False), efficient_return(target_return, market_neutral=False), efficient_risk(target_cvar, market_neutral=False), portfolio_performance() -> (expected return, CVaR). Mojolearn's portfolio module spells them as functions (as min_variance / mean_variance spell EfficientFrontier's methods), with the portfolio module's budget, solver tolerances and the linear constraints A_ub w <= b_ub (PyPortfolioOpt's add_constraint for linear rows, sector bounds). Entry: portfolio/cvar_fn_entry.mojo (table mojolearn.portfolio.cvar.v1), which runs operation 3 of mojolearn.portfolio.v1 (portfolio/cvar_body.mojo: the Rockafellar-Uryasev program solved by the optimize family's PDLP body). Lane new-finance, 2026-12-06.",
   "note": "The weights are float32, solved to PDLP's tolerances (eps_abs, eps_rel); CVaR and VaR are reported as losses (positive numbers for a loss), PyPortfolioOpt's sign. Equivalent portfolios may differ in their weights: compare the achieved CVaR and the residuals, never the weights alone.",
   "functions": [

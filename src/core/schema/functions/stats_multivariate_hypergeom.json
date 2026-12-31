@@ -1,5 +1,6 @@
 {
   "module": "stats.multivariate_hypergeom",
+  "declares": {"repeatable": ["pmf", "logpmf", "mean", "var", "cov"]},
   "frozen": {"holds": ["m", "n", "device"], "doc": "A frozen multivariate hypergeometric distribution, as scipy.stats.multivariate_hypergeom(m, n): it holds m and n (and device), and each method (pmf, logpmf, rvs, mean, var, cov) is the stats.multivariate_hypergeom function of that name called with them, so its answer is that function's, bit for bit. Example: stats.multivariate_hypergeom([2, 2], 2).mean() is [1, 1].", "note": "lane w765b: as stats_norm_summary.json's frozen form."},
   "source": "lane w765b (2026-12-23): scipy.stats.multivariate_hypergeom's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1). One ball in all has no variance: 0, where SciPy divides 0 by 0.",
   "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. n is a number or an array and m a vector or several (lane w816).",

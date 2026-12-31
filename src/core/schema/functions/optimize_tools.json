@@ -1,5 +1,6 @@
 {
   "module": "optimize",
+  "declares": {"repeatable": ["lsq_linear", "rosen", "rosen_der", "rosen_hess", "rosen_hess_prod"]},
   "source": "lane w750 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.optimize's lsq_linear, line_search, approx_fprime, check_grad, rosen, rosen_der, rosen_hess, rosen_hess_prod, quadratic_assignment, Bounds and LinearConstraint (scipy 1.18.1: _lsq/lsq_linear.py, _linesearch.py, _optimize.py, _qap.py, _constraints.py), operations 4 and 24 to 33 of mojolearn.optimize.search.v1 (optimize/search_fn_entry.mojo, optimize/tools_fn_entry.mojo) on the bodies of optimize/tools_body.mojo and qap_body.mojo.",
   "note": "THE FUNCTION is a UserObjective's state handle, as minimize's fun. SciPy's argument classes are values: Bounds answers the (n, 2) array of pairs, LinearConstraint the rows, that minimize takes. The request: optimize/search_request.mojo (floats at words 104 to 119).",
   "shared": {

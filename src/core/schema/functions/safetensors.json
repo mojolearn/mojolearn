@@ -1,5 +1,6 @@
 {
   "module": "models.safetensors",
+  "declares": {"repeatable": ["widen_f16"]},
   "source": "lane verify-in-core sub-lane M (2026-12-08; Andrew: \"MOVE EVERYTHING TO CORE AND RUN INSIDE CORE\"): the public function widen_f16 of the old package's mojolearn.models.safetensors (bindings/mojolearn/models/safetensors.py:48, door bindings/causal_checkpoint_door.mojo `checkpoint_widen_f16` :690-760, recoverable at 838ad63a2e), found UNSERVED by the verify map (map-G3.tsv safetensors-widen-f16). Op 31 of gemm/linalg_fn_entry.mojo (`_widen_f16`), the linalg table's LIN_OP_FROM_F16 (gemm/f16_widen.mojo's bit construction) on every column, as lowbit.widen_bf16 is op 22.",
   "note": "C FORM: Python's float16 or uint16 array is the array `bits` of MOJOLEARN_DTYPE_F16 or MOJOLEARN_DTYPE_U16 (the same two-byte storage, taken as given, never cast); any other dtype is refused in the door's words. An empty array answers an empty float32 array of its shape (the door's `checkpoint_zeros`).",
   "functions": [

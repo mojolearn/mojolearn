@@ -1,5 +1,6 @@
 {
   "module": "stats.hypergeom",
+  "declares": {"elementwise": ["pmf", "logpmf", "cdf", "sf", "ppf"]},
   "frozen": {"holds": ["M", "n", "N", "loc", "device"], "doc": "A frozen hypergeometric distribution, as scipy.stats.hypergeom(M, n, N, loc=0): it holds M, n, N, loc (and device), and each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the stats.hypergeom function of that name called with them, so its answer is that function's, bit for bit. Example: stats.hypergeom(10, 4, 5).mean() is 2.0.", "note": "lane w731: as stats_binom.json's frozen form."},
   "source": "lane w731 (2026-12-23): scipy.stats.hypergeom's pmf, logpmf, cdf, sf and ppf, as stats_binom.json (table mojolearn.special.tails.v1, operations 120 .. 125; core/discrete_d64.mojo, whose masses fisher_exact, barnard_exact and boschloo_exact read too).",
   "note": "THE C FORM as stats_binom.json's, M in slot 1, n in slot 2, N in slot 4 (the continuous distributions' scale slot; required here). M a positive integer, n and N integers in 0 .. M, otherwise NaN for that element.",

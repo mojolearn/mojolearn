@@ -1,5 +1,6 @@
 {
   "module": "spatial.distance",
+  "declares": {"repeatable": ["euclidean", "sqeuclidean", "cityblock", "chebyshev", "minkowski", "cosine", "correlation", "canberra", "braycurtis", "jensenshannon", "seuclidean", "mahalanobis", "hamming", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalsneath", "yule"]},
   "source": "lane w780 (2026-12-23): scipy.spatial.distance's functions of two vectors, one per metric (SciPy 1.18.1 scipy/spatial/distance.py), with SciPy's names, parameter names and order. ONE BODY: operation 25 of mojolearn.spatial.distance.v1 (spatial/distance_fn_entry.mojo `_two_vectors`) is cdist's admission and cell (distance_cells.mojo `pair_distance`) for one row of each side; the metric is the row's constant. NECESSARY SECOND NAMES: SciPy itself has both forms.",
   "note": "Float32 (SciPy computes in float64). The boolean metrics (dice, rogerstanimoto, russellrao, sokalsneath, yule) read a number as true when it is not 0, as cdist does.",
   "shared": {

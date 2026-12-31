@@ -7,24 +7,27 @@ linear steps, sums of cosines and sines over a signal's samples, then squares an
                            leaves a c + b s as it is): power 2 (a YC + b YS), the amplitude a + i b, the model a c + b s + its offset
   lombscargle_false_alarm  the formulas of the single, naive, Davies and Baluev bounds, in the power, the times' span and weighted
   _probability             variance, dy and fmax. 'bootstrap' counts series and does not move
-  coherence                |sum X* Y|^2 / (sum |X|^2 sum |Y|^2) of the segments' transforms
+  coherence                |sum X* Y|^2 / (sum |X|^2 sum |Y|^2) of the segments' transforms, at the frequencies k fs / nfft
   the multitaper family    X_k = the transform of the signal times taper k (the tapers, their concentrations and which are kept are numbers
                            of the call); power 2 sum l_k |X_k|^2 / sum l_k; Thomson's F; the jackknife of the log power; the cross
                            spectra, their coherence. The adaptive weights: P = F(P, S, sigma^2) at the answer, so
                            dP = (F_S dS + F_sigma dsigma^2) / (1 - F_P)
   tfr_array_multitaper     the signal against each tapered wavelet, a matrix of the wavelet's taps, then the output's own squares
   covariances              the centred signal's products; the shrinkages of Ledoit and Wolf, Chen (OAS) and Schaefer and Strimmer as they
-                           are computed; the M-estimators ('hub', 'stu', 'tyl') their own steps, each matrix's until it arrives
+                           are computed; the M-estimators ('hub', 'stu', 'tyl') their own steps, each matrix's until it arrives: the
+                           derivative of the steps taken (discretise, then differentiate), their number standing still
   hilbert2, envelope       the transform's bins that are kept, each with its weight, put back at their (moved) places
   closest_STFT_dual_window the sums over the samples a whole number of steps apart
 
 REFUSED in words: a coherence, a phase or an envelope of 0 (no derivative there); adaptive iterations that stopped before their fixed
-point. No rule: covariances' 'mcd' (which samples it keeps is a search), the frequencies' grid in sfreq and the band's ends.
+point. No rule, and refused: covariances' 'mcd' (which samples it keeps is a search that starts from random subsets and compares
+determinants); sfreq, bandwidth, fmin and fmax of the multitaper family as tensors: they say how many tapers and which bins there are,
+the shape of the answer, and a rule is bound before their numbers are known.
 CARE: signal/rules_roots.mojo's; the loops are over wavelets' frequencies and an estimator's steps. State: none. Unsafe memory
 operations: none."""
-from std.math import ceil
+from std.math import ceil, sqrt
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE
-from autograd.function_rule_state import RuleStatement, stated_beside as _beside
+from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _counting, _from_last, _index, _spread
 from autograd.rankn import rn_broadcast
 from autograd.rule_text import rule_cut, rule_row
@@ -33,7 +36,7 @@ from core.native_json_value import (
 )
 from core.json_schema_value import json_number_value
 from signal.rules_roots import (
-    Pair, pair_add, pair_answer, pair_mul, pair_numbers, pair_sub, pair_times, setting,
+    Pair, pair_add, pair_answer, pair_mul, pair_numbers, pair_sub, pair_times, served_beside, setting,
 )
 from signal.rules_signal2 import _constant, _Segments, _window
 
@@ -45,7 +48,7 @@ comptime SPECTRA_SERVES: StaticString = """
 signal.lombscargle|x, y, freqs and weights
 signal.lombscargle_model|x, y, frequency, x_fit and weights
 signal.lombscargle_false_alarm_probability|power, x, dy and fmax, of every method but 'bootstrap'
-signal.coherence|x and y
+signal.coherence|x, y and fs
 signal.psd_array_multitaper|x
 signal.multitaper_ftest|x
 signal.multitaper_jackknife|x
@@ -106,7 +109,7 @@ def fn_spectra_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         made = _closest_dual(call, s)
     else:
         made = _multitaper(call, s, name)
-    return -1 if made < 0 else _beside(s, made)
+    return -1 if made < 0 else served_beside(s, made, SPECTRA_SERVES, call.name)
 
 
 # ================================================================================================ steps
@@ -399,11 +402,9 @@ def _segments_seen(mut s: RuleStatement, call: RuleCall, x: Int, n: Int, seg: _S
 
 
 def _coherence(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    if call.output == 0:
-        return s.p.scale(s.hold(s.p.line(s.answer)), Float32(1))
     var x = s.arg(String("x"))
     var y = s.arg(String("y"))
-    if x < 0 or y < 0 or s.p.rank(x) != s.p.rank(y) or call.output != 1:
+    if x < 0 or y < 0 or s.p.rank(x) != s.p.rank(y) or call.output > 1:
         return -1
     var rank = s.p.rank(x)
     var axis = _axis_at(call, -1, rank)
@@ -413,6 +414,8 @@ def _coherence(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var dims = rn_broadcast(s.p.shapes[x], s.p.shapes[y]).dims()
     var seg = _Segments(call, n, 2, String("constant"), True)
     var keep = seg.nfft // 2 + 1
+    if call.output == 0:  # (the frequencies, k fs / nfft)
+        return s.p.mul(s.p.scale(_counting(s.p, keep), Float32(1.0 / Float64(seg.nfft))), setting(s, call, String("fs"), 1.0))
     var lines = 1
     for k in range(rank):  # small-loop(the array's axes)
         lines *= dims[k] if k != axis else 1
@@ -703,7 +706,7 @@ def _cross(call: RuleCall, mut s: RuleStatement, x_in: Int, coherence: Bool) rai
         weight = s.p.div(own, s.p.sqrt(s.p.sum(s.p.mul(own, own), [1])))
     else:
         weight = s.p.div(weight, s.p.sqrt(total))
-    var by = s.p.scale(s.p.mul(weight, edge), Float32(scale ** 0.5))
+    var by = s.p.scale(s.p.mul(weight, edge), Float32(sqrt(scale)))
     # (bins, channels, epochs times tapers)
     var parts = List[Int]()
     for side in range(2):  # small-loop(the real and the imaginary parts)

@@ -1,5 +1,6 @@
 {
   "module": "signal",
+  "declares": {"repeatable": ["short_time_fft", "stft_from_dual", "stft_from_window", "stft_from_win_equals_dual", "stft_scaled", "short_time_stft", "short_time_spectrogram", "short_time_istft", "stft_p_max", "stft_k_max", "stft_p_num", "stft_upper_border_begin", "stft_p_range", "stft_t", "stft_nearest_k_p", "stft_extent"]},
   "source": "lane w813 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.signal still absent): scipy.signal 1.18.1's ShortTimeFFT (_short_time_fft.py).",
   "note": "signal/short_fft_fn.mojo (its module note states the request) in the table of signal/extra_fn_entry.mojo; the transforms are signal/short_fft_run.mojo's, on the call's column over the FFT family's pass, a window's own numbers float64 on the host. Not offered: a function as detr (it would be called for every slice).",
   "shared": {

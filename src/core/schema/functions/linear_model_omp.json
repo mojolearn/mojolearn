@@ -1,5 +1,6 @@
 {
   "module": "linear_model",
+  "declares": {"repeatable": ["orthogonal_mp", "orthogonal_mp_gram"]},
   "source": "lane w550-a4 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md task A4): scikit-learn 1.9.1 sklearn/linear_model/_omp.py orthogonal_mp(X, y, *, n_nonzero_coefs=None, tol=None, precompute=False, copy_X=True, return_path=False, return_n_iter=False) and orthogonal_mp_gram(Gram, Xy, *, n_nonzero_coefs=None, tol=None, norms_squared=None, copy_Gram=True, copy_Xy=True, return_path=False, return_n_iter=False), their validate_params constraints and the checks of _gram_omp's callers. The entry x_linear/linext_fn_entry.mojo (table mojolearn.linear_model.omp.v1, routed by x_linear/function_rows_linext.mojo); its drivers are OrthogonalMatchingPursuit's (x_linear/linext_run.mojo omp_fit_on, omp_gram_on) over the one pursuit x_decomp/cells.mojo omp_row_path.",
   "note": "lane w550-a4: a file of its own in module linear_model (lane w550-a3 writes the module's other functions in functions/linear_model.json the same day; two files, no shared lines). NECESSARY BESIDE OrthogonalMatchingPursuit (AGENTS.md 'No duplicates': scikit-learn has the class and both functions; orthogonal_mp_gram takes a Gram the class never sees); ONE BODY (the class's drivers).",
   "functions": [

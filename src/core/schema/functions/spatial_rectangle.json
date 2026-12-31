@@ -1,5 +1,6 @@
 {
   "module": "spatial",
+  "declares": {"repeatable": ["rectangle", "rectangle_volume", "rectangle_split", "rectangle_min_distance_point", "rectangle_max_distance_point", "rectangle_min_distance_rectangle", "rectangle_max_distance_rectangle"]},
   "source": "lane w807 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.spatial still absent): scipy.spatial 1.18.1's Rectangle (_kdtree.py), the hyperrectangle of its k-d tree: the class, and the functions its object calls.",
   "note": "spatial/points_fn_entry.mojo spatial_points_fn_v1 operations 8 to 14 (table mojolearn.spatial.points.v1). The distances to points are spatial/points_cells.mojo's fold, the body of minkowski_distance, on the library's device; a rectangle's own numbers (one a coordinate) are made in the entry. Searched before adding: no function of the product answers a box's distance to points in float64 (the trees' node bounds are float32 and internal). A method that takes another Rectangle in SciPy takes the object here (lane w819): it is its `bounds` where a function takes an array.",
   "shared": {

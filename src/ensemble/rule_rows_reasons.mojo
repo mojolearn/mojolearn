@@ -54,7 +54,6 @@ ComBat|its transform has a rule without continuous covariates; its fit pools eve
 GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its densities and its distribution function have rules; a sample is a random draw, and a fit counts orderings
 ConstantKernel,WhiteKernel,RBF,Matern,TanimotoKernel,MinMaxKernel,Sum,Product,RationalQuadratic,ExpSineSquared,DotProduct,PairwiseKernel,Exponentiation,CompoundKernel|its matrix K(X, Y), the call of the object itself, has a rule: differentiate that
 VariogramModel|its variogram(h) and covariance(h) have rules: differentiate those
-WaveletPacket|its signal is an argument of its construction, not of a method: the wavelet functions are the nodes to use
 RANSACRegressor|its answer is its own inner estimator's, chosen on a random subset: differentiate that estimator (the node estimator_)
 """
 

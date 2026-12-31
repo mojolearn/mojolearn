@@ -1,5 +1,6 @@
 {
   "module": "interpolate",
+  "declares": {"repeatable": ["generate_knots", "make_splprep", "splprep"]},
   "source": "lane w806 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.interpolate still absent): scipy.interpolate 1.18.1's generate_knots and make_splprep (_fitpack_repro.py) and FITPACK's splprep (_fitpack_impl.py).",
   "note": "interpolate/curve_entry.mojo over interpolate/curve_run.mojo, behind interpolate_functions.json's entry and request. make_splrep, on the same body, is interpolate_rational.json's. make_ndbspl is a private name of SciPy's (_ndbspline.py, not in scipy.interpolate) and is not offered.",
   "shared": {

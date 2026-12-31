@@ -20,6 +20,7 @@ State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _spread
+from autograd.rule_text import rule_cut, rule_row
 from signal.rules_signal2 import _constant as rule_numbers  # (a list of the call's numbers as one value)
 
 #: the most roots a formula writes out one by one
@@ -60,6 +61,53 @@ def setting(mut s: RuleStatement, call: RuleCall, name: String, default: Float64
 def given_setting(s: RuleStatement, call: RuleCall, name: String) -> Bool:
     """The call gives setting `name` a value that is not None."""
     return s.arg(name) >= 0 or call.at(name) >= 0
+
+
+def _letter(byte: UInt8) -> Bool:
+    """A byte that a name is made of."""
+    var c = Int(byte)
+    return (c >= ord("a") and c <= ord("z")) or (c >= ord("A") and c <= ord("Z")) or (c >= ord("0") and c <= ord("9")) or c == ord("_")
+
+
+def _says(line: String, name: String) -> Bool:
+    """Whether `name` stands in `line` as a word of its own."""
+    var text = line.as_bytes()
+    var want = name.as_bytes()
+    for i in range(len(text) - len(want) + 1):  # small-loop(one table line's bytes)
+        if (i > 0 and _letter(text[i - 1])) or (i + len(want) < len(text) and _letter(text[i + len(want)])):
+            continue
+        var same = True
+        for j in range(len(want)):  # small-loop(one name's bytes)
+            if text[i + j] != want[j]:
+                same = False
+                break
+        if same:
+            return True
+    return False
+
+
+def served_beside(mut s: RuleStatement, y: Int, table: StaticString, name: String) raises -> Int:
+    """y, and 0 times every argument that the line of function `name` in `table` says its rule serves: one of those the answer does not
+    move with (another output's, a gain that another band reads) has the gradient 0. An argument the line does not name gets none and
+    is refused by its name: what chooses the samples, the order or the grid (a threshold, a tolerance, a mask, an object's settings)
+    is a step function's, whose 0 beside the jumps would say that it does nothing. (Audit w1246a: `stated_beside`, which gives every
+    argument its 0, stood here.) -1, no rule for these arguments, where a gradient is asked in none the line names: the refusal then
+    says which it serves. Once per binding."""
+    var row = String("")
+    if rule_row(table, name, row) < 0:
+        return y
+    var line = rule_cut(row, ord("|"))[1]
+    var made = y
+    var asked = False
+    var served = False
+    for k in range(len(s.given)):  # small-loop(the node's array arguments)
+        asked = asked or s.needs[k]
+        if not _says(line, s.array_keys[k]):
+            continue
+        served = served or s.needs[k]
+        var none = s.total(s.p.scale(s.given[k], Float32(0)))
+        made = s.p.add(made, s.p.reshape(none, List[Int](length=s.p.rank(made), fill=1)))
+    return -1 if asked and not served else made
 
 
 def one_of(word: String, names: String) -> Bool:

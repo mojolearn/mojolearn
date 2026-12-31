@@ -1,5 +1,7 @@
 {
   "module": "special",
+  "declares": {"elementwise": ["mathieu_a", "mathieu_b", "mathieu_cem", "mathieu_sem", "pro_cv", "obl_cv", "pro_ang1", "obl_ang1", "pro_rad1", "obl_rad1", "pbdv", "pbvv", "pbwa"],
+    "repeatable": ["stirling2"]},
   "source": "lane w766a (2026-12-23; the Mathieu, spheroidal and parabolic cylinder rows and stirling2 of docs/plans/capability_audit_2026-12-21.tsv): under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo). The bodies are core/special_wave_d64.mojo's and core/special_cylinder_d64.mojo's. Searched first: none.",
   "note": "THE C FORM is special_elementwise.json's: operand k at address k, ints 10 k .. 10 k + 9, a fourth at address 4, ints 42 .. 51; out at address 3, ints 30 .. 39; int 41 stirling2's exact.",
   "shared": {

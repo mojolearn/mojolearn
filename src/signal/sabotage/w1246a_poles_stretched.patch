@@ -1,0 +1,7 @@
+diff --git a/signal/rules_designs.mojo b/signal/rules_designs.mojo
+--- a/signal/rules_designs.mojo
++++ b/signal/rules_designs.mojo
+@@ -284,2 +284,2 @@
+-    var d = s.p.scale(s.sin(angles), Float32(-1))
++    var d = s.p.scale(s.sin(angles), Float32(-1.5))  # SABOTAGE w1246a-poles-stretched: a prototype's poles stand half as high again
+     if kind == _BUTTER:

@@ -1,5 +1,6 @@
 {
   "module": "stats",
+  "declares": {"repeatable": ["gaussian_kde_fit", "gaussian_kde_set_bandwidth", "gaussian_kde_marginal", "gaussian_kde_evaluate", "gaussian_kde_logpdf", "gaussian_kde_integrate_box_1d", "gaussian_kde_integrate_gaussian", "gaussian_kde_integrate_kde", "gaussian_kde_covariance_factor", "gaussian_kde_inv_cov", "gaussian_kde_n", "gaussian_kde_scotts_factor", "gaussian_kde_silverman_factor"]},
   "source": "lane w810 (2026-12-24): scipy.stats.gaussian_kde with SciPy 1.18.1's names, argument order and results: the object (the \"objects\" below: tools/ops/gen_function_schema.py `attach_objects`) and the functions its constructor and methods call; and sobol_indices of a function's values; lane w816 (2026-12-24): of a function, and its result's bootstrap (x_prep/stats_sensitivity_entry.mojo). On the typed entry x_prep/stats_kde_entry.mojo (table mojolearn.stats.kde.v1).",
   "note": "THE C FORM: x_prep/stats_kde_entry.mojo THE REQUEST. Every array is float64, and every answer but the counts d and n. The object holds what a method's function takes; SciPy's attributes inv_cov and n are properties of it (lane w815: gaussian_kde_inv_cov of the covariance it holds, gaussian_kde_n of its weights, so both follow set_bandwidth and marginal), and \"stands_for\": {\"array\": \"kernels\"} lets integrate_kde take the other object itself.",
   "shared": {

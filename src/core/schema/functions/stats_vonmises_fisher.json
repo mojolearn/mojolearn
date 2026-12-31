@@ -1,5 +1,6 @@
 {
   "module": "stats.vonmises_fisher",
+  "declares": {"repeatable": ["pdf", "logpdf", "entropy"]},
   "frozen": {"holds": ["mu", "kappa", "device"], "doc": "A frozen von Mises-Fisher distribution, as scipy.stats.vonmises_fisher(mu, kappa=1): it holds mu and kappa (and device), and each method (pdf, logpdf, rvs, entropy) is the stats.vonmises_fisher function of that name called with them, so its answer is that function's, bit for bit. Example: stats.vonmises_fisher([0, 0, 1], kappa=1).pdf([0, 0, 1]) is 1 / (2 pi (1 - exp(-2))).", "note": "lane w769: as stats_norm_summary.json's frozen form."},
   "source": "lane w769 (2026-12-23): scipy.stats.vonmises_fisher's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1). fit, which takes no parameter of the distribution, is in stats_vonmises_fisher_fit.json.",
   "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. SciPy's mu=None default is no direction and always refused, so mu is required here.",

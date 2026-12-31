@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THREE FACTS OF AN OPERATION THAT NO ONE SOURCE STATES IN ONE WORD, each read here for tools/ops/gen_catalog.py (the facets
+"""FACTS OF AN OPERATION THAT NO ONE SOURCE STATES IN ONE WORD, each read here for tools/ops/gen_catalog.py (the facets
 optimizer_declared, program_capturable and gradient_owed; the entry's `gradient_reason`), which tools/ops/capability_coverage.py
-counts:
+counts; and the two that a function's own row does state (`function_declares`: repeatable, elementwise):
 
   gradient_reason      why an operation without a gradient has none: a word of REASONS, or OWED. From the row of the table
                        src/core/schema/gradient_reasons.tsv that names it, else from its name, for a function that is itself the
@@ -148,6 +148,15 @@ def class_capturable(e):
     method which answers numbers; the Session itself, whose calls a Program is made of, is none."""
     return (any(s != "text" for m in shown_methods(e) for s in method_sorts(m))
             and not any(m.get("calls_functions") for m in e["methods"]))
+
+
+#: the two words a function's schema row declares to the planner (tools/ops/gen_function_schema.py `check_declared`)
+FUNCTION_WORDS = ("repeatable", "elementwise")
+
+
+def function_declares(f):
+    """Which of FUNCTION_WORDS the row of the function `f` (its manifest entry, or its plan) declares."""
+    return tuple(word for word in FUNCTION_WORDS if f.get(word) is True)
 
 
 DECLARED = "autograd.op_declared"
