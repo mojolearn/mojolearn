@@ -1677,8 +1677,8 @@ def _refuse_function_node(xi: List[Int64], words_at: Int, code: Int, what: Strin
     raise Error("ValueError: " + what + ": node " + String(node) + " calls " + called + " (Session.function). A "
                 + "program that an optimizer, a root finder or an integrator evaluates is differentiated instruction "
                 + "by instruction at every point it tries, and a function call has no such form here. "
-                + "mojolearn.optimize.minimize takes such a program as its objective with method='L-BFGS-B' or "
-                + "'Nelder-Mead' (the program is run by the library at every point the method asks); for any other "
+                + "mojolearn.optimize.minimize takes such a program, by every method, as its objective and as a "
+                + "constraint (the program is run by the library at every point the method asks); for any other "
                 + "solver write that part of the model from " + _language() + ", or apply the function to the "
                 + "solver's result")
 

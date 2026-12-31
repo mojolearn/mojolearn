@@ -181,8 +181,20 @@ which asks the value alone, takes it.
   (`src/usermodel/replay.mojo` `evaluate_slots`, `src/autograd/program_slots.mojo`). A round brings home the info
   rows alone (5 words a problem: the flag, the ask's kind and row) and sends up the operation's own request. A start
   and args a session lent on the device are read there; `x` and `jac` then stay device answers.
-- Every other method, and every other solver that takes a program, refuses such a program in words that name the
-  function and these two methods (`src/usermodel/lower.mojo` `_refuse_function_node`).
+- Every other method (lane w1254): BFGS, CG, Newton-CG, Powell, TNC, dogleg, trust-ncg, trust-krylov, trust-exact,
+  trust-constr, SLSQP, COBYLA and COBYQA, and `fmin_slsqp` and the older names over them, take such a program too, by the
+  asking instance of their own bodies, a problem a unit (`src/optimize/asked_cells.mojo`; the rounds:
+  `src/optimize/asked_search.mojo`, where the tapes and states are words of the run and only the ask flags come home).
+  A Hessian's product is the central difference of two gradients (`hess='3-point'`'s body; `hess='2-point'`, `'BFGS'` and
+  `'SR1'` as named; `hess='cs'` is refused), and dogleg and trust-exact form the Hessian by n of them. Asked again in a
+  round, at most: one line search (BFGS, CG), one line (Powell), one iteration (the others).
+- Constraints: `eq_constraint`, `ineq_constraint` and a `NonlinearConstraint`'s `fun` may call the library, beside an
+  objective that does or does not: each program has a session, a tape and a state of its own. The rows' coefficients are
+  central differences of the program's values (or the difference named), or its gradient where it answers one value;
+  trust-constr keeps the constraint's Hessian by BFGS or SR1, SciPy's default, and refuses another. `return_all` is refused.
+- Every other solver that takes a program refuses such a program in words that name the function and `minimize`
+  (`src/usermodel/lower.mojo` `_refuse_function_node`).
+- Tests of the other methods and of the constraints: `identity.w1254.*`; fault arms `w1254-*`.
 - Tests: `identity.w1245.minimize-library-objective-lbfgsb`, `-nelder-mead`; fault arms
   `w1245-gradient-one-word-early`, `w1245-row-of-another-kind`. Lane w1252: `identity.w1252.minimize-on-slots-transfers`
   (the solve as a node of a session: copies 0, uploads 0, downloads 0), `identity.w1252.minimize-on-slots-args`; fault

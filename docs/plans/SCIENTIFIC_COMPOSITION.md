@@ -1188,8 +1188,9 @@ The mechanism, one for every solver: a solve is deterministic, so it is RUN AGAI
   answer to the tape and run the operation again, until no problem is pending.
 - A row is checked when it is read (its kind and the bits of its point); a run that asks another point is refused.
 
-Served: `optimize.minimize` with `method='L-BFGS-B'` and `'Nelder-Mead'`. Every other method and solver refuses in words
-that name those. The design, the cost and the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
+Served: `optimize.minimize` by every method, its objective and its constraints (lane w1245: L-BFGS-B and Nelder-Mead; lane
+w1254: the others, `optimize/asked_search.mojo`, one to three programs a problem, a Hessian's product by a difference of two
+gradients). Every other solver refuses in words that name `minimize`. The design, the cost and the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
 `left.txt`.
 
 THE REPLAY ON SLOTS (lane w1252, 2026-12-31; written, not compiled, not run). The point and its answer no longer pass
