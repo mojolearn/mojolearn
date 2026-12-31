@@ -555,6 +555,10 @@
   {"unit": "fem", "root": "capi/split/unit_fem.mojo", "member_rows": [],
    "function_rows": ["fem/function_rows_fem.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "mojolearn.fem (lane w1234, 2026-12-31): the table mojolearn.fem.functions.v1 and the rules of its functions (fem/). A unit of its own so that an edit of an element, a form or a mesh step rebuilds this library alone; it compiles the sparse constructors' arena and steps (formats/sparse_make_run.mojo, sparse_make_body.mojo: leaves of the family tools), the program form of a caller's function (optimize/fn_shared.mojo, usermodel/) and the words of a linear operator (operators/words.mojo), whose edits rebuild it with their own units; it asks no unit but through the rule door and answers none (a solve of an assembled system is sparse.linalg's own call)"}
+   "note": "mojolearn.fem (lane w1234, 2026-12-31): the table mojolearn.fem.functions.v1 and the rules of its functions (fem/). A unit of its own so that an edit of an element, a form or a mesh step rebuilds this library alone; it compiles the sparse constructors' arena and steps (formats/sparse_make_run.mojo, sparse_make_body.mojo: leaves of the family tools), the program form of a caller's function (optimize/fn_shared.mojo, usermodel/) and the words of a linear operator (operators/words.mojo), whose edits rebuild it with their own units; it asks no unit but through the rule door and answers none (a solve of an assembled system is sparse.linalg's own call)"},
+  {"unit": "manifoldopt", "root": "capi/split/unit_manifoldopt.mojo", "member_rows": [],
+   "function_rows": ["manifoldopt/function_rows_manifoldopt.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "mojolearn.manifoldopt (lane w1300, 2026-12-31): the table mojolearn.manifoldopt.functions.v1 and the rules of its functions (manifoldopt/). A unit of its own so that an edit of a manifold or of an optimizer rebuilds this library and not optimize; of optimize it compiles what reads and evaluates a caller's program (fn_shared.mojo, program_work.mojo, points_asked_*.mojo, rule_arguments.mojo), and the evaluator (usermodel/) and the stream words (randstreams/stream.mojo), whose edits rebuild it with their own units; it asks no unit but through the rule door and the replay door and answers none"}
  ]
 }

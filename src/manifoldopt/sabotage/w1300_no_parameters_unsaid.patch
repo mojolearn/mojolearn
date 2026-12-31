@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifoldopt_entry.mojo b/manifoldopt/manifoldopt_entry.mojo
+--- a/manifoldopt/manifoldopt_entry.mojo
++++ b/manifoldopt/manifoldopt_entry.mojo
+@@ -423,3 +423,3 @@
+     var count = _args_of(s, args)
+-    if of == 0 and count == 0:
++    if of == 0 and count < 0:  # SABOTAGE (w1300-no-parameters-unsaid)
+         raise Error("ValueError: " + s.where + ": of='optimum' is the gradient in args, and the cost takes none: an optimum does not depend on where "

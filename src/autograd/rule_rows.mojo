@@ -74,6 +74,7 @@ from orthopoly.rules_orthopoly import rule_rows_orthopoly
 from sampling.rule_rows_sampling import rule_rows_sampling
 from constants.rules_constants import rule_rows_constants
 from plots.rules_plots import rule_rows_plots
+from manifoldopt.rules_manifoldopt import rule_rows_manifoldopt
 from multigrid.rules_multigrid import rule_rows_multigrid
 from fem.rules_fem import rule_rows_fem
 from metricsfn.rule_rows_laws import rule_rows_laws
@@ -240,6 +241,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_constants(operation, ask, made):  # the conversions of scipy.constants (unit constants)
         return
     if rule_rows_plots(operation, ask, made):  # the pictures' coordinates (unit plots)
+        return
+    if rule_rows_manifoldopt(operation, ask, made):  # optimization over manifolds' (unit manifoldopt)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
         return

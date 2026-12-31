@@ -445,3 +445,6 @@ io.netcdf_*	text	a file
 io.savemat	text	a file
 io.wavfile.*	text	a file
 io.whosmat	text	a file
+# ---- lane w1300: optimization over manifolds
+manifoldopt.random_*	draw	points and tangents drawn by a seed
+manifoldopt.typical_dist	undefined	it takes the sizes of a manifold

@@ -2314,7 +2314,7 @@ Beyond SciPy:
 | High | Polynomial chaos expansion | Chaospy | w1297 |
 | High | Variational inference | NumPyro, Pyro | w1298 |
 | High | Neural controlled differential equations | torchcde | w1299 |
-| High | Advanced manifold optimization | Pymanopt | w1300 |
+| High | Advanced manifold optimization | Pymanopt | w1300: WRITTEN (`mojolearn.manifoldopt`, docs/families/manifoldopt.md), not compiled, not run; its audit-and-fix lane next |
 | - | Higher-order automatic differentiation, wider | - | with vmap (Fable) |
 
 "Every addition should follow our existing requirements for composition, autodiff where mathematically defined, graph

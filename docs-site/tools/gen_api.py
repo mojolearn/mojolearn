@@ -179,6 +179,10 @@ FAMILIES = [
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",
      ("differentiate",), (), set()),
+    ("manifoldopt", "Optimization over manifolds",
+     "Spheres, orthonormal frames, subspaces, rotations, positive definite and low-rank matrices and their products, and the "
+     "minimization of a cost of your own over their points, with gradients through the minimum.",
+     ("manifoldopt",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "

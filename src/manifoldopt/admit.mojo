@@ -217,10 +217,10 @@ struct Asking(Movable):
         var lent = 1 if on_device(dtype) else 0
         if lent != 0 and (dtype & ~DEVICE_ARRAY_BIT) == MEMBER_F32:
             lent |= 1 << LENT_RECAST
+        self.call.there = self.call.there or lent != 0
         self.call.at[slot] = a[unsafe_offset=k]
         self.call.words[slot] = count
         self.call.lent[slot] = lent
-        self.call.there = self.call.there or lent != 0
 
     def step(mut self, slot: Int, words: Int, batched: Bool):
         """An array's numbers a problem, and from one problem's to the next's."""

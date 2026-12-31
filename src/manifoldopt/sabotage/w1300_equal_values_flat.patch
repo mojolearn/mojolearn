@@ -1,0 +1,9 @@
+diff --git a/manifoldopt/small.mojo b/manifoldopt/small.mojo
+--- a/manifoldopt/small.mojo
++++ b/manifoldopt/small.mojo
+@@ -224,4 +224,4 @@
+     if dle(dabs(apart), dmul(size, _BESIDE)):
+         var middle = dmul(D64_HALF, dadd(x, y))
+-        return sm_slope(which, middle, dmul(D64_HALF, dadd(fx, fy)))
++        return dmul(D64_ZERO, sm_slope(which, middle, dmul(D64_HALF, dadd(fx, fy))))  # SABOTAGE (w1300-equal-values-flat)
+     return ddiv(dsub(fx, fy), apart)
