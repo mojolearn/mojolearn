@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE GRADIENTS OF ndimage's FUNCTIONS OF A USER'S PROGRAM, AND OF ITS DISTANCE TRANSFORMS IN THE SPACING (lane w1248, 2026-12-31),
-answered by image/rule_rows_image.mojo.
+"""THE GRADIENTS OF ndimage's FUNCTIONS OF A USER'S PROGRAM (lane w1248, 2026-12-31), answered by optimize/rule_rows_integrate.mojo.
+
+WHERE IT LIVES (audit w1248a). Beside the program's own evaluation, optimize/program_over.mojo, which these functions run through a seam so
+that the image unit compiles nothing of a user's program (optimize/seam_program_points.mojo, lane w864). In the image unit the rule
+brought the whole of the program's lowering (usermodel/lower.mojo) back into that unit's key; the unit `integrate` compiles it anyway,
+for the quadratures and for these functions, and answers for them (capi/split/front/autograd/rule_rows.mojo `_beside`).
 
 A FILTER BY A PROGRAM f answers y_i = f(x[S_i], q): S_i the places its window reads, q extra_arguments. So with g the gradient of y,
 dx = sum over i of (df / d window)' g_i added at S_i, and dq = sum over i of (df / dq)' g_i. The two products are ONE program
@@ -16,10 +20,9 @@ and axes over the numbers 0, 1, 2, .., by the program that answers its window; -
                          rule serves the input and the places; the places move by df / dq
   labeled_comprehension  a label's elements are a vector of a length of their own, so the program is read node by node over (elements,
                          labels) with the elements outside a label left out of its sums (`_grouped`)
-  distance_transform_edt, distance_transform_bf   the distance to the nearest zero z_i is sqrt(sum over the axes of (s_a (i_a - z_a))^2):
-                         its gradient in the spacing s, at the zeros the function finds. The input is a mask
 
-TIES. Of several nearest zeros the one the function names gives the slope.
+THE PROGRAM'S OWN BACKWARD is the derivative (usermodel/lower.mojo's adjoint form): a function of the caller's that is no saved program is
+refused by the filter itself, before there is anything to differentiate.
 THE COST. A backward holds the table of the windows' numbers (windows x (window + q + values)); at most 2^26 of them.
 CARE: once per node, output and set of shapes; the loops are over axes and a small program's nodes. State: none. Unsafe memory
 operations: none."""
@@ -27,7 +30,7 @@ from autograd.function_rule_calls import _settings, _wants_only, rule_reads_all
 from autograd.function_rule_kit import (
     RuleBuild, RuleCall, RuleProgram, rule_mark, RULE_EQ, RULE_GE, RULE_GT, RULE_NE,
 )
-from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked, stated_checked_by_size
+from autograd.function_rule_state import RuleStatement, stated_checked, stated_checked_by_size
 from autograd.function_rule_steps import _add_at, _counting, _index, _spread
 from core.native_json_value import JsonDoc
 from optimize.program_slopes import ProgramRecord, ProgramSlopes, program_at_rows, program_loaded, same_numbers
@@ -50,8 +53,7 @@ def callables_find(name: String) raises -> Int:
     if (name == "ndimage.generic_filter" or name == "ndimage.vectorized_filter" or name == "ndimage.generic_filter1d"
             or name == "ndimage.generic_laplace"):
         return CALLABLES_FILTER
-    if (name == "ndimage.geometric_transform" or name == "ndimage.labeled_comprehension"
-            or name == "ndimage.distance_transform_edt" or name == "ndimage.distance_transform_bf"):
+    if name == "ndimage.geometric_transform" or name == "ndimage.labeled_comprehension":
         return CALLABLES_FORMULA
     return -1
 
@@ -65,8 +67,6 @@ def callables_words(name: String) raises -> String:
     if name == "ndimage.labeled_comprehension":
         return String(". Its rule serves input: a program of elementwise steps, sums and means of the label's elements, answered as "
                       + "floating-point numbers; the labels are whole numbers")
-    if name.startswith("ndimage.distance_transform_"):
-        return String(". Its rule serves sampling, of the Euclidean distance; the input is a mask")
     if callables_find(name) >= 0:
         return String(". Its rule serves input and extra_arguments, a real input, with one boundary mode and a program that takes and "
                       + "answers 1,024 numbers at most together")
@@ -257,6 +257,10 @@ def callables_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     if not _wants_only(call, r, [String("input"), String("extra_arguments")]) or call.array(String("output")) >= 0:
         return False
+    if call.at("mode") >= 0 and not call.is_text("mode"):
+        return False  # (a mode for each axis would be read as the default one)
+    if call.at("extra_arguments") >= 0:
+        return False  # (numbers written as a plain list: the window would be taken to hold them; {"@array": ..} is an array)
     var q_at = call.array(String("extra_arguments"))
     var laplace = call.name == "ndimage.generic_laplace"
     var program = _program(call, String("derivative2") if laplace else String("function"))
@@ -326,26 +330,13 @@ def rule_reads_all_but_program(call: RuleCall) raises -> Bool:
 
 
 # ================================================================================================ the formulas
-def callables_admits(call: RuleCall) -> Bool:
-    """Whether the formula reads every tensor given for a setting: `sampling` alone."""
-    for i in range(len(call.in_shapes)):  # small-loop(the node's inputs)
-        var listed = False
-        for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
-            listed = listed or call.array_inputs[k] == i
-        if not listed:
-            return False
-    return call.array(String("output")) < 0 and call.array(String("distances")) < 0 and call.array(String("indices")) < 0
-
-
 def callables_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula for the output asked for, -1 where these arguments have none here."""
-    if call.complex or call.output != 0:
+    if call.complex or call.output != 0 or call.array(String("output")) >= 0:
         return -1
     if call.name == "ndimage.geometric_transform":
         return _moved(call, s)
-    if call.name == "ndimage.labeled_comprehension":
-        return _grouped(call, s)
-    return _distances(call, s)
+    return _grouped(call, s)
 
 
 def _moved(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -394,44 +385,6 @@ def _moved(call: RuleCall, mut s: RuleStatement) raises -> Int:
                            names, values, dims)
     stated_checked_by_size(s, made, s.answer)
     return made
-
-
-def _distances(call: RuleCall, mut s: RuleStatement) raises -> Int:
-    """The Euclidean distance in the spacing, at the nearest zeros the function names."""
-    var spacing = s.arg(String("sampling"))
-    var at = -1
-    for k in range(len(s.array_keys)):  # small-loop(the node's array arguments)
-        if s.array_keys[k] == "input":
-            at = s.raw[k]
-    if spacing < 0 or at < 0 or s.p.rank(at) < 1:
-        return -1
-    var metric = call.text("metric", String("euclidean"))
-    if metric != "euclidean":
-        return -1  # (the other metrics count steps, and read no spacing)
-    var dims = s.p.dims(at)
-    var rank = len(dims)
-    if s.p.shapes[spacing].count() != 1 and s.p.shapes[spacing].count() != rank:
-        return -1
-    var full: List[Int] = [rank]
-    for k in range(rank):  # small-loop(the array's axes)
-        full.append(dims[k])
-    var line = s.p.line(spacing)
-    var members = rule_mark(String("input"), 0) + ", \"sampling\": {\"@value\": 1}, \"return_indices\": true"
-    var found = s.p.call(call.name, [at, s.hold(line)], members, dims)
-    var nearest = s.p.values(s.p.output(found, 1, full), True)
-    var total = -1
-    for a in range(rank):  # small-loop(the array's axes)
-        var ones = List[Int](length=rank, fill=1)
-        ones[a] = dims[a]
-        var here = s.p.reshape(_counting(s.p, dims[a]), ones)
-        var there = s.p.reshape(s.p.narrow(nearest, 0, a, 1), dims)
-        var size = line if s.p.dim(line, 0) == 1 else s.p.narrow(line, 0, a, 1)
-        var leg = s.p.mul(s.p.sub(here, there), size)
-        var square = s.p.mul(leg, leg)
-        total = square if total < 0 else s.p.add(total, square)
-    var made = s.formula(String("where(gt(t,0),sqrt(where(gt(t,0),t,1)),0)"), [String("t")], [total])
-    stated_checked(s, made, s.answer)
-    return stated_beside(s, made)
 
 
 # ------------------------------------------------------------------------------------------------ a function of a label's elements

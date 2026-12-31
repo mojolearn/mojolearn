@@ -93,7 +93,7 @@ def _holds_rules(unit: Int) -> Bool:
       special                   special's, and utils.extmath.softmax's (signal/rule_rows_special.mojo)
       optimize                  optimize's (optimize/rule_rows_optimize.mojo), the initial value problems', whose table it
                                 holds (optimize/rule_rows_ivp.mojo), and the portfolios' (portfolio/rule_rows_portfolio.mojo)
-      integrate                 the quadratures', solve_bvp's (optimize/rule_rows_integrate.mojo)
+      integrate                 the quadratures', solve_bvp's, ndimage's functions' of a user's program (optimize/rule_rows_integrate.mojo)
       linear                    the isotonic fit's (x_linear/rule_rows_linear.mojo)
       interpolate               interpolate's, interpolate.ppoly's among them (interpolate/rule_rows_interpolate.mojo)
       random                    simulated paths' and prices' (mcrisk/rule_rows_mcrisk.mojo)
@@ -201,6 +201,10 @@ def _beside(table: Int, name: String) -> Int:
         return SPLIT_UNIT_STATS  # (spatial/rules_points.mojo, beside spatial's others)
     if table == SPLIT_UNIT_GRAPHFN and name.startswith("spatial."):
         return SPLIT_UNIT_STATS  # (the hulls, the diagrams and the k-d tree: spatial/rules_hulls.mojo)
+    if table == SPLIT_UNIT_IMAGE and (name == "ndimage.generic_filter" or name == "ndimage.generic_filter1d" or name == "ndimage.vectorized_filter"
+                                      or name == "ndimage.generic_laplace" or name == "ndimage.geometric_transform"
+                                      or name == "ndimage.labeled_comprehension"):
+        return SPLIT_UNIT_INTEGRATE  # (optimize/rules_program_windows.mojo: the unit that evaluates a user's program for them)
     if table == SPLIT_UNIT_METRICSFN and name == "model_selection.train_test_split":
         return SPLIT_UNIT_META  # (resample/rules_drawn.mojo, whose rule is resample's and shuffle's)
     if table == SPLIT_UNIT_MSELCV:

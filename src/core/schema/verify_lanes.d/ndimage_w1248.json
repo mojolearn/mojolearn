@@ -1,4 +1,4 @@
-{"source": "lane w1248 (2026-12-31): the gradients of ndimage's functions of a user's program and of its distance transforms in the spacing (image/rules_callables.mojo over optimize/program_slopes.mojo). The programs are saved by the lane itself and every number is worked by hand (expect_source). Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1248-*.",
+{"source": "lane w1248 (2026-12-31): the gradients of ndimage's functions of a user's program (optimize/rules_program_windows.mojo over optimize/program_slopes.mojo) and of its distance transforms in the spacing (image/rules_spacing.mojo). The programs are saved by the lane itself and every number is worked by hand (expect_source). Fault arms: tools/identity_lanes/coverage_sabotage.tsv rows w1248-*.",
  "lanes": [
   {"lane": "identity.w1248.gradient-program-filters", "profile": "identity",
    "note": "f = k (x0^2 + 2 x1^2 + 3 x2^2) over windows of 3 of (1, 2, 3), 'nearest': generic_filter with k = 2 from extra_arguments; vectorized_filter with k = 1 in the program; generic_filter1d of u u, u = (l0 + 10 l2, l1 + 10 l3, l2 + 10 l4) of the line continued to 5",
