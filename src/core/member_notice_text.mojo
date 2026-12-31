@@ -79,6 +79,7 @@ from core.member_notice_code_no_positive import MEMBER_NOTICE_NO_POSITIVE  # lan
 from core.member_notice_code_hdbscan_missing import MEMBER_NOTICE_HDBSCAN_MISSING  # audit w1012a: a leaf
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN  # lane w749: a leaf
 from core.member_notice_code_ridge_home import MEMBER_NOTICE_RIDGE_HOME  # lane w1090h: a leaf
+from core.member_notice_code_sag_cut import MEMBER_NOTICE_SAG_CUT  # lane w1289d: a leaf
 from core.ridge_home_words import ridge_home_text  # lane w1090h: a leaf
 from core.host_ran import host_ran_text, host_ran_part_owner, host_ran_part_name, host_ran_part_why  # lane w749
 from core.member_schema_state import MemberSchemaRecord
@@ -304,6 +305,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             found.add(MEMBER_NOTICE_CATEGORY_USER, "The lbfgs solver did not converge. Try increasing max_iter or tol. "
                 + "Currently: max_iter=" + (String("None") if a < 0.0 else String(Int(a))) + " and tol="
                 + schema_float_g(b))
+        elif code == MEMBER_NOTICE_SAG_CUT:
+            # lane w1289d: solver='sag' and 'saga' (sklearn/linear_model/_sag.py `sag_solver`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER,
+                      String("The max_iter was reached which means the coef_ did not converge"))
         elif code == MEMBER_NOTICE_RIDGE_SINGULAR:
             # lane w1096: KernelRidge (sklearn/linear_model/_ridge.py `_solve_cholesky_kernel`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("Singular matrix in solving dual problem. Using "

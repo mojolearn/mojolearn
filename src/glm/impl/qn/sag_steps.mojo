@@ -21,9 +21,9 @@ weight, m_i the kept one, G the sum of the kept ones times their rows (an interc
 step = 1 / L for sag and 1 / (2 L + min(2 n lam, L)) for saga (`ridge_step_size`), L = lam + max_i s_i h (|x_i|^2 + 1),
 the 1 with an intercept, h the greatest second derivative of the loss: 1/4 for two classes, 1/2 for the softmax. The row
 of step s is a pure function of the seed, the epoch and s (`cd_random_coordinate`, drawn with replacement), so every
-column walks the same rows. After each epoch of n steps the fit stops when no word of W or b moved by more than tol times
-the largest one (scikit-learn reads the coefficients alone, which stops a fit whose coefficients are all 0 before its
-intercept has settled).
+column walks the same rows. After each epoch of n steps the fit stops when no word of W moved by more than tol times the
+largest one, scikit-learn's test: the intercepts are not read, so a fit whose coefficients are all 0 stops after one epoch,
+wherever its intercepts are.
 
 SERIAL BY NATURE: a step reads the coefficients the step before it wrote. What is parallel is a step's own work over the
 features and classes, by a team (x_linear/team.mojo): the row's scores in SAG_LANES interleaved partial sums, joined in
@@ -161,7 +161,7 @@ def sag_team[SP: Bool, JOINT: Bool](
             if t.lead():
                 var largest = Float32(0)
                 var moved_most = Float32(0)
-                for q in range(total):
+                for q in range(cells):
                     var w = ld(fw, q)
                     var moved = fabs(fs(w, ld(fw, before + q)))
                     if moved > moved_most:

@@ -151,7 +151,7 @@
          "min": {"value": 0.0, "inclusive": false, "text": "ValueError: UMAP disconnection_distance must be positive"},
          "nan_refused": true,
          "kind_texts": ["", "", "", "ValueError: disconnection_distance must be numeric", ""],
-         "note": "lane w1289d (was refused): umap/disconnection.mojo; NEW word 71, umap/manifold_member.mojo MF_CUT_WORD. None is umap-learn's own bound of the metric: 2 for cosine and correlation",
+         "note": "lane w1289d (was refused): umap/disconnection.mojo; NEW word 71, umap/manifold_member.mojo MF_CUT_WORD. None is umap-learn's own bound of the metric (its DISCONNECTION_DISTANCES): 2 for cosine and correlation, 1 for jaccard and dice; its other two, hellinger and bit_jaccard, are metrics `metric` does not take",
          "stage": "construct", "value": "float|None", "doc": "A neighbor at this distance or farther is no edge of the graph. A row left without an edge has NaN coordinates in `embedding_`, and so has a new row of transform; `_knn_indices` and `_knn_dists` hold -1 and infinity for such a neighbor. None cuts at the metric's greatest distance, 2 for 'cosine' and 'correlation' and 1 for 'jaccard' and 'dice', and nowhere with the other metrics. With metric='precomputed' only a given value cuts."},
         {"name": "precomputed_knn", "type": "hook", "hook": "umap/manifold_schema.mojo umap_precomputed_knn_hook", "default": null,
          "note": "lane w1289d (was refused): after metric_kwds, whose numbers it stands behind in the words' tail (umap/manifold_member.mojo `_knn_word`). umap-learn ignores it below 4096 rows; here it is always read. A saved model holds it.",

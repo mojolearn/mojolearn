@@ -110,6 +110,9 @@ from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_finish, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_CAN_X_CSR
+from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
+from core.member_notice_code_sag_cut import MEMBER_NOTICE_SAG_CUT
 from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
 from core.member_predict_dst import MemberLeft, member_call_at
@@ -179,6 +182,7 @@ struct LogisticMemberSlot(Copyable, Movable, Defaultable):
     var published: Bool
     var scalars: List[Float64]
     var history: FitHistory  # store_history (lane w530-t11): the solver's rows, MEMBER_BLOCK_HISTORY
+    var notices: List[Float64]  # the last fit's (core/member_notices.mojo), MEMBER_BLOCK_NOTICES
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -192,6 +196,7 @@ struct LogisticMemberSlot(Copyable, Movable, Defaultable):
         self.published = False
         self.scalars = List[Float64]()
         self.history = FitHistory()
+        self.notices = List[Float64]()
 
     def intercept(self) -> Bool:
         return self.params[1] != 0.0
@@ -207,14 +212,15 @@ struct LogisticMemberSlot(Copyable, Movable, Defaultable):
         self.published = False
         self.scalars = List[Float64]()
         self.history.clear()
+        self.notices = List[Float64]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # LogisticMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
 # refusals; FREE's state is freed after the unlock). V3: the store became MemberStoreTable[LogisticMemberSlot]
 # (generation / live moved from the slot to the store's cell); name and version moved together.
-# V4 (lane w530-t11, 2026-12-20): the slot gained `history` (store_history's FitHistory).
-comptime _STORE = MemberStore[LogisticMemberSlot, "MojolearnLogisticMemberStoreV4", 4, "logistic", _CHUNK, _INDEX_SPAN]
+# V4 (lane w530-t11, 2026-12-20): the slot gained `history` (store_history's FitHistory). V5 (lane w1289d): `notices`.
+comptime _STORE = MemberStore[LogisticMemberSlot, "MojolearnLogisticMemberStoreV5", 5, "logistic", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[LogisticMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -465,6 +471,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].classes = classes
     slot[].targets = targets
     slot[].scalars = [Float64(iterations), Float64(info[0]), Float64(info[1]), Float64(cols), Float64(classes)]
+    var asked_solver = fit_option(call, _FIT_OPTION_SOLVER)
+    if (asked_solver == _SOLVER_SAG or asked_solver == _SOLVER_SAGA) and iterations >= Int(p[4]):
+        member_notice_add(slot[].notices, MEMBER_NOTICE_SAG_CUT)
     slot[].fitted = True
 
 
@@ -735,7 +744,8 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
             fold |= MEMBER_DEVICE_W_FIT  # (lane w1090c: and its sample weights, read by the entry where they lie)
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
             | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
-            | MEMBER_CAN_COEF | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_X_CSR | MEMBER_GIL_FREE | fold)
+            | MEMBER_CAN_COEF | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_X_CSR | MEMBER_GIL_FREE
+            | MEMBER_CAN_NOTICES | fold)
     if operation == MEMBER_OP_NEW:
         # ten words, or ten and a class-weight tail (lane mf-adm3)
         if not call[].params or (call[].param_count != _PARAMS and call[].param_count < _PARAMS + MEMBER_CW_HEAD):
@@ -796,6 +806,11 @@ def _op(slot: _SlotP, call: _CallP, operation: Int) raises:
         _proba(slot, call)
     elif operation == MEMBER_OP_SCORE:
         _score(slot, call)
+    elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # the last fit's notices, rows 0: none
+        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                  MEMBER_NOTICE_WORDS, MEMBER_F64)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
