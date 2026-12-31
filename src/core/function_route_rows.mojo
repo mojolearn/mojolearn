@@ -212,6 +212,8 @@ from differentiate.function_rows_differentiate import (
 from optimize.function_rows_elementwise import (
     fn_elementwise_route_serves, fn_elementwise_route, FN_ELEMENTWISE_ROUTE_TABLES,
 )
+# lane w1242: the polynomials as values (orthopoly/orthopoly_fn_entry.mojo; the unit orthopoly serves them and holds nothing else)
+from orthopoly.function_rows_orthopoly import fn_orthopoly_route_serves, fn_orthopoly_route, FN_ORTHOPOLY_ROUTE_TABLES
 # lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
 # holds nothing else)
 from decomposition.function_rows_operands import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
@@ -428,6 +430,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_interpolative_route(table)
     if fn_differentiate_route_serves(table):  # lane w1240
         return fn_differentiate_route(table)
+    if fn_orthopoly_route_serves(table):  # lane w1242
+        return fn_orthopoly_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -439,6 +443,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_FP64_ROUTE_TABLES + ", " + FN_SPARSE_MAKE_ROUTE_TABLES + ", " + FN_ROTATION_ROUTE_TABLES + ", " + FN_SDE_ROUTE_TABLES + ", "
         + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", " + FN_DIFFERENTIATE_ROUTE_TABLES + ", "
         + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", " + FN_ELEMENTWISE_ROUTE_TABLES + ", "
+        + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", " + FN_ORTHOPOLY_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES
         + ", " + FN_LINALG_MATRIX_ROUTE_TABLES

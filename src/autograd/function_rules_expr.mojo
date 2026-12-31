@@ -11,7 +11,8 @@ THE EXPRESSIONS. Numbers, names, + - * /, a sign, parentheses, calls, and names 
   session operations   exp log sqrt abs sign floor sin cos tanh sigmoid softplus erf lgamma digamma pow(x, p)
                        where(condition, a, b) and the comparisons eq gt lt ge le (1 or 0)
   the library's        any function of the special table by its name and arrays (polygamma(1, x)); `airy#1(z)` its
-                       output 1; `spherical_jn!(n, z)` with derivative=True, `jvp!2(v, z)` with n=2; and a
+                       output 1; `spherical_jn!(n, z)` with derivative=True, `eval_jacobi!alpha(n, a, b, x)` with
+                       derivative='alpha', `jvp!2(v, z)` with n=2; and a
                        distribution's function, called WITH THE NAMES OF ITS ARRAYS: `cauchy.pdf[x](z)`,
                        `poisson.pmf[k,mu](j, m)`, its mean, var and entropy of the shapes alone (`t.var[df](n)`). This module
                        knows no law: the names are the formula's own data (the laws' family writes them into its rows,
@@ -487,6 +488,8 @@ def _library(mut g: RuleGraph, name: String, args: List[Int]) raises -> Int:
     if mark >= 0:
         if mark + 1 == len(view):
             extra = String(", \"derivative\": true")
+        elif _is_letter(Int(view[mark + 1])):  # (the parameter it is the derivative in: `eval_jacobi!alpha`)
+            extra = String(", \"derivative\": \"") + rule_slice(name, mark + 1, len(view)) + "\""
         else:
             extra = String(", \"n\": ") + rule_slice(name, mark + 1, len(view))
     var made = g.call(path, keys, args, extra)
@@ -1361,7 +1364,10 @@ def fn_special_programs(name: String, keys: List[String], values: List[SchemaVal
     a.g.tail = _text_member(keys, values, String("device"))  # lane w915a: as in fn_law_programs
     if _truthy(keys, values, String("repetition")):
         return False
-    if _truthy(keys, values, String("derivative")):
+    var parameter = rule_value_at(keys, String("derivative"))
+    if parameter >= 0 and values[parameter].kind == SCHEMA_VALUE_TEXT:
+        base += "!" + values[parameter].text  # (a derivative in a parameter: a row of its own, or no rule)
+    elif _truthy(keys, values, String("derivative")):
         base += "!"
     if output > 0:
         base += "#" + String(output)

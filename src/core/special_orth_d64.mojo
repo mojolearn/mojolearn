@@ -130,29 +130,36 @@ def _legendre_far(n: D64, x: D64, gap: D64) -> D64:
     return _signed(dmul(lead, dadd(sx_jv(D64_ZERO, z), ddiv(tail, nu))), negative)
 
 
-def sx_eval_legendre(n: D64, x: D64, shifted: D64) -> D64:
+def sx_eval_legendre[WHOLE: Bool = False](n: D64, x: D64, shifted: D64) -> D64:
     """P_n(x), or P_n(2 x - 1) (`shifted` 1), of a real n and x; P_-n-1 = P_n. For a fractional n below the interval, where the
-    function is complex, the real part of its two values."""
+    function is complex, the real part of its two values. WHOLE, here and below: the caller's degrees are whole and at most
+    10^6 (else NaN), so its library compiles the recurrences alone."""
     if disnan(n) or disnan(x) or _sd_is_inf(n):
         return D64_NAN
     var at = _ends(x, shifted)
     if px_is_degree(n):
         return px_legendre(dto_int(n), at[0], at[3])
-    if _sd_is_integer(n):
-        return _legendre_far(n, at[0], at[3])
-    return sx_hyp2f1_at(dneg(n), dadd(n, D64_ONE), D64_ONE, dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
+    comptime if WHOLE:
+        return D64_NAN
+    else:
+        if _sd_is_integer(n):
+            return _legendre_far(n, at[0], at[3])
+        return sx_hyp2f1_at(dneg(n), dadd(n, D64_ONE), D64_ONE, dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
 
 
-def _jacobi_at(n: D64, alpha: D64, beta: D64, at: SIMD[DType.uint64, 4]) -> D64:
+def _jacobi_at[WHOLE: Bool = False](n: D64, alpha: D64, beta: D64, at: SIMD[DType.uint64, 4]) -> D64:
     """P_n^(alpha, beta) at the point `_ends` describes."""
     if px_is_degree(n):
         var below = dlt(at[0], D64_ZERO) and dgt(beta, _MINUS_ONE)
         return px_jacobi(dto_int(n), alpha, beta, at[2] if below else at[1], below)
-    if _sd_is_integer(n):
+    comptime if WHOLE:
         return D64_NAN
-    var top = dadd(dadd(dadd(n, alpha), beta), D64_ONE)
-    var ratio = sx_hyp2f1_at(dneg(n), top, dadd(alpha, D64_ONE), dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
-    return dmul(sx_binom(dadd(n, alpha), n), ratio)
+    else:
+        if _sd_is_integer(n):
+            return D64_NAN
+        var top = dadd(dadd(dadd(n, alpha), beta), D64_ONE)
+        var ratio = sx_hyp2f1_at(dneg(n), top, dadd(alpha, D64_ONE), dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
+        return dmul(sx_binom(dadd(n, alpha), n), ratio)
 
 
 def sx_eval_jacobi(n: D64, alpha: D64, beta: D64, x: D64) -> D64:
@@ -160,6 +167,13 @@ def sx_eval_jacobi(n: D64, alpha: D64, beta: D64, x: D64) -> D64:
     if disnan(n) or disnan(alpha) or disnan(beta) or disnan(x) or _sd_is_inf(n) or _sd_is_inf(alpha) or _sd_is_inf(beta):
         return D64_NAN
     return _jacobi_at(n, alpha, beta, _ends(x, D64_ZERO))
+
+
+def sx_whole_jacobi(n: D64, alpha: D64, beta: D64, x: D64, shifted: D64) -> D64:
+    """P_n^(alpha, beta)(x), or at 2 x - 1 (`shifted` 1), of a whole n of at most 10^6."""
+    if disnan(x):
+        return D64_NAN
+    return _jacobi_at[True](n, alpha, beta, _ends(x, shifted))
 
 
 def sx_eval_sh_jacobi(n: D64, p: D64, q: D64, x: D64) -> D64:
@@ -170,19 +184,22 @@ def sx_eval_sh_jacobi(n: D64, p: D64, q: D64, x: D64) -> D64:
     return ddiv(value, sx_binom(dsub(dadd(dmul(D64_TWO, n), p), D64_ONE), n))
 
 
-def sx_eval_gegenbauer(n: D64, alpha: D64, x: D64) -> D64:
+def sx_eval_gegenbauer[WHOLE: Bool = False](n: D64, alpha: D64, x: D64) -> D64:
     """C_n^(alpha)(x) of real arguments; 0 for a whole n < 0."""
     if disnan(n) or disnan(alpha) or disnan(x) or _sd_is_inf(n) or _sd_is_inf(alpha):
         return D64_NAN
     if px_is_degree(n):
         return px_gegenbauer(dto_int(n), alpha, x)
-    if _sd_is_integer(n):
+    comptime if WHOLE:
         return D64_NAN
-    var twice = dmul(D64_TWO, alpha)
-    var at = _ends(x, D64_ZERO)
-    var ratio = sx_hyp2f1_at(
-        dneg(n), dadd(n, twice), dadd(alpha, D64_HALF), dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
-    return dmul(dmul(sx_poch(twice, n), sx_rgamma(dadd(n, D64_ONE))), ratio)
+    else:
+        if _sd_is_integer(n):
+            return D64_NAN
+        var twice = dmul(D64_TWO, alpha)
+        var at = _ends(x, D64_ZERO)
+        var ratio = sx_hyp2f1_at(
+            dneg(n), dadd(n, twice), dadd(alpha, D64_HALF), dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
+        return dmul(dmul(sx_poch(twice, n), sx_rgamma(dadd(n, D64_ONE))), ratio)
 
 
 # ---------------------------------------------------------------- Chebyshev
@@ -267,7 +284,7 @@ def sx_eval_chebyu(n: D64, x: D64, form: D64) -> D64:
 # ---------------------------------------------------------------- Laguerre and Hermite
 
 
-def sx_eval_genlaguerre(n: D64, alpha: D64, x: D64) -> D64:
+def sx_eval_genlaguerre[WHOLE: Bool = False](n: D64, alpha: D64, x: D64) -> D64:
     """L_n^(alpha)(x) of real arguments; 0 for a whole n < 0; NaN for alpha <= -1, as SciPy."""
     if disnan(n) or disnan(alpha) or disnan(x) or _sd_is_inf(n) or _sd_is_inf(alpha) or not dgt(alpha, _MINUS_ONE):
         return D64_NAN
@@ -278,9 +295,12 @@ def sx_eval_genlaguerre(n: D64, alpha: D64, x: D64) -> D64:
             return D64_ONE
         var pair = px_laguerre_pair(dto_int(n), dadd(alpha, D64_ONE), x)
         return px_grown(dmul(sx_binom(dadd(n, alpha), n), pair[0]), dto_int(pair[2]))
-    if _sd_is_integer(n):
+    comptime if WHOLE:
         return D64_NAN
-    return dmul(sx_binom(dadd(n, alpha), n), sx_hyp1f1(dneg(n), dadd(alpha, D64_ONE), x))
+    else:
+        if _sd_is_integer(n):
+            return D64_NAN
+        return dmul(sx_binom(dadd(n, alpha), n), sx_hyp1f1(dneg(n), dadd(alpha, D64_ONE), x))
 
 
 def sx_eval_hermite(n: D64, x: D64, factor: D64) -> D64:

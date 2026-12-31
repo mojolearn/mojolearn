@@ -42,7 +42,8 @@ In a row with derivatives, "-" stands beside
     laws built on them, the upper and lower parameters of the hypergeometric functions, wright_bessel's a and b,
     besselpoly's lmb and nu, the parameters q, c and cv of the wave functions
   - a whole number: the degree of a polynomial, a number of trials or of samples, diric's n, multigammaln's d
-  - a polynomial's own parameters: a sum whose number of terms is the degree, a value and not a shape
+A polynomial's own parameters (Jacobi's alpha and beta, the shifted ones' p and q, Gegenbauer's and Laguerre's alpha) have a
+derivative that the function itself answers (its argument `derivative`, core/special_orth_slope_d64.mojo).
 
 NUMERICS. float32, the session's width; a function of the library called here is computed in float64 and rounded once.
 Where the plain form subtracts nearly equal numbers the row takes one that does not, from the library where it has the
@@ -243,12 +244,12 @@ eval_sh_chebyt|n,x|-|where(eq(n,0),0,2*n*eval_chebyu(n-1,2*x-1))
 eval_chebyu|n,x|-|N=where(lt(n,-1),-n-2,n);where(lt(n,-1),-2,2)*eval_gegenbauer(N-1,2,x)
 eval_chebys|n,x|-|N=where(lt(n,-1),-n-2,n);where(lt(n,-1),-1,1)*eval_gegenbauer(N-1,2,0.5*x)
 eval_sh_chebyu|n,x|-|N=where(lt(n,-1),-n-2,n);where(lt(n,-1),-4,4)*eval_gegenbauer(N-1,2,2*x-1)
-eval_jacobi|n,alpha,beta,x|-|-|-|where(eq(n,0),0,0.5*(n+alpha+beta+1)*eval_jacobi(n-1,alpha+1,beta+1,x))
-eval_sh_jacobi|n,p,q,x|-|-|-|where(eq(n,0),0,(n+p)*eval_jacobi(n-1,p-q+1,q,2*x-1)/binom(2*n+p-1,n))
-eval_gegenbauer|n,alpha,x|-|-|where(eq(n,0),0,2*alpha*eval_gegenbauer(n-1,alpha+1,x))
+eval_jacobi|n,alpha,beta,x|-|eval_jacobi!alpha(n,alpha,beta,x)|eval_jacobi!beta(n,alpha,beta,x)|where(eq(n,0),0,0.5*(n+alpha+beta+1)*eval_jacobi(n-1,alpha+1,beta+1,x))
+eval_sh_jacobi|n,p,q,x|-|eval_sh_jacobi!p(n,p,q,x)|eval_sh_jacobi!q(n,p,q,x)|where(eq(n,0),0,(n+p)*eval_jacobi(n-1,p-q+1,q,2*x-1)/binom(2*n+p-1,n))
+eval_gegenbauer|n,alpha,x|-|eval_gegenbauer!alpha(n,alpha,x)|where(eq(n,0),0,2*alpha*eval_gegenbauer(n-1,alpha+1,x))
 eval_laguerre|n,x|-|where(eq(n,0),0,-eval_genlaguerre(n-1,1,x))
-eval_genlaguerre|n,alpha,x|-|-|where(eq(n,0),0,-eval_genlaguerre(n-1,alpha+1,x))
-assoc_laguerre|x,n,k:0|where(eq(n,0),0,-eval_genlaguerre(n-1,k+1,x))|-|-
+eval_genlaguerre|n,alpha,x|-|eval_genlaguerre!alpha(n,alpha,x)|where(eq(n,0),0,-eval_genlaguerre(n-1,alpha+1,x))
+assoc_laguerre|x,n,k:0|where(eq(n,0),0,-eval_genlaguerre(n-1,k+1,x))|-|eval_genlaguerre!alpha(n,k,x)
 eval_hermite|n,x|-|where(eq(n,0),0,2*n*eval_hermite(n-1,x))
 eval_hermitenorm|n,x|-|where(eq(n,0),0,n*eval_hermitenorm(n-1,x))
 lpmv|m,v,x|-|-|T=(1-x)*(1+x);K=v*(v+1);W=where(lt(v,-0.5),-v-1,v);S=x*where(gt(x,0),1,1-2*(v-2*floor(0.5*v)));Q=-0.5*(lpmv(m+1,v,x)-(v+m)*(v-m+1)*lpmv(m-1,v,x))/sqrt(T);where(eq(W,floor(W))*gt(abs(m),W),0,where(eq(T,0),where(eq(m,0),0.5*K*x*R,where(eq(m,2),-0.25*S*K*(K-2),where(eq(m,-2),-0.25*S,where(eq(abs(m),1),Q,0)))),Q))
@@ -356,4 +357,11 @@ beta.a|gt(a,0)*eq(a,floor(a))*le(b,0)*eq(b,floor(b))*le(a+b,0)|b and a + b are w
 beta.b|gt(b,0)*eq(b,floor(b))*le(a,0)*eq(a,floor(a))*le(a+b,0)|a and a + b are whole numbers not above 0, and the function is infinite at every b beside this one
 betaln.a|gt(a,0)*eq(a,floor(a))*le(b,0)*eq(b,floor(b))*le(a+b,0)|b and a + b are whole numbers not above 0, and the function is infinite at every a beside this one
 betaln.b|gt(b,0)*eq(b,floor(b))*le(a,0)*eq(a,floor(a))*le(a+b,0)|a and a + b are whole numbers not above 0, and the function is infinite at every b beside this one
+eval_jacobi.alpha|1-eq(n,floor(n))*gt(alpha,-1)*gt(beta,-1)|the derivative in alpha is served at whole degrees n and at alpha and beta above -1
+eval_jacobi.beta|1-eq(n,floor(n))*gt(alpha,-1)*gt(beta,-1)|the derivative in beta is served at whole degrees n and at alpha and beta above -1
+eval_sh_jacobi.p|1-eq(n,floor(n))*gt(p-q,-1)*gt(q,0)|the derivative in p is served at whole degrees n, at p - q above -1 and at q above 0
+eval_sh_jacobi.q|1-eq(n,floor(n))*gt(p-q,-1)*gt(q,0)|the derivative in q is served at whole degrees n, at p - q above -1 and at q above 0
+eval_gegenbauer.alpha|1-eq(n,floor(n))|the derivative in alpha is served at whole degrees n
+eval_genlaguerre.alpha|1-eq(n,floor(n))*gt(alpha,-1)|the derivative in alpha is served at whole degrees n and at alpha above -1
+assoc_laguerre.k|1-eq(n,floor(n))*gt(k,-1)|the derivative in k is served at whole degrees n and at k above -1
 """

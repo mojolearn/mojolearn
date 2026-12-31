@@ -1,0 +1,11 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -328,5 +328,5 @@
+         if i >= n - na:
+-            value = dmul(p[unsafe_offset=2], a[unsafe_offset=i - (n - na)])
++            value = a[unsafe_offset=i - (n - na)]  # SABOTAGE w1242-sum-operand-lost: without its sign
+         if i >= n - nb:
+-            value = dadd(value, dmul(p[unsafe_offset=3], b[unsafe_offset=i - (n - nb)]))
++            value = dmul(p[unsafe_offset=3], b[unsafe_offset=i - (n - nb)])  # SABOTAGE w1242-sum-operand-lost
+         d0[unsafe_offset=i] = dcanon(dadd(D64_ZERO, value))

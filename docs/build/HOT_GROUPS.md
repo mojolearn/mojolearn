@@ -803,6 +803,10 @@ MANY ROOTS AND MINIMA AT ONCE (lane w1235, 2026-12-31), one unit appended: `elem
 and its rules (`optimize/elementwise_*.mojo`, `rules_elementwise.mojo`, `rule_rows_elementwise.mojo`). An edit of those files rebuilds
 elementwise alone: optimize and optsearch import none of them. It compiles `optimize/fn_shared.mojo`, `program_work.mojo` and `usermodel/`,
 whose edits rebuild one library more than before.
+THE POLYNOMIALS AS VALUES (lane w1242, 2026-12-31), one unit appended: `orthopoly`, the table `mojolearn.special.orthopoly.v1` and its
+rules (`orthopoly/`). An edit under `orthopoly/` rebuilds orthopoly alone. It compiles `core/special_orth_d64.mojo`, `special_poly_d64.mojo`
+and `special_orth_rule.mojo` with the special functions' units: an edit of one of those rebuilds one library more than before. An edit of
+`core/special_orth_slope_d64.mojo` (the derivatives in a polynomial's parameters) rebuilds special, specialmore and speciallast.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:

@@ -1,0 +1,13 @@
+diff --git a/core/special_orth_slope_d64.mojo b/core/special_orth_slope_d64.mojo
+--- a/core/special_orth_slope_d64.mojo
++++ b/core/special_orth_slope_d64.mojo
+@@ -83,3 +83,3 @@
+         var held = dadd(dmul(dkeep, d), dmul(keep, dd))
+-        dd = ddiv(dsub(dadd(rise, held), dmul(next, dover)), over)
++        dd = ddiv(dadd(rise, held), over)  # SABOTAGE w1242-parameter-step-lost: the quotient's derivative
+         d = next
+@@ -123,3 +123,3 @@
+         var held = dsub(dmul(dup, high), dmul(ddown, low))
+-        var dnext = ddiv(dadd(held, dsub(dmul(up, dhigh), dmul(down, dlow))), k)
++        var dnext = ddiv(held, k)  # SABOTAGE w1242-parameter-step-lost: the derivatives of the two degrees before
+         low = high

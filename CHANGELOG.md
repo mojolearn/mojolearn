@@ -38,6 +38,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sde.brownian_interval`** answers that path over any intervals, and **`sde.sdeint_vjp`** the gradient of a solve in its start and
   its parameters; a recorded `sdeint` has it as its derivative.
 
+### Orthogonal polynomials
+
+- **`special.legendre`**, `chebyt`, `chebyu`, `chebyc`, `chebys`, `jacobi`, `laguerre`, `genlaguerre`, `hermite`, `hermitenorm`,
+  `gegenbauer`, `sh_legendre`, `sh_chebyt`, `sh_chebyu` and `sh_jacobi` answer the polynomial as a value: called with points it
+  gives the values, and it holds its coefficients, its Gauss rule, its interval and its norm.
+- **`special.poly1d`** is a polynomial from coefficients or zeros, with NumPy's arithmetic, `deriv`, `integ`, `polydiv`, `r` and
+  `order`. Values and arithmetic have gradients in a session.
+- `special.eval_jacobi`, `eval_sh_jacobi`, `eval_gegenbauer` and `eval_genlaguerre` take `derivative=` for the derivative in a
+  parameter, and their gradients in a session reach the parameters (`assoc_laguerre`'s its order `k`).
+
 ### Algebraic multigrid
 
 - **`sparse.linalg.ruge_stuben_solver`** and **`sparse.linalg.smoothed_aggregation_solver`** make a multigrid hierarchy of a sparse

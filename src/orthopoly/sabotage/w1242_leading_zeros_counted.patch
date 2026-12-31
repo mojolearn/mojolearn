@@ -1,0 +1,13 @@
+diff --git a/orthopoly/orthopoly_fn_entry.mojo b/orthopoly/orthopoly_fn_entry.mojo
+--- a/orthopoly/orthopoly_fn_entry.mojo
++++ b/orthopoly/orthopoly_fn_entry.mojo
+@@ -206,3 +206,3 @@
+         var first = 0
+-        while first < n and numbers[first] == 0.0:  # small-loop(the leading zeros)
++        while first < 0 and numbers[first] == 0.0:  # SABOTAGE w1242-leading-zeros-counted
+             first += 1
+@@ -569,3 +569,3 @@
+     var first = 0
+-    while first < n - 1 and c[unsafe_offset=first] == 0.0:  # small-loop(the leading zeros)
++    while first < 0 and c[unsafe_offset=first] == 0.0:  # SABOTAGE w1242-leading-zeros-counted
+         first += 1

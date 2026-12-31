@@ -59,6 +59,7 @@ from core.split_unit_names import SPLIT_UNIT_MULTIGRID  # lane w1204
 from core.split_unit_names import SPLIT_UNIT_INTERPOLATIVE  # lane w1236
 from core.split_unit_names import SPLIT_UNIT_DIFFERENTIATE  # lane w1240
 from core.split_unit_names import SPLIT_UNIT_ELEMENTWISE  # lane w1235
+from core.split_unit_names import SPLIT_UNIT_ORTHOPOLY  # lane w1242
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -104,6 +105,7 @@ def _holds_rules(unit: Int) -> Bool:
       spectral                  sparse.linalg's (spectral/rule_rows_sparse.mojo)
       multigrid                 the multigrid solve's (multigrid/rules_multigrid.mojo)
       interpolative             linalg.interpolative's (interpolative/rules_interpolative.mojo)
+      orthopoly                 the polynomials' values and arithmetic (orthopoly/rules_orthopoly.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
       meta                      the sums of shards (training/rule_rows_shards.mojo), the conformal intervals'
@@ -142,6 +144,7 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_INTERPOLATIVE
             or unit == SPLIT_UNIT_DIFFERENTIATE)
             or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_ELEMENTWISE)
+            or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_ORTHOPOLY)
 
 
 def _names_a_class(name: String) -> Bool:
