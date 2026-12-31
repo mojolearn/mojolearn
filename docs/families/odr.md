@@ -1,7 +1,8 @@
 # Orthogonal distance regression (`mojolearn.odr`)
 
 A model y = f(beta, x) fitted to n observations with errors in x and in y, or an implicit model f(beta, x) = 0, over a saved `mojolearn.ops`
-program. Code: `src/odr/`; schema: `src/core/schema/functions/odr.json`; verify tests: `src/core/schema/verify_lanes.d/odr_w1239.json`; the
+program. `scipy.odr` is deprecated since SciPy 1.17 and its removal is announced for 1.19 (https://docs.scipy.org/doc/scipy/reference/odr.html);
+this interface keeps SciPy's names of 1.16. Code: `src/odr/`; schema: `src/core/schema/functions/odr.json`; verify tests: `src/core/schema/verify_lanes.d/odr_w1239.json`; the
 unit `odr`.
 
 | public name | what it answers |
@@ -32,23 +33,30 @@ sqrt(alpha) S last. Work n (q m^2 + m^3 + q p^2), memory n (q (p + m) + 4 m + 2 
 
 A number of x that is exact, and every one in an ordinary fit, has the equation t = 0; a parameter that is held the row s_k = 0. A column whose
 diagonal is below 2^-40 of its length is determined by the ones before it: its parameter is not moved, its covariance is 0 and `info` has 10
-more.
+more, or 20 where no free parameter is determined. What its row holds of the columns after it is turned into their rows first, so they are judged
+and solved for as if it were not there.
 
 THE RADIUS (More 1978). phi(alpha) = |D p| - radius is brought within a tenth of the radius by Newton's method on 1 / |D p|. Its derivative is
 -p' D^2 H^-1 D^2 p / |D p|, and H z = D^2 p is the same elimination with d = -T^2 t and S^2 s on the right. The gain against the linear model's
 decides the next radius. The first is `taufac` |D p| of the full step.
 
 AN IMPLICIT MODEL: We = r I and y = 0 for r = 10, 100, .., each pass from the one before, until r |f|^2 is below `sstol` of the corrections' part.
-What is left of the constraint is of the order 1 / r.
+What is left of the constraint is of the order 1 / r. `info` then ends in 2, as ODRPACK's, or in 4 where the iterations ran out, 100 of them unless
+`maxit` says otherwise: SciPy's page says 50, its program takes 100 for an implicit model.
 
-COVARIANCE: (R' R)^-1 at alpha = 0, the triangle's own inverse. sd = sqrt(diag x res_var); res_var is the sum of squares over mu = n' - p', the
-guide's degrees of freedom: the OBSERVATIONS of weight above 0, whatever the count of responses, less the parameters fitted; the sum itself where
-mu is not above 0.
+COVARIANCE: (R' R)^-1 at alpha = 0, the triangle's own inverse. sd = sqrt(diag x res_var); res_var is the sum of squares over mu = n' - p',
+ODRPACK's degrees of freedom: the OBSERVATIONS with a weighted derivative that is not 0, in a free parameter or a free number of x, whatever the
+count of responses, less the parameters the data DETERMINE; the sum itself where mu is not above 0. With `var_calc` 2 no derivative is taken at the
+end: n' is the observations of weight above 0 and p' the parameters fitted. `inv_condnum` is 1 / (|R S^-1| |S R^-1|) in the largest column's sum, S the
+parameters' scales, over the parameters determined; ODRPACK estimates the same number of a triangle whose columns it has reordered, so the digits differ.
+
+`rel_error` without `ndigit` is ODRPACK's measure: the model of the first observation at beta (1 + 100 j 2^-52), j = -2 .. 2, the line through the five
+taken off, the largest part of the value left, never less than 2^-52. It is an answer only: the derivatives are exact.
 
 DERIVATIVES. Exact, by a forward sweep an unknown. Where `stpb`, `stpd` or `ndigit` is given they are ODRPACK's quotients instead: z moves by its
 relative step times |z| away from 0 (times one over its scale where z = 0), once for a forward difference, to both sides for a central one (deriv 1),
-and the quotient is over the width the rounded numbers have. The step of `ndigit` good digits is 10^(-ndigit / 2), central 10^(-ndigit / 3), which make
-the rounding and the remainder alike. In x every observation's quotient is its own evaluation.
+and the quotient is over the width the rounded numbers have. The step of `ndigit` good digits is ODRPACK's, 10^(-ndigit / 2 - 2), central
+10^(-ndigit / 3). In x every observation's quotient is its own evaluation.
 
 RESTART. `work` holds, in float64, delta in x's order (m n, where ODRPACK's array has it too), beta, the radius, alpha, the penalty and the count of
 iterations. The sums, the scales (from beta0, which a restart is given again) and the Jacobians are made from them by the operations the run used, so a
@@ -69,6 +77,15 @@ differences in x, so SciPy's odr answers a wrong derivative there and says nothi
 program's own constants are not of this class. An observation's Jacobian by the exact derivative does not serve the general case: df_i / dx_j for j
 other than i is not 0, so the corrections no longer stand in n blocks of m, the elimination has a dense matrix of n m unknowns, and the cost grows
 with (n m)^3. Where x is exact there are no corrections, and `optimize.curve_fit` fits such a program.
+
+## A model that calls functions of the library (`odr/asked.mojo`)
+
+A program with `Session.function` nodes is replayed between the two passes of a launch that evaluates it (`optimize/points_asked_run.mojo`); the
+driver is the one above. Saved for one observation it is run once over all of them where it is elementwise in them, else once an observation.
+Saved over all of them (a one-dimensional x, every parameter an input of its own) it is taken where it is elementwise, and refused in words where that
+is not known: no instruction of a function says which observation it reads. The exact Jacobians are the replay's gradient, of one
+response; with more, give `fjacb` and `fjacd` or `stpb` and `stpd`. The model's values are then float32 numbers: what the fit can tell apart ends
+there, and a difference's step must be well above 1e-7 of its number. `odr_vjp` needs second derivatives: refused in words.
 
 ## The gradient (`odr/adjoint_cells.mojo`)
 
@@ -103,8 +120,10 @@ name, and IEEE-754 fixes each result, so the words are the same.
 
 SciPy's deriv 0 and 1 are the exact derivative here unless steps are asked for. `work` holds what a restart needs and not the rest of ODRPACK's array,
 which `work_ind` names: copies of the other fields, factors, scales. `delta0` is an argument of `odr.odr`; SciPy's way, `del_init` with the errors
-at the head of `work`, is taken too. An argument out of range is refused, where `set_job` of SciPy leaves the digit as it was. `restart(iter)` without a
-run before it makes the run first. The ready models are called: `odr.unilinear()`. Refused in words: printed reports and files, `estimate`, `meta`,
+at the head of `work`, is taken too. An argument out of range is refused, where `set_job` of SciPy leaves the digit as it was. `restart(iter)` before
+`run()` raises `OdrError`, as SciPy's. In Python the ready models are objects, `odr.unilinear`, and an `ODR` keeps its last `Output` as `output`, which the
+next `restart` goes on from, as SciPy's; Julia, R and MATLAB have the objects, C++, Rust, Go, Mojo and Lean a call without arguments, and every one of
+them gives `restart` the `Output`'s `work` as `last_work`. Refused in words: printed reports and files, `estimate`, `meta`,
 `iwork`.
 
 ## References

@@ -1,0 +1,9 @@
+diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
+--- a/fem/fem_entry.mojo
++++ b/fem/fem_entry.mojo
+@@ -729,4 +729,4 @@
+     var one_each = List[Int32](length=rows + 1, fill=Int32(0))
+-    var ones = List[Float32](length=rows, fill=Float32(1))
++    var ones = List[Float32](length=rows, fill=Float32(2))  # SABOTAGE (w1234-operator-gather-doubled)
+     var block_rows = List[Int32](length=rows + 1, fill=Int32(0))
+     var block_cols = List[Int32](length=rows * n, fill=Int32(0))

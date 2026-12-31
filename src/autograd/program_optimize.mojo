@@ -184,6 +184,21 @@
 #   FUSE_LINEAR x the three step defines                       a fused layer is off every gradient's way: one node
 #   DEFAULT_PASSES / RUN_DUPLICATES / the R defines x any      they choose WHICH description a run reads, nothing else
 # The `fast` defines: each refused in an `identical` build (`_passes`, autograd/chain_api.mojo `chain_launch`).
+#
+# LANE w1251 (FABLE, 2026-12-31), WHAT THE THIRD READING CHANGED (the record: ~/mojolearn-evidence/w1251/judged.tsv; the
+# reasoning stands beside each switch; where a line above says otherwise, this one is the current one).
+#   THE CHAINS ARE THE DEFAULT: GRAPH_CHAIN_FUSION, GRAPH_CHAIN_BACKWARD, GRAPH_CHAIN_FOLD (below), the import pairs
+#     (autograd/op_declared.mojo CHAIN_IMPORT_PAIRS), each ended by its `_OFF` define, and in `fast` the fused
+#     multiply-add (autograd/chain_ops_fast.mojo). The Apple doubt is the KERNELS' own, per target
+#     (autograd/chain_rule.mojo CHAIN_KERNEL): a build that holds none runs every chain's recorded steps, the same
+#     words. A Sequential's group (MOJOLEARN_MODEL_CHAIN_FUSION) stays off, for Care, not for Apple (autograd/model.mojo).
+#     So "WHICH DEFINES STAND TOGETHER" above holds for the default build: every pair named there is on together, and
+#     the three compile-time refusals of a follow-on without the chain are gone (the chain's `_OFF` ends them with it).
+#   A CALL OF A PUBLIC FUNCTION (GRAPH_FUNCTION_STEP below; autograd/program_calls.mojo GRAPH_FUNCTION_REPEATS): a step
+#     that holds calls is planned; a call is on a gradient's way only where an operand is; a call's value is handed
+#     back after its last reader (OPL_LENDS); two equal calls of a pure function are one, by THE STAMP the front gives
+#     of each function (autograd/op_declared.mojo OPN_*), and a call of the process's state bars the merge behind it.
+#   THE ORDER OF THE PASSES is as above; `_duplicates` (row 6) is where the stamps are asked, once a plan.
 from std.sys.compile import is_defined
 from checks.mode_policy import FAST_BUILD
 from autograd.program import OpsProgram
@@ -208,6 +223,9 @@ from autograd.op_declared import op_result_ints, OPR_FLOATS, OPC_CHECKPOINT, CKP
 from autograd.program import PROGRAM_PARAM_WEIGHT
 # lane w1233: what a function node declares (`_life`)
 from autograd.op_declared import op_function_lifetime, OPC_FUNCTION, OPC_FUNCTION_OUTPUT
+# lane w1251: a call's lifetime word, and the stamp of a call (`_merge_equal`; made by autograd/program_calls.mojo)
+from autograd.op_declared import OPL_LENDS, OPN_REPEATABLE, OPN_WORLD
+from autograd.program_calls import GRAPH_FUNCTION_REPEATS, call_stamps
 # lane w1233: the two halves of a component of a loop (`fold_constants_program`, `fold_rest_program`)
 from autograd.program import PROGRAM_IN_FLOAT
 from autograd.rankn import ShapeN
@@ -252,7 +270,26 @@ from autograd.op_declared import (
 #:     Apple GPU (the kernel starts and holds every word). When it passes, this line becomes
 #:     `not is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION_OFF"]()` and nothing else is owed for it; when it does not, the
 #:     remedy is ~/mojolearn-evidence/w1176/next/chain_per_family.md (the family a compile-time parameter).
-comptime GRAPH_CHAIN_FUSION = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
+#: LANE w1251's JUDGMENT (Fable, 2026-12-31; AGENTS.md "Fable judges the optimizer's switches"): ON, AND THE DOUBT IS
+#: NOW THE KERNEL'S, PER TARGET, NOT THE PASS'S. The second judge (lane w1233) found that the doubt above is Apple's
+#: alone and that a chain node has two routes that store the same words: the one launch, and its recorded steps run one
+#: by one (autograd/ops_api.mojo `OpsSession._chain`); it did not turn the pass on because the kernels had never been
+#: built on any target, and a kernel a compiler refuses would fail the default build. This lane wrote the form that
+#: takes that out of the pass's way: WHETHER A BUILD HOLDS THE KERNELS IS ONE COMPILE-TIME WORD OF THE TARGET
+#: (autograd/chain_rule.mojo CHAIN_KERNEL: every target but an Apple GPU build's by default; -D
+#: MOJOLEARN_GRAPH_CHAIN_KERNEL_OFF=1 leaves them out of any target without an edit), and a build without them runs every
+#: chain's steps. THE PASS IS THE SAME ON EVERY LIBRARY (the planner's rewrite never depends on the vendor), so this
+#: switch knows nothing of the target: -D MOJOLEARN_GRAPH_CHAIN_FUSION_OFF=1 ends the pass everywhere.
+#:   WHAT A BUILD WITH THE KERNELS GAINS: one launch for K, K - 1 stores and loads of every word fewer, at every size
+#:     (points (1) and (2) above, both read by two judges).
+#:   WHAT A BUILD WITHOUT THEM PAYS (an Apple GPU build, until its run): no launch more or fewer and the same words; a
+#:     chain node's steps are run through the session's nested door, which builds three short lists a step a run where
+#:     the unfused replay read the node's prepared lists: host words beside a launch each. That is the price of one
+#:     plan on every vendor, and it ends when the Apple run passes.
+#:   WHAT THE ONE COMPILE DECIDES: whether each target's compiler takes the kernels (they are in the default build of
+#:     the Linux targets for the first time). Refused on a target: that target is built with the kernel's off define and
+#:     nothing else changes (~/mojolearn-evidence/w1251/needs.txt, the exact lines).
+comptime GRAPH_CHAIN_FUSION = not is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION_OFF"]()
 
 #: lane w1200b: matmul, a bias added and an activation become the one LINEAR node (`_fuse_linear`): the fused launch is
 #: read through to store the three operations' words (~/mojolearn-evidence/w1200/proofs.md F).
@@ -276,28 +313,73 @@ comptime GRAPH_FUSE_LINEAR = not is_defined["MOJOLEARN_GRAPH_FUSE_LINEAR_OFF"]()
 #: -D MOJOLEARN_GRAPH_FUNCTION_DECLARED_OFF=1 ends it. WHAT THE PLANNER MAY DO WITH IT, and why each:
 #:   ON   a call without a written tensor and without an estimator's state is no writer: its operands are not
 #:        `written`, the passes rewrite, merge and fold on both sides of it, and an INFERENCE run hands the storage of
-#:        the values around it back after their last reader; the call's own operands and value stay to the run's end
-#:        (OPL_KEEPS). It only removes work and storage: every word is computed by the operation that computed it.
-#:   NOT  two equal calls made one: purity and determinism are the function's schema's ("process_state", a seed), not
-#:        the node's words: a function node is never merged, so a draw never is.
-#:   NOT  a call's forward value handed back before the run's end: no row says what a function's rule reads.
-#:   NOT  the memory plan of a TRAINING step that holds a call (`step_record`: such a step is not provable): the plan's
-#:        proof did not read the functions' rules.
+#:        the values around it back after their last reader; the call's own operands stay to the run's end (lane
+#:        w1233: OPL_KEEPS, the value too; lane w1251: OPL_LENDS, the value to its last reader). It only removes work
+#:        and storage: every word is computed by the operation that computed it.
+#:   (lane w1233 stopped here: "NOT two equal calls made one; NOT a call's forward value handed back; NOT the memory
+#:   plan of a TRAINING step that holds a call". Lane w1251 judged each of the three: below.)
 #: WHAT WOULD CHANGE IT: a default run of a program with a function node whose answer differs with the define.
 comptime GRAPH_FUNCTION_DECLARED = not is_defined["MOJOLEARN_GRAPH_FUNCTION_DECLARED_OFF"]()
 
+#: lane w1251 (FABLE, 2026-12-31), THE PLANNER'S KNOWLEDGE OF A CALL, THE FULLER FORM. A training step that held ONE call
+#: of a public function was not planned at all (every value retained, every gradient buffer held from the forward to
+#: the reset), and every call counted as on a gradient's way whatever it read: composition with the library turned the
+#: training memory plan off and kept every pass off everything behind a call. Each use judged by the rule (AGENTS.md
+#: "Fable judges the optimizer's switches"); the proofs: ~/mojolearn-evidence/w1251/calls.md.
+#:   ON   A STEP THAT HOLDS CALLS IS PLANNED (`step_record`: a call that declares OPL_LENDS no longer makes the step
+#:        unprovable). WHY THE PLAN'S PROOF HOLDS WITH A CALL IN THE STEP, read against the session's recording of one
+#:        (autograd/ops_api.mojo `_function_node`, `_function_graph_bound`, `_cbw_run_forward`, `_cbw_apply`):
+#:        the forward's half: a call's operands are held to the step's end by its declaration, so nothing it was lent
+#:        is handed back, whatever its rule or one more output of it reads later; its derivative's node reads COPIES
+#:        the node itself made when it was recorded (the rule's saved tensors: a forward output that is an input is
+#:        copied, `_cbw_run_forward`), slots its own node took, which the plan never hands back but as the node's own
+#:        value; a call finds no other value by a node's address (only an in-place write does, and a call that may
+#:        write is OPL_UNDECLARED: such a step stays unplanned).
+#:        the backward's half: a call's own node is never recorded without its gradient buffer (the plan asks that of
+#:        the session's own tensor operations alone, `step_placement_of`); an operand of it that WAS takes its buffer
+#:        at its first contribution by the walk's own statements for every custom node (autograd/tape.mojo `_backward`:
+#:        the destinations of a node of tag >= CUSTOM are the parents' own buffers, taken there, or scratch), which
+#:        every layer's rule set already runs through in a planned step; the rule's backward program runs on a tape of
+#:        its own (`_cbw_apply`) and writes the destinations it is handed and nothing else.
+#:   ON   A CALL IS ON A GRADIENT'S WAY ONLY WHERE AN OPERAND OF IT IS (`_flows`): a call that declares OPL_LENDS holds
+#:        no parameter of its own (its tensors are its operands; a state is "@state", undeclared), and the session
+#:        records its derivative's node only where an input requires a gradient (`_function_graph`). So a call that
+#:        reads the batch alone, and everything behind it, is off every gradient's way: the passes rewrite it, the
+#:        memory plan hands it back, a checkpointed segment may stand behind it. A superset of what the tape
+#:        differentiates still: `flows` of an operand is.
+#:   ON   A CALL'S VALUE IS HANDED BACK AFTER ITS LAST READER (OPL_LENDS, autograd/op_declared.mojo) in a default run
+#:        and in a step, WHERE NO GRADIENT FLOWS THROUGH THE CALL. Where one flows the value is held to the step's end
+#:        (`op_backward_reads` has no row for a call: everything): whether the rule keeps its answer
+#:        (autograd/function_rule_kit.mojo `keep_answer`) is known when the node is BOUND, inside the step, after the
+#:        plan was made; asking it there would cost every planned fit a test a node a step, for one tensor a call.
+#:        Judged NOT worth that (Care: existing callers pay nothing for a new use).
+#:   ON   TWO EQUAL CALLS OF A PURE FUNCTION ARE ONE (autograd/program_calls.mojo GRAPH_FUNCTION_REPEATS: its own
+#:        switch and reasoning; the stamp the planner is handed, autograd/op_declared.mojo OPN_*). A draw is never
+#:        merged; no pass moves a call or changes the order of two calls.
+#: -D MOJOLEARN_GRAPH_FUNCTION_STEP_OFF=1 ends the first two (a step that holds a call is unplanned and every call is on
+#: a gradient's way, as lane w1233 left them). WHAT WOULD CHANGE IT: a fit of a program that holds a call whose weights
+#: differ with the define (identity.w1251.fit-through-a-call states them by hand).
+comptime GRAPH_FUNCTION_STEP = GRAPH_FUNCTION_DECLARED and not is_defined["MOJOLEARN_GRAPH_FUNCTION_STEP_OFF"]()
+
 #: lane w1199 (its for_the_merge.txt part A, applied by lane w1200b): in the description of a TRAINING STEP a chain may
 #: hold steps a gradient flows through; the session then records the chain as one node whose backward is one launch an
-#: operand (autograd/chain_api.mojo THE BACKWARD). AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md
-#: MOJOLEARN_GRAPH_CHAIN_BACKWARD); it needs the chain's own define. ELIGIBLE in an `identical` build (the proofs:
+#: operand (autograd/chain_api.mojo THE BACKWARD). ELIGIBLE in an `identical` build (the proofs:
 #: ~/mojolearn-evidence/w1199/proofs.md).
-comptime GRAPH_CHAIN_BACKWARD = GRAPH_CHAIN_FUSION and is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"]()
+#: DEFAULT ON BY JUDGMENT (Fable, lane w1251, 2026-12-31; no A/B owed): -D MOJOLEARN_GRAPH_CHAIN_BACKWARD_OFF=1 ends it
+#: here and in the session (autograd/chain_rule.mojo CHAIN_BACKWARD reads the same define, and states the reasoning: the
+#: proof was read through by lane w1223; the one doubt was the kernels' on Apple, which is the kernels' own switch now).
+#: THE PLANNER'S HALF IS THE SAME ON EVERY LIBRARY: a chain of a training step is formed wherever the order rule holds,
+#: whether or not the build holds the kernels; without them the node runs its steps, each with its own backward, at
+#: the place the rule proved harmless.
+comptime GRAPH_CHAIN_BACKWARD = GRAPH_CHAIN_FUSION and not is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD_OFF"]()
 
 #: lane w1199 (part C): a chain may END in a reduction of its last step (a sum or a mean: autograd/op_declared.mojo
 #: `op_chain_fold`); the reduction's own launches then compute the chain's words (autograd/chain_ops.mojo A CHAIN INTO A
-#: REDUCTION). AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_FOLD); it
-#: needs the chain's own define. ELIGIBLE in an `identical` build (~/mojolearn-evidence/w1199/proofs.md section 6).
-comptime GRAPH_CHAIN_FOLD = GRAPH_CHAIN_FUSION and is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD"]()
+#: REDUCTION). ELIGIBLE in an `identical` build (~/mojolearn-evidence/w1199/proofs.md section 6).
+#: DEFAULT ON BY JUDGMENT (Fable, lane w1251, 2026-12-31; no A/B owed): -D MOJOLEARN_GRAPH_CHAIN_FOLD_OFF=1 ends it
+#: here and in the session (autograd/chain_api.mojo CHAIN_FOLD reads the same define and states the reasoning). Without
+#: the kernels the node's steps run, the reduction among them as the operation it was.
+comptime GRAPH_CHAIN_FOLD = GRAPH_CHAIN_FUSION and not is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD_OFF"]()
 
 
 def _header(p: OpsProgram) -> OpsProgram:
@@ -353,13 +435,14 @@ def _life(p: OpsProgram, k: Int) -> Int:
     # Lane w1233, A FUNCTION NODE (code 310: every public function, class and method; 311: one more output of its call).
     # The code says nothing of the call, so the node's own words do (autograd/op_declared.mojo `op_function_lifetime`,
     # the one statement, which the catalog's reader reports from too): a call that marks no tensor "@inplace" and takes
-    # no estimator's "@state" writes no operand and keeps its operands and its value to the run's end. One more output
-    # of a call writes nothing and is held with the call. Read once a node of a plan, never in a run.
+    # no estimator's "@state" writes no operand and holds its operands to the run's end (lane w1251: OPL_LENDS; its
+    # value is storage of its own). One more output of a call writes nothing, holds the call's tensor it reads (the
+    # call's record is found by it) and answers storage of its own. Read once a node of a plan, never in a run.
     comptime if GRAPH_FUNCTION_DECLARED:
         if p.code[k] == OPC_FUNCTION:
             return op_function_lifetime(p.ints, p.i_at[k], p.i_at[k + 1])
         if p.code[k] == OPC_FUNCTION_OUTPUT:
-            return OPL_KEEPS
+            return OPL_LENDS
     var first = p.ints[p.i_at[k]] if p.i_at[k + 1] > p.i_at[k] else 0
     return op_lifetime(p.code[k], p.a_at[k + 1] - p.a_at[k], p.f_at[k + 1] - p.f_at[k], first)
 
@@ -427,6 +510,14 @@ def _flows(p: OpsProgram, trainable: List[Bool]) -> List[Bool]:
         # every chain of a step's final description counted as differentiated and the memory plan freed nothing behind
         # one. No captured program holds the code: a build that forms no chain asks one compare more a node of a plan.)
         var reached = p.code[node] > OPD_TENSOR_LAST and p.code[node] != OPC_CHAIN
+        comptime if GRAPH_FUNCTION_STEP:
+            # lane w1251 (GRAPH_FUNCTION_STEP's note): a call that writes nothing and takes no state holds no parameter of
+            # its own either: its tensors are its operands, and the session records its derivative's node only where one
+            # of them requires a gradient. A gradient flows through it exactly where one flows to an operand of it. Two
+            # compares a node of a plan for every other operation above the tensor operations
+            if ((p.code[node] == OPC_FUNCTION or p.code[node] == OPC_FUNCTION_OUTPUT)
+                    and _life(p, node) == OPL_LENDS):
+                reached = False
         for i in range(p.a_at[node], p.a_at[node + 1]):  # driver-loop: over operand references
             var r = p.args[i]
             if r >= 0:
@@ -515,12 +606,16 @@ def step_record(p: OpsProgram, trainable: List[Bool]) -> StepRecord:
         record.interior_keep[p.n_in + k] = solved.keep
     record.provable = True
     for k in range(n):  # driver-loop: over the operations
-        # (lane w1233: a TRAINING step that holds a function node keeps every value, as it did, whatever the node
-        # declares: the memory plan's proof read the tape's own record paths and rule sets, ~/mojolearn-evidence/w1200/
-        # proofs.md parts A and E, and no function's derivative rule was read against gradient buffers the backward
-        # takes. `written` above, the passes and an inference run's placement do read the declaration)
-        if _life(p, k) == OPL_UNDECLARED or p.code[k] == OPC_FUNCTION or p.code[k] == OPC_FUNCTION_OUTPUT:
+        # (lane w1233: a TRAINING step that holds a function node kept every value, whatever the node declares: "no
+        # function's derivative rule was read against gradient buffers the backward takes". Lane w1251 read it,
+        # GRAPH_FUNCTION_STEP's note: a call that declares OPL_LENDS leaves the step provable. Its operands are held by
+        # its lifetime below (`kept`), its value where a gradient flows through it by its row of `op_backward_reads`
+        # (none: everything), and its own node is never one the backward takes a buffer for (`step_placement_of`))
+        if _life(p, k) == OPL_UNDECLARED:
             record.provable = False
+        comptime if not GRAPH_FUNCTION_STEP:
+            if p.code[k] == OPC_FUNCTION or p.code[k] == OPC_FUNCTION_OUTPUT:
+                record.provable = False
     if not record.provable:
         return record^
     for k in range(n):  # driver-loop: over the operations: what each one's backward reads
@@ -1109,9 +1204,12 @@ def _duplicates(mut plan: ProgramOptimization, trainable: List[Bool]):
             var record = step_record(p, trainable)
             if record.provable:
                 last = record.last.copy()
+    # lane w1251: THE STAMPS of the description's calls (autograd/program_calls.mojo: what the front says of each
+    # function, asked once a plan; empty for a description without a call): two equal calls of a pure function are one
+    var calls = call_stamps(p)
     var refs = List[Int]()
     var origins = List[Int]()
-    var q = _merge_equal(p, written, plan.source_nodes, last, refs, origins)
+    var q = _merge_equal(p, written, plan.source_nodes, last, refs, origins, calls)
     while q.n_nodes() < p.n_nodes():  # driver-loop: over the operations two values of which one operation reads
         var apart = _read_together(p, refs)
         if apart < 0:
@@ -1119,7 +1217,7 @@ def _duplicates(mut plan: ProgramOptimization, trainable: List[Bool]):
         written[p.n_in + apart] = True
         refs.clear()
         origins.clear()
-        q = _merge_equal(p, written, plan.source_nodes, last, refs, origins)
+        q = _merge_equal(p, written, plan.source_nodes, last, refs, origins, calls)
     plan.program = q^
     plan.source_nodes = origins^
     plan.record("exact_duplicate_elimination", p.n_nodes(), p.n_nodes() - plan.program.n_nodes())
@@ -1127,11 +1225,20 @@ def _duplicates(mut plan: ProgramOptimization, trainable: List[Bool]):
 
 def _merge_equal(
     p: OpsProgram, written: List[Bool], source_nodes: List[Int], last: List[Int], mut refs: List[Int],
-    mut origins: List[Int],
+    mut origins: List[Int], calls: List[Int],
 ) -> OpsProgram:
     """`p` with each node that equals an earlier one gone, its readers given the earlier one's value; a node whose value
     is in `written` stays, and nothing is taken for it. `refs` (empty at the call): by value of `p`, its value here;
     `origins` (empty at the call): by node here, its source.
+
+    A CALL (lane w1251; `calls`: by node of `p`, THE STAMP of each call, autograd/op_declared.mojo OPN_*; empty: none
+    was made). Two calls of the same words (the function's path and its arguments' text, byte for byte) on the same
+    operands are one where the stamp says OPN_REPEATABLE: the node found is compared word by word as every other, the
+    lifetime rule below is asked of it as of every other (a call's value is held to its last reader), and
+    `_read_together` keeps apart what one operation would then read twice. A call stamped OPN_WORLD starts the merge
+    anew behind it, as an operation that writes in place does. One more output of a call (code 311) is the same
+    output of the same call wherever its words and its call are the same: merged as a repeatable operation is. Every
+    other call stays as it is and bars nothing: a draw is never one with another."""
 
     THE LIFETIME RULE (lane w1200). `last`: by value of `p`, the last node that reads its storage in a placed run
     (`_last_readers`); empty for a run that hands no storage back before its end. With it, node k is merged into the
@@ -1160,9 +1267,19 @@ def _merge_equal(
                 args[i] = refs[args[i]]
         var found = -1
         var same_key = -1
-        if _life(p, k) == OPL_UNDECLARED:
+        var repeatable = (op_declares(p.code[k]) & OPD_REPEATABLE) != 0
+        var world = False
+        comptime if GRAPH_FUNCTION_REPEATS:
+            # lane w1251 (the docstring, A CALL): two compares a node for every operation that is no call
+            if p.code[k] == OPC_FUNCTION:
+                var stamp = calls[k] if k < len(calls) else 0
+                repeatable = (stamp & OPN_REPEATABLE) != 0
+                world = (stamp & OPN_WORLD) != 0
+            elif p.code[k] == OPC_FUNCTION_OUTPUT:
+                repeatable = True
+        if _life(p, k) == OPL_UNDECLARED or world:
             newest.clear()  # (it may write what a node before it read: no node behind it is one of those)
-        elif (op_declares(p.code[k]) & OPD_REPEATABLE) != 0 and not written[p.n_in + k]:
+        elif repeatable and not written[p.n_in + k]:
             var key = _node_key(p, k, args)
             same_key = newest.get(key, -1)
             found = same_key
@@ -1321,6 +1438,7 @@ def program_placement(p: OpsProgram) -> SlotPlacement:
       through a reader whose own value may share its words (OPL_SHARES) it is read until THAT value's last reader;
       an output, and everything an output's words may be, to the run's end;
       the operands and the value of an operation that keeps an operand (OPL_KEEPS) or is undeclared, to the run's end;
+      the operands of a call that writes nothing (OPL_LENDS, lane w1251) to the run's end, its value to its last reader;
       and no value's storage is handed back before the last undeclared operation has run: such an operation may write an
       operand in place, and the write finds the views it must reach by the addresses of the graph's nodes, a dead value's
       among them (autograd/op_declared.mojo, OPL_UNDECLARED). Behind it no write is made, and an address is a value's own
@@ -1373,6 +1491,11 @@ def _last_readers(p: OpsProgram, kept: List[Bool]) -> List[Int]:
             until = k
         elif life == OPL_SHARES:
             until = last[p.n_in + k]
+        elif life == OPL_LENDS:
+            # lane w1251, a call that writes nothing (autograd/op_declared.mojo OPL_LENDS): its operands to the run's
+            # end (`until` stays n), its own value as an OPL_OWN operation's: to its last reader, which the walk has
+            # settled already (a value nothing reads goes with its own node)
+            pass
         else:
             last[p.n_in + k] = n
             if life == OPL_UNDECLARED:
@@ -1888,11 +2011,11 @@ def _passes(mut plan: ProgramOptimization, trainable: List[Bool]):
     comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_TRAIN_MERGE"](), "MOJOLEARN_GRAPH_FAST_TRAIN_MERGE is a `fast` relaxation: an `identical` build does not take it"
     comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_SCALE_FOLD"](), "MOJOLEARN_GRAPH_FAST_SCALE_FOLD is a `fast` relaxation: an `identical` build does not take it"
     comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_PRECISION"](), "MOJOLEARN_GRAPH_FAST_PRECISION is a `fast` relaxation: an `identical` build does not take it"
-    # lane w1218 (the file's note, WHICH DEFINES STAND TOGETHER): the chain's two follow-on experiments mean nothing
-    # without the chain's own define (each was silently off: an A/B arm built so would have timed the base twice)
-    comptime assert GRAPH_CHAIN_FUSION or not is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"](), "MOJOLEARN_GRAPH_CHAIN_BACKWARD needs MOJOLEARN_GRAPH_CHAIN_FUSION: build with both"
-    comptime assert GRAPH_CHAIN_FUSION or not is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD"](), "MOJOLEARN_GRAPH_CHAIN_FOLD needs MOJOLEARN_GRAPH_CHAIN_FUSION: build with both"
-    comptime assert GRAPH_CHAIN_FUSION or not is_defined["MOJOLEARN_GRAPH_CHAIN_PAIRS"](), "MOJOLEARN_GRAPH_CHAIN_PAIRS needs MOJOLEARN_GRAPH_CHAIN_FUSION: build with both"
+    # (Removed, lane w1251: the three compile-time refusals of lane w1218, "MOJOLEARN_GRAPH_CHAIN_BACKWARD / _FOLD /
+    # _PAIRS needs MOJOLEARN_GRAPH_CHAIN_FUSION". They guarded opt-in defines that meant nothing alone; the chain and
+    # its three follow-ons are the default now, each ended by its own `_OFF` define, and the chain's `_OFF` ends the
+    # follow-ons with it (GRAPH_CHAIN_BACKWARD and GRAPH_CHAIN_FOLD are written so; the pairs are steps of chains and
+    # of nothing else). The old opt-in words are accepted and change nothing.)
     var removable = List[Bool](length=plan.program.n_nodes(), fill=False)
     _views(plan, removable, True, trainable)
     _views(plan, removable, False, trainable)

@@ -1,0 +1,10 @@
+diff --git a/optimize/asked_stepper.mojo b/optimize/asked_stepper.mojo
+--- a/optimize/asked_stepper.mojo
++++ b/optimize/asked_stepper.mojo
+@@ -185,5 +185,5 @@
+             wanted = True
+             var kind = Int(report[unsafe_offset=SR_KIND])
+-            if kind == STEP_ASK_JAC and replay.place[kind] < 0:
++            if kind == STEP_ASK_JAC and replay.place[kind] < -1:  # SABOTAGE (w1253-jacobian-unsaid)
+                 raise Error("ValueError: " + asked.where + ": the method reads the Jacobian of the right-hand side, whose "
+                             + "program calls functions of the library (Session.function): give the Jacobian as a program of "

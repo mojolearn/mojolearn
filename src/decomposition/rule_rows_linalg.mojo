@@ -11,6 +11,8 @@ others), as autograd/rule_family.mojo asks a family for them.
                                       and equations (lane w916: 8900 .. 8929)
   decomposition/rules_matrices.mojo   matrix functions, banded matrices, matrix equations by their own formulas (lane w1106:
                                       20700 .. 20799; here since lane w1110b)
+  decomposition/rules_forms.mojo      the Schur, QZ, Hessenberg, LDL and cosine-sine forms, eigenvalues of a general matrix, products of
+                                      rounded operands (lane w1248: 23100 .. 23110)
 
 WHICH UNIT COMPILES IT: `linalgfn`, which holds mojolearn.linalg.functions.v1, .eig.v1, .tridiag.v1, .matrix.v1 and
 .structured.v1; it answers for the linalg functions of the unit `decomposition` too (mojolearn.decomposition.functions.v1: solve,
@@ -37,6 +39,9 @@ from decomposition.rules_linalg import (
 from decomposition.rules_linalg2 import (
     FN_RULE_LINALG2_FIRST, FN_RULE_LINALG2_LAST, fn_linalg2_find, fn_linalg2_rule, fn_linalg2_pairs, fn_linalg2_words,
     fn_linalg2_unmet,
+)
+from decomposition.rules_forms import (
+    FORMS_FIRST, FORMS_LAST, fn_forms_find, fn_forms_outputs, fn_forms_pairs, fn_forms_state, fn_forms_words,
 )
 from decomposition.rules_matrices import (
     MATRICES_FIRST, fn_matrices_find, fn_matrices_outputs, fn_matrices_state, fn_matrices_words,
@@ -65,22 +70,26 @@ struct LinalgRules(RuleFamily):
             rule = fn_linalg2_find(name)  # lane w916
         if rule < 0:
             rule = fn_matrices_find(name)  # lane w1106
+        if rule < 0:
+            rule = fn_forms_find(name)  # lane w1248
         return rule
 
     @staticmethod
     def holds(rule: Int) -> Bool:
         return ((rule >= FN_RULE_LINALG_FIRST and rule <= _LINALG_LAST)
                 or (rule >= FN_RULE_LINALG2_FIRST and rule <= FN_RULE_LINALG2_LAST)
-                or (rule >= MATRICES_FIRST and rule <= _MATRICES_LAST))
+                or (rule >= MATRICES_FIRST and rule <= _MATRICES_LAST) or (rule >= FORMS_FIRST and rule <= FORMS_LAST))
 
     @staticmethod
     def words(name: String) raises -> String:
         if not name.startswith("linalg."):
             return String("")
-        return fn_linalg_words(name) + fn_linalg2_words(name) + fn_matrices_words(name)
+        return fn_linalg_words(name) + fn_linalg2_words(name) + fn_matrices_words(name) + fn_forms_words(name)
 
     @staticmethod
     def traits(rule: Int) -> Int:
+        if fn_forms_pairs(rule):  # (lane w1248: cdf2rdf's complex w and v)
+            return RULE_T_PAIRS
         if rule < FN_RULE_LINALG2_FIRST or rule > FN_RULE_LINALG2_LAST:
             return 0
         # (a matrix equation whose call warned: `fn_linalg2_unmet`, "" for the rest)
@@ -91,7 +100,7 @@ struct LinalgRules(RuleFamily):
         if rule == FN_RULE_DET:
             return FN_EXTENT_DET  # (`fn_det_extent`)
         var pairs = rule >= FN_RULE_LINALG2_FIRST and rule <= FN_RULE_LINALG2_LAST and fn_linalg2_pairs(rule)
-        return FN_EXTENT_PAIRS if pairs else FN_EXTENT_NONE
+        return FN_EXTENT_PAIRS if pairs or fn_forms_pairs(rule) else FN_EXTENT_NONE
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
@@ -113,11 +122,14 @@ struct LinalgRules(RuleFamily):
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
-        fn_matrices_outputs(call, outputs, dims)
+        if rule >= FORMS_FIRST:
+            fn_forms_outputs(rule, call, outputs, dims)
+        else:
+            fn_matrices_outputs(call, outputs, dims)
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
-        return fn_matrices_state(rule, call, s)
+        return fn_forms_state(rule, call, s) if rule >= FORMS_FIRST else fn_matrices_state(rule, call, s)
 
 
 def rule_rows_linalg(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

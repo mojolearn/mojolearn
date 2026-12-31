@@ -44,14 +44,18 @@ from core.rk_tableau import dop853_words, rk23_words
 from core.session_context import sequence_ctx
 from dde.call import DdeArray, DdeCall
 from dde.run_device import dde_run_device
-from dde.run_host import dde_run_host
+from dde.run_host import dde_run_host, dde_run_host_asked
 from dde.words import (
+    DP_ASKS, DP_ASK_D, DP_ASK_ROOM,
     DC_FIRST_STEP, DC_GAP, DC_HEAD, DC_MAX_STEP, DC_REACH, DC_SPAN, DC_T0, DD_DONE, DD_ENDED, DD_LAUNCH, DD_MOST_WORDS, DD_TOO_LONG,
     DD_VANISHED, DP_ARGS_EACH, DP_BREAKS, DP_BY_PROGRAM, DP_COUNT, DP_EVENTS, DP_EVENT_SLOTS, DP_F, DP_F_SLOTS, DP_HIST,
     DP_GIVEN, DP_HIST_EACH, DP_HIST_SLOTS, DP_HITS_ROOM, DP_JUMP, DP_KEEP, DP_LAGS, DP_LAUNCH, DP_LEN, DP_LIMITS, DP_METHOD, DP_N, DP_NARGS,
     DP_NBREAKS, DP_NE, DP_NHIST, DP_NT, DP_ORDER, DP_PB, DP_PULL, DP_ROOM, DP_SIGNS, DP_TAU, DP_TAU_SLOTS, DP_TIMES, DP_WORDS, DP_Y0_EACH,
     dd_layout,
 )
+from optimize.asked_programs import AskedProgram, asked_calls, asked_plan  # lane w1253: programs that call the library
+from optimize.asked_step_cells import STEP_ASK_DELAYS, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_HISTORY
+from optimize.asked_stepper import AskedSteps
 from optimize.fn_shared import opt_objective_plan, opt_shape
 from optimize.program_work import program_work
 from optimize.stepper_call import (
@@ -127,11 +131,23 @@ def _finite(address: Int, count: Int, there: Bool) raises -> Bool:
     return host_all_finite_f32(f5_singles(address), count)
 
 
-def _history_program(handle: Int, nhist: Int, where: String) raises -> List[Float32]:
-    """The history's plan, a program of (t, history_args): t is the first word of its scratch, history_args' numbers those after it."""
+def _history_program(mut asked: AskedSteps, handle: Int, nhist: Int, where: String) raises -> List[Float32]:
+    """The history's plan, a program of (t, history_args): t is the first word of its scratch, history_args' numbers those after it.
+    Where the call's programs are replayed (lane w1253) the header that stands in its place, after the same checks."""
     if handle == 0:
         raise Error("TypeError: " + where + ": give history, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program "
                     + "of t that answers the state before t0")
+    if asked.on:
+        var program = AskedProgram(handle, "history", where)
+        if program.inputs[0] != 1:
+            raise Error("ValueError: " + where + ": the program of history takes t (one value) as its first input and history_args as the others")
+        if program.words() - 1 != nhist:
+            raise Error("ValueError: " + where + ": history_args holds " + String(nhist) + " numbers; the program of history takes "
+                        + String(program.words() - 1) + " after t")
+        asked.paths[STEP_ASK_HISTORY] = program.path.copy()
+        asked.outputs[STEP_ASK_HISTORY] = program.outputs
+        asked.points[STEP_ASK_HISTORY] = 1 + nhist
+        return asked_plan(1 + nhist, program.outputs)
     var plan = opt_objective_plan(handle, where, "history must be a mojolearn.optimize.UserObjective")
     if um_plan_header(plan, UH_NIN) < 1 or um_plan_header(plan, uh_in_size(0)) != 1:
         raise Error("ValueError: " + where + ": the program of history takes t (one value) as its first input and history_args as the others")
@@ -142,9 +158,19 @@ def _history_program(handle: Int, nhist: Int, where: String) raises -> List[Floa
     return plan^
 
 
-def _delayed_program(handle: Int, name: String, n: Int, lags: Int, nargs: Int, where: String) raises -> List[Float32]:
+def _asked_program(mut asked: AskedSteps, kind: Int, handle: Int, name: String, n: Int, rest: Int, numbers: String) raises -> List[Float32]:
+    """Lane w1253: a program of (t, y, `rest` numbers) of a call whose programs are replayed; its point holds them all (args are a
+    trajectory's own: dde/field.mojo `_asked`)."""
+    var plan = asked.admit(kind, handle, name, n, rest, numbers)
+    asked.points[kind] = 1 + n + rest
+    return plan^
+
+
+def _delayed_program(mut asked: AskedSteps, kind: Int, handle: Int, name: String, n: Int, lags: Int, nargs: Int, where: String) raises -> List[Float32]:
     """The plan of f or of the events, a program of (t, y, the delayed states, args). One that takes as many numbers more as the
     derivatives at the delayed times would be is refused as a neutral equation."""
+    if asked.on:
+        return _asked_program(asked, kind, handle, name, n, lags * n + nargs, "the " + String(lags) + " delayed states and args together")
     try:
         return stepper_program(handle, name, n, lags * n + nargs, where, False, "the " + String(lags) + " delayed states and args together")
     except problem:  # (the counts differ: which refusal it is; error path only)
@@ -230,8 +256,10 @@ struct _Admitted(Movable):
     var work: Int
     var batch: Bool
     var notices: List[String]
+    var asked: AskedSteps  # lane w1253: the programs where one of them calls the library (off: none does)
 
     def __init__(out self, var call: DdeCall, clock: StepperClock, work: Int, batch: Bool, var notices: List[String]):
+        self.asked = AskedSteps()
         self.call = call^
         self.clock = clock.copy()
         self.work = work
@@ -290,9 +318,19 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     if q[unsafe_offset=_I_F] == 0:
         raise Error("TypeError: " + where + ": give f, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, y and "
                     + "the delayed states that answers dy/dt")
-    var history = _history_program(q[unsafe_offset=_I_HISTORY], hist_args.count, where)
-    var n = um_plan_header(history, UH_OUTN)
     var form = q[unsafe_offset=_I_DELAYS]
+    # lane w1253: once a call. Where one of the call's programs calls the library, each of them is replayed
+    var asked = AskedSteps()
+    if (asked_calls(q[unsafe_offset=_I_F]) or asked_calls(q[unsafe_offset=_I_HISTORY]) or asked_calls(q[unsafe_offset=_I_EVENTS])
+            or (form == DELAYS_PROGRAM and asked_calls(q[unsafe_offset=_I_DELAYS_HANDLE]))):
+        if pulls:
+            raise Error("ValueError: " + where + ": a program of this call calls functions of the library (Session.function): solve_dde "
+                        + "takes such a program, its gradient does not: it runs the programs' reverse sweeps inside each step, and a "
+                        + "function call has none there")
+        asked.on = True
+        asked.where = where.copy()
+    var history = _history_program(asked, q[unsafe_offset=_I_HISTORY], hist_args.count, where)
+    var n = um_plan_header(history, UH_OUTN)
     if form == DELAYS_NONE:
         raise Error("TypeError: " + where + ": give delays: a number, one for each delay, or a mojolearn.optimize.UserObjective over a saved "
                     + "mojolearn.ops program of t and y that answers them")
@@ -300,7 +338,10 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     var tau = List[Float32]()  # their program's plan, or their numbers
     var lags: Int
     if form == DELAYS_PROGRAM:
-        tau = stepper_program(q[unsafe_offset=_I_DELAYS_HANDLE], "delays", n, args.count, where, False)
+        if asked.on:
+            tau = _asked_program(asked, STEP_ASK_DELAYS, q[unsafe_offset=_I_DELAYS_HANDLE], "delays", n, args.count, "args")
+        else:
+            tau = stepper_program(q[unsafe_offset=_I_DELAYS_HANDLE], "delays", n, args.count, where, False)
         lags = um_plan_header(tau, UH_OUTN)
     else:
         if form == DELAYS_NUMBER:
@@ -323,14 +364,14 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
         least = min(least, delays[j])
         largest = max(largest, delays[j])
         tau.append(Float32(delays[j]))
-    var fun = _delayed_program(q[unsafe_offset=_I_F], "f", n, lags, args.count, where)
+    var fun = _delayed_program(asked, STEP_ASK_FUN, q[unsafe_offset=_I_F], "f", n, lags, args.count, where)
     if um_plan_header(fun, UH_OUTN) != n:
         raise Error("ValueError: " + where + ": the program of f answers " + String(um_plan_header(fun, UH_OUTN)) + " values; dy/dt has the "
                     + String(n) + " of the history's state")
     var events = List[Float32]()
     var ne = 0
     if q[unsafe_offset=_I_EVENTS] != 0:
-        events = _delayed_program(q[unsafe_offset=_I_EVENTS], "events", n, lags, args.count, where)
+        events = _delayed_program(asked, STEP_ASK_EVENTS, q[unsafe_offset=_I_EVENTS], "events", n, lags, args.count, where)
         ne = um_plan_header(events, UH_OUTN)
     elif a[unsafe_offset=_A_TERMINAL] != 0 or a[unsafe_offset=_A_DIRECTION] != 0:
         raise Error("ValueError: " + where + ": terminal and direction describe events, and none are given")
@@ -458,6 +499,19 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     p[DP_HIST_EACH] = 1 if hist_args.each else 0
     p[DP_Y0_EACH] = 1 if y0_each else 0
     p[DP_COUNT] = count
+    if asked.on:
+        # lane w1253: a program's scratch is its inputs, then its answer (dde/field.mojo `_asked`); a run of the kernel's solve is
+        # one step, kept before it (dde/solve_body.mojo `dd_asked`); the tapes' place is set a round
+        p[DP_F_SLOTS] = asked.points[STEP_ASK_FUN] + n
+        p[DP_HIST_SLOTS] = asked.points[STEP_ASK_HISTORY] + n
+        p[DP_TAU_SLOTS] = asked.points[STEP_ASK_DELAYS] + lags if by_program else 0
+        p[DP_EVENT_SLOTS] = asked.points[STEP_ASK_EVENTS] + ne if ne > 0 else 0
+        p[DP_LAUNCH] = 1
+        p[DP_ASKS] = len(c)
+        p[DP_ASK_ROOM] = asked.room()
+        p[DP_ASK_D] = 1
+        for k in range(len(asked.points)):  # small-loop(the programs' kinds)
+            p[DP_ASK_D] = max(p[DP_ASK_D], asked.points[k])
     dd_layout(p)
     if p[DP_WORDS] > DD_MOST_WORDS:
         raise _too_long(where)
@@ -471,7 +525,9 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
         there = there or on_device(q[unsafe_offset=_I_DTYPE + _A_GIVEN])
     var call = DdeCall(p^, c^, y0_array, args_array, hist_array, there)
     call.cuts = not batch and not stepwise
-    return _Admitted(call^, clock, work, batch, notices^)
+    var admitted = _Admitted(call^, clock, work, batch, notices^)
+    swap(admitted.asked, asked)
+    return admitted^
 
 
 def _room(keeps: Bool, reach: Float64, longest: Float64) -> Int:
@@ -492,9 +548,12 @@ def _too_long(where: String) -> Error:
 def _run(mut admitted: _Admitted, pulls: Bool, where: String) raises:
     """The call on this library's column."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        dde_run_host(admitted.call, admitted.work * (4 if pulls else 1), pulls)
+        if admitted.asked.on:  # lane w1253: one test a call
+            dde_run_host_asked(admitted.call, admitted.asked)
+        else:
+            dde_run_host(admitted.call, admitted.work * (4 if pulls else 1), pulls)
     else:
-        dde_run_device(admitted.call, pulls)
+        dde_run_device(admitted.call, pulls, admitted.asked)
     for b in range(len(admitted.call.fail)):  # PACK: the trajectories' numbers
         if Int(admitted.call.fail[b]) == DD_TOO_LONG:
             raise _too_long(where)

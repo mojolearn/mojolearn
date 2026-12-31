@@ -197,6 +197,9 @@ def test_fit_error_and_the_warnings():
     error = rt._exception("FitError: Optimization failed")
     assert isinstance(error, ml.stats.FitError) and isinstance(error, RuntimeError) and str(error) == "Optimization failed"
     assert not isinstance(rt._exception("RuntimeError: Optimization failed"), ml.stats.FitError)
+    error = rt._exception("UNURANError: the density is not T-concave")
+    assert isinstance(error, ml.stats.sampling.UNURANError) and isinstance(error, RuntimeError)
+    assert isinstance(rt._exception("OdrError: cannot restart: run() has not been called before"), ml.odr.OdrError)
     for name in ("ConstantInputWarning", "NearConstantInputWarning"):
         assert issubclass(getattr(ml.stats, name), ml.stats.DegenerateDataWarning)
     assert issubclass(ml.stats.DegenerateDataWarning, RuntimeWarning)

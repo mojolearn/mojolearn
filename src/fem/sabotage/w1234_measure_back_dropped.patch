@@ -1,0 +1,10 @@
+diff --git a/fem/forms.mojo b/fem/forms.mojo
+--- a/fem/forms.mojo
++++ b/fem/forms.mojo
+@@ -694,5 +694,5 @@
+                 continue
+             # dJ = (by_measure / ds) [ (bb a - ab b) t1^T + (aa b - ab a) t2^T ], then to the vertices
+-            var scale = ddiv(by_measure, size[0])
++            var scale = ddiv(D64_ZERO, size[0])  # SABOTAGE (w1234-measure-back-dropped)
+             for x in range(c.d):
+                 var first = dsub(dmul(size[2], u.load(ab_at + x)), dmul(size[3], u.load(ab_at + 3 + x)))

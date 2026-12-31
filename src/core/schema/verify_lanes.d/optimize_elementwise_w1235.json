@@ -54,9 +54,9 @@
              {"function": "optimize.elementwise.find_root", "digest": true, "tamper": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "tolerances", "kind": "dict", "dict": {"fatol": 0.6}}], "arrays": [{"key": "init", "dtype": "F32", "shape": [2], "data": [0.0, 3.0]}, {"key": "args", "dtype": "F32", "shape": [1], "data": [1.0]}]}]},
 
   {"lane": "identity.w1235.root-statuses", "profile": "identity",
-   "note": "find_root of log(x) - c, c = 0, in three brackets: (-1, 3), where f(-1) is not a number; (2, 3), where f has one sign; (0.5, 2), which holds the root 1. Each ends by itself. The tamper moves an end.",
-   "expect": [{"name": "status", "values": [-3, -1, 0], "atol": 0}, {"name": "success", "values": [0, 0, 1], "atol": 0}, {"name": "x", "values": ["nan", "nan", 1.0], "atol": 1e-15}],
-   "expect_source": "By hand. The first two end before an iteration.",
+   "note": "find_root of log(x) - c, c = 0, in four brackets: (-3, -1), where f is not a number at either end; (2, 3), where f has one sign; (0.5, 2), which holds the root 1; (-1, 3), where f is not a number at one end only and the search goes on. Each ends by itself. The tamper moves an end.",
+   "expect": [{"name": "status", "values": [-3, -1, 0, 0], "atol": 0}, {"name": "success", "values": [0, 0, 1, 1], "atol": 0}, {"name": "x", "values": ["nan", "nan", 1.0, 1.0], "atol": 1e-15}],
+   "expect_source": "By hand. The first two end before an iteration. The last asks at the middle, 1, where f is 0, then at the middle of (-1, 1), 0, where f is minus infinity: the end 1 of the bracket (0, 1) has f = 0. SciPy's documentation says of -3 only 'A non-finite value was encountered' (https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.elementwise.find_root.html); its source gives it where f is NaN at both ends, or an end is not finite (https://github.com/scipy/scipy/blob/v1.18.1/scipy/optimize/_chandrupatla.py, lines 195 to 199).",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
              {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$c"},
@@ -65,7 +65,7 @@
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$c"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
              {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1235-root-log.prog"}]},
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1235-root-log.prog"}], "as": "$uo"},
-             {"function": "optimize.elementwise.find_root", "digest": true, "tamper": true, "values": [{"key": "f", "ref": "$uo"}], "arrays": [{"key": "init", "dtype": "F64", "shape": [3], "data": [-1.0, 2.0, 0.5]}, {"key": "init", "dtype": "F64", "shape": [3], "data": [3.0, 3.0, 2.0]}, {"key": "args", "dtype": "F64", "shape": [1], "data": [0.0]}]}]},
+             {"function": "optimize.elementwise.find_root", "digest": true, "tamper": true, "values": [{"key": "f", "ref": "$uo"}], "arrays": [{"key": "init", "dtype": "F64", "shape": [4], "data": [-3.0, 2.0, 0.5, -1.0]}, {"key": "init", "dtype": "F64", "shape": [4], "data": [-1.0, 3.0, 2.0, 3.0]}, {"key": "args", "dtype": "F64", "shape": [1], "data": [0.0]}]}]},
 
   {"lane": "identity.w1235.minimum-section", "profile": "identity",
    "note": "One iteration of find_minimum on (x - c)^2, c = 2, from (0, 1, 5): no parabola came before, so the larger interval, from 1 to 5, is cut by the golden section. The tamper moves the first array given.",
@@ -136,9 +136,9 @@
              {"function": "optimize.elementwise.bracket_root", "digest": true, "tamper": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "maxiter", "kind": "int", "integer": 3}], "arrays": [{"key": "xl0", "dtype": "F64", "shape": [1], "data": [0.0]}, {"key": "xr0", "dtype": "F64", "shape": [3], "data": [1.0, 1.0, 0.0]}, {"key": "xmax", "dtype": "F64", "shape": [1], "data": [12.0]}, {"key": "args", "dtype": "F64", "shape": [3], "data": [10.0, 20.0, 10.0]}]}]},
 
   {"lane": "identity.w1235.bracket-root-both-sides", "profile": "identity",
-   "note": "bracket_root of x^2 - c from -0.5 without xr0, in float64: c = 10 without a limit, whose two roots the two ends pass at the same step, in intervals as wide as each other; and c = 0.125 with xmax = 0.25, before which the right starting point stops. The tamper moves the first array given.",
-   "expect": [{"name": "status", "values": [0, 0], "atol": 0}, {"name": "bracket", "values": [-3.5, -0.5, -1.5, 0.25], "atol": 0}, {"name": "f_bracket", "values": [2.25, 0.125, -7.75, -0.0625], "atol": 0}, {"name": "nfev", "values": [6, 2], "atol": 0}, {"name": "nit", "values": [2, 0], "atol": 0}],
-   "expect_source": "By hand. xr0 is -0.5 + 1 = 0.5, so the left end stands at 0.5 - 2^k: -1.5, -3.5, and the right one at -0.5 + 2^k: 1.5, 3.5. 1.5^2 - 10 = -7.75 and 3.5^2 - 10 = 2.25: both change sign at k = 2, over 2 each, and the left one is answered. With xmax = 0.25 xr0 is 0.25: 0.25 - 0.125 = 0.125 and 0.0625 - 0.125 = -0.0625 have two signs at once.",
+   "note": "bracket_root of x^2 - c from -0.5 without xr0, in float64: c = 10 without a limit, whose two roots the two ends pass at the same step, in intervals as wide as each other; and c = 0.125 with xmax = 0.25, where the right starting point is an eighth of the way to it. The tamper moves the first array given.",
+   "expect": [{"name": "status", "values": [0, 0], "atol": 0}, {"name": "bracket", "values": [-3.5, -0.40625, -1.5, -0.078125], "atol": 0}, {"name": "f_bracket", "values": [2.25, 0.0400390625, -7.75, -0.118896484375], "atol": 0}, {"name": "nfev", "values": [6, 4], "atol": 0}, {"name": "nit", "values": [2, 1], "atol": 0}],
+   "expect_source": "By hand. xr0 is -0.5 + 1 = 0.5, so the left end stands at 0.5 - 2^k: -1.5, -3.5, and the right one at -0.5 + 2^k: 1.5, 3.5. 1.5^2 - 10 = -7.75 and 3.5^2 - 10 = 2.25: both change sign at k = 2, over 2 each, and the left one is answered. With xmax = 0.25 xr0 is -0.5 + 0.75 / 8 = -0.40625, where f is 41/1024; its distance to xmax halves from 0.65625 to 0.328125, so it asks at -0.078125, where f is -487/4096. SciPy's documentation says 'If xr0 is not provided, xr0 = xl0 + 1' (https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.elementwise.bracket_root.html); its source adds the smaller of (xmax - xl0) / 8 and 1 (https://github.com/scipy/scipy/blob/v1.18.1/scipy/optimize/_bracket.py, lines 54 to 58).",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
              {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$c"},
@@ -381,5 +381,16 @@
              {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1235-tolerance.prog"}]},
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1235-tolerance.prog"}], "as": "$uo"},
              {"function": "optimize.elementwise.find_minimum", "digest": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "tolerances", "kind": "dict", "dict": {"xtol": 0.001}}], "arrays": [{"key": "init", "dtype": "F64", "shape": [3], "data": [-1.0, 0.5, 1.0]}]}],
-   "expect_refusal": "tolerances takes xatol, xrtol, fatol and frtol"}
+   "expect_refusal": "tolerances takes xatol, xrtol, fatol and frtol"},
+
+  {"lane": "identity.w1235.kwargs-refused", "profile": "identity",
+   "note": "find_root with kwargs, SciPy's keyword arguments of f (https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.elementwise.find_root.html): a program's inputs have no names, so any but None is refused in words that name args.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
+             {"method": "scale", "values": [{"key": "input", "ref": "$x"}, {"key": "factor", "kind": "float", "number": 2.0}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1235-kwargs.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1235-kwargs.prog"}], "as": "$uo"},
+             {"function": "optimize.elementwise.find_root", "digest": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "kwargs", "kind": "dict", "dict": {"c": 1.0}}], "arrays": [{"key": "init", "dtype": "F64", "shape": [2], "data": [-1.0, 2.0]}]}],
+   "expect_refusal": "kwargs must be None: a program's inputs have no names"}
  ]}

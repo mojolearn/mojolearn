@@ -1,0 +1,7 @@
+--- a/optimize/rules_steppers.mojo
++++ b/optimize/rules_steppers.mojo
+@@ -159,3 +159,3 @@
+     else:
+-        var x = s.p.div(s.p.sub(tl, start), h)
++        var x = s.p.div(s.p.sub(tl, s.hold(start)), h)  # SABOTAGE w1248-step-begins-still
+         made = c[terms]

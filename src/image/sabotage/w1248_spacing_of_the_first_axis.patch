@@ -1,0 +1,7 @@
+--- a/image/rules_callables.mojo
++++ b/image/rules_callables.mojo
+@@ -427,3 +427,3 @@
+         var there = s.p.reshape(s.p.narrow(nearest, 0, a, 1), dims)
+-        var size = line if s.p.dim(line, 0) == 1 else s.p.narrow(line, 0, a, 1)
++        var size = s.p.narrow(line, 0, 0, 1)  # SABOTAGE w1248-spacing-of-the-first-axis
+         var leg = s.p.mul(s.p.sub(here, there), size)

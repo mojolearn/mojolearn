@@ -11,12 +11,12 @@ from core.device_lent import answer_words, device_view
 from core.transfer import transfer_download_i32_into, transfer_upload_ptr, TRANSFER_TIER_IDENTICAL
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.device import OPT_TPB, _opt_ctx, _gid, _grid, _up, _up_bound, _up_i32, _download, opt_words32
-from optimize.ivp_body import IvpStepper, ProgramStepper, ivp_ints, ivp_record_words, ivp_words, stepper_problem
+from optimize.ivp_body import IvpStepper, ProgramStepper, ivp_ints, ivp_record_words, ivp_words, stepper_asked, stepper_problem
 from optimize.linalg_body import PF, PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FLOATS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM,
     IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA, IV_DENSE, IV_PAST,
-    IVP_METHOD_VODE, IV_CONTROL, IV_LEN, IV_PAIR, OW_STATE_INTS, opt_lent_at,
+    IVP_METHOD_VODE, IV_ASKS, IV_CONTROL, IV_LEN, IV_PAIR, IV_RESUME_ROUND, OW_STATE_INTS, opt_lent_at,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 
@@ -35,13 +35,22 @@ def ivp_kernel[M: Int, S: IvpStepper](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI,
     var words = ivp_words(M, n, ne, Int(spec[unsafe_offset=IV_FUN_SLOTS]), Int(spec[unsafe_offset=IV_JAC_SLOTS]), Int(spec[unsafe_offset=IV_EVENT_SLOTS]))
     var row = ivp_record_words(n, ne, spec[unsafe_offset=IV_RECORD] != Int32(0), Int(spec[unsafe_offset=IV_STEPS]), Int(spec[unsafe_offset=IV_ROOM]),
                                Int(spec[unsafe_offset=IV_DENSE]))
-    stepper_problem[M, S](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))), prm, spec, ws.unsafe_offset(t * words),
-                          iw.unsafe_offset(t * ivp_ints(M, n, ne)),
-                          yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES]))), rec.unsafe_offset(t * row), start != Int32(0),
-                          fresh != Int32(0))
+    comptime if S.ASKS:  # lane w1253: the programs call the library: a run of a round (optimize/asked_step_cells.mojo)
+        stepper_asked[M, S](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))), prm, spec, ws.unsafe_offset(t * words),
+                            iw.unsafe_offset(t * ivp_ints[True](M, n, ne)),
+                            yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES]))),
+                            rec.unsafe_offset(t * row), t, start != Int32(0), fresh != Int32(0))
+    else:
+        stepper_problem[M, S](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))), prm, spec, ws.unsafe_offset(t * words),
+                              iw.unsafe_offset(t * ivp_ints(M, n, ne)),
+                              yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES]))), rec.unsafe_offset(t * row), start != Int32(0),
+                              fresh != Int32(0))
 
 
 def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
+    if p[IV_ASKS] != 0:  # lane w1253: which evaluator, one test a call of the operation
+        ivp_run_device[M, ProgramStepper[M, OWN, True]](a, p)
+        return
     ivp_run_device[M, ProgramStepper[M, OWN]](a, p)
 
 
@@ -53,7 +62,7 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
     var resume = p[IV_RESUME] != 0
     var ctx = _opt_ctx()
     var words = count * ivp_words(M, n, ne, p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
-    var own = ivp_ints(M, n, ne)  # one state's
+    var own = ivp_ints[S.ASKS](M, n, ne)  # one state's
     var ints = count * own
     var states = count * p[IV_NT] * (n + p[IV_NOTES])
     var rows = count * ivp_record_words(n, ne, p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM], p[IV_DENSE])
@@ -65,8 +74,13 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
     var rec_stays = opt_lent_at(p, IV_LEN, 3) and rows > 0
     var held = opt_lent_at(p, IV_LEN, 4)
     var ints_there = p[IV_LEN + OW_STATE_INTS] if len(p) > IV_LEN else 0
-    var dprm = _up_bound(ctx, a[1], p[IV_FLOATS], False, p, IV_LEN)
-    var dy0 = _up(ctx, a[0], 0 if resume else count * n * (1 + p[IV_PAIR]), opt_lent_at(p, IV_LEN, 0))
+    var goes_on = resume
+    var block_there = False
+    comptime if S.ASKS:
+        goes_on = False  # (a state whose start asked begins again from y0)
+        block_there = opt_lent_at(p, IV_LEN, 1)  # (with the states' tapes, kept from round to round: optimize/asked_ivp.mojo)
+    var dprm = _up_bound(ctx, a[1], p[IV_FLOATS], block_there, p, IV_LEN)
+    var dy0 = _up(ctx, a[0], 0 if goes_on else count * n * (1 + p[IV_PAIR]), opt_lent_at(p, IV_LEN, 0))
     var drec = answer_words[DType.float32](ctx, a[3], rows, rec_stays)
     var dyev: DeviceBuffer[DType.float32]
     var ws: DeviceBuffer[DType.float32]
@@ -94,6 +108,8 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
     var start = not resume
     var fresh = True
     var full = False
+    comptime if S.ASKS:
+        fresh = p[IV_RESUME] != IV_RESUME_ROUND
     var running = True
     while running:  # driver-loop: over the launches of at most IV_STEPS steps a state
         ctx.enqueue_function[ivp_kernel[M, S]](
@@ -108,6 +124,8 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
             var state = Int(host_ints[unsafe_offset=t * own + IN_STATE])
             running = running or state == IVP_RUNNING
             full = full or state == IVP_FULL
+        comptime if S.ASKS:
+            running = False  # (a round is one launch: what still runs asked)
     if (full or p[IV_PAST] != 0) and not held:
         _download(ctx, ws, words, a[4])
     if states > 0 and not y_stays:

@@ -238,6 +238,11 @@ def method_name(m):
     return name + "!" if m["op"] in ("FIT", "PARTIAL_FIT") else name
 
 
+#: the runtime's functions that are the core's methods of those names, for every model (src/runtime.jl): no second one is
+#: written. A method with any other name of the runtime's takes a trailing "_"
+RUNTIME_ANSWERED = {"vendor_used", "numeric_mode_used"}
+
+
 def julia_call(m):
     """The slot's call form (src/runtime.jl `_Method.call`): the plan's route as a Julia symbol (:names, :result,
     :core), :self for the model from an operation that is not a fit (`self_call`), or :scalar for one number from an
@@ -625,8 +630,14 @@ def julia_offered(plans):
                 continue
             name = method_name(m)
             if name.rstrip("!") in RUNTIME_NAMES or name in RUNTIME_NAMES:
-                left.append((e["name"], m["name"], "Julia: the name %s is the runtime's" % name))
-                continue
+                if name in RUNTIME_ANSWERED:
+                    left.append((e["name"], m["name"], "Julia: the name %s is the runtime's, which answers it for every "
+                                 "model" % name))
+                    continue
+                # (Session.save_state(path, params), a checkpoint's writer, beside the runtime's save_state(model), a
+                # model's bytes: it was left out)
+                m = dict(m, public=m["public"] + "_")
+                name = method_name(m)
             # (a reserved word is no refusal: method_name renames it, names.ident: Session's `where` is `where_`)
             if name in top_constants:
                 # lane ADAPTER-FIX: a package-level constant of the name holds a value; its generic could not be defined
@@ -751,11 +762,9 @@ def julia_functions(plans):
             if f["module"] and (jname == module or jname in SUBMODULE_NAMES):
                 raise Refused("the name %s is one every submodule binds (its own name, eval, include, Mojolearn)"
                               % jname)
-            # the wrapper's own names: its `kwargs...` and the `Mojolearn.` its body calls through
-            given = [s["name"] for s in f["signature"]]
-            for word in ("kwargs", "Mojolearn"):
-                if word in given:
-                    raise Refused("an argument named %s: the wrapper's body uses that name" % word)
+            # the wrapper's own name: the `Mojolearn.` its body calls through (its `kwargs...` gives way: `rest_name`)
+            if "Mojolearn" in [s["name"] for s in f["signature"]]:
+                raise Refused("an argument named Mojolearn: the wrapper's body uses that name")
             if (module, jname) in claimed:
                 raise Refused("the name %s is also %s's" % (jname, claimed[(module, jname)]))
         except Refused as why:
@@ -1549,7 +1558,8 @@ def generic_text(jname, pname):
     form, text = METHOD_DOCS.get(pname, GENERIC_DOC)
     if "%s" in text:
         text = text % pname
-    text = " ".join([text] + renamed_doc(pname, "method"))
+    taken = pname.endswith("_") and pname[:-1] in RUNTIME_NAMES  # (`julia_offered`: save_state_)
+    text = " ".join([text] + ([names.renamed_doc(pname[:-1])] if taken else renamed_doc(pname, "method")))
     return ['"""', "    %s(%s)" % (jname, form), "", doc_text(text), '"""', "function %s end" % jname]
 
 
@@ -1649,7 +1659,13 @@ def function_signature(f):
             keywords.append(keyword(name))
         else:
             keywords.append("%s = %s" % (keyword(name), own.get(name, "Mojolearn._UNSET")))
-    return positional, keywords + ["kwargs..."]
+    return positional, keywords + [rest_name(f) + "..."]
+
+
+def rest_name(f):
+    """The wrapper's name for the keywords it does not list: `kwargs`, or `rest_` where that is an argument of the function
+    (SciPy's least_squares(fun, x0, .., args=(), kwargs={}))."""
+    return "rest_" if any(name == "kwargs" for name, _form in f["signature_forms"]) else "kwargs"
 
 
 def function_finish(f, call):
@@ -1732,6 +1748,35 @@ def named_tuple(names):
     return "(%s%s)" % (", ".join("%s = %s" % (keyword(n), keyword(n)) for n in names), "," if len(names) == 1 else "")
 
 
+def given_arrays(f):
+    """The arrays of a function's call as a NamedTuple; one that has a mask beside it, and that mask, through src/runtime.jl
+    `_unmasked` and `_mask_given`, which split an array with missing values (lane w1232a, the schema's "mask_of")."""
+    arrays, masks = signature_arrays(f), plan.array_masks(f)
+    if not masks:
+        return named_tuple([a["name"] for a in arrays])
+    given = []
+    for a in arrays:
+        name = value = keyword(a["name"])
+        if a["name"] in masks:
+            value = "Mojolearn.%s(%s)" % ("_unmasked_each" if a.get("list") else "_unmasked", name)
+        elif a.get("mask_of"):
+            value = "Mojolearn.%s(%s, %s, %s)" % ("_masks_given" if a.get("list") else "_mask_given", keyword(a["mask_of"]),
+                                                  name, jl_string(a["name"]))
+        given.append("%s = %s" % (name, value))
+    return "(%s)" % ", ".join(given)
+
+
+def given_values(f):
+    """The values of a function's call as a NamedTuple; one that may be an array with a mask beside it (audit w1241a:
+    mstats.kstest's data2) through `_unmasked`, as `given_arrays`."""
+    masks = plan.array_masks(f)
+    names = f["signature_params"]
+    if not any(n in masks for n in names):
+        return named_tuple(names)
+    given = ["%s = %s" % (keyword(n), "Mojolearn._unmasked(%s)" % keyword(n) if n in masks else keyword(n)) for n in names]
+    return "(%s%s)" % (", ".join(given), "," if len(given) == 1 else "")
+
+
 def tree_function_text(f, slot, filled):
     """lane adapters-thin (K5, plan "tree_filled": digest(value)): ONE public argument of any Julia value: a numeric
     array goes as the source array itself, any other value as ONE TREE under the structure param (the runtime's tree
@@ -1781,9 +1826,9 @@ def function_text(f):
     texts = ["- returns `%s`: %s" % (o["name"], doc_line(o["doc"])) for o in f["outputs"]
              if o.get("doc") and o["name"] not in f["sizes_outputs"]]
     doc += ([""] + texts) if texts else []
-    call = "Mojolearn._function_call(Mojolearn.%s, %s, %s, kwargs)" % (
-        slot, named_tuple([a["name"] for a in signature_arrays(f)]),
-        named_tuple(f["signature_params"]))
+    call = "Mojolearn._function_call(Mojolearn.%s, %s, %s, %s)" % (
+        slot, given_arrays(f),
+        given_values(f), rest_name(f))
     return ['"""\n%s\n"""' % doc_text("\n".join(doc)),
             "%s(%s; %s) = %s" % (f["julia_name"], ", ".join(positional), ", ".join(keywords),
                                  function_finish(f, call)), ""]
@@ -1888,8 +1933,8 @@ def frozen_text(module, fs, law=None):
         renamed = [(n, targets[n]) for n in names if targets[n] != n]
         held_kwargs = "d.kwargs"
         if renamed:
-            # (stats.levy_stable: a keyword of the frozen form is a shape of the law object: its keywords go over
-            # under the object's names, the others as they are)
+            # (an optional shape array is a keyword of the frozen form: it goes over under the object's name for it, the
+            # others as they are)
             held_kwargs = "(; (get(Dict(%s), k, k) => v for (k, v) in pairs(d.kwargs))...)" % ", ".join(
                 ":%s => :%s" % pair for pair in renamed)
         out.append("Mojolearn._frozen_law(d::Frozen) = (%s, merge((; %s), %s))" % (jl_string(law["name"]), ", ".join(
@@ -1945,7 +1990,7 @@ def object_operators_jl(rows):
         return jl_string("%s.%s" % (o["module"], name))
     out = ["const _OBJECT_OPERATORS = Dict{Tuple{String,Symbol,Symbol},String}("]
     out += ["    (%s, Symbol(%s), :%s) => %s," % (key(o, o["name"]), jl_string(symbol), form, jl_string(method))
-            for o in rows if o["makes"] == o["name"] for symbol, forms in sorted((o["kind"].get("operators") or {}).items())
+            for o in rows if o["makes"] == o["name"] for symbol, forms in plan.object_operators(o, "spellings").items()
             for form, method in sorted(forms.items())]
     out += [")", "const _OBJECT_OPERANDS = Dict{String,Vector{Pair{String,Symbol}}}("]
     out += ["    %s => [%s]," % (key(o, o["name"]), ", ".join(
@@ -1968,10 +2013,13 @@ def object_text(o):
         (positional if needed else keywords).append(keyword(s["name"]))
         shown.append("- `%s`: %s" % (s["name"], "an array." if is_array else doc_line(spec["doc"])))
     name = identifier(o["name"], "function")
+    methods = "; ".join("called with (%s)" % ", ".join(a["name"] for a in m["own"]) if m["name"] == "__call__" else
+                        "`.%s(%s)`" % (m["name"], ", ".join(a["name"] for a in m["own"])) for m in o["kind"]["methods"])
+    if o.get("ready"):  # (lane w1232a: Odr.unilinear, a value; src/runtime.jl `_ReadyObject`)
+        return ['"""\n%s\n"""' % doc_text("    %s\n\n%s\n\nA `Mojolearn.FittedObject`: %s." % (name, doc_line(o["doc"]), methods)),
+                "const %s = Mojolearn._ReadyObject(%s)" % (name, jl_string("%s.%s" % (o["module"], o["name"]))), ""]
     doc = "\n".join(["    %s(%s; %s)" % (name, ", ".join(positional), ", ".join(keywords)), "", doc_line(o["doc"]), ""]
-                    + shown + ["", "Returns a `Mojolearn.FittedObject`: %s." % "; ".join(
-                        "called with (%s)" % ", ".join(a["name"] for a in m["own"]) if m["name"] == "__call__" else
-                        "`.%s(%s)`" % (m["name"], ", ".join(a["name"] for a in m["own"])) for m in o["kind"]["methods"])])
+                    + shown + ["", "Returns a `Mojolearn.FittedObject`: %s." % methods])
     return ['"""\n%s\n"""' % doc_text(doc),
             "%s(%s; %s) = Mojolearn._object_new(%s, %s)" % (
                 name, ", ".join(positional), ", ".join("%s = Mojolearn._UNSET" % k for k in keywords),
@@ -2537,17 +2585,20 @@ def describe_view(entry):
 
     if entry["kind"] == "object":
         name = identifier(p["name"], "function")
-        found = views.head(where, object_text(p), r"^%s\(" % re.escape(name))
         spelled = "Mojolearn.%s.%s" % (p["kind"]["methods"][0]["function"]["julia_module"], name)
+        if p.get("ready"):  # (a value of its module)
+            made, declared = "model = %s" % spelled, spelled
+        else:
+            found = views.head(where, object_text(p), r"^%s\(" % re.escape(name))
+            made = "model = %s(%s)" % (spelled, views.required_call(found["arguments"], "bare"))
+            declared = "%s(%s)" % (spelled, _view_shown(found["arguments"]))
         methods = []
         for m in entry["class"]["kind"]["methods"]:  # (src/runtime.jl FittedObject: `s(x)`, `s.derivative(nu)`)
             wanted, every = views.own_arguments(m)
             called = "" if m["name"] == "__call__" else "." + m["name"]
             methods.append((m["name"], "model%s(%s)" % (called, ", ".join(wanted)), "model%s(%s)" % (called, ", ".join(every)),
                             views.object_answer_words(m, "a NamedTuple of its outputs: %s")))
-        return views.object_view(entry, VIEW["import"], "model = %s(%s)" % (
-            spelled, views.required_call(found["arguments"], "bare")), "%s(%s)" % (spelled, _view_shown(found["arguments"])),
-            methods)
+        return views.object_view(entry, VIEW["import"], made, declared, methods)
 
     renamed = {q["name"]: keyword(q["name"]) for q in p["params"] if keyword(q["name"]) != q["name"]}
     if entry["kind"] == "function":

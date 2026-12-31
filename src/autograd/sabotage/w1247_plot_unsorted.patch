@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_further.mojo b/metricsfn/rules_samples_further.mojo
+--- a/metricsfn/rules_samples_further.mojo
++++ b/metricsfn/rules_samples_further.mojo
+@@ -154,3 +154,3 @@
+         return -1
+-    var y = _ranked(s, x)
++    var y = x
+     if name == "stats.probplot":

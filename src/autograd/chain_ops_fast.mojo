@@ -37,7 +37,14 @@ from autograd.import_ops import (
     CHAIN_PAIR, CHAIN_PAIR_IMPORT, CHAIN_AT_SAME, _chain_word, _chain_ld, _chain_ld4, _chain_at, chain_value,
 )
 
-comptime GRAPH_FAST_FMA_CHAIN = is_defined["MOJOLEARN_GRAPH_FAST_FMA_CHAIN"]()
+#: DEFAULT ON IN `fast`, BY JUDGMENT (Fable, lane w1251, 2026-12-31; AGENTS.md "Fable judges the optimizer's switches";
+#: no A/B owed): -D MOJOLEARN_GRAPH_FAST_FMA_CHAIN_OFF=1 ends it. Lane w1223 wrote "FAST-ON as soon as the chain is on":
+#: one rounding for two (the more accurate value), one instruction for two, in a launch the chain makes anyway; the
+#: chain is on wherever the build holds its kernels (autograd/chain_rule.mojo CHAIN_KERNEL), and where it does not this
+#: launch is never reached. `fast` is judged on speed and on quality that does not go down: both hold by reading. The
+#: old opt-in word, -D MOJOLEARN_GRAPH_FAST_FMA_CHAIN, is still refused in an `identical` build
+#: (autograd/chain_api.mojo `chain_launch`) and changes nothing in a `fast` one.
+comptime GRAPH_FAST_FMA_CHAIN = not is_defined["MOJOLEARN_GRAPH_FAST_FMA_CHAIN_OFF"]()
 #: the two bits of a step word (the module note)
 comptime CHAIN_FMA_HEAD = 1 << 16
 comptime CHAIN_FMA_TAIL = 1 << 17

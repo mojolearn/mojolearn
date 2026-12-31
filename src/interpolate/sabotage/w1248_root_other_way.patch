@@ -1,0 +1,7 @@
+--- a/interpolate/rules_fits.mojo
++++ b/interpolate/rules_fits.mojo
+@@ -507,3 +507,3 @@
+     var slope = s.p.line(s.p.matmul(table, s.p.reshape(falls, [count - 1, 1])))
+-    var move = s.p.div(s.p.sub(value, s.hold(value)), slope)
++    var move = s.p.div(s.p.sub(s.hold(value), value), slope)  # SABOTAGE w1248-root-other-way
+     return s.p.sub(r, move)

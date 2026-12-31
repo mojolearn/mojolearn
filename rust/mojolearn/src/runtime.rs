@@ -2612,7 +2612,7 @@ macro_rules! estimator_type {
             }
         }
 
-        impl $crate::runtime::SessionBuilder for $builder {
+        impl $crate::runtime::SessionClass for $builder {
             #[doc(hidden)]
             fn settings(self) -> (&'static std::ffi::CStr, $crate::runtime::Params) {
                 ($c, self.params)
@@ -9541,7 +9541,7 @@ impl SessionAnswer {
 }
 
 /// A class's builder, which [`SessionEstimator`]s are made from: `session.make(PCA::builder().n_components(3))?`.
-pub trait SessionBuilder {
+pub trait SessionClass {
     #[doc(hidden)]
     fn settings(self) -> (&'static CStr, Params);
 }
@@ -9638,7 +9638,7 @@ impl<'s> SessionEstimator<'s> {
     pub const NONE: [SessionTensor; 0] = [];
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has a Session
-    pub(crate) fn made(call: std::rc::Rc<SessionCall<'s>>, builder: impl SessionBuilder) -> Result<SessionEstimator<'s>> {
+    pub(crate) fn made(call: std::rc::Rc<SessionCall<'s>>, builder: impl SessionClass) -> Result<SessionEstimator<'s>> {
         let (class, settings) = builder.settings();
         if let Some(e) = &settings.error {
             return Err(e.clone());

@@ -33,8 +33,12 @@ A thread's scratch is its own slice of one device workspace (never the thread's 
 words a point (lsq_cells.mojo `lsq_point_scratch`). A problem whose workspace would pass OPT_WS_WORDS runs as
 consecutive launches over contiguous ranges of points (optimize/words.mojo `opt_range`): the range decides which
 thread computes a point, never what it computes.
+
+A program that calls the library (lane w1255; optimize/lsq_asked.mojo) is a whole problem whose words a replay makes: the same
+two passes and the same buffers, the replay in the place of the program's instructions.
 """
 from std.math import ceildiv
+from std.memory import ArcPointer
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -47,6 +51,7 @@ from optimize.linalg_body import PF
 from optimize.lsq_cells import (
     LSQ_SUM_BLOCK, lsq_point_scratch, lsq_point_term, lsq_point_row, lsq_block_sum,
 )
+from optimize.lsq_asked import LsqReplay, asked_device_rows, asked_device_terms  # lane w1255
 from optimize.lsq_whole import whole_device_rows, whole_device_terms, whole_instruction_units  # lane w842
 from optimize.words import opt_range
 from usermodel.lower import um_plan_header
@@ -117,7 +122,7 @@ def lsq_sum_kernel(src: PF, dst: PF, count_in: Int32):
 
 struct LsqDevice(Movable):
     """One solve's words on the device (module note): empty until `lsq_device_open`, empty again after
-    `lsq_device_close`. A CPU library holds it empty for the whole solve."""
+    `lsq_device_close`. A CPU library holds it empty for the whole solve, but for `asked`."""
 
     var held: List[DeviceBuffer[DType.float32]]
     var m: Int
@@ -127,6 +132,8 @@ struct LsqDevice(Movable):
     var span: Int   # points a launch (a whole problem: unknowns)
     var whole: Bool       # a whole problem (optimize/lsq_whole.mojo), and the words each of its instructions makes
     var units: List[Int]
+    #: lane w1255: a whole problem whose program calls the library: the program, replayed (optimize/lsq_asked.mojo); one or none
+    var asked: List[ArcPointer[LsqReplay]]
 
     def __init__(out self):
         self.held = List[DeviceBuffer[DType.float32]]()
@@ -137,6 +144,7 @@ struct LsqDevice(Movable):
         self.span = 0
         self.whole = False
         self.units = List[Int]()
+        self.asked = List[ArcPointer[LsqReplay]]()
 
 
 def _ctx() raises -> DeviceContext:
@@ -176,11 +184,16 @@ def lsq_device_open(mut dev: LsqDevice, pp: List[Float32], y_at: Int, y_count: I
     if whole:  # the values, the tangents of `span` unknowns, the losses' three words a row
         per = um_plan_header(pp, UH_SLOTS)
         span = opt_range(per, n)
+        if len(dev.asked) > 0:  # (lane w1255: a replayed program has no tangents; once a solve)
+            span = 0
         room = (1 + span) * per + 3 * m
         dev.units = whole_instruction_units(pp)
     var wide = n + 1
     var blocks = ceildiv(m, LSQ_SUM_BLOCK)
-    if x_at != 0 and x_count > 0:
+    if len(dev.asked) > 0:  # lane w1255: xdata is an input of the replay, never a constant of a plan
+        dev.asked[0][].open(ctx, x_at, x_count)
+        dev.held.append(_up(ctx, Int(pp.unsafe_ptr()), len(pp)))
+    elif x_at != 0 and x_count > 0:
         # the plan's own words go up, xdata's are copied behind them where they lie. The host's list ends where its
         # words end (lane w996: usermodel/lower.mojo `um_bind_first_input`'s `behind`; it held x_count zeros there, a
         # second list of them stood in for xdata, and neither was read)
@@ -253,8 +266,11 @@ def lsq_sum_enqueue(ctx: DeviceContext, mut dev: LsqDevice, mut dx: DeviceBuffer
     var da = dev.held[_B_SUM_A].copy()
     var db = dev.held[_B_SUM_B].copy()
     if dev.whole:
-        whole_device_terms(ctx, dpp, dx, dy, dw, dws, dterms, dev.units, m, dev.n, (1 + dev.span) * dev.per, flags, loss,
-                           f_scale)
+        if len(dev.asked) > 0:  # lane w1255: the program's words by a replay (one length test a whole problem's pass)
+            asked_device_terms(ctx, dev.asked[0][], dpp, dx, dy, dw, dws, dterms, m, dev.per, flags, loss, f_scale)
+        else:
+            whole_device_terms(ctx, dpp, dx, dy, dw, dws, dterms, dev.units, m, dev.n, (1 + dev.span) * dev.per, flags,
+                               loss, f_scale)
     var first = m if dev.whole else 0
     while first < m:  # driver-loop: over the launch ranges of the points (one launch unless the workspace is huge)
         var count = min(dev.span, m - first)
@@ -346,8 +362,11 @@ def lsq_rows_enqueue(ctx: DeviceContext, mut dev: LsqDevice, mut dx: DeviceBuffe
     var dws = dev.held[_B_WS].copy()
     var drows = dev.held[_B_ROWS].copy()
     if dev.whole:
-        whole_device_rows(ctx, dpp, dx, dy, dw, dws, drows, dev.units, m, n, dev.span, (1 + dev.span) * dev.per, flags,
-                          loss, f_scale)
+        if len(dev.asked) > 0:  # lane w1255, as in `lsq_sum_enqueue`
+            asked_device_rows(ctx, dev.asked[0][], dpp, dx, dy, dw, dws, drows, m, n, dev.per, flags, loss, f_scale)
+        else:
+            whole_device_rows(ctx, dpp, dx, dy, dw, dws, drows, dev.units, m, n, dev.span, (1 + dev.span) * dev.per,
+                              flags, loss, f_scale)
     var first = m if dev.whole else 0
     while first < m:  # driver-loop: over the launch ranges of the points (one launch unless the workspace is huge)
         var count = min(dev.span, m - first)

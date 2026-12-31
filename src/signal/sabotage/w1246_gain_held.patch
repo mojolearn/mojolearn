@@ -1,0 +1,8 @@
+diff --git a/signal/rules_roots.mojo b/signal/rules_roots.mojo
+--- a/signal/rules_roots.mojo
++++ b/signal/rules_roots.mojo
+@@ -293,3 +293,3 @@
+     var still = s.hold(gain)
+-    var share = s.p.div(s.p.sub(gain, still), still)
++    var share = s.p.div(s.p.sub(still, still), still)  # SABOTAGE w1246-gain-held: the coefficients do not move with the gain
+     return s.p.add(y, s.p.mul(known, share))

@@ -14,12 +14,12 @@ a hat's tangent by as much and no accepted draw, since a draw is judged by the d
 
 CARE: once per call and per round; nothing per point on the host but the setup's own tables. No state outside the call."""
 from autograd.program_literals import ProgramLiterals
-from core.d64_words import D64_HALF, D64_INF, D64_NEG_INF
+from core.d64_words import D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO
 from core.device_write import DEVICE_ARRAY_BIT
 from core.dist_law_cells import DLC_EXP
 from core.dist_law_make import base_law
 from core.dist_law_run import GIVEN_LOWER, LawRun, Spread, law_density, law_quantile, law_tails
-from core.dist_law_words import DL_HEAD, CW_S1, Law, law_parse
+from core.dist_law_words import DL_HEAD, CW_S1, DLO_AFFINE, Law, law_parse
 from core.fn_entry_kit import FN_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -152,6 +152,24 @@ struct Density(Movable):
         self.programs.append(_lowered(pdf, "pdf", len(self.args), self.where))
         self.programs.append(_lowered(dpdf, "dpdf", len(self.args), self.where))
         self.programs.append(_lowered(cdf, "cdf", len(self.args), self.where))
+
+    def standard(mut self) raises -> List[UInt64]:
+        """The shift and the scale of a named law that holds those and nothing else (stats.gamma(2, loc=1, scale=3)), which is the
+        law without them from here on, its support made again; else 0 and 1, the law as it is."""
+        var made: List[UInt64] = [D64_ZERO, D64_ONE]
+        if not self.is_law():
+            return made^
+        var law = self._parsed()
+        if len(law.parts) != 1 or law.parts[0].is_table() or len(law.parts[0].ops) != 1 or law.parts[0].ops[0] != DLO_AFFINE:
+            return made^
+        var at = law.parts[0].op_word(0)
+        var scale = Real(self.law[at + 2])
+        if not (Real(self.law[at + 1]).finite() and scale.finite() and scale > real(0.0)):
+            return made^
+        made = [self.law[at + 1], scale.w]
+        var own = self.law.copy()
+        self.law = self.shaped(own, List[UInt64]())
+        return made^
 
     def is_law(self) -> Bool:
         return len(self.law) > 0

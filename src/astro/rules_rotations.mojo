@@ -20,8 +20,13 @@ spatial.transform as their own formulas (autograd/function_rule_state.mojo), a q
   rigid transforms            (R, t; 0, 1): products of blocks; exponential coordinates (r, u): R of r, t = (I + k1 S + k2 S S) u,
                               S the cross product with r; dual quaternions (q, t q / 2)
 
-REFUSED in words: rotation_reduce, rotation_spline and its evaluation (a search over a group; a tridiagonal solve with an inner
-iteration), align_vectors of one pair or with infinite weights, a mean over some of several axes.
+  rotation_spline             the rates r at the inner times solve F(r) = 0, the continuity of the angular acceleration, linear in r but
+                              for the part quadratic in it: r less F's change over dF/dr (lane w1248). The coefficients are formulas of
+                              r, the times and the turns between neighbours
+  rotation_spline_evaluate    the cubic of its piece, then the rotation, the rate or the acceleration of its rotation vector
+
+REFUSED in words: rotation_reduce (a search over a group), align_vectors of one pair or with infinite weights, a mean over some of
+several axes.
 
 WHERE IT LIVES (lane w1110, 2026-12-30; AGENTS.md "Where a body lives"). This module was
 autograd/function_rules_rotations.mojo (`git mv`): it lives with the functions it differentiates (astro/rotation_*.mojo)
@@ -32,7 +37,7 @@ CARE: once per node, output and set of shapes; the loops are over axes of a sequ
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_LT
 from autograd.function_rule_state import RuleStatement
 from autograd.rule_text import rule_row
-from autograd.function_rule_steps import _index, _spread
+from autograd.function_rule_steps import _add_at, _counting, _index, _spread
 
 comptime ROTATIONS_FIRST = 20500
 
@@ -40,7 +45,7 @@ comptime ROTATION_NAMES: StaticString = """
 rotation_from_quat,rotation_from_matrix,rotation_from_rotvec,rotation_from_mrp,rotation_from_euler,rotation_from_davenport
 rotation_as_quat,rotation_as_matrix,rotation_as_rotvec,rotation_as_mrp,rotation_as_euler,rotation_as_davenport
 rotation_multiply,rotation_inv,rotation_power,rotation_magnitude,rotation_apply,rotation_mean,rotation_concatenate
-rotation_align_vectors,slerp
+rotation_align_vectors,slerp,rotation_spline,rotation_spline_evaluate
 rigid_transform_from_matrix,rigid_transform_from_rotation,rigid_transform_from_translation,rigid_transform_from_components
 rigid_transform_from_exp_coords,rigid_transform_from_dual_quat,rigid_transform_as_exp_coords,rigid_transform_as_dual_quat
 rigid_transform_as_components,rigid_transform_multiply,rigid_transform_inv,rigid_transform_power,rigid_transform_apply
@@ -63,6 +68,10 @@ def fn_rotations_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if fn_rotations_find(name) < 0:
         return String("")
+    if name.endswith(".rotation_spline"):
+        return String(". Its rule serves times and rotations")
+    if name.endswith(".rotation_spline_evaluate"):
+        return String(". Its rule serves times, rotations, coeff and t")
     return String(". Its rule serves the rotations, vectors, angles and times (a mean: over all of them)")
 
 
@@ -302,6 +311,10 @@ def fn_rotations_state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -
         return _transforms(call, s, String(name[byte=16:]))
     if name == "slerp":
         return _slerp(s)
+    if name == "rotation_spline":
+        return _spline(s) if call.output == 0 else -1
+    if name == "rotation_spline_evaluate":
+        return _spline_at(call, s) if call.output == 0 else -1
     var short = String(name[byte=9:])
     name = short^
     if call.output != 0 and name != "align_vectors":
@@ -631,6 +644,178 @@ def _slerp(mut s: RuleStatement) raises -> Int:
     var share = s.p.div(s.p.sub(asked, t0), s.p.sub(t1, t0))
     var turn = _to_rotvec(s, _product(s, _inverse(s, before), after))
     return _product(s, before, _of_rotvec(s, s.p.mul(turn, share)))
+
+
+# ------------------------------------------------------------------------------------------------ the spline
+# (the calculus of a rotation vector v, S x = v x x: astro/rotation_math.mojo, whose coefficients these are, by their series below an
+# angle of 1)
+def _rate_of(mut s: RuleStatement, v: Int, d: Int) raises -> Int:
+    """The angular rate of a rotation vector v that moves by d: (I - k1 S + k2 S S) d."""
+    var a2 = _dot(s, v, v)
+    var once = _cross(s, v, d)
+    var twice = _cross(s, v, once)
+    var names: List[String] = [String("a")]
+    var k1 = s.formula(
+        String("N=sqrt(where(lt(a,1),1,a));where(lt(a,1),0.5-a*(0.041666666666666664-a*(0.001388888888888889-a*(0.0000248015873015873-")
+        + "a*0.00000027557319223985893))),(1-cos(N))/where(lt(a,1),1,a))", names, [a2])
+    var k2 = s.formula(
+        String("N=sqrt(where(lt(a,1),1,a));where(lt(a,1),0.16666666666666666-a*(0.008333333333333333-a*(0.0001984126984126984-")
+        + "a*(0.0000027557319223985893-a*0.000000025052108385441720))),(N-sin(N))/(N*where(lt(a,1),1,a)))", names, [a2])
+    return s.p.add(s.p.sub(d, s.p.mul(once, k1)), s.p.mul(twice, k2))
+
+
+def _vector_rate(mut s: RuleStatement, v: Int, w: Int) raises -> Int:
+    """Its inverse, how v moves under the angular rate w: (I + S / 2 + k S S) w."""
+    var a2 = _dot(s, v, v)
+    var once = _cross(s, v, w)
+    var twice = _cross(s, v, once)
+    var k = s.formula(
+        String("N=sqrt(where(lt(a,0.25),1,a));where(lt(a,0.25),0.08333333333333333+a*(0.001388888888888889+a*0.00003306878306878307),")
+        + "(1-0.5*N*cos(0.5*N)/sin(0.5*N))/where(lt(a,0.25),1,a))", [String("a")], [a2])
+    return s.p.add(s.p.add(w, s.p.scale(once, Float32(0.5))), s.p.mul(twice, k))
+
+
+def _rest_of(mut s: RuleStatement, v: Int, d: Int) raises -> Int:
+    """The part of the angular acceleration that is quadratic in v's derivative d."""
+    var a2 = _dot(s, v, v)
+    var along = _dot(s, v, d)
+    var once = _cross(s, v, d)
+    var names: List[String] = [String("a")]
+    var k1 = s.formula(
+        String("N=sqrt(where(lt(a,1),1,a));A=where(lt(a,1),1,a);where(lt(a,1),0.08333333333333333-a*(0.005555555555555556-")
+        + "a*(0.00014880952380952382-a*(0.0000022045855379188714-a*0.000000020876756987868100))),(2*(1-cos(N))-N*sin(N))/(A*A))",
+        names, [a2])
+    var k2 = s.formula(
+        String("N=sqrt(where(lt(a,1),1,a));A=where(lt(a,1),1,a);where(lt(a,1),-0.016666666666666666+a*(0.0007936507936507937-")
+        + "a*(0.000016534391534391536-a*(0.00000020041687508354176-a*0.0000000016059043836821613))),(3*sin(N)-2*N-N*cos(N))/(A*A*N))",
+        names, [a2])
+    var k3 = s.formula(
+        String("N=sqrt(where(lt(a,1),1,a));where(lt(a,1),0.16666666666666666-a*(0.008333333333333333-a*(0.0001984126984126984-")
+        + "a*(0.0000027557319223985893-a*0.000000025052108385441720))),(N-sin(N))/(N*where(lt(a,1),1,a)))", names, [a2])
+    var first = s.p.add(s.p.mul(once, k1), s.p.mul(_cross(s, v, once), k2))
+    return s.p.add(s.p.mul(first, along), s.p.mul(_cross(s, d, once), k3))
+
+
+def _unit_rows(mut s: RuleStatement, rows: Int, k: Int) raises -> Int:
+    """The unit vector k, `rows` times over."""
+    var one = s.p.full([rows, 1], Float32(1))
+    return s.p.pad(one, 1, k, 2 - k)
+
+
+def _placed_blocks(mut s: RuleStatement, columns: List[Int], rows: Int, first_row: Int, first_column: Int) raises -> Int:
+    """The matrix of order 3 `rows` with 3 x 3 blocks, the k-th at block row first_row + k and block column first_column + k; columns[c]
+    (blocks, 3) the blocks' column c."""
+    var blocks = s.p.dim(columns[0], 0)
+    var made = s.p.full([3 * rows, 3 * rows], Float32(0))
+    var count = s.p.scale(_counting(s.p, blocks), Float32(3))
+    var down = s.p.add(s.p.reshape(count, [blocks, 1]), s.p.reshape(_counting(s.p, 3), [1, 3]))
+    for c in range(3):  # small-loop(a block's columns)
+        var i = s.p.add(down, s.p.full([1, 1], Float32(3 * first_row)))
+        var j = s.p.add(s.p.reshape(count, [blocks, 1]), s.p.full([1, 1], Float32(3 * first_column + c)))
+        made = s.p.add(made, _add_at(s.p, [3 * rows, 3 * rows], [i, j], [blocks, 3], columns[c]))
+    return made
+
+
+def _spline(mut s: RuleStatement) raises -> Int:
+    """The coefficients (3, n - 1, 3): astro/rotation_run.mojo `spline_of`."""
+    var times = s.arg(String("times"))
+    var q = s.arg(String("rotations"))
+    if times < 0 or q < 0 or s.p.rank(times) != 1 or s.p.rank(q) != 2 or s.p.dim(times, 0) < 2:
+        return -1
+    var segments = s.p.dim(times, 0) - 1
+    var rows = segments - 1
+    var dt = s.p.reshape(s.p.sub(s.p.narrow(times, 0, 1, segments), s.p.narrow(times, 0, 0, segments)), [segments, 1])
+    var over = s.p.reciprocal(dt)
+    var v = _to_rotvec(s, _product(s, _inverse(s, s.p.narrow(q, 0, 0, segments)), s.p.narrow(q, 0, 1, segments)))
+    var straight = s.p.mul(v, over)  # the rates where nothing is asked to be smooth: the first and the last stay so
+    var starts = s.p.narrow(straight, 0, 0, 1)
+    var ends = s.p.narrow(straight, 0, segments - 1, 1)
+    if rows > 0:
+        # the rates at the inner times, off the answer: a segment's linear coefficient is the rate at its start
+        var linear = s.p.reshape(s.p.narrow(s.answer, 0, 2, 1), [segments, 3])
+        var r = s.hold(s.p.narrow(linear, 0, 1, rows))
+        var v0 = s.p.narrow(v, 0, 0, rows)
+        var v1 = s.p.narrow(v, 0, 1, rows)
+        var over0 = s.p.narrow(over, 0, 0, rows)
+        var over1 = s.p.narrow(over, 0, 1, rows)
+        var low = starts
+        var high = ends
+        if rows > 1:
+            low = s.p.join([starts, s.p.narrow(r, 0, 0, rows - 1)], 0)
+            high = s.p.join([s.p.narrow(r, 0, 1, rows - 1), ends], 0)
+        # F(r) = 2 / h0 rate(v0) r_before + 4 (1 / h0 + 1 / h1) r + 2 / h1 dot(v1) r_after - 6 (v0 / h0^2 + v1 / h1^2) + rest(v0, dot(v0) r)
+        var middle = s.p.scale(s.p.add(over0, over1), Float32(4))
+        var dot = _vector_rate(s, v0, r)
+        var left = s.p.mul(_rate_of(s, v0, low), s.p.scale(over0, Float32(2)))
+        var right = s.p.mul(_vector_rate(s, v1, high), s.p.scale(over1, Float32(2)))
+        var pull = s.p.add(s.p.mul(v0, s.p.mul(over0, over0)), s.p.mul(v1, s.p.mul(over1, over1)))
+        var whole = s.p.add(s.p.add(left, right), s.p.mul(middle, r))
+        whole = s.p.add(s.p.sub(whole, s.p.scale(pull, Float32(6))), _rest_of(s, v0, dot))
+        # dF / dr, still: the blocks' columns are what the unit vectors give; the quadratic part's slope is half a difference, exactly
+        var still0 = s.hold(v0)
+        var still1 = s.hold(v1)
+        var still_dot = s.hold(dot)
+        var before = List[Int]()
+        var on = List[Int]()
+        var after = List[Int]()
+        for c in range(3):  # small-loop(a block's columns)
+            var unit = _unit_rows(s, rows, c)
+            before.append(s.p.mul(_rate_of(s, still0, unit), s.p.scale(s.hold(over0), Float32(2))))
+            after.append(s.p.mul(_vector_rate(s, still1, unit), s.p.scale(s.hold(over1), Float32(2))))
+            var moved = _vector_rate(s, still0, unit)
+            var more = _rest_of(s, still0, s.p.add(still_dot, moved))
+            var less = _rest_of(s, still0, s.p.sub(still_dot, moved))
+            on.append(s.p.add(s.p.mul(unit, s.hold(middle)), s.p.scale(s.p.sub(more, less), Float32(0.5))))
+        var system = _placed_blocks(s, on, rows, 0, 0)
+        if rows > 1:
+            var lower = List[Int]()
+            var upper = List[Int]()
+            for c in range(3):  # small-loop(as above)
+                lower.append(s.p.narrow(before[c], 0, 1, rows - 1))
+                upper.append(s.p.narrow(after[c], 0, 0, rows - 1))
+            system = s.p.add(system, s.p.add(_placed_blocks(s, lower, rows, 1, 0), _placed_blocks(s, upper, rows, 0, 1)))
+        var inverse = s.p.call(String("linalg.inv"), [s.hold(system)], String("\"a\": {\"@input\": 0}"), [3 * rows, 3 * rows])
+        var step = s.p.matmul(inverse, s.p.reshape(s.p.sub(whole, s.hold(whole)), [3 * rows, 1]))
+        var rates = s.p.sub(r, s.p.reshape(step, [rows, 3]))
+        starts = s.p.join([starts, rates], 0)
+        ends = s.p.join([rates, ends], 0)
+    # the cubic, the square and the linear coefficient of a segment
+    var slope = _vector_rate(s, v, ends)
+    var cubic = s.p.add(s.p.add(s.p.scale(straight, Float32(-2)), starts), slope)
+    var square = s.p.sub(s.p.sub(s.p.scale(straight, Float32(3)), s.p.scale(starts, Float32(2))), slope)
+    var parts: List[Int] = [s.p.mul(cubic, s.p.mul(over, over)), s.p.mul(square, over), starts]
+    return s.p.reshape(s.p.join(parts, 0), [3, segments, 3])
+
+
+def _spline_at(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    var times = s.arg(String("times"))
+    var q = s.arg(String("rotations"))
+    var coeff = s.arg(String("coeff"))
+    var t = s.arg(String("t"))
+    var order = call.whole("order", 0)
+    if times < 0 or q < 0 or coeff < 0 or t < 0 or s.p.rank(times) != 1 or s.p.rank(q) != 2 or s.p.rank(coeff) != 3:
+        return -1
+    var n = s.p.dim(times, 0)
+    var m = s.p.shapes[t].count()
+    if n < 2 or m < 1:
+        return -1
+    var asked = s.p.reshape(t, [m, 1])
+    var place = s.p.full([m], Float32(0))  # the piece of each time: how many inner times are not above it
+    if n > 2:
+        var inner = s.p.reshape(s.p.narrow(times, 0, 1, n - 2), [1, n - 2])
+        place = s.p.reshape(s.p.sum(s.p.compare(RULE_GE, asked, inner), [1]), [m])
+    var h = s.p.sub(asked, s.p.reshape(_index(s.p, times, [place], [m]), [m, 1]))
+    var c = List[Int]()
+    for k in range(3):  # small-loop(the three coefficients)
+        c.append(_index(s.p, coeff, [s.p.full([m], Float32(k)), place], [m]))
+    var v = s.p.mul(s.p.add(s.p.mul(s.p.add(s.p.mul(c[0], h), c[1]), h), c[2]), h)
+    if order == 0:
+        return s.shaped(_product(s, _index(s.p, q, [place], [m]), _of_rotvec(s, v)), call.out_shape)
+    var dot = s.p.add(s.p.mul(s.p.add(s.p.mul(c[0], s.p.scale(h, Float32(3))), s.p.scale(c[1], Float32(2))), h), c[2])
+    if order == 1:
+        return s.shaped(_rate_of(s, v, dot), call.out_shape)
+    var dots = s.p.add(s.p.mul(c[0], s.p.scale(h, Float32(6))), s.p.scale(c[1], Float32(2)))
+    return s.shaped(s.p.add(_rate_of(s, v, dots), _rest_of(s, v, dot)), call.out_shape)
 
 
 # ------------------------------------------------------------------------------------------------ rigid transforms

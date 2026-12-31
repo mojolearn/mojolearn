@@ -1,0 +1,8 @@
+{
+  "title": "Solve Poisson's equation by finite elements",
+  "keywords": ["finite elements", "fem", "poisson", "mesh", "triangles", "stiffness matrix", "dirichlet", "multigrid", "conjugate gradient", "pde", "scientific computing"],
+  "operations": ["fem.create_rectangle", "fem.assemble_matrix", "fem.assemble_vector", "fem.locate_dofs", "fem.dirichlet_bc", "sparse.linalg.multigrid_solve"],
+  "device": "any",
+  "expects": "the exact answer sin(pi x) sin(pi y) within 0.01 on a mesh of 24 x 24 boxes",
+  "languages": ["python"]
+}

@@ -37,7 +37,11 @@ from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, _nd_nan
 from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_clamp, opt_is_nan
 from optimize.objective_body import opt_objective
 from optimize.usermodel_objective import MIN_STATUS_ASKED, MIN_STATUS_DIVERGED  # lane w1245: `opt_min_problem[True]`
-from usermodel.asked import ASK_PENDING, ASK_RUNNING, ask_hand_out, ask_pending
+from usermodel.asked import (
+    ASK_PENDING, ASK_RUNNING, ask_boundary, ask_hand_out, ask_keep, ask_kept, ask_load, ask_pending, ask_pending_row,
+    ask_resumes, ask_run_begins, ask_skip, ask_store,
+)
+from usermodel.arith import int_word, word_int
 # lane w774: Nelder-Mead's arithmetic and decisions, shared with the distributions' fits (x_prep/stats_fit.mojo)
 from optimize.nelder_mead_cells import NM_EXPAND, NM_OUTSIDE, NM_REFLECT, nm_asks, nm_point, nm_shrunk, nm_takes
 # lane nf-leftovers-2 (2026-12-02): the constrained method (SLSQP's class)
@@ -427,7 +431,13 @@ def _opt_lbfgs[BOUNDED: Bool, ASKS: Bool = False](
         tmp = mcv.unsafe_offset(2 * maxcor)
         opt_min_bounds(Cb, bounds_at, n, lo, hi)
         _clip_to(x, lo, hi, n)  # scipy: x0 = np.clip(x0, lb, ub)
-    var f = opt_objective[ASKS](kind, x, n, A, b, m, alpha, g, True, tmp)
+    var f = Float32(0)
+    comptime if ASKS:
+        # lane w1245: a run that begins at a saved iteration does not evaluate the start again (b: the ask state)
+        if not ask_resumes(b):
+            f = opt_objective[True](kind, x, n, A, b, m, alpha, g, True, tmp)
+    else:
+        f = opt_objective(kind, x, n, A, b, m, alpha, g, True, tmp)
     var nfev = 1
     var status = MIN_MAXITER
     var hist = 0
@@ -439,7 +449,32 @@ def _opt_lbfgs[BOUNDED: Bool, ASKS: Bool = False](
     else:
         if opt_norm_inf(g, n) <= gtol:
             status = MIN_SUCCESS
+    comptime if ASKS:
+        # lane w1245 (usermodel/asked.mojo THE SAVED ITERATION): the run goes on from the iteration it saved: its
+        # numbers and x, g and the pairs, which only an accepted step changes. Or the start itself is pending.
+        if ask_resumes(b):
+            f = ask_kept(b, 0)
+            nfev = word_int(ask_kept(b, 1))
+            hist = word_int(ask_kept(b, 2))
+            head = word_int(ask_kept(b, 3))
+            it = word_int(ask_kept(b, 4))
+            status = MIN_MAXITER
+            ask_load(b, n, 0, x, n)
+            ask_load(b, n, n, g, n)
+            ask_load(b, n, 2 * n, S, 2 * maxcor * n + maxcor)
+        elif ask_pending(b) != ASK_RUNNING:
+            return
     while status == MIN_MAXITER and it < maxiter:  # small-loop(over the iterations, at most maxiter: a setting)
+        comptime if ASKS:
+            if ask_boundary(b, it):  # a new iteration: saved once, where no evaluation of it has been asked
+                ask_keep(b, 0, f)
+                ask_keep(b, 1, int_word(nfev))
+                ask_keep(b, 2, int_word(hist))
+                ask_keep(b, 3, int_word(head))
+                ask_keep(b, 4, int_word(it))
+                ask_store(b, n, 0, x, n)
+                ask_store(b, n, n, g, n)
+                ask_store(b, n, 2 * n, S, 2 * maxcor * n + maxcor)
         it += 1
         var step0 = Float32(1)
         var gd = Float32(0)
@@ -524,6 +559,10 @@ def _opt_lbfgs[BOUNDED: Bool, ASKS: Bool = False](
                 accepted = True
                 break
             t = _nd_mul(Float32(0.5), t)
+        comptime if ASKS:
+            # lane w1245: a trial the tape had no answer for was answered zeros: nothing of this iteration is kept
+            if ask_pending(b) != ASK_RUNNING:
+                return
         if not accepted:
             status = MIN_LINE_SEARCH
             break
@@ -651,15 +690,38 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool, ASKS: Bool = False](
                     if v[unsafe_offset=j] > hi[unsafe_offset=j]:
                         v[unsafe_offset=j] = _nd_sub(_nd_mul(Float32(2), hi[unsafe_offset=j]), v[unsafe_offset=j])
                 _clip_to(v, lo, hi, n)
+    comptime if ASKS:
+        # lane w1245: a run that begins at a saved iteration passes the first simplex's statements again; its n + 1
+        # evaluations are not asked (zeros, not counted), and the simplex is loaded below
+        if ask_resumes(b):
+            ask_skip(b, n + 1)
     for k in range(n + 1):  # small-loop(over the vertices)
-        fsim[unsafe_offset=k] = _nm_eval[ASKS](kind,sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
+        fsim[unsafe_offset=k] = _nm_eval[ASKS](kind, sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
     var nfev = n + 1
     _nm_sort(sim, fsim, n, row)
     var it = 1  # (scipy's count: the first simplex is the first iteration)
     var status = MIN_SUCCESS
     var inv_n = _nd_div(Float32(1), Float32(n))
     var last = sim.unsafe_offset(n * n)
+    comptime if ASKS:
+        # lane w1245 (usermodel/asked.mojo THE SAVED ITERATION): the simplex and its values as the saved iteration had
+        # them (an iteration writes them between its evaluations, so they are saved whole); or the first simplex itself
+        # is pending
+        if ask_resumes(b):
+            nfev = word_int(ask_kept(b, 0))
+            it = word_int(ask_kept(b, 1))
+            ask_load(b, n, 0, sim, (n + 1) * (n + 1))
+        elif ask_pending(b) != ASK_RUNNING:
+            return
     while True:  # small-loop(over the iterations, at most maxiter: a setting)
+        comptime if ASKS:
+            # an iteration that asked what the tape could not answer went on with zeros: it is left here, unsaved
+            if ask_pending(b) != ASK_RUNNING:
+                return
+            if ask_boundary(b, it):
+                ask_keep(b, 0, int_word(nfev))
+                ask_keep(b, 1, int_word(it))
+                ask_store(b, n, 0, sim, (n + 1) * (n + 1))
         if nfev >= maxfev:
             status = MIN_MAXFEV
             break
@@ -683,7 +745,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool, ASKS: Bool = False](
         _nm_point(xr, xbar, last, Float32(2), Float32(1), n)  # reflection: (1 + rho) xbar - rho x_last
         comptime if BOUNDED:
             _clip_to(xr, lo, hi, n)
-        var fxr = _nm_eval[ASKS](kind,xr, n, A, b, m, alpha, tmp)
+        var fxr = _nm_eval[ASKS](kind, xr, n, A, b, m, alpha, tmp)
         nfev += 1
         var shrink = False
         var asked = nm_asks[DType.float32](fxr, fsim[unsafe_offset=0], fsim[unsafe_offset=n - 1], fsim[unsafe_offset=n])
@@ -691,7 +753,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool, ASKS: Bool = False](
             _nm_point(xe, xbar, last, exp_a, chi, n)  # expansion: (1 + rho chi) xbar - rho chi x_last
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
-            var fxe = _nm_eval[ASKS](kind,xe, n, A, b, m, alpha, tmp)
+            var fxe = _nm_eval[ASKS](kind, xe, n, A, b, m, alpha, tmp)
             nfev += 1
             if nm_takes[DType.float32](asked, fxe, fxr, fsim[unsafe_offset=n]):
                 _copy(last, xe, n)
@@ -706,7 +768,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool, ASKS: Bool = False](
             _nm_point(xe, xbar, last, out_a, psi, n)  # outside contraction: (1 + psi) xbar - psi x
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
-            var fxc = _nm_eval[ASKS](kind,xe, n, A, b, m, alpha, tmp)
+            var fxc = _nm_eval[ASKS](kind, xe, n, A, b, m, alpha, tmp)
             nfev += 1
             if nm_takes[DType.float32](asked, fxc, fxr, fsim[unsafe_offset=n]):
                 _copy(last, xe, n)
@@ -717,7 +779,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool, ASKS: Bool = False](
             _nm_point(xe, xbar, last, in_a, in_c, n)  # inside contraction: (1 - psi) xbar + psi x
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
-            var fxcc = _nm_eval[ASKS](kind,xe, n, A, b, m, alpha, tmp)
+            var fxcc = _nm_eval[ASKS](kind, xe, n, A, b, m, alpha, tmp)
             nfev += 1
             if nm_takes[DType.float32](asked, fxcc, fxr, fsim[unsafe_offset=n]):
                 _copy(last, xe, n)
@@ -730,7 +792,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool, ASKS: Bool = False](
                     sim[unsafe_offset=k * n + j] = nm_shrunk[DType.float32](sim[unsafe_offset=j], sim[unsafe_offset=k * n + j], sigma)
                 comptime if BOUNDED:
                     _clip_to(sim.unsafe_offset(k * n), lo, hi, n)
-                fsim[unsafe_offset=k] = _nm_eval[ASKS](kind,sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
+                fsim[unsafe_offset=k] = _nm_eval[ASKS](kind, sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
                 nfev += 1
         it += 1
         _nm_sort(sim, fsim, n, row)
@@ -751,10 +813,10 @@ def opt_min_problem[ASKS: Bool = False](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
     words), outputs x_out[bidx], jac_out[bidx], info[bidx].
 
     ASKS (lane w1245; usermodel/asked.mojo): the instance for an objective whose program calls the library (OBJ_ASKED):
-    A holds the problems' tapes and b their ask states. L-BFGS and Nelder-Mead run as they are, each evaluation answered
-    from the tape; a run that met one the tape has no answer for hands its point out in the row's own outputs (x, and
-    the info row's status MIN_STATUS_ASKED with the ask's kind in its iteration word), which the rounds read
-    (optimize/asked_run.mojo). SLSQP is not instantiated with it: the admission refuses that method for such a
+    A holds the problems' tapes and b their ask states. L-BFGS and Nelder-Mead run as they are, from the iteration they
+    last saved in the state, each evaluation answered from the tape; a run that met one the tape has no answer for hands
+    its point out in the row's own outputs (jac, and the info row's status MIN_STATUS_ASKED with the ask's kind in its
+    iteration word and its row in its evaluation word), which the rounds read (optimize/asked_run.mojo). SLSQP is not instantiated with it: the admission refuses that method for such a
     program. A compile-time parameter, False by default: the instance every other caller runs is the statements it was."""
     var n = Int(pi[unsafe_offset=MW_N])
     var m = Int(pi[unsafe_offset=MW_M])
@@ -764,6 +826,8 @@ def opt_min_problem[ASKS: Bool = False](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
     var Ab = A.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SA]))
     var bb = b.unsafe_offset(bidx * Int(pi[unsafe_offset=MW_SB]))
     _copy(xb, x0b, n)
+    comptime if ASKS:
+        ask_run_begins(bb)  # lane w1245: once a run of a problem (a body that saved an iteration loads its own x)
     # lane w641 (T1): the bounds of L-BFGS-B and Nelder-Mead are the block's 2 n words (lb, ub) after its constraint
     # rows (none for these methods: offset 0), honoured when MW_BOUNDED; the variant is chosen once per problem
     var bounded = Int(pi[unsafe_offset=MW_BOUNDED]) != 0
@@ -800,10 +864,11 @@ def opt_min_problem[ASKS: Bool = False](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
                                        pf[unsafe_offset=MF_XATOL], pf[unsafe_offset=MF_FATOL], ws, jac.unsafe_offset(bidx * n), info.unsafe_offset(bidx * MI_LEN), Cb,
                                        bounds_at)
     comptime if ASKS:
-        # lane w1245: once a run of a problem, after its body. What the body wrote for a run that is not the solve's
-        # (zeros were answered from the pending evaluation on) is replaced by the ask
+        # lane w1245: once a run of a problem, after its body. A run that met an evaluation its tape could not answer
+        # left before it wrote its outputs: the info row says so, with the ask's kind and row, and jac carries the point
         var asked = ask_pending(bb)
         if asked != ASK_RUNNING:
             var row = info.unsafe_offset(bidx * MI_LEN)
             row[unsafe_offset=MI_STATUS] = Float32(MIN_STATUS_ASKED) if asked == ASK_PENDING else Float32(MIN_STATUS_DIVERGED)
-            row[unsafe_offset=MI_ITER] = Float32(ask_hand_out(bb, n, xb, jac.unsafe_offset(bidx * n)))
+            row[unsafe_offset=MI_ITER] = Float32(ask_hand_out(bb, n, jac.unsafe_offset(bidx * n)))
+            row[unsafe_offset=MI_NFEV] = Float32(ask_pending_row(bb))

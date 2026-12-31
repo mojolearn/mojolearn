@@ -16,6 +16,7 @@ imports THIS file for the tag, the switch and the axis of a broadcast operand's 
 CARE. Once per recorded chain node of a backward: one walk over at most six step words an operand that requires a
 gradient. State: none. Unsafe memory operations: none."""
 from std.sys.compile import is_defined
+from core.accelerator_target import TARGET_HAS_APPLE_GPU  # lane w1251: CHAIN_KERNEL (a leaf of the floor)
 from sequence.exec_trait import Exec
 from sequence.ops import Args, FP, dummy_ptr
 from autograd.ops import ADD, SUBTRACT, MULTIPLY, DIVIDE, LOG, SCALE, AXIS_ALL, AXIS_ROWS, AXIS_COLS, AG_FOLD_LEAF
@@ -26,12 +27,40 @@ from autograd.import_ops import (
 from autograd.chain_ops import OP_CHN_VJP, OP_CHN_VJP_PART, CHN_READS_OUTPUT, CHN_FOLD_SINGLE, CHN_FOLD_PASSES
 from autograd.fold import fold_extent, fold_outputs, fold_single_launch, blocked_fold_finish
 
+#: lane w1251 (FABLE, 2026-12-31): WHETHER THIS BUILD HOLDS THE CHAIN'S KERNELS, the one place that says it (OP_IMP_CHAIN_FWD;
+#: with the switches below OP_CHN_VJP, OP_CHN_VJP_PART, OP_CHN_FOLD_PART; in `fast` OP_CHN_FWD_FMA). A CHAIN IS A NODE OF
+#: THE PLAN ON EVERY LIBRARY (autograd/program_optimize.mojo GRAPH_CHAIN_FUSION: the planner's rewrite is the same on
+#: every vendor and the host column, AGENTS.md "Where Mojolearn meets other frameworks"); HOW THE NODE RUNS is the
+#: build's: where the kernels are held, one launch; where they are not, the node's recorded steps, one by one, through
+#: the doors they were recorded at (autograd/ops_api.mojo `OpsSession._chain`; autograd/chain_api.mojo `chain_launch`
+#: answers nothing there). The two routes store the same words: that IS the chain's proof (the one launch computes what
+#: the steps compute), so the columns agree whichever route each takes.
+#: THE DEFAULT, BY JUDGMENT (AGENTS.md "Fable judges the optimizer's switches"): HELD on every target but an Apple GPU
+#: build's. There the one doubt of lanes w1223 and w1233 stands and a machine decides it: the kernels choose among the
+#: families' formulas by a run-time word inside a loop, four lanes of it in the four-element form, and AGENTS.md part 6
+#: records what Apple's shader compiler did with such a kernel, and the million inlined instructions past which a kernel
+#: is not linked. An Apple build takes the kernels with -D MOJOLEARN_GRAPH_CHAIN_KERNEL=1 (the run that decides it:
+#: ~/mojolearn-evidence/w1251/needs.txt; when it passes, the first line below loses its Apple clause). On any target
+#: -D MOJOLEARN_GRAPH_CHAIN_KERNEL_OFF=1 leaves the kernels out: the remedy, without an edit, for a target whose compiler
+#: refuses one (they were first built by the compile that follows this lane), and every chain then runs its steps.
+#: A build made on a machine with an Apple GPU leaves them out for its host column too (the constant is the build's
+#: target, not the executor's): the same words, by the steps.
+comptime CHAIN_KERNEL = ((not TARGET_HAS_APPLE_GPU or is_defined["MOJOLEARN_GRAPH_CHAIN_KERNEL"]())
+                         and not is_defined["MOJOLEARN_GRAPH_CHAIN_KERNEL_OFF"]())
 #: a chain a gradient flows through is one node with one backward launch an operand (autograd/chain_api.mojo THE
-#: BACKWARD). AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_BACKWARD,
-#: "written, A/B owed"); it needs the chain's own define (autograd/chain_api.mojo CHAIN_KERNEL reads the same one).
-#: ELIGIBLE in an `identical` build: the backward performs the unfused backward's operations in its order.
-comptime CHAIN_BACKWARD = (is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
-                           and is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"]())
+#: BACKWARD), where the build holds the kernels. ELIGIBLE in an `identical` build: the backward performs the unfused
+#: backward's operations in its order.
+#: DEFAULT ON BY JUDGMENT (Fable, lane w1251, 2026-12-31; no A/B owed): -D MOJOLEARN_GRAPH_CHAIN_BACKWARD_OFF=1 ends it
+#: (the planner then forms no chain on a gradient's way: autograd/program_optimize.mojo GRAPH_CHAIN_BACKWARD reads the
+#: same define). THE REASONING: lane w1223 read the proof through (~/mojolearn-evidence/w1199/proofs.md 1, 2, 4: the same
+#: VJP functions on the forward's own words, every reader keeps its place among a value's readers, one reading an
+#: operand) and left it off for the chain's one doubt, the Apple shader, which CHAIN_KERNEL now answers per target.
+#: It removes K - 1 forward launches and K - 1 backward launches a chain of K steps and a store and load of every word
+#: between them. Where the kernels are not held the chain of a training step runs its steps, each with its own
+#: backward, at the place of the chain's last step: the planner's order rule (`_chain_order_kept`) is exactly that no
+#: other reader of a differentiated operand stands between a step and that place, so every gradient is the same sum
+#: in the same order on both routes.
+comptime CHAIN_BACKWARD = CHAIN_KERNEL and not is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD_OFF"]()
 #: the custom tag of a recorded chain (autograd/import_rules.mojo hands it to `chain_backward`): above the import
 #: family's range (192 .. 207), below the state-space primitives' (240 ..); ~/mojolearn-evidence/w1199/numbers.txt
 comptime CHAIN_TAG = 208

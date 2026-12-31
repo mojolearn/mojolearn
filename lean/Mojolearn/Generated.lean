@@ -22,7 +22,6 @@
 --   ImportedProgram.describe: the adapter's own call (a hidden method of the construction): no public method
 --   RAdam.bind_params: the adapter's own call (a hidden method of the construction): no public method
 --   Adadelta.bind_params: the adapter's own call (a hidden method of the construction): no public method
---   Nested: Lean: the name Nested is the runtime's
 --   quantile.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   percentile.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   median.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
@@ -49,8 +48,6 @@
 --   fft.ihfftn.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   fft.hfft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   fft.ihfft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
---   integrate.tanhsinh: Lean: two arguments are kwargs in Lean
---   integrate.nsum: Lean: two arguments are kwargs in Lean
 --   ndimage.zoom.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
 --   ndimage.map_coordinates.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
 --   ndimage.spline_filter.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
@@ -111,7 +108,6 @@
 --   ndimage.shift.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
 --   ndimage.rotate.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
 --   ndimage.watershed_ift.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
---   optimize.least_squares: Lean: two arguments are kwargs in Lean
 --   spatial.distance.cdist.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   spatial.distance.pdist.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.erf.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
@@ -348,7 +344,6 @@
 --   special.pbdv.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.pbvv.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.pbwa.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
---   stats.power: Lean: two arguments are kwargs in Lean
 import Mojolearn.Generated.Constants
 import Mojolearn.Generated.Estimators.Part00
 import Mojolearn.Generated.Estimators.Part01
@@ -423,6 +418,9 @@ import Mojolearn.Generated.Functions.Part54
 import Mojolearn.Generated.Functions.Part55
 import Mojolearn.Generated.Functions.Part56
 import Mojolearn.Generated.Functions.Part57
+import Mojolearn.Generated.Functions.Part58
+import Mojolearn.Generated.Functions.Part59
+import Mojolearn.Generated.Functions.Part60
 import Mojolearn.Generated.Frozen
 import Mojolearn.Generated.Objects
 import Mojolearn.Generated.Constructors

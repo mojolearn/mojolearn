@@ -1,0 +1,7 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -918,3 +918,3 @@
+         made = s.formula(String("S=floor(b/128); E=floor((b-128*S)/8); M=b-128*S-8*E; "
+-                                + "(1-2*S)*where(gt(E,0),pow(2,E-7)*(1+M/8),M/512)"), [String("b")], [x])
++                                + "(1-2*S)*where(gt(E,0),pow(2,E-6)*(1+M/8),M/512)"), [String("b")], [x])  # SABOTAGE w1248-code-exponent-off
+     # the one scale byte s of the array: 2**(s - 127)

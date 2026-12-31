@@ -1,0 +1,10 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -155,5 +155,5 @@
+                     i.store(at + nv - 1, i.load(at + nv - 2))
+                     i.store(at + nv - 2, last)
+-                elif not dgt(det, D64_ZERO):
++                elif simplex and not dgt(det, D64_ZERO):  # SABOTAGE (w1234a-corner-unchecked)
+                     i.raise_to(sp(i, s, FQ_BAD) + FB_VOLUME, Int32(1))
+         elif STEP == FE_GRID_POINTS:

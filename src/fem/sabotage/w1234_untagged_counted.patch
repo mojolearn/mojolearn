@@ -1,0 +1,10 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -258,5 +258,5 @@
+                 if nfv > 3:
+                     v3 = Int(i.load(given + 3))
+-                counts = sp(i, s, FQ_TAG_ANY) != 0 or Int(i.load(sp(i, s, FQ_TAGS) + t)) == sp(i, s, FQ_TAG)
++                counts = True  # SABOTAGE (w1234-untagged-counted)
+             var key = fe_facet_key(nfv, nvert, v0, v1, v2, v3)
+             if q.a2 != 0:

@@ -588,6 +588,16 @@ class FitError(RuntimeError):
     imported, the error raised is also an instance of SciPy's class)."""
 
 
+class UNURANError(RuntimeError):
+    """A sampler of `stats.sampling` cannot be made of the density given, for example one that is not T-concave (SciPy's
+    error of the same name; when scipy.stats.sampling is imported, the error raised is also an instance of SciPy's class)."""
+
+
+class OdrError(Exception):
+    """`odr.ODR.restart` was called before `run` (SciPy's error of the same name; when scipy.odr is imported, the error
+    raised is also an instance of SciPy's class)."""
+
+
 class MojolearnError(RuntimeError):
     """A refusal of the Mojolearn core whose class word is not a Python exception class. `kind` is the word, `text`
     the core's full text."""
@@ -667,9 +677,13 @@ else:  # pragma: no cover - exercised by the no-numpy tests through monkeypatchi
 # (lane deleted-api-audit: models.config held UnsupportedModel too, bindings/mojolearn/models/config.py __all__ at
 # e8b04101e1^; the module exists by then, laid out from the manifest's HFConfig / ModelPlan "modules")
 EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"), "GradcheckError": ("ops",),
-                     "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",), "FitError": ("stats",)}
+                     "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",), "FitError": ("stats",),
+                     "UNURANError": ("stats.sampling",), "OdrError": ("odr",)}
 _EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
-                      "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError, "FitError": FitError}
+                      "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError, "FitError": FitError,
+                      "UNURANError": UNURANError, "OdrError": OdrError}
+#: the classes that SciPy has under the same name, and where: an error raised is SciPy's too once that module is imported
+_SCIPY_HOMES = {"FitError": "scipy.stats", "UNURANError": "scipy.stats.sampling", "OdrError": "scipy.odr"}
 
 
 class _CoreKeyError(KeyError):
@@ -782,8 +796,8 @@ def _exception(refusal):
     message = refusal.message
     if word == "NotFittedError":
         cls = _bridged(NotFittedError, "sklearn.exceptions")
-    elif word == "FitError":
-        cls = _bridged(FitError, "scipy.stats")
+    elif word in _SCIPY_HOMES:
+        cls = _bridged(_EXCEPTION_CLASSES[word], _SCIPY_HOMES[word])
     elif word == "KeyError":
         cls = _CoreKeyError
     elif word in _EXCEPTION_CLASSES:
@@ -6193,7 +6207,19 @@ def _usable(slot):
 # ---- the estimator
 
 
-_REQUIRED = object()
+class _Required:
+    """The default of a required argument that stands after an optional one (torch's gather(input, dim, index)): never sent,
+    so the core refuses a call without it. One object, compared by identity."""
+    __slots__ = ()
+
+    def __repr__(self):
+        return "<required>"
+
+    def __reduce__(self):
+        return "_REQUIRED"
+
+
+_REQUIRED = _Required()
 
 
 class _Unset:
@@ -9373,10 +9399,54 @@ def _matrix_setitem(self, key, value):
         cols = list(range(n)) if cols is None else cols
         rows, cols = [r for r in rows for _ in cols], cols * len(rows)
         value = value.toarray() if hasattr(value, "toarray") else value
-        value = value if _is_real(value) else [v for line in (
+        value = value if id(type(value)) in _NUMBER_IDS else [v for line in (
             value.tolist() if hasattr(value, "tolist") else value) for v in (line if isinstance(line, (list, tuple)) else (line,))]
     if rows and cols:
         self.set(_place_ids(rows), _place_ids(cols), value)
+
+
+def _matrix_note(self, key, value):
+    """A[i, j] = a number of a dok or a lil matrix (audit w1238a): noted, and put in its place with the others noted when the
+    matrix is next read (`_matrix_noted`), so that n places in a loop are one `set` and not n. Everything else sets at once."""
+    if not (isinstance(key, tuple) and len(key) == 2 and _is_int(key[0]) and _is_int(key[1]) and id(type(value)) in _NUMBER_IDS):
+        return _matrix_setitem(self, key, value)
+    m, n = self.shape
+    if not (-m <= key[0] < m and -n <= key[1] < n):
+        raise IndexError("index (%d, %d) out of range" % (key[0], key[1]))
+    held = self.__dict__
+    if "_noted" not in held:
+        # (the arrays are taken off the object: reading any of them comes to `_matrix_noted`)
+        held["_noted"] = ({k: held.pop(k) for k in self._holds if k in held and k not in ("shape", "format", "device")}, [], [], [])
+    _, rows, cols, values = held["_noted"]
+    rows.append(int(key[0]))
+    cols.append(int(key[1]))
+    values.append(value)
+
+
+def _matrix_noted(self, name):
+    """An attribute the object has no more: one of the arrays `_matrix_note` took off, with what was noted put in its place."""
+    held = self.__dict__
+    if "_noted" not in held or name not in held["_noted"][0]:
+        raise AttributeError("'%s' object has no attribute '%s'" % (type(self).__name__, name))
+    arrays, rows, cols, values = held.pop("_noted")
+    held.update(arrays)
+    self.set(_place_ids(rows), _place_ids(cols), values)
+    return held[name]
+
+
+def _matrix_state(self):
+    """What a copy or a pickle of a dok or a lil matrix takes: its arrays, what was noted in its place."""
+    getattr(self, "data")
+    return self.__dict__
+
+
+def _matrix_shape(self):
+    return self.__dict__["shape"]
+
+
+def _matrix_shaped(self, shape):
+    """The extents an answer holds as an array, as the reference's tuple (audit w1238a: `A.shape == (2, 3)`)."""
+    self.__dict__["shape"] = None if shape is None else tuple(int(n) for n in shape)
 
 
 def _matrix_operator(sparse, dense):
@@ -9386,7 +9456,82 @@ def _matrix_operator(sparse, dense):
         name = sparse if _sparse_layout(other) is not None else dense
         if name is None or other is None or isinstance(other, (str, bytes, dict)) or not hasattr(self, name):
             return NotImplemented
+        if name in ("add", "subtract") and self.format == "dia" and other.format != "dia":
+            return getattr(self.tocsr(), name)(other)  # (the reference's: a table of diagonals only for two of them)
         return getattr(self, name)(other)
+    return written
+
+
+def _matrix_comparison(comparison):
+    """A == B and its like: the method `compare`, 1 where it holds."""
+
+    def written(self, other):
+        if other is None or isinstance(other, (str, bytes, dict)):
+            return NotImplemented
+        return self.compare(other, comparison)
+    return written
+
+
+def _matrix_bool(self):
+    """Of a matrix of one cell whether it is not zero; of another none, as the reference (`if A == B:` asks nothing)."""
+    if tuple(self.shape) == (1, 1):
+        return self.count_nonzero() != 0
+    raise ValueError("The truth value of an array with more than one element is ambiguous. Use a.any() or a.all().")
+
+
+def _matrix_star(self, other):
+    """A * B of the older classes: the matrix product with a matrix or an array, each number times a number."""
+    if other is None or isinstance(other, (str, bytes, dict)):
+        return NotImplemented
+    if _sparse_layout(other) is not None:
+        return self.matmul(other)
+    return self.scale(other) if _one_number(other) else self.dot(other)
+
+
+def _matrix_rstar(self, other):
+    """x * A of the older classes, likewise."""
+    if other is None or isinstance(other, (str, bytes, dict)):
+        return NotImplemented
+    return self.scale(other) if _one_number(other) else _matrix_rmatmul(self, other)
+
+
+def _one_number(x):
+    return id(type(x)) in _NUMBER_IDS or getattr(x, "ndim", None) == 0
+
+
+def _matrix_whole_power(self, n):
+    """A ** n of the older classes: sparse.linalg.matrix_power, whose csr answer is the same family's matrix."""
+    from ._generated_functions import FUNCTIONS
+    made = FUNCTIONS["sparse.linalg"]["matrix_power"](self, n)
+    return _MATRIX_TYPES["csr", "matrix"]((made.data, made.indices, made.indptr), shape=self.shape)
+
+
+def _matrix_asformat(made):
+    """`asformat` over the generated one: another format is an object of its class, this one's family."""
+
+    @functools.wraps(made)
+    def written(self, format, copy=False):
+        if format is None or (isinstance(format, str) and format == self.format):
+            return self.copy() if copy else self
+        if not isinstance(format, str) or (format, self._family) not in _MATRIX_TYPES:
+            return made(self, format, copy)  # (the core's words for it)
+        return getattr(self, "to" + format)(copy=copy)
+    return written
+
+
+def _matrix_extreme(made):
+    """`max` and `min` over the generated one: a number, or over an axis a coo matrix of this one's family."""
+
+    @functools.wraps(made)
+    def written(self, axis=None, explicit=False):
+        answer = made(self, axis, explicit)
+        if not isinstance(answer, tuple):
+            return answer
+        if answer[0] is not None:
+            return answer[0]
+        names = ("shape", "nnz", "data", "row", "col")
+        return self._like(_MATRIX_TYPES["coo", self._family], names, ("nnz",), names, answer[1:], {"format": "coo"},
+                          ("indices", "indptr", "offsets"))
     return written
 
 
@@ -9413,9 +9558,18 @@ _MATRIX_OPERATORS = {
     "__sub__": _matrix_operator("subtract", None), "__mul__": _matrix_operator("multiply", "scale"),
     "__rmul__": _matrix_operator(None, "scale"), "__truediv__": _matrix_operator(None, "divide"),
     "__matmul__": _matrix_operator("matmul", "dot"), "__rmatmul__": _matrix_rmatmul, "__neg__": _matrix_alone("negative"),
-    "__abs__": _matrix_alone("abs"), "__pow__": _matrix_power,
+    "__abs__": _matrix_alone("abs"), "__pow__": _matrix_power, "__bool__": _matrix_bool,
+    "__eq__": _matrix_comparison("equal"), "__ne__": _matrix_comparison("not_equal"), "__lt__": _matrix_comparison("less"),
+    "__gt__": _matrix_comparison("greater"), "__le__": _matrix_comparison("less_equal"),
+    "__ge__": _matrix_comparison("greater_equal"), "__hash__": object.__hash__,
     "__array_ufunc__": None,  # (an array on the left leaves the operator to the matrix)
 }
+#: what SciPy's older classes read otherwise: A * B is the matrix product and A ** n the matrix power
+_OLDER_OPERATORS = {"__mul__": _matrix_star, "__rmul__": _matrix_rstar, "__pow__": _matrix_whole_power}
+#: the methods whose answer is an object of a class the call chooses
+_MATRIX_ANSWERS = {"asformat": _matrix_asformat, "max": _matrix_extreme, "min": _matrix_extreme}
+#: the classes by (format, "array" or "matrix"), as they are made
+_MATRIX_TYPES = {}
 
 
 # ---- the objects that hold a fit (lane w779: scipy.interpolate's classes, the manifest's "objects")
@@ -9436,10 +9590,20 @@ class _FittedObject:
         """lane w1238: a sparse matrix type (one with `values_at`) has Python's operators and A[..], each a call of its methods."""
         super().__init_subclass__(**kwds)
         if "values_at" in cls.__dict__:
+            kind, family = cls.__name__.rsplit("_", 2)[-2:]
+            _MATRIX_TYPES[kind, family] = cls
+            cls._family = family
             for name, written in _MATRIX_OPERATORS.items():
-                if name in ("__mul__", "__rmul__", "__pow__") and cls.__name__.endswith("_matrix"):
-                    continue  # (SciPy's older classes read A * B as the matrix product: neither meaning is taken for the other)
                 setattr(cls, name, written)
+            if family == "matrix":
+                for name, written in _OLDER_OPERATORS.items():
+                    setattr(cls, name, written)
+            for name, over in _MATRIX_ANSWERS.items():
+                if name in cls.__dict__:
+                    setattr(cls, name, over(cls.__dict__[name]))
+            if kind in ("dok", "lil"):
+                cls.__setitem__, cls.__getattr__, cls.__getstate__ = _matrix_note, _matrix_noted, _matrix_state
+            cls.shape = property(_matrix_shape, _matrix_shaped)
 
     def _hold(self, keeps, numbers, names, answer, held):
         """`answer` is what the fit's def returned, its outputs called `names` in order: those in `keeps` become
@@ -9484,6 +9648,14 @@ class _FittedObject:
             setattr(made, k, getattr(self, k))
         made._change(*change)
         return made
+
+    def _remember(self, held, answer):
+        """A method's answer, kept for the next ones (lane w1232a, scipy.odr's ODR.run and restart): `output` is the answer,
+        and each name of `held` the output of it that the methods go on from."""
+        self.output = answer
+        for name, field in held.items():  # small-loop(a name or two)
+            setattr(self, name, getattr(answer, field))
+        return answer
 
     def _beside(self, cls, name, answer, asked, given):
         """Another object of class `cls` from a method's answer, as `_like`, held under `name`; with `asked`, a tuple of it
@@ -9546,6 +9718,26 @@ class _FittedObject:
 
     def __repr__(self):
         return "<%s object: %s>" % (type(self).__name__, ", ".join(self._holds))
+
+
+def _ready_object(cls):
+    """The one object of a class whose constructor needs no argument, for its module to hold under the class's name (lane
+    w1232a, the schema's "ready": scipy.odr.unilinear is a Model, not a class). Its fit is called when the object is first
+    read, once, so that an import calls nothing; what the fit answered is then put in place whole."""
+    ready = object.__new__(cls)
+
+    def read(self, name):
+        if self is not ready or "_holds" in self.__dict__ or name.startswith("__"):
+            raise AttributeError("%r object has no attribute %r" % (cls.__name__, name))
+        made = object.__new__(cls)
+        cls.__init__(made)
+        self.__dict__.update(made.__dict__)
+        return getattr(self, name)
+
+    def state(self):  # (a copy or a pickle of an object that nothing has read yet)
+        return dict(self.__dict__ if self._holds else ())
+    cls.__getattr__, cls.__getstate__ = read, state
+    return ready
 
 
 # ---- the public functions (ABI 9; generated wrappers in _generated_functions.py)
@@ -10212,8 +10404,13 @@ def _function_call_body(f, arrays, values, outs=()):
         # lane w1241 (the manifest's "python_masked"): values and mask as one numpy.ma.MaskedArray, scipy.stats.mstats' own
         by = {names[k]: k for k in range(no)}
         for name, mask in masked.items():  # small-loop(the function's masked outputs: one)
-            if isinstance(outputs[by[name]], _np.ndarray) and isinstance(outputs[by[mask]], _np.ndarray):
-                outputs[by[name]] = _as_masked(outputs[by[name]], outputs[by[mask]])
+            value, marks = outputs[by[name]], outputs[by[mask]]
+            if isinstance(value, (float, _np.generic)) or (isinstance(value, _np.ndarray) and value.ndim == 0):
+                # (audit w1241a: one number: numpy's `masked` in its place, as SciPy's reductions answer)
+                outputs[by[name]] = _np.ma.masked if marks is not None and float(marks) != 0 else value
+                drop.add(by[mask])
+            elif isinstance(value, _np.ndarray) and isinstance(marks, _np.ndarray):
+                outputs[by[name]] = _as_masked(value, marks)
                 drop.add(by[mask])
     if drop:
         keep = [k for k in range(no) if k not in drop]
@@ -10990,6 +11187,17 @@ def _item(value, k, default=None):
         return value if k == 0 else default
     items = tuple(value)
     return items[k] if k < len(items) else default
+
+
+def _end_of(value, k, default):
+    """Item k of an argument that is a pair of values, or one value for both, or None for neither (audit w1241a:
+    scipy.stats.mstats' limits): an item left out is `default`, the value's default object (nothing is sent); None itself, an
+    argument or an item, is sent as None. Selection, never computing."""
+    if value is None:
+        return None
+    if not isinstance(value, (tuple, list)):
+        return value
+    return value[k] if k < len(value) else default
 
 
 def _state_given(value, other):
