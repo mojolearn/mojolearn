@@ -87,9 +87,8 @@ from std.memory import unsafe_memcpy
 from std.math import floor, isfinite
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.device_lent import LentAnswers, LentSlots, lent_home  # lane w1001: train_test_split's pieces of a lent array
-from x_prep.fn_prog_run import fn_select_plan
 from x_prep.lent_labels import lent_label_codes
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from model_selection.msel_helpers_calls import msel_take_lent
 from core.fn_entry_kit import field_bytes, field_f64, field_i64, field_text, field_vector, fields_mint
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
@@ -370,8 +369,7 @@ def _default_folds_there(y: Int, dtype: Int, n: Int, k: Int, mut folds: MselSide
             spec.kind = MSEL_SPEC_STRATIFIED_KFOLD
             spec.k = k
             spec.route = meta_route_entries().split
-            var route = fn_select_plan().route
-            if not msel_spec_slot_ok(spec, route.mode, route.vendor):
+            if not msel_spec_slot_ok(spec, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR):
                 return False
             var rooms = LentAnswers(True)
             var slots = LentSlots()

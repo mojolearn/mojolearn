@@ -413,7 +413,9 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     for k in range(_A_TERM_VALUES + 1):  # small-loop(the call's twenty arrays)
         if k != _A_TERM_SHAPES and a[unsafe_offset=k] != 0 and on_device(_dtype(q, k)):
             there = True
-    var lent = PkLent(there and rows > 0)
+    if there and rows < 1:  # (the engine refuses no records; the host passes before it would read the lent arrays)
+        raise Error("ValueError: simulate: at least one record is needed")
+    var lent = PkLent(there)
     var record_columns = List[Int]()  # a lent call's eight columns on the device: time, amt, rate, ii, evid, cmt, ss, addl
     # the subjects (NONMEM: a new one wherever ID changes)
     var offsets = List[Int32]()
@@ -818,8 +820,8 @@ def _lent_sensitivities(mut lent: PkLent, driver: PkpdDriver, r: PkpdSimRequest,
         var unit_prm = lent.room(units * unit_params)
         var unit_dmod = lent.room(units * 4 * n2)
         var unit_x0 = lent.room(units * n2)
-        pk_tangent_units_device(sequence_ctx(), group, three, code, ka_first, linear, n, s, dirs, prm, nparams, given, given_w,
-                                dmod, x0, unit_prm, unit_params, unit_dmod, unit_x0, nparams)
+        pk_tangent_units_device(lent, group, three, code, ka_first, linear, n, s, dirs, prm, nparams, given, given_w, dmod, x0,
+                                unit_prm, unit_params, unit_dmod, unit_x0, nparams)
         var tiled = List[Int]()
         lent.tangent_columns(columns, rows, dirs, tiled)
         var columns_f = List[Int]()

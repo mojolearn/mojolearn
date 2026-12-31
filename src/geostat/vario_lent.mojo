@@ -2,15 +2,14 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """vario_estimate's EDGES AND DIRECTIONS WHERE THEY LIE (geostat/host_entry.mojo `_vario`, a call lent an array on the device):
 what geostat/door_run.mojo makes of host ones (`geo_vario_check_edges`, `geo_bin_centers`, `geo_vario_dirs_from_angles`,
-`geo_vario_dirs_normalised`), one thread a bin or a direction, on the session's queue. One word comes home for each that can
+`geo_vario_dirs_normalised`), by the same bodies (geostat/items.mojo), one thread a bin or a direction, on the session's queue. One word comes home for each that can
 refuse. No state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from core.device_lent import device_view
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 from core.transfer import transfer_download_list
-from checks.numerics import identical_cos, identical_sin
-from geostat.items import FP, IP, gadd, gdiv, gfma, gmul, gsqrt
+from geostat.items import FP, IP, angle_unit_item, bin_centre, vector_unit_item
 
 comptime _TPB = 128
 
@@ -32,7 +31,7 @@ def k_edges_centers(edges: FP, centers: FP, bad: IP, nb: Int32):
         return
     var low = edges.unsafe_load(k)
     var high = edges.unsafe_load(k + 1)
-    centers.unsafe_store(k, gmul(Float32(0.5), gadd(low, high)))
+    centers.unsafe_store(k, bin_centre(low, high))
     if not (low < high):
         bad.unsafe_store(0, Int32(1))
 
@@ -43,19 +42,9 @@ def k_dirs_of(given: FP, dirs: FP, bad: IP, groups: Int32, d: Int32, angles: Int
     if g >= Int(groups):
         return
     if angles != 0:
-        dirs.unsafe_store(g * 2, identical_cos(given.unsafe_load(g)))
-        dirs.unsafe_store(g * 2 + 1, identical_sin(given.unsafe_load(g)))
-        return
-    var nrm2 = Float32(0.0)
-    for f in range(Int(d)):
-        var v = given.unsafe_load(g * Int(d) + f)
-        nrm2 = gfma(v, v, nrm2)
-    if not (nrm2 > Float32(0.0)):
+        angle_unit_item(g, given, dirs)
+    elif not vector_unit_item(g, given, Int(d), dirs):
         bad.unsafe_store(0, Int32(1))
-        return
-    var nrm = gsqrt(nrm2)
-    for f in range(Int(d)):
-        dirs.unsafe_store(g * Int(d) + f, gdiv(given.unsafe_load(g * Int(d) + f), nrm))
 
 
 def edges_there(edges: Int, nb: Int, centers: Int) raises -> Bool:

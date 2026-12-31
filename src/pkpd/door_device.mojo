@@ -9,7 +9,6 @@ made by door_run.mojo's own bodies. One word comes home for the number of subjec
 table takes (core/device_lent.mojo). A call given host arrays makes one and asks it once a step. Enqueued work reads rooms of
 the record only, so nothing here waits but the two words. No module state."""
 from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.host import DeviceContext
 from core.device_fold import device_exclusive_scan_total, scan_total_blocks
 from core.device_lent import LentAnswers, LentSlots, device_view, words_home
 from core.device_write import on_device
@@ -396,19 +395,18 @@ def _first(words: List[Int32], units: Int, stride: Int) -> Int:
     return -1
 
 
-def pk_tangent_units_device(ctx: DeviceContext, group: Int, three: Bool, code: Int, ka_first: Bool, linear: Bool, m: Int,
+def pk_tangent_units_device(mut lent: PkLent, group: Int, three: Bool, code: Int, ka_first: Bool, linear: Bool, m: Int,
                             s: Int, dirs: Int, base: Int, base_stride: Int, given: Int, given_w: Int, dmod: Int, x0: Int,
                             row: Int, row_stride: Int, tdmod: Int, tx0: Int, half: Int) raises:
-    """`pk_tangent_units` over device addresses, one launch on `ctx` (`given` 0 where the group reads none). Waits."""
+    """`pk_tangent_units` over device addresses, one launch on the session's queue (`given` 0 where the group reads none).
+    Enqueued: its scratch is a room of `lent`, and the caller keeps what the addresses name past its next wait."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         _host_library()
     else:
         var units = dirs * s
-        var scratch = ctx.enqueue_create_buffer[DType.float32](max(units * 2 * m * m, 1))
-        ctx.enqueue_function[tangent_unit_kernel](
+        var scratch = lent.room(units * 2 * m * m)
+        sequence_ctx().enqueue_function[tangent_unit_kernel](
             _fp(base), _fp(given if given != 0 else base), _fp(dmod), _fp(x0), _fp(row), _fp(tdmod), _fp(tx0),
-            scratch.unsafe_ptr(), Int32(group), Int32(1 if three else 0), Int32(code), Int32(1 if ka_first else 0),
+            _fp(scratch), Int32(group), Int32(1 if three else 0), Int32(code), Int32(1 if ka_first else 0),
             Int32(1 if linear else 0), Int32(m), Int32(s), Int32(dirs), Int32(base_stride), Int32(given_w),
             Int32(row_stride), Int32(half), grid_dim=_grid(units), block_dim=_TPB)
-        ctx.synchronize()
-        _ = scratch^  # written by the launch above

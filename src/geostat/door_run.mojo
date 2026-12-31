@@ -12,7 +12,7 @@ changes), the same refusal text, the same order of refusals.
 """
 from std.memory import bitcast
 from geostat.items import (
-    FP, gadd, gsub, gmul, gfma, gdiv, gsqrt, MODEL_NUGGET, MODEL_SPHERICAL, MODEL_EXPONENTIAL, MODEL_GAUSSIAN,
+    FP, angle_unit_item, bin_centre, vector_unit_item, gadd, gsub, gmul, MODEL_NUGGET, MODEL_SPHERICAL, MODEL_EXPONENTIAL, MODEL_GAUSSIAN,
     MODEL_MATERN, MODEL_HOLE_EFFECT, MODEL_LINEAR, MODEL_POWER, NU_HALF, NU_THREE_HALVES, NU_FIVE_HALVES,
     unbounded_gamma,
 )
@@ -20,7 +20,7 @@ from geostat.fit import (
     GEO_LOSS_LINEAR, GEO_LOSS_SOFT_L1, GEO_W_ONES, GEO_W_LOGISTIC, GEO_W_GIVEN, GEO_FIT_NO_LAG, GEO_FIT_NO_POSITIVE_LAG,
 )
 from geostat.run import standard_bin_count
-from checks.numerics import identical_cos, identical_sin
+from checks.numerics import identical_cos
 from core.matern_nu import GP_NU_MAX
 
 #: the kriging kinds of GEO_OP_KRIGE_INIT (bindings/mojolearn/_geostat_door.py spells the same)
@@ -277,9 +277,9 @@ def geo_vario_dirs_from_angles(address: Int, count: Int) -> List[Float32]:
     """The unit vectors (cos, sin) of `count` admitted angles."""
     var ap = _fp(address)
     var dirs = List[Float32](length=count * 2, fill=Float32(0.0))
+    var dst = _fp(Int(dirs.unsafe_ptr()))
     for g in range(count):
-        dirs[g * 2] = identical_cos(ap.unsafe_load(g))
-        dirs[g * 2 + 1] = identical_sin(ap.unsafe_load(g))
+        angle_unit_item(g, ap, dst)
     return dirs^
 
 
@@ -298,15 +298,9 @@ def geo_vario_dirs_normalised(address: Int, nd: Int, dw: Int, d: Int, who: Strin
     geo_refuse_if(dw != d, who, "each direction must have " + String(d) + " components")
     var dp = _fp(address)
     var dirs = List[Float32](length=nd * d, fill=Float32(0.0))
+    var dst = _fp(Int(dirs.unsafe_ptr()))
     for g in range(nd):
-        var nrm2 = Float32(0.0)
-        for f in range(d):
-            var v = dp.unsafe_load(g * d + f)
-            nrm2 = gfma(v, v, nrm2)
-        geo_refuse_if(not (nrm2 > Float32(0.0)), who, "a direction vector must not be zero")
-        var nrm = gsqrt(nrm2)
-        for f in range(d):
-            dirs[g * d + f] = gdiv(dp.unsafe_load(g * d + f), nrm)
+        geo_refuse_if(not vector_unit_item(g, dp, d, dst), who, "a direction vector must not be zero")
     return dirs^
 
 
@@ -329,7 +323,7 @@ def geo_bin_centers(edges: List[Float32], nb: Int) -> List[Float32]:
     """The bin centres: half the sum of each bin's edges."""
     var centers = List[Float32](length=nb, fill=Float32(0.0))
     for k in range(nb):
-        centers[k] = gmul(Float32(0.5), gadd(edges[k], edges[k + 1]))
+        centers[k] = bin_centre(edges[k], edges[k + 1])
     return centers^
 
 

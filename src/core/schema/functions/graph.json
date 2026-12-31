@@ -223,7 +223,7 @@
     {
       "name": "ripley",
       "python_result": "dict",
-      "doc": "Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections).",
+      "doc": "Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections). Coordinates and labels on a GPU are read there and the statistics answered there; the clusters' names, in order, and the area, one number, are answered on the host.",
       "signature": ["coords", "clusters", "*", "mode", "metric", "n_neigh", "n_simulations", "n_observations", "max_dist", "n_steps", "seed", "support", "area", "edge_correction", "window", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 9, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},

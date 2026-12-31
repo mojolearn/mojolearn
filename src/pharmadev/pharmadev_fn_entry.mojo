@@ -586,7 +586,9 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
         if a[unsafe_offset=k] != 0 and on_device(
                 q[unsafe_offset=2 * k + 1] if k < _A_UNIT else q[unsafe_offset=_I_UNIT_DTYPE + k - _A_UNIT]):
             there = True
-    var lent = PkLent(there and rows > 0)
+    if there and rows < 1:  # (the engine refuses no records; the host passes before it would read the lent arrays)
+        raise Error("ValueError: " + where + ": at least one record is needed")
+    var lent = PkLent(there)
     var record_columns = List[Int]()  # a lent call's eight columns on the device: time, amt, rate, ii, evid, cmt, ss, addl
     var offsets_at = 0
     var names_at = 0

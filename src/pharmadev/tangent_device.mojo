@@ -88,11 +88,6 @@ def pd_tangent_device(aa: Int, pp: Int, ff: Int, result: Int) raises:
     var unit_x0 = laid.room(units * n2)
     var dmod_at = Int(dmod.unsafe_ptr())
     var x0_at = Int(x0.unsafe_ptr())
-    pk_tangent_units_device(ctx, group, False, 0, False, linear, PB_N, s, dirs, base, PB_PRM, given, PB_PRM, dmod_at, x0_at,
-                            rows, row_stride, unit_dmod, unit_x0, half)
-    _ = phys^  # read by the launches above, which have waited
-    _ = dmod^
-    _ = x0^
     var rows_word = laid.word(rows, units * row_stride)
     var dmod_word = laid.word(unit_dmod, units * 4 * n2)
     var x0_word = laid.word(unit_x0, units * n2)
@@ -104,7 +99,12 @@ def pd_tangent_device(aa: Int, pp: Int, ff: Int, result: Int) raises:
         method, PK_ROUTE_IV, n2, units, unit_rows, row_stride, pk_word(pp, 4), pk_word(pp, 5), pk_word(pp, 6),
     ]
     pkpd_check(PKPD_SIM, Int(a.unsafe_ptr()), 9, Int(p.unsafe_ptr()), 9, ff, 6, result)
-    pkpd_sim_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), ff)
+    pk_tangent_units_device(laid, group, False, 0, False, linear, PB_N, s, dirs, base, PB_PRM, given, PB_PRM, dmod_at, x0_at,
+                            rows, row_stride, unit_dmod, unit_x0, half)
+    pkpd_sim_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), ff)  # (waits for every launch above)
+    _ = phys^
+    _ = dmod^
+    _ = x0^
     _ = len(a)
     _ = len(p)
     laid.keep()  # (its rooms were read by the runs above)
