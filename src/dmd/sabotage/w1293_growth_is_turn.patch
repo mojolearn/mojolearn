@@ -1,9 +1,6 @@
 --- a/dmd/cells.mojo
 +++ b/dmd/cells.mojo
-@@ -93,5 +93,5 @@
+@@ -93,2 +93,3 @@
          z = CF(tf_div(l[0], dt), tf_div(l[1], dt))
--    dst.unsafe_store(i, tf_mul(z[1], Float32(0.15915494309189535)) if TURN else z[0])
-+    dst.unsafe_store(i, z[0] if TURN else z[1])  # SABOTAGE w1293-growth-is-turn: the two rates change places
-
-
- def dmk_rate_kernel[TURN: Bool, RATE: Bool](w: F32Ptr, dst: F32Ptr, modes: Int64, dt: Float32):
++    z = CF(z[1], z[0])  # SABOTAGE w1293-growth-is-turn: the growth and the angle change places
+     dst.unsafe_store(i, tf_mul(z[1], Float32(0.15915494309189535)) if TURN else z[0])

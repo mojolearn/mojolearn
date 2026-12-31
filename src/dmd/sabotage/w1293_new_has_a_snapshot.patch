@@ -1,9 +1,0 @@
---- a/dmd/dmd_fn_entry.mojo
-+++ b/dmd/dmd_fn_entry.mojo
-@@ -574,5 +574,5 @@
-     _whole(a, String("windows"), [0, 2], List[Int64](length=1, fill=Int64(0)))
--    _whole(a, String("n_samples"), List[Int](), [Int64(0)])
-+    _whole(a, String("n_samples"), List[Int](), [Int64(1)])  # SABOTAGE w1293-new-has-a-snapshot
-
-
- # ---------------------------------------------------------------- the entry
