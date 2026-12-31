@@ -47,8 +47,8 @@ comptime SAMPLING_FN_ABI = "mojolearn.stats.sampling.v1"
 comptime SAMPLING_FN_ADDRESSES = 11
 comptime SAMPLING_FN_INTS = 96
 comptime SAMPLING_FN_FLOATS = 11
-comptime SAMPLING_FN_OPERATION_COUNT = 26
-comptime SAMPLING_FN_OPERATIONS = "0 numerical_inverse_polynomial -;1 numerical_inverse_hermite -;2 fast_generator_inversion -;3 transformed_density_rejection -;4 simple_ratio_uniforms -;5 ratio_uniforms -;6 discrete_alias_urn -;7 discrete_guide_table -;8 sampler_rvs -;9 inverse_qrvs -;10 inverse_ppf -;11 inverse_cdf -;12 inverse_u_error -;13 fast_inversion_evaluate_error -;14 hat_ppf -;15 guide_ppf -;16 sampler_intervals -;17 inverse_midpoint_error -;18 hat_area -;19 squeeze_area -;20 squeeze_hat_ratio -;21 inverse_support -;22 numerical_inverse_ppf -;23 numerical_inverse_ppf_vjp -;24 discrete_rvs -;25 sampler_ppf_vjp -"
+comptime SAMPLING_FN_OPERATION_COUNT = 27
+comptime SAMPLING_FN_OPERATIONS = "0 numerical_inverse_polynomial -;1 numerical_inverse_hermite -;2 fast_generator_inversion -;3 transformed_density_rejection -;4 simple_ratio_uniforms -;5 ratio_uniforms -;6 discrete_alias_urn -;7 discrete_guide_table -;8 sampler_rvs -;9 inverse_qrvs -;10 inverse_ppf -;11 inverse_cdf -;12 inverse_u_error -;13 fast_inversion_evaluate_error -;14 hat_ppf -;15 guide_ppf -;16 sampler_intervals -;17 inverse_midpoint_error -;18 hat_area -;19 squeeze_area -;20 squeeze_hat_ratio -;21 inverse_support -;22 numerical_inverse_ppf -;23 numerical_inverse_ppf_vjp -;24 discrete_rvs -;25 sampler_ppf_vjp -;26 sampler_random_state -"
 #: the address slot of the laws' companion (sampling/function_rows_sampling.mojo)
 comptime SAMPLING_FN_LAW_SLOT = 10
 
@@ -78,6 +78,7 @@ comptime OP_ONE_PPF = 22
 comptime OP_ONE_VJP = 23
 comptime OP_DISCRETE_RVS = 24
 comptime OP_PPF_VJP = 25
+comptime OP_RANDOM_STATE = 26
 
 comptime _A_DIST = 0
 comptime _A_ARGS = 1
@@ -283,6 +284,11 @@ struct _Call(Movable):
         var none = List[Int]()
         self.fields.append(f5_field(name^, MEMBER_F64, none, False))
         f5_floats(f5_addr(self.fields[len(self.fields) - 1]))[unsafe_offset=0] = value.value()
+
+    def whole_number(mut self, var name: String, value: Int) raises:
+        var none = List[Int]()
+        self.fields.append(f5_field(name^, MEMBER_I64, none, False))
+        f5_ints(f5_addr(self.fields[len(self.fields) - 1]))[unsafe_offset=0] = value
 
     def array(mut self, var name: String, words: List[UInt64]) raises:
         var shape: List[Int] = [len(words)]
@@ -551,9 +557,7 @@ def _facts(op: Int, mut c: _Call) raises:
         var t = c.table()
         if dto_int(t[T_KIND]) != TABLE_INVERSE:
             raise Error("ValueError: " + c.where + ": this sampler has no intervals")
-        var none = List[Int]()
-        c.fields.append(f5_field("result", MEMBER_I64, none, False))
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(c.fields[0]))[unsafe_offset=0] = Int64(dto_int(t[T_COUNT]))
+        c.whole_number("result", dto_int(t[T_COUNT]))
         return
     if op == OP_MIDPOINT_ERROR:
         c.number("result", Real(c.table_of(TABLE_INVERSE, "midpoint error")[T_A]))
@@ -616,7 +620,9 @@ def _one_vjp(mut c: _Call) raises:
     var shape = _asked(c)
     var points = c.points()
     var f = c.continuous()
-    var t = _polynomial(c, f, _order(c), _resolution(c, 1e-14, 1e-5))
+    # (pieces of degree 5 at the most: the integrals of the derivatives in args take the five-point rule over whole pieces, which the pieces of a
+    # higher degree are too long for; every degree answers the same quantile to u_resolution)
+    var t = _polynomial(c, f, min(_order(c), 5), _resolution(c, 1e-14, 1e-5))
     var moved = c.moved()
     var one: List[Int] = [len(f.args)]
     var shifts = List[List[UInt64]]()
@@ -706,6 +712,8 @@ def sampling_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             _one_vjp(c)
         elif operation == OP_PPF_VJP:
             _ppf_vjp(c)
+        elif operation == OP_RANDOM_STATE:  # set_random_state: the seed that a sampler holds from then on
+            c.whole_number("random_state", Int(c.seed()))
         else:
             raise Error("RuntimeError: mojolearn stats.sampling entry: unknown operation " + String(operation))
         c.mint(result)

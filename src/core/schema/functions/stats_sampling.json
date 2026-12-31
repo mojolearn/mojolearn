@@ -56,7 +56,7 @@
     },
     {
       "name": "fast_generator_inversion", "entry": {"operation": 2},
-      "doc": "The table of a distribution's quantile function, what scipy.stats.sampling.FastGeneratorInversion(dist) computes when it is made: numerical_inverse_polynomial with order 5 and u_resolution 1e-10. Every continuous distribution of mojolearn.stats is served, at any shape parameters. Example: fast_generator_inversion(stats.make_distribution('gamma', 2)).",
+      "doc": "The table of a distribution's quantile function, what scipy.stats.sampling.FastGeneratorInversion(dist) computes when it is made: numerical_inverse_polynomial with order 5 and u_resolution 1e-10. No list limits the distributions of mojolearn.stats or their shape parameters: the error is measured as the table is made, and a distribution whose numbers float64 is too coarse for is refused in words. Example: fast_generator_inversion(stats.make_distribution('gamma', 2)).",
       "note": "sampling/sampling_entry.mojo `_setup`: the one body `polynomial_table`.",
       "signature": ["dist", "*", "domain", "ignore_shape_range", "loc", "scale", "device"],
       "python_required": ["dist"],
@@ -307,19 +307,28 @@
         {"name": "grad_loc", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The gradient in loc, (1,)."},
         {"name": "grad_scale", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The gradient in scale, (1,)."}
       ]
+    },
+    {
+      "name": "sampler_random_state", "entry": {"operation": 26},
+      "doc": "The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. Example: sampler_random_state(7) is 7, and sampler_random_state() the fixed seed 0.",
+      "note": "sampling/sampling_entry.mojo OP_RANDOM_STATE; the sampler's objects keep the answer as their random_state (integrate's ode keeps set_f_params' numbers so).",
+      "signature": ["seed", "*", "device"], "arrays": [],
+      "params": [{"like": "random_state", "name": "seed", "doc": "The seed of the draws, a whole number of 0 or more; None is the fixed seed 0."}, "device"],
+      "outputs": [{"name": "random_state", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The seed."}]
     }
   ],
   "objects": [
     {
       "name": "NumericalInversePolynomial", "signature": ["dist", "*", "mode", "center", "domain", "order", "u_resolution", "random_state", "pdf", "cdf", "args", "device"], "fit": "numerical_inverse_polynomial", "keeps": ["table"],
-      "doc": "Random variates of a continuous distribution by a fast quantile function made from its density alone, SciPy's NumericalInversePolynomial(dist, order=, u_resolution=): the setup cuts the density's mass into pieces whose inverse is a polynomial, and ppf, cdf, rvs and qrvs read them. dist is a distribution of mojolearn.stats; a density of your own is pdf, a mojolearn.optimize.UserObjective over a saved program, and cdf, needed by u_error alone, its distribution function. rvs() of one sampler gives the same draws each time; give random_state for others (SciPy's set_random_state has no counterpart, since no stream moves on). Example: s = NumericalInversePolynomial(stats.make_distribution('gamma', 2)); s.ppf(0.5); s.rvs(1000, random_state=7).",
+      "doc": "Random variates of a continuous distribution by a fast quantile function made from its density alone, SciPy's NumericalInversePolynomial(dist, order=, u_resolution=): the setup cuts the density's mass into pieces whose inverse is a polynomial, and ppf, cdf, rvs and qrvs read them. dist is a distribution of mojolearn.stats; a density of your own is pdf, a mojolearn.optimize.UserObjective over a saved program, and cdf, needed by u_error alone, its distribution function. The draws are those of random_state, given here, to one rvs call, or by set_random_state for the calls after it: rvs() of one sampler gives the same draws until it is set anew. Example: s = NumericalInversePolynomial(stats.make_distribution('gamma', 2)); s.ppf(0.5); s.rvs(1000, random_state=7).",
       "methods": [
         {"name": "ppf", "function": "inverse_ppf", "signature": ["u"]},
         {"name": "cdf", "function": "inverse_cdf", "signature": ["x"]},
         {"name": "rvs", "function": "sampler_rvs", "signature": ["size", "random_state"]},
         {"name": "qrvs", "function": "inverse_qrvs", "signature": ["size", "d", "qmc_engine"]},
         {"name": "u_error", "function": "inverse_u_error", "signature": ["sample_size"]},
-        {"name": "intervals", "function": "sampler_intervals", "signature": [], "property": true}
+        {"name": "intervals", "function": "sampler_intervals", "signature": [], "property": true},
+        {"name": "set_random_state", "function": "sampler_random_state", "signature": ["random_state"], "names": {"random_state": "seed"}, "answers": "NumericalInversePolynomial", "in_place": true}
       ]
     },
     {
@@ -331,12 +340,13 @@
         {"name": "qrvs", "function": "inverse_qrvs", "signature": ["size", "d", "qmc_engine"]},
         {"name": "u_error", "function": "inverse_u_error", "signature": ["sample_size"]},
         {"name": "midpoint_error", "function": "inverse_midpoint_error", "signature": []},
-        {"name": "intervals", "function": "sampler_intervals", "signature": [], "property": true}
+        {"name": "intervals", "function": "sampler_intervals", "signature": [], "property": true},
+        {"name": "set_random_state", "function": "sampler_random_state", "signature": ["random_state"], "names": {"random_state": "seed"}, "answers": "NumericalInverseHermite", "in_place": true}
       ]
     },
     {
       "name": "FastGeneratorInversion", "signature": ["dist", "*", "domain", "ignore_shape_range", "random_state", "loc", "scale", "device"], "fit": "fast_generator_inversion", "keeps": ["table", "loc", "scale"],
-      "doc": "Fast random variates of a distribution of mojolearn.stats by numerical inversion, SciPy's FastGeneratorInversion(dist): order 5 and an error in the probability under 1e-10. SciPy reads loc and scale of its frozen distribution; here they are arguments, and attributes, beside those dist may hold. Every continuous distribution and every shape parameter is served. Example: g = FastGeneratorInversion(stats.make_distribution('gamma', 2), scale=3); g.rvs(1000); g.evaluate_error().",
+      "doc": "Fast random variates of a distribution of mojolearn.stats by numerical inversion, SciPy's FastGeneratorInversion(dist): order 5 and an error in the probability under 1e-10. SciPy reads loc and scale of its frozen distribution; here they are arguments, and attributes, beside those dist may hold, and random_state is an attribute too, which may be set. No list limits the distributions or their shape parameters: the error is measured as the table is made. Example: g = FastGeneratorInversion(stats.make_distribution('gamma', 2), scale=3); g.rvs(1000); g.evaluate_error().",
       "methods": [
         {"name": "ppf", "function": "inverse_ppf", "signature": ["q"], "names": {"q": "u"}},
         {"name": "cdf", "function": "inverse_cdf", "signature": ["x"]},
@@ -354,13 +364,17 @@
         {"name": "ppf_hat", "function": "hat_ppf", "signature": ["u"]},
         {"name": "hat_area", "function": "hat_area", "signature": [], "property": true},
         {"name": "squeeze_area", "function": "squeeze_area", "signature": [], "property": true},
-        {"name": "squeeze_hat_ratio", "function": "squeeze_hat_ratio", "signature": [], "property": true}
+        {"name": "squeeze_hat_ratio", "function": "squeeze_hat_ratio", "signature": [], "property": true},
+        {"name": "set_random_state", "function": "sampler_random_state", "signature": ["random_state"], "names": {"random_state": "seed"}, "answers": "TransformedDensityRejection", "in_place": true}
       ]
     },
     {
       "name": "SimpleRatioUniforms", "signature": ["dist", "*", "mode", "pdf_area", "domain", "cdf_at_mode", "random_state", "pdf", "args", "device"], "fit": "simple_ratio_uniforms", "keeps": ["table"],
       "doc": "Random variates of a continuous distribution by the ratio of uniforms from its mode and area, SciPy's SimpleRatioUniforms(dist, mode=, pdf_area=, cdf_at_mode=): the shortest setup, for a density whose -1 / sqrt is concave. dist is a distribution of mojolearn.stats; a density of your own is pdf, a mojolearn.optimize.UserObjective over a saved program. Example: s = SimpleRatioUniforms(stats.make_distribution('norm'), mode=0); s.rvs(10).",
-      "methods": [{"name": "rvs", "function": "sampler_rvs", "signature": ["size", "random_state"]}]
+      "methods": [
+        {"name": "rvs", "function": "sampler_rvs", "signature": ["size", "random_state"]},
+        {"name": "set_random_state", "function": "sampler_random_state", "signature": ["random_state"], "names": {"random_state": "seed"}, "answers": "SimpleRatioUniforms", "in_place": true}
+      ]
     },
     {
       "name": "RatioUniforms", "signature": ["pdf", "*", "umax", "vmin", "vmax", "c", "random_state", "dist", "args", "device"], "fit": "ratio_uniforms", "keeps": ["table"],
@@ -370,14 +384,18 @@
     {
       "name": "DiscreteAliasUrn", "signature": ["dist", "*", "domain", "urn_factor", "random_state", "pmf", "device"], "fit": "discrete_alias_urn", "keeps": ["table"],
       "doc": "Random numbers with given probabilities by the alias method, SciPy's DiscreteAliasUrn(dist, domain=, urn_factor=): one look at a table a draw, however many numbers there are. dist is the vector of the probabilities of 0, 1, .., or of the numbers from domain's first; a discrete distribution of mojolearn.stats is pmf. Example: DiscreteAliasUrn([0.18, 0.02, 0.8]).rvs(10).",
-      "methods": [{"name": "rvs", "function": "discrete_rvs", "signature": ["size", "random_state"]}]
+      "methods": [
+        {"name": "rvs", "function": "discrete_rvs", "signature": ["size", "random_state"]},
+        {"name": "set_random_state", "function": "sampler_random_state", "signature": ["random_state"], "names": {"random_state": "seed"}, "answers": "DiscreteAliasUrn", "in_place": true}
+      ]
     },
     {
       "name": "DiscreteGuideTable", "signature": ["dist", "*", "domain", "guide_factor", "random_state", "pmf", "device"], "fit": "discrete_guide_table", "keeps": ["table"],
       "doc": "Random numbers with given probabilities by inversion with a guide table, SciPy's DiscreteGuideTable(dist, domain=, guide_factor=), whose ppf is the quantile function. dist is the vector of the probabilities of 0, 1, .., or of the numbers from domain's first; a discrete distribution of mojolearn.stats is pmf. Example: DiscreteGuideTable([0.18, 0.02, 0.8]).ppf(0.19) is 1.",
       "methods": [
         {"name": "rvs", "function": "discrete_rvs", "signature": ["size", "random_state"]},
-        {"name": "ppf", "function": "guide_ppf", "signature": ["u"]}
+        {"name": "ppf", "function": "guide_ppf", "signature": ["u"]},
+        {"name": "set_random_state", "function": "sampler_random_state", "signature": ["random_state"], "names": {"random_state": "seed"}, "answers": "DiscreteGuideTable", "in_place": true}
       ]
     }
   ]
